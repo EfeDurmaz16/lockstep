@@ -1,0 +1,81 @@
+export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+
+export type OperationKind =
+  | "list"
+  | "get"
+  | "create"
+  | "update"
+  | "delete"
+  | "action";
+
+export type Schema =
+  | {
+      kind: "string";
+      enum?: string[];
+      format?: string;
+      nullable: boolean;
+    }
+  | { kind: "number"; format?: string; nullable: boolean }
+  | { kind: "integer"; nullable: boolean }
+  | { kind: "boolean"; nullable: boolean }
+  | { kind: "array"; items: Schema; nullable: boolean }
+  | {
+      kind: "object";
+      name?: string;
+      properties: Record<string, Schema>;
+      required: string[];
+      additional: boolean;
+      nullable: boolean;
+    }
+  | { kind: "union"; variants: Schema[]; nullable: boolean }
+  | { kind: "ref"; name: string }
+  | { kind: "any" };
+
+export interface Param {
+  name: string;
+  schema: Schema;
+  required: boolean;
+}
+
+export interface Operation {
+  id: string;
+  name: string;
+  kind: OperationKind;
+  method: HttpMethod;
+  path: string;
+  pathParams: Param[];
+  queryParams: Param[];
+  body?: Schema;
+  success: Schema;
+  successStatus: number;
+  destructive: boolean;
+  idempotent: boolean;
+  summary?: string;
+}
+
+export interface Resource {
+  name: string;
+  singular: string;
+  operations: Operation[];
+}
+
+export type AuthKind = "none" | "bearer" | "basic" | "apiKey";
+
+export interface ApiIR {
+  name: string;
+  version: string;
+  baseUrl: string;
+  description?: string;
+  auth: AuthKind;
+  resources: Resource[];
+  schemas: Record<string, Schema>;
+  source: {
+    openapi: string;
+    pathCount: number;
+    operationCount: number;
+  };
+}
+
+export function schemaNullable(schema: Schema): boolean {
+  return schema.kind !== "any" && schema.kind !== "ref" && schema.nullable;
+}

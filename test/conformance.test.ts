@@ -1,0 +1,48 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { startWidgetServer } from "../examples/widget/server.js";
+import { parseOpenApi } from "../src/parse.js";
+import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { writeGenerated } from "../src/write.js";
+import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+
+const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+
+describe("conformance harness", () => {
+  it("passes when both clients agree with HTTP, then catches a Python email lie", async () => {
+    const server = await startWidgetServer(0);
+    const ir = parseOpenApi("widget", spec);
+    const goodDir = mkdtempSync(join(tmpdir(), "lockstep-good-"));
+    const lieDir = mkdtempSync(join(tmpdir(), "lockstep-lie-"));
+    writeGenerated(goodDir, generateSurfaces(ir).files);
+    writeGenerated(lieDir, generateSurfaces(ir, { pythonLie: true }).files);
+
+    const created = (await fetch(`${server.url}/users`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "ada@example.com", name: "Ada" }),
+    }).then((r) => r.json())) as { id: string };
+
+    const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
+    if (!get) throw new Error("missing get");
+    const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: created.id } }];
+    const cls = clientClassName(ir);
+
+    const http = await runHttp(ir, steps, server.url);
+    const ts = await runTs(join(goodDir, "sdk.ts"), cls, ir, steps, server.url);
+    const pyGood = await runPython(join(goodDir, "sdk.py"), cls, ir, steps, server.url);
+    const pyBad = await runPython(join(lieDir, "sdk.py"), cls, ir, steps, server.url);
+
+    const clean = compare(http, [...ts, ...pyGood], ir.schemas);
+    const dirty = compare(http, [...ts, ...pyBad], ir.schemas);
+    await server.close();
+
+    expect(clean.ok).toBe(true);
+    expect(dirty.ok).toBe(false);
+    expect(dirty.mismatches[0]?.surface).toBe("py");
+    expect(dirty.mismatches[0]?.cause).toMatch(/email: expected string, observed null/);
+  });
+});

@@ -1,0 +1,32 @@
+{
+  "updated": "2026-08-20",
+  "specs": [
+    {
+      "name": "Widget fixture",
+      "file": "examples/widget/openapi.yaml",
+      "kind": "local",
+      "why": "CRUD, required email string, no auth"
+    },
+    {
+      "name": "PayPal Orders v2",
+      "url": "https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json",
+      "file": "corpus/raw/paypal-orders.json",
+      "kind": "payments",
+      "why": "HATEOAS, oneOf, small surface"
+    },
+    {
+      "name": "Adyen Checkout v71",
+      "url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+      "file": "corpus/raw/adyen-checkout.json",
+      "kind": "payments",
+      "why": "OpenAPI 3.1, payment-method discriminator"
+    },
+    {
+      "name": "GitHub REST (api.github.com)",
+      "url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+      "file": "corpus/raw/github.json",
+      "kind": "infra",
+      "why": "huge, missing securitySchemes, Link pagination"
+    }
+  ]
+}

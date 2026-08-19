@@ -1,0 +1,33 @@
+{
+  "name": "lockstep",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One API. Every surface. One conformance suite.",
+  "bin": {
+    "lockstep": "./dist/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "tsc -p tsconfig.json --noEmit && vitest run",
+    "generate:widget": "node dist/src/cli.js generate examples/widget/openapi.yaml --out generated/widget",
+    "serve:widget": "node dist/examples/widget/server.js",
+    "demo:lies": "node dist/src/cli.js demo-lies",
+    "corpus:stats": "node dist/src/cli.js corpus-stats corpus/manifest.json",
+    "dev:web": "pnpm --dir apps/web dev",
+    "build:web": "pnpm --dir apps/web build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "typescript": "^5.9.2",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "vitest": "^3.2.4"
+  }
+}

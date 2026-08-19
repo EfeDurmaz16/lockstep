@@ -1,0 +1,241 @@
+import { parse as parseYaml } from "yaml";
+import type {
+  ApiIR,
+  AuthKind,
+  HttpMethod,
+  OperationKind,
+  Resource,
+  Schema,
+} from "./ir.js";
+
+const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
+
+type Json = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function resolveRef(doc: Json, ref: string): unknown {
+  if (!ref.startsWith("#/")) return undefined;
+  const parts = ref.slice(2).split("/");
+  let cur: unknown = doc;
+  for (const part of parts) {
+    if (!isRecord(cur) || !(part in cur)) return undefined;
+    cur = cur[part];
+  }
+  return cur;
+}
+
+export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string>()): Schema {
+  if (!isRecord(raw)) return { kind: "any" };
+  if (typeof raw.$ref === "string") {
+    const name = raw.$ref.split("/").at(-1) ?? raw.$ref;
+    if (seen.has(raw.$ref)) return { kind: "ref", name };
+    seen.add(raw.$ref);
+    const resolved = resolveRef(doc, raw.$ref);
+    if (resolved) {
+      const inner = schemaFromOpenApi(doc, resolved, seen);
+      if (inner.kind === "object") return { ...inner, name };
+      return inner;
+    }
+    return { kind: "ref", name };
+  }
+
+  const nullable = raw.nullable === true || raw.type === "null";
+  if (Array.isArray(raw.oneOf) || Array.isArray(raw.anyOf)) {
+    const variants = ((raw.oneOf ?? raw.anyOf) as unknown[]).map((v) =>
+      schemaFromOpenApi(doc, v, seen),
+    );
+    return { kind: "union", variants, nullable };
+  }
+  if (Array.isArray(raw.allOf) && raw.allOf.length === 1) {
+    return schemaFromOpenApi(doc, raw.allOf[0], seen);
+  }
+
+  const type = Array.isArray(raw.type) ? raw.type.find((t) => t !== "null") : raw.type;
+
+  if (type === "array") {
+    return {
+      kind: "array",
+      items: schemaFromOpenApi(doc, raw.items ?? {}, seen),
+      nullable,
+    };
+  }
+  if (type === "object" || raw.properties) {
+    const properties: Record<string, Schema> = {};
+    const props = isRecord(raw.properties) ? raw.properties : {};
+    for (const [key, value] of Object.entries(props)) {
+      properties[key] = schemaFromOpenApi(doc, value, seen);
+    }
+    return {
+      kind: "object",
+      name: asString(raw.title) || undefined,
+      properties,
+      required: Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [],
+      additional: raw.additionalProperties !== false,
+      nullable,
+    };
+  }
+  if (type === "integer") return { kind: "integer", nullable };
+  if (type === "number") return { kind: "number", format: asString(raw.format) || undefined, nullable };
+  if (type === "boolean") return { kind: "boolean", nullable };
+  if (type === "string" || raw.enum) {
+    return {
+      kind: "string",
+      enum: Array.isArray(raw.enum) ? raw.enum.filter((x): x is string => typeof x === "string") : undefined,
+      format: asString(raw.format) || undefined,
+      nullable,
+    };
+  }
+  return { kind: "any" };
+}
+
+function inferKind(method: HttpMethod, path: string): OperationKind {
+  const hasId = /\{[^}]+\}/.test(path);
+  if (method === "get" && !hasId) return "list";
+  if (method === "get") return "get";
+  if (method === "post" && !hasId) return "create";
+  if (method === "patch" || method === "put") return "update";
+  if (method === "delete") return "delete";
+  return "action";
+}
+
+function resourceName(path: string, tags: unknown): string {
+  if (Array.isArray(tags) && typeof tags[0] === "string") {
+    return tags[0].toLowerCase().replace(/\s+/g, "-");
+  }
+  const parts = path.split("/").filter((p) => p && !p.startsWith("{"));
+  return (parts[0] ?? "root").toLowerCase();
+}
+
+function singularize(name: string): string {
+  if (name.endsWith("ies")) return `${name.slice(0, -3)}y`;
+  if (name.endsWith("ses")) return name.slice(0, -2);
+  if (name.endsWith("s") && !name.endsWith("ss")) return name.slice(0, -1);
+  return name;
+}
+
+function opName(kind: OperationKind, resource: string): string {
+  if (kind === "action") return `${resource}.action`;
+  return `${resource}.${kind}`;
+}
+
+function successFromResponses(doc: Json, responses: unknown): { schema: Schema; status: number } {
+  if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
+  const preferred = ["200", "201", "204", "default"];
+  for (const code of preferred) {
+    const entry = responses[code];
+    if (!isRecord(entry)) continue;
+    const status = code === "default" ? 200 : Number(code);
+    if (status === 204) return { schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false }, status };
+    const content = isRecord(entry.content) ? entry.content : {};
+    const json = content["application/json"];
+    if (isRecord(json) && json.schema) {
+      return { schema: schemaFromOpenApi(doc, json.schema), status };
+    }
+  }
+  return { schema: { kind: "any" }, status: 200 };
+}
+
+function detectAuth(doc: Json): AuthKind {
+  const schemes = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
+    ? doc.components.securitySchemes
+    : {};
+  const values = Object.values(schemes);
+  for (const scheme of values) {
+    if (!isRecord(scheme)) continue;
+    if (scheme.type === "http" && scheme.scheme === "bearer") return "bearer";
+    if (scheme.type === "http" && scheme.scheme === "basic") return "basic";
+    if (scheme.type === "apiKey") return "apiKey";
+    if (scheme.type === "oauth2") return "bearer";
+  }
+  return "none";
+}
+
+export function parseOpenApi(_source: string, text: string): ApiIR {
+  const doc = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as Json;
+  const info = isRecord(doc.info) ? doc.info : {};
+  const paths = isRecord(doc.paths) ? doc.paths : {};
+  const servers = Array.isArray(doc.servers) ? doc.servers : [];
+  const firstServer = isRecord(servers[0]) ? asString(servers[0].url, "http://127.0.0.1") : "http://127.0.0.1";
+
+  const schemas: Record<string, Schema> = {};
+  const components = isRecord(doc.components) ? doc.components : {};
+  const rawSchemas = isRecord(components.schemas) ? components.schemas : {};
+  for (const [name, raw] of Object.entries(rawSchemas)) {
+    schemas[name] = schemaFromOpenApi(doc, raw);
+  }
+
+  const grouped = new Map<string, Resource>();
+  let operationCount = 0;
+
+  for (const [path, item] of Object.entries(paths)) {
+    if (!isRecord(item)) continue;
+    for (const method of METHODS) {
+      const op = item[method];
+      if (!isRecord(op)) continue;
+      operationCount += 1;
+      const resName = resourceName(path, op.tags);
+      const kind = inferKind(method, path);
+      const resource = grouped.get(resName) ?? {
+        name: resName,
+        singular: singularize(resName),
+        operations: [],
+      };
+      const params = Array.isArray(op.parameters) ? op.parameters : [];
+      const pathParams = [];
+      const queryParams = [];
+      for (const param of params) {
+        if (!isRecord(param)) continue;
+        const loc = asString(param.in);
+        const name = asString(param.name);
+        if (!name) continue;
+        const schema = schemaFromOpenApi(doc, param.schema ?? { type: "string" });
+        const parsed = { name, schema, required: param.required === true || loc === "path" };
+        if (loc === "path") pathParams.push(parsed);
+        if (loc === "query") queryParams.push(parsed);
+      }
+      const bodyContent = isRecord(op.requestBody) && isRecord(op.requestBody.content)
+        ? op.requestBody.content["application/json"]
+        : undefined;
+      const body = isRecord(bodyContent) ? schemaFromOpenApi(doc, bodyContent.schema) : undefined;
+      const success = successFromResponses(doc, op.responses);
+      resource.operations.push({
+        id: asString(op.operationId, `${resName}_${kind}_${operationCount}`),
+        name: opName(kind, resName),
+        kind,
+        method,
+        path,
+        pathParams,
+        queryParams,
+        body,
+        success: success.schema,
+        successStatus: success.status,
+        destructive: method === "delete",
+        idempotent: method === "get" || method === "put" || method === "delete",
+        summary: asString(op.summary) || undefined,
+      });
+      grouped.set(resName, resource);
+    }
+  }
+
+  return {
+    name: asString(info.title, "API"),
+    version: asString(info.version, "0.0.0"),
+    baseUrl: firstServer,
+    description: asString(info.description) || undefined,
+    auth: detectAuth(doc),
+    resources: [...grouped.values()],
+    schemas,
+    source: {
+      openapi: asString(doc.openapi, asString(doc.swagger, "unknown")),
+      pathCount: Object.keys(paths).length,
+      operationCount,
+    },
+  };
+}
