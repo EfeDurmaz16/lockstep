@@ -6,17 +6,24 @@ import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
+import { formatSummary, runCampaign } from "./campaign.js";
+import { runDriftLab } from "./drift.js";
+import { runLiveLab } from "./live.js";
 import type { ApiIR } from "./ir.js";
 
 function usage(): never {
   process.stderr.write(`lockstep <command>
 
   ingest <openapi> --out ir.json
-  generate <openapi> --out <dir> [--python-lie]
+  generate <openapi> --out <dir> [--python-lie] [--sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
   stats <openapi-or-ir>
   demo-lies
   corpus-stats <manifest.json>
+  campaign [--sanitize] [--limit N]
+  drift
+  live
+  run <openapi-or-url>
 `);
   process.exit(2);
 }
@@ -52,7 +59,10 @@ async function generate(argv: string[]): Promise<void> {
   const out = arg("--out", argv);
   if (!file || !out) usage();
   const ir = loadOpenApi(resolve(file));
-  const files = generateSurfaces(ir, { pythonLie: argv.includes("--python-lie") });
+  const files = generateSurfaces(ir, {
+    pythonLie: argv.includes("--python-lie"),
+    sanitizeIds: argv.includes("--sanitize"),
+  });
   writeGenerated(resolve(out), files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
 }
@@ -179,7 +189,71 @@ async function main(): Promise<void> {
     if (!argv[0]) usage();
     return corpusStats(argv[0]);
   }
+  if (command === "campaign") {
+    const limitRaw = arg("--limit", argv);
+    const summary = await runCampaign({
+      root: process.cwd(),
+      sanitizeIds: argv.includes("--sanitize"),
+      limit: limitRaw ? Number(limitRaw) : undefined,
+    });
+    process.stdout.write(formatSummary(summary));
+    return;
+  }
+  if (command === "drift") {
+    const report = await runDriftLab();
+    process.stdout.write(`drift: ${report.mutations_detected}/${report.mutations_introduced} detected, ${report.mutations_missed} missed\n`);
+    process.stdout.write(`${report.conclusion}\n`);
+    return;
+  }
+  if (command === "live") {
+    const results = await runLiveLab(process.cwd());
+    for (const row of results) {
+      process.stdout.write(`${row.id}: http=${row.http_ok} ts=${row.ts_ok} py=${row.py_ok} conformant=${row.conformant} ${row.detail}\n`);
+    }
+    return;
+  }
+  if (command === "run") {
+    if (!argv[0]) usage();
+    return runSpec(argv[0]);
+  }
+  if (looksLikeSpec(command)) return runSpec(command);
   usage();
+}
+
+function looksLikeSpec(value: string): boolean {
+  return /^https?:\/\//.test(value) || /\.(ya?ml|json)$/.test(value);
+}
+
+async function runSpec(target: string): Promise<void> {
+  let text: string;
+  let source = target;
+  if (/^https?:\/\//.test(target)) {
+    const response = await fetch(target, { headers: { "user-agent": "lockstep/0.1" } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    text = await response.text();
+    source = target;
+  } else {
+    text = readFileSync(resolve(target), "utf8");
+    source = resolve(target);
+  }
+  const ir = parseOpenApi(source, text);
+  const files = generateSurfaces(ir, { sanitizeIds: true });
+  const out = resolve("lockstep-out");
+  writeGenerated(out, files.files);
+  process.stdout.write(`Lockstep\n`);
+  process.stdout.write(`API analyzed\n`);
+  process.stdout.write(`${ir.source.operationCount} operations\n`);
+  process.stdout.write(`${ir.resources.length} resources\n`);
+  process.stdout.write(`${ir.auth} auth\n`);
+  process.stdout.write(`\nGenerated:\n`);
+  process.stdout.write(`  TypeScript SDK\n`);
+  process.stdout.write(`  Python SDK\n`);
+  process.stdout.write(`  Go SDK\n`);
+  process.stdout.write(`  CLI\n`);
+  process.stdout.write(`  MCP\n`);
+  process.stdout.write(`  docs\n`);
+  process.stdout.write(`  skills\n`);
+  process.stdout.write(`\nwrote ${Object.keys(files.files).length} files to ${out}\n`);
 }
 
 main().catch((error) => {

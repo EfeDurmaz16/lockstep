@@ -11,6 +11,10 @@ coverage/
 !.env.example
 .DS_Store
 generated/
+experiments/corpus/snapshots/
+experiments/generation/
+lockstep-out/
+.cursor/
 .lockstep/
 apps/web/dist/
 __pycache__/

@@ -38,6 +38,7 @@ describe("generate", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
     expect(files["sdk.py"]).toContain("def getUser");
+    expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
     expect(files["cli.ts"]).toContain("users");
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["skills/users/SKILL.md"]).toContain("users.get");

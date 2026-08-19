@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
+import { jsIdent, pyIdent } from "./ident.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -14,6 +15,7 @@ export interface Step {
   operationId: string;
   args: Record<string, unknown>;
   body?: unknown;
+  query?: Record<string, string | number | boolean | undefined>;
 }
 
 export interface Observation {
@@ -76,7 +78,13 @@ export async function runHttp(api: ApiIR, steps: Step[], baseUrl: string): Promi
   const out: Observation[] = [];
   for (const step of steps) {
     const op = findOp(api, step.operationId);
-    const url = new URL(fillPath(op.path, step.args), baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
+    const path = fillPath(op.path, step.args);
+    const url = new URL(`${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
+    if (step.query) {
+      for (const [key, value] of Object.entries(step.query)) {
+        if (value !== undefined) url.searchParams.set(key, String(value));
+      }
+    }
     try {
       const response = await fetch(url, {
         method: op.method.toUpperCase(),
@@ -135,8 +143,13 @@ export async function runTs(
   for (const step of steps) {
     const op = findOp(api, step.operationId);
     try {
-      const args = [...op.pathParams.map((p) => step.args[p.name]), ...(op.body ? [step.body] : [])];
-      const value = await client[step.operationId](...args);
+      const args = [
+        ...op.pathParams.map((p) => step.args[p.name]),
+        ...(op.body ? [step.body] : []),
+        ...(op.queryParams.length ? [step.query ?? {}] : []),
+      ];
+      const method = typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId);
+      const value = await client[method](...args);
       validateValue(op.success, value, step.name);
       out.push({ surface: "ts", step: step.name, ok: true, value });
     } catch (error) {
@@ -163,7 +176,7 @@ for step in steps:
     try:
         args = step.get("args", {})
         body = step.get("body")
-        fn = getattr(client, step["operationId"])
+        fn = getattr(client, step["operationId"], None) or getattr(client, step["pyId"])
         names = ${JSON.stringify(
           Object.fromEntries(
             api.resources.flatMap((r) => r.operations.map((op) => [op.id, op.pathParams.map((p) => p.name)])),
@@ -172,7 +185,11 @@ for step in steps:
         positional = [args[name] for name in names[step["operationId"]]]
         if body is not None:
             positional.append(body)
-        value = fn(*positional)
+        query = step.get("query")
+        if query is not None:
+            value = fn(*positional, query=query)
+        else:
+            value = fn(*positional)
         out.append({"surface": "py", "step": step["name"], "ok": True, "value": value})
     except Exception as error:
         out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error)})
@@ -216,7 +233,7 @@ print(json.dumps(out))
       }
       resolve(JSON.parse(stdout) as Observation[]);
     });
-    child.stdin.write(JSON.stringify(steps));
+    child.stdin.write(JSON.stringify(steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) }))));
     child.stdin.end();
   });
 }

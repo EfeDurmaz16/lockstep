@@ -1,6 +1,13 @@
 import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import { goIdent, jsIdent, pyIdent } from "./ident.js";
 
-function tsType(schema: Schema): string {
+export interface GenerateOptions {
+  pythonLie?: boolean;
+  sanitizeIds?: boolean;
+}
+
+function tsType(schema: Schema, depth = 0): string {
+  if (depth > 3) return "unknown";
   switch (schema.kind) {
     case "string":
       return schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
@@ -11,16 +18,18 @@ function tsType(schema: Schema): string {
     case "boolean":
       return "boolean";
     case "array":
-      return `Array<${tsType(schema.items)}>`;
+      return `Array<${tsType(schema.items, depth + 1)}>`;
     case "object": {
-      const fields = Object.entries(schema.properties).map(([key, value]) => {
+      const entries = Object.entries(schema.properties);
+      if (entries.length > 16) return "Record<string, unknown>";
+      const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
-        return `  ${JSON.stringify(key)}${optional}: ${tsType(value)};`;
+        return `  ${JSON.stringify(key)}${optional}: ${tsType(value, depth + 1)};`;
       });
       return fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
     }
     case "union":
-      return schema.variants.map(tsType).join(" | ") || "unknown";
+      return schema.variants.map((variant) => tsType(variant, depth + 1)).join(" | ") || "unknown";
     case "ref":
       return schema.name;
     case "any":
@@ -115,23 +124,33 @@ export function clientClassName(api: ApiIR): string {
   return pascal.endsWith("Client") ? pascal : `${pascal}Client`;
 }
 
-function interpolatePath(path: string): string {
-  return path.replace(/\{([^}]+)\}/g, (_, name: string) => `\${encodeURIComponent(String(params.${name}))}`);
+function interpolatePath(path: string, sanitize: boolean): string {
+  return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    const key = sanitize ? jsIdent(name) : name;
+    return `\${encodeURIComponent(String(params.${key}))}`;
+  });
 }
 
-function generateTsSdk(api: ApiIR): string {
+function methodId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
+  if (!sanitize) return op.id;
+  return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
+}
+
+function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const pathArgs = op.pathParams.map((p) => `${p.name}: ${tsType(p.schema)}`).join(", ");
+      const id = methodId(op, "js", sanitize);
+      const pathArgs = op.pathParams.map((p) => `${sanitize ? jsIdent(p.name) : p.name}: ${tsType(p.schema)}`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push(`body: ${tsType(op.body)}`);
       if (op.queryParams.length) extra.push("query?: Record<string, string | number | boolean | undefined>");
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
-      const pathExpr = interpolatePath(op.path);
+      const pathExpr = interpolatePath(op.path, sanitize);
       const bodySend = op.body ? ", body" : "";
-      return `  async ${op.id}(${args}): Promise<${tsType(op.success)}> {
-    const params = { ${op.pathParams.map((p) => p.name).join(", ")} } as Record<string, string | number>;
+      const paramFields = op.pathParams.map((p) => (sanitize ? jsIdent(p.name) : p.name)).join(", ");
+      return `  async ${id}(${args}): Promise<${tsType(op.success)}> {
+    const params = { ${paramFields} } as Record<string, string | number>;
     return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`${bodySend}${op.queryParams.length ? ", query" : ""});
   }`;
     }),
@@ -141,7 +160,8 @@ function generateTsSdk(api: ApiIR): string {
   constructor(private readonly options: { baseUrl: string; token?: string }) {}
 
   private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>): Promise<any> {
-    const url = new URL(path, this.options.baseUrl.endsWith("/") ? this.options.baseUrl : this.options.baseUrl + "/");
+    const root = this.options.baseUrl.replace(/\/$/, "");
+    const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
       for (const [key, value] of Object.entries(query)) {
         if (value !== undefined) url.searchParams.set(key, String(value));
@@ -167,16 +187,18 @@ ${methods.join("\n\n")}
 `;
 }
 
-function generatePySdk(api: ApiIR, buggyEmail = false): string {
+function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string {
   const className = clientClassName(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
+      const id = methodId(op, "py", sanitize);
       const args = [
         "self",
-        ...op.pathParams.map((p) => `${p.name}: ${pyType(p.schema)}`),
+        ...op.pathParams.map((p) => `${sanitize ? pyIdent(p.name) : p.name}: ${pyType(p.schema)}`),
         ...(op.body ? ["body: dict[str, object]"] : []),
+        ...(op.queryParams.length ? ["query: dict[str, object] | None = None"] : []),
       ];
-      const path = op.path.replace(/\{([^}]+)\}/g, "{str($1)}");
+      const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{str(${sanitize ? pyIdent(name) : name})}`);
       const lie = buggyEmail && op.kind === "get"
         ? `
         if isinstance(data, dict) and "email" in data:
@@ -184,8 +206,9 @@ function generatePySdk(api: ApiIR, buggyEmail = false): string {
             data["email"] = None
 `
         : "";
-      return `    def ${op.id}(self, ${args.slice(1).join(", ")}):
-        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}"${op.body ? ", body" : ""})
+      const queryArg = op.queryParams.length ? ", query=query" : "";
+      return `    def ${id}(${args.join(", ")}):
+        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}"${op.body ? ", body" : ""}${queryArg})
 ${lie}        return data`;
     }),
   );
@@ -203,8 +226,13 @@ class ${className}:
         self.base_url = base_url.rstrip("/")
         self.token = token
 
-    def _request(self, method: str, path: str, body: dict[str, object] | None = None) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None) -> Any:
         url = self.base_url + path
+        if query:
+            from urllib.parse import urlencode
+            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            if encoded:
+                url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": "application/json"}
         if self.token:
             headers["authorization"] = f"Bearer {self.token}"
@@ -226,7 +254,7 @@ ${methods.join("\n\n")}
 `;
 }
 
-function generateCli(api: ApiIR): string {
+function generateCli(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
@@ -234,7 +262,14 @@ function generateCli(api: ApiIR): string {
         ...op.pathParams.map((p) => `    --${p.name} <${p.name}>`),
         ...(op.body ? ["    --body <json>"] : []),
       ].join("\n");
-      return { resource: resource.name, verb: op.kind, id: op.id, flags, pathParams: op.pathParams, hasBody: Boolean(op.body) };
+      return {
+        resource: resource.name,
+        verb: op.kind,
+        id: methodId(op, "js", sanitize),
+        flags,
+        pathParams: op.pathParams,
+        hasBody: Boolean(op.body),
+      };
     }),
   );
 
@@ -298,10 +333,94 @@ main().catch((error) => {
 `;
 }
 
-function generateMcp(api: ApiIR): string {
+function generateGoSdk(api: ApiIR): string {
+  const className = clientClassName(api);
+  const methods = api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const id = goIdent(op.id);
+      const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
+      const extra: string[] = [];
+      if (op.body) extra.push("body any");
+      const args = [params, ...extra].filter(Boolean).join(", ");
+      let path = op.path;
+      for (const param of op.pathParams) {
+        path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
+      }
+      const bodyArg = op.body ? "body" : "nil";
+      return `func (c *${className}) ${id}(${args}) (any, error) {
+	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg})
+}`;
+    }),
+  );
+
+  return `package lockstep
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+type ${className} struct {
+	BaseURL string
+	Token   string
+	HTTP    *http.Client
+}
+
+func (c *${className}) request(method, path string, body any) (any, error) {
+	client := c.HTTP
+	if client == nil {
+		client = http.DefaultClient
+	}
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequest(method, strings.TrimRight(c.BaseURL, "/")+path, reader)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return nil, fmt.Errorf("%s %s failed: %d", method, path, res.StatusCode)
+	}
+	if res.StatusCode == 204 {
+		return map[string]any{}, nil
+	}
+	var out any
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+${methods.join("\n\n")}
+`;
+}
+
+function generateMcp(api: ApiIR, sanitize: boolean): string {
   const tools = api.resources.flatMap((resource) =>
     resource.operations.slice(0, 8).map((op) => ({
-      name: op.id,
+      name: methodId(op, "js", sanitize),
       description: op.summary ?? `${op.kind} ${resource.name}`,
       resource: resource.name,
       op,
@@ -374,15 +493,23 @@ export interface GenerateResult {
   files: Record<string, string>;
 }
 
-export function generateSurfaces(api: ApiIR, options?: { pythonLie?: boolean }): GenerateResult {
+export function generateSurfaces(api: ApiIR, options?: GenerateOptions): GenerateResult {
+  const sanitize = options?.sanitizeIds !== false;
   const files: Record<string, string> = {
-    "sdk.ts": generateTsSdk(api),
-    "sdk.py": generatePySdk(api, options?.pythonLie),
-    "cli.ts": generateCli(api),
-    "mcp.ts": generateMcp(api),
+    "sdk.ts": generateTsSdk(api, sanitize),
+    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize),
+    "sdk.go": generateGoSdk(api),
+    "cli.ts": generateCli(api, sanitize),
+    "mcp.ts": generateMcp(api, sanitize),
     "README.md": generateDocs(api),
-    "ir.json": JSON.stringify(api, null, 2),
   };
+  try {
+    const irJson = JSON.stringify(api, null, 2);
+    if (irJson.length < 1_500_000) files["ir.json"] = irJson;
+    else files["ir.skipped.txt"] = `ir.json omitted (${irJson.length} bytes)\n`;
+  } catch (error) {
+    files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
+  }
   for (const resource of api.resources) {
     files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource);
   }

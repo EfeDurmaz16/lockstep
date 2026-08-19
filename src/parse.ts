@@ -56,6 +56,26 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   if (Array.isArray(raw.allOf) && raw.allOf.length === 1) {
     return schemaFromOpenApi(doc, raw.allOf[0], seen);
   }
+  if (Array.isArray(raw.allOf) && raw.allOf.length > 1) {
+    const parts = raw.allOf.map((item) => schemaFromOpenApi(doc, item, seen));
+    const objects = parts.filter((part): part is Extract<Schema, { kind: "object" }> => part.kind === "object");
+    if (objects.length === parts.length && objects.length > 0) {
+      const properties: Record<string, Schema> = {};
+      const required: string[] = [];
+      for (const object of objects) {
+        Object.assign(properties, object.properties);
+        required.push(...object.required);
+      }
+      return {
+        kind: "object",
+        properties,
+        required: [...new Set(required)],
+        additional: objects.some((object) => object.additional),
+        nullable,
+      };
+    }
+    return { kind: "union", variants: parts, nullable };
+  }
 
   const type = Array.isArray(raw.type) ? raw.type.find((t) => t !== "null") : raw.type;
 
@@ -134,18 +154,23 @@ function successFromResponses(doc: Json, responses: unknown): { schema: Schema; 
     const status = code === "default" ? 200 : Number(code);
     if (status === 204) return { schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false }, status };
     const content = isRecord(entry.content) ? entry.content : {};
-    const json = content["application/json"];
+    const json = content["application/json"] ?? content["application/json; charset=utf-8"];
     if (isRecord(json) && json.schema) {
       return { schema: schemaFromOpenApi(doc, json.schema), status };
+    }
+    if (entry.schema) {
+      return { schema: schemaFromOpenApi(doc, entry.schema), status };
     }
   }
   return { schema: { kind: "any" }, status: 200 };
 }
 
 function detectAuth(doc: Json): AuthKind {
-  const schemes = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
+  const fromComponents = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
     ? doc.components.securitySchemes
     : {};
+  const fromSwagger = isRecord(doc.securityDefinitions) ? doc.securityDefinitions : {};
+  const schemes = { ...fromSwagger, ...fromComponents };
   const values = Object.values(schemes);
   for (const scheme of values) {
     if (!isRecord(scheme)) continue;
@@ -157,16 +182,49 @@ function detectAuth(doc: Json): AuthKind {
   return "none";
 }
 
+function baseUrlFromDoc(doc: Json): string {
+  const servers = Array.isArray(doc.servers) ? doc.servers : [];
+  const firstServer = isRecord(servers[0]) ? asString(servers[0].url) : "";
+  if (firstServer) return firstServer;
+  if (typeof doc.host === "string" && doc.host) {
+    const scheme = Array.isArray(doc.schemes) && typeof doc.schemes[0] === "string" ? doc.schemes[0] : "https";
+    const basePath = typeof doc.basePath === "string" ? doc.basePath : "";
+    return `${scheme}://${doc.host}${basePath}`;
+  }
+  return "http://127.0.0.1";
+}
+
+function deref(doc: Json, raw: unknown): unknown {
+  if (isRecord(raw) && typeof raw.$ref === "string") {
+    return resolveRef(doc, raw.$ref) ?? raw;
+  }
+  return raw;
+}
+
+function collectParams(doc: Json, pathItem: Json, op: Json): Json[] {
+  const fromPath = Array.isArray(pathItem.parameters) ? pathItem.parameters : [];
+  const fromOp = Array.isArray(op.parameters) ? op.parameters : [];
+  const out: Json[] = [];
+  for (const raw of [...fromPath, ...fromOp]) {
+    const resolved = deref(doc, raw);
+    if (isRecord(resolved)) out.push(resolved);
+  }
+  return out;
+}
+
 export function parseOpenApi(_source: string, text: string): ApiIR {
   const doc = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as Json;
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
-  const servers = Array.isArray(doc.servers) ? doc.servers : [];
-  const firstServer = isRecord(servers[0]) ? asString(servers[0].url, "http://127.0.0.1") : "http://127.0.0.1";
+  const firstServer = baseUrlFromDoc(doc);
 
   const schemas: Record<string, Schema> = {};
   const components = isRecord(doc.components) ? doc.components : {};
-  const rawSchemas = isRecord(components.schemas) ? components.schemas : {};
+  const rawSchemas = isRecord(components.schemas)
+    ? components.schemas
+    : isRecord(doc.definitions)
+      ? doc.definitions
+      : {};
   for (const [name, raw] of Object.entries(rawSchemas)) {
     schemas[name] = schemaFromOpenApi(doc, raw);
   }
@@ -174,7 +232,8 @@ export function parseOpenApi(_source: string, text: string): ApiIR {
   const grouped = new Map<string, Resource>();
   let operationCount = 0;
 
-  for (const [path, item] of Object.entries(paths)) {
+  for (const [path, rawItem] of Object.entries(paths)) {
+    const item = deref(doc, rawItem);
     if (!isRecord(item)) continue;
     for (const method of METHODS) {
       const op = item[method];
@@ -187,23 +246,27 @@ export function parseOpenApi(_source: string, text: string): ApiIR {
         singular: singularize(resName),
         operations: [],
       };
-      const params = Array.isArray(op.parameters) ? op.parameters : [];
       const pathParams = [];
       const queryParams = [];
-      for (const param of params) {
-        if (!isRecord(param)) continue;
+      let body: Schema | undefined;
+      for (const param of collectParams(doc, item, op)) {
         const loc = asString(param.in);
         const name = asString(param.name);
-        if (!name) continue;
-        const schema = schemaFromOpenApi(doc, param.schema ?? { type: "string" });
+        if (!name && loc !== "body") continue;
+        const schema = schemaFromOpenApi(
+          doc,
+          param.schema ?? (param.type ? { type: param.type, enum: param.enum, format: param.format } : { type: "string" }),
+        );
         const parsed = { name, schema, required: param.required === true || loc === "path" };
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);
+        if (loc === "body") body = schema;
       }
-      const bodyContent = isRecord(op.requestBody) && isRecord(op.requestBody.content)
-        ? op.requestBody.content["application/json"]
+      const requestBody = deref(doc, op.requestBody);
+      const bodyContent = isRecord(requestBody) && isRecord(requestBody.content)
+        ? requestBody.content["application/json"] ?? Object.values(requestBody.content)[0]
         : undefined;
-      const body = isRecord(bodyContent) ? schemaFromOpenApi(doc, bodyContent.schema) : undefined;
+      if (!body && isRecord(bodyContent)) body = schemaFromOpenApi(doc, bodyContent.schema);
       const success = successFromResponses(doc, op.responses);
       resource.operations.push({
         id: asString(op.operationId, `${resName}_${kind}_${operationCount}`),
