@@ -1,0 +1,84 @@
+{
+  "name": "Asana",
+  "source": "https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml",
+  "spec_url": "https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml",
+  "version": "1.0",
+  "operations": 249,
+  "schemas": 280,
+  "resources": 49,
+  "auth": "bearer",
+  "category": "productivity",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/asana.yaml",
+  "lockstep_status": "compile_fail",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "snapshot experiments/corpus/snapshots/asana.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 184,
+      "detail": "249 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 9,
+      "detail": "56 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "49 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "167252 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "50149 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4134 bytes"
+    },
+    "py_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "  File \"/Users/efebarandurmaz/oss/lockstep/experiments/generation/asana/sdk.py\", line 434"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 3101483,
+  "sha256": "2f7ffc2ad8efc7ccead50377aaebf3ba8d53f74d0c54fe509e411b5ca5290e51",
+  "openapi": "3.0.0"
+}

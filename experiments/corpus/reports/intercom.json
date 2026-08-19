@@ -1,0 +1,84 @@
+{
+  "name": "Intercom API 2.16",
+  "source": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/main/descriptions/2.16/api.intercom.io.yaml",
+  "spec_url": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/main/descriptions/2.16/api.intercom.io.yaml",
+  "version": "2.16",
+  "operations": 231,
+  "schemas": 338,
+  "resources": 42,
+  "auth": "bearer",
+  "category": "support",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/intercom.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 4,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 14,
+      "detail": "snapshot experiments/corpus/snapshots/intercom.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 202,
+      "detail": "231 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 9,
+      "detail": "49 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "42 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "138311 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "45684 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4284 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1320805,
+  "sha256": "3416de271f1a9243cdd725dad91ee4d07f4fe520338d26558fe4804ecb8e5afe",
+  "openapi": "3.0.1"
+}

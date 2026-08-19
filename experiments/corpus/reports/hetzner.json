@@ -1,0 +1,84 @@
+{
+  "name": "Hetzner Cloud API",
+  "source": "https://docs.hetzner.cloud/cloud.spec.json",
+  "spec_url": "https://docs.hetzner.cloud/cloud.spec.json",
+  "version": "1.0.0",
+  "operations": 189,
+  "schemas": 8,
+  "resources": 31,
+  "auth": "bearer",
+  "category": "cloud",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/hetzner.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 4,
+      "detail": "snapshot experiments/corpus/snapshots/hetzner.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "189 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "38 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "31 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "126286 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "38063 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3711 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 3453044,
+  "sha256": "9ca6b542a057b002804b9f4f45ccfdb8b9a28c92b7e5bf5ae1b7f46b54fe0093",
+  "openapi": "3.1.2"
+}

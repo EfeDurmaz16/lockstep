@@ -1,0 +1,84 @@
+{
+  "name": "OpenAI API",
+  "source": "https://raw.githubusercontent.com/openai/openai-openapi/master/openapi.yaml",
+  "spec_url": "https://raw.githubusercontent.com/openai/openai-openapi/master/openapi.yaml",
+  "version": "2.3.0",
+  "operations": 288,
+  "schemas": 1421,
+  "resources": 40,
+  "auth": "bearer",
+  "category": "ai",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/openai.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 110,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 4,
+      "detail": "snapshot experiments/corpus/snapshots/openai.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 297,
+      "detail": "288 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 75,
+      "detail": "47 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "40 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "229528 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "57483 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4283 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2967413,
+  "sha256": "6ee02d0cc907352b1e7d9417e68cd91e8c1479f5f17eb4323a0a178823de911c",
+  "openapi": "3.1.0"
+}

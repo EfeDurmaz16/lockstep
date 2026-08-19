@@ -1,0 +1,83 @@
+{
+  "name": "Widget fixture",
+  "source": "examples/widget/openapi.yaml",
+  "version": "0.1.0",
+  "operations": 5,
+  "schemas": 2,
+  "resources": 1,
+  "auth": "none",
+  "category": "demo",
+  "license": "see source",
+  "snapshot": "examples/widget/openapi.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "local examples/widget/openapi.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 7,
+      "detail": "5 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "8 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2324 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2293 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1268 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2574,
+  "sha256": "1b729b2a2f98dc910a1f7966740172187e928a7a965a617f614663dfb5af39ae",
+  "openapi": "3.0.3"
+}

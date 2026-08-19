@@ -1,0 +1,84 @@
+{
+  "name": "Confluence Cloud",
+  "source": "https://developer.atlassian.com/cloud/confluence/swagger.v3.json",
+  "spec_url": "https://developer.atlassian.com/cloud/confluence/swagger.v3.json",
+  "version": "1.0.0",
+  "operations": 130,
+  "schemas": 168,
+  "resources": 28,
+  "auth": "basic",
+  "category": "enterprise",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/confluence.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/confluence.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 9,
+      "detail": "130 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 17,
+      "detail": "35 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "28 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "83169 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "26467 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3972 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 413950,
+  "sha256": "70088490f4069e0a5b082411ac5296b822041b2848256444f0dfca3f3d319e73",
+  "openapi": "3.0.1"
+}

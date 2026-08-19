@@ -1,0 +1,84 @@
+{
+  "name": "Jira Cloud platform",
+  "source": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+  "spec_url": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+  "version": "1001.0.0-SNAPSHOT-5c2b007378259b8e1fcf7b22a565380014361041",
+  "operations": 617,
+  "schemas": 971,
+  "resources": 99,
+  "auth": "bearer",
+  "category": "enterprise",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/jira.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 13,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "snapshot experiments/corpus/snapshots/jira.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 20,
+      "detail": "617 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 17,
+      "detail": "106 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "99 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "388891 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "123569 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3858 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2455830,
+  "sha256": "b40ed01fef25212bd44dc317bdd56c9f7e35fbbd88d20ead9c223bfbfc4f69fc",
+  "openapi": "3.0.1"
+}

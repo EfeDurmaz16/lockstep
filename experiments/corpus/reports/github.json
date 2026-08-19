@@ -1,0 +1,84 @@
+{
+  "name": "GitHub REST API",
+  "source": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+  "spec_url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+  "version": "1.1.4",
+  "operations": 1220,
+  "schemas": 969,
+  "resources": 47,
+  "auth": "none",
+  "category": "infra",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/github.json",
+  "lockstep_status": "compile_fail",
+  "ids_need_sanitize": 1220,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 10,
+      "detail": "snapshot experiments/corpus/snapshots/github.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 78,
+      "detail": "1220 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 98,
+      "detail": "54 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "47 skills"
+    },
+    "ts_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "';' expected."
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "267286 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4827 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "gofmt timed out"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 12921618,
+  "sha256": "9ec8485311be8fdca0a42e0a967fe4c5e0e5eb70cfec910e67c14af590a63495",
+  "openapi": "3.0.3"
+}

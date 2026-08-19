@@ -1,0 +1,84 @@
+{
+  "name": "Docker Engine API",
+  "source": "https://raw.githubusercontent.com/moby/moby/master/api/swagger.yaml",
+  "spec_url": "https://raw.githubusercontent.com/moby/moby/master/api/swagger.yaml",
+  "version": "1.55",
+  "operations": 106,
+  "schemas": 160,
+  "resources": 15,
+  "auth": "none",
+  "category": "infra",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/docker.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/docker.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 73,
+      "detail": "106 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "22 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "15 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "60279 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "19419 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3709 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 472182,
+  "sha256": "4752769870dae04fc03f94eb8c136892dc5c65f6147774e00193d06d14d27478",
+  "openapi": "2.0"
+}

@@ -1,0 +1,84 @@
+{
+  "name": "Square",
+  "source": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
+  "spec_url": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
+  "version": "2.0",
+  "operations": 334,
+  "schemas": 1478,
+  "resources": 43,
+  "auth": "bearer",
+  "category": "payments",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/square.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 4,
+      "detail": "snapshot experiments/corpus/snapshots/square.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 37,
+      "detail": "334 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 55,
+      "detail": "50 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "43 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1727186 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "66894 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3895 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 3279141,
+  "sha256": "a0d0db22c202f68282fd359772461697b3f635df03d3b19b11bb60add7f8ff7c",
+  "openapi": "3.0.0"
+}

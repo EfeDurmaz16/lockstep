@@ -1,0 +1,84 @@
+{
+  "name": "Deepgram REST API",
+  "source": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
+  "spec_url": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
+  "version": "1.0.0",
+  "operations": 50,
+  "schemas": 256,
+  "resources": 19,
+  "auth": "apiKey",
+  "category": "ai",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/deepgram.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 7,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/deepgram.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 28,
+      "detail": "50 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "26 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "19 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "25357 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "10476 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4694 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 198064,
+  "sha256": "458aae23140e9040ea9ba9cb2e1fda5254cfcd64a3c227e6eec7256d1b04dcb7",
+  "openapi": "3.1.0"
+}

@@ -1,0 +1,84 @@
+{
+  "name": "beehiiv API Reference",
+  "source": "https://developers.beehiiv.com/openapi/api-reference.yaml",
+  "spec_url": "https://developers.beehiiv.com/openapi/api-reference.yaml",
+  "version": "1.0.0",
+  "operations": 95,
+  "schemas": 303,
+  "resources": 28,
+  "auth": "bearer",
+  "category": "email",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/beehiiv.yaml",
+  "lockstep_status": "compile_fail",
+  "ids_need_sanitize": 24,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/beehiiv.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 56,
+      "detail": "95 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "35 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "28 skills"
+    },
+    "ts_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "';' expected."
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "20345 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "5807 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 512404,
+  "sha256": "9b899bcb0ae9fb0ebedc66a2979ba966c1caa53d65c4ec9891b8e7b415bfea4a",
+  "openapi": "3.1.0"
+}

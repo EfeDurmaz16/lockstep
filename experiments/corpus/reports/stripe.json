@@ -1,0 +1,84 @@
+{
+  "name": "Stripe API",
+  "source": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+  "spec_url": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+  "version": "2026-07-29.dahlia",
+  "operations": 621,
+  "schemas": 1596,
+  "resources": 2,
+  "auth": "basic",
+  "category": "payments",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/stripe.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 4,
+      "detail": "snapshot experiments/corpus/snapshots/stripe.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 693,
+      "detail": "621 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 3259,
+      "detail": "9 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "688825 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "134232 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4094 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 4482264,
+  "sha256": "6f3623aece40493eec2f5e3e631219f8c6bffa4f477e3807a4bf785ad377f237",
+  "openapi": "3.0.0"
+}

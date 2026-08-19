@@ -1,0 +1,84 @@
+{
+  "name": "Plaid",
+  "source": "https://raw.githubusercontent.com/plaid/plaid-openapi/master/2020-09-14.yml",
+  "spec_url": "https://raw.githubusercontent.com/plaid/plaid-openapi/master/2020-09-14.yml",
+  "version": "2020-09-14_1.729.1",
+  "operations": 351,
+  "schemas": 2406,
+  "resources": 1,
+  "auth": "apiKey",
+  "category": "payments",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/plaid.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "snapshot experiments/corpus/snapshots/plaid.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 408,
+      "detail": "351 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 26,
+      "detail": "8 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "373193 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "71424 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2082 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 3151333,
+  "sha256": "e536704a333f5ca976b85db7ae324064cd1754771ba5ce83ca527e1e60e20198",
+  "openapi": "3.0.0"
+}

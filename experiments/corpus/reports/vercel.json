@@ -1,0 +1,84 @@
+{
+  "name": "Vercel API",
+  "source": "https://openapi.vercel.sh/",
+  "spec_url": "https://openapi.vercel.sh/",
+  "version": "0.0.1",
+  "operations": 396,
+  "schemas": 91,
+  "resources": 45,
+  "auth": "bearer",
+  "category": "infra",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/vercel.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 20,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 39,
+      "detail": "snapshot experiments/corpus/snapshots/vercel.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 45,
+      "detail": "396 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 29,
+      "detail": "52 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "45 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "332794 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "80151 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3722 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 10425768,
+  "sha256": "03ee8a593c64d660575823222faac0fd6444df08d890c10bbd9bc32a78ff0630",
+  "openapi": "3.0.3"
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Mailchimp Marketing API",
+  "source": "https://api.mailchimp.com/schema/3.0/Swagger.json",
+  "spec_url": "https://api.mailchimp.com/schema/3.0/Swagger.json",
+  "version": "3.0.91",
+  "operations": 0,
+  "schemas": 0,
+  "resources": 0,
+  "auth": "",
+  "category": "email",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/mailchimp.json",
+  "lockstep_status": "parse_empty",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "snapshot experiments/corpus/snapshots/mailchimp.json"
+    },
+    "parse": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "0 operations; document is not a usable OpenAPI path set"
+    }
+  },
+  "bytes": 73813,
+  "sha256": "9b17c3c80104e6ca41ff3b65286640bf4d698793e832779901167a9a8e98a9a0",
+  "openapi": "2.0"
+}

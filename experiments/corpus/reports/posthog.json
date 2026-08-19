@@ -1,0 +1,84 @@
+{
+  "name": "PostHog API",
+  "source": "https://app.posthog.com/api/schema/",
+  "spec_url": "https://app.posthog.com/api/schema/",
+  "version": "1.0.0",
+  "operations": 1945,
+  "schemas": 3525,
+  "resources": 153,
+  "auth": "bearer",
+  "category": "analytics",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/posthog.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 7,
+      "detail": "snapshot experiments/corpus/snapshots/posthog.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 1082,
+      "detail": "1945 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 368,
+      "detail": "160 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "153 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1701563 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "434985 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3855 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "gofmt timed out"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 7236877,
+  "sha256": "f1ddcc7a3100761933855b510a6385c63c7c76b18539bba44eb1fc79f946fb2f",
+  "openapi": "3.1.0"
+}

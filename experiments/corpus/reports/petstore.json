@@ -1,0 +1,84 @@
+{
+  "name": "Swagger Petstore 2",
+  "source": "https://petstore.swagger.io/v2/swagger.json",
+  "spec_url": "https://petstore.swagger.io/v2/swagger.json",
+  "version": "1.0.7",
+  "operations": 20,
+  "schemas": 6,
+  "resources": 3,
+  "auth": "apiKey",
+  "category": "demo",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/petstore.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "snapshot experiments/corpus/snapshots/petstore.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "20 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "10 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "7682 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4864 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3794 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 13843,
+  "sha256": "bb116730d391e330119c691f9b124d07b9afdea61b5a252345b577e9a4c2f98b",
+  "openapi": "2.0"
+}

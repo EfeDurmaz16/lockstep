@@ -1,0 +1,84 @@
+{
+  "name": "httpbin",
+  "source": "https://httpbin.org/spec.json",
+  "spec_url": "https://httpbin.org/spec.json",
+  "version": "0.9.2",
+  "operations": 73,
+  "schemas": 0,
+  "resources": 11,
+  "auth": "none",
+  "category": "demo",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/httpbin.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 40,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/httpbin.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "73 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "18 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "11 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "15947 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "13885 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3274 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 41019,
+  "sha256": "1e1ea0d01f816c66790d9251f34a1cf9cf623364a4a0a802f7f3789dd543dda3",
+  "openapi": "2.0"
+}

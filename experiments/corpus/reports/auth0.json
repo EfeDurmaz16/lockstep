@@ -1,0 +1,84 @@
+{
+  "name": "Auth0 Management API",
+  "source": "https://auth0.com/docs/oas/management/v2/management-api-oas.json",
+  "spec_url": "https://auth0.com/docs/oas/management/v2/management-api-oas.json",
+  "version": "2.0",
+  "operations": 469,
+  "schemas": 3142,
+  "resources": 50,
+  "auth": "bearer",
+  "category": "identity",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/auth0.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 135,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "snapshot experiments/corpus/snapshots/auth0.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 48,
+      "detail": "469 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 35,
+      "detail": "57 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "50 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "313526 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "90619 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4085 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 5655835,
+  "sha256": "abebf4f78320b7665bfa44047c6a83b0fe950ea12d35d6ac4b7c98a9d5d5f7b7",
+  "openapi": "3.1.0"
+}

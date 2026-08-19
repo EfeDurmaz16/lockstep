@@ -1,0 +1,84 @@
+{
+  "name": "Open-Meteo Forecast",
+  "source": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi/forecast.yml",
+  "spec_url": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi/forecast.yml",
+  "version": "1.0",
+  "operations": 1,
+  "schemas": 0,
+  "resources": 1,
+  "auth": "none",
+  "category": "weather",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/open-meteo.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 1,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/open-meteo.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 19,
+      "detail": "1 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "8 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2301 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1664 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "286 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 136988,
+  "sha256": "fdd3195d66fade678924c1df99d32de4f1d6aa7c954c5bc7ff1646ed8c558def",
+  "openapi": "3.1.0"
+}

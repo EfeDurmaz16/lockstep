@@ -1,0 +1,373 @@
+[
+  {
+    "id": "stripe",
+    "name": "Stripe API",
+    "url": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+    "category": "payments",
+    "why": "Large payments spec with cursors, expandable fields, and v1 plus v2."
+  },
+  {
+    "id": "plaid",
+    "name": "Plaid",
+    "url": "https://raw.githubusercontent.com/plaid/plaid-openapi/master/2020-09-14.yml",
+    "category": "payments",
+    "why": "Banking oneOf variants and mixed pagination in one mid-size YAML."
+  },
+  {
+    "id": "square",
+    "name": "Square",
+    "url": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
+    "category": "payments",
+    "why": "Payments plus catalog in one spec with Square-Version headers."
+  },
+  {
+    "id": "adyen",
+    "name": "Adyen Checkout v71",
+    "url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+    "category": "payments",
+    "why": "Small OpenAPI 3.1 surface with payment-method discriminators."
+  },
+  {
+    "id": "paypal",
+    "name": "PayPal Orders v2",
+    "url": "https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json",
+    "category": "payments",
+    "why": "Small OAuth checkout spec with HATEOAS links and oneOf."
+  },
+  {
+    "id": "github",
+    "name": "GitHub REST API",
+    "url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+    "category": "infra",
+    "why": "Huge official REST description with missing securitySchemes."
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel API",
+    "url": "https://openapi.vercel.sh/",
+    "category": "infra",
+    "why": "Live official OpenAPI for team and project scoped deploy APIs."
+  },
+  {
+    "id": "docker",
+    "name": "Docker Engine API",
+    "url": "https://raw.githubusercontent.com/moby/moby/master/api/swagger.yaml",
+    "category": "infra",
+    "why": "Compact Swagger 2.0 spec with hijacked streams and exec."
+  },
+  {
+    "id": "twilio",
+    "name": "Twilio API v2010",
+    "url": "https://raw.githubusercontent.com/twilio/twilio-oai/main/spec/json/twilio_api_v2010.json",
+    "category": "comms",
+    "why": "Form-urlencoded Twilio core API with nested subresources."
+  },
+  {
+    "id": "slack",
+    "name": "Slack Web API",
+    "url": "https://raw.githubusercontent.com/slackapi/slack-api-specs/master/web-api/slack_web_openapi_v2.json",
+    "category": "comms",
+    "why": "Swagger 2.0 method-as-path Web API with OAuth scopes."
+  },
+  {
+    "id": "discord",
+    "name": "Discord HTTP API",
+    "url": "https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json",
+    "category": "comms",
+    "why": "OpenAPI 3.1 bot and OAuth routes with component oneOfs."
+  },
+  {
+    "id": "zendesk",
+    "name": "Zendesk Support",
+    "url": "https://developer.zendesk.com/zendesk/oas.yaml",
+    "category": "support",
+    "why": "Official Support OAS with tickets, attachments, and export cursors."
+  },
+  {
+    "id": "etsy",
+    "name": "Etsy Open API v3",
+    "url": "https://www.etsy.com/openapi/generated/oas/3.0.0.json",
+    "category": "ecommerce",
+    "why": "Live shop-scoped commerce spec with multipart listing images."
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI API",
+    "url": "https://raw.githubusercontent.com/openai/openai-openapi/master/openapi.yaml",
+    "category": "ai",
+    "why": "Official 3.1 spec with SSE, multipart uploads, and structured outputs."
+  },
+  {
+    "id": "deepgram",
+    "name": "Deepgram REST API",
+    "url": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
+    "category": "ai",
+    "why": "Small AI spec with binary audio and OpenAPI 3.1."
+  },
+  {
+    "id": "jira",
+    "name": "Jira Cloud platform",
+    "url": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+    "category": "enterprise",
+    "why": "Issue field bags, JQL, and experimental operations in one live spec."
+  },
+  {
+    "id": "confluence",
+    "name": "Confluence Cloud",
+    "url": "https://developer.atlassian.com/cloud/confluence/swagger.v3.json",
+    "category": "enterprise",
+    "why": "Smaller Atlassian sibling with CQL and content-body variants."
+  },
+  {
+    "id": "box",
+    "name": "Box Platform",
+    "url": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
+    "category": "enterprise",
+    "why": "Files, collaborations, multipart uploads, and webhook CRUD."
+  },
+  {
+    "id": "asana",
+    "name": "Asana",
+    "url": "https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml",
+    "category": "productivity",
+    "why": "opt_fields sparse fieldsets and cursor pagination."
+  },
+  {
+    "id": "petstore3",
+    "name": "Swagger Petstore 3",
+    "url": "https://petstore3.swagger.io/api/v3/openapi.json",
+    "category": "demo",
+    "why": "Tiny official OpenAPI 3 fixture used by generators."
+  },
+  {
+    "id": "httpbin",
+    "name": "httpbin",
+    "url": "https://httpbin.org/spec.json",
+    "category": "demo",
+    "why": "Tiny live Swagger 2.0 HTTP echo service spec."
+  },
+  {
+    "id": "jsonplaceholder",
+    "name": "JSONPlaceholder (unofficial)",
+    "url": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
+    "category": "demo",
+    "why": "Unofficial tiny CRUD spec for the public fake REST API."
+  },
+  {
+    "id": "pokeapi",
+    "name": "PokeAPI",
+    "url": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+    "category": "public-data",
+    "why": "Official small read-only game-data API with offset pages."
+  },
+  {
+    "id": "open-meteo",
+    "name": "Open-Meteo Forecast",
+    "url": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi/forecast.yml",
+    "category": "weather",
+    "why": "Small official forecast spec with dense query enums."
+  },
+  {
+    "id": "restcountries",
+    "name": "REST Countries (unofficial)",
+    "url": "https://raw.githubusercontent.com/api-evangelist/rest-countries/main/openapi/rest-countries-all-api-openapi.yml",
+    "category": "public-data",
+    "why": "Unofficial v3.1 country lookup spec; no official OAS exists."
+  },
+  {
+    "id": "incident-io",
+    "name": "incident.io",
+    "url": "https://api.incident.io/v1/openapiV3.json",
+    "category": "ops",
+    "why": "Live official OpenAPI v3 from the public utilities endpoint."
+  },
+  {
+    "id": "polar",
+    "name": "Polar API",
+    "url": "https://docs.polar.sh/openapi.json",
+    "category": "payments",
+    "why": "Official merchant-of-record API with checkouts and subscriptions."
+  },
+  {
+    "id": "resend",
+    "name": "Resend",
+    "url": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
+    "category": "email",
+    "why": "Small official email API with cursor pagination and 3.1."
+  },
+  {
+    "id": "notion",
+    "name": "Notion API",
+    "url": "https://developers.notion.com/openapi.json",
+    "category": "productivity",
+    "why": "Official 3.1 Notion REST spec served from developer docs."
+  },
+  {
+    "id": "okta",
+    "name": "Okta Management",
+    "url": "https://raw.githubusercontent.com/okta/okta-management-openapi-spec/master/dist/current/management-minimal.yaml",
+    "category": "identity",
+    "why": "Current official management-minimal YAML for Okta admin APIs."
+  },
+  {
+    "id": "ramp",
+    "name": "Ramp Developer API",
+    "url": "https://docs.ramp.com/openapi/developer-api.json",
+    "category": "payments",
+    "why": "Canonical spend-card developer schema linked from Ramp docs."
+  },
+  {
+    "id": "sendgrid",
+    "name": "SendGrid Mail v3",
+    "url": "https://raw.githubusercontent.com/twilio/sendgrid-oai/main/spec/json/tsg_mail_v3.json",
+    "category": "email",
+    "why": "Small official mail-send slice after the SendGrid OAI repo split."
+  },
+  {
+    "id": "petstore",
+    "name": "Swagger Petstore 2",
+    "url": "https://petstore.swagger.io/v2/swagger.json",
+    "category": "demo",
+    "why": "Classic tiny Swagger 2.0 generator fixture."
+  },
+  {
+    "id": "gitlab",
+    "name": "GitLab REST API",
+    "url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
+    "category": "infra",
+    "why": "Official auto-generated OpenAPI 3.0 for GitLab REST."
+  },
+  {
+    "id": "pagerduty",
+    "name": "PagerDuty REST API",
+    "url": "https://raw.githubusercontent.com/PagerDuty/api-schema/main/reference/REST/openapiv3.json",
+    "category": "ops",
+    "why": "Official REST OpenAPI used for Postman import."
+  },
+  {
+    "id": "hetzner",
+    "name": "Hetzner Cloud API",
+    "url": "https://docs.hetzner.cloud/cloud.spec.json",
+    "category": "cloud",
+    "why": "Official live cloud.spec.json for servers, networks, and volumes."
+  },
+  {
+    "id": "elevenlabs",
+    "name": "ElevenLabs API",
+    "url": "https://api.elevenlabs.io/openapi.json",
+    "category": "ai",
+    "why": "Live official 3.1 spec from the public API host."
+  },
+  {
+    "id": "assemblyai",
+    "name": "AssemblyAI API",
+    "url": "https://www.assemblyai.com/docs/openapi.json",
+    "category": "ai",
+    "why": "Official 3.1 speech-to-text REST spec from docs."
+  },
+  {
+    "id": "auth0",
+    "name": "Auth0 Management API",
+    "url": "https://auth0.com/docs/oas/management/v2/management-api-oas.json",
+    "category": "identity",
+    "why": "Official Management API OpenAPI 3.1 linked from Auth0 docs."
+  },
+  {
+    "id": "appwrite",
+    "name": "Appwrite Server",
+    "url": "https://raw.githubusercontent.com/appwrite/specs/main/specs/latest/open-api3-latest-server.json",
+    "category": "backend",
+    "why": "Official latest OpenAPI 3 server spec from appwrite/specs."
+  },
+  {
+    "id": "replicate",
+    "name": "Replicate API",
+    "url": "https://api.replicate.com/openapi.json",
+    "category": "ai",
+    "why": "Live official predictions and models spec under 100 KB."
+  },
+  {
+    "id": "clerk",
+    "name": "Clerk Backend API",
+    "url": "https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/2021-02-05.yml",
+    "category": "identity",
+    "why": "Official versioned backend API YAML from clerk/openapi-specs."
+  },
+  {
+    "id": "workos",
+    "name": "WorkOS API",
+    "url": "https://raw.githubusercontent.com/workos/openapi-spec/main/spec/open-api-spec.yaml",
+    "category": "identity",
+    "why": "Official 3.1.1 WorkOS REST spec for SSO and directory sync."
+  },
+  {
+    "id": "posthog",
+    "name": "PostHog API",
+    "url": "https://app.posthog.com/api/schema/",
+    "category": "analytics",
+    "why": "Live official schema endpoint used to generate PostHog API docs."
+  },
+  {
+    "id": "intercom",
+    "name": "Intercom API 2.16",
+    "url": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/main/descriptions/2.16/api.intercom.io.yaml",
+    "category": "support",
+    "why": "Official current Intercom REST description used for SDK generation."
+  },
+  {
+    "id": "bitbucket",
+    "name": "Bitbucket Cloud API",
+    "url": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+    "category": "infra",
+    "why": "Official Atlassian-hosted OpenAPI 3 for Bitbucket Cloud."
+  },
+  {
+    "id": "mailchimp",
+    "name": "Mailchimp Marketing API",
+    "url": "https://api.mailchimp.com/schema/3.0/Swagger.json",
+    "category": "email",
+    "why": "Official Swagger 2.0 Marketing API self-description."
+  },
+  {
+    "id": "beehiiv",
+    "name": "beehiiv API Reference",
+    "url": "https://developers.beehiiv.com/openapi/api-reference.yaml",
+    "category": "email",
+    "why": "Official OpenAPI 3.1 publications and posts slice from developer docs."
+  },
+  {
+    "id": "attio",
+    "name": "Attio REST API",
+    "url": "https://api.attio.com/openapi/api",
+    "category": "crm",
+    "why": "Top prospect. Official OpenAPI 3.1, no first-party REST SDK."
+  },
+  {
+    "id": "buttondown",
+    "name": "Buttondown",
+    "url": "https://raw.githubusercontent.com/buttondown/openapi/main/openapi.json",
+    "category": "email",
+    "why": "Top prospect. They publish a spec and say they do not ship SDKs."
+  },
+  {
+    "id": "kit",
+    "name": "Kit API v4",
+    "url": "https://developers.kit.com/api-reference/v4.json",
+    "category": "email",
+    "why": "Top prospect. Official OpenAPI 3.0.3, no REST SDK."
+  },
+  {
+    "id": "column",
+    "name": "Column",
+    "url": "https://raw.githubusercontent.com/column/openapi/main/openapi.yaml",
+    "category": "finance",
+    "why": "Top prospect. Docs tell you to generate clients from the spec."
+  },
+  {
+    "id": "customer-io-track",
+    "name": "Customer.io Track API",
+    "url": "https://docs.customer.io/files/journeys-track.json",
+    "category": "comms",
+    "why": "Top prospect. Docs say OpenAPI 3.0; file is 3.1.0."
+  }
+]

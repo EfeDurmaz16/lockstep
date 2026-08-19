@@ -1,0 +1,84 @@
+{
+  "name": "REST Countries (unofficial)",
+  "source": "https://raw.githubusercontent.com/api-evangelist/rest-countries/main/openapi/rest-countries-all-api-openapi.yml",
+  "spec_url": "https://raw.githubusercontent.com/api-evangelist/rest-countries/main/openapi/rest-countries-all-api-openapi.yml",
+  "version": "3.1",
+  "operations": 1,
+  "schemas": 12,
+  "resources": 1,
+  "auth": "none",
+  "category": "public-data",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/restcountries.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/restcountries.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "1 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "8 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1354 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1632 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "261 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 10909,
+  "sha256": "05ebf7b06a97868f458215b29949486edaaac892794cd1d19385eec58c3ce343",
+  "openapi": "3.1.0"
+}

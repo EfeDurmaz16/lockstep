@@ -1,0 +1,84 @@
+{
+  "name": "Kit API v4",
+  "source": "https://developers.kit.com/api-reference/v4.json",
+  "spec_url": "https://developers.kit.com/api-reference/v4.json",
+  "version": "4.0",
+  "operations": 73,
+  "schemas": 7,
+  "resources": 14,
+  "auth": "apiKey",
+  "category": "email",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/kit.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 12,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/kit.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "73 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "21 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "14 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "45356 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "14960 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3476 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 660700,
+  "sha256": "0c539441688f7369d867ffa11ad80f964047200fb984f0a016cd26011f01ed8b",
+  "openapi": "3.0.3"
+}

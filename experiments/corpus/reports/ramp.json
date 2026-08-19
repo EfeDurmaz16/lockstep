@@ -1,0 +1,84 @@
+{
+  "name": "Ramp Developer API",
+  "source": "https://docs.ramp.com/openapi/developer-api.json",
+  "spec_url": "https://docs.ramp.com/openapi/developer-api.json",
+  "version": "v1",
+  "operations": 247,
+  "schemas": 1008,
+  "resources": 40,
+  "auth": "bearer",
+  "category": "payments",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/ramp.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/ramp.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 39,
+      "detail": "247 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 38,
+      "detail": "47 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "40 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "191801 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "52777 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4000 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2152526,
+  "sha256": "cd94cad132f567f677c1597e946e6b78954d219789361d0ae67be1d05a6a9f22",
+  "openapi": "3.0.2"
+}

@@ -1,0 +1,84 @@
+{
+  "name": "Replicate API",
+  "source": "https://api.replicate.com/openapi.json",
+  "spec_url": "https://api.replicate.com/openapi.json",
+  "version": "1.0.0-a1",
+  "operations": 36,
+  "schemas": 19,
+  "resources": 10,
+  "auth": "bearer",
+  "category": "ai",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/replicate.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 35,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/replicate.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "36 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "17 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "10 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "19836 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "8283 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4193 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 92834,
+  "sha256": "4500bf86453ef1ab65a9e133929ce97f468cff9aa62ab7512d00fd588abb8b39",
+  "openapi": "3.1.0"
+}

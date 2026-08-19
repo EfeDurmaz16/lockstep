@@ -1,0 +1,84 @@
+{
+  "name": "Notion API",
+  "source": "https://developers.notion.com/openapi.json",
+  "spec_url": "https://developers.notion.com/openapi.json",
+  "version": "1.0.0",
+  "operations": 49,
+  "schemas": 523,
+  "resources": 13,
+  "auth": "bearer",
+  "category": "productivity",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/notion.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 49,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/notion.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 11,
+      "detail": "49 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 19,
+      "detail": "20 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "13 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "98721 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "10673 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4207 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 884258,
+  "sha256": "c90a4587bc951a7357419af4126c5ce6924a600255ef2b460dc6834938ea36dc",
+  "openapi": "3.1.0"
+}

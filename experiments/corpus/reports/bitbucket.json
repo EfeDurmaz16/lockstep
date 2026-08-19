@@ -1,0 +1,84 @@
+{
+  "name": "Bitbucket Cloud API",
+  "source": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+  "spec_url": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+  "version": "2.0",
+  "operations": 331,
+  "schemas": 211,
+  "resources": 23,
+  "auth": "basic",
+  "category": "infra",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/bitbucket.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 49,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/bitbucket.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 13,
+      "detail": "331 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 21,
+      "detail": "30 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "23 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "241220 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "74497 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4796 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1485715,
+  "sha256": "cc6411982ef4dad138bbdfc16d4ccf1bb87054e0df5aaf9f79a40b446df58e9e",
+  "openapi": "3.0.0"
+}

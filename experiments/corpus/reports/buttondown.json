@@ -1,0 +1,84 @@
+{
+  "name": "Buttondown",
+  "source": "https://raw.githubusercontent.com/buttondown/openapi/main/openapi.json",
+  "spec_url": "https://raw.githubusercontent.com/buttondown/openapi/main/openapi.json",
+  "version": "1.0.0",
+  "operations": 133,
+  "schemas": 230,
+  "resources": 29,
+  "auth": "apiKey",
+  "category": "email",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/buttondown.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/buttondown.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "133 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 6,
+      "detail": "36 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "29 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "109407 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "25180 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3593 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 948575,
+  "sha256": "06b741c56b33c4f89ab70b6871a65d5adae8ee7f4b20110034b789113e28f027",
+  "openapi": "3.1.0"
+}

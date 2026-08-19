@@ -1,0 +1,84 @@
+{
+  "name": "WorkOS API",
+  "source": "https://raw.githubusercontent.com/workos/openapi-spec/main/spec/open-api-spec.yaml",
+  "spec_url": "https://raw.githubusercontent.com/workos/openapi-spec/main/spec/open-api-spec.yaml",
+  "version": "1.0",
+  "operations": 217,
+  "schemas": 212,
+  "resources": 47,
+  "auth": "bearer",
+  "category": "identity",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/workos.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 22,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/workos.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 195,
+      "detail": "217 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 6,
+      "detail": "54 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "47 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "146730 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "49556 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4318 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1427073,
+  "sha256": "a102a0da697af85f7cca2dc6c1a064091ffbe49e7eb7c4a97595b872c01edadb",
+  "openapi": "3.1.1"
+}

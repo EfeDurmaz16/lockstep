@@ -1,0 +1,84 @@
+{
+  "name": "incident.io",
+  "source": "https://api.incident.io/v1/openapiV3.json",
+  "spec_url": "https://api.incident.io/v1/openapiV3.json",
+  "version": "1.0.0",
+  "operations": 216,
+  "schemas": 888,
+  "resources": 48,
+  "auth": "none",
+  "category": "ops",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/incident-io.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 216,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "snapshot experiments/corpus/snapshots/incident-io.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 16,
+      "detail": "216 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 13,
+      "detail": "55 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "48 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "157526 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "43442 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3823 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 4042831,
+  "sha256": "5a9753640ce15256b254e5e972a85f9d4a352eef71db9c64c20e89e443e288a7",
+  "openapi": "3.0.3"
+}

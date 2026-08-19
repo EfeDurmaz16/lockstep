@@ -1,0 +1,84 @@
+{
+  "name": "Etsy Open API v3",
+  "source": "https://www.etsy.com/openapi/generated/oas/3.0.0.json",
+  "spec_url": "https://www.etsy.com/openapi/generated/oas/3.0.0.json",
+  "version": "3.0.0",
+  "operations": 105,
+  "schemas": 81,
+  "resources": 27,
+  "auth": "apiKey",
+  "category": "ecommerce",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/etsy.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/etsy.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "105 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "34 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "27 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "59605 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "23751 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4721 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 900489,
+  "sha256": "07c55804dbdaa0aef7ee924d4eb3201ca4bf2ba7af3f9fcdb6cec970b8446429",
+  "openapi": "3.0.2"
+}

@@ -1,0 +1,4506 @@
+{
+  "run": "run-2-sanitized",
+  "started": "2026-08-19T23:29:57.032Z",
+  "finished": "2026-08-19T23:32:12.178Z",
+  "sanitizeIds": true,
+  "totals": {
+    "candidates": 54,
+    "fetched": 54,
+    "parsed": 53,
+    "generated": 53,
+    "ts_compiled": 49,
+    "py_compiled": 51,
+    "go_compiled": 48,
+    "cli_compiled": 53,
+    "mcp_compiled": 53
+  },
+  "rates": {
+    "parse": 98.1,
+    "generate": 98.1,
+    "ts_compile": 90.7,
+    "py_compile": 94.4
+  },
+  "apis": [
+    {
+      "name": "Widget fixture",
+      "source": "examples/widget/openapi.yaml",
+      "version": "0.1.0",
+      "operations": 5,
+      "schemas": 2,
+      "resources": 1,
+      "auth": "none",
+      "category": "demo",
+      "license": "see source",
+      "snapshot": "examples/widget/openapi.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "local examples/widget/openapi.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 7,
+          "detail": "5 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "8 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2324 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2293 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1268 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2574,
+      "sha256": "1b729b2a2f98dc910a1f7966740172187e928a7a965a617f614663dfb5af39ae",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Stripe API",
+      "source": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+      "spec_url": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+      "version": "2026-07-29.dahlia",
+      "operations": 621,
+      "schemas": 1596,
+      "resources": 2,
+      "auth": "basic",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/stripe.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "snapshot experiments/corpus/snapshots/stripe.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 693,
+          "detail": "621 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 3259,
+          "detail": "9 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "688825 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "134232 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4094 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 4482264,
+      "sha256": "6f3623aece40493eec2f5e3e631219f8c6bffa4f477e3807a4bf785ad377f237",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "Plaid",
+      "source": "https://raw.githubusercontent.com/plaid/plaid-openapi/master/2020-09-14.yml",
+      "spec_url": "https://raw.githubusercontent.com/plaid/plaid-openapi/master/2020-09-14.yml",
+      "version": "2020-09-14_1.729.1",
+      "operations": 351,
+      "schemas": 2406,
+      "resources": 1,
+      "auth": "apiKey",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/plaid.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/plaid.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 408,
+          "detail": "351 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 26,
+          "detail": "8 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "373193 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "71424 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2082 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 3151333,
+      "sha256": "e536704a333f5ca976b85db7ae324064cd1754771ba5ce83ca527e1e60e20198",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "Square",
+      "source": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
+      "spec_url": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
+      "version": "2.0",
+      "operations": 334,
+      "schemas": 1478,
+      "resources": 43,
+      "auth": "bearer",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/square.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "snapshot experiments/corpus/snapshots/square.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 37,
+          "detail": "334 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 55,
+          "detail": "50 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "43 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1727186 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "66894 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3895 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 3279141,
+      "sha256": "a0d0db22c202f68282fd359772461697b3f635df03d3b19b11bb60add7f8ff7c",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "Adyen Checkout v71",
+      "source": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+      "spec_url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+      "version": "71",
+      "operations": 28,
+      "schemas": 261,
+      "resources": 7,
+      "auth": "apiKey",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/adyen.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 28,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/adyen.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "28 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "14 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "7 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "42288 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "7310 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4542 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 935329,
+      "sha256": "fd59f89f18d134f901d6d42b7aabad1c8afd4e2eb733823ba50944c034f1095a",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "PayPal Orders v2",
+      "source": "https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json",
+      "spec_url": "https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json",
+      "version": "2.32",
+      "operations": 9,
+      "schemas": 210,
+      "resources": 3,
+      "auth": "bearer",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/paypal.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 9,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/paypal.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 7,
+          "detail": "9 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 9,
+          "detail": "10 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "49672 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3266 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2866 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 971263,
+      "sha256": "14db0b9e0d7440e38595b823724599edc7ab8b7a2b41ac442463e81b7d477fd6",
+      "openapi": "3.0.4"
+    },
+    {
+      "name": "GitHub REST API",
+      "source": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+      "spec_url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+      "version": "1.1.4",
+      "operations": 1220,
+      "schemas": 969,
+      "resources": 47,
+      "auth": "none",
+      "category": "infra",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/github.json",
+      "lockstep_status": "compile_fail",
+      "ids_need_sanitize": 1220,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 10,
+          "detail": "snapshot experiments/corpus/snapshots/github.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 78,
+          "detail": "1220 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 98,
+          "detail": "54 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "47 skills"
+        },
+        "ts_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "';' expected."
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "267286 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4827 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "gofmt timed out"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 12921618,
+      "sha256": "9ec8485311be8fdca0a42e0a967fe4c5e0e5eb70cfec910e67c14af590a63495",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Vercel API",
+      "source": "https://openapi.vercel.sh/",
+      "spec_url": "https://openapi.vercel.sh/",
+      "version": "0.0.1",
+      "operations": 396,
+      "schemas": 91,
+      "resources": 45,
+      "auth": "bearer",
+      "category": "infra",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/vercel.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 20,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 39,
+          "detail": "snapshot experiments/corpus/snapshots/vercel.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 45,
+          "detail": "396 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 29,
+          "detail": "52 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "45 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "332794 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "80151 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3722 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 10425768,
+      "sha256": "03ee8a593c64d660575823222faac0fd6444df08d890c10bbd9bc32a78ff0630",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Docker Engine API",
+      "source": "https://raw.githubusercontent.com/moby/moby/master/api/swagger.yaml",
+      "spec_url": "https://raw.githubusercontent.com/moby/moby/master/api/swagger.yaml",
+      "version": "1.55",
+      "operations": 106,
+      "schemas": 160,
+      "resources": 15,
+      "auth": "none",
+      "category": "infra",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/docker.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/docker.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 73,
+          "detail": "106 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "22 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "15 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "60279 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "19419 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3709 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 472182,
+      "sha256": "4752769870dae04fc03f94eb8c136892dc5c65f6147774e00193d06d14d27478",
+      "openapi": "2.0"
+    },
+    {
+      "name": "Twilio API v2010",
+      "source": "https://raw.githubusercontent.com/twilio/twilio-oai/main/spec/json/twilio_api_v2010.json",
+      "spec_url": "https://raw.githubusercontent.com/twilio/twilio-oai/main/spec/json/twilio_api_v2010.json",
+      "version": "1.0.0",
+      "operations": 197,
+      "schemas": 150,
+      "resources": 75,
+      "auth": "basic",
+      "category": "comms",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/twilio.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/twilio.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "197 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "82 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "75 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "127704 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "46280 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "5218 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1877530,
+      "sha256": "6b6ffccef14cd55fd6d2fd38c3fde68585e1937eead4c099a92c5efe696b882c",
+      "openapi": "3.0.1"
+    },
+    {
+      "name": "Slack Web API",
+      "source": "https://raw.githubusercontent.com/slackapi/slack-api-specs/master/web-api/slack_web_openapi_v2.json",
+      "spec_url": "https://raw.githubusercontent.com/slackapi/slack-api-specs/master/web-api/slack_web_openapi_v2.json",
+      "version": "1.7.0",
+      "operations": 174,
+      "schemas": 48,
+      "resources": 55,
+      "auth": "bearer",
+      "category": "comms",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/slack.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/slack.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "174 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "62 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "55 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "46332 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "30084 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3079 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1237332,
+      "sha256": "742a5c977180a829df8767cf57bc417d99b3713583aee83741efb9c08ca731e7",
+      "openapi": "2.0"
+    },
+    {
+      "name": "Discord HTTP API",
+      "source": "https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json",
+      "spec_url": "https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json",
+      "version": "10",
+      "operations": 242,
+      "schemas": 539,
+      "resources": 17,
+      "auth": "apiKey",
+      "category": "comms",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/discord.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/discord.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 24,
+          "detail": "242 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 32,
+          "detail": "24 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "17 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "204033 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "51113 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4553 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1184027,
+      "sha256": "37e3f56d2668afdbfe25dad75f4e5eaecfedb4d386aad33499c90d2ad4051354",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Zendesk Support",
+      "source": "https://developer.zendesk.com/zendesk/oas.yaml",
+      "spec_url": "https://developer.zendesk.com/zendesk/oas.yaml",
+      "version": "2.0.0",
+      "operations": 629,
+      "schemas": 597,
+      "resources": 90,
+      "auth": "basic",
+      "category": "support",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/zendesk.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/zendesk.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 203,
+          "detail": "629 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 18,
+          "detail": "97 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "90 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "302635 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "118946 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3435 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1747176,
+      "sha256": "d3c98b77ed76dd37b60a8a2512fc219912398c1a2e360e33943bc1096438579c",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Etsy Open API v3",
+      "source": "https://www.etsy.com/openapi/generated/oas/3.0.0.json",
+      "spec_url": "https://www.etsy.com/openapi/generated/oas/3.0.0.json",
+      "version": "3.0.0",
+      "operations": 105,
+      "schemas": 81,
+      "resources": 27,
+      "auth": "apiKey",
+      "category": "ecommerce",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/etsy.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/etsy.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "105 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "34 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "27 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "59605 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "23751 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4721 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 900489,
+      "sha256": "07c55804dbdaa0aef7ee924d4eb3201ca4bf2ba7af3f9fcdb6cec970b8446429",
+      "openapi": "3.0.2"
+    },
+    {
+      "name": "OpenAI API",
+      "source": "https://raw.githubusercontent.com/openai/openai-openapi/master/openapi.yaml",
+      "spec_url": "https://raw.githubusercontent.com/openai/openai-openapi/master/openapi.yaml",
+      "version": "2.3.0",
+      "operations": 288,
+      "schemas": 1421,
+      "resources": 40,
+      "auth": "bearer",
+      "category": "ai",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/openai.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 110,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "snapshot experiments/corpus/snapshots/openai.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 297,
+          "detail": "288 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 75,
+          "detail": "47 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "40 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "229528 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "57483 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4283 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2967413,
+      "sha256": "6ee02d0cc907352b1e7d9417e68cd91e8c1479f5f17eb4323a0a178823de911c",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Deepgram REST API",
+      "source": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
+      "spec_url": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
+      "version": "1.0.0",
+      "operations": 50,
+      "schemas": 256,
+      "resources": 19,
+      "auth": "apiKey",
+      "category": "ai",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/deepgram.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 7,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/deepgram.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 28,
+          "detail": "50 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "26 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "19 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "25357 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "10476 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4694 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 198064,
+      "sha256": "458aae23140e9040ea9ba9cb2e1fda5254cfcd64a3c227e6eec7256d1b04dcb7",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Jira Cloud platform",
+      "source": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+      "spec_url": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+      "version": "1001.0.0-SNAPSHOT-5c2b007378259b8e1fcf7b22a565380014361041",
+      "operations": 617,
+      "schemas": 971,
+      "resources": 99,
+      "auth": "bearer",
+      "category": "enterprise",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/jira.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 13,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/jira.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 20,
+          "detail": "617 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 17,
+          "detail": "106 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "99 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "388891 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "123569 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3858 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2455830,
+      "sha256": "b40ed01fef25212bd44dc317bdd56c9f7e35fbbd88d20ead9c223bfbfc4f69fc",
+      "openapi": "3.0.1"
+    },
+    {
+      "name": "Confluence Cloud",
+      "source": "https://developer.atlassian.com/cloud/confluence/swagger.v3.json",
+      "spec_url": "https://developer.atlassian.com/cloud/confluence/swagger.v3.json",
+      "version": "1.0.0",
+      "operations": 130,
+      "schemas": 168,
+      "resources": 28,
+      "auth": "basic",
+      "category": "enterprise",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/confluence.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/confluence.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 9,
+          "detail": "130 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 17,
+          "detail": "35 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "28 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "83169 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "26467 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3972 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 413950,
+      "sha256": "70088490f4069e0a5b082411ac5296b822041b2848256444f0dfca3f3d319e73",
+      "openapi": "3.0.1"
+    },
+    {
+      "name": "Box Platform",
+      "source": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
+      "spec_url": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
+      "version": "2024.0",
+      "operations": 294,
+      "schemas": 305,
+      "resources": 73,
+      "auth": "bearer",
+      "category": "enterprise",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/box.json",
+      "lockstep_status": "compile_fail",
+      "ids_need_sanitize": 30,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/box.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 11,
+          "detail": "294 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 18,
+          "detail": "80 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "73 skills"
+        },
+        "ts_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "';' expected."
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "64519 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4240 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1766625,
+      "sha256": "e28c050c94e1eb45e0e21bab39a247389df888ff09f719dacaa9caec53caed50",
+      "openapi": "3.0.2"
+    },
+    {
+      "name": "Asana",
+      "source": "https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml",
+      "spec_url": "https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml",
+      "version": "1.0",
+      "operations": 249,
+      "schemas": 280,
+      "resources": 49,
+      "auth": "bearer",
+      "category": "productivity",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/asana.yaml",
+      "lockstep_status": "compile_fail",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/asana.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 184,
+          "detail": "249 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 9,
+          "detail": "56 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "49 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "167252 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "50149 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4134 bytes"
+        },
+        "py_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "  File \"/Users/efebarandurmaz/oss/lockstep/experiments/generation/asana/sdk.py\", line 434"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 3101483,
+      "sha256": "2f7ffc2ad8efc7ccead50377aaebf3ba8d53f74d0c54fe509e411b5ca5290e51",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "Swagger Petstore 3",
+      "source": "https://petstore3.swagger.io/api/v3/openapi.json",
+      "spec_url": "https://petstore3.swagger.io/api/v3/openapi.json",
+      "version": "1.0.27",
+      "operations": 19,
+      "schemas": 6,
+      "resources": 3,
+      "auth": "bearer",
+      "category": "demo",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/petstore3.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/petstore3.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "19 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "10 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "8486 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4698 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3694 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 17106,
+      "sha256": "00441c05add60f28da55eb4563d3fb6bbda364ba8eb7b381e2e2c98613005c82",
+      "openapi": "3.0.4"
+    },
+    {
+      "name": "httpbin",
+      "source": "https://httpbin.org/spec.json",
+      "spec_url": "https://httpbin.org/spec.json",
+      "version": "0.9.2",
+      "operations": 73,
+      "schemas": 0,
+      "resources": 11,
+      "auth": "none",
+      "category": "demo",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/httpbin.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 40,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/httpbin.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "73 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "18 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "11 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "15947 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "13885 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3274 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 41019,
+      "sha256": "1e1ea0d01f816c66790d9251f34a1cf9cf623364a4a0a802f7f3789dd543dda3",
+      "openapi": "2.0"
+    },
+    {
+      "name": "JSONPlaceholder (unofficial)",
+      "source": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
+      "spec_url": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
+      "version": "1.0",
+      "operations": 5,
+      "schemas": 1,
+      "resources": 1,
+      "auth": "none",
+      "category": "demo",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/jsonplaceholder.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 1,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "snapshot experiments/corpus/snapshots/jsonplaceholder.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "5 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "8 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2623 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2359 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1309 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2540,
+      "sha256": "b4ddc377512d6656ca17f7c299779a8333b4ede55afeb551f6d547e70f16a0f3",
+      "openapi": "3.0.2"
+    },
+    {
+      "name": "PokeAPI",
+      "source": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+      "spec_url": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+      "version": "2.10.0",
+      "operations": 100,
+      "schemas": 271,
+      "resources": 11,
+      "auth": "none",
+      "category": "public-data",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/pokeapi.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/pokeapi.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 40,
+          "detail": "100 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "18 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "11 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "45159 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "17694 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3258 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 224768,
+      "sha256": "05e384460041ed948bbb3e310a91f8f8b6e1e74e23abd67973d3eb7a48996eb2",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Open-Meteo Forecast",
+      "source": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi/forecast.yml",
+      "spec_url": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi/forecast.yml",
+      "version": "1.0",
+      "operations": 1,
+      "schemas": 0,
+      "resources": 1,
+      "auth": "none",
+      "category": "weather",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/open-meteo.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 1,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/open-meteo.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 19,
+          "detail": "1 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "8 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2301 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1664 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "286 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 136988,
+      "sha256": "fdd3195d66fade678924c1df99d32de4f1d6aa7c954c5bc7ff1646ed8c558def",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "REST Countries (unofficial)",
+      "source": "https://raw.githubusercontent.com/api-evangelist/rest-countries/main/openapi/rest-countries-all-api-openapi.yml",
+      "spec_url": "https://raw.githubusercontent.com/api-evangelist/rest-countries/main/openapi/rest-countries-all-api-openapi.yml",
+      "version": "3.1",
+      "operations": 1,
+      "schemas": 12,
+      "resources": 1,
+      "auth": "none",
+      "category": "public-data",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/restcountries.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/restcountries.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "1 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "8 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1354 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1632 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "261 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 10909,
+      "sha256": "05ebf7b06a97868f458215b29949486edaaac892794cd1d19385eec58c3ce343",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "incident.io",
+      "source": "https://api.incident.io/v1/openapiV3.json",
+      "spec_url": "https://api.incident.io/v1/openapiV3.json",
+      "version": "1.0.0",
+      "operations": 216,
+      "schemas": 888,
+      "resources": 48,
+      "auth": "none",
+      "category": "ops",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/incident-io.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 216,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "snapshot experiments/corpus/snapshots/incident-io.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 16,
+          "detail": "216 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 13,
+          "detail": "55 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "48 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "157526 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "43442 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3823 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 4042831,
+      "sha256": "5a9753640ce15256b254e5e972a85f9d4a352eef71db9c64c20e89e443e288a7",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Polar API",
+      "source": "https://docs.polar.sh/openapi.json",
+      "spec_url": "https://docs.polar.sh/openapi.json",
+      "version": "2026-04",
+      "operations": 186,
+      "schemas": 1010,
+      "resources": 27,
+      "auth": "bearer",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/polar.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 186,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/polar.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 22,
+          "detail": "186 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 39,
+          "detail": "34 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "27 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "204711 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "36644 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3863 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2691353,
+      "sha256": "b5fafab90f8de4ef5cd839217229b934b6ff8862614055e6010dc03d5f8d15d7",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Resend",
+      "source": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
+      "spec_url": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
+      "version": "1.5.0",
+      "operations": 99,
+      "schemas": 177,
+      "resources": 17,
+      "auth": "bearer",
+      "category": "email",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/resend.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 99,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/resend.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 33,
+          "detail": "99 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "24 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "17 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "45609 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "19395 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4182 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 204284,
+      "sha256": "16a1b93b345fa68d591698e6000b73235a11fdb2168e7cf300a8951650ac1957",
+      "openapi": "3.1.2"
+    },
+    {
+      "name": "Notion API",
+      "source": "https://developers.notion.com/openapi.json",
+      "spec_url": "https://developers.notion.com/openapi.json",
+      "version": "1.0.0",
+      "operations": 49,
+      "schemas": 523,
+      "resources": 13,
+      "auth": "bearer",
+      "category": "productivity",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/notion.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 49,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/notion.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 11,
+          "detail": "49 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 19,
+          "detail": "20 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "13 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "98721 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "10673 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4207 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 884258,
+      "sha256": "c90a4587bc951a7357419af4126c5ce6924a600255ef2b460dc6834938ea36dc",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Okta Management",
+      "source": "https://raw.githubusercontent.com/okta/okta-management-openapi-spec/master/dist/current/management-minimal.yaml",
+      "spec_url": "https://raw.githubusercontent.com/okta/okta-management-openapi-spec/master/dist/current/management-minimal.yaml",
+      "version": "2026.08.1",
+      "operations": 734,
+      "schemas": 1540,
+      "resources": 121,
+      "auth": "apiKey",
+      "category": "identity",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/okta.yaml",
+      "lockstep_status": "compile_fail",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/okta.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 393,
+          "detail": "734 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 23,
+          "detail": "128 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "121 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "542672 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "151818 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4571 bytes"
+        },
+        "py_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "  File \"/Users/efebarandurmaz/oss/lockstep/experiments/generation/okta/sdk.py\", line 1350"
+        },
+        "go_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "gofmt timed out"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 3468987,
+      "sha256": "457a82fd913b3858abda99191d6b7ed6b8747447f98266d4d0dd19dcbf781a74",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Ramp Developer API",
+      "source": "https://docs.ramp.com/openapi/developer-api.json",
+      "spec_url": "https://docs.ramp.com/openapi/developer-api.json",
+      "version": "v1",
+      "operations": 247,
+      "schemas": 1008,
+      "resources": 40,
+      "auth": "bearer",
+      "category": "payments",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/ramp.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/ramp.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 39,
+          "detail": "247 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 38,
+          "detail": "47 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "40 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "191801 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "52777 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4000 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2152526,
+      "sha256": "cd94cad132f567f677c1597e946e6b78954d219789361d0ae67be1d05a6a9f22",
+      "openapi": "3.0.2"
+    },
+    {
+      "name": "SendGrid Mail v3",
+      "source": "https://raw.githubusercontent.com/twilio/sendgrid-oai/main/spec/json/tsg_mail_v3.json",
+      "spec_url": "https://raw.githubusercontent.com/twilio/sendgrid-oai/main/spec/json/tsg_mail_v3.json",
+      "version": "1.0.0",
+      "operations": 3,
+      "schemas": 6,
+      "resources": 2,
+      "auth": "bearer",
+      "category": "email",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/sendgrid.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/sendgrid.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "9 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1693 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1997 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "774 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 54706,
+      "sha256": "4ba24d0feb8a6b347f60528161d1cf0e7591987d2b3a64a6533685dc2b39d19f",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Swagger Petstore 2",
+      "source": "https://petstore.swagger.io/v2/swagger.json",
+      "spec_url": "https://petstore.swagger.io/v2/swagger.json",
+      "version": "1.0.7",
+      "operations": 20,
+      "schemas": 6,
+      "resources": 3,
+      "auth": "apiKey",
+      "category": "demo",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/petstore.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "snapshot experiments/corpus/snapshots/petstore.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "20 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "10 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "7682 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4864 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3794 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 13843,
+      "sha256": "bb116730d391e330119c691f9b124d07b9afdea61b5a252345b577e9a4c2f98b",
+      "openapi": "2.0"
+    },
+    {
+      "name": "GitLab REST API",
+      "source": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
+      "spec_url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
+      "version": "v4",
+      "operations": 1752,
+      "schemas": 867,
+      "resources": 168,
+      "auth": "bearer",
+      "category": "infra",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/gitlab.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "snapshot experiments/corpus/snapshots/gitlab.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 552,
+          "detail": "1752 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 45,
+          "detail": "175 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "168 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "985063 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "394964 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "5152 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/gitlab/sdk.go:4810:113: unknown escape sequence"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 3502084,
+      "sha256": "9518d085f387eed820dce28be84c40a9db730f482ec307d1a208f79263ec310a",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "PagerDuty REST API",
+      "source": "https://raw.githubusercontent.com/PagerDuty/api-schema/main/reference/REST/openapiv3.json",
+      "spec_url": "https://raw.githubusercontent.com/PagerDuty/api-schema/main/reference/REST/openapiv3.json",
+      "version": "2.0.0",
+      "operations": 465,
+      "schemas": 293,
+      "resources": 47,
+      "auth": "apiKey",
+      "category": "ops",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/pagerduty.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/pagerduty.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 14,
+          "detail": "465 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 15,
+          "detail": "54 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "47 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "281276 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "94574 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3895 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2766647,
+      "sha256": "b2e80f8b83b170f29702e96a69adf230702b4ec43dddab7e348a2985c707ef35",
+      "openapi": "3.0.2"
+    },
+    {
+      "name": "Hetzner Cloud API",
+      "source": "https://docs.hetzner.cloud/cloud.spec.json",
+      "spec_url": "https://docs.hetzner.cloud/cloud.spec.json",
+      "version": "1.0.0",
+      "operations": 189,
+      "schemas": 8,
+      "resources": 31,
+      "auth": "bearer",
+      "category": "cloud",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/hetzner.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "snapshot experiments/corpus/snapshots/hetzner.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "189 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "38 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "31 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "126286 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "38063 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3711 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 3453044,
+      "sha256": "9ca6b542a057b002804b9f4f45ccfdb8b9a28c92b7e5bf5ae1b7f46b54fe0093",
+      "openapi": "3.1.2"
+    },
+    {
+      "name": "ElevenLabs API",
+      "source": "https://api.elevenlabs.io/openapi.json",
+      "spec_url": "https://api.elevenlabs.io/openapi.json",
+      "version": "1.0",
+      "operations": 378,
+      "schemas": 1453,
+      "resources": 33,
+      "auth": "none",
+      "category": "ai",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/elevenlabs.json",
+      "lockstep_status": "compile_fail",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/elevenlabs.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 30,
+          "detail": "378 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 51,
+          "detail": "40 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "33 skills"
+        },
+        "ts_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "'>' expected."
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "78345 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4393 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 2047075,
+      "sha256": "4bbf59c13c42cb0c57b55273898c337d47767674444552f91020222abc1c538c",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "AssemblyAI API",
+      "source": "https://www.assemblyai.com/docs/openapi.json",
+      "spec_url": "https://www.assemblyai.com/docs/openapi.json",
+      "version": "1.3.4",
+      "operations": 10,
+      "schemas": 57,
+      "resources": 1,
+      "auth": "apiKey",
+      "category": "ai",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/assemblyai.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/assemblyai.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "10 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "8 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4812 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3294 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "2255 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 260371,
+      "sha256": "f743e2ea94597df446d125f24235d94cb642552c9fd9b80cea0c418f03426cf4",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Auth0 Management API",
+      "source": "https://auth0.com/docs/oas/management/v2/management-api-oas.json",
+      "spec_url": "https://auth0.com/docs/oas/management/v2/management-api-oas.json",
+      "version": "2.0",
+      "operations": 469,
+      "schemas": 3142,
+      "resources": 50,
+      "auth": "bearer",
+      "category": "identity",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/auth0.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 135,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "snapshot experiments/corpus/snapshots/auth0.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 48,
+          "detail": "469 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 35,
+          "detail": "57 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "50 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "313526 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "90619 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4085 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 5655835,
+      "sha256": "abebf4f78320b7665bfa44047c6a83b0fe950ea12d35d6ac4b7c98a9d5d5f7b7",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Appwrite Server",
+      "source": "https://raw.githubusercontent.com/appwrite/specs/main/specs/latest/open-api3-latest-server.json",
+      "spec_url": "https://raw.githubusercontent.com/appwrite/specs/main/specs/latest/open-api3-latest-server.json",
+      "version": "1.9.6",
+      "operations": 779,
+      "schemas": 305,
+      "resources": 31,
+      "auth": "apiKey",
+      "category": "backend",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/appwrite.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/appwrite.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 12,
+          "detail": "779 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 15,
+          "detail": "38 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "31 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "452142 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "159930 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3659 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "gofmt timed out"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 4339108,
+      "sha256": "7ab9bafc7f4a72a250dfb4893574b64bb8d9535fc2093a7623c1f2f2851035d6",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "Replicate API",
+      "source": "https://api.replicate.com/openapi.json",
+      "spec_url": "https://api.replicate.com/openapi.json",
+      "version": "1.0.0-a1",
+      "operations": 36,
+      "schemas": 19,
+      "resources": 10,
+      "auth": "bearer",
+      "category": "ai",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/replicate.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 35,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/replicate.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "36 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "17 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "10 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "19836 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "8283 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4193 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 92834,
+      "sha256": "4500bf86453ef1ab65a9e133929ce97f468cff9aa62ab7512d00fd588abb8b39",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Clerk Backend API",
+      "source": "https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/2021-02-05.yml",
+      "spec_url": "https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/2021-02-05.yml",
+      "version": "2021-02-05",
+      "operations": 212,
+      "schemas": 136,
+      "resources": 38,
+      "auth": "bearer",
+      "category": "identity",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/clerk.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/clerk.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 103,
+          "detail": "212 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "45 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "38 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "70847 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "43999 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4256 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 640302,
+      "sha256": "f9bc52fb5f9c1041fb057c03010238991565e1448a5d32e78b7eaea15848a27f",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "WorkOS API",
+      "source": "https://raw.githubusercontent.com/workos/openapi-spec/main/spec/open-api-spec.yaml",
+      "spec_url": "https://raw.githubusercontent.com/workos/openapi-spec/main/spec/open-api-spec.yaml",
+      "version": "1.0",
+      "operations": 217,
+      "schemas": 212,
+      "resources": 47,
+      "auth": "bearer",
+      "category": "identity",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/workos.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 22,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/workos.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 195,
+          "detail": "217 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 6,
+          "detail": "54 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "47 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "146730 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "49556 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4318 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1427073,
+      "sha256": "a102a0da697af85f7cca2dc6c1a064091ffbe49e7eb7c4a97595b872c01edadb",
+      "openapi": "3.1.1"
+    },
+    {
+      "name": "PostHog API",
+      "source": "https://app.posthog.com/api/schema/",
+      "spec_url": "https://app.posthog.com/api/schema/",
+      "version": "1.0.0",
+      "operations": 1945,
+      "schemas": 3525,
+      "resources": 153,
+      "auth": "bearer",
+      "category": "analytics",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/posthog.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 7,
+          "detail": "snapshot experiments/corpus/snapshots/posthog.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 1082,
+          "detail": "1945 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 368,
+          "detail": "160 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "153 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "1701563 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "434985 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3855 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "gofmt timed out"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 7236877,
+      "sha256": "f1ddcc7a3100761933855b510a6385c63c7c76b18539bba44eb1fc79f946fb2f",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Intercom API 2.16",
+      "source": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/main/descriptions/2.16/api.intercom.io.yaml",
+      "spec_url": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/main/descriptions/2.16/api.intercom.io.yaml",
+      "version": "2.16",
+      "operations": 231,
+      "schemas": 338,
+      "resources": 42,
+      "auth": "bearer",
+      "category": "support",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/intercom.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 4,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 14,
+          "detail": "snapshot experiments/corpus/snapshots/intercom.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 202,
+          "detail": "231 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 9,
+          "detail": "49 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "42 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "138311 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "45684 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4284 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1320805,
+      "sha256": "3416de271f1a9243cdd725dad91ee4d07f4fe520338d26558fe4804ecb8e5afe",
+      "openapi": "3.0.1"
+    },
+    {
+      "name": "Bitbucket Cloud API",
+      "source": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+      "spec_url": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+      "version": "2.0",
+      "operations": 331,
+      "schemas": 211,
+      "resources": 23,
+      "auth": "basic",
+      "category": "infra",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/bitbucket.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 49,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/bitbucket.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 13,
+          "detail": "331 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 21,
+          "detail": "30 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "23 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "241220 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "74497 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4796 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1485715,
+      "sha256": "cc6411982ef4dad138bbdfc16d4ccf1bb87054e0df5aaf9f79a40b446df58e9e",
+      "openapi": "3.0.0"
+    },
+    {
+      "name": "Mailchimp Marketing API",
+      "source": "https://api.mailchimp.com/schema/3.0/Swagger.json",
+      "spec_url": "https://api.mailchimp.com/schema/3.0/Swagger.json",
+      "version": "3.0.91",
+      "operations": 0,
+      "schemas": 0,
+      "resources": 0,
+      "auth": "",
+      "category": "email",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/mailchimp.json",
+      "lockstep_status": "parse_empty",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "snapshot experiments/corpus/snapshots/mailchimp.json"
+        },
+        "parse": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "0 operations; document is not a usable OpenAPI path set"
+        }
+      },
+      "bytes": 73813,
+      "sha256": "9b17c3c80104e6ca41ff3b65286640bf4d698793e832779901167a9a8e98a9a0",
+      "openapi": "2.0"
+    },
+    {
+      "name": "beehiiv API Reference",
+      "source": "https://developers.beehiiv.com/openapi/api-reference.yaml",
+      "spec_url": "https://developers.beehiiv.com/openapi/api-reference.yaml",
+      "version": "1.0.0",
+      "operations": 95,
+      "schemas": 303,
+      "resources": 28,
+      "auth": "bearer",
+      "category": "email",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/beehiiv.yaml",
+      "lockstep_status": "compile_fail",
+      "ids_need_sanitize": 24,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/beehiiv.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 56,
+          "detail": "95 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "35 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "28 skills"
+        },
+        "ts_sdk": {
+          "status": "fail",
+          "ms": 0,
+          "detail": "';' expected."
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "20345 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "5807 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 512404,
+      "sha256": "9b899bcb0ae9fb0ebedc66a2979ba966c1caa53d65c4ec9891b8e7b415bfea4a",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Attio REST API",
+      "source": "https://api.attio.com/openapi/api",
+      "spec_url": "https://api.attio.com/openapi/api",
+      "version": "2.0.0",
+      "operations": 79,
+      "schemas": 20,
+      "resources": 18,
+      "auth": "bearer",
+      "category": "crm",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/attio.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 6,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/attio.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "79 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "25 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "18 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "67814 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "16926 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "5581 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 851819,
+      "sha256": "14d559b632c32f4e92d813d30961a10e881687180412a307a3fc6863a4de1712",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Buttondown",
+      "source": "https://raw.githubusercontent.com/buttondown/openapi/main/openapi.json",
+      "spec_url": "https://raw.githubusercontent.com/buttondown/openapi/main/openapi.json",
+      "version": "1.0.0",
+      "operations": 133,
+      "schemas": 230,
+      "resources": 29,
+      "auth": "apiKey",
+      "category": "email",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/buttondown.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "snapshot experiments/corpus/snapshots/buttondown.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "133 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 6,
+          "detail": "36 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "29 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "109407 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "25180 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3593 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 948575,
+      "sha256": "06b741c56b33c4f89ab70b6871a65d5adae8ee7f4b20110034b789113e28f027",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Kit API v4",
+      "source": "https://developers.kit.com/api-reference/v4.json",
+      "spec_url": "https://developers.kit.com/api-reference/v4.json",
+      "version": "4.0",
+      "operations": 73,
+      "schemas": 7,
+      "resources": 14,
+      "auth": "apiKey",
+      "category": "email",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/kit.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 12,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/kit.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "73 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "21 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "14 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "45356 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "14960 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "3476 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 660700,
+      "sha256": "0c539441688f7369d867ffa11ad80f964047200fb984f0a016cd26011f01ed8b",
+      "openapi": "3.0.3"
+    },
+    {
+      "name": "Column",
+      "source": "https://raw.githubusercontent.com/column/openapi/main/openapi.yaml",
+      "spec_url": "https://raw.githubusercontent.com/column/openapi/main/openapi.yaml",
+      "version": "1.3",
+      "operations": 177,
+      "schemas": 222,
+      "resources": 26,
+      "auth": "basic",
+      "category": "finance",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/column.yaml",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 0,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 1,
+          "detail": "snapshot experiments/corpus/snapshots/column.yaml"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 68,
+          "detail": "177 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 4,
+          "detail": "33 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "26 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "91136 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "38118 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4859 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 755190,
+      "sha256": "69af6d7ed39f3dbb450b3f44edc5c1c88b3c267a2527ac77224fe6badcadbd60",
+      "openapi": "3.1.0"
+    },
+    {
+      "name": "Customer.io Track API",
+      "source": "https://docs.customer.io/files/journeys-track.json",
+      "spec_url": "https://docs.customer.io/files/journeys-track.json",
+      "version": "1.0.0",
+      "operations": 18,
+      "schemas": 274,
+      "resources": 6,
+      "auth": "basic",
+      "category": "comms",
+      "license": "see source",
+      "snapshot": "experiments/corpus/snapshots/customer-io-track.json",
+      "lockstep_status": "compile_pass",
+      "ids_need_sanitize": 1,
+      "stages": {
+        "fetch": {
+          "status": "pass",
+          "ms": 3,
+          "detail": "snapshot experiments/corpus/snapshots/customer-io-track.json"
+        },
+        "parse": {
+          "status": "pass",
+          "ms": 5,
+          "detail": "18 ops"
+        },
+        "generate": {
+          "status": "pass",
+          "ms": 2,
+          "detail": "13 files"
+        },
+        "docs": {
+          "status": "pass",
+          "ms": 0
+        },
+        "skills": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "6 skills"
+        },
+        "ts_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "12086 bytes"
+        },
+        "cli": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "5019 bytes"
+        },
+        "mcp": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "4354 bytes"
+        },
+        "py_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "go_sdk": {
+          "status": "pass",
+          "ms": 0,
+          "detail": "ok"
+        },
+        "execute": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "compile only in corpus pass"
+        },
+        "http": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "no credentials in corpus pass"
+        },
+        "conformance": {
+          "status": "skip",
+          "ms": 0,
+          "detail": "see live/drift labs"
+        }
+      },
+      "bytes": 1911587,
+      "sha256": "77b1f9916015915e5f8860b87f680d92823edcbf49fa77b26f5ba3cd33866155",
+      "openapi": "3.1.0"
+    }
+  ]
+}

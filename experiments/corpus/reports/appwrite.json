@@ -1,0 +1,84 @@
+{
+  "name": "Appwrite Server",
+  "source": "https://raw.githubusercontent.com/appwrite/specs/main/specs/latest/open-api3-latest-server.json",
+  "spec_url": "https://raw.githubusercontent.com/appwrite/specs/main/specs/latest/open-api3-latest-server.json",
+  "version": "1.9.6",
+  "operations": 779,
+  "schemas": 305,
+  "resources": 31,
+  "auth": "apiKey",
+  "category": "backend",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/appwrite.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/appwrite.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 12,
+      "detail": "779 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 15,
+      "detail": "38 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "31 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "452142 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "159930 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3659 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "gofmt timed out"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 4339108,
+  "sha256": "7ab9bafc7f4a72a250dfb4893574b64bb8d9535fc2093a7623c1f2f2851035d6",
+  "openapi": "3.0.0"
+}

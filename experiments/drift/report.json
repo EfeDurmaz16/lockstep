@@ -1,0 +1,80 @@
+{
+  "hypothesis": "Client mutations that change JSON bodies or fail the request are visible to HTTP-vs-client compare.",
+  "mutations_introduced": 10,
+  "mutations_detected": 8,
+  "mutations_missed": 2,
+  "false_positives": 0,
+  "clean_ok": true,
+  "trials": [
+    {
+      "kind": "null_email",
+      "language": "ts",
+      "detected": true,
+      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "null_email",
+      "language": "py",
+      "detected": true,
+      "cause": "email: expected string, observed null",
+      "expected": "detect"
+    },
+    {
+      "kind": "rename_field",
+      "language": "ts",
+      "detected": true,
+      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "rename_field",
+      "language": "py",
+      "detected": true,
+      "cause": "email: expected \"ada@example.com\", observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "wrong_method",
+      "language": "ts",
+      "detected": true,
+      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "wrong_method",
+      "language": "py",
+      "detected": true,
+      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "wrong_path",
+      "language": "ts",
+      "detected": true,
+      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "wrong_path",
+      "language": "py",
+      "detected": true,
+      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "expected": "detect"
+    },
+    {
+      "kind": "drop_content_type",
+      "language": "ts",
+      "detected": false,
+      "expected": "detect"
+    },
+    {
+      "kind": "drop_content_type",
+      "language": "py",
+      "detected": false,
+      "expected": "detect"
+    }
+  ],
+  "conclusion": "Detected 8/10. Missed: ts:drop_content_type, py:drop_content_type.",
+  "action": "Misses are mutations that still return the same JSON (or fail both sides the same way). Add schema or request-shape checks for those."
+}

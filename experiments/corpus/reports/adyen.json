@@ -1,0 +1,84 @@
+{
+  "name": "Adyen Checkout v71",
+  "source": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+  "spec_url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+  "version": "71",
+  "operations": 28,
+  "schemas": 261,
+  "resources": 7,
+  "auth": "apiKey",
+  "category": "payments",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/adyen.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 28,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/adyen.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "28 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 4,
+      "detail": "14 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "7 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "42288 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "7310 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4542 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 935329,
+  "sha256": "fd59f89f18d134f901d6d42b7aabad1c8afd4e2eb733823ba50944c034f1095a",
+  "openapi": "3.1.0"
+}

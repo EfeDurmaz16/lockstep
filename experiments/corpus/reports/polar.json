@@ -1,0 +1,84 @@
+{
+  "name": "Polar API",
+  "source": "https://docs.polar.sh/openapi.json",
+  "spec_url": "https://docs.polar.sh/openapi.json",
+  "version": "2026-04",
+  "operations": 186,
+  "schemas": 1010,
+  "resources": 27,
+  "auth": "bearer",
+  "category": "payments",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/polar.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 186,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/polar.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 22,
+      "detail": "186 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 39,
+      "detail": "34 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "27 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "204711 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "36644 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3863 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2691353,
+  "sha256": "b5fafab90f8de4ef5cd839217229b934b6ff8862614055e6010dc03d5f8d15d7",
+  "openapi": "3.1.0"
+}

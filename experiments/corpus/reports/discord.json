@@ -1,0 +1,84 @@
+{
+  "name": "Discord HTTP API",
+  "source": "https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json",
+  "spec_url": "https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json",
+  "version": "10",
+  "operations": 242,
+  "schemas": 539,
+  "resources": 17,
+  "auth": "apiKey",
+  "category": "comms",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/discord.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/discord.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 24,
+      "detail": "242 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 32,
+      "detail": "24 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "17 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "204033 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "51113 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4553 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1184027,
+  "sha256": "37e3f56d2668afdbfe25dad75f4e5eaecfedb4d386aad33499c90d2ad4051354",
+  "openapi": "3.1.0"
+}

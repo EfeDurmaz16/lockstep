@@ -1,0 +1,84 @@
+{
+  "name": "Customer.io Track API",
+  "source": "https://docs.customer.io/files/journeys-track.json",
+  "spec_url": "https://docs.customer.io/files/journeys-track.json",
+  "version": "1.0.0",
+  "operations": 18,
+  "schemas": 274,
+  "resources": 6,
+  "auth": "basic",
+  "category": "comms",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/customer-io-track.json",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 1,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "snapshot experiments/corpus/snapshots/customer-io-track.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 5,
+      "detail": "18 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "13 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "6 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "12086 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "5019 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4354 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1911587,
+  "sha256": "77b1f9916015915e5f8860b87f680d92823edcbf49fa77b26f5ba3cd33866155",
+  "openapi": "3.1.0"
+}

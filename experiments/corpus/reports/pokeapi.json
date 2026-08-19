@@ -1,0 +1,84 @@
+{
+  "name": "PokeAPI",
+  "source": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+  "spec_url": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+  "version": "2.10.0",
+  "operations": 100,
+  "schemas": 271,
+  "resources": 11,
+  "auth": "none",
+  "category": "public-data",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/pokeapi.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/pokeapi.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 40,
+      "detail": "100 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "18 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "11 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "45159 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "17694 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3258 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 224768,
+  "sha256": "05e384460041ed948bbb3e310a91f8f8b6e1e74e23abd67973d3eb7a48996eb2",
+  "openapi": "3.1.0"
+}

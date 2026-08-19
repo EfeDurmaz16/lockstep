@@ -1,0 +1,84 @@
+{
+  "name": "Clerk Backend API",
+  "source": "https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/2021-02-05.yml",
+  "spec_url": "https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/2021-02-05.yml",
+  "version": "2021-02-05",
+  "operations": 212,
+  "schemas": 136,
+  "resources": 38,
+  "auth": "bearer",
+  "category": "identity",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/clerk.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/clerk.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 103,
+      "detail": "212 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "45 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "38 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "70847 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "43999 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4256 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 640302,
+  "sha256": "f9bc52fb5f9c1041fb057c03010238991565e1448a5d32e78b7eaea15848a27f",
+  "openapi": "3.0.3"
+}

@@ -1,0 +1,84 @@
+{
+  "name": "Zendesk Support",
+  "source": "https://developer.zendesk.com/zendesk/oas.yaml",
+  "spec_url": "https://developer.zendesk.com/zendesk/oas.yaml",
+  "version": "2.0.0",
+  "operations": 629,
+  "schemas": 597,
+  "resources": 90,
+  "auth": "basic",
+  "category": "support",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/zendesk.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/zendesk.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 203,
+      "detail": "629 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 18,
+      "detail": "97 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "90 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "302635 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "118946 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "3435 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1747176,
+  "sha256": "d3c98b77ed76dd37b60a8a2512fc219912398c1a2e360e33943bc1096438579c",
+  "openapi": "3.0.3"
+}

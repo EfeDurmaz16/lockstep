@@ -1,0 +1,84 @@
+{
+  "name": "Resend",
+  "source": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
+  "spec_url": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
+  "version": "1.5.0",
+  "operations": 99,
+  "schemas": 177,
+  "resources": 17,
+  "auth": "bearer",
+  "category": "email",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/resend.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 99,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "snapshot experiments/corpus/snapshots/resend.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 33,
+      "detail": "99 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "24 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "17 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "45609 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "19395 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4182 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 204284,
+  "sha256": "16a1b93b345fa68d591698e6000b73235a11fdb2168e7cf300a8951650ac1957",
+  "openapi": "3.1.2"
+}

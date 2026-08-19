@@ -1,0 +1,84 @@
+{
+  "name": "Box Platform",
+  "source": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
+  "spec_url": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
+  "version": "2024.0",
+  "operations": 294,
+  "schemas": 305,
+  "resources": 73,
+  "auth": "bearer",
+  "category": "enterprise",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/box.json",
+  "lockstep_status": "compile_fail",
+  "ids_need_sanitize": 30,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 2,
+      "detail": "snapshot experiments/corpus/snapshots/box.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 11,
+      "detail": "294 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 18,
+      "detail": "80 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "73 skills"
+    },
+    "ts_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "';' expected."
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "64519 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4240 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 1766625,
+  "sha256": "e28c050c94e1eb45e0e21bab39a247389df888ff09f719dacaa9caec53caed50",
+  "openapi": "3.0.2"
+}

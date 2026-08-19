@@ -1,0 +1,84 @@
+{
+  "name": "JSONPlaceholder (unofficial)",
+  "source": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
+  "spec_url": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
+  "version": "1.0",
+  "operations": 5,
+  "schemas": 1,
+  "resources": 1,
+  "auth": "none",
+  "category": "demo",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/jsonplaceholder.yaml",
+  "lockstep_status": "compile_pass",
+  "ids_need_sanitize": 1,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "snapshot experiments/corpus/snapshots/jsonplaceholder.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 1,
+      "detail": "5 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "8 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2623 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "2359 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "1309 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2540,
+  "sha256": "b4ddc377512d6656ca17f7c299779a8333b4ede55afeb551f6d547e70f16a0f3",
+  "openapi": "3.0.2"
+}

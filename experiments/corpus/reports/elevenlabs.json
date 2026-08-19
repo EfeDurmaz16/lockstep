@@ -1,0 +1,84 @@
+{
+  "name": "ElevenLabs API",
+  "source": "https://api.elevenlabs.io/openapi.json",
+  "spec_url": "https://api.elevenlabs.io/openapi.json",
+  "version": "1.0",
+  "operations": 378,
+  "schemas": 1453,
+  "resources": 33,
+  "auth": "none",
+  "category": "ai",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/elevenlabs.json",
+  "lockstep_status": "compile_fail",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "snapshot experiments/corpus/snapshots/elevenlabs.json"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 30,
+      "detail": "378 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 51,
+      "detail": "40 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "33 skills"
+    },
+    "ts_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "'>' expected."
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "78345 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4393 bytes"
+    },
+    "py_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "go_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "ok"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 2047075,
+  "sha256": "4bbf59c13c42cb0c57b55273898c337d47767674444552f91020222abc1c538c",
+  "openapi": "3.1.0"
+}

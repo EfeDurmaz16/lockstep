@@ -1,0 +1,84 @@
+{
+  "name": "Okta Management",
+  "source": "https://raw.githubusercontent.com/okta/okta-management-openapi-spec/master/dist/current/management-minimal.yaml",
+  "spec_url": "https://raw.githubusercontent.com/okta/okta-management-openapi-spec/master/dist/current/management-minimal.yaml",
+  "version": "2026.08.1",
+  "operations": 734,
+  "schemas": 1540,
+  "resources": 121,
+  "auth": "apiKey",
+  "category": "identity",
+  "license": "see source",
+  "snapshot": "experiments/corpus/snapshots/okta.yaml",
+  "lockstep_status": "compile_fail",
+  "ids_need_sanitize": 0,
+  "stages": {
+    "fetch": {
+      "status": "pass",
+      "ms": 3,
+      "detail": "snapshot experiments/corpus/snapshots/okta.yaml"
+    },
+    "parse": {
+      "status": "pass",
+      "ms": 393,
+      "detail": "734 ops"
+    },
+    "generate": {
+      "status": "pass",
+      "ms": 23,
+      "detail": "128 files"
+    },
+    "docs": {
+      "status": "pass",
+      "ms": 0
+    },
+    "skills": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "121 skills"
+    },
+    "ts_sdk": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "542672 bytes"
+    },
+    "cli": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "151818 bytes"
+    },
+    "mcp": {
+      "status": "pass",
+      "ms": 0,
+      "detail": "4571 bytes"
+    },
+    "py_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "  File \"/Users/efebarandurmaz/oss/lockstep/experiments/generation/okta/sdk.py\", line 1350"
+    },
+    "go_sdk": {
+      "status": "fail",
+      "ms": 0,
+      "detail": "gofmt timed out"
+    },
+    "execute": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "compile only in corpus pass"
+    },
+    "http": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "no credentials in corpus pass"
+    },
+    "conformance": {
+      "status": "skip",
+      "ms": 0,
+      "detail": "see live/drift labs"
+    }
+  },
+  "bytes": 3468987,
+  "sha256": "457a82fd913b3858abda99191d6b7ed6b8747447f98266d4d0dd19dcbf781a74",
+  "openapi": "3.0.3"
+}
