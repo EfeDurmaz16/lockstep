@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lockstep</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link href="https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-sans/style.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#work">Skip to demo</a>
+    <header class="top">
+      <p class="mark">Lockstep</p>
+      <nav>
+        <a href="#product">Product</a>
+        <a href="#conformance">Conformance</a>
+        <a href="#work">Demo</a>
+        <a href="#price">Pricing</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">Studio + harness</p>
+        <h1>One API. Every surface. One conformance suite.</h1>
+        <p class="lede">
+          Your TypeScript client can be green while Python returns <code>email: null</code>.
+          Lockstep runs the same job through HTTP and every generated surface. The HTTP response is the oracle.
+        </p>
+      </section>
+
+      <section class="ledger" aria-label="Conformance ledger">
+        <div class="col pass">
+          <p class="kicker">TypeScript</p>
+          <p class="verdict">PASS</p>
+          <p class="detail">get user · email is a string</p>
+        </div>
+        <div class="col fail">
+          <p class="kicker">Python</p>
+          <p class="verdict">FAIL</p>
+          <p class="detail">get user · expected string, observed null</p>
+        </div>
+      </section>
+
+      <section id="product" class="block">
+        <h2>What ships</h2>
+        <ul class="grid">
+          <li><strong>SDK</strong> Native clients from one IR. Start with TypeScript and Python.</li>
+          <li><strong>CLI</strong> <code>resource verb</code>, JSON and JSONL for agents.</li>
+          <li><strong>MCP</strong> At most 15 tools, grouped by job, not by route.</li>
+          <li><strong>Suite</strong> Same scenarios. HTTP oracle. Field-level cause.</li>
+        </ul>
+      </section>
+
+      <section id="conformance" class="block">
+        <h2>Why generators are not enough</h2>
+        <p>
+          Speakeasy and Fern emit clients. Portman and Dredd test HTTP against the spec.
+          Almost nobody compares live clients to each other against the live API, then opens a repair.
+          That is the product.
+        </p>
+      </section>
+
+      <section id="work" class="block">
+        <h2>Try a spec</h2>
+        <p>Paste OpenAPI 3 YAML or JSON. Nothing leaves the browser.</p>
+        <textarea id="spec" rows="12" spellcheck="false"></textarea>
+        <p class="actions">
+          <button type="button" id="analyze">Analyze</button>
+          <button type="button" id="sample" class="ghost">Load Widget fixture</button>
+        </p>
+        <pre id="out" hidden></pre>
+      </section>
+
+      <section id="price" class="block">
+        <h2>Pricing</h2>
+        <table>
+          <thead>
+            <tr><th>Offer</th><th>What you get</th><th>Price</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Audit</td><td>Drift report on one API</td><td>$5,000</td></tr>
+            <tr><td>Wedge</td><td>TS + MCP + harness</td><td>$22,000</td></tr>
+            <tr><td>Full kit</td><td>Plus CLI and a second language</td><td>$42,000</td></tr>
+            <tr><td>Retainer</td><td>Changelog, suite, releases</td><td>$6–8k / month</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">Numbers from sourced analogues, August 2026. Not invented occupancy metrics.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Lockstep is a studio first. The harness is what becomes software.</p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
