@@ -43,6 +43,23 @@ h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin: 0 0 16px; }
 h2 { font-size: 28px; margin: 0 0 16px; }
 .lede { font-size: 18px; color: var(--muted); max-width: 40rem; }
 
+.nums {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--seam);
+  max-width: none;
+}
+.nums > div { padding: 28px 24px; border-right: 1px solid var(--seam); }
+.nums > div:last-child { border-right: 0; }
+.num {
+  font-family: var(--display);
+  font-size: clamp(28px, 4vw, 44px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.lbl { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+
 .ledger {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -98,6 +115,8 @@ footer { color: var(--muted); border-top: 1px solid var(--seam); }
 
 @media (max-width: 700px) {
   .ledger { grid-template-columns: 1fr; }
+  .nums { grid-template-columns: 1fr 1fr; }
+  .nums > div { border-bottom: 1px solid var(--seam); }
   .top { flex-direction: column; gap: 12px; }
 }
 

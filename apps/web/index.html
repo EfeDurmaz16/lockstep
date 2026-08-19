@@ -15,8 +15,7 @@
     <header class="top">
       <p class="mark">Lockstep</p>
       <nav>
-        <a href="#product">Product</a>
-        <a href="#conformance">Conformance</a>
+        <a href="#evidence">Evidence</a>
         <a href="#work">Demo</a>
         <a href="#price">Pricing</a>
       </nav>
@@ -24,49 +23,79 @@
 
     <main>
       <section class="hero">
-        <p class="eyebrow">Studio + harness</p>
-        <h1>One API. Every surface. One conformance suite.</h1>
+        <p class="eyebrow">Measured 20 August 2026</p>
+        <h1>HTTP is the oracle.</h1>
         <p class="lede">
-          Your TypeScript client can be green while Python returns <code>email: null</code>.
-          Lockstep runs the same job through HTTP and every generated surface. The HTTP response is the oracle.
+          Give Lockstep an OpenAPI file. It emits TypeScript, Python, Go, a CLI, and MCP.
+          Then it runs the same call through live HTTP. If Python returns <code>email: null</code>, the suite fails.
         </p>
       </section>
 
-      <section class="ledger" aria-label="Conformance ledger">
+      <section class="nums" aria-label="Measured rates">
+        <div>
+          <p class="num">54</p>
+          <p class="lbl">public specs fetched</p>
+        </div>
+        <div>
+          <p class="num">90.7%</p>
+          <p class="lbl">TypeScript compile, run 2</p>
+        </div>
+        <div>
+          <p class="num">8/10</p>
+          <p class="lbl">client mutations detected</p>
+        </div>
+        <div>
+          <p class="num">1</p>
+          <p class="lbl">third-party API conformant</p>
+        </div>
+      </section>
+
+      <section class="ledger" aria-label="Widget conformance">
         <div class="col pass">
           <p class="kicker">TypeScript</p>
           <p class="verdict">PASS</p>
-          <p class="detail">get user · email is a string</p>
+          <p class="detail">Widget get user. email is a string.</p>
         </div>
         <div class="col fail">
           <p class="kicker">Python</p>
           <p class="verdict">FAIL</p>
-          <p class="detail">get user · expected string, observed null</p>
+          <p class="detail">email: expected string, observed null</p>
         </div>
       </section>
 
-      <section id="product" class="block">
-        <h2>What ships</h2>
-        <ul class="grid">
-          <li><strong>SDK</strong> Native clients from one IR. Start with TypeScript and Python.</li>
-          <li><strong>CLI</strong> <code>resource verb</code>, JSON and JSONL for agents.</li>
-          <li><strong>MCP</strong> At most 15 tools, grouped by job, not by route.</li>
-          <li><strong>Suite</strong> Same scenarios. HTTP oracle. Field-level cause.</li>
-        </ul>
+      <section id="evidence" class="block">
+        <h2>What is actually true</h2>
+        <table>
+          <thead>
+            <tr><th>Claim</th><th>Measurement</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Parse public OpenAPI</td><td>53/54 after rejecting Mailchimp’s remote-ref index</td></tr>
+            <tr><td>Generate surfaces</td><td>53/54. Stripe failed run 1 (IR too large), passed run 2</td></tr>
+            <tr><td>Compile TypeScript</td><td>55.6% raw IDs, 90.7% after sanitize</td></tr>
+            <tr><td>Compile Python</td><td>53.7% then 94.4%</td></tr>
+            <tr><td>Detect injected lies</td><td>8/10 client mutations. Missed unused Content-Type on GET</td></tr>
+            <tr><td>Live HTTP</td><td>JSONPlaceholder GET /posts/1: HTTP, TS, Python agreed</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">
+          Compile is not execute. GitHub, Box, ElevenLabs, and beehiiv still fail TypeScript compile.
+          httpbin ran all three surfaces and failed compare because it echoes headers.
+        </p>
       </section>
 
-      <section id="conformance" class="block">
-        <h2>Why generators are not enough</h2>
+      <section class="block">
+        <h2>Not a Speakeasy clone</h2>
         <p>
-          Speakeasy and Fern emit clients. Portman and Dredd test HTTP against the spec.
-          Almost nobody compares live clients to each other against the live API, then opens a repair.
-          That is the product.
+          Generators emit clients. Spec testers check HTTP against a document.
+          Lockstep compares generated surfaces to live HTTP, then names the field that drifted.
+          That is the wedge. The clients today are thin wrappers. We do not pretend they are Stripe-grade.
         </p>
       </section>
 
       <section id="work" class="block">
-        <h2>Try a spec</h2>
-        <p>Paste OpenAPI 3 YAML or JSON. Nothing leaves the browser.</p>
+        <h2>Paste a spec</h2>
+        <p>Runs the real parser in the browser. Nothing is uploaded.</p>
         <textarea id="spec" rows="12" spellcheck="false"></textarea>
         <p class="actions">
           <button type="button" id="analyze">Analyze</button>
@@ -76,19 +105,22 @@
       </section>
 
       <section id="price" class="block">
-        <h2>Pricing</h2>
+        <h2>Studio pricing</h2>
         <table>
           <thead>
             <tr><th>Offer</th><th>What you get</th><th>Price</th></tr>
           </thead>
           <tbody>
-            <tr><td>Audit</td><td>Drift report on one API</td><td>$5,000</td></tr>
-            <tr><td>Wedge</td><td>TS + MCP + harness</td><td>$22,000</td></tr>
+            <tr><td>Audit</td><td>The report we already produce: inventory, compile matrix, failures</td><td>$5,000</td></tr>
+            <tr><td>Wedge</td><td>TS + MCP + harness on one sandbox API</td><td>$22,000</td></tr>
             <tr><td>Full kit</td><td>Plus CLI and a second language</td><td>$42,000</td></tr>
             <tr><td>Retainer</td><td>Changelog, suite, releases</td><td>$6–8k / month</td></tr>
           </tbody>
         </table>
-        <p class="fine">Numbers from sourced analogues, August 2026. Not invented occupancy metrics.</p>
+        <p class="fine">
+          Analogues, not occupancy metrics. We would not pay $22k yet for compile-only output.
+          We would pay $5k for this audit on our API, then $22k if a sandbox suite goes green.
+        </p>
       </section>
     </main>
 

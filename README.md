@@ -32,7 +32,13 @@ pnpm build
 node dist/src/cli.js ingest examples/widget/openapi.yaml --out ir.json
 node dist/src/cli.js generate examples/widget/openapi.yaml --out generated/widget
 node dist/src/cli.js stats examples/widget/openapi.yaml
+node dist/src/cli.js run examples/widget/openapi.yaml
+node dist/src/cli.js campaign --sanitize
+node dist/src/cli.js drift
+node dist/src/cli.js live
 ```
+
+Measured evidence lives in `experiments/`. Do not read the landing page as occupancy.
 
 ## What we do not do
 
