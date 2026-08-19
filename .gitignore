@@ -13,7 +13,6 @@ coverage/
 generated/
 .lockstep/
 apps/web/dist/
-corpus/raw/
 __pycache__/
 *.pyc
 .pytest_cache/
