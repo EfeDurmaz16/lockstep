@@ -1,0 +1,244 @@
+{
+  "checked": "2026-08-20",
+  "source": "Official OpenAPI URL research after generation-lab-0.3. HTTP GET plus openapi/swagger parse. Not scored in results.json.",
+  "already_in_corpus": [
+    "cloudflare",
+    "digitalocean",
+    "klaviyo",
+    "kubernetes",
+    "sentry",
+    "grafana",
+    "algolia-search",
+    "neon",
+    "launchdarkly",
+    "n8n",
+    "coingecko",
+    "openfoodfacts",
+    "zoom"
+  ],
+  "new_candidates": [
+    {
+      "id": "chargebee",
+      "name": "Chargebee API v2",
+      "url": "https://raw.githubusercontent.com/chargebee/openapi/main/spec/chargebee_api_v2_pc_v2_spec.json",
+      "repository": "https://github.com/chargebee/openapi",
+      "category": "payments",
+      "why": "Official Chargebee billing OpenAPI 3.1.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "datadog-v2",
+      "name": "Datadog API v2",
+      "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-python/master/.generator/schemas/v2/openapi.yaml",
+      "repository": "https://github.com/DataDog/datadog-api-client-python",
+      "category": "ops",
+      "why": "Official Datadog v2 schema from the Python client generator.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "datadog-v1",
+      "name": "Datadog API v1",
+      "url": "https://raw.githubusercontent.com/DataDog/datadog-api-client-typescript/master/.generator/schemas/v1/openapi.yaml",
+      "repository": "https://github.com/DataDog/datadog-api-client-typescript",
+      "category": "ops",
+      "why": "Official Datadog v1 schema from the TypeScript client generator.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "grafana-oas3",
+      "name": "Grafana HTTP API (OpenAPI 3)",
+      "url": "https://raw.githubusercontent.com/grafana/grafana/main/public/openapi3.json",
+      "repository": "https://github.com/grafana/grafana",
+      "category": "ops",
+      "why": "Official Grafana OpenAPI 3 next to the merged Swagger already in the corpus.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "supabase-auth",
+      "name": "Supabase Auth (GoTrue)",
+      "url": "https://raw.githubusercontent.com/supabase/gotrue/master/openapi.yaml",
+      "repository": "https://github.com/supabase/gotrue",
+      "category": "identity",
+      "why": "Official GoTrue OpenAPI.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "supabase-management",
+      "name": "Supabase Management API",
+      "url": "https://api.supabase.com/api/v1-yaml",
+      "repository": "https://github.com/supabase/supabase",
+      "category": "cloud",
+      "why": "Live official Supabase management YAML.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "circleci-v2",
+      "name": "CircleCI API v2",
+      "url": "https://circleci.com/api/v2/openapi.json",
+      "repository": "https://github.com/CircleCI-Public/circleci-cli",
+      "category": "ops",
+      "why": "Official hosted CircleCI v2 OpenAPI. Corpus already has v1.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "huggingface-hub",
+      "name": "Hugging Face Hub API",
+      "url": "https://huggingface.co/.well-known/openapi.json",
+      "repository": "https://github.com/huggingface/huggingface_hub",
+      "category": "ai",
+      "why": "Official Hub OpenAPI from huggingface.co.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI Platform API",
+      "url": "https://raw.githubusercontent.com/mistralai/platform-docs-public/main/openapi.yaml",
+      "repository": "https://github.com/mistralai/platform-docs-public",
+      "category": "ai",
+      "why": "Official Mistral platform OpenAPI.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere Platform API",
+      "url": "https://raw.githubusercontent.com/cohere-ai/cohere-developer-experience/main/cohere-openapi.yaml",
+      "repository": "https://github.com/cohere-ai/cohere-developer-experience",
+      "category": "ai",
+      "why": "Official Cohere OpenAPI.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "azure-openai",
+      "name": "Azure OpenAI Inference",
+      "url": "https://raw.githubusercontent.com/Azure/azure-rest-api-specs/main/specification/cognitiveservices/data-plane/AzureOpenAI/inference/stable/2024-06-01/inference.json",
+      "repository": "https://github.com/Azure/azure-rest-api-specs",
+      "category": "ai",
+      "why": "Official Azure OpenAI inference slice.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "meilisearch",
+      "name": "Meilisearch",
+      "url": "https://github.com/meilisearch/meilisearch/releases/latest/download/meilisearch-openapi.json",
+      "repository": "https://github.com/meilisearch/meilisearch",
+      "category": "search",
+      "why": "Official Meilisearch OpenAPI on GitHub releases.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "elastic-stack",
+      "name": "Elasticsearch",
+      "url": "https://raw.githubusercontent.com/elastic/elasticsearch-specification/main/output/openapi/elasticsearch-openapi.json",
+      "repository": "https://github.com/elastic/elasticsearch-specification",
+      "category": "search",
+      "why": "Official generated Elasticsearch REST OpenAPI.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "mercadopago",
+      "name": "Mercado Pago",
+      "url": "https://raw.githubusercontent.com/mercadopago/openapi/main/spec3.yaml",
+      "repository": "https://github.com/mercadopago/openapi",
+      "category": "payments",
+      "why": "Official Mercado Pago OpenAPI 3.1.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "docusign-esign",
+      "name": "DocuSign eSignature REST",
+      "url": "https://raw.githubusercontent.com/docusign/OpenAPI-Specifications/master/esignature.rest.swagger-v2.1.json",
+      "repository": "https://github.com/docusign/OpenAPI-Specifications",
+      "category": "productivity",
+      "why": "Official DocuSign eSignature Swagger 2.0.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "canva-connect",
+      "name": "Canva Connect API",
+      "url": "https://www.canva.dev/sources/connect/api/latest/api.yml",
+      "repository": "https://github.com/canva-sdks/canva-connect-api-starter-kit",
+      "category": "productivity",
+      "why": "Official Canva Connect OpenAPI from canva.dev.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "figma",
+      "name": "Figma REST API",
+      "url": "https://raw.githubusercontent.com/figma/rest-api-spec/main/openapi/openapi.yaml",
+      "repository": "https://github.com/figma/rest-api-spec",
+      "category": "productivity",
+      "why": "Official Figma REST OpenAPI.",
+      "bundled": true,
+      "source_kind": "official-github"
+    },
+    {
+      "id": "render",
+      "name": "Render API",
+      "url": "https://api-docs.render.com/openapi/render-public-api-1.json",
+      "repository": "https://github.com/renderinc/api-docs",
+      "category": "cloud",
+      "why": "Official Render public OpenAPI.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "inngest",
+      "name": "Inngest Cloud API v2",
+      "url": "https://api-docs.inngest.com/api-specs/v2.json",
+      "repository": "https://github.com/inngest/inngest",
+      "category": "ops",
+      "why": "Official Inngest cloud OpenAPI v2.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "sonarqube-v2",
+      "name": "SonarQube Web API v2",
+      "url": "https://next.sonarqube.com/sonarqube/api/v2/api-docs",
+      "repository": "https://github.com/SonarSource/sonarqube",
+      "category": "ops",
+      "why": "Official SonarQube v2 OpenAPI from the public demo host.",
+      "bundled": true,
+      "source_kind": "official-docs"
+    },
+    {
+      "id": "hubspot-contacts",
+      "name": "HubSpot CRM Contacts",
+      "url": "https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Contacts/Rollouts/424/v3/contacts.json",
+      "repository": "https://github.com/HubSpot/HubSpot-public-api-spec-collection",
+      "category": "crm",
+      "why": "Official HubSpot Contacts v3 slice. HubSpot publishes per-resource specs.",
+      "bundled": false,
+      "source_kind": "official-github"
+    }
+  ],
+  "unsupported": [
+    { "id": "linear", "reason": "GraphQL-only. No official REST OpenAPI." },
+    { "id": "shopify", "reason": "No official bundled OpenAPI. REST deprecated toward GraphQL." },
+    { "id": "fastly", "reason": "No official static bundled spec found." },
+    { "id": "vault", "reason": "OpenAPI served at runtime. No stable public raw file verified." },
+    { "id": "temporal", "reason": "gRPC/proto primary. Hosted OpenAPI 404." },
+    { "id": "microsoft-graph", "reason": "Official spec exists but is too large for a single-file fetch in this lab." }
+  ],
+  "notes": [
+    "Anthropic's official spec URL is hash-versioned via anthropics/anthropic-sdk-python .stats.yml. Not listed as a stable corpus URL.",
+    "n8n's official file is in the corpus. A lone download has 0 operations because paths are sibling $ref files.",
+    "These candidates are not in results.json until someone adds them to index.json and reruns the lab."
+  ]
+}
