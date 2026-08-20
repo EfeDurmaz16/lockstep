@@ -650,7 +650,7 @@ function renderNorms(): string {
   ].join("\n");
 }
 
-function renderHtml(result: AuditResult): string {
+export function renderHtml(result: AuditResult): string {
   const tally = counts(result.findings);
   const top = result.findings[0];
   const rows = result.runs
@@ -743,8 +743,9 @@ CLIENT ${escape(JSON.stringify(finding.observed))}</pre>
 `;
 }
 
-function escape(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function escape(value: string | undefined | null): string {
+  // A finding whose client never executed has no expected/observed; render blanks, not a crash.
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 export function summarizeMismatches(mismatches: Mismatch[]): string {

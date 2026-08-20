@@ -60,3 +60,17 @@ describe("local check", () => {
     }
   });
 });
+
+describe("audit html", () => {
+  it("renders a finding that has no expected or observed body", async () => {
+    const { renderHtml } = await import("../src/audit.js");
+    const html = renderHtml({
+      name: "Cold",
+      company: "Cold",
+      mode: "live",
+      findings: [{ id: "F1", severity: "high", title: "client never executed", cause: "import failed", expected: undefined, observed: undefined, impact: undefined, scenario: "s", operation: "op" }],
+      runs: [{ scenario: "s", report: { ok: false, mismatches: [{ cause: "boom" }] } }],
+    } as never);
+    expect(html).toContain("client never executed");
+  });
+});
