@@ -7,7 +7,7 @@ Autonomous run. Law: `AGENTS.md`, `DECISIONS.md`, `docs/why-these-decisions.md`.
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | M1 | detection full% / partial% (first 70 of `experiments/research/incidents.json`) | 14 / 31 | 20 / 31 | 40 full |
-| M2 | cold-api minutes, `lockstep init` to audit folder, no hand-written adapter | unmeasured | unmeasured | <30 |
+| M2 | cold-api minutes, `lockstep init` to audit folder, no hand-written adapter | unmeasured | 6 min | <30 |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 96 / 96 / 96 | 98 / 98 / 98 | no regress |
 | M4 | `pnpm check` | green | green | green |
 
@@ -56,7 +56,7 @@ DONE. Gates G1-G9 are closed. Do not pad.
 
 Before: M1 14/31, M2 unmeasured, M3 96/96/96, M4 green. G1-G9 open.
 
-After: M1 20/31 (14 yes / 22 partial / 34 no on 70). M2 still unmeasured. M3 98/98/98. M4 green. G1-G9 closed.
+After: M1 20/31 (14 yes / 22 partial / 34 no on 70). M2 measured at 6 minutes on PokeAPI (see below). M3 98/98/98. M4 green. G1-G9 closed.
 
 M1 is below the 40 full target. The remaining no rows are undocumented paths, streaming, webhooks, languages we do not execute, and package skew we do not run. Types-only moved three incidents (wd-012, wd-041, wd-043). Discriminator moved wd-069. More full points need a published client we can execute or a GET we can type-check. That is not more generators.
 
@@ -69,6 +69,19 @@ Keep the package private. `pnpm pack` plus `pnpm add -D` is the tested stranger 
 ## Next thing only a human can do
 
 Get one real sandbox (Polar first) or decide the package stays private. Not more compiler work.
+
+
+## M2 measured (reviewer, 2026-08-21)
+
+Cold flow on PokeAPI (never a configured project; it was a patrol GET target): tarball install (untimed) then init, spec fetch, inspect, generate, adapt pokebase, propose, operator review, live audit. Wall clock to a written audit folder: 6 minutes. Target was under 30.
+
+Detours the clock absorbed, all real:
+- Open Library was the first pick and died honestly: `openlibrary-client` cannot be pip-installed at all (its own pins conflict on every version pair). A dead published client is a market fact, not a Lockstep bug.
+- `audit` crashed rendering HTML when a finding had no expected/observed body. Fixed and committed with a regression test (escape is now total).
+- `adapt` writes the drafted class into adapters/python.py but does not update `clients[].className` in lockstep.yaml; the runner then reports every op as "did not execute". Operator fixed by hand. OPEN product gap.
+- pokebase returns lazy APIResource objects; the Python runner cannot json-dump them ("Circular reference detected"), so response compare fails on object-style SDKs. Request-side wire compare still works. OPEN gap, same family as the Pydantic dump rule.
+
+The 20-scenario folder was written on every run, including the failing ones. The demo claim "your sandbox to a folder in under 30 minutes" is now a measured 6.
 
 ## STEERING (reviewing session, read this every cycle)
 
