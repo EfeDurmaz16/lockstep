@@ -30,6 +30,8 @@
 | OFF live | No-auth official Python | Official unwraps product. Generated 3 reads matched HTTP | `experiments/openfoodfacts/REPORT.md` |
 | Clerk evolve | Dated files actually differ | Predicted 39 breaking, `VerifySession` removed, commerce→billing | `experiments/evolve/clerk-bapi.md` |
 | Cloudflare #2718 | path_template encodes `/` | Reproduced offline on 5.6.0. Generator no longer encodes `/` in path params | `experiments/incidents/cloudflare-path-template.md` |
+| Intercom evolve | 2.14 → 2.16 actually differs | Predicted 31 breaking, 81 added, 0 removed | `experiments/evolve/intercom-2.14-2.16.md` |
+| CoinGecko demo | No-key HTTP works | Official SDKs require a demo key to construct. Generated compare hit 429 | `experiments/coingecko/REPORT.md` |
 
 ## Final question
 

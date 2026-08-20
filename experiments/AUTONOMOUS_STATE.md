@@ -8,7 +8,7 @@ One system. Harbor is a reference environment, not a customer.
 
 ## Current highest-leverage problem
 
-Real spec-to-spec change with observed impact. Clerk Backend 2024-10-01 → 2026-05-12 is predicted only. CoinGecko is the next no-key Level 2 target.
+Observed impact on a real dated spec pair (Clerk or Intercom) needs a foreign token. Official CoinGecko SDKs need a demo key.
 
 ## Current experiment
 
@@ -16,15 +16,15 @@ Level 2 published-client verification plus real API evolution.
 
 ## Last proven result
 
-Polar Python `1.0.0a17` on 3.11: empty lists match HTTP; Organization extras are on the wire and absent from OpenAPI 2026-04. Official TS keeps them. Not a Polar SDK bug. Clerk predicted 39 breaking / 22 warning / 40 safe. Open Food Facts: official `get` unwraps `product`; generated product / attribute_groups / search matched HTTP. Cloudflare `path_template` still encodes `/`. Wild headline stays 70 / 14% / 54%.
+Polar Python `1.0.0a17` on 3.11: empty lists match HTTP; Organization extras are on the wire and absent from OpenAPI 2026-04. Official TS keeps them. Not a Polar SDK bug. Clerk predicted 39 breaking. Intercom 2.14→2.16 predicted 31 breaking, 81 added, 0 removed. Open Food Facts generated reads matched HTTP. Cloudflare `path_template` still encodes `/`. Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
-No paying customer. Clerk observed impact needs a Clerk secret.
+No paying customer. Clerk/Intercom observed impact need secrets. CoinGecko official SDK needs a demo key. This IP hit CoinGecko 429.
 
 ## Next action
 
-CoinGecko HTTP vs official SDK, or Intercom 2.14→2.16 predicted impact, or bundle multi-file OpenAPI `$ref`s.
+Wait out CoinGecko 429 and compare generated ping/price, or bundle multi-file OpenAPI `$ref`s, or reproduce Twilio content-type with a test account.
 
 ## Important rejected ideas
 

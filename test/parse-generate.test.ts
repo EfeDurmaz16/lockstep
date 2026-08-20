@@ -111,6 +111,15 @@ paths:
       schemas: {},
       source: { openapi: "3.1.0", pathCount: 0, operationCount: 0 },
     })).toBe("OpenFoodFactsClient");
+    expect(clientClassName({
+      name: "CoinGecko Demo API",
+      version: "3.0.0",
+      baseUrl: "https://api.coingecko.com/api/v3",
+      auth: "apiKey",
+      resources: [],
+      schemas: {},
+      source: { openapi: "3.0.0", pathCount: 0, operationCount: 0 },
+    })).toBe("CoinGeckoDemoClient");
   });
 
   it("python lie nulls email on get", () => {

@@ -124,6 +124,7 @@ function asciiName(name: string): string {
 
 export function clientClassName(api: ApiIR): string {
   const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " ")).split(" ").filter(Boolean);
+  if (parts.at(-1)?.toLowerCase() === "api") parts.pop();
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   return pascal.endsWith("Client") ? pascal : `${pascal}Client`;
 }
