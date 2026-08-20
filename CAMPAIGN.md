@@ -11,7 +11,7 @@ Autonomous run. Law: `AGENTS.md`, `DECISIONS.md`, `docs/why-these-decisions.md`.
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 96 / 96 / 96 | 98 / 98 / 98 | no regress |
 | M4 | `pnpm check` | green | green | green |
 
-M1 is the 70-case headline (14 yes = 20%, 22 partial = 31%). Not the 100-row union. Every new full point names an incident id and a runnable repro.
+M1 is the 70-case headline (14 yes = 20%, 22 partial = 31%, 34 no = 49%). Not the 100-row union. Every new full point names an incident id and a runnable repro.
 
 M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count empty parses.
 
@@ -27,15 +27,17 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 | G6 ci proof | closed | real leftover audit job; Harbor lie exit 1, fix exit 0; `docs/ci.md` links `experiments/ci/` |
 | G7 mcp bakeoff | closed | Harbor code-mode MCP 20/20; tools search+execute |
 | G8 demo artifact | closed | `lockstep audit --demo` HTML from one command; sow matches the audit folder |
-| G9 sweep | open | docs match post-campaign knobs; tarball install reaches `check` green |
+| G9 sweep | closed | docs match post-campaign knobs; tarball install reaches `check` green |
 
 ## BLOCKED
 
-(none)
+- M2 cold-api minutes. A timed `lockstep init` on an unconfigured public API to a written audit folder needs a human to pick the API and accept GET-only live traffic. This run never clocked that path. Unblocks: choose the API, run the clock, do not write an adapter by hand.
+- npm publish. Human call. See the recommendation below. Unblocks: a human decides to publish or to keep the package private.
+- Docker/`act` for a foreign GitHub Actions run. G6 used a leftover `ci/lockstep.yml` audit job against Harbor instead. Unblocks: a Docker daemon, or a scratch GitHub repo a human owns.
 
 ## Attempt
 
-G9: docs match post-campaign knobs. Tarball install reaches `lockstep check` green from the docs only.
+DONE. Gates G1-G9 are closed. Do not pad.
 
 ## Work log
 
@@ -47,7 +49,26 @@ G9: docs match post-campaign knobs. Tarball install reaches `lockstep check` gre
 - G5: `patrol` GET loop. Live 6/6 200 on Jikan, PokeAPI, OFF, Whop, Polar. Two dated runs, diff 0 new / 0 gone. Field-drop repro in `test/patrol.test.ts`. M1 20/31. M3 98/98/98. 136 tests. `b2c4b06`.
 - G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable. `6877cda`.
 - G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests. `0ebb0e7`.
-- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the $5k audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests.
+- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the $5k audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests. `a0ea585`.
+- G9: docs and website now say 20% / 31% / 49% on the unfiltered 70. Every lockstep.yaml knob has a default in `docs/config.md`. Tarball install from `docs/install.md` reaches `lockstep check` green on the init stub. M1 20/31. M3 98/98/98. 143 tests.
+
+## Report
+
+Before: M1 14/31, M2 unmeasured, M3 96/96/96, M4 green. G1-G9 open.
+
+After: M1 20/31 (14 yes / 22 partial / 34 no on 70). M2 still unmeasured. M3 98/98/98. M4 green. G1-G9 closed.
+
+M1 is below the 40 full target. The remaining no rows are undocumented paths, streaming, webhooks, languages we do not execute, and package skew we do not run. Types-only moved three incidents (wd-012, wd-041, wd-043). Discriminator moved wd-069. More full points need a published client we can execute or a GET we can type-check. That is not more generators.
+
+Gates closed: G1-G9. Blocked: M2 timing, npm publish, Docker/`act` on a foreign workflow.
+
+## npm recommendation
+
+Keep the package private. `pnpm pack` plus `pnpm add -D` is the tested stranger install, and `test/install.test.ts` proves `lockstep check` is green on the init stub. Publishing to npm would imply `pnpm add lockstep` is a product. There is no paying customer and no public GitHub remote. The $5k audit is still the only offer. Do not publish until a human wants that install path for a real buyer.
+
+## Next thing only a human can do
+
+Get one real sandbox (Polar first) or decide the package stays private. Not more compiler work.
 
 ## STEERING (reviewing session, read this every cycle)
 

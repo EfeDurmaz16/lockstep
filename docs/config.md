@@ -48,23 +48,30 @@ scenarios: ./scenarios/proposed.yaml
 
 ## Keys
 
-| Key | Role |
-| --- | --- |
-| `api.spec` | OpenAPI file for inspect, generate, check, propose, serve |
-| `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` |
-| `api.tokenEnv` | Environment variable that holds the token. Default `LOCKSTEP_TOKEN` |
-| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` |
-| `generate.out` | Directory for `lockstep generate`. Default `generated/` |
-| `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` |
-| `evolve.scenarios` | Path params for live observe |
-| `clients` | Published SDK adapters. Official clients are not auto-discovered |
-| `includeGenerated` | Compare generated clients to HTTP. Default false |
-| `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey`. Default unset |
-| `overlay.servers` | Replace servers / swagger host. Default unset |
-| `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined. Default unset |
-| `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched. A rewritten path that leaves the spec directory is refused. Default unset |
-| `scenarios` | Audit scenario file or directory |
+| Key | Role | Default |
+| --- | --- | --- |
+| `name` | Audit title | unset |
+| `company` | Buyer or reference label | unset |
+| `mode` | `static`, `replay`, or `live` | `live` in the init template |
+| `api.spec` | OpenAPI file for inspect, generate, check, propose, serve | required for those commands |
+| `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
+| `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
+| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
+| `generate.out` | Directory for `lockstep generate` | `generated/` |
+| `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` | unset |
+| `evolve.scenarios` | Path params for live observe | unset |
+| `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
+| `includeGenerated` | Compare generated clients to HTTP | `false` |
+| `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
+| `redactExtraKeys` | Extra secret key names to redact on write | unset |
+| `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
+| `overlay.servers` | Replace servers / swagger host | unset |
+| `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
+| `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched. A rewritten path that leaves the spec directory is refused | unset |
+| `scenarios` | Audit scenario file or directory | unset |
 
-`lockstep audit` defaults to `./lockstep.yaml`. `lockstep diff --observe --base-url` is the only live GET probe. It does not POST.
+`lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep diff --observe --base-url` is the only live GET probe. It does not POST.
 
 `lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.
+
+Do not put a token value in this file. Harbor fixtures may name `token` for the local reference key only.

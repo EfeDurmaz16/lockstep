@@ -36,11 +36,11 @@ Verdicts: **yes** / **partial** / **no**. Scoring is harsh. See `wild-drift.md` 
 
 ## Scoreboard
 
-**Unfiltered (wd-001..070): 70. Yes: 10 (14%). Partial: 22 (31%). No: 38 (54%).** This is the public number.
+**Unfiltered (wd-001..070): 70. Yes: 14 (20%). Partial: 22 (31%). No: 34 (49%).** This is the public number.
 
 **Pass 3 filtered (wd-071..100): 30. Yes: 19. Partial: 11. No: 0.** Generator throws and published-SDK throws only.
 
-**Union if blended: 100. Yes: 29. Partial: 33. No: 38.** Do not market 29%.
+**Union if blended: 100. Yes: 33. Partial: 33. No: 34.** Do not market the blended yes rate.
 
 New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match the original notes.
 

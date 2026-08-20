@@ -31,7 +31,9 @@ pnpm exec lockstep generate
 pnpm exec lockstep check
 ```
 
-`pnpm exec lockstep demo-harbor` runs the Harbor reference demo from the installed package. Harbor is not a customer. It does not need Harbor files in your repo.
+`pnpm exec lockstep check` is green on the stub spec `init` writes. That is generated clients vs a local reference server, not a published-client audit.
+
+`pnpm exec lockstep audit --demo` runs the Harbor reference before/after from the installed package and writes `harbor-demo.html`. Harbor is not a customer. It does not need Harbor files in your repo.
 
 `lockstep init` writes `lockstep.yaml`, `adapters/`, a stub `openapi.yaml` if you do not already have one, and `scenarios/proposed.yaml`.
 

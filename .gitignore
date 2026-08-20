@@ -20,6 +20,7 @@ experiments/generation/*/
 !experiments/generation/fixtures/**
 lockstep-out/
 lockstep-audit/
+lockstep-*.tgz
 experiments/demo/harbor-before/
 experiments/demo/harbor-after/
 .cursor/

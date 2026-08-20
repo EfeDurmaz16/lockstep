@@ -20,6 +20,8 @@ pnpm lockstep help --all
 | `diff --observe --base-url` | Live GET probes. Exit 1 only if a predicted removal is gone |
 | `regenerate` | Which generated files change |
 | `audit` | Published clients vs live HTTP |
+| `audit --demo` | Harbor before/after folders and `harbor-demo.html` |
+| `adapt` | Draft a published-SDK adapter from a sandbox install |
 | `init` | Write `lockstep.yaml` |
 
 Lab commands stay behind `lockstep help --all`.

@@ -9,6 +9,8 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Store the token | human | automate later | Env var `LOCKSTEP_TOKEN`. Never commit. Redaction is automatic on write. |
 | Point `lockstep.yaml` at spec, base URL, adapters | human | keep human | Customer should not learn Lockstep internals. We fill this. |
 | Write adapters for official SDKs | human | review draft | `lockstep adapt` drafts from a sandbox install. A human reviews before audit. |
+| Patch a lying customer spec | human | keep human | `overlay` in lockstep.yaml fixes auth, servers, operationIds, and local `$ref` maps. Remote `$ref` URLs stay refused. |
+| Types-only compare | machine | automate immediately | `lockstep types` vs a GET URL. The published client is not executed. |
 | `lockstep propose` candidate scenarios | machine | automate immediately | Done. IR → ranked YAML with `TODO_*`. |
 | `lockstep diff` two specs | machine | automate immediately | Done. Semantic IR diff + surface hit list. Humans still judge whether a breaking change is intended. |
 | Replace `TODO_*` with real ids and bodies | human | keep human | Machine cannot know their fixture data. |
@@ -20,6 +22,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Write the executive story | human | automate later | Folder is generated. Tone still needs a pass. |
 | Customer review of findings | human | keep human | Record scores in `experiments/sales/finding-quality.md`. |
 | Leave `ci/lockstep.yml` | machine | automate immediately | They opt in. We do not require CI adoption. |
+| Harbor screen-share HTML | machine | automate immediately | `lockstep audit --demo`. Harbor is not a customer. |
 | Publish a case study | human | keep human | Only with permission. |
 
 ## Automate immediately

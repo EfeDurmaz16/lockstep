@@ -28,10 +28,10 @@ After `pnpm build`, `pnpm lockstep` is the product command. You do not need `nod
 To install Lockstep into another repository, pack it and add the tarball. See `docs/install.md`.
 
 ```bash
-pnpm lockstep demo-harbor
+pnpm lockstep audit --demo
 ```
 
-`demo-harbor` starts the Harbor reference API (not a customer), runs 13 scenarios against the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before`, patches Python, and writes `lockstep-audit/harbor-after`.
+`lockstep audit --demo` starts the Harbor reference API (not a customer), runs the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before` and `harbor-after`, and writes `harbor-demo.html` from that run's finding counts. `demo-harbor` is the same run.
 
 ## Your API
 
@@ -59,7 +59,7 @@ Measured evidence lives in `experiments/`. Compile success is not API compatibil
 
 ## What we do not do
 
-We do not invent testimonials. We do not claim we catch Stripe drift. We do not hide the 14% detect rate. We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
+We do not invent testimonials. We do not claim we catch Stripe drift. We do not hide the 20% detect rate on 70 unfiltered incidents (31% partial, 49% miss). We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
 
 ## License
 

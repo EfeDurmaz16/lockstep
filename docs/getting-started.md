@@ -14,13 +14,13 @@ pnpm lockstep help
 ## Reference demo
 
 ```bash
-pnpm lockstep demo-harbor
+pnpm lockstep audit --demo
 pnpm lockstep demo-evolve
 ```
 
 Harbor is a Lockstep reference environment. It is not a customer.
 
-`demo-harbor` runs 13 scenarios against published TypeScript (PASS) and published Python 0.1.0 (4 findings), then the fixed Python (0 findings).
+`lockstep audit --demo` runs the published TypeScript (PASS) and published Python 0.1.0 (findings from that run), then the fixed Python (0 findings on the last run). It writes `harbor-demo.html` from those counts. `demo-harbor` is the same run.
 
 `demo-evolve` diffs Harbor 2026-08 against 2026-09, then probes breaking changes on a v2 reference server. Country and cancelled are observed. Email nullable stays predicted. Exit code 1 because the reference probes failed.
 
@@ -63,4 +63,4 @@ See `docs/config.md`, `docs/cli.md`, `docs/generate.md`, `docs/verification.md`,
 
 ## What this is not
 
-A Speakeasy replacement. A hosted control plane. A claim that we catch 54% of public SDK incidents. We miss those. See `/misses.html` and `experiments/research/taxonomy.md`.
+A Speakeasy replacement. A hosted control plane. A claim that we catch most public SDK incidents. On 70 unfiltered cases we catch 20%, partial 31%, miss 49%. See `/misses.html` and `experiments/research/taxonomy.md`.
