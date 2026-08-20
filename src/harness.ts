@@ -10,6 +10,8 @@ import { jsIdent, pyIdent } from "./ident.js";
 import { jsonEqual, meaningfulHeaderDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
+import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
+import { withFetchTrace, type WireTrace } from "./wire.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -53,6 +55,7 @@ export interface Observation {
   response?: ResponseTrace;
   label?: string;
   clientId?: string;
+  wire?: WireTrace[];
 }
 
 export interface Mismatch {
@@ -225,26 +228,38 @@ export async function runTs(
     const request = plannedRequest(api, step, options);
     try {
       const route = routesFromIr(api).find((item) => item.operationId === step.operationId);
-      const value = route
-        ? await invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep")
-        : await client[typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)](
-            ...[
-              ...op.pathParams.map((p) => step.args[p.name]),
-              ...(op.body ? [step.body] : []),
-              ...(op.queryParams.length ? [step.query ?? {}] : []),
-            ],
-          );
+      const { value, traces } = await withFetchTrace(async () => {
+        if (route) {
+          return invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep");
+        }
+        return client[typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)](
+          ...[
+            ...op.pathParams.map((p) => step.args[p.name]),
+            ...(op.body ? [step.body] : []),
+            ...(op.queryParams.length ? [step.query ?? {}] : []),
+          ],
+        );
+      });
       validateValue(op.success, value, step.name);
       const recorded = client.lastRequest as RequestTrace | undefined;
+      const wire = traces[0];
       out.push({
         surface: "ts",
         step: step.name,
         ok: true,
+        status: wire?.status,
         value,
         request: recorded
           ? { method: recorded.method, url: recorded.url, headers: recorded.headers, body: recorded.body }
-          : request,
-        response: { status: 200, headers: {}, body: value },
+          : wire
+            ? { method: wire.method, url: wire.url, headers: wire.requestHeaders, body: wire.requestBody }
+            : request,
+        response: {
+          status: wire?.status ?? 200,
+          headers: wire?.responseHeaders ?? {},
+          body: wire?.responseBody ?? value,
+        },
+        wire: traces,
       });
     } catch (error) {
       out.push({
@@ -269,6 +284,7 @@ export async function runPython(
   const options = asRunOptions(baseUrlOrOptions);
   const script = `
 import json, os, sys
+${PYTHON_WIRE_PRELUDE}
 sys.path.insert(0, ${JSON.stringify(sdkPath.replace(/\/sdk\.py$/, ""))})
 from sdk import ${className}
 token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
@@ -314,9 +330,13 @@ for step in steps:
                 value = fn(*positional, query=query or {})
             else:
                 value = fn(*positional)
-        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": getattr(client, "last_request", None)})
+        traces = list(WIRE)
+        WIRE.clear()
+        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": getattr(client, "last_request", None), "wire": traces})
     except Exception as error:
-        out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error)})
+        traces = list(WIRE)
+        WIRE.clear()
+        out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error), "wire": traces})
 print(json.dumps(out))
 `;
   const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);

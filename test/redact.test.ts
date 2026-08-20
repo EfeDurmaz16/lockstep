@@ -9,6 +9,9 @@ import { loadAuditConfig, runAudit } from "../src/audit.js";
 describe("redact", () => {
   it("redacts bearer headers, token keys, and known secret values", () => {
     expect(redactString("Bearer harbor_test_key")).toBe(REDACTED);
+    expect(redactString("Authorization: Bearer polar_oat_exampletokenvalue")).toBe(
+      `Authorization: ${REDACTED}`,
+    );
     expect(redactValue({ authorization: "Bearer abc", email: "ada@example.com" })).toEqual({
       authorization: REDACTED,
       email: "ada@example.com",
