@@ -1,5 +1,4 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -300,26 +299,73 @@ export function refuseRemotePackage(pkg: string): void {
   }
 }
 
+export function scrubbedEnv(): Record<string, string> {
+  const keep = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"];
+  const out: Record<string, string> = {};
+  for (const name of keep) {
+    const value = process.env[name];
+    if (value !== undefined) out[name] = value;
+  }
+  return out;
+}
+
 export function installPublished(pkg: string, language: "ts" | "py", sandbox = join(tmpdir(), `lockstep-adapt-${process.pid}-${Date.now()}`)): string {
   refuseRemotePackage(pkg);
   mkdirSync(sandbox, { recursive: true });
   if (language === "py") {
-    const result = spawnSync("python3", ["-m", "pip", "install", "--target", sandbox, "--disable-pip-version-check", pkg], {
-      encoding: "utf8",
-    });
-    if (result.status !== 0) throw new Error(result.stderr || result.stdout || "pip install failed");
+    const result = spawnSync(
+      "python3",
+      ["-m", "pip", "install", "--target", sandbox, "--disable-pip-version-check", "--only-binary=:all:", pkg],
+      { encoding: "utf8", env: scrubbedEnv() },
+    );
+    if (result.status !== 0) throw new Error(result.stderr || result.stdout || "pip install failed (adapt installs wheels only; no sdist builds)");
     return sandbox;
   }
-  const result = spawnSync("npm", ["install", "--prefix", sandbox, "--omit=dev", "--no-fund", "--no-audit", pkg], {
+  const result = spawnSync("npm", ["install", "--prefix", sandbox, "--omit=dev", "--no-fund", "--no-audit", "--ignore-scripts", pkg], {
     encoding: "utf8",
+    env: scrubbedEnv(),
   });
   if (result.status !== 0) throw new Error(result.stderr || result.stdout || "npm install failed");
   return sandbox;
 }
 
+// Mirrors walkExports, but runs inside a token-free subprocess so untrusted
+// package code never executes in the Lockstep process.
+const NPM_WALK_SCRIPT = `
+const { createRequire } = require("node:module");
+const req = createRequire(process.argv[1] + "/package.json");
+const mod = req(process.argv[2]);
+const seen = new Set();
+function walk(v, prefix, depth) {
+  if (depth > 3 || v == null) return;
+  if (v === Object.prototype || v === Function.prototype) return;
+  if (typeof v === "function") {
+    if (prefix) seen.add(prefix);
+    if (v.prototype) walk(v.prototype, prefix, depth + 1);
+    return;
+  }
+  if (typeof v !== "object") return;
+  const keys = new Set([...Object.getOwnPropertyNames(v), ...Object.keys(v)]);
+  for (const key of keys) {
+    if (key === "constructor" || key === "prototype" || key.startsWith("_")) continue;
+    let child;
+    try { child = v[key]; } catch { continue; }
+    const next = prefix ? prefix + "." + key : key;
+    if (typeof child === "function") { seen.add(next); if (depth < 3) walk(child, next, depth + 1); }
+    else if (child && typeof child === "object" && !Array.isArray(child)) walk(child, next, depth + 1);
+  }
+}
+walk(mod, "", 0);
+console.log(JSON.stringify([...seen]));
+`;
+
 export function introspectNpm(sandbox: string, pkg: string): ExportTree {
-  const require = createRequire(join(sandbox, "package.json"));
-  return exportTreeFromModule(require(pkg));
+  const result = spawnSync(process.execPath, ["-e", NPM_WALK_SCRIPT, sandbox, pkg], {
+    encoding: "utf8",
+    env: scrubbedEnv(),
+  });
+  if (result.status !== 0) throw new Error(result.stderr || "npm introspect failed");
+  return treeFromPaths(JSON.parse(result.stdout) as string[]);
 }
 
 export function introspectPython(sandbox: string, moduleName: string): ExportTree {
@@ -347,7 +393,7 @@ export function introspectPython(sandbox: string, moduleName: string): ExportTre
     "walk(mod, '', 0)",
     "print(json.dumps(out))",
   ].join("\n");
-  const result = spawnSync("python3", ["-c", script, sandbox, moduleName], { encoding: "utf8" });
+  const result = spawnSync("python3", ["-c", script, sandbox, moduleName], { encoding: "utf8", env: scrubbedEnv() });
   if (result.status !== 0) throw new Error(result.stderr || "python introspect failed");
   return treeFromPaths(JSON.parse(result.stdout) as string[]);
 }

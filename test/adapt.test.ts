@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -83,6 +83,15 @@ describe("adapt draft", () => {
     expect(mappings.find((row) => row.operationId === "widgets:list")?.target).toBe("widgets.list");
     rmSync(sandbox, { recursive: true, force: true });
   }, 60_000);
+
+  it("never runs a package postinstall script during a sandboxed install", () => {
+    const sandbox = installPublished(resolve("test/fixtures/adapt/evil-sdk"), "ts");
+    const marker = join(sandbox, "node_modules", "evil-sdk", "pwned.txt");
+    expect(existsSync(marker)).toBe(false);
+    const tree = introspectNpm(sandbox, "evil-sdk");
+    expect(Object.keys(tree)).toContain("widgets");
+    expect(existsSync(marker)).toBe(false);
+  });
 
   it("refuses remote package URLs and writes a versioned registry", () => {
     expect(() => refuseRemotePackage("https://example.test/evil.tgz")).toThrow(/refuses remote URLs/);

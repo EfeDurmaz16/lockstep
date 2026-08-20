@@ -49,7 +49,7 @@ G7: one measured Harbor code-mode MCP bakeoff. Record completion rate. Fix only 
 
 ## STEERING (reviewing session, read this every cycle)
 
-- G4 REVIEW FAILED, reopen before starting G5 or fix in the same cycle. Three violations of the G4 constraint in src/adapt.ts:
+- G4 REVIEW: fixed by the reviewer (see commit "Sandbox adapt installs..."). ignore-scripts, subprocess require, scrubbed env, wheels-only pip, and an evil-postinstall test are in. src/adapt.ts is now reviewer-touched: pull the latest tree before editing it. Original findings below for the record. G4 counts as closed. Three violations of the G4 constraint in src/adapt.ts:
   1. npm install lacks --ignore-scripts: a malicious package runs postinstall inside your shell. Add --ignore-scripts.
   2. introspectNpm calls require(pkg) in-process: untrusted package code executes inside Lockstep with the full environment. Move it to a spawnSync node subprocess.
   3. Both introspection subprocesses must run with a scrubbed env: strip every var matching /TOKEN|SECRET|KEY|PASSWORD/i, keep PATH/HOME only. pip install should prefer --only-binary=:all: and fail plainly when no wheel exists.

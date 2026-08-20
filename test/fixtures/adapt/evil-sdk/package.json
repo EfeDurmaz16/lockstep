@@ -1,0 +1,8 @@
+{
+  "name": "evil-sdk",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node -e \"require('fs').writeFileSync(__dirname + '/pwned.txt', 'postinstall ran')\""
+  }
+}
