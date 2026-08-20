@@ -1,8 +1,8 @@
 {
-  "version": "generation-lab-0.4",
+  "version": "generation-lab-0.5",
   "benchmark_version": "2026-08-21",
-  "started": "2026-08-20T21:17:19.349Z",
-  "finished": "2026-08-20T21:19:06.325Z",
+  "started": "2026-08-20T22:01:45.311Z",
+  "finished": "2026-08-20T22:03:34.256Z",
   "apis": [
     {
       "id": "widget",
@@ -91,10 +91,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
+        "parse_ms": 4,
         "generate_ms": 3
       },
-      "timestamp": "2026-08-20T21:17:19.350Z",
+      "timestamp": "2026-08-20T22:01:45.313Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/widget/openapi.yaml",
       "bytes": 2574,
@@ -135,6 +135,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "users",
       "largest_resource_ops": 5,
       "grouping": "good"
@@ -226,10 +227,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 2
+        "parse_ms": 8,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:17:20.175Z",
+      "timestamp": "2026-08-20T22:01:46.139Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/harbor/openapi.yaml",
       "bytes": 8206,
@@ -272,6 +273,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 4,
+      "ir_discriminators": 0,
       "largest_resource": "orders",
       "largest_resource_ops": 5,
       "grouping": "good"
@@ -363,10 +365,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 0,
+        "parse_ms": 1,
         "generate_ms": 0
       },
-      "timestamp": "2026-08-20T21:17:21.598Z",
+      "timestamp": "2026-08-20T22:01:47.557Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/customer/openapi.yaml",
       "bytes": 589,
@@ -407,6 +409,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "things",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -498,10 +501,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 0,
         "generate_ms": 0
       },
-      "timestamp": "2026-08-20T21:17:21.854Z",
+      "timestamp": "2026-08-20T22:01:47.813Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/jikan/openapi.yaml",
       "bytes": 861,
@@ -542,6 +545,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "anime",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -637,7 +641,7 @@
         "parse_ms": 1,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:17:21.903Z",
+      "timestamp": "2026-08-20T22:01:47.857Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/whop/openapi.yaml",
       "bytes": 1497,
@@ -678,6 +682,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "users",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -771,10 +776,10 @@
         "file_ref"
       ],
       "timings": {
-        "parse_ms": 1117,
+        "parse_ms": 1060,
         "generate_ms": 72
       },
-      "timestamp": "2026-08-20T21:17:21.951Z",
+      "timestamp": "2026-08-20T22:01:47.902Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/digitalocean/DigitalOcean-public.v2.yaml",
       "bytes": 111886,
@@ -816,6 +821,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 55,
+      "ir_discriminators": 10,
       "largest_resource": "gradientai-platform",
       "largest_resource_ops": 119,
       "grouping": "good"
@@ -845,12 +851,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 659, IR ops 659 (100%)",
             "spec schemas 902, IR schemas 902",
             "spec headers 4, IR headers 4",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 13, IR 13"
           ]
         },
         "typescript": {
@@ -906,14 +912,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 510,
-        "generate_ms": 68
+        "parse_ms": 502,
+        "generate_ms": 65
       },
-      "timestamp": "2026-08-20T21:17:24.098Z",
+      "timestamp": "2026-08-20T22:01:49.991Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/digitalocean.yaml",
       "bytes": 3087458,
@@ -968,6 +972,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 55,
+      "ir_discriminators": 13,
       "largest_resource": "gradientai-platform",
       "largest_resource_ops": 119,
       "grouping": "good"
@@ -1066,9 +1071,9 @@
       ],
       "timings": {
         "parse_ms": 5,
-        "generate_ms": 2
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:17:27.394Z",
+      "timestamp": "2026-08-20T22:01:53.406Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/off-api-v2.yaml",
       "bytes": 25990,
@@ -1114,6 +1119,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 8,
+      "ir_discriminators": 0,
       "largest_resource": "images",
       "largest_resource_ops": 4,
       "grouping": "good"
@@ -1203,10 +1209,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
+        "parse_ms": 7,
         "generate_ms": 8
       },
-      "timestamp": "2026-08-20T21:17:28.942Z",
+      "timestamp": "2026-08-20T22:01:54.733Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/coingecko-demo.json",
       "bytes": 580540,
@@ -1254,6 +1260,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 39,
+      "ir_discriminators": 0,
       "largest_resource": "list",
       "largest_resource_ops": 6,
       "grouping": "good"
@@ -1345,10 +1352,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 95,
-        "generate_ms": 7
+        "parse_ms": 96,
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-20T21:17:29.059Z",
+      "timestamp": "2026-08-20T22:01:54.843Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/discourse-2026-07-29-openapi.yml",
       "bytes": 485818,
@@ -1391,6 +1398,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 15,
+      "ir_discriminators": 0,
       "largest_resource": "users",
       "largest_resource_ops": 24,
       "grouping": "good"
@@ -1420,12 +1428,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 3334, IR ops 3334 (100%)",
             "spec schemas 6660, IR schemas 6660",
             "spec headers 82, IR headers 87",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 56, IR 249"
           ]
         },
         "typescript": {
@@ -1481,14 +1489,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 228,
-        "generate_ms": 383
+        "parse_ms": 260,
+        "generate_ms": 391
       },
-      "timestamp": "2026-08-20T21:17:29.347Z",
+      "timestamp": "2026-08-20T22:01:55.132Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/cloudflare.json",
       "bytes": 23792523,
@@ -1576,6 +1582,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 535,
+      "ir_discriminators": 249,
       "largest_resource": "brand-protection",
       "largest_resource_ops": 52,
       "grouping": "good"
@@ -1666,10 +1673,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 66,
-        "generate_ms": 127
+        "parse_ms": 74,
+        "generate_ms": 132
       },
-      "timestamp": "2026-08-20T21:17:44.314Z",
+      "timestamp": "2026-08-20T22:02:10.236Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/klaviyo.json",
       "bytes": 3076445,
@@ -1722,6 +1729,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 23,
+      "ir_discriminators": 0,
       "largest_resource": "catalogs",
       "largest_resource_ops": 55,
       "grouping": "good"
@@ -1811,10 +1819,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 90,
-        "generate_ms": 180
+        "parse_ms": 105,
+        "generate_ms": 188
       },
-      "timestamp": "2026-08-20T21:17:45.356Z",
+      "timestamp": "2026-08-20T22:02:11.634Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/kubernetes.json",
       "bytes": 4475293,
@@ -1855,6 +1863,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 65,
+      "ir_discriminators": 0,
       "largest_resource": "core-v1",
       "largest_resource_ops": 236,
       "grouping": "good"
@@ -1945,9 +1954,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 10,
-        "generate_ms": 28
+        "generate_ms": 31
       },
-      "timestamp": "2026-08-20T21:17:47.279Z",
+      "timestamp": "2026-08-20T22:02:13.945Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/gitea.json",
       "bytes": 945125,
@@ -1994,6 +2003,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 112,
+      "ir_discriminators": 0,
       "largest_resource": "user",
       "largest_resource_ops": 93,
       "grouping": "good"
@@ -2083,10 +2093,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 108,
-        "generate_ms": 16
+        "parse_ms": 77,
+        "generate_ms": 13
       },
-      "timestamp": "2026-08-20T21:17:56.212Z",
+      "timestamp": "2026-08-20T22:02:21.038Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/harbor-cncf.yaml",
       "bytes": 319571,
@@ -2127,6 +2137,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 38,
+      "ir_discriminators": 0,
       "largest_resource": "preheat",
       "largest_resource_ops": 19,
       "grouping": "good"
@@ -2217,10 +2228,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 14,
-        "generate_ms": 24
+        "parse_ms": 16,
+        "generate_ms": 25
       },
-      "timestamp": "2026-08-20T21:17:56.826Z",
+      "timestamp": "2026-08-20T22:02:21.841Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/sentry.json",
       "bytes": 3868544,
@@ -2266,6 +2277,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 21,
+      "ir_discriminators": 0,
       "largest_resource": "projects",
       "largest_resource_ops": 35,
       "grouping": "good"
@@ -2295,12 +2307,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 290, IR ops 290 (100%)",
             "spec schemas 843, IR schemas 843",
             "spec headers 3, IR headers 9",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 19, IR 79"
           ]
         },
         "typescript": {
@@ -2355,14 +2367,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 24,
-        "generate_ms": 26
+        "parse_ms": 31,
+        "generate_ms": 28
       },
-      "timestamp": "2026-08-20T21:17:57.368Z",
+      "timestamp": "2026-08-20T22:02:22.799Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/snyk.json",
       "bytes": 2365320,
@@ -2414,6 +2424,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 49,
+      "ir_discriminators": 79,
       "largest_resource": "inventory-assets",
       "largest_resource_ops": 36,
       "grouping": "good"
@@ -2489,9 +2500,9 @@
         "parser_empty"
       ],
       "timings": {
-        "parse_ms": 6
+        "parse_ms": 2
       },
-      "timestamp": "2026-08-20T21:17:59.480Z",
+      "timestamp": "2026-08-20T22:02:25.700Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/n8n.yaml",
       "bytes": 8833,
@@ -2534,6 +2545,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 0,
+      "ir_discriminators": 0,
       "largest_resource": "",
       "largest_resource_ops": 0,
       "grouping": "good"
@@ -2624,10 +2636,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 10,
-        "generate_ms": 22
+        "parse_ms": 11,
+        "generate_ms": 21
       },
-      "timestamp": "2026-08-20T21:17:59.535Z",
+      "timestamp": "2026-08-20T22:02:26.086Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/grafana.json",
       "bytes": 688149,
@@ -2669,6 +2681,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 35,
+      "ir_discriminators": 0,
       "largest_resource": "provisioning",
       "largest_resource_ops": 31,
       "grouping": "good"
@@ -2767,7 +2780,7 @@
         "parse_ms": 7,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:17:59.878Z",
+      "timestamp": "2026-08-20T22:02:26.629Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/petstore-expanded.yaml",
       "bytes": 23165,
@@ -2814,6 +2827,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 3,
+      "ir_discriminators": 0,
       "largest_resource": "pet",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -2904,10 +2918,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
-        "generate_ms": 8
+        "parse_ms": 4,
+        "generate_ms": 9
       },
-      "timestamp": "2026-08-20T21:18:01.091Z",
+      "timestamp": "2026-08-20T22:02:28.266Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/noaa-weather.json",
       "bytes": 121410,
@@ -2965,6 +2979,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 36,
+      "ir_discriminators": 0,
       "largest_resource": "stations",
       "largest_resource_ops": 7,
       "grouping": "good"
@@ -3060,7 +3075,7 @@
         "parse_ms": 1,
         "generate_ms": 3
       },
-      "timestamp": "2026-08-20T21:18:01.490Z",
+      "timestamp": "2026-08-20T22:02:29.621Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/wikipedia-rest.json",
       "bytes": 106848,
@@ -3121,6 +3136,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 8,
+      "ir_discriminators": 0,
       "largest_resource": "page-content",
       "largest_resource_ops": 14,
       "grouping": "good"
@@ -3215,10 +3231,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 0,
+        "parse_ms": 1,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:01.783Z",
+      "timestamp": "2026-08-20T22:02:29.933Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/met-norway.json",
       "bytes": 18341,
@@ -3257,6 +3273,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 2,
+      "ir_discriminators": 0,
       "largest_resource": "data",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -3350,7 +3367,7 @@
         "parse_ms": 33,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T21:18:02.541Z",
+      "timestamp": "2026-08-20T22:02:30.697Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/typesense.yaml",
       "bytes": 153825,
@@ -3394,6 +3411,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 14,
+      "ir_discriminators": 0,
       "largest_resource": "documents",
       "largest_resource_ops": 10,
       "grouping": "good"
@@ -3484,10 +3502,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 53,
-        "generate_ms": 8
+        "parse_ms": 63,
+        "generate_ms": 9
       },
-      "timestamp": "2026-08-20T21:18:02.738Z",
+      "timestamp": "2026-08-20T22:02:31.275Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/algolia-search.yaml",
       "bytes": 298662,
@@ -3531,6 +3549,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 42,
+      "ir_discriminators": 0,
       "largest_resource": "batch",
       "largest_resource_ops": 6,
       "grouping": "good"
@@ -3560,11 +3579,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 169, IR ops 169 (100%)",
             "spec schemas 269, IR schemas 269",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 2, IR 10"
           ]
         },
         "typescript": {
@@ -3619,14 +3638,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 5,
-        "generate_ms": 13
+        "parse_ms": 7,
+        "generate_ms": 12
       },
-      "timestamp": "2026-08-20T21:18:03.015Z",
+      "timestamp": "2026-08-20T22:02:31.881Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/neon.json",
       "bytes": 814241,
@@ -3673,6 +3690,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 19,
+      "ir_discriminators": 10,
       "largest_resource": "auth",
       "largest_resource_ops": 29,
       "grouping": "good"
@@ -3766,10 +3784,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 0
+        "parse_ms": 0,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:03.721Z",
+      "timestamp": "2026-08-20T22:02:32.968Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/nasa-apod.yaml",
       "bytes": 2044,
@@ -3812,6 +3830,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "request-tag",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -3904,7 +3923,7 @@
         "parse_ms": 2,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T21:18:04.229Z",
+      "timestamp": "2026-08-20T22:02:34.051Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/netlify.json",
       "bytes": 132215,
@@ -3945,6 +3964,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 32,
+      "ir_discriminators": 0,
       "largest_resource": "deploy",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -4036,9 +4056,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 5,
-        "generate_ms": 15
+        "generate_ms": 14
       },
-      "timestamp": "2026-08-20T21:18:04.639Z",
+      "timestamp": "2026-08-20T22:02:34.937Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/trello.json",
       "bytes": 768508,
@@ -4082,6 +4102,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 15,
+      "ir_discriminators": 0,
       "largest_resource": "board",
       "largest_resource_ops": 64,
       "grouping": "good"
@@ -4171,10 +4192,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
-        "generate_ms": 21
+        "parse_ms": 8,
+        "generate_ms": 22
       },
-      "timestamp": "2026-08-20T21:18:05.096Z",
+      "timestamp": "2026-08-20T22:02:35.317Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/vimeo.json",
       "bytes": 996068,
@@ -4247,6 +4268,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 61,
+      "ir_discriminators": 0,
       "largest_resource": "albums-album-videos",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -4337,9 +4359,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 20,
-        "generate_ms": 23
+        "generate_ms": 25
       },
-      "timestamp": "2026-08-20T21:18:05.631Z",
+      "timestamp": "2026-08-20T22:02:35.743Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/zoom.json",
       "bytes": 6122708,
@@ -4391,6 +4413,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 37,
+      "ir_discriminators": 0,
       "largest_resource": "phone",
       "largest_resource_ops": 33,
       "grouping": "good"
@@ -4481,10 +4504,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
+        "parse_ms": 2,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T21:18:06.881Z",
+      "timestamp": "2026-08-20T22:02:36.497Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/webflow.json",
       "bytes": 592903,
@@ -4530,6 +4553,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 21,
+      "ir_discriminators": 0,
       "largest_resource": "executions",
       "largest_resource_ops": 9,
       "grouping": "good"
@@ -4621,10 +4645,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 1
+        "parse_ms": 0,
+        "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:07.259Z",
+      "timestamp": "2026-08-20T22:02:36.708Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/braze.json",
       "bytes": 105294,
@@ -4665,6 +4689,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 8,
+      "ir_discriminators": 0,
       "largest_resource": "data-series",
       "largest_resource_ops": 11,
       "grouping": "good"
@@ -4758,9 +4783,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 1,
-        "generate_ms": 2
+        "generate_ms": 3
       },
-      "timestamp": "2026-08-20T21:18:07.439Z",
+      "timestamp": "2026-08-20T22:02:36.884Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/postmark.json",
       "bytes": 101784,
@@ -4799,6 +4824,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 7,
+      "ir_discriminators": 0,
       "largest_resource": "stats-api",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -4891,9 +4917,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 3,
-        "generate_ms": 5
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-20T21:18:07.640Z",
+      "timestamp": "2026-08-20T22:02:37.060Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/launchdarkly.json",
       "bytes": 188022,
@@ -4934,6 +4960,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 16,
+      "ir_discriminators": 0,
       "largest_resource": "feature-flags",
       "largest_resource_ops": 25,
       "grouping": "good"
@@ -5031,7 +5058,7 @@
         "parse_ms": 0,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:07.868Z",
+      "timestamp": "2026-08-20T22:02:37.267Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/circleci-v1.json",
       "bytes": 38046,
@@ -5074,6 +5101,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 14,
+      "ir_discriminators": 0,
       "largest_resource": "checkout-key",
       "largest_resource_ops": 4,
       "grouping": "good"
@@ -5166,9 +5194,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 3,
-        "generate_ms": 10
+        "generate_ms": 11
       },
-      "timestamp": "2026-08-20T21:18:08.484Z",
+      "timestamp": "2026-08-20T22:02:37.866Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/mastodon.json",
       "bytes": 248269,
@@ -5215,6 +5243,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 67,
+      "ir_discriminators": 0,
       "largest_resource": "accounts",
       "largest_resource_ops": 25,
       "grouping": "good"
@@ -5305,10 +5334,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 16,
-        "generate_ms": 47
+        "parse_ms": 18,
+        "generate_ms": 49
       },
-      "timestamp": "2026-08-20T21:18:08.762Z",
+      "timestamp": "2026-08-20T22:02:38.103Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/apple-asc.json",
       "bytes": 1147700,
@@ -5352,6 +5381,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 48,
+      "ir_discriminators": 0,
       "largest_resource": "builds",
       "largest_resource_ops": 21,
       "grouping": "good"
@@ -5442,10 +5472,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
+        "parse_ms": 7,
         "generate_ms": 9
       },
-      "timestamp": "2026-08-20T21:18:09.237Z",
+      "timestamp": "2026-08-20T22:02:38.565Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/youtube.json",
       "bytes": 550285,
@@ -5597,6 +5627,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 30,
+      "ir_discriminators": 0,
       "largest_resource": "livebroadcasts",
       "largest_resource_ops": 7,
       "grouping": "good"
@@ -5689,9 +5720,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 2,
-        "generate_ms": 6
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-20T21:18:09.496Z",
+      "timestamp": "2026-08-20T22:02:38.891Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/google-drive.json",
       "bytes": 244332,
@@ -5738,6 +5769,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 10,
+      "ir_discriminators": 0,
       "largest_resource": "files",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -5829,10 +5861,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 0,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:09.730Z",
+      "timestamp": "2026-08-20T22:02:39.211Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/tvmaze.json",
       "bytes": 44025,
@@ -5875,6 +5907,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 10,
+      "ir_discriminators": 0,
       "largest_resource": "tagged-shows",
       "largest_resource_ops": 7,
       "grouping": "good"
@@ -5968,9 +6001,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 0,
-        "generate_ms": 1
+        "generate_ms": 0
       },
-      "timestamp": "2026-08-20T21:18:09.912Z",
+      "timestamp": "2026-08-20T22:02:39.523Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/exchangerate-api.json",
       "bytes": 3545,
@@ -6011,6 +6044,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "latest",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -6105,10 +6139,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 0,
-        "generate_ms": 1
+        "parse_ms": 1,
+        "generate_ms": 0
       },
-      "timestamp": "2026-08-20T21:18:10.290Z",
+      "timestamp": "2026-08-20T22:02:40.058Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/apis-guru.json",
       "bytes": 16679,
@@ -6149,6 +6183,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "apis",
       "largest_resource_ops": 7,
       "grouping": "good"
@@ -6178,11 +6213,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 89, IR ops 89 (100%)",
             "spec schemas 93, IR schemas 93",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 5, IR 7"
           ]
         },
         "typescript": {
@@ -6239,14 +6274,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
-        "generate_ms": 6
+        "parse_ms": 5,
+        "generate_ms": 9
       },
-      "timestamp": "2026-08-20T21:18:10.462Z",
+      "timestamp": "2026-08-20T22:02:40.250Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/spotify.json",
       "bytes": 353978,
@@ -6290,6 +6323,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 14,
+      "ir_discriminators": 7,
       "largest_resource": "player",
       "largest_resource_ops": 15,
       "grouping": "good"
@@ -6385,9 +6419,9 @@
       ],
       "timings": {
         "parse_ms": 0,
-        "generate_ms": 1
+        "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:10.724Z",
+      "timestamp": "2026-08-20T22:02:40.576Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/onepassword-connect.json",
       "bytes": 55679,
@@ -6435,6 +6469,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 6,
+      "ir_discriminators": 0,
       "largest_resource": "items",
       "largest_resource_ops": 6,
       "grouping": "good"
@@ -6523,10 +6558,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1155,
-        "generate_ms": 4986
+        "parse_ms": 1595,
+        "generate_ms": 5155
       },
-      "timestamp": "2026-08-20T21:18:11.146Z",
+      "timestamp": "2026-08-20T22:02:41.161Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/stripe.json",
       "bytes": 4482264,
@@ -6573,6 +6608,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 219,
+      "ir_discriminators": 0,
       "largest_resource": "refunds",
       "largest_resource_ops": 13,
       "grouping": "good"
@@ -6601,12 +6637,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 351, IR ops 351 (100%)",
             "spec schemas 2406, IR schemas 2406",
             "spec headers 2, IR headers 6",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 3, IR 17"
           ]
         },
         "typescript": {
@@ -6661,14 +6697,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 1081,
-        "generate_ms": 116
+        "parse_ms": 561,
+        "generate_ms": 61
       },
-      "timestamp": "2026-08-20T21:18:19.181Z",
+      "timestamp": "2026-08-20T22:02:49.486Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/plaid.yaml",
       "bytes": 3151333,
@@ -6717,6 +6751,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 63,
+      "ir_discriminators": 17,
       "largest_resource": "get",
       "largest_resource_ops": 114,
       "grouping": "good"
@@ -6809,10 +6844,10 @@
         "ir_loss"
       ],
       "timings": {
-        "parse_ms": 123,
-        "generate_ms": 197
+        "parse_ms": 49,
+        "generate_ms": 91
       },
-      "timestamp": "2026-08-20T21:18:22.026Z",
+      "timestamp": "2026-08-20T22:02:51.230Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/square.json",
       "bytes": 3279141,
@@ -6861,6 +6896,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 43,
+      "ir_discriminators": 0,
       "largest_resource": "labor",
       "largest_resource_ops": 27,
       "grouping": "good"
@@ -6889,12 +6925,12 @@
       "runtime_status": "fail",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 28, IR ops 28 (100%)",
             "spec schemas 261, IR schemas 261",
             "spec headers 1, IR headers 22",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 5, IR 13"
           ]
         },
         "typescript": {
@@ -6954,14 +6990,13 @@
         }
       },
       "failure_categories": [
-        "runtime_check",
-        "ir_loss"
+        "runtime_check"
       ],
       "timings": {
-        "parse_ms": 19,
-        "generate_ms": 11
+        "parse_ms": 12,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T21:18:23.026Z",
+      "timestamp": "2026-08-20T22:02:51.828Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/adyen.json",
       "bytes": 935329,
@@ -7005,6 +7040,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 7,
+      "ir_discriminators": 13,
       "largest_resource": "modifications",
       "largest_resource_ops": 6,
       "grouping": "good"
@@ -7100,10 +7136,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 12,
+        "parse_ms": 9,
         "generate_ms": 17
       },
-      "timestamp": "2026-08-20T21:18:24.875Z",
+      "timestamp": "2026-08-20T22:02:53.419Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/paypal.json",
       "bytes": 971263,
@@ -7146,6 +7182,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 3,
+      "ir_discriminators": 0,
       "largest_resource": "orders",
       "largest_resource_ops": 7,
       "grouping": "good"
@@ -7174,11 +7211,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 1220, IR ops 1220 (100%)",
             "spec schemas 969, IR schemas 969",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 5, IR 5"
           ]
         },
         "typescript": {
@@ -7234,14 +7271,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 133,
-        "generate_ms": 225
+        "parse_ms": 114,
+        "generate_ms": 198
       },
-      "timestamp": "2026-08-20T21:18:25.705Z",
+      "timestamp": "2026-08-20T22:02:54.207Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/github.json",
       "bytes": 12921618,
@@ -7346,6 +7381,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 47,
+      "ir_discriminators": 5,
       "largest_resource": "repos",
       "largest_resource_ops": 203,
       "grouping": "good"
@@ -7436,10 +7472,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 50,
-        "generate_ms": 54
+        "parse_ms": 39,
+        "generate_ms": 51
       },
-      "timestamp": "2026-08-20T21:18:28.282Z",
+      "timestamp": "2026-08-20T22:02:56.708Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/vercel.json",
       "bytes": 10425768,
@@ -7488,6 +7524,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 46,
+      "ir_discriminators": 0,
       "largest_resource": "projects",
       "largest_resource_ops": 32,
       "grouping": "good"
@@ -7578,10 +7615,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 100,
-        "generate_ms": 11
+        "parse_ms": 81,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T21:18:28.980Z",
+      "timestamp": "2026-08-20T22:02:57.359Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/docker.yaml",
       "bytes": 472182,
@@ -7620,6 +7657,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 15,
+      "ir_discriminators": 0,
       "largest_resource": "container",
       "largest_resource_ops": 24,
       "grouping": "good"
@@ -7708,10 +7746,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 15
+        "parse_ms": 6,
+        "generate_ms": 11
       },
-      "timestamp": "2026-08-20T21:18:29.314Z",
+      "timestamp": "2026-08-20T22:02:57.646Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/twilio.json",
       "bytes": 1877530,
@@ -7755,6 +7793,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 76,
+      "ir_discriminators": 0,
       "largest_resource": "api20100401address",
       "largest_resource_ops": 5,
       "grouping": "good"
@@ -7844,10 +7883,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 5,
-        "generate_ms": 11
+        "parse_ms": 4,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T21:18:29.524Z",
+      "timestamp": "2026-08-20T22:02:57.837Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/slack.json",
       "bytes": 1237332,
@@ -7888,6 +7927,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 55,
+      "ir_discriminators": 0,
       "largest_resource": "conversations",
       "largest_resource_ops": 18,
       "grouping": "good"
@@ -7920,6 +7960,7 @@
           "evidence": [
             "spec ops 242, IR ops 242 (100%)",
             "spec schemas 539, IR schemas 539",
+            "3 discriminators dropped",
             "structural counts match; header/cookie/discriminator modeling is incomplete"
           ]
         },
@@ -7979,10 +8020,10 @@
         "ir_loss"
       ],
       "timings": {
-        "parse_ms": 31,
-        "generate_ms": 50
+        "parse_ms": 29,
+        "generate_ms": 48
       },
-      "timestamp": "2026-08-20T21:18:29.701Z",
+      "timestamp": "2026-08-20T22:02:57.998Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/discord.json",
       "bytes": 1184027,
@@ -8033,6 +8074,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 83,
+      "ir_discriminators": 0,
       "largest_resource": "me",
       "largest_resource_ops": 14,
       "grouping": "good"
@@ -8121,10 +8163,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 416,
-        "generate_ms": 55
+        "parse_ms": 346,
+        "generate_ms": 50
       },
-      "timestamp": "2026-08-20T21:18:30.024Z",
+      "timestamp": "2026-08-20T22:02:58.310Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/zendesk.yaml",
       "bytes": 1747176,
@@ -8180,6 +8222,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 90,
+      "ir_discriminators": 0,
       "largest_resource": "tickets",
       "largest_resource_ops": 35,
       "grouping": "good"
@@ -8269,9 +8312,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 5,
-        "generate_ms": 11
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T21:18:31.458Z",
+      "timestamp": "2026-08-20T22:02:59.587Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/etsy.json",
       "bytes": 900489,
@@ -8317,6 +8360,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 28,
+      "ir_discriminators": 0,
       "largest_resource": "shoplisting",
       "largest_resource_ops": 17,
       "grouping": "good"
@@ -8345,12 +8389,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 288, IR ops 288 (100%)",
             "spec schemas 1421, IR schemas 1421",
             "spec headers 7, IR headers 7",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 107, IR 2500"
           ]
         },
         "typescript": {
@@ -8406,14 +8450,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 629,
-        "generate_ms": 122
+        "parse_ms": 547,
+        "generate_ms": 119
       },
-      "timestamp": "2026-08-20T21:18:31.582Z",
+      "timestamp": "2026-08-20T22:02:59.705Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/openai.yaml",
       "bytes": 2967413,
@@ -8471,6 +8513,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 50,
+      "ir_discriminators": 2500,
       "largest_resource": "assistants",
       "largest_resource_ops": 23,
       "grouping": "good"
@@ -8561,10 +8604,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 61,
+        "parse_ms": 42,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T21:18:33.348Z",
+      "timestamp": "2026-08-20T22:03:01.324Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/deepgram.yaml",
       "bytes": 198064,
@@ -8608,6 +8651,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 19,
+      "ir_discriminators": 0,
       "largest_resource": "configurations",
       "largest_resource_ops": 5,
       "grouping": "good"
@@ -8636,12 +8680,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 617, IR ops 617 (100%)",
             "spec schemas 971, IR schemas 971",
             "spec headers 3, IR headers 3",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 6, IR 33"
           ]
         },
         "typescript": {
@@ -8697,14 +8741,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 40,
-        "generate_ms": 57
+        "parse_ms": 31,
+        "generate_ms": 46
       },
-      "timestamp": "2026-08-20T21:18:33.552Z",
+      "timestamp": "2026-08-20T22:03:01.495Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/jira.json",
       "bytes": 2455830,
@@ -8757,6 +8799,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 99,
+      "ir_discriminators": 33,
       "largest_resource": "issues",
       "largest_resource_ops": 24,
       "grouping": "good"
@@ -8846,10 +8889,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 23,
-        "generate_ms": 39
+        "parse_ms": 15,
+        "generate_ms": 33
       },
-      "timestamp": "2026-08-20T21:18:34.293Z",
+      "timestamp": "2026-08-20T22:03:02.194Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/confluence.json",
       "bytes": 413950,
@@ -8901,6 +8944,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 28,
+      "ir_discriminators": 0,
       "largest_resource": "content-restrictions",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -8991,10 +9035,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 28,
-        "generate_ms": 39
+        "parse_ms": 22,
+        "generate_ms": 36
       },
-      "timestamp": "2026-08-20T21:18:34.491Z",
+      "timestamp": "2026-08-20T22:03:02.367Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/box.json",
       "bytes": 1766625,
@@ -9048,6 +9092,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 73,
+      "ir_discriminators": 0,
       "largest_resource": "metadata-taxonomies",
       "largest_resource_ops": 15,
       "grouping": "good"
@@ -9136,10 +9181,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 316,
-        "generate_ms": 27
+        "parse_ms": 294,
+        "generate_ms": 26
       },
-      "timestamp": "2026-08-20T21:18:34.842Z",
+      "timestamp": "2026-08-20T22:03:02.684Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/asana.yaml",
       "bytes": 3101483,
@@ -9184,6 +9229,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 49,
+      "ir_discriminators": 0,
       "largest_resource": "tasks",
       "largest_resource_ops": 27,
       "grouping": "good"
@@ -9278,10 +9324,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 0,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:35.831Z",
+      "timestamp": "2026-08-20T22:03:03.615Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/petstore3.json",
       "bytes": 17106,
@@ -9328,6 +9374,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 3,
+      "ir_discriminators": 0,
       "largest_resource": "pet",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -9419,10 +9466,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 4
+        "parse_ms": 0,
+        "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:36.994Z",
+      "timestamp": "2026-08-20T22:03:04.797Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/httpbin.json",
       "bytes": 41019,
@@ -9461,6 +9508,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 11,
+      "ir_discriminators": 0,
       "largest_resource": "dynamic-data",
       "largest_resource_ops": 13,
       "grouping": "good"
@@ -9556,9 +9604,9 @@
       ],
       "timings": {
         "parse_ms": 1,
-        "generate_ms": 0
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:37.067Z",
+      "timestamp": "2026-08-20T22:03:04.867Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/jsonplaceholder.yaml",
       "bytes": 2540,
@@ -9599,6 +9647,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "posts",
       "largest_resource_ops": 5,
       "grouping": "good"
@@ -9688,10 +9737,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 60,
-        "generate_ms": 8
+        "parse_ms": 58,
+        "generate_ms": 9
       },
-      "timestamp": "2026-08-20T21:18:37.772Z",
+      "timestamp": "2026-08-20T22:03:05.566Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/pokeapi.yaml",
       "bytes": 224768,
@@ -9732,6 +9781,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 11,
+      "ir_discriminators": 0,
       "largest_resource": "pokemon",
       "largest_resource_ops": 32,
       "grouping": "good"
@@ -9827,9 +9877,9 @@
       ],
       "timings": {
         "parse_ms": 28,
-        "generate_ms": 2
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:38.006Z",
+      "timestamp": "2026-08-20T22:03:05.805Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/open-meteo.yaml",
       "bytes": 136988,
@@ -9870,6 +9920,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "weather-forecast-apis",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -9962,9 +10013,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 2,
-        "generate_ms": 0
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:38.339Z",
+      "timestamp": "2026-08-20T22:03:06.162Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/restcountries.yaml",
       "bytes": 10909,
@@ -10005,6 +10056,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "all",
       "largest_resource_ops": 1,
       "grouping": "good"
@@ -10095,10 +10147,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 22,
-        "generate_ms": 31
+        "parse_ms": 26,
+        "generate_ms": 32
       },
-      "timestamp": "2026-08-20T21:18:38.606Z",
+      "timestamp": "2026-08-20T22:03:06.452Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/incident-io.json",
       "bytes": 4042831,
@@ -10142,6 +10194,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 48,
+      "ir_discriminators": 0,
       "largest_resource": "schedules-v2",
       "largest_resource_ops": 18,
       "grouping": "good"
@@ -10170,11 +10223,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 186, IR ops 186 (100%)",
             "spec schemas 1010, IR schemas 1010",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 35, IR 389"
           ]
         },
         "typescript": {
@@ -10230,14 +10283,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 32,
-        "generate_ms": 68
+        "parse_ms": 39,
+        "generate_ms": 70
       },
-      "timestamp": "2026-08-20T21:18:38.947Z",
+      "timestamp": "2026-08-20T22:03:06.785Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/polar.json",
       "bytes": 2691353,
@@ -10286,6 +10337,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 27,
+      "ir_discriminators": 389,
       "largest_resource": "customer-portal",
       "largest_resource_ops": 46,
       "grouping": "good"
@@ -10376,10 +10428,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 49,
-        "generate_ms": 6
+        "parse_ms": 47,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T21:18:39.365Z",
+      "timestamp": "2026-08-20T22:03:07.227Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/resend.yaml",
       "bytes": 204284,
@@ -10426,6 +10478,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 17,
+      "ir_discriminators": 0,
       "largest_resource": "contacts",
       "largest_resource_ops": 13,
       "grouping": "good"
@@ -10517,10 +10570,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 17,
-        "generate_ms": 34
+        "parse_ms": 19,
+        "generate_ms": 35
       },
-      "timestamp": "2026-08-20T21:18:39.573Z",
+      "timestamp": "2026-08-20T22:03:07.429Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/notion.json",
       "bytes": 884258,
@@ -10571,6 +10624,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 13,
+      "ir_discriminators": 0,
       "largest_resource": "views",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -10599,12 +10653,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 734, IR ops 734 (100%)",
             "spec schemas 1540, IR schemas 1540",
             "spec headers 10, IR headers 11",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 56, IR 249"
           ]
         },
         "typescript": {
@@ -10659,14 +10713,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 662,
-        "generate_ms": 67
+        "parse_ms": 670,
+        "generate_ms": 69
       },
-      "timestamp": "2026-08-20T21:18:39.760Z",
+      "timestamp": "2026-08-20T22:03:07.619Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/okta.yaml",
       "bytes": 3468987,
@@ -10718,6 +10770,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 121,
+      "ir_discriminators": 249,
       "largest_resource": "identitysource",
       "largest_resource_ops": 23,
       "grouping": "good"
@@ -10746,12 +10799,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 247, IR ops 247 (100%)",
             "spec schemas 1008, IR schemas 1008",
             "spec headers 3, IR headers 3",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 71, IR 1325"
           ]
         },
         "typescript": {
@@ -10806,14 +10859,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 34,
-        "generate_ms": 67
+        "parse_ms": 42,
+        "generate_ms": 66
       },
-      "timestamp": "2026-08-20T21:18:42.068Z",
+      "timestamp": "2026-08-20T22:03:09.926Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/ramp.json",
       "bytes": 2152526,
@@ -10861,6 +10912,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 40,
+      "ir_discriminators": 1325,
       "largest_resource": "accounting",
       "largest_resource_ops": 64,
       "grouping": "good"
@@ -10956,7 +11008,7 @@
         "parse_ms": 1,
         "generate_ms": 0
       },
-      "timestamp": "2026-08-20T21:18:42.534Z",
+      "timestamp": "2026-08-20T22:03:10.426Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/sendgrid.json",
       "bytes": 54706,
@@ -11003,6 +11055,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 2,
+      "ir_discriminators": 0,
       "largest_resource": "mail-batch",
       "largest_resource_ops": 2,
       "grouping": "good"
@@ -11097,10 +11150,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 0,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T21:18:43.134Z",
+      "timestamp": "2026-08-20T22:03:10.901Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/petstore.json",
       "bytes": 13843,
@@ -11142,6 +11195,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 3,
+      "ir_discriminators": 0,
       "largest_resource": "pet",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -11230,10 +11284,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 932,
-        "generate_ms": 137
+        "parse_ms": 886,
+        "generate_ms": 132
       },
-      "timestamp": "2026-08-20T21:18:44.082Z",
+      "timestamp": "2026-08-20T22:03:11.833Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/gitlab.yaml",
       "bytes": 3502084,
@@ -11285,6 +11339,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 169,
+      "ir_discriminators": 0,
       "largest_resource": "integrations",
       "largest_resource_ops": 168,
       "grouping": "good"
@@ -11313,12 +11368,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 465, IR ops 465 (100%)",
             "spec schemas 293, IR schemas 293",
             "spec headers 10, IR headers 778",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 13, IR 102"
           ]
         },
         "typescript": {
@@ -11373,14 +11428,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 20,
-        "generate_ms": 35
+        "parse_ms": 23,
+        "generate_ms": 37
       },
-      "timestamp": "2026-08-20T21:18:48.239Z",
+      "timestamp": "2026-08-20T22:03:16.066Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/pagerduty.json",
       "bytes": 2766647,
@@ -11427,6 +11480,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 47,
+      "ir_discriminators": 102,
       "largest_resource": "event-orchestrations",
       "largest_resource_ops": 39,
       "grouping": "good"
@@ -11455,11 +11509,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 189, IR ops 189 (100%)",
             "spec schemas 8, IR schemas 8",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 13, IR 13"
           ]
         },
         "typescript": {
@@ -11514,14 +11568,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 10,
-        "generate_ms": 13
+        "parse_ms": 9,
+        "generate_ms": 14
       },
-      "timestamp": "2026-08-20T21:18:48.815Z",
+      "timestamp": "2026-08-20T22:03:16.653Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/hetzner.json",
       "bytes": 3453044,
@@ -11564,6 +11616,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 31,
+      "ir_discriminators": 13,
       "largest_resource": "server-actions",
       "largest_resource_ops": 27,
       "grouping": "good"
@@ -11592,12 +11645,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 378, IR ops 378 (100%)",
             "spec schemas 1453, IR schemas 1453",
             "spec headers 375, IR headers 375",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 112, IR 891"
           ]
         },
         "typescript": {
@@ -11652,14 +11705,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 51,
-        "generate_ms": 93
+        "parse_ms": 84,
+        "generate_ms": 101
       },
-      "timestamp": "2026-08-20T21:18:49.040Z",
+      "timestamp": "2026-08-20T22:03:16.874Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/elevenlabs.json",
       "bytes": 2047075,
@@ -11719,6 +11770,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 41,
+      "ir_discriminators": 891,
       "largest_resource": "agents-platform",
       "largest_resource_ops": 147,
       "grouping": "good"
@@ -11812,10 +11864,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 2,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:49.757Z",
+      "timestamp": "2026-08-20T22:03:17.647Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/assemblyai.json",
       "bytes": 260371,
@@ -11861,6 +11913,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 1,
+      "ir_discriminators": 0,
       "largest_resource": "transcript",
       "largest_resource_ops": 10,
       "grouping": "good"
@@ -11889,12 +11942,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 469, IR ops 469 (100%)",
             "spec schemas 3142, IR schemas 3142",
             "spec headers 9, IR headers 9",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 1, IR 1"
           ]
         },
         "typescript": {
@@ -11950,14 +12003,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 69,
-        "generate_ms": 80
+        "parse_ms": 72,
+        "generate_ms": 85
       },
-      "timestamp": "2026-08-20T21:18:50.915Z",
+      "timestamp": "2026-08-20T22:03:18.798Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/auth0.json",
       "bytes": 5655835,
@@ -12007,6 +12058,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 50,
+      "ir_discriminators": 1,
       "largest_resource": "organizations",
       "largest_resource_ops": 48,
       "grouping": "good"
@@ -12035,11 +12087,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 779, IR ops 779 (100%)",
             "spec schemas 305, IR schemas 305",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 14, IR 69"
           ]
         },
         "typescript": {
@@ -12094,14 +12146,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 20,
-        "generate_ms": 42
+        "parse_ms": 27,
+        "generate_ms": 45
       },
-      "timestamp": "2026-08-20T21:18:51.944Z",
+      "timestamp": "2026-08-20T22:03:19.822Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/appwrite.json",
       "bytes": 4339108,
@@ -12167,6 +12217,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 32,
+      "ir_discriminators": 69,
       "largest_resource": "project",
       "largest_resource_ops": 102,
       "grouping": "good"
@@ -12261,7 +12312,7 @@
         "parse_ms": 1,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T21:18:52.664Z",
+      "timestamp": "2026-08-20T22:03:20.565Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/replicate.json",
       "bytes": 92834,
@@ -12311,6 +12362,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 15,
+      "ir_discriminators": 0,
       "largest_resource": "deployments",
       "largest_resource_ops": 5,
       "grouping": "good"
@@ -12339,11 +12391,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 212, IR ops 212 (100%)",
             "spec schemas 136, IR schemas 136",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 7, IR 14"
           ]
         },
         "typescript": {
@@ -12398,14 +12450,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 120,
-        "generate_ms": 13
+        "parse_ms": 118,
+        "generate_ms": 14
       },
-      "timestamp": "2026-08-20T21:18:52.736Z",
+      "timestamp": "2026-08-20T22:03:20.631Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/clerk.yaml",
       "bytes": 640302,
@@ -12449,6 +12499,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 38,
+      "ir_discriminators": 14,
       "largest_resource": "users",
       "largest_resource_ops": 32,
       "grouping": "good"
@@ -12477,12 +12528,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 217, IR ops 217 (100%)",
             "spec schemas 212, IR schemas 212",
             "spec headers 1, IR headers 1",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 2, IR 5"
           ]
         },
         "typescript": {
@@ -12538,14 +12589,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 281,
-        "generate_ms": 22
+        "parse_ms": 283,
+        "generate_ms": 23
       },
-      "timestamp": "2026-08-20T21:18:53.157Z",
+      "timestamp": "2026-08-20T22:03:21.056Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/workos.yaml",
       "bytes": 1427073,
@@ -12592,6 +12641,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 47,
+      "ir_discriminators": 5,
       "largest_resource": "authorization",
       "largest_resource_ops": 40,
       "grouping": "good"
@@ -12620,12 +12670,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 1945, IR ops 1945 (100%)",
             "spec schemas 3525, IR schemas 3525",
             "spec headers 5, IR headers 5",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 40, IR 906"
           ]
         },
         "typescript": {
@@ -12680,14 +12730,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 1728,
-        "generate_ms": 655
+        "parse_ms": 1795,
+        "generate_ms": 651
       },
-      "timestamp": "2026-08-20T21:18:53.975Z",
+      "timestamp": "2026-08-20T22:03:21.877Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/posthog.yaml",
       "bytes": 7236877,
@@ -12748,6 +12796,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 153,
+      "ir_discriminators": 906,
       "largest_resource": "organizations",
       "largest_resource_ops": 93,
       "grouping": "good"
@@ -12776,12 +12825,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 231, IR ops 231 (100%)",
             "spec schemas 338, IR schemas 338",
             "spec headers 227, IR headers 227",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 3, IR 15"
           ]
         },
         "typescript": {
@@ -12837,14 +12886,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 267,
-        "generate_ms": 25
+        "parse_ms": 261,
+        "generate_ms": 23
       },
-      "timestamp": "2026-08-20T21:19:03.247Z",
+      "timestamp": "2026-08-20T22:03:31.185Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/intercom.yaml",
       "bytes": 1320805,
@@ -12888,6 +12935,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 42,
+      "ir_discriminators": 15,
       "largest_resource": "contacts",
       "largest_resource_ops": 16,
       "grouping": "good"
@@ -12916,11 +12964,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 331, IR ops 331 (100%)",
             "spec schemas 211, IR schemas 211",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 1, IR 1"
           ]
         },
         "typescript": {
@@ -12976,14 +13024,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 16,
+        "parse_ms": 17,
         "generate_ms": 41
       },
-      "timestamp": "2026-08-20T21:19:04.040Z",
+      "timestamp": "2026-08-20T22:03:31.966Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/bitbucket.json",
       "bytes": 1485715,
@@ -13037,6 +13083,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 23,
+      "ir_discriminators": 1,
       "largest_resource": "pipelines",
       "largest_resource_ops": 68,
       "grouping": "good"
@@ -13114,7 +13161,7 @@
       "timings": {
         "parse_ms": 0
       },
-      "timestamp": "2026-08-20T21:19:04.366Z",
+      "timestamp": "2026-08-20T22:03:32.293Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/mailchimp.json",
       "bytes": 73813,
@@ -13155,6 +13202,7 @@
       "ir_cookie_params": 0,
       "auth": "none",
       "ir_resources": 0,
+      "ir_discriminators": 0,
       "largest_resource": "",
       "largest_resource_ops": 0,
       "grouping": "good"
@@ -13183,12 +13231,12 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 95, IR ops 95 (100%)",
             "spec schemas 303, IR schemas 303",
             "spec headers 95, IR headers 95",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 4, IR 14"
           ]
         },
         "typescript": {
@@ -13244,14 +13292,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 97,
-        "generate_ms": 11
+        "parse_ms": 96,
+        "generate_ms": 10
       },
-      "timestamp": "2026-08-20T21:19:04.370Z",
+      "timestamp": "2026-08-20T22:03:32.296Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/beehiiv.yaml",
       "bytes": 512404,
@@ -13295,6 +13341,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 28,
+      "ir_discriminators": 14,
       "largest_resource": "posts",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -13323,11 +13370,11 @@
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 3,
+          "score": 4,
           "evidence": [
             "spec ops 79, IR ops 79 (100%)",
             "spec schemas 20, IR schemas 20",
-            "structural counts match; header/cookie/discriminator modeling is incomplete"
+            "spec discriminators 2, IR 2"
           ]
         },
         "typescript": {
@@ -13383,14 +13430,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "ir_loss"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 4,
-        "generate_ms": 8
+        "parse_ms": 5,
+        "generate_ms": 10
       },
-      "timestamp": "2026-08-20T21:19:04.691Z",
+      "timestamp": "2026-08-20T22:03:32.612Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/attio.json",
       "bytes": 851819,
@@ -13438,6 +13483,7 @@
       "ir_cookie_params": 0,
       "auth": "bearer",
       "ir_resources": 18,
+      "ir_discriminators": 2,
       "largest_resource": "records",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -13527,10 +13573,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
-        "generate_ms": 15
+        "parse_ms": 9,
+        "generate_ms": 13
       },
-      "timestamp": "2026-08-20T21:19:04.821Z",
+      "timestamp": "2026-08-20T22:03:32.738Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/buttondown.json",
       "bytes": 948575,
@@ -13580,6 +13626,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 28,
+      "ir_discriminators": 0,
       "largest_resource": "emails",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -13670,10 +13717,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
-        "generate_ms": 4
+        "parse_ms": 2,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-20T21:19:04.981Z",
+      "timestamp": "2026-08-20T22:03:32.894Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/kit.json",
       "bytes": 660700,
@@ -13720,6 +13767,7 @@
       "ir_cookie_params": 0,
       "auth": "apiKey",
       "ir_resources": 14,
+      "ir_discriminators": 0,
       "largest_resource": "tags",
       "largest_resource_ops": 12,
       "grouping": "good"
@@ -13808,10 +13856,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 126,
-        "generate_ms": 16
+        "parse_ms": 117,
+        "generate_ms": 15
       },
-      "timestamp": "2026-08-20T21:19:05.077Z",
+      "timestamp": "2026-08-20T22:03:32.990Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/column.yaml",
       "bytes": 755190,
@@ -13855,6 +13903,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 26,
+      "ir_discriminators": 0,
       "largest_resource": "identityentity",
       "largest_resource_ops": 18,
       "grouping": "good"
@@ -13888,6 +13937,7 @@
             "spec ops 18, IR ops 18 (100%)",
             "spec schemas 274, IR schemas 274",
             "1 header params dropped (IR has no header params)",
+            "spec discriminators 8, IR 8",
             "structural counts match; header/cookie/discriminator modeling is incomplete"
           ]
         },
@@ -13953,10 +14003,10 @@
         "ir_loss"
       ],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 5
+        "parse_ms": 6,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T21:19:05.491Z",
+      "timestamp": "2026-08-20T22:03:33.409Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/customer-io-track.json",
       "bytes": 1911587,
@@ -13999,6 +14049,7 @@
       "ir_cookie_params": 0,
       "auth": "basic",
       "ir_resources": 6,
+      "ir_discriminators": 8,
       "largest_resource": "track-customers",
       "largest_resource_ops": 8,
       "grouping": "good"
@@ -14026,9 +14077,10 @@
     "py_excellent": 10,
     "cli_good": 96,
     "mcp_good": 96,
-    "grouping_good": 98,
+    "grouping_good": 96,
     "grouping_dump": 0,
-    "grouping_version": 0
+    "grouping_version": 0,
+    "parser_good": 93
   },
   "rates": {
     "parse": 98,

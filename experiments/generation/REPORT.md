@@ -1,9 +1,9 @@
 # Lockstep generation quality
 
-Benchmark: `generation-lab-0.5` (2026-08-21).
+Benchmark: `generation-lab-0.6` (2026-08-21).
 Corpus: 98 real OpenAPI documents in `experiments/generation/corpus/index.json`.
 Machine-readable: `results.json`, `results.jsonl`, `delta.json`.
-Previous full run: `results.prev.json` (0.4) and `baseline.json` (0.3).
+Previous full run: `results.prev.json` (0.5), plus 0.4 and `baseline.json` (0.3).
 
 Scores: 0 unusable, 3 usable, 4 good, 5 excellent. Compile is not a 5. A 5 requires a local reference-server `check` pass.
 
@@ -15,11 +15,11 @@ If you give Lockstep a bundled real-world OpenAPI file, it still compiles TypeSc
 
 Stripe is 219 resources. Largest is `refunds` at 13 of 621 operations. It is no longer `client.v1.GetAccountsAccount`. Cloudflare is 535 resources, not one dump. GitHub is 47 resources, largest `repos`.
 
-That is still not a Stainless-grade SDK. Verbs on a busy resource still fall back to operation ids (`client.accounts.GetV2CoreAccounts()`). Discriminators are now on the IR: 25 of 27 specs that declare them score parser 4. Discord still drops 3. GitHub still shows `auth: none` when the spec omits schemes. n8n and Mailchimp are still empty.
+That is still not a Stainless-grade SDK. Verbs on a busy resource still fall back to operation ids (`client.accounts.GetV2CoreAccounts()`). Discriminators are on the IR: 25 of 27 specs that declare them score parser 4. Discord still drops 3. GitHub still shows `auth: none` when the spec omits schemes. n8n is 98 operations on a vendored sibling `$ref` tree. Mailchimp Root and Ping compile after an overlay remaps official remote `$ref` URLs onto local files. Leftover remotes are still not fetched.
 
 ## 1. How many APIs were tested?
 
-98. 96 produced operations. 2 stayed empty (n8n split `$ref` tree, Mailchimp remote `$ref` tree). Same corpus as 0.3.
+98. 98 produced operations. Same corpus as 0.3. The two empty rows (n8n, Mailchimp) now parse.
 
 ## 2. What the loop changed
 
@@ -31,16 +31,17 @@ Compiler, not a post-pass and not Tree-sitter.
 4. Large APIs get one `skills/code-mode/SKILL.md` instead of one skill per resource. Docs list verb counts instead of every path when operations exceed 80.
 5. Lab 0.4 scores grouping, CLI, and MCP from that shape. A full run writes `results.prev.json` and `delta.json`.
 6. Lab 0.5 models `oneOf` + `discriminator` on the IR. Generated TypeScript unions and Python Literals carry the mapped tag. A fetch-failed full run writes `results.degraded.json` instead of clobbering the scored corpus.
+7. Lab 0.6 applies a `lockstep.yaml` overlay (auth, servers, operationIds, local `$ref` remaps) and vendors the n8n sibling tree plus Mailchimp Root/Ping. Remote `$ref` URLs are still refused.
 
-First 0.4 pass: grouping 95 good, 3 marked version because leftover `/api` resources existed; runtime 8 because apiKey clients no longer sent Bearer and the server still required it. Second pass fixed scoring and the oracle. Settled. 0.5: parser good 68 to 93. Discord still drops 3 discriminators. customer-io-track stays 3 on a dropped header param.
+First 0.4 pass: grouping 95 good, 3 marked version because leftover `/api` resources existed; runtime 8 because apiKey clients no longer sent Bearer and the server still required it. Second pass fixed scoring and the oracle. Settled. 0.5: parser good 68 to 93. 0.6: parsed 96 to 98. parser good 93 to 94 (n8n). Mailchimp stays parser 3 because the source document still names remote `$ref`s. Discord still drops 3 discriminators. customer-io-track stays 3 on a dropped header param.
 
 ## 3. Parse and compile
 
-96 / 98 parsed (98%). Every parsed API compiles in TypeScript and Python.
+98 / 98 parsed (100%). Every parsed API compiles in TypeScript and Python.
 
 ## 4. Resource grouping
 
-On parsed APIs: 96 good, 0 dump, 0 version.
+On parsed APIs: 98 good, 0 dump, 0 version.
 
 | API | Ops | Resources (0.3) | Resources (0.4) | Largest now |
 | --- | --- | --- | --- | --- |
@@ -60,7 +61,7 @@ GitHub still reports `auth: none` when `securitySchemes` are missing. A caller-s
 
 ## 6. MCP (code mode)
 
-96 / 98 good (score 4). 2 tools: `search`, `execute`. 0 APIs over the 15-tool cap.
+98 / 98 good (score 4). 2 tools: `search`, `execute`. 0 APIs over the 15-tool cap.
 
 This follows Cloudflare Code Mode: do not describe 2500 operations to the model. Let the model write a short function against a typed catalog and SDK, run it in a sandbox (`node:vm`, 4s timeout), and return only the rows it needs.
 
@@ -70,10 +71,10 @@ Lockstep does not ship a Workers isolate. The generated server is local. Progres
 
 | Surface | Usable (>=3) | Good+ (>=4) | Excellent (5) |
 | --- | --- | --- | --- |
-| CLI | 96 | 96 | 0 |
-| MCP | 96 | 96 | 0 |
-| Docs | 96 | 96 | 0 |
-| Skills | 96 | 94 | 0 |
+| CLI | 98 | 98 | 0 |
+| MCP | 98 | 98 | 0 |
+| Docs | 98 | 98 | 0 |
+| Skills | 98 | 96 | 0 |
 
 Skills 3 on CircleCI v1 and PayPal: one resource is only a GET-less action, so the HTTP-method heuristic misses a file. Not a product block.
 
@@ -88,7 +89,7 @@ Of 23 APIs with <= 30 operations, 10 pass local check and 13 fail. Same class of
 - Busy resources still emit raw operation ids as verbs (`GetV2CoreAccounts`)
 - Twilio-style leftover version tokens in a last path segment (`api20100401address`)
 - Discriminators / `oneOf` (IR 3 on 27-class APIs)
-- Remote `$ref` and split trees (Mailchimp, n8n, Square remote refs)
+- Remote `$ref` that have no local overlay map (Square). Mailchimp leftover remotes stay unresolved. n8n needs the vendored sibling tree.
 - GitHub-class specs with no `securitySchemes`
 - `node:vm` is not a Cloudflare isolate. Do not treat generated execute as multi-tenant safe
 - Go is generated and not scored
@@ -108,13 +109,13 @@ Lab command stays behind `lockstep help --all`.
 
 | Surface | Compile | Usable (>=3) | Good+ (>=4) | Excellent (5) |
 | --- | --- | --- | --- | --- |
-| Parser / IR | 98% parsed | 98.0% | 69% class (discriminators still cap many at 3) | 0% |
-| TypeScript | 98.0% | 98.0% | 10.2% | 10.2% |
-| Python | 98.0% | 98.0% | 10.2% | 10.2% |
-| CLI | 98.0% | 98.0% | 98.0% | 0% |
-| MCP | 98.0% | 98.0% | 98.0% | 0% |
-| Docs | 98.0% | 98.0% | 98.0% | 0% |
-| Skills | 98.0% | 98.0% | 95.9% | 0% |
+| Parser / IR | 100% parsed | 100% | 95.9% parser good (94/98) | 0% |
+| TypeScript | 100% | 100% | 10.2% | 10.2% |
+| Python | 100% | 100% | 10.2% | 10.2% |
+| CLI | 100% | 100% | 100% | 0% |
+| MCP | 100% | 100% | 100% | 0% |
+| Docs | 100% | 100% | 100% | 0% |
+| Skills | 100% | 100% | 98.0% | 0% |
 
 ## Delta vs 0.3
 

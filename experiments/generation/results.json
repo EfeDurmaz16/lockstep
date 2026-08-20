@@ -1,8 +1,8 @@
 {
-  "version": "generation-lab-0.5",
+  "version": "generation-lab-0.6",
   "benchmark_version": "2026-08-21",
-  "started": "2026-08-20T22:01:45.311Z",
-  "finished": "2026-08-20T22:03:34.256Z",
+  "started": "2026-08-20T22:19:33.212Z",
+  "finished": "2026-08-20T22:21:16.328Z",
   "apis": [
     {
       "id": "widget",
@@ -94,7 +94,7 @@
         "parse_ms": 4,
         "generate_ms": 3
       },
-      "timestamp": "2026-08-20T22:01:45.313Z",
+      "timestamp": "2026-08-20T22:19:33.213Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/widget/openapi.yaml",
       "bytes": 2574,
@@ -230,7 +230,7 @@
         "parse_ms": 8,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:01:46.139Z",
+      "timestamp": "2026-08-20T22:19:34.040Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/harbor/openapi.yaml",
       "bytes": 8206,
@@ -368,7 +368,7 @@
         "parse_ms": 1,
         "generate_ms": 0
       },
-      "timestamp": "2026-08-20T22:01:47.557Z",
+      "timestamp": "2026-08-20T22:19:35.497Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/customer/openapi.yaml",
       "bytes": 589,
@@ -501,10 +501,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 0,
+        "parse_ms": 1,
         "generate_ms": 0
       },
-      "timestamp": "2026-08-20T22:01:47.813Z",
+      "timestamp": "2026-08-20T22:19:35.755Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/jikan/openapi.yaml",
       "bytes": 861,
@@ -641,7 +641,7 @@
         "parse_ms": 1,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:01:47.857Z",
+      "timestamp": "2026-08-20T22:19:35.801Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "examples/whop/openapi.yaml",
       "bytes": 1497,
@@ -776,10 +776,10 @@
         "file_ref"
       ],
       "timings": {
-        "parse_ms": 1060,
+        "parse_ms": 1053,
         "generate_ms": 72
       },
-      "timestamp": "2026-08-20T22:01:47.902Z",
+      "timestamp": "2026-08-20T22:19:35.847Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/digitalocean/DigitalOcean-public.v2.yaml",
       "bytes": 111886,
@@ -914,10 +914,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 502,
-        "generate_ms": 65
+        "parse_ms": 516,
+        "generate_ms": 68
       },
-      "timestamp": "2026-08-20T22:01:49.991Z",
+      "timestamp": "2026-08-20T22:19:37.929Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/digitalocean.yaml",
       "bytes": 3087458,
@@ -1073,7 +1073,7 @@
         "parse_ms": 5,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:01:53.406Z",
+      "timestamp": "2026-08-20T22:19:41.248Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/off-api-v2.yaml",
       "bytes": 25990,
@@ -1209,10 +1209,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 8
+        "parse_ms": 9,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-20T22:01:54.733Z",
+      "timestamp": "2026-08-20T22:19:42.580Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/coingecko-demo.json",
       "bytes": 580540,
@@ -1352,10 +1352,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 96,
-        "generate_ms": 5
+        "parse_ms": 92,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T22:01:54.843Z",
+      "timestamp": "2026-08-20T22:19:42.691Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/discourse-2026-07-29-openapi.yml",
       "bytes": 485818,
@@ -1491,10 +1491,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 260,
-        "generate_ms": 391
+        "parse_ms": 337,
+        "generate_ms": 383
       },
-      "timestamp": "2026-08-20T22:01:55.132Z",
+      "timestamp": "2026-08-20T22:19:42.969Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/cloudflare.json",
       "bytes": 23792523,
@@ -1673,10 +1673,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 74,
-        "generate_ms": 132
+        "parse_ms": 95,
+        "generate_ms": 127
       },
-      "timestamp": "2026-08-20T22:02:10.236Z",
+      "timestamp": "2026-08-20T22:19:58.236Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/klaviyo.json",
       "bytes": 3076445,
@@ -1819,10 +1819,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 105,
-        "generate_ms": 188
+        "parse_ms": 106,
+        "generate_ms": 181
       },
-      "timestamp": "2026-08-20T22:02:11.634Z",
+      "timestamp": "2026-08-20T22:19:59.579Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/kubernetes.json",
       "bytes": 4475293,
@@ -1953,10 +1953,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 10,
-        "generate_ms": 31
+        "parse_ms": 17,
+        "generate_ms": 28
       },
-      "timestamp": "2026-08-20T22:02:13.945Z",
+      "timestamp": "2026-08-20T22:20:02.081Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/gitea.json",
       "bytes": 945125,
@@ -2093,10 +2093,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 77,
-        "generate_ms": 13
+        "parse_ms": 81,
+        "generate_ms": 11
       },
-      "timestamp": "2026-08-20T22:02:21.038Z",
+      "timestamp": "2026-08-20T22:20:04.627Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/harbor-cncf.yaml",
       "bytes": 319571,
@@ -2228,10 +2228,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 16,
-        "generate_ms": 25
+        "parse_ms": 25,
+        "generate_ms": 24
       },
-      "timestamp": "2026-08-20T22:02:21.841Z",
+      "timestamp": "2026-08-20T22:20:05.305Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/sentry.json",
       "bytes": 3868544,
@@ -2369,10 +2369,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 31,
+        "parse_ms": 38,
         "generate_ms": 28
       },
-      "timestamp": "2026-08-20T22:02:22.799Z",
+      "timestamp": "2026-08-20T22:20:07.385Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/snyk.json",
       "bytes": 2365320,
@@ -2436,75 +2436,94 @@
       "repository": "https://github.com/n8n-io/n8n",
       "spec_version": "1.1.1",
       "openapi": "3.0.0",
-      "operation_count": 0,
-      "schema_count": 1,
+      "operation_count": 98,
+      "schema_count": 18,
       "path_count": 61,
       "download_date": "2026-08-20",
       "bundled": false,
       "external_refs": true,
-      "parse_status": "empty",
-      "ir_status": "empty",
-      "generation_status": "skip",
-      "ts_status": "skip",
-      "py_status": "skip",
-      "cli_status": "skip",
-      "mcp_status": "skip",
-      "docs_status": "skip",
-      "skills_status": "skip",
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
       "runtime_status": "skip",
       "scores": {
         "parser_ir": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "parser threw or rejected the document"
+            "spec ops 0, IR ops 98 (100%)",
+            "spec schemas 1, IR schemas 18",
+            "64 file $ref values (bundled only when entry is a real path)"
           ]
         },
         "typescript": {
-          "score": 0,
+          "score": 3,
           "evidence": [
-            "not run"
+            "compile ok",
+            "98/98 operation ids visible in source",
+            "22 resources, largest datatable (15%)",
+            "15 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 0,
+          "score": 3,
           "evidence": [
-            "not run"
+            "compile ok",
+            "98/98 operation ids visible in source",
+            "22 resources, largest datatable (15%)"
           ]
         },
         "cli": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "CLI TypeScript compiled",
+            "root help names n8n Public API",
+            "documents --json/--jsonl",
+            "22/22 resources appear in CLI source",
+            "grouping good, 22 resources"
           ]
         },
         "mcp": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
           ]
         },
         "docs": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "has title",
+            "documents auth apiKey header X-N8N-API-KEY",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "22/22 resources listed"
           ]
         },
         "skills": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "1 skill files for 22 resources",
+            "code-mode skill"
           ]
         }
       },
       "failure_categories": [
-        "parser_empty"
+        "file_ref"
       ],
       "timings": {
-        "parse_ms": 2
+        "parse_ms": 73,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T22:02:25.700Z",
+      "timestamp": "2026-08-20T22:20:09.051Z",
       "benchmark_version": "2026-08-21",
-      "snapshot": "experiments/generation/specs/n8n.yaml",
+      "snapshot": "experiments/generation/fixtures/n8n/openapi.yml",
       "bytes": 8833,
       "sha256": "5cdebd1d67d2049afac99481bd6e152a7a0f50cd05d2519806a13ec90d432c1f",
       "inventory": {
@@ -2537,17 +2556,17 @@
         "servers": 2,
         "content_types": []
       },
-      "ir_ops": 0,
-      "ir_schemas": 1,
-      "ir_path_params": 0,
-      "ir_query_params": 0,
+      "ir_ops": 98,
+      "ir_schemas": 18,
+      "ir_path_params": 71,
+      "ir_query_params": 61,
       "ir_header_params": 0,
       "ir_cookie_params": 0,
       "auth": "apiKey",
-      "ir_resources": 0,
+      "ir_resources": 22,
       "ir_discriminators": 0,
-      "largest_resource": "",
-      "largest_resource_ops": 0,
+      "largest_resource": "datatable",
+      "largest_resource_ops": 15,
       "grouping": "good"
     },
     {
@@ -2636,10 +2655,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 11,
-        "generate_ms": 21
+        "parse_ms": 17,
+        "generate_ms": 20
       },
-      "timestamp": "2026-08-20T22:02:26.086Z",
+      "timestamp": "2026-08-20T22:20:09.244Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/grafana.json",
       "bytes": 688149,
@@ -2777,10 +2796,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 7,
+        "parse_ms": 6,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:02:26.629Z",
+      "timestamp": "2026-08-20T22:20:09.794Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/petstore-expanded.yaml",
       "bytes": 23165,
@@ -2918,10 +2937,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 4,
-        "generate_ms": 9
+        "parse_ms": 6,
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-20T22:02:28.266Z",
+      "timestamp": "2026-08-20T22:20:11.270Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/noaa-weather.json",
       "bytes": 121410,
@@ -3072,10 +3091,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 3
+        "parse_ms": 2,
+        "generate_ms": 2
       },
-      "timestamp": "2026-08-20T22:02:29.621Z",
+      "timestamp": "2026-08-20T22:20:11.495Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/wikipedia-rest.json",
       "bytes": 106848,
@@ -3231,10 +3250,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 0,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:02:29.933Z",
+      "timestamp": "2026-08-20T22:20:11.802Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/met-norway.json",
       "bytes": 18341,
@@ -3364,10 +3383,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 33,
+        "parse_ms": 38,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T22:02:30.697Z",
+      "timestamp": "2026-08-20T22:20:12.562Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/typesense.yaml",
       "bytes": 153825,
@@ -3502,10 +3521,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 63,
-        "generate_ms": 9
+        "parse_ms": 62,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T22:02:31.275Z",
+      "timestamp": "2026-08-20T22:20:13.202Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/algolia-search.yaml",
       "bytes": 298662,
@@ -3640,10 +3659,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 12
+        "parse_ms": 14,
+        "generate_ms": 11
       },
-      "timestamp": "2026-08-20T22:02:31.881Z",
+      "timestamp": "2026-08-20T22:20:13.862Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/neon.json",
       "bytes": 814241,
@@ -3784,10 +3803,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 0,
-        "generate_ms": 1
+        "parse_ms": 1,
+        "generate_ms": 0
       },
-      "timestamp": "2026-08-20T22:02:32.968Z",
+      "timestamp": "2026-08-20T22:20:14.602Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/nasa-apod.yaml",
       "bytes": 2044,
@@ -3920,10 +3939,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
-        "generate_ms": 5
+        "parse_ms": 4,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-20T22:02:34.051Z",
+      "timestamp": "2026-08-20T22:20:15.318Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/netlify.json",
       "bytes": 132215,
@@ -4055,10 +4074,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 5,
+        "parse_ms": 7,
         "generate_ms": 14
       },
-      "timestamp": "2026-08-20T22:02:34.937Z",
+      "timestamp": "2026-08-20T22:20:15.845Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/trello.json",
       "bytes": 768508,
@@ -4192,10 +4211,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 8,
+        "parse_ms": 10,
         "generate_ms": 22
       },
-      "timestamp": "2026-08-20T22:02:35.317Z",
+      "timestamp": "2026-08-20T22:20:16.214Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/vimeo.json",
       "bytes": 996068,
@@ -4358,10 +4377,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 20,
-        "generate_ms": 25
+        "parse_ms": 32,
+        "generate_ms": 23
       },
-      "timestamp": "2026-08-20T22:02:35.743Z",
+      "timestamp": "2026-08-20T22:20:16.639Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/zoom.json",
       "bytes": 6122708,
@@ -4504,10 +4523,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
-        "generate_ms": 5
+        "parse_ms": 6,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-20T22:02:36.497Z",
+      "timestamp": "2026-08-20T22:20:17.399Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/webflow.json",
       "bytes": 592903,
@@ -4648,7 +4667,7 @@
         "parse_ms": 0,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T22:02:36.708Z",
+      "timestamp": "2026-08-20T22:20:17.648Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/braze.json",
       "bytes": 105294,
@@ -4782,10 +4801,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
+        "parse_ms": 2,
         "generate_ms": 3
       },
-      "timestamp": "2026-08-20T22:02:36.884Z",
+      "timestamp": "2026-08-20T22:20:17.859Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/postmark.json",
       "bytes": 101784,
@@ -4916,10 +4935,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
-        "generate_ms": 6
+        "parse_ms": 5,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T22:02:37.060Z",
+      "timestamp": "2026-08-20T22:20:18.099Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/launchdarkly.json",
       "bytes": 188022,
@@ -5055,10 +5074,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 0,
-        "generate_ms": 2
+        "parse_ms": 1,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:02:37.267Z",
+      "timestamp": "2026-08-20T22:20:18.418Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/circleci-v1.json",
       "bytes": 38046,
@@ -5193,10 +5212,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 3,
-        "generate_ms": 11
+        "parse_ms": 7,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T22:02:37.866Z",
+      "timestamp": "2026-08-20T22:20:19.057Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/mastodon.json",
       "bytes": 248269,
@@ -5334,10 +5353,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 18,
-        "generate_ms": 49
+        "parse_ms": 21,
+        "generate_ms": 48
       },
-      "timestamp": "2026-08-20T22:02:38.103Z",
+      "timestamp": "2026-08-20T22:20:19.298Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/apple-asc.json",
       "bytes": 1147700,
@@ -5473,9 +5492,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 7,
-        "generate_ms": 9
+        "generate_ms": 10
       },
-      "timestamp": "2026-08-20T22:02:38.565Z",
+      "timestamp": "2026-08-20T22:20:19.756Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/youtube.json",
       "bytes": 550285,
@@ -5719,10 +5738,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
+        "parse_ms": 3,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T22:02:38.891Z",
+      "timestamp": "2026-08-20T22:20:20.008Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/google-drive.json",
       "bytes": 244332,
@@ -5861,10 +5880,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 0,
+        "parse_ms": 1,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T22:02:39.211Z",
+      "timestamp": "2026-08-20T22:20:20.222Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/tvmaze.json",
       "bytes": 44025,
@@ -6003,7 +6022,7 @@
         "parse_ms": 0,
         "generate_ms": 0
       },
-      "timestamp": "2026-08-20T22:02:39.523Z",
+      "timestamp": "2026-08-20T22:20:20.398Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/exchangerate-api.json",
       "bytes": 3545,
@@ -6139,10 +6158,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 0
+        "parse_ms": 0,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:02:40.058Z",
+      "timestamp": "2026-08-20T22:20:20.771Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/apis-guru.json",
       "bytes": 16679,
@@ -6276,10 +6295,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 5,
-        "generate_ms": 9
+        "parse_ms": 7,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-20T22:02:40.250Z",
+      "timestamp": "2026-08-20T22:20:20.926Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/spotify.json",
       "bytes": 353978,
@@ -6419,9 +6438,9 @@
       ],
       "timings": {
         "parse_ms": 0,
-        "generate_ms": 2
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:02:40.576Z",
+      "timestamp": "2026-08-20T22:20:21.166Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/onepassword-connect.json",
       "bytes": 55679,
@@ -6558,10 +6577,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1595,
-        "generate_ms": 5155
+        "parse_ms": 1568,
+        "generate_ms": 5054
       },
-      "timestamp": "2026-08-20T22:02:41.161Z",
+      "timestamp": "2026-08-20T22:20:21.551Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/stripe.json",
       "bytes": 4482264,
@@ -6699,10 +6718,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 561,
-        "generate_ms": 61
+        "parse_ms": 612,
+        "generate_ms": 62
       },
-      "timestamp": "2026-08-20T22:02:49.486Z",
+      "timestamp": "2026-08-20T22:20:29.796Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/plaid.yaml",
       "bytes": 3151333,
@@ -6844,10 +6863,10 @@
         "ir_loss"
       ],
       "timings": {
-        "parse_ms": 49,
-        "generate_ms": 91
+        "parse_ms": 67,
+        "generate_ms": 88
       },
-      "timestamp": "2026-08-20T22:02:51.230Z",
+      "timestamp": "2026-08-20T22:20:31.618Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/square.json",
       "bytes": 3279141,
@@ -6993,10 +7012,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 12,
-        "generate_ms": 7
+        "parse_ms": 18,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T22:02:51.828Z",
+      "timestamp": "2026-08-20T22:20:32.207Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/adyen.json",
       "bytes": 935329,
@@ -7136,10 +7155,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 9,
+        "parse_ms": 15,
         "generate_ms": 17
       },
-      "timestamp": "2026-08-20T22:02:53.419Z",
+      "timestamp": "2026-08-20T22:20:33.832Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/paypal.json",
       "bytes": 971263,
@@ -7273,10 +7292,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 114,
-        "generate_ms": 198
+        "parse_ms": 216,
+        "generate_ms": 215
       },
-      "timestamp": "2026-08-20T22:02:54.207Z",
+      "timestamp": "2026-08-20T22:20:34.649Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/github.json",
       "bytes": 12921618,
@@ -7472,10 +7491,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 39,
-        "generate_ms": 51
+        "parse_ms": 88,
+        "generate_ms": 53
       },
-      "timestamp": "2026-08-20T22:02:56.708Z",
+      "timestamp": "2026-08-20T22:20:37.301Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/vercel.json",
       "bytes": 10425768,
@@ -7615,10 +7634,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 81,
+        "parse_ms": 100,
         "generate_ms": 8
       },
-      "timestamp": "2026-08-20T22:02:57.359Z",
+      "timestamp": "2026-08-20T22:20:38.042Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/docker.yaml",
       "bytes": 472182,
@@ -7746,10 +7765,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
+        "parse_ms": 16,
         "generate_ms": 11
       },
-      "timestamp": "2026-08-20T22:02:57.646Z",
+      "timestamp": "2026-08-20T22:20:38.359Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/twilio.json",
       "bytes": 1877530,
@@ -7883,10 +7902,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 4,
-        "generate_ms": 8
+        "parse_ms": 7,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T22:02:57.837Z",
+      "timestamp": "2026-08-20T22:20:38.573Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/slack.json",
       "bytes": 1237332,
@@ -8020,10 +8039,10 @@
         "ir_loss"
       ],
       "timings": {
-        "parse_ms": 29,
-        "generate_ms": 48
+        "parse_ms": 42,
+        "generate_ms": 53
       },
-      "timestamp": "2026-08-20T22:02:57.998Z",
+      "timestamp": "2026-08-20T22:20:38.745Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/discord.json",
       "bytes": 1184027,
@@ -8163,10 +8182,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 346,
-        "generate_ms": 50
+        "parse_ms": 422,
+        "generate_ms": 53
       },
-      "timestamp": "2026-08-20T22:02:58.310Z",
+      "timestamp": "2026-08-20T22:20:39.093Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/zendesk.yaml",
       "bytes": 1747176,
@@ -8311,10 +8330,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 5,
+        "parse_ms": 10,
         "generate_ms": 8
       },
-      "timestamp": "2026-08-20T22:02:59.587Z",
+      "timestamp": "2026-08-20T22:20:40.534Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/etsy.json",
       "bytes": 900489,
@@ -8452,10 +8471,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 547,
+        "parse_ms": 618,
         "generate_ms": 119
       },
-      "timestamp": "2026-08-20T22:02:59.705Z",
+      "timestamp": "2026-08-20T22:20:40.659Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/openai.yaml",
       "bytes": 2967413,
@@ -8604,10 +8623,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 42,
+        "parse_ms": 46,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-20T22:03:01.324Z",
+      "timestamp": "2026-08-20T22:20:42.417Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/deepgram.yaml",
       "bytes": 198064,
@@ -8743,10 +8762,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 31,
-        "generate_ms": 46
+        "parse_ms": 42,
+        "generate_ms": 49
       },
-      "timestamp": "2026-08-20T22:03:01.495Z",
+      "timestamp": "2026-08-20T22:20:42.590Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/jira.json",
       "bytes": 2455830,
@@ -8889,10 +8908,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 15,
-        "generate_ms": 33
+        "parse_ms": 16,
+        "generate_ms": 32
       },
-      "timestamp": "2026-08-20T22:03:02.194Z",
+      "timestamp": "2026-08-20T22:20:43.285Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/confluence.json",
       "bytes": 413950,
@@ -9035,10 +9054,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 22,
-        "generate_ms": 36
+        "parse_ms": 25,
+        "generate_ms": 38
       },
-      "timestamp": "2026-08-20T22:03:02.367Z",
+      "timestamp": "2026-08-20T22:20:43.461Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/box.json",
       "bytes": 1766625,
@@ -9181,10 +9200,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 294,
+        "parse_ms": 309,
         "generate_ms": 26
       },
-      "timestamp": "2026-08-20T22:03:02.684Z",
+      "timestamp": "2026-08-20T22:20:43.788Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/asana.yaml",
       "bytes": 3101483,
@@ -9327,7 +9346,7 @@
         "parse_ms": 0,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:03:03.615Z",
+      "timestamp": "2026-08-20T22:20:44.802Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/petstore3.json",
       "bytes": 17106,
@@ -9467,9 +9486,9 @@
       "failure_categories": [],
       "timings": {
         "parse_ms": 0,
-        "generate_ms": 2
+        "generate_ms": 3
       },
-      "timestamp": "2026-08-20T22:03:04.797Z",
+      "timestamp": "2026-08-20T22:20:45.975Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/httpbin.json",
       "bytes": 41019,
@@ -9604,9 +9623,9 @@
       ],
       "timings": {
         "parse_ms": 1,
-        "generate_ms": 1
+        "generate_ms": 0
       },
-      "timestamp": "2026-08-20T22:03:04.867Z",
+      "timestamp": "2026-08-20T22:20:46.051Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/jsonplaceholder.yaml",
       "bytes": 2540,
@@ -9737,10 +9756,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 58,
-        "generate_ms": 9
+        "parse_ms": 62,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-20T22:03:05.566Z",
+      "timestamp": "2026-08-20T22:20:46.747Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/pokeapi.yaml",
       "bytes": 224768,
@@ -9876,10 +9895,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 28,
+        "parse_ms": 29,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:03:05.805Z",
+      "timestamp": "2026-08-20T22:20:46.989Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/open-meteo.yaml",
       "bytes": 136988,
@@ -10012,10 +10031,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
-        "generate_ms": 1
+        "parse_ms": 4,
+        "generate_ms": 0
       },
-      "timestamp": "2026-08-20T22:03:06.162Z",
+      "timestamp": "2026-08-20T22:20:47.344Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/restcountries.yaml",
       "bytes": 10909,
@@ -10147,10 +10166,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 26,
-        "generate_ms": 32
+        "parse_ms": 31,
+        "generate_ms": 31
       },
-      "timestamp": "2026-08-20T22:03:06.452Z",
+      "timestamp": "2026-08-20T22:20:47.629Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/incident-io.json",
       "bytes": 4042831,
@@ -10285,10 +10304,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 39,
-        "generate_ms": 70
+        "parse_ms": 45,
+        "generate_ms": 69
       },
-      "timestamp": "2026-08-20T22:03:06.785Z",
+      "timestamp": "2026-08-20T22:20:47.972Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/polar.json",
       "bytes": 2691353,
@@ -10428,10 +10447,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 47,
-        "generate_ms": 7
+        "parse_ms": 49,
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-20T22:03:07.227Z",
+      "timestamp": "2026-08-20T22:20:48.409Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/resend.yaml",
       "bytes": 204284,
@@ -10570,10 +10589,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 19,
-        "generate_ms": 35
+        "parse_ms": 22,
+        "generate_ms": 34
       },
-      "timestamp": "2026-08-20T22:03:07.429Z",
+      "timestamp": "2026-08-20T22:20:48.609Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/notion.json",
       "bytes": 884258,
@@ -10715,10 +10734,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 670,
-        "generate_ms": 69
+        "parse_ms": 705,
+        "generate_ms": 66
       },
-      "timestamp": "2026-08-20T22:03:07.619Z",
+      "timestamp": "2026-08-20T22:20:48.802Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/okta.yaml",
       "bytes": 3468987,
@@ -10861,10 +10880,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 42,
+        "parse_ms": 69,
         "generate_ms": 66
       },
-      "timestamp": "2026-08-20T22:03:09.926Z",
+      "timestamp": "2026-08-20T22:20:51.132Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/ramp.json",
       "bytes": 2152526,
@@ -11005,10 +11024,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 0
+        "parse_ms": 0,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:03:10.426Z",
+      "timestamp": "2026-08-20T22:20:51.600Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/sendgrid.json",
       "bytes": 54706,
@@ -11153,7 +11172,7 @@
         "parse_ms": 0,
         "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:03:10.901Z",
+      "timestamp": "2026-08-20T22:20:52.074Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/petstore.json",
       "bytes": 13843,
@@ -11284,10 +11303,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 886,
-        "generate_ms": 132
+        "parse_ms": 973,
+        "generate_ms": 134
       },
-      "timestamp": "2026-08-20T22:03:11.833Z",
+      "timestamp": "2026-08-20T22:20:53.005Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/gitlab.yaml",
       "bytes": 3502084,
@@ -11430,10 +11449,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 23,
+        "parse_ms": 34,
         "generate_ms": 37
       },
-      "timestamp": "2026-08-20T22:03:16.066Z",
+      "timestamp": "2026-08-20T22:20:57.300Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/pagerduty.json",
       "bytes": 2766647,
@@ -11570,10 +11589,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 9,
-        "generate_ms": 14
+        "parse_ms": 14,
+        "generate_ms": 12
       },
-      "timestamp": "2026-08-20T22:03:16.653Z",
+      "timestamp": "2026-08-20T22:20:57.897Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/hetzner.json",
       "bytes": 3453044,
@@ -11707,10 +11726,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 84,
+        "parse_ms": 98,
         "generate_ms": 101
       },
-      "timestamp": "2026-08-20T22:03:16.874Z",
+      "timestamp": "2026-08-20T22:20:58.124Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/elevenlabs.json",
       "bytes": 2047075,
@@ -11864,10 +11883,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 2,
+        "parse_ms": 5,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T22:03:17.647Z",
+      "timestamp": "2026-08-20T22:20:58.935Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/assemblyai.json",
       "bytes": 260371,
@@ -12005,10 +12024,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 72,
-        "generate_ms": 85
+        "parse_ms": 82,
+        "generate_ms": 80
       },
-      "timestamp": "2026-08-20T22:03:18.798Z",
+      "timestamp": "2026-08-20T22:21:00.505Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/auth0.json",
       "bytes": 5655835,
@@ -12148,10 +12167,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 27,
-        "generate_ms": 45
+        "parse_ms": 30,
+        "generate_ms": 44
       },
-      "timestamp": "2026-08-20T22:03:19.822Z",
+      "timestamp": "2026-08-20T22:21:01.534Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/appwrite.json",
       "bytes": 4339108,
@@ -12312,7 +12331,7 @@
         "parse_ms": 1,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-20T22:03:20.565Z",
+      "timestamp": "2026-08-20T22:21:02.252Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/replicate.json",
       "bytes": 92834,
@@ -12452,10 +12471,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 118,
-        "generate_ms": 14
+        "parse_ms": 121,
+        "generate_ms": 12
       },
-      "timestamp": "2026-08-20T22:03:20.631Z",
+      "timestamp": "2026-08-20T22:21:02.316Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/clerk.yaml",
       "bytes": 640302,
@@ -12591,10 +12610,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 283,
-        "generate_ms": 23
+        "parse_ms": 293,
+        "generate_ms": 22
       },
-      "timestamp": "2026-08-20T22:03:21.056Z",
+      "timestamp": "2026-08-20T22:21:02.741Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/workos.yaml",
       "bytes": 1427073,
@@ -12732,10 +12751,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 1795,
-        "generate_ms": 651
+        "parse_ms": 1780,
+        "generate_ms": 630
       },
-      "timestamp": "2026-08-20T22:03:21.877Z",
+      "timestamp": "2026-08-20T22:21:03.614Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/posthog.yaml",
       "bytes": 7236877,
@@ -12888,10 +12907,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 261,
-        "generate_ms": 23
+        "parse_ms": 268,
+        "generate_ms": 24
       },
-      "timestamp": "2026-08-20T22:03:31.185Z",
+      "timestamp": "2026-08-20T22:21:12.803Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/intercom.yaml",
       "bytes": 1320805,
@@ -13026,10 +13045,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 17,
+        "parse_ms": 21,
         "generate_ms": 41
       },
-      "timestamp": "2026-08-20T22:03:31.966Z",
+      "timestamp": "2026-08-20T22:21:13.585Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/bitbucket.json",
       "bytes": 1485715,
@@ -13094,81 +13113,103 @@
       "source": "https://api.mailchimp.com/schema/3.0/Swagger.json",
       "spec_version": "3.0.91",
       "openapi": "2.0",
-      "operation_count": 0,
+      "operation_count": 2,
       "schema_count": 0,
-      "path_count": 181,
-      "download_date": "2026-08-19",
-      "bundled": true,
+      "path_count": 2,
+      "download_date": "2026-08-20",
+      "bundled": false,
       "external_refs": true,
-      "parse_status": "empty",
-      "ir_status": "empty",
-      "generation_status": "skip",
-      "ts_status": "skip",
-      "py_status": "skip",
-      "cli_status": "skip",
-      "mcp_status": "skip",
-      "docs_status": "skip",
-      "skills_status": "skip",
-      "runtime_status": "skip",
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "fail",
       "scores": {
         "parser_ir": {
-          "score": 0,
+          "score": 3,
           "evidence": [
-            "parser threw or rejected the document"
+            "spec ops 0, IR ops 2 (100%)",
+            "spec schemas 0, IR schemas 0",
+            "2 remote $ref values are not fetched"
           ]
         },
         "typescript": {
-          "score": 0,
+          "score": 3,
           "evidence": [
-            "not run"
+            "compile ok",
+            "2/2 operation ids visible in source",
+            "2 resources, largest ping (50%)",
+            "reference-server check failed"
           ]
         },
         "python": {
-          "score": 0,
+          "score": 3,
           "evidence": [
-            "not run"
+            "compile ok",
+            "2/2 operation ids visible in source",
+            "2 resources, largest ping (50%)",
+            "reference-server check failed"
           ]
         },
         "cli": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "CLI TypeScript compiled",
+            "root help names Mailchimp Marketing API",
+            "documents --json/--jsonl",
+            "2/2 resources appear in CLI source",
+            "grouping good, 2 resources"
           ]
         },
         "mcp": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
           ]
         },
         "docs": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "has title",
+            "documents auth none",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "2/2 resources listed"
           ]
         },
         "skills": {
-          "score": 0,
+          "score": 4,
           "evidence": [
-            "not run"
+            "2 skill files for 2 resources",
+            "2 list HTTP methods",
+            "2 mention --json"
           ]
         }
       },
       "failure_categories": [
-        "parser_empty",
-        "remote_ref"
+        "remote_ref",
+        "runtime_check",
+        "ir_loss"
       ],
       "timings": {
-        "parse_ms": 0
+        "parse_ms": 1,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-20T22:03:32.293Z",
+      "timestamp": "2026-08-20T22:21:13.955Z",
       "benchmark_version": "2026-08-21",
-      "snapshot": "experiments/corpus/snapshots/mailchimp.json",
-      "bytes": 73813,
-      "sha256": "9b17c3c80104e6ca41ff3b65286640bf4d698793e832779901167a9a8e98a9a0",
+      "snapshot": "experiments/generation/fixtures/mailchimp/swagger.json",
+      "bytes": 618,
+      "sha256": "a41523bacf8adb6b56c80ebda43da018a05de10462593960aa30e7acef67b7f3",
       "inventory": {
         "openapi_version": "2.0",
-        "paths": 181,
+        "paths": 2,
         "operations": 0,
         "schemas": 0,
         "parameters": 0,
@@ -13182,7 +13223,7 @@
         ],
         "local_refs": 0,
         "file_refs": 0,
-        "remote_refs": 181,
+        "remote_refs": 2,
         "oneOf": 0,
         "anyOf": 0,
         "allOf": 0,
@@ -13194,17 +13235,17 @@
         "servers": 1,
         "content_types": []
       },
-      "ir_ops": 0,
+      "ir_ops": 2,
       "ir_schemas": 0,
       "ir_path_params": 0,
-      "ir_query_params": 0,
+      "ir_query_params": 2,
       "ir_header_params": 0,
       "ir_cookie_params": 0,
       "auth": "none",
-      "ir_resources": 0,
+      "ir_resources": 2,
       "ir_discriminators": 0,
-      "largest_resource": "",
-      "largest_resource_ops": 0,
+      "largest_resource": "ping",
+      "largest_resource_ops": 1,
       "grouping": "good"
     },
     {
@@ -13294,10 +13335,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 96,
-        "generate_ms": 10
+        "parse_ms": 98,
+        "generate_ms": 11
       },
-      "timestamp": "2026-08-20T22:03:32.296Z",
+      "timestamp": "2026-08-20T22:21:14.424Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/beehiiv.yaml",
       "bytes": 512404,
@@ -13432,10 +13473,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 5,
-        "generate_ms": 10
+        "parse_ms": 6,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-20T22:03:32.612Z",
+      "timestamp": "2026-08-20T22:21:14.748Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/attio.json",
       "bytes": 851819,
@@ -13573,10 +13614,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 9,
-        "generate_ms": 13
+        "parse_ms": 11,
+        "generate_ms": 15
       },
-      "timestamp": "2026-08-20T22:03:32.738Z",
+      "timestamp": "2026-08-20T22:21:14.876Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/buttondown.json",
       "bytes": 948575,
@@ -13717,10 +13758,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
-        "generate_ms": 6
+        "parse_ms": 4,
+        "generate_ms": 4
       },
-      "timestamp": "2026-08-20T22:03:32.894Z",
+      "timestamp": "2026-08-20T22:21:15.038Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/kit.json",
       "bytes": 660700,
@@ -13856,10 +13897,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 117,
+        "parse_ms": 119,
         "generate_ms": 15
       },
-      "timestamp": "2026-08-20T22:03:32.990Z",
+      "timestamp": "2026-08-20T22:21:15.135Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/column.yaml",
       "bytes": 755190,
@@ -14003,10 +14044,10 @@
         "ir_loss"
       ],
       "timings": {
-        "parse_ms": 6,
+        "parse_ms": 9,
         "generate_ms": 7
       },
-      "timestamp": "2026-08-20T22:03:33.409Z",
+      "timestamp": "2026-08-20T22:21:15.532Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/customer-io-track.json",
       "bytes": 1911587,
@@ -14058,40 +14099,40 @@
   "totals": {
     "apis": 98,
     "fetched": 98,
-    "parsed": 96,
-    "generated": 96,
-    "ts_compile": 96,
-    "py_compile": 96,
-    "cli_compile": 96,
-    "mcp_compile": 96,
-    "ts_usable": 96,
-    "py_usable": 96,
-    "cli_usable": 96,
-    "mcp_usable": 96,
-    "docs_usable": 96,
-    "skills_usable": 96,
-    "ts_good": 10,
-    "py_good": 10,
-    "runtime": 10,
-    "ts_excellent": 10,
-    "py_excellent": 10,
-    "cli_good": 96,
-    "mcp_good": 96,
-    "grouping_good": 96,
-    "grouping_dump": 0,
-    "grouping_version": 0,
-    "parser_good": 93
-  },
-  "rates": {
-    "parse": 98,
-    "generate": 98,
+    "parsed": 98,
+    "generated": 98,
     "ts_compile": 98,
     "py_compile": 98,
+    "cli_compile": 98,
+    "mcp_compile": 98,
     "ts_usable": 98,
     "py_usable": 98,
     "cli_usable": 98,
     "mcp_usable": 98,
     "docs_usable": 98,
-    "skills_usable": 98
+    "skills_usable": 98,
+    "ts_good": 10,
+    "py_good": 10,
+    "runtime": 10,
+    "ts_excellent": 10,
+    "py_excellent": 10,
+    "cli_good": 98,
+    "mcp_good": 98,
+    "grouping_good": 98,
+    "grouping_dump": 0,
+    "grouping_version": 0,
+    "parser_good": 94
+  },
+  "rates": {
+    "parse": 100,
+    "generate": 100,
+    "ts_compile": 100,
+    "py_compile": 100,
+    "ts_usable": 100,
+    "py_usable": 100,
+    "cli_usable": 100,
+    "mcp_usable": 100,
+    "docs_usable": 100,
+    "skills_usable": 100
   }
 }

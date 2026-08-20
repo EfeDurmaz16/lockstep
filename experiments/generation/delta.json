@@ -1,43 +1,43 @@
 {
-  "from": "generation-lab-0.4",
-  "to": "generation-lab-0.5",
+  "from": "generation-lab-0.5",
+  "to": "generation-lab-0.6",
   "apis": 98,
   "totals": {
     "parsed": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "ts_compile": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "py_compile": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "cli_compile": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "mcp_compile": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "ts_usable": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "py_usable": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "cli_usable": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "mcp_usable": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "runtime": {
       "before": 10,
@@ -45,19 +45,19 @@
     },
     "cli_good": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "mcp_good": {
       "before": 96,
-      "after": 96
+      "after": 98
     },
     "grouping_good": {
-      "before": 98,
-      "after": 96
+      "before": 96,
+      "after": 98
     },
     "parser_good": {
-      "before": 0,
-      "after": 93
+      "before": 93,
+      "after": 94
     }
   },
   "grouping": {
