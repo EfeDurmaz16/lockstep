@@ -97,6 +97,7 @@ describe("change impact", () => {
     expect(ts).not.toMatch(/listOrders\([^)]*Record<string, string/);
     expect(ts).toContain("async *listAllOrders");
     expect(ts).toContain('"listAll"');
+    expect(ts).toContain("AsyncGenerator<Order>");
   });
 
   it("observes Harbor required country and cancelled enum against the v2 reference API", async () => {

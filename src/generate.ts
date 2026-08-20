@@ -1,6 +1,7 @@
 import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
+import { asObject, resolveSchema } from "./schema.js";
 
 export interface GenerateOptions {
   pythonLie?: boolean;
@@ -62,7 +63,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
       if (entries.length > 48) return "Record<string, unknown>";
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
-        return `  ${JSON.stringify(key)}${optional}: ${tsType(value, aliases, depth + 1)};`;
+        return `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, depth + 1)};`;
       });
       return fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
     }
@@ -288,20 +289,38 @@ function listAllId(op: Operation, lang: "js" | "py", sanitize: boolean): string 
   return `list_all_${snake}`;
 }
 
-function tsListAll(op: Operation, sanitize: boolean): string {
+function tsPropKey(key: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
+}
+
+function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>): string {
+  const success = resolveSchema(op.success, api.schemas);
+  const itemsPath = op.pagination?.itemsPath ?? (success.kind === "array" ? "$" : "$.data");
+  if (itemsPath === "$") {
+    return success.kind === "array" ? tsType(success.items, aliases) : "unknown";
+  }
+  const key = itemsPath.replace(/^\$\./, "").split(".")[0];
+  if (!key) return "unknown";
+  const field = asObject(success, api.schemas)?.properties[key];
+  if (!field) return "unknown";
+  const resolved = resolveSchema(field, api.schemas);
+  return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
+}
+
+function tsListAll(op: Operation, api: ApiIR, sanitize: boolean, aliases: Map<string, string>): string {
   const id = listAllId(op, "js", sanitize);
   const list = methodId(op, "js", sanitize);
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam ?? "limit";
+  const item = tsListItemType(op, api, aliases);
+  const queryType = op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined;
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
   if (!op.pagination) {
-    const call = op.queryParams.length ? `this.${list}(query)` : `this.${list}()`;
-    const args = op.queryParams.length
-      ? "query: Record<string, string | number | boolean | undefined> = {}"
-      : "";
-    return `  async *${id}(${args}): AsyncGenerator<unknown> {
+    const call = queryType ? `this.${list}(query)` : `this.${list}()`;
+    const args = queryType ? `query: ${queryType} = {}` : "";
+    return `  async *${id}(${args}): AsyncGenerator<${item}> {
     const page = await ${call};
     const rows = ${rows};
     for (const row of rows) yield row;
@@ -309,11 +328,11 @@ function tsListAll(op: Operation, sanitize: boolean): string {
   }
   const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next";
   if (style === "page") {
-    return `  async *${id}(query: Record<string, string | number | boolean | undefined> = {}): AsyncGenerator<unknown> {
+    return `  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo, ${JSON.stringify(limitKey)}: limit } as never);
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo, ${JSON.stringify(limitKey)}: limit });
       const rows = ${rows};
       for (const row of rows) yield row;
       if (rows.length < Number(limit)) break;
@@ -321,11 +340,11 @@ function tsListAll(op: Operation, sanitize: boolean): string {
     }
   }`;
   }
-  return `  async *${id}(query: Record<string, string | number | boolean | undefined> = {}): AsyncGenerator<unknown> {
+  return `  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit } as never);
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit });
       const rows = ${rows};
       for (const row of rows) yield row;
       const next = ${next};
@@ -413,17 +432,37 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const paramFields = op.pathParams.map((p) => (sanitize ? jsIdent(p.name) : p.name)).join(", ");
-      return `  async ${id}(${args}): Promise<${tsType(op.success, typeAliases)}> {
+      const ret = tsType(op.success, typeAliases);
+      return `  async ${id}(${args}): Promise<${ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"});
+    return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"});
   }`;
     }),
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.kind === "list" && op.pathParams.length === 0)
-      .map((op) => tsListAll(op, sanitize)),
+      .map((op) => tsListAll(op, api, sanitize, typeAliases)),
   );
+
+  const resourceFields = api.resources.map((resource) => {
+    const fields = resource.operations.map((op) => {
+      const alias = resourceAlias(resource, op, "js", sanitize);
+      const id = methodId(op, "js", sanitize);
+      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => ReturnType<${className}["${id}"]>;`;
+    });
+    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
+    if (lists.length === 1 && lists[0]) {
+      const item = tsListItemType(lists[0], api, typeAliases);
+      const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
+      fields.push(
+        queryType
+          ? `    listAll: (query?: ${queryType}) => AsyncGenerator<${item}>;`
+          : `    listAll: () => AsyncGenerator<${item}>;`,
+      );
+    }
+    return `  ${jsIdent(resource.name)}: {\n${fields.join("\n")}\n  };`;
+  }).join("\n");
 
   const aliases = api.resources.map((resource) => {
     const fields = resource.operations.map((op) => {
@@ -432,7 +471,12 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
     if (lists.length === 1 && lists[0]) {
-      fields.push(`    "listAll": (query?: Record<string, string | number | boolean | undefined>) => this.${listAllId(lists[0], "js", sanitize)}(query),`);
+      const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
+      fields.push(
+        queryType
+          ? `    "listAll": (query?: ${queryType}) => this.${listAllId(lists[0], "js", sanitize)}(query),`
+          : `    "listAll": () => this.${listAllId(lists[0], "js", sanitize)}(),`,
+      );
     }
     return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
   });
@@ -452,11 +496,12 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
 
 export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
+${resourceFields}
   constructor(private readonly options: { baseUrl: string; token?: string }) {
 ${aliases.join("\n")}
   }
 
-  private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false): Promise<any> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -476,8 +521,8 @@ ${aliases.join("\n")}
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (response.ok) {
-        if (response.status === 204) return {};
-        return response.json();
+        if (response.status === 204) return {} as T;
+        return await response.json() as T;
       }
       let parsed: unknown = undefined;
       const requestId = response.headers.get("x-request-id") ?? undefined;

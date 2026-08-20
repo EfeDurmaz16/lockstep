@@ -94,6 +94,22 @@ describe("generate", () => {
     expect(files["skills/users/SKILL.md"]).toContain("users get");
   });
 
+  it("types generated TypeScript request and resource namespaces", () => {
+    const files = generateSurfaces(ir).files;
+    const ts = files["sdk.ts"] ?? "";
+    expect(ts).toContain("private async request<T>");
+    expect(ts).toContain("Promise<T>");
+    expect(ts).not.toContain("Promise<any>");
+    expect(ts).toContain("users: {");
+    expect(ts).toContain("AsyncGenerator<User>");
+    expect(ts).toContain("id: string");
+    expect(ts).not.toContain('"id": string');
+    const harbor = generateSurfaces(parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"))).files["sdk.ts"] ?? "";
+    expect(harbor).toContain("return this.request<Customer>");
+    expect(harbor).toContain("AsyncGenerator<Order>");
+    expect(harbor).toContain("customers: {");
+  });
+
   it("sanitizes Polar colon operation ids into valid Python and TypeScript", () => {
     const polar = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const files = generateSurfaces(polar).files;
@@ -230,7 +246,7 @@ paths:
     );
     const ts = generateSurfaces(tree).files["sdk.ts"] ?? "";
     expect(ts).toContain("export interface Node");
-    expect(ts).toMatch(/"child"\?: Node;/);
+    expect(ts).toContain("child?: Node");
     expect(ts).toContain("async getNode(id: string): Promise<Node>");
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
     expect(py).toContain("class Node(TypedDict)");

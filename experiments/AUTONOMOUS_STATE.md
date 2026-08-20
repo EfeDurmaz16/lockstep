@@ -69,7 +69,7 @@ A live published-client request bug that changes HTTP, not only return shape.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Hunt a no-token request-path or body miss beyond OFF search. Then make generated TypeScript `request()` stop returning `any`.
+Hunt a no-token request-path or body miss beyond OFF search. Then a public install path that does not require cloning this repo.
 
 ## READY CRITERIA STATUS
 

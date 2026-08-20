@@ -52,7 +52,7 @@ Harbor is the reference environment. It is labeled as such. It is not a customer
 
 The authority is the harness, not the generator language. OpenAPI parsers, the MCP SDK, the website, and the TypeScript client live in one toolchain. That chose TypeScript for the compiler. Python and later Go are *outputs*, not the compiler.
 
-Generated TypeScript types expand objects to depth 8 and 48 properties. Shallower caps hid PokeAPI `region_id` → `region`, so `regenerate` reported no surface change on a real rename.
+Generated TypeScript `request<T>` returns `Promise<T>`, not `any`. Resource namespaces are declared on the client class. `listAll` yields the item type. Identifiers in generated interfaces are unquoted when legal.
 
 Component schemas keep their names on object IR. Generated TypeScript emits those names as interfaces and uses them in method signatures. Generated Python emits TypedDicts and return annotations. A recursive `$ref` compiles as `child?: Node` instead of inlining until collapse.
 
