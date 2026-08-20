@@ -142,6 +142,102 @@ function methodId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
   return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
 }
 
+function listAllId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
+  const base = methodId(op, lang, sanitize);
+  if (lang === "js") return base.startsWith("list") ? `listAll${base.slice(4)}` : `listAll${base[0]?.toUpperCase()}${base.slice(1)}`;
+  if (base.startsWith("list_")) return `list_all_${base.slice(5)}`;
+  if (base.startsWith("list") && base.length > 4) return `list_all_${base.slice(4, 5).toLowerCase()}${base.slice(5)}`;
+  return `list_all_${base}`;
+}
+
+function tsListAll(op: Operation, sanitize: boolean): string {
+  const id = listAllId(op, "js", sanitize);
+  const list = methodId(op, "js", sanitize);
+  const items = op.pagination?.itemsPath ?? "$";
+  const style = op.pagination?.style ?? "cursor";
+  const cursorKey = op.pagination?.param ?? "cursor";
+  const limitKey = op.pagination?.limitParam ?? "limit";
+  const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
+  if (!op.queryParams.length) {
+    return `  async *${id}(): AsyncGenerator<unknown> {
+    const page = await this.${list}();
+    const rows = ${rows};
+    for (const row of rows) yield row;
+  }`;
+  }
+  const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next";
+  if (style === "page") {
+    return `  async *${id}(query: Record<string, string | number | boolean | undefined> = {}): AsyncGenerator<unknown> {
+    let pageNo = 1;
+    const limit = query[${JSON.stringify(limitKey)}] ?? 100;
+    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo, ${JSON.stringify(limitKey)}: limit } as never);
+      const rows = ${rows};
+      for (const row of rows) yield row;
+      if (rows.length < Number(limit)) break;
+      pageNo += 1;
+    }
+  }`;
+  }
+  return `  async *${id}(query: Record<string, string | number | boolean | undefined> = {}): AsyncGenerator<unknown> {
+    let cursor = query[${JSON.stringify(cursorKey)}];
+    const limit = query[${JSON.stringify(limitKey)}] ?? 100;
+    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit } as never);
+      const rows = ${rows};
+      for (const row of rows) yield row;
+      const next = ${next};
+      if (!next || rows.length === 0) break;
+      cursor = next;
+    }
+  }`;
+}
+
+function pyListAllFn(op: Operation, sanitize: boolean): string {
+  const id = listAllId(op, "py", sanitize);
+  const list = methodId(op, "py", sanitize);
+  const items = op.pagination?.itemsPath ?? "$";
+  const style = op.pagination?.style ?? "cursor";
+  const cursorKey = op.pagination?.param ?? "cursor";
+  const limitKey = op.pagination?.limitParam ?? "limit";
+  const rows = items === "$"
+    ? "page if isinstance(page, list) else []"
+    : items === "$.items"
+      ? "page.get(\"items\", []) if isinstance(page, dict) else []"
+      : "page.get(\"data\", []) if isinstance(page, dict) else []";
+  if (!op.queryParams.length) {
+    return `    def ${id}(self):
+        page = self.${list}()
+        rows = ${rows}
+        yield from rows`;
+  }
+  if (style === "page") {
+    return `    def ${id}(self, query: dict[str, object] | None = None):
+        q = dict(query or {})
+        page_no = 1
+        limit = q.get(${JSON.stringify(limitKey)}, 100)
+        while True:
+            page = self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no, ${JSON.stringify(limitKey)}: limit})
+            rows = ${rows}
+            yield from rows
+            if len(rows) < int(limit):
+                break
+            page_no += 1`;
+  }
+  return `    def ${id}(self, query: dict[str, object] | None = None):
+        q = dict(query or {})
+        cursor = q.get(${JSON.stringify(cursorKey)})
+        limit = q.get(${JSON.stringify(limitKey)}, 100)
+        while True:
+            page = self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
+            rows = ${rows}
+            yield from rows
+            nxt = (page.get("next_cursor") or page.get("cursor")) if isinstance(page, dict) else None
+            if not nxt or not rows:
+                break
+            cursor = nxt`;
+}
+
 function tsQueryType(params: { name: string; schema: Schema; required: boolean }[], sanitize: boolean): string {
   const fields = params.map((param) => {
     const name = sanitize ? jsIdent(param.name) : param.name;
@@ -161,16 +257,19 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize)}`);
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
       const pathExpr = interpolatePath(op.path, sanitize);
-      const extras: string[] = [];
-      extras.push(op.body ? "body" : "undefined");
-      if (op.queryParams.length) extras.push("query");
-      const sendArgs = extras.includes("query") || op.body ? `, ${extras.join(", ")}` : "";
+      const bodyArg = op.body ? "body" : "undefined";
+      const queryArg = op.queryParams.length ? "query" : "undefined";
       const paramFields = op.pathParams.map((p) => (sanitize ? jsIdent(p.name) : p.name)).join(", ");
       return `  async ${id}(${args}): Promise<${tsType(op.success)}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`${sendArgs});
+    return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"});
   }`;
     }),
+  );
+  const listAll = api.resources.flatMap((resource) =>
+    resource.operations
+      .filter((op) => op.kind === "list" && op.pathParams.length === 0)
+      .map((op) => tsListAll(op, sanitize)),
   );
 
   const aliases = api.resources.map((resource) => {
@@ -178,6 +277,10 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const alias = resourceAlias(resource, op, "js", sanitize);
       return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${methodId(op, "js", sanitize)}"]>) => this.${methodId(op, "js", sanitize)}(...args),`;
     });
+    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
+    if (lists.length === 1 && lists[0]) {
+      fields.push(`    "listAll": (query?: Record<string, string | number | boolean | undefined>) => this.${listAllId(lists[0], "js", sanitize)}(query),`);
+    }
     return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
   });
 
@@ -195,11 +298,12 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
 }
 
 export class ${className} {
+  lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   constructor(private readonly options: { baseUrl: string; token?: string }) {
 ${aliases.join("\n")}
   }
 
-  private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>): Promise<any> {
+  private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false): Promise<any> {
     const root = this.options.baseUrl.replace(/\/$/, "");
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -210,22 +314,30 @@ ${aliases.join("\n")}
     const headers: Record<string, string> = { accept: "application/json" };
     if (this.options.token) headers.authorization = \`Bearer \${this.options.token}\`;
     if (body !== undefined) headers["content-type"] = "application/json";
-    const response = await fetch(url, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!response.ok) {
+    this.lastRequest = { method, url: url.toString(), headers, body };
+    let last: ApiError | undefined;
+    for (let attempt = 0; attempt < (retry ? 2 : 1); attempt += 1) {
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (response.ok) {
+        if (response.status === 204) return {};
+        return response.json();
+      }
       let parsed: unknown = undefined;
       const requestId = response.headers.get("x-request-id") ?? undefined;
       try { parsed = await response.json(); } catch { parsed = await response.text(); }
-      throw new ApiError(response.status, parsed, requestId);
+      last = new ApiError(response.status, parsed, requestId);
+      if (!retry || (response.status !== 429 && response.status < 500)) break;
     }
-    if (response.status === 204) return {};
-    return response.json();
+    throw last ?? new ApiError(0, undefined);
   }
 
 ${methods.join("\n\n")}
+
+${listAll.join("\n\n")}
 }
 `;
 }
@@ -249,11 +361,17 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
             data["email"] = None
 `
         : "";
-      const queryArg = op.queryParams.length ? ", query=query" : "";
+      const bodyArg = op.body ? "body" : "None";
+      const queryArg = op.queryParams.length ? "query" : "None";
       return `    def ${id}(${args.join(", ")}):
-        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}"${op.body ? ", body" : ""}${queryArg})
+        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"})
 ${lie}        return data`;
     }),
+  );
+  const pyListAll = api.resources.flatMap((resource) =>
+    resource.operations
+      .filter((op) => op.kind === "list" && op.pathParams.length === 0)
+      .map((op) => pyListAllFn(op, sanitize)),
   );
 
   const pyAliases = api.resources.map((resource) => {
@@ -261,6 +379,10 @@ ${lie}        return data`;
       const alias = resourceAlias(resource, op, "py", sanitize);
       return `            ${alias}=self.${methodId(op, "py", sanitize)}`;
     });
+    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
+    if (lists.length === 1 && lists[0]) {
+      fields.push(`            list_all=self.${listAllId(lists[0], "py", sanitize)}`);
+    }
     return `        self.${pyIdent(resource.name)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
 
@@ -285,9 +407,10 @@ class ${className}:
     def __init__(self, base_url: str, token: str | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
+        self.last_request = None
 ${pyAliases.join("\n")}
 
-    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, retry: bool = False) -> Any:
         url = self.base_url + path
         if query:
             from urllib.parse import urlencode
@@ -301,24 +424,33 @@ ${pyAliases.join("\n")}
         if body is not None:
             headers["content-type"] = "application/json"
             data = json.dumps(body).encode()
-        request = urllib.request.Request(url, data=data, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(request) as response:
-                raw = response.read()
-                if not raw:
-                    return {}
-                return json.loads(raw.decode())
-        except urllib.error.HTTPError as error:
-            raw_error = error.read()
-            parsed: object
+        self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        last: ApiError | None = None
+        attempts = 2 if retry else 1
+        for attempt in range(attempts):
+            request = urllib.request.Request(url, data=data, headers=headers, method=method)
             try:
-                parsed = json.loads(raw_error.decode()) if raw_error else None
-            except Exception:
-                parsed = raw_error.decode() if raw_error else None
-            request_id = error.headers.get("X-Request-Id") if error.headers else None
-            raise ApiError(error.code, parsed, request_id) from error
+                with urllib.request.urlopen(request) as response:
+                    raw = response.read()
+                    if not raw:
+                        return {}
+                    return json.loads(raw.decode())
+            except urllib.error.HTTPError as error:
+                raw_error = error.read()
+                parsed: object
+                try:
+                    parsed = json.loads(raw_error.decode()) if raw_error else None
+                except Exception:
+                    parsed = raw_error.decode() if raw_error else None
+                request_id = error.headers.get("X-Request-Id") if error.headers else None
+                last = ApiError(error.code, parsed, request_id)
+                if not retry or (error.code != 429 and error.code < 500) or attempt == attempts - 1:
+                    raise last from error
+        raise last if last else ApiError(0)
 
 ${methods.join("\n\n")}
+
+${pyListAll.join("\n\n")}
 `;
 }
 
