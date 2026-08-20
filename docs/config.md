@@ -41,6 +41,7 @@ scenarios: ./scenarios/proposed.yaml
 | `api.spec` | OpenAPI file for inspect, generate, check, propose, serve |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` |
 | `api.tokenEnv` | Environment variable that holds the token. Default `LOCKSTEP_TOKEN` |
+| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` |
 | `generate.out` | Directory for `lockstep generate`. Default `generated/` |
 | `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` |
 | `evolve.scenarios` | Path params for live observe |

@@ -64,7 +64,7 @@ Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-docu
 
 Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
 
-Request differences are reported before response or ok-mismatch. A published client that hits `/v3` and 410s while HTTP is `/v4` 200 is a path finding. Python adapters load from the configured file path. They do not have to be named `sdk.py`. `lockstep init` writes adapters, a stub OpenAPI if missing, and a scenario file. It does not overwrite an existing OpenAPI file.
+Request differences are reported before response or ok-mismatch. A published client that hits `/v3` and 410s while HTTP is `/v4` 200 is a path finding. Python adapters load from the configured file path. They do not have to be named `sdk.py`. Published Python returns that are Pydantic models are dumped before compare. `lockstep init` writes adapters, a stub OpenAPI if missing, and a scenario file. It does not overwrite an existing OpenAPI file.
 
 If the published body equals one inner object of the HTTP JSON, compare names `envelope unwrap` and scores it informational. Do not pre-unwrap official returns before compare. Open Food Facts `openfoodfacts` 5.3.0 product get is the live case.
 

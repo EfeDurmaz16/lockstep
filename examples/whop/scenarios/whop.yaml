@@ -1,0 +1,8 @@
+name: Whop
+scenarios:
+  - name: get public user
+    steps:
+      - name: get user j
+        operation: getUser
+        args:
+          id: j

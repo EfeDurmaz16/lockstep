@@ -61,6 +61,7 @@ const VALUE_FLAGS = new Set([
   "--port",
   "--scenarios",
   "--header",
+  "--token",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -404,6 +405,7 @@ async function main(): Promise<void> {
     const result = await runAudit(config, {
       baseUrl: arg("--base-url", argv),
       token: process.env[config.tokenEnv ?? "LOCKSTEP_TOKEN"] || arg("--token", argv),
+      headers: parseHeaders(argv),
       out: resolve(arg("--out", argv) ?? "lockstep-audit"),
     });
     process.stdout.write(`${result.name}: ${result.findings.length} findings, ${result.runs.length} scenarios, mode ${result.mode}\n`);

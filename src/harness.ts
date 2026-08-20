@@ -368,7 +368,7 @@ for step in steps:
                 value = fn(*positional)
         traces = list(WIRE)
         WIRE.clear()
-        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": recorded_request(traces), "wire": traces})
+        out.append({"surface": "py", "step": step["name"], "ok": True, "value": as_jsonable(value), "request": recorded_request(traces), "wire": traces})
     except Exception as error:
         traces = list(WIRE)
         WIRE.clear()
@@ -376,7 +376,7 @@ for step in steps:
         if status is None and traces:
             status = traces[-1].get("status")
         out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error), "status": status, "request": recorded_request(traces), "wire": traces})
-print(json.dumps(out))
+print(json.dumps(out, default=as_jsonable))
 `;
   const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);
   writeFileSync(file, script);

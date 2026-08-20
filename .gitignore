@@ -24,3 +24,5 @@ __pycache__/
 **/.sdk.js
 .venv/
 .tmp/
+.pydeps/
+experiments/whop/openapi.json

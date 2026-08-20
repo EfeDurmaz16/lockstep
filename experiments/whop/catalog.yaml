@@ -1,0 +1,4728 @@
+openapi: 3.0.3
+info:
+  title: Whop catalog from api.md
+  version: '2026-07-20'
+  description: External validation. Not a customer. Generated from whopsdk-typescript
+    api.md. Not the unpublished Stainless OpenAPI.
+servers:
+- url: https://api.whop.com/api/v1
+paths:
+  /apps:
+    get:
+      operationId: apps
+      tags:
+      - apps
+      summary: GET /apps
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: apps
+      tags:
+      - apps
+      summary: POST /apps
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /apps/{id}:
+    get:
+      operationId: apps
+      tags:
+      - apps
+      summary: GET /apps/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: apps
+      tags:
+      - apps
+      summary: PATCH /apps/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /apps/{id}/logs:
+    get:
+      operationId: apps
+      tags:
+      - apps
+      summary: GET /apps/{id}/logs
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /invoices:
+    get:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: GET /invoices
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: POST /invoices
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /invoices/{id}:
+    get:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: GET /invoices/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: PATCH /invoices/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: DELETE /invoices/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /invoices/{id}/void:
+    post:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: POST /invoices/{id}/void
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /invoices/{id}/mark_paid:
+    post:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: POST /invoices/{id}/mark_paid
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /invoices/{id}/mark_uncollectible:
+    post:
+      operationId: invoices
+      tags:
+      - invoices
+      summary: POST /invoices/{id}/mark_uncollectible
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lesson_interactions:
+    get:
+      operationId: courseLessonInteractions
+      tags:
+      - courseLessonInteractions
+      summary: GET /course_lesson_interactions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lesson_interactions/{id}:
+    get:
+      operationId: courseLessonInteractions
+      tags:
+      - courseLessonInteractions
+      summary: GET /course_lesson_interactions/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /products:
+    get:
+      operationId: products
+      tags:
+      - products
+      summary: GET /products
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: products
+      tags:
+      - products
+      summary: POST /products
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /products/{id}:
+    get:
+      operationId: products
+      tags:
+      - products
+      summary: GET /products/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: products
+      tags:
+      - products
+      summary: PATCH /products/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: products
+      tags:
+      - products
+      summary: DELETE /products/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /social_accounts:
+    get:
+      operationId: socialAccounts
+      tags:
+      - socialAccounts
+      summary: GET /social_accounts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: socialAccounts
+      tags:
+      - socialAccounts
+      summary: POST /social_accounts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /social_accounts/connect:
+    post:
+      operationId: socialAccounts
+      tags:
+      - socialAccounts
+      summary: POST /social_accounts/connect
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /social_accounts/{id}:
+    delete:
+      operationId: socialAccounts
+      tags:
+      - socialAccounts
+      summary: DELETE /social_accounts/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /social_accounts/{id}/posts:
+    get:
+      operationId: socialAccounts
+      tags:
+      - socialAccounts
+      summary: GET /social_accounts/{id}/posts
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /social_accounts/{id}/lead_forms:
+    get:
+      operationId: socialAccounts
+      tags:
+      - socialAccounts
+      summary: GET /social_accounts/{id}/lead_forms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /audiences:
+    get:
+      operationId: audiences
+      tags:
+      - audiences
+      summary: GET /audiences
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: audiences
+      tags:
+      - audiences
+      summary: POST /audiences
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /audiences/{audience_id}:
+    delete:
+      operationId: audiences
+      tags:
+      - audiences
+      summary: DELETE /audiences/{audience_id}
+      parameters:
+      - name: audience_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /media/generate:
+    post:
+      operationId: media
+      tags:
+      - media
+      summary: POST /media/generate
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /media/{id}:
+    get:
+      operationId: media
+      tags:
+      - media
+      summary: GET /media/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /people:
+    get:
+      operationId: people
+      tags:
+      - people
+      summary: GET /people
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /people/{person_id}:
+    get:
+      operationId: people
+      tags:
+      - people
+      summary: GET /people/{person_id}
+      parameters:
+      - name: person_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /events:
+    get:
+      operationId: events
+      tags:
+      - events
+      summary: GET /events
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: events
+      tags:
+      - events
+      summary: POST /events
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /companies/{id}:
+    get:
+      operationId: companies
+      tags:
+      - companies
+      summary: GET /companies/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: companies
+      tags:
+      - companies
+      summary: PATCH /companies/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /companies:
+    get:
+      operationId: companies
+      tags:
+      - companies
+      summary: GET /companies
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: companies
+      tags:
+      - companies
+      summary: POST /companies
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /companies/{parent_company_id}/api_keys:
+    post:
+      operationId: companies
+      tags:
+      - companies
+      summary: POST /companies/{parent_company_id}/api_keys
+      parameters:
+      - name: parent_company_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /webhooks:
+    get:
+      operationId: webhooks
+      tags:
+      - webhooks
+      summary: GET /webhooks
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: webhooks
+      tags:
+      - webhooks
+      summary: POST /webhooks
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /webhooks/{id}:
+    get:
+      operationId: webhooks
+      tags:
+      - webhooks
+      summary: GET /webhooks/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: webhooks
+      tags:
+      - webhooks
+      summary: PATCH /webhooks/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: webhooks
+      tags:
+      - webhooks
+      summary: DELETE /webhooks/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /plans:
+    get:
+      operationId: plans
+      tags:
+      - plans
+      summary: GET /plans
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: plans
+      tags:
+      - plans
+      summary: POST /plans
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /plans/{id}:
+    get:
+      operationId: plans
+      tags:
+      - plans
+      summary: GET /plans/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: plans
+      tags:
+      - plans
+      summary: PATCH /plans/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: plans
+      tags:
+      - plans
+      summary: DELETE /plans/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /plans/{id}/calculate_tax:
+    post:
+      operationId: plans
+      tags:
+      - plans
+      summary: POST /plans/{id}/calculate_tax
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /entries:
+    get:
+      operationId: entries
+      tags:
+      - entries
+      summary: GET /entries
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /entries/{id}:
+    get:
+      operationId: entries
+      tags:
+      - entries
+      summary: GET /entries/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /entries/{id}/approve:
+    post:
+      operationId: entries
+      tags:
+      - entries
+      summary: POST /entries/{id}/approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /entries/{id}/deny:
+    post:
+      operationId: entries
+      tags:
+      - entries
+      summary: POST /entries/{id}/deny
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /forum_posts:
+    get:
+      operationId: forumPosts
+      tags:
+      - forumPosts
+      summary: GET /forum_posts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: forumPosts
+      tags:
+      - forumPosts
+      summary: POST /forum_posts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /forum_posts/{id}:
+    get:
+      operationId: forumPosts
+      tags:
+      - forumPosts
+      summary: GET /forum_posts/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: forumPosts
+      tags:
+      - forumPosts
+      summary: PATCH /forum_posts/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /transfers:
+    get:
+      operationId: transfers
+      tags:
+      - transfers
+      summary: GET /transfers
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: transfers
+      tags:
+      - transfers
+      summary: POST /transfers
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /transfers/{id}:
+    get:
+      operationId: transfers
+      tags:
+      - transfers
+      summary: GET /transfers/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ledger_accounts/{id}:
+    get:
+      operationId: ledgerAccounts
+      tags:
+      - ledgerAccounts
+      summary: GET /ledger_accounts/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships:
+    get:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: GET /memberships
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}:
+    get:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: GET /memberships/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: PATCH /memberships/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}/cancel:
+    post:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: POST /memberships/{id}/cancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}/pause:
+    post:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: POST /memberships/{id}/pause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}/resume:
+    post:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: POST /memberships/{id}/resume
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}/uncancel:
+    post:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: POST /memberships/{id}/uncancel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}/add_free_days:
+    post:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: POST /memberships/{id}/add_free_days
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /memberships/{id}/resync_access:
+    post:
+      operationId: memberships
+      tags:
+      - memberships
+      summary: POST /memberships/{id}/resync_access
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /authorized_users:
+    get:
+      operationId: authorizedUsers
+      tags:
+      - authorizedUsers
+      summary: GET /authorized_users
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: authorizedUsers
+      tags:
+      - authorizedUsers
+      summary: POST /authorized_users
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /authorized_users/{id}:
+    get:
+      operationId: authorizedUsers
+      tags:
+      - authorizedUsers
+      summary: GET /authorized_users/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: authorizedUsers
+      tags:
+      - authorizedUsers
+      summary: DELETE /authorized_users/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /team_members:
+    get:
+      operationId: teamMembers
+      tags:
+      - teamMembers
+      summary: GET /team_members
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: teamMembers
+      tags:
+      - teamMembers
+      summary: POST /team_members
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /team_members/{id}:
+    get:
+      operationId: teamMembers
+      tags:
+      - teamMembers
+      summary: GET /team_members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: teamMembers
+      tags:
+      - teamMembers
+      summary: PATCH /team_members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: teamMembers
+      tags:
+      - teamMembers
+      summary: DELETE /team_members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /app_builds:
+    get:
+      operationId: appBuilds
+      tags:
+      - appBuilds
+      summary: GET /app_builds
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: appBuilds
+      tags:
+      - appBuilds
+      summary: POST /app_builds
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /app_builds/{id}:
+    get:
+      operationId: appBuilds
+      tags:
+      - appBuilds
+      summary: GET /app_builds/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /app_builds/{id}/promote:
+    post:
+      operationId: appBuilds
+      tags:
+      - appBuilds
+      summary: POST /app_builds/{id}/promote
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /shipments:
+    get:
+      operationId: shipments
+      tags:
+      - shipments
+      summary: GET /shipments
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: shipments
+      tags:
+      - shipments
+      summary: POST /shipments
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /shipments/{id}:
+    get:
+      operationId: shipments
+      tags:
+      - shipments
+      summary: GET /shipments/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /checkout_configurations:
+    get:
+      operationId: checkoutConfigurations
+      tags:
+      - checkoutConfigurations
+      summary: GET /checkout_configurations
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: checkoutConfigurations
+      tags:
+      - checkoutConfigurations
+      summary: POST /checkout_configurations
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /checkout_configurations/{id}:
+    get:
+      operationId: checkoutConfigurations
+      tags:
+      - checkoutConfigurations
+      summary: GET /checkout_configurations/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: checkoutConfigurations
+      tags:
+      - checkoutConfigurations
+      summary: DELETE /checkout_configurations/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /messages:
+    get:
+      operationId: messages
+      tags:
+      - messages
+      summary: GET /messages
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: messages
+      tags:
+      - messages
+      summary: POST /messages
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /messages/{id}:
+    get:
+      operationId: messages
+      tags:
+      - messages
+      summary: GET /messages/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: messages
+      tags:
+      - messages
+      summary: PATCH /messages/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: messages
+      tags:
+      - messages
+      summary: DELETE /messages/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /chat_channels:
+    get:
+      operationId: chatChannels
+      tags:
+      - chatChannels
+      summary: GET /chat_channels
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /chat_channels/{id}:
+    get:
+      operationId: chatChannels
+      tags:
+      - chatChannels
+      summary: GET /chat_channels/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: chatChannels
+      tags:
+      - chatChannels
+      summary: PATCH /chat_channels/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /users/{id}:
+    get:
+      operationId: users
+      tags:
+      - users
+      summary: GET /users/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: users
+      tags:
+      - users
+      summary: PATCH /users/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /users/{id}/access/{resource_id}:
+    get:
+      operationId: users
+      tags:
+      - users
+      summary: GET /users/{id}/access/{resource_id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: resource_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /users/me:
+    patch:
+      operationId: users
+      tags:
+      - users
+      summary: PATCH /users/me
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /users:
+    get:
+      operationId: users
+      tags:
+      - users
+      summary: GET /users
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /users/{id}/recommend_actions:
+    get:
+      operationId: users
+      tags:
+      - users
+      summary: GET /users/{id}/recommend_actions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payments:
+    get:
+      operationId: payments
+      tags:
+      - payments
+      summary: GET /payments
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: payments
+      tags:
+      - payments
+      summary: POST /payments
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payments/{id}:
+    get:
+      operationId: payments
+      tags:
+      - payments
+      summary: GET /payments/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payments/{id}/refund:
+    post:
+      operationId: payments
+      tags:
+      - payments
+      summary: POST /payments/{id}/refund
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payments/{id}/retry:
+    post:
+      operationId: payments
+      tags:
+      - payments
+      summary: POST /payments/{id}/retry
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payments/{id}/void:
+    post:
+      operationId: payments
+      tags:
+      - payments
+      summary: POST /payments/{id}/void
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payments/{id}/fees:
+    get:
+      operationId: payments
+      tags:
+      - payments
+      summary: GET /payments/{id}/fees
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /support_channels:
+    get:
+      operationId: supportChannels
+      tags:
+      - supportChannels
+      summary: GET /support_channels
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: supportChannels
+      tags:
+      - supportChannels
+      summary: POST /support_channels
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /support_channels/{id}:
+    get:
+      operationId: supportChannels
+      tags:
+      - supportChannels
+      summary: GET /support_channels/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /experiences:
+    get:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: GET /experiences
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: POST /experiences
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /experiences/{id}:
+    get:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: GET /experiences/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: PATCH /experiences/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: DELETE /experiences/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /experiences/{id}/attach:
+    post:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: POST /experiences/{id}/attach
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /experiences/{id}/detach:
+    post:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: POST /experiences/{id}/detach
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /experiences/{id}/duplicate:
+    post:
+      operationId: experiences
+      tags:
+      - experiences
+      summary: POST /experiences/{id}/duplicate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /reactions:
+    get:
+      operationId: reactions
+      tags:
+      - reactions
+      summary: GET /reactions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: reactions
+      tags:
+      - reactions
+      summary: POST /reactions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /reactions/{id}:
+    get:
+      operationId: reactions
+      tags:
+      - reactions
+      summary: GET /reactions/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: reactions
+      tags:
+      - reactions
+      summary: DELETE /reactions/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /members:
+    get:
+      operationId: members
+      tags:
+      - members
+      summary: GET /members
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /members/{id}:
+    get:
+      operationId: members
+      tags:
+      - members
+      summary: GET /members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /forums:
+    get:
+      operationId: forums
+      tags:
+      - forums
+      summary: GET /forums
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /forums/{id}:
+    get:
+      operationId: forums
+      tags:
+      - forums
+      summary: GET /forums/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: forums
+      tags:
+      - forums
+      summary: PATCH /forums/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /promo_codes:
+    get:
+      operationId: promoCodes
+      tags:
+      - promoCodes
+      summary: GET /promo_codes
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: promoCodes
+      tags:
+      - promoCodes
+      summary: POST /promo_codes
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /promo_codes/{id}:
+    get:
+      operationId: promoCodes
+      tags:
+      - promoCodes
+      summary: GET /promo_codes/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: promoCodes
+      tags:
+      - promoCodes
+      summary: DELETE /promo_codes/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /courses:
+    get:
+      operationId: courses
+      tags:
+      - courses
+      summary: GET /courses
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: courses
+      tags:
+      - courses
+      summary: POST /courses
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /courses/{id}:
+    get:
+      operationId: courses
+      tags:
+      - courses
+      summary: GET /courses/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: courses
+      tags:
+      - courses
+      summary: PATCH /courses/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: courses
+      tags:
+      - courses
+      summary: DELETE /courses/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_chapters:
+    get:
+      operationId: courseChapters
+      tags:
+      - courseChapters
+      summary: GET /course_chapters
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: courseChapters
+      tags:
+      - courseChapters
+      summary: POST /course_chapters
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_chapters/{id}:
+    get:
+      operationId: courseChapters
+      tags:
+      - courseChapters
+      summary: GET /course_chapters/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: courseChapters
+      tags:
+      - courseChapters
+      summary: PATCH /course_chapters/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: courseChapters
+      tags:
+      - courseChapters
+      summary: DELETE /course_chapters/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lessons:
+    get:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: GET /course_lessons
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: POST /course_lessons
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lessons/{id}:
+    get:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: GET /course_lessons/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: PATCH /course_lessons/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: DELETE /course_lessons/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lessons/{lesson_id}/mark_as_completed:
+    post:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: POST /course_lessons/{lesson_id}/mark_as_completed
+      parameters:
+      - name: lesson_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lessons/{lesson_id}/start:
+    post:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: POST /course_lessons/{lesson_id}/start
+      parameters:
+      - name: lesson_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_lessons/{lesson_id}/submit_assessment:
+    post:
+      operationId: courseLessons
+      tags:
+      - courseLessons
+      summary: POST /course_lessons/{lesson_id}/submit_assessment
+      parameters:
+      - name: lesson_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /reviews:
+    get:
+      operationId: reviews
+      tags:
+      - reviews
+      summary: GET /reviews
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /reviews/{id}:
+    get:
+      operationId: reviews
+      tags:
+      - reviews
+      summary: GET /reviews/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_students:
+    get:
+      operationId: courseStudents
+      tags:
+      - courseStudents
+      summary: GET /course_students
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /course_students/{id}:
+    get:
+      operationId: courseStudents
+      tags:
+      - courseStudents
+      summary: GET /course_students/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /access_tokens:
+    post:
+      operationId: accessTokens
+      tags:
+      - accessTokens
+      summary: POST /access_tokens
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /notifications:
+    post:
+      operationId: notifications
+      tags:
+      - notifications
+      summary: POST /notifications
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /disputes:
+    get:
+      operationId: disputes
+      tags:
+      - disputes
+      summary: GET /disputes
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /disputes/{id}:
+    get:
+      operationId: disputes
+      tags:
+      - disputes
+      summary: GET /disputes/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /disputes/{id}/submit_evidence:
+    post:
+      operationId: disputes
+      tags:
+      - disputes
+      summary: POST /disputes/{id}/submit_evidence
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /disputes/{id}/update_evidence:
+    post:
+      operationId: disputes
+      tags:
+      - disputes
+      summary: POST /disputes/{id}/update_evidence
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /refunds:
+    get:
+      operationId: refunds
+      tags:
+      - refunds
+      summary: GET /refunds
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /refunds/{id}:
+    get:
+      operationId: refunds
+      tags:
+      - refunds
+      summary: GET /refunds/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /withdrawals:
+    get:
+      operationId: withdrawals
+      tags:
+      - withdrawals
+      summary: GET /withdrawals
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: withdrawals
+      tags:
+      - withdrawals
+      summary: POST /withdrawals
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /withdrawals/{id}:
+    get:
+      operationId: withdrawals
+      tags:
+      - withdrawals
+      summary: GET /withdrawals/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /withdrawals/{id}/generate_pdf:
+    post:
+      operationId: withdrawals
+      tags:
+      - withdrawals
+      summary: POST /withdrawals/{id}/generate_pdf
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /account_links:
+    post:
+      operationId: accountLinks
+      tags:
+      - accountLinks
+      summary: POST /account_links
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /accounts:
+    get:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: GET /accounts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: POST /accounts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /accounts/me:
+    get:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: GET /accounts/me
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /accounts/{account_id}:
+    get:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: GET /accounts/{account_id}
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: PATCH /accounts/{account_id}
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /accounts/{account_id}/recommend_actions:
+    get:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: GET /accounts/{account_id}/recommend_actions
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /accounts/{account_id}/llc:
+    post:
+      operationId: accounts
+      tags:
+      - accounts
+      summary: POST /accounts/{account_id}/llc
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /accounts/{account_id}/preferences:
+    get:
+      operationId: accounts_preferences
+      tags:
+      - accounts
+      summary: GET /accounts/{account_id}/preferences
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: accounts_preferences
+      tags:
+      - accounts
+      summary: PATCH /accounts/{account_id}/preferences
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /financial-activity:
+    get:
+      operationId: financialActivity
+      tags:
+      - financialActivity
+      summary: GET /financial-activity
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /stats:
+    get:
+      operationId: stats
+      tags:
+      - stats
+      summary: GET /stats
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /stats/{metric}:
+    get:
+      operationId: stats
+      tags:
+      - stats
+      summary: GET /stats/{metric}
+      parameters:
+      - name: metric
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payouts:
+    get:
+      operationId: payouts
+      tags:
+      - payouts
+      summary: GET /payouts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: payouts
+      tags:
+      - payouts
+      summary: POST /payouts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payouts/methods:
+    get:
+      operationId: payouts_methods
+      tags:
+      - payouts
+      summary: GET /payouts/methods
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: payouts_methods
+      tags:
+      - payouts
+      summary: POST /payouts/methods
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /partners/referred_users:
+    get:
+      operationId: partners
+      tags:
+      - partners
+      summary: GET /partners/referred_users
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /partners:
+    post:
+      operationId: partners
+      tags:
+      - partners
+      summary: POST /partners
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /partners/leaderboard:
+    get:
+      operationId: partners
+      tags:
+      - partners
+      summary: GET /partners/leaderboard
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /partners/businesses:
+    get:
+      operationId: partners_businesses
+      tags:
+      - partners
+      summary: GET /partners/businesses
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /partners/businesses/{id}:
+    get:
+      operationId: partners_businesses
+      tags:
+      - partners
+      summary: GET /partners/businesses/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /partners/businesses/{id}/earnings:
+    get:
+      operationId: partners_businesses_earnings
+      tags:
+      - partners
+      summary: GET /partners/businesses/{id}/earnings
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /cards:
+    get:
+      operationId: cards
+      tags:
+      - cards
+      summary: GET /cards
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: cards
+      tags:
+      - cards
+      summary: POST /cards
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /cards/{card_id}:
+    get:
+      operationId: cards
+      tags:
+      - cards
+      summary: GET /cards/{card_id}
+      parameters:
+      - name: card_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: cards
+      tags:
+      - cards
+      summary: PATCH /cards/{card_id}
+      parameters:
+      - name: card_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /swaps/quote:
+    post:
+      operationId: swaps
+      tags:
+      - swaps
+      summary: POST /swaps/quote
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /swaps:
+    post:
+      operationId: swaps
+      tags:
+      - swaps
+      summary: POST /swaps
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    get:
+      operationId: swaps
+      tags:
+      - swaps
+      summary: GET /swaps
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /swaps/{id}:
+    get:
+      operationId: swaps
+      tags:
+      - swaps
+      summary: GET /swaps/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /deposits:
+    post:
+      operationId: deposits
+      tags:
+      - deposits
+      summary: POST /deposits
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /setup_intents:
+    get:
+      operationId: setupIntents
+      tags:
+      - setupIntents
+      summary: GET /setup_intents
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /setup_intents/{id}:
+    get:
+      operationId: setupIntents
+      tags:
+      - setupIntents
+      summary: GET /setup_intents/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payment_methods:
+    get:
+      operationId: paymentMethods
+      tags:
+      - paymentMethods
+      summary: GET /payment_methods
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payment_methods/{id}:
+    get:
+      operationId: paymentMethods
+      tags:
+      - paymentMethods
+      summary: GET /payment_methods/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /fee_markups:
+    get:
+      operationId: feeMarkups
+      tags:
+      - feeMarkups
+      summary: GET /fee_markups
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: feeMarkups
+      tags:
+      - feeMarkups
+      summary: POST /fee_markups
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /fee_markups/{id}:
+    delete:
+      operationId: feeMarkups
+      tags:
+      - feeMarkups
+      summary: DELETE /fee_markups/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /verifications:
+    get:
+      operationId: verifications
+      tags:
+      - verifications
+      summary: GET /verifications
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: verifications
+      tags:
+      - verifications
+      summary: POST /verifications
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /verifications/{verification_id}:
+    get:
+      operationId: verifications
+      tags:
+      - verifications
+      summary: GET /verifications/{verification_id}
+      parameters:
+      - name: verification_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: verifications
+      tags:
+      - verifications
+      summary: PATCH /verifications/{verification_id}
+      parameters:
+      - name: verification_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /leads:
+    get:
+      operationId: leads
+      tags:
+      - leads
+      summary: GET /leads
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: leads
+      tags:
+      - leads
+      summary: POST /leads
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /leads/{id}:
+    get:
+      operationId: leads
+      tags:
+      - leads
+      summary: GET /leads/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: leads
+      tags:
+      - leads
+      summary: PATCH /leads/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /topups:
+    post:
+      operationId: topups
+      tags:
+      - topups
+      summary: POST /topups
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /files/{id}:
+    get:
+      operationId: files
+      tags:
+      - files
+      summary: GET /files/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /files:
+    post:
+      operationId: files
+      tags:
+      - files
+      summary: POST /files
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /company_token_transactions:
+    get:
+      operationId: companyTokenTransactions
+      tags:
+      - companyTokenTransactions
+      summary: GET /company_token_transactions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: companyTokenTransactions
+      tags:
+      - companyTokenTransactions
+      summary: POST /company_token_transactions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /company_token_transactions/{id}:
+    get:
+      operationId: companyTokenTransactions
+      tags:
+      - companyTokenTransactions
+      summary: GET /company_token_transactions/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /dm_members:
+    get:
+      operationId: dmMembers
+      tags:
+      - dmMembers
+      summary: GET /dm_members
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: dmMembers
+      tags:
+      - dmMembers
+      summary: POST /dm_members
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /dm_members/{id}:
+    get:
+      operationId: dmMembers
+      tags:
+      - dmMembers
+      summary: GET /dm_members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: dmMembers
+      tags:
+      - dmMembers
+      summary: PATCH /dm_members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: dmMembers
+      tags:
+      - dmMembers
+      summary: DELETE /dm_members/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ai_chats:
+    get:
+      operationId: aiChats
+      tags:
+      - aiChats
+      summary: GET /ai_chats
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: aiChats
+      tags:
+      - aiChats
+      summary: POST /ai_chats
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ai_chats/{id}:
+    get:
+      operationId: aiChats
+      tags:
+      - aiChats
+      summary: GET /ai_chats/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: aiChats
+      tags:
+      - aiChats
+      summary: PATCH /ai_chats/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: aiChats
+      tags:
+      - aiChats
+      summary: DELETE /ai_chats/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /dm_channels:
+    get:
+      operationId: dmChannels
+      tags:
+      - dmChannels
+      summary: GET /dm_channels
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: dmChannels
+      tags:
+      - dmChannels
+      summary: POST /dm_channels
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /dm_channels/{id}:
+    get:
+      operationId: dmChannels
+      tags:
+      - dmChannels
+      summary: GET /dm_channels/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: dmChannels
+      tags:
+      - dmChannels
+      summary: PATCH /dm_channels/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: dmChannels
+      tags:
+      - dmChannels
+      summary: DELETE /dm_channels/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /dispute_alerts:
+    get:
+      operationId: disputeAlerts
+      tags:
+      - disputeAlerts
+      summary: GET /dispute_alerts
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /dispute_alerts/{id}:
+    get:
+      operationId: disputeAlerts
+      tags:
+      - disputeAlerts
+      summary: GET /dispute_alerts/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /resolution_center_cases:
+    get:
+      operationId: resolutionCenterCases
+      tags:
+      - resolutionCenterCases
+      summary: GET /resolution_center_cases
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /resolution_center_cases/{id}:
+    get:
+      operationId: resolutionCenterCases
+      tags:
+      - resolutionCenterCases
+      summary: GET /resolution_center_cases/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /payout_accounts/{id}:
+    get:
+      operationId: payoutAccounts
+      tags:
+      - payoutAccounts
+      summary: GET /payout_accounts/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /affiliates:
+    get:
+      operationId: affiliates
+      tags:
+      - affiliates
+      summary: GET /affiliates
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: affiliates
+      tags:
+      - affiliates
+      summary: POST /affiliates
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /affiliates/{id}:
+    get:
+      operationId: affiliates
+      tags:
+      - affiliates
+      summary: GET /affiliates/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /affiliates/{id}/archive:
+    post:
+      operationId: affiliates
+      tags:
+      - affiliates
+      summary: POST /affiliates/{id}/archive
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /affiliates/{id}/unarchive:
+    post:
+      operationId: affiliates
+      tags:
+      - affiliates
+      summary: POST /affiliates/{id}/unarchive
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /affiliates/{id}/overrides:
+    get:
+      operationId: affiliates_overrides
+      tags:
+      - affiliates
+      summary: GET /affiliates/{id}/overrides
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: affiliates_overrides
+      tags:
+      - affiliates
+      summary: POST /affiliates/{id}/overrides
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /affiliates/{id}/overrides/{override_id}:
+    get:
+      operationId: affiliates_overrides
+      tags:
+      - affiliates
+      summary: GET /affiliates/{id}/overrides/{override_id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: override_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: affiliates_overrides
+      tags:
+      - affiliates
+      summary: PATCH /affiliates/{id}/overrides/{override_id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: override_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: affiliates_overrides
+      tags:
+      - affiliates
+      summary: DELETE /affiliates/{id}/overrides/{override_id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: override_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /bounties:
+    get:
+      operationId: bounties
+      tags:
+      - bounties
+      summary: GET /bounties
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: bounties
+      tags:
+      - bounties
+      summary: POST /bounties
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /bounties/{id}:
+    get:
+      operationId: bounties
+      tags:
+      - bounties
+      summary: GET /bounties/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: bounties
+      tags:
+      - bounties
+      summary: PATCH /bounties/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /bounty_submissions:
+    get:
+      operationId: bountySubmissions
+      tags:
+      - bountySubmissions
+      summary: GET /bounty_submissions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: bountySubmissions
+      tags:
+      - bountySubmissions
+      summary: POST /bounty_submissions
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_campaigns:
+    get:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: GET /ad_campaigns
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: POST /ad_campaigns
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_campaigns/{id}:
+    get:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: GET /ad_campaigns/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: PATCH /ad_campaigns/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: DELETE /ad_campaigns/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_campaigns/{id}/pause:
+    post:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: POST /ad_campaigns/{id}/pause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_campaigns/{id}/unpause:
+    post:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: POST /ad_campaigns/{id}/unpause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_campaigns/{id}/retry_payment:
+    post:
+      operationId: adCampaigns
+      tags:
+      - adCampaigns
+      summary: POST /ad_campaigns/{id}/retry_payment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_groups:
+    get:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: GET /ad_groups
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: POST /ad_groups
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_groups/{id}:
+    get:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: GET /ad_groups/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: PATCH /ad_groups/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: DELETE /ad_groups/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_groups/{id}/pause:
+    post:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: POST /ad_groups/{id}/pause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_groups/{id}/unpause:
+    post:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: POST /ad_groups/{id}/unpause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_groups/targeting_options:
+    get:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: GET /ad_groups/targeting_options
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_groups/estimate_reach:
+    post:
+      operationId: adGroups
+      tags:
+      - adGroups
+      summary: POST /ad_groups/estimate_reach
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ads:
+    get:
+      operationId: ads
+      tags:
+      - ads
+      summary: GET /ads
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: ads
+      tags:
+      - ads
+      summary: POST /ads
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ads/{id}:
+    get:
+      operationId: ads
+      tags:
+      - ads
+      summary: GET /ads/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    patch:
+      operationId: ads
+      tags:
+      - ads
+      summary: PATCH /ads/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+    delete:
+      operationId: ads
+      tags:
+      - ads
+      summary: DELETE /ads/{id}
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ads/{id}/pause:
+    post:
+      operationId: ads
+      tags:
+      - ads
+      summary: POST /ads/{id}/pause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ads/{id}/unpause:
+    post:
+      operationId: ads
+      tags:
+      - ads
+      summary: POST /ads/{id}/unpause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /ad_reports:
+    get:
+      operationId: adReports
+      tags:
+      - adReports
+      summary: GET /ad_reports
+      parameters: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object

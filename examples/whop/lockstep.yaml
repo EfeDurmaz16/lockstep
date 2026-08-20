@@ -1,0 +1,43 @@
+# External validation. Not a customer.
+# Official SDKs send Api-Version-Date. Omit it and HTTP returns the 2025-01-01 shape.
+
+name: Whop
+company: External validation. Not a customer.
+mode: live
+includeGenerated: false
+
+api:
+  spec: ./openapi.yaml
+  baseUrl: https://api.whop.com/api/v1
+  tokenEnv: WHOP_API_KEY
+  headers:
+    Api-Version-Date: "2026-07-20"
+
+generate:
+  out: ../../generated/whop
+
+clients:
+  - id: published-ts
+    label: "@whop/sdk 0.0.42"
+    language: ts
+    path: ./adapters/typescript.ts
+    className: WhopPublished
+    kind: published
+    package: "@whop/sdk"
+    version: "0.0.42"
+  - id: published-py
+    label: whop-sdk 0.0.41
+    language: py
+    path: ./adapters/python.py
+    className: WhopPublished
+    kind: published
+    package: whop-sdk
+    version: "0.0.41"
+
+packages:
+  npm:
+    - "@whop/sdk"
+  pypi:
+    - whop-sdk
+
+scenarios: ./scenarios/whop.yaml

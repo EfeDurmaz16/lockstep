@@ -21,7 +21,7 @@ Request differences are reported first. A client that 404s or 410s on the wrong 
 
 Envelope unwrap (published body equals one inner HTTP object) is informational. A path or method mismatch is not.
 
-`examples/jikan` is the no-token published-client path miss. External validation. Not a customer. Not part of the 70-incident headline.
+`examples/jikan` is the no-token published-client path miss. `examples/whop` is the official `@whop/sdk` / `whop-sdk` public GET. Pin `api.headers.Api-Version-Date` or HTTP returns the 2025-01-01 shape. Both are external validation. Not a customer. Not part of the 70-incident headline.
 
 ## Evolve
 

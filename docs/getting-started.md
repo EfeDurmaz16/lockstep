@@ -41,7 +41,7 @@ pnpm lockstep init
 
 `init` writes adapters and a stub spec if `./openapi.yaml` is missing. Fill `api.baseUrl`. Wire the adapters to official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
 
-A finished adapter lives in `examples/jikan`. Jikan is external validation, not a customer.
+Finished adapters live in `examples/jikan` and `examples/whop`. Both are external validation, not customers.
 
 ```bash
 pnpm lockstep inspect

@@ -28,6 +28,7 @@ export interface AuditConfig {
   token?: string;
   tokenEnv?: string;
   baseUrl?: string;
+  headers?: Record<string, string>;
   clients?: ClientTarget[];
   packages?: { npm?: string[]; pypi?: string[] };
   includeGenerated?: boolean;
@@ -77,7 +78,7 @@ function sha256(text: string): string {
 export function loadAuditConfig(path: string): AuditConfig {
   const text = readFileSync(path, "utf8");
   const raw = (path.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as AuditConfig & {
-    api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
+    api?: { spec?: string; baseUrl?: string; tokenEnv?: string; headers?: Record<string, string> };
   };
   const root = dirname(resolve(path));
   const spec = raw.api?.spec ?? raw.spec;
@@ -88,6 +89,7 @@ export function loadAuditConfig(path: string): AuditConfig {
     ...raw,
     spec: resolve(root, spec),
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
+    headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
     token: fromEnv || raw.token,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
@@ -167,7 +169,7 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
 
-export async function runAudit(config: AuditConfig, options?: { baseUrl?: string; token?: string; out?: string }): Promise<AuditResult> {
+export async function runAudit(config: AuditConfig, options?: { baseUrl?: string; token?: string; out?: string; headers?: Record<string, string> }): Promise<AuditResult> {
   const startedAt = Date.now();
   const specText = readFileSync(config.spec, "utf8");
   const ir = parseOpenApi(config.spec, specText);
@@ -210,11 +212,12 @@ export async function runAudit(config: AuditConfig, options?: { baseUrl?: string
   const runs: ScenarioRun[] = [];
   const baseUrl = options?.baseUrl ?? config.baseUrl;
   const token = options?.token ?? config.token;
+  const headers = { ...config.headers, ...options?.headers };
   let timeToFirstFindingMs: number | undefined;
   if (config.mode === "live" && baseUrl && config.scenarios) {
     const doc = loadScenarios(config.scenarios);
     for (const scenario of doc.scenarios) {
-      const run = await executeScenario(ir, scenario, { baseUrl, token: token ?? doc.token }, clients);
+      const run = await executeScenario(ir, scenario, { baseUrl, token: token ?? doc.token, headers }, clients);
       runs.push(run);
       if (timeToFirstFindingMs === undefined && run.report.mismatches.length) {
         timeToFirstFindingMs = Date.now() - startedAt;

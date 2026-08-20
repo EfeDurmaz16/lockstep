@@ -119,6 +119,36 @@ describe("published request evidence", () => {
     expect(report.mismatches[0]?.cause).toBe("path: expected /v4/anime/1, observed /v3/anime/1");
   }, 30_000);
 
+  it("serializes a published Python model_dump return", async () => {
+    const server = await startServer();
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-pydantic-"));
+    const adapter = join(dir, "python.py");
+    writeFileSync(
+      adapter,
+      `
+class User:
+    def model_dump(self):
+        return {"title": "Cowboy Bebop"}
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        self.base_url = base_url.rstrip("/")
+    def getAnime(self, id):
+        import urllib.request
+        urllib.request.urlopen(self.base_url + "/v4/anime/" + str(id))
+        return User()
+`,
+    );
+    const ir = parseOpenApi("jikan", SPEC);
+    const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+    const http = await runHttp(ir, steps, server.url);
+    const py = await runPython(adapter, "JikanPublished", ir, steps, server.url);
+    await server.close();
+    expect(py[0]?.ok).toBe(true);
+    expect(py[0]?.value).toEqual({ title: "Cowboy Bebop" });
+    expect(http[0]?.ok).toBe(true);
+  }, 30_000);
+
   it("fails when the published client never sent a request", () => {
     const http: Observation[] = [{
       surface: "http",

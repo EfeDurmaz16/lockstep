@@ -8,9 +8,11 @@ Ralph loop is active: max 150, promise READY only when criteria are true.
 
 `lockstep init` now writes yaml, adapters, a stub spec, and a scenario file. Stub `check` PASSES from a clean directory. Python adapters load from any `.py` path.
 
-Request differences are reported before response or ok-mismatch. A published client that hits the wrong path is a path finding. urllib wire records Authorization and JSON bodies.
+Request differences are reported before response or ok-mismatch. A published client that hits the wrong path is a path finding. urllib wire records Authorization and JSON bodies. Published Python Pydantic models are dumped before compare. `api.headers` is sent on the HTTP oracle.
 
 Live published-client request miss (no token): `jikanpy` 4.3.2 `GET /v3/anime/1` (410) vs HTTP `GET /v4/anime/1` (200). External validation. Not a customer. Not in the 70.
+
+Whop official `@whop/sdk` 0.0.42 and `whop-sdk` 0.0.41 match public `GET /users/j` when HTTP sends `Api-Version-Date: 2026-07-20`. Omit the header and both clients miss `total_usd`. External validation. Not a customer. Not in the 70.
 
 Install is this repo, a packed tarball, or `pnpm add /path/to/lockstep`. A source tree without `dist/` builds on first `lockstep`. No public GitHub remote. npm is private.
 
@@ -34,7 +36,7 @@ A stranger can `init` → `inspect` → `generate` → `check` on the stub and g
 
 ## ACTIVE WORK
 
-Request-level evidence, stranger init, and source-tree install landed. Next: a public registry or git remote, or a customer sandbox. Do not relabel Harbor, Polar, or Jikan as customers.
+Request-level evidence, stranger init, source-tree install, and the Whop public GET landed. Next: a public registry or git remote, or a customer sandbox. Do not relabel Harbor, Polar, Jikan, or Whop as customers.
 
 ## IMPORTANT DISCOVERIES
 

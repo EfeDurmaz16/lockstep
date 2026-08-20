@@ -1,0 +1,65 @@
+openapi: 3.0.3
+info:
+  title: Whop
+  version: "2026-07-20"
+  description: External validation. Not a customer. Public GET slice used to compare official SDKs to live HTTP.
+servers:
+  - url: https://api.whop.com/api/v1
+paths:
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Retrieve a public user profile by username or user tag
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        name:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        balance:
+          nullable: true
+        balance_history:
+          nullable: true
+        banner:
+          nullable: true
+        profile_picture:
+          nullable: true
+        social_accounts:
+          type: array
+          items: {}
+        email:
+          nullable: true
+        staff:
+          nullable: true
+        earnings_usd:
+          nullable: true
+        verification: {}
+        whop_partner_enabled_at:
+          type: string
+          nullable: true

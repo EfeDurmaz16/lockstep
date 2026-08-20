@@ -47,6 +47,7 @@
 | Generated TS types | request() was `any`; namespaces undeclared | `request<T>`, typed `listAll`, declared resource fields, unquoted interface keys | `src/generate.ts` |
 | Tarball install | Stranger needs the repo internals | Clean dir: pack, add, init, generate, check, demo-harbor. Fixtures from packageRoot | `docs/install.md` |
 | Jikan published path | No-token request miss beyond OFF | `jikanpy` 4.3.2 hits `/v3/anime/1` (410). Live HTTP is `/v4/anime/1` (200). Compare names the path | `examples/jikan`, `experiments/jikan/REPORT.md` |
+| Whop public GET | Official TS + Python vs HTTP | Pinned `Api-Version-Date: 2026-07-20`: 0 findings. Omit the header: `total_usd` missing on both SDKs. Docs OpenAPI is a plant stub. Hosted spec is 389 ops | `examples/whop`, `experiments/whop/REPORT.md` |
 
 ## Final question
 

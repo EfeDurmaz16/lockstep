@@ -1,0 +1,8 @@
+{
+  "name": "lockstep-whop-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@whop/sdk": "0.0.42"
+  }
+}

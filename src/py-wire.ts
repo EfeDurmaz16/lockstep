@@ -2,6 +2,26 @@
 export const PYTHON_WIRE_PRELUDE = `
 WIRE = []
 
+def as_jsonable(value):
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if hasattr(value, "model_dump"):
+        try:
+            return as_jsonable(value.model_dump())
+        except Exception:
+            pass
+    if hasattr(value, "dict") and callable(value.dict) and not isinstance(value, dict):
+        try:
+            return as_jsonable(value.dict())
+        except Exception:
+            pass
+    if isinstance(value, dict):
+        return {str(key): as_jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [as_jsonable(item) for item in value]
+    return value
+
+
 def _record(method, url, headers, body, status, resp_headers, resp_body, ms, error=None):
     WIRE.append({
         "method": method,
