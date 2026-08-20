@@ -1,0 +1,81 @@
+{
+  "from": "generation-lab-0.4",
+  "to": "generation-lab-0.4",
+  "apis": 98,
+  "totals": {
+    "parsed": {
+      "before": 96,
+      "after": 96
+    },
+    "ts_compile": {
+      "before": 96,
+      "after": 96
+    },
+    "py_compile": {
+      "before": 96,
+      "after": 96
+    },
+    "cli_compile": {
+      "before": 96,
+      "after": 96
+    },
+    "mcp_compile": {
+      "before": 96,
+      "after": 96
+    },
+    "ts_usable": {
+      "before": 96,
+      "after": 96
+    },
+    "py_usable": {
+      "before": 96,
+      "after": 96
+    },
+    "cli_usable": {
+      "before": 96,
+      "after": 96
+    },
+    "mcp_usable": {
+      "before": 96,
+      "after": 96
+    },
+    "runtime": {
+      "before": 8,
+      "after": 10
+    },
+    "cli_good": {
+      "before": 93,
+      "after": 96
+    },
+    "mcp_good": {
+      "before": 96,
+      "after": 96
+    },
+    "grouping_good": {
+      "before": 95,
+      "after": 98
+    }
+  },
+  "grouping": {
+    "before": {
+      "good": 95,
+      "dump": 0,
+      "version": 3,
+      "unset": 0
+    },
+    "after": {
+      "good": 98,
+      "dump": 0,
+      "version": 0,
+      "unset": 0
+    }
+  },
+  "notable": [
+    "stripe: resources 219→219 largest refunds→refunds grouping good→good mcp 4→4",
+    "cloudflare: resources 535→535 largest brand-protection→brand-protection grouping good→good mcp 4→4",
+    "github: resources 47→47 largest repos→repos grouping good→good mcp 4→4",
+    "gitlab: resources 169→169 largest integrations→integrations grouping good→good mcp 4→4",
+    "widget: resources 1→1 largest users→users grouping good→good mcp 4→4",
+    "harbor: resources 4→4 largest orders→orders grouping good→good mcp 4→4"
+  ]
+}

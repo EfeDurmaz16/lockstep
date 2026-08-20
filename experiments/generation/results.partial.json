@@ -1,0 +1,457 @@
+{
+  "version": "generation-lab-0.4",
+  "benchmark_version": "2026-08-21",
+  "started": "2026-08-20T21:12:19.654Z",
+  "finished": "2026-08-20T21:12:29.099Z",
+  "apis": [
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare API",
+      "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "repository": "https://github.com/cloudflare/api-schemas",
+      "spec_version": "",
+      "openapi": "",
+      "operation_count": 0,
+      "schema_count": 0,
+      "path_count": 0,
+      "download_date": "",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "fetch_fail",
+      "ir_status": "skip",
+      "generation_status": "skip",
+      "ts_status": "skip",
+      "py_status": "skip",
+      "cli_status": "skip",
+      "mcp_status": "skip",
+      "docs_status": "skip",
+      "skills_status": "skip",
+      "runtime_status": "skip",
+      "scores": {
+        "parser_ir": {
+          "score": 0,
+          "evidence": [
+            "fetch failed"
+          ]
+        },
+        "typescript": {
+          "score": 0,
+          "evidence": [
+            "not run"
+          ]
+        },
+        "python": {
+          "score": 0,
+          "evidence": [
+            "not run"
+          ]
+        },
+        "cli": {
+          "score": 0,
+          "evidence": [
+            "not run"
+          ]
+        },
+        "mcp": {
+          "score": 0,
+          "evidence": [
+            "not run"
+          ]
+        },
+        "docs": {
+          "score": 0,
+          "evidence": [
+            "not run"
+          ]
+        },
+        "skills": {
+          "score": 0,
+          "evidence": [
+            "not run"
+          ]
+        }
+      },
+      "failure_categories": [
+        "fetch_failure"
+      ],
+      "timings": {},
+      "timestamp": "2026-08-20T21:12:19.655Z",
+      "benchmark_version": "2026-08-21"
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe API",
+      "source": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+      "spec_version": "2026-07-29.dahlia",
+      "openapi": "3.0.0",
+      "operation_count": 621,
+      "schema_count": 1596,
+      "path_count": 439,
+      "download_date": "2026-08-19",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "fail",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "skip",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 621, IR ops 621 (100%)",
+            "spec schemas 1596, IR schemas 1596"
+          ]
+        },
+        "typescript": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "621/621 operation ids visible in source",
+            "219 resources, largest refunds (2%)"
+          ]
+        },
+        "python": {
+          "score": 1,
+          "evidence": [
+            "Traceback (most recent call last):"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Stripe API",
+            "documents --json/--jsonl",
+            "219/219 resources appear in CLI source",
+            "grouping good, 219 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth basic header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "219/219 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 219 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [
+        "py_compile"
+      ],
+      "timings": {
+        "parse_ms": 1166,
+        "generate_ms": 4992
+      },
+      "timestamp": "2026-08-20T21:12:19.672Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/corpus/snapshots/stripe.json",
+      "bytes": 4482264,
+      "sha256": "6f3623aece40493eec2f5e3e631219f8c6bffa4f477e3807a4bf785ad377f237",
+      "inventory": {
+        "openapi_version": "3.0.0",
+        "paths": 439,
+        "operations": 621,
+        "schemas": 1596,
+        "parameters": 1441,
+        "responses": 1242,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 981,
+        "path_params": 460,
+        "auth_schemes": [
+          "basicAuth:http",
+          "bearerAuth:http"
+        ],
+        "local_refs": 4328,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 347,
+        "anyOf": 2033,
+        "allOf": 0,
+        "discriminator": 0,
+        "nullable": 2726,
+        "enums": 4704,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "application/json",
+          "application/pdf",
+          "application/x-www-form-urlencoded",
+          "multipart/form-data"
+        ]
+      },
+      "ir_ops": 621,
+      "ir_schemas": 1596,
+      "ir_path_params": 460,
+      "ir_query_params": 981,
+      "ir_header_params": 0,
+      "ir_cookie_params": 0,
+      "auth": "basic",
+      "ir_resources": 219,
+      "largest_resource": "refunds",
+      "largest_resource_ops": 13,
+      "grouping": "good"
+    },
+    {
+      "id": "github",
+      "name": "GitHub REST API",
+      "source": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+      "spec_version": "1.1.4",
+      "openapi": "3.0.3",
+      "operation_count": 1220,
+      "schema_count": 969,
+      "path_count": 808,
+      "download_date": "2026-08-19",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "fail",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "skip",
+      "scores": {
+        "parser_ir": {
+          "score": 3,
+          "evidence": [
+            "spec ops 1220, IR ops 1220 (100%)",
+            "spec schemas 969, IR schemas 969",
+            "structural counts match; header/cookie/discriminator modeling is incomplete"
+          ]
+        },
+        "typescript": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "1220/1220 operation ids visible in source",
+            "47 resources, largest repos (17%)",
+            "1220 operation ids required sanitizing"
+          ]
+        },
+        "python": {
+          "score": 1,
+          "evidence": [
+            "Traceback (most recent call last):"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names GitHub v3 REST API",
+            "documents --json/--jsonl",
+            "47/47 resources appear in CLI source",
+            "grouping good, 47 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth none",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "47/47 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 47 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [
+        "py_compile",
+        "ir_loss"
+      ],
+      "timings": {
+        "parse_ms": 136,
+        "generate_ms": 197
+      },
+      "timestamp": "2026-08-20T21:12:27.173Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/corpus/snapshots/github.json",
+      "bytes": 12921618,
+      "sha256": "9ec8485311be8fdca0a42e0a967fe4c5e0e5eb70cfec910e67c14af590a63495",
+      "inventory": {
+        "openapi_version": "3.0.3",
+        "paths": 808,
+        "operations": 1220,
+        "schemas": 969,
+        "parameters": 582,
+        "responses": 3495,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 347,
+        "path_params": 235,
+        "auth_schemes": [],
+        "local_refs": 10159,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 267,
+        "anyOf": 34,
+        "allOf": 54,
+        "discriminator": 5,
+        "nullable": 3955,
+        "enums": 3276,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "_links",
+          "active_lock_reason",
+          "additionalProperties",
+          "application/json",
+          "application/octet-stream",
+          "application/octocat-stream",
+          "application/sarif+json",
+          "application/scim+json",
+          "application/vnd.github.diff",
+          "application/vnd.github.object",
+          "application/vnd.github.patch",
+          "application/vnd.github.sha",
+          "application/vnd.github.v3.star+json",
+          "assignee",
+          "assignees",
+          "author_association",
+          "auto_merge",
+          "base",
+          "body",
+          "closed_at",
+          "comments_url",
+          "commits_url",
+          "created_at",
+          "description",
+          "diff_url",
+          "download_url",
+          "draft",
+          "enum",
+          "example",
+          "git_url",
+          "head",
+          "html_url",
+          "id",
+          "issue_url",
+          "labels",
+          "locked",
+          "merge_commit_sha",
+          "merged_at",
+          "milestone",
+          "name",
+          "node_id",
+          "nullable",
+          "number",
+          "oneOf",
+          "patch_url",
+          "path",
+          "pinned_comment",
+          "properties",
+          "readOnly",
+          "requested_reviewers",
+          "requested_teams",
+          "review_comment_url",
+          "review_comments_url",
+          "sha",
+          "size",
+          "state",
+          "statuses_url",
+          "text/html",
+          "text/plain",
+          "text/x-markdown",
+          "title",
+          "type",
+          "updated_at",
+          "url",
+          "user"
+        ]
+      },
+      "ir_ops": 1220,
+      "ir_schemas": 969,
+      "ir_path_params": 2415,
+      "ir_query_params": 1103,
+      "ir_header_params": 0,
+      "ir_cookie_params": 0,
+      "auth": "none",
+      "ir_resources": 47,
+      "largest_resource": "repos",
+      "largest_resource_ops": 203,
+      "grouping": "good"
+    }
+  ],
+  "totals": {
+    "apis": 3,
+    "fetched": 2,
+    "parsed": 2,
+    "generated": 2,
+    "ts_compile": 2,
+    "py_compile": 0,
+    "cli_compile": 2,
+    "mcp_compile": 2,
+    "ts_usable": 2,
+    "py_usable": 0,
+    "cli_usable": 2,
+    "mcp_usable": 2,
+    "docs_usable": 2,
+    "skills_usable": 2,
+    "ts_good": 0,
+    "py_good": 0,
+    "runtime": 0,
+    "ts_excellent": 0,
+    "py_excellent": 0,
+    "cli_good": 2,
+    "mcp_good": 2,
+    "grouping_good": 2,
+    "grouping_dump": 0,
+    "grouping_version": 0
+  },
+  "rates": {
+    "parse": 66.7,
+    "generate": 66.7,
+    "ts_compile": 66.7,
+    "py_compile": 0,
+    "ts_usable": 66.7,
+    "py_usable": 0,
+    "cli_usable": 66.7,
+    "mcp_usable": 66.7,
+    "docs_usable": 66.7,
+    "skills_usable": 66.7
+  }
+}
