@@ -27,7 +27,7 @@
 | Polar live | Real Polar + official TS | 19/19 HTTP 2xx. 19/19 official TS matched. Generated Python needed a User-Agent | `polar-read` / `polar-compare` |
 | Polar Python 1.0.0a17 | Preview Python drops Organization fields | 17/19 empty lists matched. Org extras are undocumented on OpenAPI 2026-04. TS keeps them | `polar-compare --python`. Not an SDK bug |
 | PokeAPI live | No-auth published wrapper | 3/3 official and 3/3 generated matched HTTP | `experiments/pokeapi/REPORT.md` |
-| OFF live | No-auth official Python | Official unwraps product. Generated 3 reads matched HTTP. Sibling `$ref` now inlines (`fields` on product get) | `experiments/openfoodfacts/REPORT.md` |
+| OFF live | No-auth official Python | Official vs raw HTTP: envelope unwrap on product get; `text_search` hits `/cgi/search.pl` not `/api/v2/search`. Generated matched HTTP | `experiments/openfoodfacts/REPORT.md` |
 | Clerk evolve | Dated files actually differ | Predicted 39 breaking, `VerifySession` removed, commerce→billing | `experiments/evolve/clerk-bapi.md` |
 | Cloudflare #2718 | path_template encodes `/` | Reproduced offline on 5.6.0. Generator no longer encodes `/` in path params | `experiments/incidents/cloudflare-path-template.md` |
 | Intercom evolve | 2.14 → 2.16 actually differs | Predicted 31 breaking, 81 added, 0 removed | `experiments/evolve/intercom-2.14-2.16.md` |
