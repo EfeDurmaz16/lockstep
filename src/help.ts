@@ -39,6 +39,7 @@ Lab
   corpus-stats <manifest.json>
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
+  types <file.d.ts|.pyi> --type Name --url <http-url>
 `;
 
 const COMMANDS: Record<string, string> = {

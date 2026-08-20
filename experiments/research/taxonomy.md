@@ -7,7 +7,7 @@ Scoring is against the harness in `src/harness.ts` today: same scenario through 
 
 ## Headline number (keep this)
 
-**wd-001..070, unfiltered: Yes 11 (16%). Partial 22 (31%). No 37 (53%).**
+**wd-001..070, unfiltered: Yes 14 (20%). Partial 22 (31%). No 34 (49%).**
 
 The website and sales copy use this set. Pass 3 searched for throw and serialize tickets and skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths. Blending that batch into 29% yes would wash the miss rate.
 
@@ -35,13 +35,13 @@ Schema is still the biggest bucket. Most of those are type files or OpenAPI requ
 
 | Set | Yes | Partial | No |
 | --- | ---: | ---: | ---: |
-| Unfiltered 70 (headline) | 11 (16%) | 22 (31%) | 37 (53%) |
+| Unfiltered 70 (headline) | 14 (20%) | 22 (31%) | 34 (49%) |
 | Pass 3 filtered 30 | 19 | 11 | 0 |
-| Union 100 (do not market) | 30 | 33 | 37 |
+| Union 100 (do not market) | 33 | 33 | 34 |
 
 Do not round the 70-case rates up. More than half of the unfiltered set are honest misses.
 
-**Yes (30 in the union).** Most are "if that third-party generated client is the harness input". wd-069 now has a Lockstep-native HTTP repro:
+**Yes (33 in the union).** Most are "if that third-party generated client is the harness input". wd-069, wd-012, wd-041, and wd-043 have Lockstep-native HTTP repros:
 
 | ID | Incident |
 | --- | --- |
@@ -56,6 +56,9 @@ Do not round the 70-case rates up. More than half of the unfiltered set are hone
 | wd-038 | hey-api class SDK drops nested operationIds |
 | wd-060 | openapi-generator Python allOf discriminator lookup |
 | wd-069 | Square catalog first-match drops variant fields |
+| wd-012 | ActionSearchSource Literal url vs live type=api |
+| wd-041 | usage typed non-null, live GET is null |
+| wd-043 | Discount type dropped coupon, live GET still has it |
 | wd-071 | openapi-generator Python extra fields `ApiAttributeError` |
 | wd-072 | typescript-fetch oneOf `number\|string` `ToJSON` `{}` |
 | wd-073 | typescript-fetch `ToJSON` drops discriminator |
@@ -106,9 +109,9 @@ Do not tell a buyer we would have caught:
 - Directus missing paths or 204 vs 200 (wd-001).
 - stripe-go v2 lag, Stripe CLI/Shell v2, or Stripe CLI vs Stripe.net versions (wd-002, wd-003, wd-004).
 - Octokit package skew or `pulls.update` typed as `never` (wd-013, wd-049).
-- OpenAI `logprobs`, `ActionSearchSource`, `in-memory`, streaming `name`, or Realtime events (wd-011, wd-012, wd-018, wd-039, wd-040, wd-063, wd-067).
+- OpenAI `logprobs`, `in-memory`, streaming `name`, or Realtime events (wd-011, wd-018, wd-039, wd-040, wd-063, wd-067).
 - APIContext "30% of specs drift" as a Lockstep result (wd-016).
-- Types-only model GA lag (`gpt-image-2`, Discount.coupon, usage null).
+- Types-only model GA lag that is only a missing Literal (`gpt-image-2`). Discount.coupon and usage-null are now types-vs-wire yes.
 - Pagination helpers (Letta, stripe-go List).
 - Header and webhook bugs.
 

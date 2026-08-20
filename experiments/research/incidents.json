@@ -151,8 +151,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Generated types said type: Literal[\"url\"] and url: str. Live weather/sports/finance sources returned type='api', url=None, name='oai-weather'. Reporter needed type: ignore. Ticket describes type-check failures, not a parse crash.",
-    "detect_today": "no",
-    "detect_reason": "Runtime JSON matched HTTP. The lie was in the type file. If Pydantic were strict on the literal, Python would throw and the verdict would flip to yes.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published ActionSearchSource Literal[url] vs live type=api and url=null. Repro test/types-only.test.ts (wd-012). Client is not executed.",
     "leverage": "Strict enum/literal validation on parsed objects."
   },
   {
@@ -528,8 +528,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Live usage was sometimes null. Generated TypeScript type did not allow null. Runtime JSON still parsed.",
-    "detect_today": "no",
-    "detect_reason": "Types-only. JSON bodies match. runTs validateValue would throw only if IR marked usage as a non-nullable object and the value is null.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published UsageResponse.usage is a non-null object; live GET returns null. Repro test/types-only.test.ts (wd-041). Client is not executed.",
     "leverage": "Nullable annotations vs live nulls."
   },
   {
@@ -554,8 +554,8 @@
     "api": "stripe",
     "taxonomy": "schema",
     "what": "TypeScript Discount interface omitted coupon after API/type regen. Runtime objects still had the field. Closed after a types update.",
-    "detect_today": "no",
-    "detect_reason": "Types-only. Extra live fields remain in JSON compare.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published Discount omits coupon; live GET still has it. Repro test/types-only.test.ts (wd-043). Client is not executed.",
     "leverage": "Type field set vs live JSON keys."
   },
   {

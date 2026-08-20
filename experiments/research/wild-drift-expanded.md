@@ -6,7 +6,7 @@ Machine-readable dataset: `incidents.json` (wd-001..wd-100).
 Original 16 notes: `wild-drift.md`.
 Rollup: `taxonomy.md`.
 
-Pass 3 (wd-071..wd-100) skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths on purpose. Do not blend that batch into the 70-case 16% / 53% headline.
+Pass 3 (wd-071..wd-100) skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths on purpose. Do not blend that batch into the 70-case 20% / 49% headline.
 
 Question for each case: would Lockstep's **current** harness have caught it? The harness is `src/harness.ts` today.
 
@@ -57,7 +57,7 @@ New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match t
 | wd-009 | HN: generated code does not compile | no |
 | wd-010 | Plaid verbose generated enums | no |
 | wd-011 | openai-python required `logprobs` | no |
-| wd-012 | openai-python `ActionSearchSource` types | no |
+| wd-012 | openai-python `ActionSearchSource` types | yes |
 | wd-013 | Octokit OpenAPI package skew | no |
 | wd-014 | Vercel AI SDK Azure URL | partial |
 | wd-015 | Hopx missing spec endpoints | partial |
@@ -86,9 +86,9 @@ New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match t
 | wd-038 | hey-api class SDK drops nested operationIds | yes |
 | wd-039 | Responses stream event missing `name` | no |
 | wd-040 | openai-java Realtime `name` missing from spec | no |
-| wd-041 | OpenAI `usage` null vs non-null type | no |
+| wd-041 | OpenAI `usage` null vs non-null type | yes |
 | wd-042 | openai-node `mcp_call` type | no |
-| wd-043 | stripe-node Discount missing `coupon` | no |
+| wd-043 | stripe-node Discount missing `coupon` | yes |
 | wd-044 | stripe-go List pagination properties | no |
 | wd-045 | stripe-go `LatestInvoice` webhook type | no |
 | wd-046 | Kubernetes `to_dict` ignores `attribute_map` | partial |
@@ -313,7 +313,7 @@ New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match t
 ### wd-041..wd-043. Types-only field misses
 
 - **URLs:** openai-node #1402 (`usage` null), #1568 (`mcp_call`), stripe-node #2705 (`Discount.coupon`).
-- **Detect?** **No.** Runtime JSON matches HTTP.
+- **Detect?** **Yes** for wd-041 and wd-043 via types-vs-wire GET compare (`test/types-only.test.ts`). wd-042 stays no unless the published type names are in the fixture.
 
 ### wd-044 / wd-045. stripe-go pagination and webhooks
 

@@ -10,6 +10,7 @@ import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./h
 import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
 import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
+import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
 import { loadAuditConfig, runAudit } from "./audit.js";
@@ -371,6 +372,21 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatLabSummary(summary));
     return;
+  }
+  if (command === "types") {
+    const file = positionals(argv)[0];
+    const typeName = arg("--type", argv);
+    const url = arg("--url", argv);
+    if (!file || !typeName || !url) usage();
+    if (!/^https?:\/\//i.test(url)) throw new Error("types --url must be http(s). GET only.");
+    const types = parsePublishedTypes(readFileSync(resolve(file), "utf8"), file);
+    const type = types.find((item) => item.name === typeName);
+    if (!type) throw new Error(`type ${typeName} not found in ${file}`);
+    const response = await fetch(url, { headers: { "user-agent": "lockstep/0.1" } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const findings = compareTypeToWire(type, await response.json());
+    process.stdout.write(formatTypeWire(type, findings));
+    process.exit(findings.length ? 1 : 0);
   }
   if (command === "drift") {
     const report = await runDriftLab();

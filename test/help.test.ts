@@ -17,6 +17,7 @@ describe("cli help", () => {
     expect(help).toContain("polar-read");
     expect(help).toContain("campaign");
     expect(help).toContain("generation-lab");
+    expect(help).toContain("types <file.d.ts|.pyi>");
   });
 
   it("explains a single command", () => {
