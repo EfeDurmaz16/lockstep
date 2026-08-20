@@ -11,5 +11,5 @@ class JikanPublished:
         self.token = token
         self.client = Jikan()
 
-    def getAnime(self, id: int | str):
-        return self.client.anime(int(id))
+    def getAnime(self, id: int | str, query=None):
+        return self.client.anime(int(id), **(query or {}))

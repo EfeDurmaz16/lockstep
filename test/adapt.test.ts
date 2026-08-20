@@ -42,8 +42,8 @@ describe("adapt draft", () => {
     expect(mapped?.method).toBe("GET");
     expect(mapped?.path).toBe("/v4/anime/{id}");
     expect(result.source).toBe(readFileSync(resolve("examples/jikan/adapters/python.py"), "utf8"));
-    expect(result.source).toContain("def getAnime(self, id: int | str):");
-    expect(result.source).toContain("return self.client.anime(int(id))");
+    expect(result.source).toContain("def getAnime(self, id: int | str, query=None):");
+    expect(result.source).toContain("return self.client.anime(int(id), **(query or {}))");
   });
 
   it("maps Polar customers:get by path and verb onto customers.get", () => {

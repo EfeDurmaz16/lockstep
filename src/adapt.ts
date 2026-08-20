@@ -239,10 +239,13 @@ function clientCall(target: string): string {
 
 function pythonCallArgs(row: AdaptMapping): { sig: string; call: string } {
   const params = row.pathParams ?? [];
-  if (params.length === 0) return { sig: "", call: "" };
+  // The lockstep runner passes query=... on list steps; forward it so pagination
+  // scenarios reach the published client instead of dying on the adapter signature.
+  const query = { sig: ", query=None", call: "**(query or {})" };
+  if (params.length === 0) return { sig: query.sig, call: query.call };
   const sig = params.map((param) => `${pyIdent(param.name)}: int | str`).join(", ");
   const call = params.map((param) => (param.integer ? `int(${pyIdent(param.name)})` : pyIdent(param.name))).join(", ");
-  return { sig: `, ${sig}`, call };
+  return { sig: `, ${sig}${query.sig}`, call: `${call}, ${query.call}` };
 }
 
 export function emitPythonAdapter(opts: {
