@@ -1,5 +1,6 @@
 import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent } from "./ident.js";
+import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 
 export interface GenerateOptions {
   pythonLie?: boolean;
@@ -458,26 +459,35 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
+      const verb = resourceAlias(resource, op, "js", sanitize);
       const flags = [
-        ...op.pathParams.map((p) => `    --${p.name} <${p.name}>`),
-        ...(op.body ? ["    --body <json>"] : []),
-      ].join("\n");
+        ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
+        ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
+        ...(op.body ? ["--body <json>"] : []),
+      ].join(" ");
       return {
         resource: resource.name,
-        verb: op.kind,
+        verb,
         id: methodId(op, "js", sanitize),
         flags,
-        pathParams: op.pathParams,
+        pathParams: op.pathParams.map((p) => p.name),
+        queryParams: op.queryParams.map((p) => p.name),
         hasBody: Boolean(op.body),
       };
     }),
   );
+  const catalog = commands
+    .map((cmd) => `  ${cmd.resource} ${cmd.verb}${cmd.flags ? ` ${cmd.flags}` : ""}`)
+    .join("\\n");
 
   const switchCases = commands.map((cmd) => {
-    const args = cmd.pathParams.map((p) => `flags[${JSON.stringify(p.name)}]`).join(", ");
+    const args = cmd.pathParams.map((p) => `flags[${JSON.stringify(p)}]`).join(", ");
     const body = cmd.hasBody ? `${args ? ", " : ""}JSON.parse(String(flags.body ?? "{}"))` : "";
+    const query = cmd.queryParams.length
+      ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
+      : "";
     return `    if (resource === ${JSON.stringify(cmd.resource)} && verb === ${JSON.stringify(cmd.verb)}) {
-      const result = await client.${cmd.id}(${args}${body});
+      const result = await client.${cmd.id}(${args}${body}${query});
       print(result, jsonl);
       return;
     }`;
@@ -487,9 +497,12 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
 import { ${className} } from "./sdk.js";
 
 function print(value: unknown, jsonl: boolean) {
-  if (jsonl && Array.isArray(value)) {
-    for (const item of value) process.stdout.write(JSON.stringify(item) + "\\n");
-    return;
+  if (jsonl) {
+    const rows = Array.isArray(value) ? value : value && typeof value === "object" ? (value as { data?: unknown[]; items?: unknown[] }).data ?? (value as { items?: unknown[] }).items : undefined;
+    if (Array.isArray(rows)) {
+      for (const item of rows) process.stdout.write(JSON.stringify(item) + "\\n");
+      return;
+    }
   }
   process.stdout.write(JSON.stringify(value, null, 2) + "\\n");
 }
@@ -499,7 +512,7 @@ function parseArgs(argv: string[]) {
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--json" || arg === "--jsonl") continue;
+    if (arg === "--json" || arg === "--jsonl" || arg === "--help" || arg === "-h") continue;
     if (arg?.startsWith("--")) {
       flags[arg.slice(2)] = argv[i + 1] ?? "";
       i += 1;
@@ -507,14 +520,22 @@ function parseArgs(argv: string[]) {
     }
     if (arg) rest.push(arg);
   }
-  return { flags, rest, jsonl: argv.includes("--jsonl"), json: argv.includes("--json") || argv.includes("--jsonl") };
+  return { flags, rest, jsonl: argv.includes("--jsonl"), help: argv.includes("--help") || argv.includes("-h") };
 }
 
 async function main() {
-  const { flags, rest, jsonl } = parseArgs(process.argv.slice(2));
+  const { flags, rest, jsonl, help } = parseArgs(process.argv.slice(2));
+  if (help || !rest[0]) {
+    process.stdout.write(${JSON.stringify(api.name)} + " CLI\\n\\n");
+    process.stdout.write("Usage: <resource> <command> [flags] [--json|--jsonl]\\n");
+    process.stdout.write("Env: LOCKSTEP_BASE_URL LOCKSTEP_TOKEN\\n");
+    process.stdout.write("Exit: 0 ok, 1 API error, 2 usage\\n\\n");
+    process.stdout.write("Commands:\\n${catalog}\\n");
+    process.exit(help ? 0 : 2);
+  }
   const [resource, verb] = rest;
-  if (!resource || !verb) {
-    process.stderr.write("usage: <resource> <verb> [--json|--jsonl]\\n");
+  if (!verb) {
+    process.stderr.write("usage: <resource> <command> [--help]\\n");
     process.exit(2);
   }
   const client = new ${className}({
@@ -527,7 +548,8 @@ ${switchCases.join("\n")}
 }
 
 main().catch((error) => {
-  process.stderr.write(String(error instanceof Error ? error.message : error) + "\\n");
+  const err = error as { status?: number; message?: string };
+  process.stderr.write(JSON.stringify({ error: err.message ?? String(error), status: err.status }) + "\\n");
   process.exit(1);
 });
 `;
@@ -701,6 +723,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
     "mcp.ts": generateMcp(api, sanitize),
+    "adapter.ts": generateAdapterTs(api),
+    "adapter.py": generateAdapterPy(api),
     "README.md": generateDocs(api),
   };
   try {

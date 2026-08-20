@@ -9,6 +9,7 @@ import { validateValue } from "./generate.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { jsonEqual, meaningfulHeaderDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
+import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -24,6 +25,7 @@ export interface RunOptions {
   baseUrl: string;
   token?: string;
   headers?: Record<string, string>;
+  callStyle?: CallStyle;
 }
 
 export interface RequestTrace {
@@ -222,13 +224,16 @@ export async function runTs(
     const op = findOp(api, step.operationId);
     const request = plannedRequest(api, step, options);
     try {
-      const args = [
-        ...op.pathParams.map((p) => step.args[p.name]),
-        ...(op.body ? [step.body] : []),
-        ...(op.queryParams.length ? [step.query ?? {}] : []),
-      ];
-      const method = typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId);
-      const value = await client[method](...args);
+      const route = routesFromIr(api).find((item) => item.operationId === step.operationId);
+      const value = route
+        ? await invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep")
+        : await client[typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)](
+            ...[
+              ...op.pathParams.map((p) => step.args[p.name]),
+              ...(op.body ? [step.body] : []),
+              ...(op.queryParams.length ? [step.query ?? {}] : []),
+            ],
+          );
       validateValue(op.success, value, step.name);
       const recorded = client.lastRequest as RequestTrace | undefined;
       out.push({
@@ -268,26 +273,47 @@ sys.path.insert(0, ${JSON.stringify(sdkPath.replace(/\/sdk\.py$/, ""))})
 from sdk import ${className}
 token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
 client = ${className}(${JSON.stringify(options.baseUrl)}, token)
+routes = json.loads(${JSON.stringify(JSON.stringify(Object.fromEntries(routesFromIr(api).map((route) => [route.operationId, route]))))})
+style = ${JSON.stringify(options.callStyle ?? "lockstep")}
 steps = json.loads(sys.stdin.read())
 out = []
+
+def pick(route):
+    fn = getattr(client, route["operationId"], None) or getattr(client, route["operationId"].replace(":", "_"), None)
+    if fn:
+        return fn
+    ns = getattr(client, route["resource"], None)
+    if ns is not None:
+        for name in [route["method"], *route.get("altMethods", [])]:
+            fn = getattr(ns, name, None)
+            if fn:
+                return fn
+    raise AttributeError("no adapter for " + route["operationId"])
+
 for step in steps:
     try:
         args = step.get("args", {})
         body = step.get("body")
-        fn = getattr(client, step["operationId"], None) or getattr(client, step["pyId"])
-        names = ${JSON.stringify(
-          Object.fromEntries(
-            api.resources.flatMap((r) => r.operations.map((op) => [op.id, op.pathParams.map((p) => p.name)])),
-          ),
-        )}
-        positional = [args[name] for name in names[step["operationId"]]]
-        if body is not None:
-            positional.append(body)
-        query = step.get("query")
-        if query is not None:
-            value = fn(*positional, query=query)
+        route = routes[step["operationId"]]
+        fn = pick(route)
+        if style == "kwargs":
+            payload = dict(args)
+            if step.get("query"):
+                payload.update({k: v for k, v in step["query"].items() if v is not None})
+            if isinstance(body, dict):
+                payload.update(body)
+            elif body is not None:
+                payload["body"] = body
+            value = fn(**payload)
         else:
-            value = fn(*positional)
+            positional = [args[name] for name in route["pathParams"]]
+            if route["hasBody"]:
+                positional.append(body)
+            query = step.get("query")
+            if route["hasQuery"]:
+                value = fn(*positional, query=query or {})
+            else:
+                value = fn(*positional)
         out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": getattr(client, "last_request", None)})
     except Exception as error:
         out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error)})

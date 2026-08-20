@@ -8,15 +8,15 @@ One system. Not competing theses. Generation is infrastructure inside that loop,
 
 ## Current highest-leverage problem
 
-Published-client adapters for real packages. Official SDKs will not look like `client.run(operation)`.
+Wire a real published package (`@polar-sh/sdk`) through kwargs adapters once a sandbox OAT exists.
 
 ## Current experiment
 
-Generated SDK quality (listAll, retry, lastRequest) plus observed change impact.
+Adapter map + inspect + generated CLI help.
 
 ## Last proven result
 
-Harbor v1→v2: 3 breaking predicted. `observeDiff` marks country + cancelled as observed against the v2 reference API. Email nullable stays predicted. Polar propose 20 is not 20 lists. Wild headline unchanged: 70 / 14% / 54%.
+Harness can call `client.customers.get({ id })` via kwargs. Harbor published Python still 4→0. Observed Harbor v2: country + cancelled. Wild headline 70 / 14% / 54%.
 
 ## Current blocker
 
@@ -24,7 +24,7 @@ No Polar sandbox token. No paying customer.
 
 ## Next action
 
-Published adapters. Generated CLI quality. Request-body compare on published clients needs a wire interceptor, not `lastRequest`.
+Regenerate-and-compare surfaces after a spec change. Do not invent Polar access.
 
 ## Important rejected ideas
 

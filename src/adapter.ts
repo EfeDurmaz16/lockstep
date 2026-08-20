@@ -1,0 +1,144 @@
+import type { ApiIR, Operation, Resource } from "./ir.js";
+import { jsIdent, pyIdent } from "./ident.js";
+
+export type CallStyle = "lockstep" | "kwargs";
+
+export interface AdapterRoute {
+  operationId: string;
+  resource: string;
+  method: string;
+  altMethods: string[];
+  pathParams: string[];
+  hasBody: boolean;
+  hasQuery: boolean;
+}
+
+export interface AdapterCall {
+  args?: Record<string, unknown>;
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined>;
+}
+
+function uniqueKind(resource: Resource, op: Operation): string {
+  const same = resource.operations.filter((item) => item.kind === op.kind);
+  if (op.kind !== "action" && same.length === 1) return op.kind;
+  return jsIdent(op.id);
+}
+
+function camelTail(id: string): string {
+  const tail = id.includes(":") ? (id.split(":").at(-1) ?? id) : id;
+  return tail.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+export function routesFromIr(api: ApiIR): AdapterRoute[] {
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const method = uniqueKind(resource, op);
+      const tail = camelTail(op.id);
+      const alts = [...new Set([method, tail, jsIdent(op.id), pyIdent(op.id)].filter((name) => name && name !== method))];
+      return {
+        operationId: op.id,
+        resource: jsIdent(resource.name),
+        method,
+        altMethods: alts,
+        pathParams: op.pathParams.map((param) => param.name),
+        hasBody: Boolean(op.body),
+        hasQuery: op.queryParams.length > 0,
+      };
+    }),
+  );
+}
+
+export function pickFunction(client: Record<string, unknown>, route: AdapterRoute): ((...args: unknown[]) => unknown) | undefined {
+  const direct = client[route.operationId] ?? client[jsIdent(route.operationId)];
+  if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(client);
+  const ns = client[route.resource];
+  if (ns && typeof ns === "object") {
+    const record = ns as Record<string, unknown>;
+    for (const name of [route.method, ...route.altMethods]) {
+      const fn = record[name];
+      if (typeof fn === "function") return (fn as (...args: unknown[]) => unknown).bind(ns);
+    }
+  }
+  return undefined;
+}
+
+export function lockstepArgs(route: AdapterRoute, call: AdapterCall): unknown[] {
+  const args = call.args ?? {};
+  const out: unknown[] = route.pathParams.map((name) => args[name]);
+  if (route.hasBody) out.push(call.body);
+  if (route.hasQuery) out.push(call.query ?? {});
+  return out;
+}
+
+export function kwargsInput(call: AdapterCall): Record<string, unknown> {
+  const input: Record<string, unknown> = { ...(call.args ?? {}) };
+  if (call.query) {
+    for (const [key, value] of Object.entries(call.query)) {
+      if (value !== undefined) input[key] = value;
+    }
+  }
+  if (call.body && typeof call.body === "object" && !Array.isArray(call.body)) {
+    Object.assign(input, call.body);
+  } else if (call.body !== undefined) {
+    input.body = call.body;
+  }
+  return input;
+}
+
+export async function invoke(
+  client: Record<string, unknown>,
+  route: AdapterRoute,
+  call: AdapterCall,
+  style: CallStyle = "lockstep",
+): Promise<unknown> {
+  const fn = pickFunction(client, route);
+  if (!fn) throw new Error(`no adapter for ${route.operationId} (${route.resource}.${route.method})`);
+  if (style === "kwargs") return fn(kwargsInput(call));
+  return fn(...lockstepArgs(route, call));
+}
+
+export function generateAdapterTs(api: ApiIR): string {
+  const routes = routesFromIr(api);
+  const lines = [
+    "// Lockstep adapter map. Official SDKs are not Lockstep-shaped.",
+    "// kwargs: client.customers.get({ id })  lockstep: client.getCustomer(id)",
+    "export const style = \"lockstep\";",
+    "",
+    "export const routes = {",
+    ...routes.map((route) => `  ${JSON.stringify(route.operationId)}: ${JSON.stringify(route)},`),
+    "};",
+    "",
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+export function generateAdapterPy(api: ApiIR): string {
+  const routes = routesFromIr(api);
+  return `"""Lockstep adapter map. Official SDKs are not Lockstep-shaped."""
+
+STYLE = "lockstep"
+
+ROUTES = ${JSON.stringify(Object.fromEntries(routes.map((route) => [route.operationId, route])), null, 2)}
+`;
+}
+
+export function formatInspect(api: ApiIR): string {
+  const lines = [
+    `${api.name} ${api.version}`,
+    `${api.source.operationCount} operations · ${api.resources.length} resources · ${Object.keys(api.schemas).length} schemas · ${api.auth} auth`,
+    api.baseUrl ? `base ${api.baseUrl}` : "",
+    "",
+    "| Resource | Op | Kind | Method | Path | Page |",
+    "| --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      const page = op.pagination ? `${op.pagination.style}:${op.pagination.param}` : "";
+      lines.push(
+        `| ${resource.name} | ${op.id} | ${op.kind} | ${op.method.toUpperCase()} | ${op.path} | ${page} |`,
+      );
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}

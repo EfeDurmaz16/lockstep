@@ -1,0 +1,50 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { formatInspect, invoke, routesFromIr } from "../src/adapter.js";
+import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces } from "../src/generate.js";
+
+describe("published client adapter", () => {
+  const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+
+  it("maps colon operation ids onto resource.method", () => {
+    const list = routesFromIr(ir).find((route) => route.operationId === "customers:list");
+    expect(list).toMatchObject({ resource: "customers", method: "list" });
+    expect(list?.altMethods).toContain("customers_list");
+  });
+
+  it("calls a kwargs SDK the way Polar and Stripe do", async () => {
+    const seen: unknown[] = [];
+    const client = {
+      customers: {
+        get: (input: { id: string }) => {
+          seen.push(input);
+          return { id: input.id, email: "a@x.com" };
+        },
+      },
+    };
+    const route = routesFromIr(ir).find((item) => item.operationId === "customers:get");
+    if (!route) throw new Error("missing customers:get");
+    const value = await invoke(client, route, { args: { id: "cus_1" } }, "kwargs");
+    expect(value).toEqual({ id: "cus_1", email: "a@x.com" });
+    expect(seen).toEqual([{ id: "cus_1" }]);
+  });
+
+  it("writes adapter.ts and a CLI help catalog", () => {
+    const files = generateSurfaces(ir).files;
+    expect(files["adapter.ts"]).toContain("customers:list");
+    expect(files["adapter.py"]).toContain("customers:get");
+    expect(files["cli.ts"]).toContain("--help");
+    expect(files["cli.ts"]).toContain("customers list");
+    expect(files["cli.ts"]).toContain("--page");
+  });
+
+  it("inspects Harbor as a table", () => {
+    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const text = formatInspect(harbor);
+    expect(text).toContain("Harbor 2026-08");
+    expect(text).toContain("listOrders");
+    expect(text).toContain("cursor:cursor");
+  });
+});

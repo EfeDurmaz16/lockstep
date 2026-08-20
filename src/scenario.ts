@@ -38,6 +38,7 @@ export interface ClientTarget {
   package?: string;
   version?: string;
   released?: string;
+  callStyle?: "lockstep" | "kwargs";
 }
 
 export interface ScenarioRun {
@@ -121,7 +122,11 @@ export async function executeScenario(
 
   const others: Observation[] = [];
   for (const client of clients) {
-    const runOpts = { ...options, token: scenario.auth === false ? undefined : options.token };
+    const runOpts = {
+      ...options,
+      token: scenario.auth === false ? undefined : options.token,
+      callStyle: client.callStyle,
+    };
     const observed = client.language === "ts"
       ? await runTs(client.path, client.className, ir, resolved, runOpts)
       : await runPython(client.path, client.className, ir, resolved, runOpts);

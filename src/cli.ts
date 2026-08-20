@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
+import { formatInspect } from "./adapter.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
@@ -23,6 +24,7 @@ function usage(): never {
   process.stderr.write(`lockstep <command>
 
   analyze <openapi> [--out ir.json]
+  inspect <openapi>
   ingest <openapi> --out ir.json
   generate <openapi> --out <dir> [--python-lie] [--sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
@@ -195,6 +197,11 @@ async function corpusStats(manifestPath: string): Promise<void> {
 async function main(): Promise<void> {
   const [command, ...argv] = process.argv.slice(2);
   if (!command) usage();
+  if (command === "inspect") {
+    if (!argv[0]) usage();
+    process.stdout.write(formatInspect(loadOpenApi(resolve(argv[0]))));
+    return;
+  }
   if (command === "analyze") {
     if (!argv[0]) usage();
     const ir = loadOpenApi(resolve(argv[0]));

@@ -48,6 +48,8 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("last_request");
     expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
     expect(files["cli.ts"]).toContain("users");
+    expect(files["cli.ts"]).toContain("--help");
+    expect(files["adapter.ts"]).toContain("listUsers");
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["skills/users/SKILL.md"]).toContain("users.get");
   });

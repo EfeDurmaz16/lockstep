@@ -22,6 +22,7 @@ Harbor is a Lockstep reference environment. It is not a customer.
 ## Your API
 
 ```bash
+node dist/src/cli.js inspect openapi.yaml
 node dist/src/cli.js analyze openapi.yaml --out ir.json
 node dist/src/cli.js propose openapi.yaml --out scenarios/proposed.yaml
 node dist/src/cli.js check openapi.yaml
