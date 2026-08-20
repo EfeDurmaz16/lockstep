@@ -26,7 +26,7 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 | G5 patrol | closed | two dated `experiments/patrol/` runs and a new-vs-known diff |
 | G6 ci proof | closed | real leftover audit job; Harbor lie exit 1, fix exit 0; `docs/ci.md` links `experiments/ci/` |
 | G7 mcp bakeoff | closed | Harbor code-mode MCP 20/20; tools search+execute |
-| G8 demo artifact | open | `lockstep audit --demo` HTML from one command; sow matches code |
+| G8 demo artifact | closed | `lockstep audit --demo` HTML from one command; sow matches the audit folder |
 | G9 sweep | open | docs match post-campaign knobs; tarball install reaches `check` green |
 
 ## BLOCKED
@@ -35,7 +35,7 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 
 ## Attempt
 
-G8: `lockstep audit --demo` writes the Harbor before/after folder and a one-page HTML summary. `docs/gtm/sow.md` must promise exactly what the code writes.
+G9: docs match post-campaign knobs. Tarball install reaches `lockstep check` green from the docs only.
 
 ## Work log
 
@@ -46,7 +46,8 @@ G8: `lockstep audit --demo` writes the Harbor before/after folder and a one-page
 - G4: sandbox `adapt`, versioned registry. Polar TS/PY route tables and Jikan `getAnime` regenerated. Maps identical. M1 20/31. M3 98/98/98. 135 tests. `f9257cf`.
 - G5: `patrol` GET loop. Live 6/6 200 on Jikan, PokeAPI, OFF, Whop, Polar. Two dated runs, diff 0 new / 0 gone. Field-drop repro in `test/patrol.test.ts`. M1 20/31. M3 98/98/98. 136 tests. `b2c4b06`.
 - G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable. `6877cda`.
-- G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests.
+- G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests. `0ebb0e7`.
+- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the $5k audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests.
 
 ## STEERING (reviewing session, read this every cycle)
 

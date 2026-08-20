@@ -516,6 +516,15 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "audit") {
+    if (argv.includes("--demo")) {
+      const out = resolve(arg("--out", argv) ?? "lockstep-audit");
+      const demo = await runHarborDemo(out);
+      process.stdout.write(
+        `Harbor demo: before ${demo.before.findings.length} findings, after ${demo.after.findings.length} findings\n`,
+      );
+      process.stdout.write(`Wrote ${resolve(out, "harbor-demo.html")}\n`);
+      process.exit(demo.before.findings.length > 0 && demo.after.findings.length === 0 ? 0 : 1);
+    }
     const project = projectOf(argv);
     const configPath = arg("--config", argv) ?? positionals(argv)[0] ?? project?.path;
     if (!configPath) {
@@ -554,7 +563,7 @@ async function main(): Promise<void> {
     process.exit(impactExitCode(report));
   }
   if (command === "demo-harbor") {
-    const demo = await runHarborDemo(process.cwd());
+    const demo = await runHarborDemo(resolve(arg("--out", argv) ?? "lockstep-audit"));
     process.stdout.write(`BEFORE ${demo.before.findings.length} findings\n`);
     for (const finding of demo.before.findings) {
       process.stdout.write(`  ${finding.severity} ${finding.step}: ${finding.cause}\n`);

@@ -12,7 +12,7 @@ Loop
   serve [openapi] [--port N]                reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
-  audit [--config lockstep.yaml]            published clients vs live HTTP
+  audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
   adapt <package> [--spec file]             draft a published-SDK adapter for review
   run <openapi-or-url>                      generate into lockstep-out
 
@@ -95,10 +95,15 @@ Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
   audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
+lockstep audit --demo [--out dir]
 
 Compare published clients to live HTTP. Generated replacements stay off
 unless includeGenerated is true.
 Defaults to lockstep.yaml in the current directory.
+
+audit --demo runs the Harbor reference before/after on a local HTTP server
+and writes harbor-before/, harbor-after/, and harbor-demo.html.
+Harbor is not a customer. The HTML numbers are that run's finding counts.
 `,
   adapt: `lockstep adapt <npm-or-pypi-package> [--spec openapi] [--language ts|py] [--out file]
 
@@ -124,10 +129,12 @@ Fill api.spec, wire the adapters, then run inspect, generate, check, audit.
 Refuses to overwrite an existing yaml unless --force is set.
 Does not overwrite an existing openapi.yaml.
 `,
-  "demo-harbor": `lockstep demo-harbor
+  "demo-harbor": `lockstep demo-harbor [--out dir]
 
 Harbor reference demo. Not a customer.
+Same run as lockstep audit --demo.
 Published Python 0.1.0 fails. The patched client passes.
+Writes harbor-before/, harbor-after/, and harbor-demo.html.
 `,
   "demo-evolve": `lockstep demo-evolve
 
