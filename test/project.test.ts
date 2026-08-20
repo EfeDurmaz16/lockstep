@@ -31,6 +31,7 @@ describe("project config", () => {
     expect(pkg.files).toContain("dist/src");
     expect(pkg.files).toContain("examples/customer");
     expect(pkg.files).toContain("examples/harbor");
+    expect(pkg.files).toContain("examples/jikan");
     expect(pkg.files.some((entry) => entry.includes("test"))).toBe(false);
     expect(pkg.scripts.build).toContain("tsconfig.build.json");
   });

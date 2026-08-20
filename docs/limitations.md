@@ -24,3 +24,4 @@ GitHub 2022-11-28 → 2026-03-10 predicted 73 breaking changes. Live observe: 0 
 - Official SDKs need an explicit adapter
 - Generated MCP is untested with a live agent
 - The npm package is private. Install is this repo, or `pnpm pack` plus `pnpm add -D` the tarball. See `docs/install.md`
+- `jikanpy` 4.3.2 vs Jikan HTTP is external validation, not a customer sandbox

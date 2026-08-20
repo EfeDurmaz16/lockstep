@@ -1,0 +1,31 @@
+# External validation. Not a customer.
+# jikanpy 4.3.2 still calls retired Jikan v3. Live HTTP is v4.
+
+name: Jikan
+company: External validation. Not a customer.
+mode: live
+includeGenerated: false
+
+api:
+  spec: ./openapi.yaml
+  baseUrl: https://api.jikan.moe
+  tokenEnv: LOCKSTEP_TOKEN
+
+generate:
+  out: ../../generated/jikan
+
+clients:
+  - id: published-py
+    label: jikanpy 4.3.2
+    language: py
+    path: ./adapters/python.py
+    className: JikanPublished
+    kind: published
+    package: jikanpy
+    version: "4.3.2"
+
+packages:
+  pypi:
+    - jikanpy
+
+scenarios: ./scenarios/jikan.yaml

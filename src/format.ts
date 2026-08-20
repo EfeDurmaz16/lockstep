@@ -37,6 +37,7 @@ export function formatFailure(report: ConformanceReport, mismatch: Mismatch): st
     ts ? (ts.ok ? "PASS" : `FAIL ${ts.error ?? ""}`.trim()) : "not run",
     "",
     who,
+    failed?.request ? `${failed.request.method} ${safePath(failed.request.url)}` : "",
     failed?.ok === false ? `FAIL ${failed.error ?? mismatch.cause}` : "FAIL",
     "",
     "Difference",

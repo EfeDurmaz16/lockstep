@@ -29,6 +29,13 @@ describe("local check", () => {
     expect(report.findings).toBe(0);
   });
 
+  it("passes check on the lockstep init stub spec", async () => {
+    const ir = parseOpenApi("customer", readFileSync(resolve("examples/customer/openapi.yaml"), "utf8"));
+    const report = await runLocalCheck(ir, 8);
+    expect(report.ok).toBe(true);
+    expect(report.findings).toBe(0);
+  });
+
   it("walks Harbor listAll across pages", async () => {
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-listall-"));

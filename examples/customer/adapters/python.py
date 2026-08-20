@@ -1,5 +1,8 @@
 # Thin adapter. Lockstep calls operation ids on this class.
 # Wire each method to the customer's published PyPI package. Do not regenerate a replacement SDK.
+# See examples/jikan/adapters/python.py for a finished adapter.
+
+from __future__ import annotations
 
 
 class CustomerClient:

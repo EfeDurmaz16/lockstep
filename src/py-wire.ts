@@ -55,9 +55,18 @@ def _install_wire():
             started = time.time()
             url = req.full_url if hasattr(req, "full_url") else str(req)
             method = req.get_method() if hasattr(req, "get_method") else "GET"
-            headers = dict(getattr(req, "headers", {}) or {})
+            headers = {}
+            for attr in ("headers", "unredirected_hdrs"):
+                raw = getattr(req, attr, None)
+                if raw:
+                    headers.update({str(k): str(v) for k, v in dict(raw).items()})
             data = getattr(req, "data", None)
             body = data.decode() if isinstance(data, (bytes, bytearray)) else data
+            if isinstance(body, str):
+                try:
+                    body = json.loads(body)
+                except Exception:
+                    pass
             try:
                 resp = _urlopen(req, *args, **kwargs)
             except urllib.error.HTTPError as exc:

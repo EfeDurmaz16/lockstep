@@ -1,0 +1,9 @@
+name: Jikan
+scenarios:
+  - name: get anime
+    auth: false
+    steps:
+      - name: get Cowboy Bebop
+        operation: getAnime
+        args:
+          id: 1

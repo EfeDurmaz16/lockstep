@@ -46,6 +46,7 @@
 | Product yaml + honest evolve | Stranger can run the loop from lockstep.yaml | `pnpm lockstep inspect/generate/check/diff`. Predicted exits 0. Live observe exits 1 only on gone | `src/project.ts`, `docs/config.md` |
 | Generated TS types | request() was `any`; namespaces undeclared | `request<T>`, typed `listAll`, declared resource fields, unquoted interface keys | `src/generate.ts` |
 | Tarball install | Stranger needs the repo internals | Clean dir: pack, add, init, generate, check, demo-harbor. Fixtures from packageRoot | `docs/install.md` |
+| Jikan published path | No-token request miss beyond OFF | `jikanpy` 4.3.2 hits `/v3/anime/1` (410). Live HTTP is `/v4/anime/1` (200). Compare names the path | `examples/jikan`, `experiments/jikan/REPORT.md` |
 
 ## Final question
 

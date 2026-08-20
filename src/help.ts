@@ -17,7 +17,7 @@ Loop
 
 Also
   analyze [openapi] [--out ir.json]
-  init [--out lockstep.yaml]
+  init [--out lockstep.yaml] [--force]
   demo-harbor
   demo-evolve
 
@@ -105,8 +105,10 @@ Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   init: `lockstep init [--out lockstep.yaml] [--force]
 
-Write a lockstep.yaml template. Fill api.spec, then run inspect, generate, check, audit.
-Refuses to overwrite unless --force is set.
+Write lockstep.yaml, adapters, a stub OpenAPI, and a scenario file.
+Fill api.spec, wire the adapters, then run inspect, generate, check, audit.
+Refuses to overwrite an existing yaml unless --force is set.
+Does not overwrite an existing openapi.yaml.
 `,
   "demo-harbor": `lockstep demo-harbor
 

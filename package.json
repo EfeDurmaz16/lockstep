@@ -13,10 +13,13 @@
     "dist/examples/harbor/server.js",
     "examples/customer",
     "examples/harbor",
+    "examples/jikan",
+    "scripts/prepare.mjs",
     "README.md"
   ],
   "scripts": {
     "lockstep": "node dist/src/cli.js",
+    "prepare": "node scripts/prepare.mjs",
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",

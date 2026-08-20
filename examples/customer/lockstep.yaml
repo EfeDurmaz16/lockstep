@@ -21,6 +21,7 @@ evolve:
 
 # Official SDKs are usually not Lockstep-shaped. Point at a thin adapter
 # that constructs the published client and exposes operation ids as methods.
+# Worked example, not a customer: examples/jikan (jikanpy still hits /v3).
 clients:
   - id: published-ts
     label: Published TypeScript

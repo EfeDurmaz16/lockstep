@@ -37,7 +37,7 @@ pnpm lockstep demo-harbor
 
 ```bash
 pnpm lockstep init
-# edit lockstep.yaml: api.spec, api.baseUrl, published client adapters
+# edit lockstep.yaml: api.baseUrl, wire adapters/ to published SDKs
 pnpm lockstep inspect
 pnpm lockstep generate
 pnpm lockstep check

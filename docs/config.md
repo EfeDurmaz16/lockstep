@@ -49,3 +49,5 @@ scenarios: ./scenarios/proposed.yaml
 | `scenarios` | Audit scenario file or directory |
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep diff --observe --base-url` is the only live GET probe. It does not POST.
+
+`lockstep init` writes this file plus `adapters/`. Official SDK adapters stay human-written. See `examples/jikan` for a finished one.

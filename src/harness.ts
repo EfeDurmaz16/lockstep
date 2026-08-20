@@ -105,7 +105,11 @@ function joinUrl(baseUrl: string, path: string): URL {
 }
 
 function authHeaders(options: RunOptions, hasBody: boolean): Record<string, string> {
-  const headers: Record<string, string> = { accept: "application/json", ...options.headers };
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "user-agent": "lockstep/0.1",
+    ...options.headers,
+  };
   if (options.token) headers.authorization = `Bearer ${options.token}`;
   if (hasBody) headers["content-type"] = "application/json";
   return headers;
@@ -278,7 +282,7 @@ export async function runTs(
         ok: false,
         status,
         error: error instanceof Error ? error.message : String(error),
-        request,
+        request: requestFromWire(traces[0], request),
         wire: traces,
         expectStatus: step.expectStatus,
       });
@@ -296,12 +300,17 @@ export async function runPython(
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
   const script = `
-import json, os, sys
+import importlib.util, json, os, sys
 ${PYTHON_WIRE_PRELUDE}
-sys.path.insert(0, ${JSON.stringify(sdkPath.replace(/\/sdk\.py$/, ""))})
-from sdk import ${className}
+sys.path.insert(0, ${JSON.stringify(dirname(sdkPath))})
+_spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
+if _spec is None or _spec.loader is None:
+    raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
+_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_mod)
+Client = getattr(_mod, ${JSON.stringify(className)})
 token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
-client = ${className}(${JSON.stringify(options.baseUrl)}, token)
+client = Client(${JSON.stringify(options.baseUrl)}, token)
 routes = json.loads(${JSON.stringify(JSON.stringify(Object.fromEntries(routesFromIr(api).map((route) => [route.operationId, route]))))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
 steps = json.loads(sys.stdin.read())
@@ -318,6 +327,20 @@ def pick(route):
             if fn:
                 return fn
     raise AttributeError("no adapter for " + route["operationId"])
+
+def recorded_request(traces):
+    last = getattr(client, "last_request", None)
+    if isinstance(last, dict) and last.get("url"):
+        return last
+    wire = traces[0] if traces else None
+    if wire and wire.get("url"):
+        return {
+            "method": wire.get("method"),
+            "url": wire.get("url"),
+            "headers": wire.get("requestHeaders") or {},
+            "body": wire.get("requestBody"),
+        }
+    return None
 
 for step in steps:
     try:
@@ -345,14 +368,14 @@ for step in steps:
                 value = fn(*positional)
         traces = list(WIRE)
         WIRE.clear()
-        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": getattr(client, "last_request", None), "wire": traces})
+        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": recorded_request(traces), "wire": traces})
     except Exception as error:
         traces = list(WIRE)
         WIRE.clear()
         status = getattr(error, "status", None)
         if status is None and traces:
             status = traces[-1].get("status")
-        out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error), "status": status, "wire": traces})
+        out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error), "status": status, "request": recorded_request(traces), "wire": traces})
 print(json.dumps(out))
 `;
   const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);
@@ -406,8 +429,7 @@ print(json.dumps(out))
             surface: "py" as const,
             step: step.name,
             ok: false,
-            error: stderr || stdout || "python3 failed",
-            request: plannedRequest(api, step, options),
+            error: firstErrorLine(stderr || stdout || "python3 failed"),
           })),
         );
         return;
@@ -416,18 +438,12 @@ print(json.dumps(out))
       resolve(
         parsed.map((row, index) => {
           const planned = plannedRequest(api, steps[index] ?? { name: row.step, operationId: "", args: {} }, options);
-          const recorded = row.request;
+          const wire = Array.isArray(row.wire) ? row.wire[0] : undefined;
           return {
             ...row,
             expectStatus: steps[index]?.expectStatus,
-            request: recorded?.url
-              ? {
-                  method: recorded.method ?? planned.method,
-                  url: recorded.url,
-                  headers: recorded.headers ?? planned.headers,
-                  body: recorded.body,
-                }
-              : planned,
+            status: row.status ?? wire?.status,
+            request: requestFromWire(wire, planned, row.request),
           };
         }),
       );
@@ -448,6 +464,15 @@ export function compare(
   for (const observed of others) {
     const expected = oracle.find((item) => item.step === observed.step);
     if (!expected) continue;
+    const requestCause = requestDiff(expected, observed, ignore);
+    if (requestCause) {
+      mismatches.push(makeMismatch(expected, observed, requestCause));
+      continue;
+    }
+    if (clientDidNotRun(observed)) {
+      mismatches.push(makeMismatch(expected, observed, `published client did not execute: ${observed.error ?? "error"}`));
+      continue;
+    }
     const expectStatus = expected.expectStatus ?? observed.expectStatus;
     if (expectStatus !== undefined) {
       if (expected.status !== expectStatus) {
@@ -481,29 +506,6 @@ export function compare(
       mismatches.push(makeMismatch(expected, observed, `status: expected ${expected.status}, observed ${observed.status}`));
       continue;
     }
-    const urlCause = meaningfulUrlDiff(expected.request?.url, observed.request?.url);
-    if (urlCause) {
-      mismatches.push(makeMismatch(expected, observed, urlCause));
-      continue;
-    }
-    const headerCause = meaningfulHeaderDiff(expected.request?.headers, observed.request?.headers);
-    if (headerCause) {
-      mismatches.push(makeMismatch(expected, observed, headerCause));
-      continue;
-    }
-    const encodingCause = meaningfulBodyEncodingDiff(expected.request?.body, observed.request?.body);
-    if (encodingCause) {
-      mismatches.push(makeMismatch(expected, observed, encodingCause));
-      continue;
-    }
-    if (
-      expected.request?.body !== undefined &&
-      observed.request?.body !== undefined &&
-      !jsonEqual(expected.request.body, observed.request.body, ignore)
-    ) {
-      mismatches.push(makeMismatch(expected, observed, `request body: ${describeCause(expected.request.body, observed.request.body)}`));
-      continue;
-    }
     if (!jsonEqual(expected.value, observed.value, ignore)) {
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
@@ -517,19 +519,87 @@ export function compare(
   };
 }
 
+function requestDiff(expected: Observation, observed: Observation, ignore: string[]): string | undefined {
+  const urlCause = meaningfulUrlDiff(expected.request?.url, observed.request?.url);
+  if (urlCause) return urlCause;
+  const headerCause = meaningfulHeaderDiff(expected.request?.headers, observed.request?.headers);
+  if (headerCause) return headerCause;
+  const encodingCause = meaningfulBodyEncodingDiff(expected.request?.body, observed.request?.body);
+  if (encodingCause) return encodingCause;
+  if (
+    expected.request?.body !== undefined &&
+    observed.request?.body !== undefined &&
+    !jsonEqual(expected.request.body, observed.request.body, ignore)
+  ) {
+    return `request body: ${describeCause(expected.request.body, observed.request.body)}`;
+  }
+  return undefined;
+}
+
+function isRequestCause(cause: string): boolean {
+  return /^(path|path encoding|query|body encoding|request body|authorization|content-type)/.test(cause);
+}
+
+function requestSummary(observation: Observation): Record<string, unknown> {
+  const url = observation.request?.url;
+  let path = url;
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      path = `${parsed.pathname}${parsed.search}`;
+    } catch {
+      path = url;
+    }
+  }
+  return {
+    method: observation.request?.method,
+    path,
+    status: observation.status,
+    ok: observation.ok,
+    ...(observation.error ? { error: observation.error } : {}),
+  };
+}
+
+function requestFromWire(
+  wire: WireTrace | undefined,
+  planned: RequestTrace,
+  recorded?: RequestTrace | { url?: string; method?: string; headers?: Record<string, string>; body?: unknown },
+): RequestTrace {
+  if (recorded?.url) {
+    return {
+      method: (recorded.method ?? planned.method).toUpperCase(),
+      url: recorded.url,
+      headers: recorded.headers ?? planned.headers,
+      body: recorded.body,
+    };
+  }
+  if (wire?.url) {
+    return {
+      method: (wire.method ?? planned.method).toUpperCase(),
+      url: wire.url,
+      headers: wire.requestHeaders ?? planned.headers,
+      body: wire.requestBody,
+    };
+  }
+  return planned;
+}
+
 function makeMismatch(expected: Observation, observed: Observation, cause: string): Mismatch {
+  const values = isRequestCause(cause)
+    ? { expected: requestSummary(expected), observed: requestSummary(observed) }
+    : { expected: expected.value, observed: observed.value ?? observed.error };
   return {
     step: observed.step,
     surface: observed.surface,
-    expected: expected.value,
-    observed: observed.value ?? observed.error,
+    expected: values.expected,
+    observed: values.observed,
     cause,
     severity: classifySeverity({
       httpOk: expected.ok,
       clientOk: observed.ok,
       cause,
-      expected: expected.value,
-      observed: observed.value ?? observed.error,
+      expected: values.expected,
+      observed: values.observed,
     }),
     expectedStatus: expected.status,
     observedStatus: observed.status,
@@ -566,6 +636,20 @@ function describeCause(expected: unknown, observed: unknown): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function firstErrorLine(text: string): string {
+  const lines = text.split("\n").map((item) => item.trim()).filter(Boolean);
+  const exception = [...lines].reverse().find((line) => /Error|Exception/.test(line));
+  if (exception) return exception;
+  const useful = lines.find((item) => !/notopensslwarning|warnings\.warn/i.test(item));
+  return useful || text.trim() || "python3 failed";
+}
+
+function clientDidNotRun(observed: Observation): boolean {
+  if (observed.wire && observed.wire.length > 0) return false;
+  const error = observed.error ?? "";
+  return /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i.test(error);
 }
 
 export function formatReport(report: ConformanceReport): string {

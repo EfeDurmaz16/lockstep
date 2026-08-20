@@ -11,7 +11,7 @@ export interface SeverityInput {
 export function classifySeverity(input: SeverityInput): Severity {
   if (input.httpOk && !input.clientOk) {
     if (/unauthor|401|forbidden|403/i.test(input.cause)) return "critical";
-    if (/failed: 404|not found|wrong path/i.test(input.cause)) return "critical";
+    if (/failed: 404|not found|wrong path|path: expected|path encoding/i.test(input.cause)) return "critical";
     return "high";
   }
   if (looksLikeNullCorruption(input.expected, input.observed) || /observed null/i.test(input.cause)) {

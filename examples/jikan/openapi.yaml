@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Jikan
+  version: "4"
+  description: External validation. Not a customer. Subset used to compare jikanpy to live HTTP.
+servers:
+  - url: https://api.jikan.moe
+paths:
+  /v4/anime/{id}:
+    get:
+      operationId: getAnime
+      tags: [anime]
+      summary: Get anime by MyAnimeList id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: anime
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnimeEnvelope"
+components:
+  schemas:
+    AnimeEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            mal_id:
+              type: integer
+            title:
+              type: string

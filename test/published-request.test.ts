@@ -1,0 +1,141 @@
+import { createServer } from "node:http";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { compare, runHttp, runPython, type Observation, type Step } from "../src/harness.js";
+import { parseOpenApi } from "../src/parse.js";
+
+const SPEC = `openapi: 3.0.3
+info:
+  title: Anime
+  version: "4"
+servers:
+  - url: http://127.0.0.1
+paths:
+  /v4/anime/{id}:
+    get:
+      operationId: getAnime
+      tags: [anime]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+`;
+
+const ADAPTER = `
+import urllib.error
+import urllib.request
+
+class JikanPublished:
+    def __init__(self, base_url: str, token=None):
+        self.base_url = base_url.rstrip("/")
+
+    def getAnime(self, id):
+        try:
+            urllib.request.urlopen(self.base_url + "/v3/anime/" + str(id))
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(f"GET /v3/anime/{id} failed: {error.code}") from error
+`;
+
+function startServer(): Promise<{ url: string; close: () => Promise<void> }> {
+  return new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      if (req.url === "/v4/anime/1") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ data: { mal_id: 1, title: "Cowboy Bebop" } }));
+        return;
+      }
+      if (req.url === "/v3/anime/1") {
+        res.writeHead(410, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "v3 discontinued" }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+      resolve({
+        url: `http://127.0.0.1:${port}`,
+        close: () => new Promise((done, reject) => server.close((error) => (error ? reject(error) : done()))),
+      });
+    });
+  });
+}
+
+describe("published request evidence", () => {
+  it("names the path when the client failed on a different URL", () => {
+    const http: Observation[] = [{
+      surface: "http",
+      step: "get Cowboy Bebop",
+      ok: true,
+      status: 200,
+      value: { data: { title: "Cowboy Bebop" } },
+      request: { method: "GET", url: "https://api.jikan.moe/v4/anime/1", headers: {} },
+    }];
+    const client: Observation[] = [{
+      surface: "py",
+      step: "get Cowboy Bebop",
+      ok: false,
+      status: 410,
+      error: "HTTP 410",
+      label: "jikanpy 4.3.2",
+      request: { method: "GET", url: "https://api.jikan.moe/v3/anime/1", headers: {} },
+    }];
+    const report = compare(http, client, {});
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toBe("path: expected /v4/anime/1, observed /v3/anime/1");
+    expect(report.mismatches[0]?.severity).toBe("critical");
+    expect(report.mismatches[0]?.expected).toMatchObject({ method: "GET", path: "/v4/anime/1", status: 200 });
+    expect(report.mismatches[0]?.observed).toMatchObject({ method: "GET", path: "/v3/anime/1", status: 410 });
+  });
+
+  it("loads a Python adapter that is not named sdk.py and records the wire path", async () => {
+    const server = await startServer();
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-adapter-"));
+    const adapter = join(dir, "python.py");
+    writeFileSync(adapter, ADAPTER);
+    const ir = parseOpenApi("jikan", SPEC);
+    const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+    const http = await runHttp(ir, steps, server.url);
+    const py = await runPython(adapter, "JikanPublished", ir, steps, server.url);
+    const report = compare(http, py, ir.schemas);
+    await server.close();
+
+    expect(http[0]?.ok).toBe(true);
+    expect(http[0]?.request?.url).toContain("/v4/anime/1");
+    expect(py[0]?.ok).toBe(false);
+    expect(py[0]?.request?.url).toContain("/v3/anime/1");
+    expect(report.mismatches[0]?.cause).toBe("path: expected /v4/anime/1, observed /v3/anime/1");
+  }, 30_000);
+
+  it("fails when the published client never sent a request", () => {
+    const http: Observation[] = [{
+      surface: "http",
+      step: "get Cowboy Bebop",
+      ok: false,
+      error: "fetch failed",
+      request: { method: "GET", url: "https://api.jikan.moe/v4/anime/1", headers: {} },
+    }];
+    const client: Observation[] = [{
+      surface: "py",
+      step: "get Cowboy Bebop",
+      ok: false,
+      error: "TypeError: unsupported operand type(s) for |",
+      label: "jikanpy 4.3.2",
+    }];
+    const report = compare(http, client, {});
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toMatch(/published client did not execute/);
+  });
+});

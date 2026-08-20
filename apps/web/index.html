@@ -42,7 +42,7 @@
             <tr>
               <td class="sev-crit">critical</td>
               <td>Published Python 0.1.0</td>
-              <td><code>createShipment</code> posts <code>/v1/shipment</code> and 404s</td>
+              <td><code>createShipment</code> path <code>/v1/shipments</code> vs <code>/v1/shipment</code></td>
             </tr>
             <tr>
               <td class="sev-high">high</td>
@@ -60,6 +60,16 @@
           <a class="btn" href="/audit/example/">Open the report</a>
           <a class="btn ghost" href="mailto:efe@sardis.sh?subject=Lockstep%20API%20audit">Get an audit</a>
         </p>
+      </section>
+
+      <section class="block">
+        <p class="eyebrow">External validation · Jikan · not a customer</p>
+        <h2>Published client hits the wrong path</h2>
+        <p>
+          <code>jikanpy</code> 4.3.2 still sends <code>GET /v3/anime/1</code> and gets 410.
+          Live HTTP is <code>GET /v4/anime/1</code> and returns 200. That is a request mismatch, not envelope unwrap.
+        </p>
+        <p class="fine"><code>pnpm lockstep audit --config examples/jikan/lockstep.yaml</code>. Not added to the 70-incident headline.</p>
       </section>
 
       <section class="hero">

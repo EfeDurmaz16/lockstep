@@ -11,13 +11,17 @@ HTTP is the oracle. Compile success is not conformance.
 
 `check` is a generator smoke test. It is not a published-client audit.
 
-`audit` needs adapters. Official SDKs are not auto-imported from npm or PyPI. Point `clients[].path` at a thin class that exposes operation ids.
+`audit` needs adapters. Official SDKs are not auto-imported from npm or PyPI. Point `clients[].path` at a thin class that exposes operation ids. The file does not have to be named `sdk.py`.
 
 ## What a finding contains
 
-Cause, expected vs observed, severity, confidence, wire trace, affected operation, suggested action.
+Cause, HTTP request vs client request, status, severity, confidence, wire trace, affected operation, suggested action.
+
+Request differences are reported first. A client that 404s or 410s on the wrong path is a path finding, not only "client failed."
 
 Envelope unwrap (published body equals one inner HTTP object) is informational. A path or method mismatch is not.
+
+`examples/jikan` is the no-token published-client path miss. External validation. Not a customer. Not part of the 70-incident headline.
 
 ## Evolve
 

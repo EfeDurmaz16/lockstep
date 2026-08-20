@@ -33,6 +33,10 @@ pnpm exec lockstep check
 
 `pnpm exec lockstep demo-harbor` runs the Harbor reference demo from the installed package. Harbor is not a customer. It does not need Harbor files in your repo.
 
-The package is private. There is no npm latest tag yet. The tarball is the install we have tested from a clean directory.
+`lockstep init` writes `lockstep.yaml`, `adapters/`, a stub `openapi.yaml` if you do not already have one, and `scenarios/proposed.yaml`.
+
+The package is private. There is no npm latest tag yet. The tarball is the install we have tested from a clean directory. A git clone with source present runs `prepare` and compiles. There is no public GitHub remote for this repository yet.
 
 Do not put tokens in `lockstep.yaml`. Use `LOCKSTEP_TOKEN`.
+
+External validation, not a customer: `examples/jikan` compares published `jikanpy` 4.3.2 to live HTTP.

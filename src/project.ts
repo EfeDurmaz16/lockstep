@@ -80,6 +80,10 @@ export function loadProjectFile(path: string): ProjectConfig {
   };
 }
 
+export function customerTemplateDir(): string {
+  return join(packageRoot(), "examples/customer");
+}
+
 export function customerTemplatePath(): string {
-  return join(packageRoot(), "examples/customer/lockstep.yaml");
+  return join(customerTemplateDir(), "lockstep.yaml");
 }

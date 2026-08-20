@@ -25,7 +25,8 @@ import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatri
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
-import { customerTemplatePath, findProject, packageRoot, type ProjectConfig } from "./project.js";
+import { findProject, packageRoot, type ProjectConfig } from "./project.js";
+import { formatInit, initProject } from "./init.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -388,18 +389,8 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "init") {
-    const out = resolve(arg("--out", argv) ?? "lockstep.yaml");
-    if (existsSync(out) && !argv.includes("--force")) {
-      throw new Error(`${out} already exists. Pass --force to overwrite.`);
-    }
-    const template = readFileSync(customerTemplatePath(), "utf8");
-    writeFileSync(out, template);
-    process.stdout.write(`wrote ${out}\n`);
-    process.stdout.write("Next: put your OpenAPI at ./openapi.yaml (or change api.spec), set LOCKSTEP_TOKEN, then:\n");
-    process.stdout.write("  lockstep inspect\n");
-    process.stdout.write("  lockstep generate\n");
-    process.stdout.write("  lockstep check\n");
-    process.stdout.write("  lockstep audit\n");
+    const result = initProject(resolve(arg("--out", argv) ?? "lockstep.yaml"), { force: argv.includes("--force") });
+    process.stdout.write(formatInit(result));
     return;
   }
   if (command === "audit") {

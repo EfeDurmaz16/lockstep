@@ -6,56 +6,37 @@ Understand → Generate → Verify → Evolve. One system. Not READY.
 
 Ralph loop is active: max 150, promise READY only when criteria are true.
 
-Install is proven from a clean directory: `pnpm pack` then `pnpm add` the tarball. From that project: init, inspect, generate, check (Widget PASS), demo-harbor (4 findings → 0). Harbor fixtures load from the package, not the user's cwd.
+`lockstep init` now writes yaml, adapters, a stub spec, and a scenario file. Stub `check` PASSES from a clean directory. Python adapters load from any `.py` path.
 
-Stranger loop from this repo after `pnpm build`:
+Request differences are reported before response or ok-mismatch. A published client that hits the wrong path is a path finding. urllib wire records Authorization and JSON bodies.
 
-`pnpm lockstep` → `inspect` → `generate` → `check` → `diff` (exit 0) → `diff --observe` (exit 1 on Harbor reference probes)
+Live published-client request miss (no token): `jikanpy` 4.3.2 `GET /v3/anime/1` (410) vs HTTP `GET /v4/anime/1` (200). External validation. Not a customer. Not in the 70.
 
-`lockstep.yaml` is the project file. Commands omit the spec path. `pnpm lockstep` is the product command.
-
-Predicted vs observed are separate evidence. `diff` exits 0. Live observe exits 1 only when a predicted removal is gone.
-
-Level 1 Harbor: 13 scenarios, 4 published Python findings, 0 after fix.
-
-Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare/stripe-python serialize offline. GitHub spec-ahead. GitLab, Discourse, PokeAPI evolution-chain have live field-removal true positives.
-
-Live published-client miss (no token): `openfoodfacts` 5.3.0 unwraps the product envelope and searches `/cgi/search.pl` instead of `/api/v2/search`.
+Install is still this repo or a packed tarball. No public GitHub remote. npm is private.
 
 Level 3 customer sandbox: not achieved.
 
 ## STRONGEST EVIDENCE
 
-Harbor detects planted Python lies. Polar official TS matches HTTP. Compare catches path encoding and JSON-vs-form.
+Harbor detects planted Python lies, including `path: expected /v1/shipments, observed /v1/shipment`. Polar official TS matches HTTP.
 
-A stranger can run the Harbor loop without `node dist/src/cli.js` or repeating spec paths.
+`jikanpy` 4.3.2 still talks to retired Jikan v3. Curl 200 on v4. Package 410 on v3.
 
-Evolve live observe on foreign hosts:
-
-| Pair | Predicted breaking | Gone | Spec-ahead |
-| --- | ---: | ---: | ---: |
-| GitHub 2022-11-28 → 2026-03-10 | 73 | 0 | 4 |
-| GitLab v17 → v18 | 100 | 1 | 0 |
-| Discourse 2026-07-23 → 07-29 | 4 | 3 | 0 |
-| PokeAPI evolution-chain rename | 4 | 2 | 0 |
-
-That table is why predicted diffs no longer fail CI.
-
-Wild headline stays 70 / 14% / 54%.
+A stranger can `init` → `inspect` → `generate` → `check` on the stub and get PASS.
 
 ## BIGGEST UNRESOLVED UNCERTAINTIES
 
-1. Is envelope unwrap enough for a buyer, or do they only pay for silent request bugs?
-2. Are GitLab's 99 removed operations real runtime 404s? `/api/v3/user` is 401, not 404.
-3. Who pays for a recurring loop, not a one-shot audit?
+1. Who pays for a recurring loop, not a one-shot audit?
+2. Can a stranger obtain Lockstep without this checkout?
+3. One real customer sandbox still missing.
 
 ## ACTIVE WORK
 
-Tarball install and package-local Harbor demo landed. Next: a live published-client request bug beyond OFF search, or a customer sandbox.
+Request-level evidence and stranger init landed. Next: public install path, or a customer sandbox. Do not relabel Harbor, Polar, or Jikan as customers.
 
 ## IMPORTANT DISCOVERIES
 
-Last-segment field checks lie when a sibling uses the same name. Stripe serialize skips `APIResource` children. GitLab removed `/api/v3/user` still 401s. `spawnSync` against a Node server deadlocks the event loop. `lockstep init` without `--force` must not overwrite an existing project file.
+urllib keeps Authorization in `unredirected_hdrs`. Planned request URLs hide path lies when the client fails. Python 3.9 evaluates `str | None` unless `from __future__ import annotations`. Both-failed plus a fake planned URL made a broken adapter look like PASS.
 
 ## KNOWN LIMITATIONS
 
@@ -67,12 +48,12 @@ Competing A–H theses. Audit-only company. Speakeasy language race. Hosted cont
 
 ## CURRENT HIGHEST-LEVERAGE OBJECTIVE
 
-A live published-client request bug that changes HTTP, not only return shape.
+A stranger install that does not pack this checkout.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Hunt a no-token request-path or body miss beyond OFF search. Then a customer sandbox.
+One real sandbox, or keep saying no customer exists.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Stranger loop works on Harbor and from a packed tarball. Still missing: customer sandbox, recurring commercial proof, model bakeoff, npm registry publish.
+Not satisfied. Stranger loop works on Harbor, the init stub, and a packed tarball. Request-level published-client evidence is real. Still missing: public install, customer sandbox, recurring commercial proof.

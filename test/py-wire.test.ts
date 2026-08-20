@@ -132,4 +132,29 @@ print(json.dumps(WIRE))
       await site.close();
     }
   });
+
+  it("records urllib Authorization from unredirected_hdrs", async () => {
+    const site = await serveJson();
+    const script = join(tmpdir(), `lockstep-urllib-auth-${Date.now()}.py`);
+    writeFileSync(
+      script,
+      `import json, urllib.request
+${PYTHON_WIRE_PRELUDE}
+req = urllib.request.Request(${JSON.stringify(`${site.url}/v1/health`)}, headers={"authorization": "Bearer secret", "accept": "application/json"}, method="GET")
+urllib.request.urlopen(req).read()
+print(json.dumps(WIRE))
+`,
+    );
+    try {
+      const run = await runPython(script);
+      expect(run.status).toBe(0);
+      const traces = JSON.parse(run.stdout.trim()) as Array<{ requestHeaders?: Record<string, string> }>;
+      const headers = Object.fromEntries(
+        Object.entries(traces[0]?.requestHeaders ?? {}).map(([key, value]) => [key.toLowerCase(), value]),
+      );
+      expect(headers.authorization).toBe("Bearer secret");
+    } finally {
+      await site.close();
+    }
+  });
 });

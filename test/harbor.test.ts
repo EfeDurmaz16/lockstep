@@ -48,7 +48,7 @@ describe("Harbor reference sandbox", () => {
     expect(before.findings.length).toBeGreaterThanOrEqual(4);
     expect(before.findings.some((finding) => /email: expected string, observed null/.test(finding.cause))).toBe(true);
     expect(before.findings.some((finding) => /status renamed to state/.test(finding.cause))).toBe(true);
-    expect(before.findings.some((finding) => /failed: 404/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => /path: expected \/v1\/shipments, observed \/v1\/shipment/.test(finding.cause))).toBe(true);
     expect(before.findings.some((finding) => finding.step === "list page 2")).toBe(true);
     const publishedTs = before.findings.filter((finding) => finding.client.includes("TypeScript 0.1.0"));
     expect(publishedTs).toHaveLength(0);

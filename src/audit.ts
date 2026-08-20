@@ -158,7 +158,7 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
         expected: mismatch.expected,
         observed: mismatch.observed,
         impact: buyerImpact(mismatch.severity),
-        reproduce: `lockstep audit --config <audit.json> --base-url $API --out ./lockstep-audit`,
+        reproduce: `lockstep audit --out ./lockstep-audit`,
         confidence: "high",
       });
     }
@@ -355,6 +355,46 @@ function renderReadme(result: AuditResult): string {
   ].join("\n");
 }
 
+function evidenceStatus(observation?: { ok?: boolean; status?: number; error?: string }): string {
+  if (observation?.status !== undefined && observation.status !== null) return String(observation.status);
+  if (observation && observation.ok === false) return "not observed";
+  return "unknown";
+}
+
+function requestLine(url?: string, method?: string): string {
+  if (!url) return method ?? "unrecorded";
+  try {
+    const parsed = new URL(url);
+    return `${(method ?? "GET").toUpperCase()} ${parsed.pathname}${parsed.search}`;
+  } catch {
+    return `${method ?? "GET"} ${url}`;
+  }
+}
+
+function findingEvidence(result: AuditResult, finding: AuditFinding): string {
+  const run = result.runs.find((item) =>
+    item.report.mismatches.some((mismatch) => mismatch.step === finding.step && mismatch.cause === finding.cause),
+  );
+  const http = run?.report.observations.find((item) => item.surface === "http" && item.step === finding.step);
+  const client = run?.report.observations.find(
+    (item) => item.step === finding.step && (item.label === finding.client || item.clientId === finding.client),
+  );
+  const lines = [
+    "## Evidence",
+    "",
+    "| Surface | Request | Status | Result |",
+    "| --- | --- | --- | --- |",
+    `| HTTP | ${requestLine(http?.request?.url, http?.request?.method)} | ${evidenceStatus(http)} | ${http?.ok ? "ok" : "fail"} |`,
+    `| ${finding.client} | ${requestLine(client?.request?.url, client?.request?.method)} | ${evidenceStatus(client)} | ${client?.ok ? "ok" : "fail"} |`,
+    "",
+    `Cause: ${finding.cause}`,
+    "",
+    `Confidence: ${finding.confidence} (wire). Predicted spec diffs are not this table.`,
+    "",
+  ];
+  return lines.join("\n");
+}
+
 function renderExecutive(result: AuditResult): string {
   const tally = counts(result.findings);
   const top = result.findings[0];
@@ -367,9 +407,12 @@ function renderExecutive(result: AuditResult): string {
     "",
     "## What we tested",
     "",
-    `- API: ${result.operations} operations, ${result.resources} resources, auth ${result.auth}`,
+    `- API: ${result.ir.name} ${result.ir.version}. ${result.operations} operations, ${result.resources} resources, auth ${result.auth}`,
     `- Scenarios: ${tested}`,
     `- Surfaces: ${[...clients].join(", ") || "inventory only"}`,
+    ...(result.packages.length
+      ? result.packages.map((pkg) => `- Package: ${pkg.ecosystem} ${pkg.name} ${pkg.version ?? pkg.error ?? ""}`)
+      : []),
     ...(result.timeToFirstFindingMs !== undefined
       ? [`- Time to first finding: ${result.timeToFirstFindingMs}ms (machine time after the run started)`]
       : []),
@@ -377,19 +420,18 @@ function renderExecutive(result: AuditResult): string {
     "## What we found",
     "",
     `- ${result.findings.length} client/API mismatches`,
-    `- ${tally.critical} critical, ${tally.high} high, ${tally.medium} medium, ${tally.low} low`,
+    `- ${tally.critical} critical, ${tally.high} high, ${tally.medium} medium, ${tally.low} low, ${tally.informational} informational`,
     "",
     top
       ? [
           "## Highest severity",
           "",
-          `${top.title}`,
+          `${top.severity} · ${top.title}`,
           "",
-          `Cause: ${top.cause}`,
-          "",
+          findingEvidence(result, top),
           `Impact: ${top.impact}`,
           "",
-          `Evidence: findings/${top.id.toLowerCase()}.md`,
+          `Detail: findings/${top.id.toLowerCase()}.md`,
           "",
         ].join("\n")
       : "No behavioral mismatches on the scenarios we ran.\n",
@@ -397,13 +439,14 @@ function renderExecutive(result: AuditResult): string {
     "",
     "This is not a claim that Lockstep prevents all SDK drift.",
     "We compare live HTTP to the clients we executed.",
+    "A predicted spec diff is not an observed runtime failure.",
     "We do not discover undocumented paths, and we do not type-check.",
     "",
     "## Recommended plan",
     "",
     result.findings.length
       ? [
-          "P0. Fix critical findings. Rerun the suite.",
+          "P0. Fix critical and high findings. Rerun the suite.",
           "P1. Keep the leftover `ci/lockstep.yml` in the client repo.",
           "P2. Add scenarios for the next release, not more languages.",
           "",
@@ -450,6 +493,8 @@ function renderFinding(finding: AuditFinding, result: AuditResult): string {
     "## Cause",
     "",
     finding.cause,
+    "",
+    findingEvidence(result, finding).replace("## Evidence", "## HTTP vs client"),
     "",
     "## Impact",
     "",
