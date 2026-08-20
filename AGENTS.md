@@ -3,9 +3,10 @@
 Lockstep is a compiler plus a conformance harness.
 
 - OpenAPI is input. `src/ir.ts` is the source of truth.
-- Do not add a language because it looks good on a landing page. Languages are frozen until a real customer requires one.
+- Do not collapse Lockstep into an SDK generator, an audit consultancy, or a hosted control plane. Understand, generate, verify, and evolve are one loop.
+- Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go is generated output only. No new language until a customer requires one.
 - MCP tools stay under 15. Group by job. Do not add MCP features unless a customer asks.
-- Harbor is a reference environment, not a customer.
+- Harbor is a reference environment, not a customer. Polar is an external validation target, not a customer.
 - Never write tokens into reports, traces, logs, or screenshots. Use `LOCKSTEP_TOKEN`.
 - Customer audits compare published clients to HTTP. Do not default-compare generated replacements.
 - No em dashes in product copy.

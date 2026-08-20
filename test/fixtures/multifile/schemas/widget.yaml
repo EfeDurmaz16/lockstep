@@ -1,0 +1,10 @@
+type: object
+title: Widget
+properties:
+  id:
+    type: string
+  name:
+    type: string
+required:
+  - id
+  - name

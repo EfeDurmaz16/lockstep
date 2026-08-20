@@ -105,6 +105,11 @@ export async function withFetchTrace<T>(run: () => Promise<T>): Promise<FetchTra
   }) as typeof fetch;
   try {
     return { value: await run(), traces };
+  } catch (error) {
+    if (error && typeof error === "object") {
+      Object.defineProperty(error, "traces", { value: traces, enumerable: false });
+    }
+    throw error;
   } finally {
     globalThis.fetch = original;
   }

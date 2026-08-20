@@ -20,6 +20,11 @@ No CoinGecko key is in this repo. Official compare was not run. That is an envir
 
 ## Generated
 
-Class name `CoinGeckoDemoClient`. `ping.list` and `simple.simple_price` exist. Live match after the 429 is unproven in this run.
+Class name `CoinGeckoDemoClient`. Executed after the earlier 429 cleared:
 
-0 findings. Do not invent a CoinGecko SDK bug.
+| Call | HTTP | Generated | Body |
+| --- | ---: | ---: | --- |
+| `ping.list` | 200 | 200 | `gecko_says` matched |
+| `simple.simple_price({ ids: bitcoin, vs_currencies: usd })` | 200 | 200 | `bitcoin` matched |
+
+0 findings. Official compare still needs a demo key. Do not invent a CoinGecko SDK bug.

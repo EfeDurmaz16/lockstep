@@ -12,7 +12,7 @@ published Python 0.1.0 FAIL
 generated clients      PASS
 direct HTTP            PASS
  ↓
-12 scenarios
+13 scenarios
 4 findings
 patch python-fixed
 12/12 green

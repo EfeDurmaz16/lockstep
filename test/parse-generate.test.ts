@@ -21,6 +21,34 @@ describe("parse widget OpenAPI", () => {
     ]);
   });
 
+  it("inlines sibling OpenAPI $ref files", () => {
+    const multifile = parseOpenApi(
+      resolve("test/fixtures/multifile/openapi.yaml"),
+      readFileSync(resolve("test/fixtures/multifile/openapi.yaml"), "utf8"),
+    );
+    const get = multifile.resources[0]?.operations[0];
+    expect(get?.pathParams[0]?.name).toBe("id");
+    expect(get?.success.kind).toBe("object");
+    if (get?.success.kind !== "object") throw new Error("widget schema missing");
+    expect(get.success.required).toEqual(["id", "name"]);
+    expect(get.errorStatuses).toContain(404);
+    const files = generateSurfaces(multifile).files;
+    expect(files["sdk.ts"]).toContain("async getWidget");
+    expect(files["sdk.ts"]).not.toMatch(/widget\.yaml/);
+  });
+
+  it("does not follow $ref files outside the spec directory", () => {
+    const escaped = parseOpenApi(
+      resolve("test/fixtures/multifile/escape.yaml"),
+      readFileSync(resolve("test/fixtures/multifile/escape.yaml"), "utf8"),
+    );
+    const get = escaped.resources[0]?.operations[0];
+    expect(get?.success.kind).not.toBe("object");
+    if (get?.success.kind === "object") {
+      expect(get.success.properties.secret).toBeUndefined();
+    }
+  });
+
   it("keeps email as a required non-null string", () => {
     const user = ir.schemas.User;
     expect(user?.kind).toBe("object");

@@ -16,15 +16,15 @@ Level 2 published-client verification plus real API evolution.
 
 ## Last proven result
 
-Polar Python `1.0.0a17` on 3.11: empty lists match HTTP; Organization extras are on the wire and absent from OpenAPI 2026-04. Official TS keeps them. Not a Polar SDK bug. Clerk predicted 39 breaking. Intercom 2.14→2.16 predicted 31 breaking, 81 added, 0 removed. Open Food Facts generated reads matched HTTP. Cloudflare `path_template` still encodes `/`. Wild headline stays 70 / 14% / 54%.
+Local sibling OpenAPI `$ref` files inline. OFF `get-product-by-code` now has `fields` and a product envelope. Harbor `missing-customer` expects HTTP 404. CoinGecko generated `ping` and `simple/price` matched HTTP 200. Polar Organization extras stay classified as spec lag. Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
-No paying customer. Clerk/Intercom observed impact need secrets. CoinGecko official SDK needs a demo key. This IP hit CoinGecko 429.
+No paying customer. Clerk/Intercom observed impact need secrets. CoinGecko official SDK needs a demo key.
 
 ## Next action
 
-Wait out CoinGecko 429 and compare generated ping/price, or bundle multi-file OpenAPI `$ref`s, or reproduce Twilio content-type with a test account.
+Observed Clerk or Intercom impact if a token appears, or a Twilio test-account content-type reproduce, or Polar Python 3.11 in CI without advertising a customer.
 
 ## Important rejected ideas
 

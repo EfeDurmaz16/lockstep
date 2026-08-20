@@ -15,7 +15,7 @@ The compiler still exists. HTTP is still the oracle. The deliverable is the audi
 - Parser, generation, Widget lie, corpus compile rates: unchanged from the morning report.
 - Declarative scenarios, explicit normalization, traces, severity.
 - Published clients can be loaded from a local TypeScript or Python path and compared to HTTP.
-- Harbor reference sandbox: 12 scenarios, 4 published-Python findings, 0 after the fix. Tested in `test/harbor.test.ts`.
+- Harbor reference sandbox: 13 scenarios, 4 published-Python findings, 0 after the fix. Tested in `test/harbor.test.ts`.
 - Harbor also found a generator bug: TypeScript GET with query passed the query object as the fetch body. Fixed in `src/generate.ts`.
 - `lockstep audit --config` writes README, EXECUTIVE, findings, matrix, traces, reproduce.sh, CI workflow, HTML.
 - Wild incidents expanded to 70. Detect today: 14% yes, 31% partial, 54% no.

@@ -20,7 +20,7 @@ Official product get matched `HTTP.product`. `text_search` uses `/cgi/search.pl`
 
 ## Generated
 
-Class name is `OpenFoodFactsClient`. Root OpenAPI is 13 operations and `$ref`s sibling YAML, so schemas are thin.
+Class name is `OpenFoodFactsClient`. Root OpenAPI is 13 operations. Sibling `$ref` files now inline, so product get has `fields` and an envelope schema.
 
 Apples-to-apples:
 
@@ -34,4 +34,4 @@ Wire showed `user-agent: lockstep-generated/0.1`.
 
 ## Spec note
 
-The v2 root file is not a bundled document. Lockstep does not resolve sibling `$ref` files yet. That is a Lockstep parser limit, not an OFF API bug.
+The v2 root file is a `$ref` tree. After local sibling inlining, `get-product-by-code` has query params including `fields`, and the 200 body is an envelope with `code`, `status`, `status_verbose`, `product`. Thin parse of the root file alone still drops those params. That was a Lockstep parser limit, not an OFF API bug. Remote `$ref` URLs are still not fetched.

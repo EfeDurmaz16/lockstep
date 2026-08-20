@@ -106,6 +106,7 @@ describe("propose", () => {
     expect(proposed.some((item) => item.reason === "create" || item.reason === "lifecycle")).toBe(true);
     expect(coverage.resourcesCovered).toBeGreaterThanOrEqual(8);
     expect(coverage.kinds.list ?? 0).toBeLessThan(coverage.scenarios);
+    expect(proposed.some((item) => item.reason === "error" && item.steps.some((step) => step.expect?.status === 404))).toBe(true);
   });
 
   it("uses page numbers for Polar-style lists, not next_cursor", () => {

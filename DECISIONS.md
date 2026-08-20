@@ -56,6 +56,8 @@ Rejected: a Rust compiler first. Correctness is proven by comparing normalized o
 
 Rejected: OpenAPI as the execution model. OpenAPI is input. The IR is ours.
 
+Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-document. Remote `$ref` URLs are not fetched. A `$ref` that leaves the spec directory is refused.
+
 ## Shape
 
 Hybrid studio, not a Speakeasy clone.

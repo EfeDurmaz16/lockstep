@@ -65,4 +65,33 @@ describe("conformance harness", () => {
     expect(report.ok).toBe(false);
     expect(report.mismatches[0]?.cause).toMatch(/request body/);
   });
+
+  it("treats a matching expected error status as agreement", () => {
+    const http = [{
+      surface: "http" as const,
+      step: "missing",
+      ok: false,
+      status: 404,
+      expectStatus: 404,
+    }];
+    const client = [{
+      surface: "ts" as const,
+      step: "missing",
+      ok: false,
+      status: 404,
+      expectStatus: 404,
+      error: "404",
+    }];
+    const lie = [{
+      surface: "ts" as const,
+      step: "missing",
+      ok: true,
+      status: 200,
+      expectStatus: 404,
+      value: { id: "cus_missing" },
+    }];
+    expect(compare(http, client, {}).ok).toBe(true);
+    expect(compare(http, lie, {}).ok).toBe(false);
+    expect(compare(http, lie, {}).mismatches[0]?.cause).toMatch(/status: expected 404/);
+  });
 });

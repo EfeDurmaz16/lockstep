@@ -36,7 +36,7 @@
       <div><p class="num">4</p><p class="muted">findings</p></div>
       <div><p class="num">2</p><p class="muted">critical</p></div>
       <div><p class="num">2</p><p class="muted">high</p></div>
-      <div><p class="num">12</p><p class="muted">scenarios</p></div>
+      <div><p class="num">13</p><p class="muted">scenarios</p></div>
     </div>
   </header>
   <main>
@@ -45,7 +45,7 @@
     <h2>Conformance matrix</h2>
     <table>
       <thead><tr><th>Scenario</th><th>Result</th><th>Difference</th></tr></thead>
-      <tbody><tr class="pass"><td>health</td><td>PASS</td><td></td></tr><tr class="pass"><td>unauthorized-list</td><td>PASS</td><td></td></tr><tr class="pass"><td>create-customer</td><td>PASS</td><td></td></tr><tr class="fail"><td>get-customer</td><td>FAIL</td><td>email: expected string, observed null</td></tr><tr class="pass"><td>update-customer-phone</td><td>PASS</td><td></td></tr><tr class="pass"><td>create-order</td><td>PASS</td><td></td></tr><tr class="fail"><td>get-order</td><td>FAIL</td><td>status renamed to state</td></tr><tr class="pass"><td>list-orders-page-1</td><td>PASS</td><td></td></tr><tr class="fail"><td>list-orders-page-2</td><td>FAIL</td><td>data: expected [{"id":"ord_5","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_6","customer_id":"cus_1","status":"shipped","total":0,"created_at":"2026-08-20T12:00:00Z"}], observed [{"id":"ord_3","customer_id":"cus_1","status":"draft","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_4","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"}]</td></tr><tr class="pass"><td>add-line-item</td><td>PASS</td><td></td></tr><tr class="fail"><td>create-shipment</td><td>FAIL</td><td>Published Python 0.1.0 failed while HTTP succeeded: POST /v1/shipment failed: 404</td></tr><tr class="pass"><td>filter-paid-orders</td><td>PASS</td><td></td></tr></tbody>
+      <tbody><tr class="pass"><td>health</td><td>PASS</td><td></td></tr><tr class="pass"><td>unauthorized-list</td><td>PASS</td><td></td></tr><tr class="pass"><td>create-customer</td><td>PASS</td><td></td></tr><tr class="fail"><td>get-customer</td><td>FAIL</td><td>email: expected string, observed null</td></tr><tr class="pass"><td>update-customer-phone</td><td>PASS</td><td></td></tr><tr class="pass"><td>create-order</td><td>PASS</td><td></td></tr><tr class="fail"><td>get-order</td><td>FAIL</td><td>status renamed to state</td></tr><tr class="pass"><td>list-orders-page-1</td><td>PASS</td><td></td></tr><tr class="fail"><td>list-orders-page-2</td><td>FAIL</td><td>data: expected [{"id":"ord_5","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_6","customer_id":"cus_1","status":"shipped","total":0,"created_at":"2026-08-20T12:00:00Z"}], observed [{"id":"ord_3","customer_id":"cus_1","status":"draft","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_4","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"}]</td></tr><tr class="pass"><td>add-line-item</td><td>PASS</td><td></td></tr><tr class="fail"><td>create-shipment</td><td>FAIL</td><td>Published Python 0.1.0 failed while HTTP succeeded: POST /v1/shipment failed: 404</td></tr><tr class="pass"><td>filter-paid-orders</td><td>PASS</td><td></td></tr><tr class="pass"><td>missing-customer</td><td>PASS</td><td></td></tr></tbody>
     </table>
     <h2>Findings</h2>
     <article class="finding critical">

@@ -6,7 +6,7 @@ Lockstep reference environment. Not a customer. Date: 2026-08-20. Mode: live.
 
 Your API: 12 operations, 4 resources, bearer auth, 2 published clients.
 
-We tested: 12 scenarios.
+We tested: 13 scenarios.
 
 Found: 4 client/API mismatches on Published Python 0.1.0. Published TypeScript agreed with HTTP. Generated TypeScript and Python agreed with HTTP.
 

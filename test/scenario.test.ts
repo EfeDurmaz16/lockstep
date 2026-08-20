@@ -18,4 +18,16 @@ scenarios:
     expect(substitute({ id: "$customer_id" }, bindings)).toEqual({ id: "cus_1" });
     expect(getPath({ id: "cus_9", email: "a@example.com" }, "$.id")).toBe("cus_9");
   });
+
+  it("parses expect.status on a missing-id step", () => {
+    const doc = parseScenarioDoc(`
+scenarios:
+  - name: missing
+    steps:
+      - operation: getCustomer
+        args: { id: cus_missing }
+        expect: { status: 404 }
+`);
+    expect(doc.scenarios[0]?.steps[0]?.expect?.status).toBe(404);
+  });
 });

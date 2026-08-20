@@ -21,7 +21,7 @@ pnpm build
 pnpm demo:harbor
 ```
 
-`demo:harbor` starts the Harbor reference API (not a customer), runs 12 scenarios against the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before`, patches Python, and writes `lockstep-audit/harbor-after`.
+`demo:harbor` starts the Harbor reference API (not a customer), runs 13 scenarios against the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before`, patches Python, and writes `lockstep-audit/harbor-after`.
 
 ## CLI
 

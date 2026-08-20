@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, normalize, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type {
   ApiIR,
@@ -23,15 +25,92 @@ function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
-function resolveRef(doc: Json, ref: string): unknown {
-  if (!ref.startsWith("#/")) return undefined;
-  const parts = ref.slice(2).split("/");
-  let cur: unknown = doc;
-  for (const part of parts) {
+function decodePointer(part: string): string {
+  return part.replace(/~1/g, "/").replace(/~0/g, "~");
+}
+
+function pointerGet(doc: unknown, pointer: string): unknown {
+  if (!pointer || pointer === "#") return doc;
+  const path = pointer.startsWith("#/") ? pointer.slice(2) : pointer.startsWith("#") ? pointer.slice(1) : pointer;
+  if (!path) return doc;
+  let cur = doc;
+  for (const part of path.split("/").map(decodePointer)) {
     if (!isRecord(cur) || !(part in cur)) return undefined;
     cur = cur[part];
   }
   return cur;
+}
+
+function resolveRef(doc: Json, ref: string): unknown {
+  if (!ref.startsWith("#")) return undefined;
+  return pointerGet(doc, ref);
+}
+
+function parseDoc(text: string): unknown {
+  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+}
+
+function withinRoot(rootDir: string, file: string): boolean {
+  const root = normalize(rootDir);
+  const abs = normalize(file);
+  return abs === root || abs.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
+}
+
+/** Inline relative `$ref` files next to the entry spec. `#/` refs stay for later deref. */
+export function bundleExternalRefs(doc: Json, entryFile: string): Json {
+  const rootDir = dirname(resolve(entryFile));
+  const cache = new Map<string, unknown>();
+  cache.set(resolve(entryFile), doc);
+
+  function loadFile(abs: string): unknown {
+    if (cache.has(abs)) return cache.get(abs);
+    if (!existsSync(abs)) {
+      cache.set(abs, undefined);
+      return undefined;
+    }
+    const parsed = parseDoc(readFileSync(abs, "utf8"));
+    cache.set(abs, parsed);
+    return parsed;
+  }
+
+  function resolveExternal(ref: string, fromFile: string, stack: Set<string>): unknown {
+    const hash = ref.indexOf("#");
+    const filePart = (hash === -1 ? ref : ref.slice(0, hash)).trim();
+    const pointer = hash === -1 ? "" : ref.slice(hash);
+    const abs = filePart ? resolve(dirname(fromFile), filePart) : fromFile;
+    if (!withinRoot(rootDir, abs)) return undefined;
+    const key = `${abs}${pointer}`;
+    if (stack.has(key)) return { $ref: ref };
+    const loaded = loadFile(abs);
+    if (loaded === undefined) return undefined;
+    const target = pointerGet(loaded, pointer);
+    if (target === undefined) return undefined;
+    stack.add(key);
+    const walked = walk(target, abs, stack);
+    stack.delete(key);
+    return walked;
+  }
+
+  function walk(node: unknown, fromFile: string, stack: Set<string>): unknown {
+    if (Array.isArray(node)) return node.map((item) => walk(item, fromFile, stack));
+    if (!isRecord(node)) return node;
+    if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) {
+      const resolved = resolveExternal(node.$ref, fromFile, stack);
+      if (resolved !== undefined) {
+        const extras = { ...node };
+        delete extras.$ref;
+        if (isRecord(resolved) && Object.keys(extras).length) {
+          return walk({ ...resolved, ...extras }, fromFile, stack);
+        }
+        return resolved;
+      }
+    }
+    const out: Json = {};
+    for (const [key, value] of Object.entries(node)) out[key] = walk(value, fromFile, stack);
+    return out;
+  }
+
+  return walk(doc, resolve(entryFile), new Set()) as Json;
 }
 
 export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string>()): Schema {
@@ -227,8 +306,10 @@ function collectParams(doc: Json, pathItem: Json, op: Json): Json[] {
   return out;
 }
 
-export function parseOpenApi(_source: string, text: string): ApiIR {
-  const doc = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as Json;
+export function parseOpenApi(source: string, text: string): ApiIR {
+  let doc = parseDoc(text) as Json;
+  const entry = existsSync(source) ? resolve(source) : "";
+  if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry);
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);

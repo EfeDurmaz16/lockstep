@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Multifile Widget
+  version: "1"
+paths:
+  /widgets/{id}:
+    get:
+      operationId: getWidget
+      parameters:
+        - $ref: ./parameters/id.yaml
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/widget.yaml
+        "404":
+          description: missing

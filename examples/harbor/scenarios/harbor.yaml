@@ -110,3 +110,13 @@ scenarios:
         query:
           status: paid
           limit: 10
+
+  - name: missing-customer
+    description: Unknown id is 404 on HTTP and published clients.
+    steps:
+      - operation: getCustomer
+        name: missing customer
+        args:
+          id: cus_missing
+        expect:
+          status: 404

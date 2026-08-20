@@ -12,6 +12,7 @@ export interface ScenarioStep {
   query?: Record<string, string | number | boolean | undefined>;
   capture?: Record<string, string>;
   auth?: boolean;
+  expect?: { status?: number };
 }
 
 export interface Scenario {
@@ -91,6 +92,7 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
     args: substitute(step.args ?? {}, bindings),
     body: step.body === undefined ? undefined : substitute(step.body, bindings),
     query: step.query === undefined ? undefined : substitute(step.query, bindings),
+    expectStatus: step.expect?.status,
   }));
 }
 

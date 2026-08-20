@@ -163,6 +163,25 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       }
     }
 
+    if (get && get.errorStatuses.includes(404) && get.pathParams[0]) {
+      const idField = get.pathParams[0].name;
+      out.push(candidate({
+        name: `missing-${resource.singular}`,
+        rank: 24,
+        needsHuman: [],
+        reason: "error",
+        atoms: [`resource:${resource.name}`, "kind:get", "feature:error", "status:404"],
+        steps: [
+          {
+            operation: get.id,
+            name: `missing ${resource.singular}`,
+            args: { [idField]: "00000000-0000-4000-8000-000000000000" },
+            expect: { status: 404 },
+          },
+        ],
+      }));
+    }
+
     if (create && get) {
       const idField = get.pathParams[0]?.name ?? "id";
       const capture = createdIdPath(create.success, ir.schemas);
@@ -365,7 +384,8 @@ function novelScore(candidate: ProposedScenario, covered: Set<string>): number {
   const lifecycle = candidate.reason === "lifecycle" ? 0.6 : 0;
   const auth = !covered.has("feature:auth") && candidate.atoms.includes("feature:auth") ? 8 : 0;
   const paging = !covered.has("feature:pagination") && candidate.atoms.includes("feature:pagination") ? 3 : 0;
-  return novel / cost + core + lifecycle + auth + paging;
+  const error = !covered.has("feature:error") && candidate.atoms.includes("feature:error") ? 3 : 0;
+  return novel / cost + core + lifecycle + auth + paging + error;
 }
 
 export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {

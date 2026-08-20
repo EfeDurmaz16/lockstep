@@ -44,7 +44,7 @@ describe("Harbor reference sandbox", () => {
     );
     await server.close();
 
-    expect(before.runs).toHaveLength(12);
+    expect(before.runs).toHaveLength(13);
     expect(before.findings.length).toBeGreaterThanOrEqual(4);
     expect(before.findings.some((finding) => /email: expected string, observed null/.test(finding.cause))).toBe(true);
     expect(before.findings.some((finding) => /status renamed to state/.test(finding.cause))).toBe(true);

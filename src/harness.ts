@@ -21,6 +21,7 @@ export interface Step {
   args: Record<string, unknown>;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  expectStatus?: number;
 }
 
 export interface RunOptions {
@@ -56,6 +57,7 @@ export interface Observation {
   label?: string;
   clientId?: string;
   wire?: WireTrace[];
+  expectStatus?: number;
 }
 
 export interface Mismatch {
@@ -163,6 +165,7 @@ export async function runHttp(
         value,
         request,
         response: { status: response.status, headers: headerMap(response.headers), body: value },
+        expectStatus: step.expectStatus,
       });
     } catch (error) {
       out.push({
@@ -260,14 +263,24 @@ export async function runTs(
           body: wire?.responseBody ?? value,
         },
         wire: traces,
+        expectStatus: step.expectStatus,
       });
     } catch (error) {
+      const traces = error && typeof error === "object" && "traces" in error && Array.isArray(error.traces)
+        ? error.traces as WireTrace[]
+        : [];
+      const status = error && typeof error === "object" && "status" in error && typeof error.status === "number"
+        ? error.status
+        : traces[0]?.status;
       out.push({
         surface: "ts",
         step: step.name,
         ok: false,
+        status,
         error: error instanceof Error ? error.message : String(error),
         request,
+        wire: traces,
+        expectStatus: step.expectStatus,
       });
     }
   }
@@ -336,7 +349,10 @@ for step in steps:
     except Exception as error:
         traces = list(WIRE)
         WIRE.clear()
-        out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error), "wire": traces})
+        status = getattr(error, "status", None)
+        if status is None and traces:
+            status = traces[-1].get("status")
+        out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error), "status": status, "wire": traces})
 print(json.dumps(out))
 `;
   const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);
@@ -403,6 +419,7 @@ print(json.dumps(out))
           const recorded = row.request;
           return {
             ...row,
+            expectStatus: steps[index]?.expectStatus,
             request: recorded?.url
               ? {
                   method: recorded.method ?? planned.method,
@@ -431,6 +448,18 @@ export function compare(
   for (const observed of others) {
     const expected = oracle.find((item) => item.step === observed.step);
     if (!expected) continue;
+    const expectStatus = expected.expectStatus ?? observed.expectStatus;
+    if (expectStatus !== undefined) {
+      if (expected.status !== expectStatus) {
+        mismatches.push(makeMismatch(expected, observed, `status: expected ${expectStatus}, observed ${expected.status}`));
+        continue;
+      }
+      if (observed.status !== undefined && observed.status !== expectStatus) {
+        mismatches.push(makeMismatch(expected, observed, `status: expected ${expectStatus}, observed ${observed.status}`));
+        continue;
+      }
+      if (!observed.ok || observed.status === expectStatus) continue;
+    }
     if (!expected.ok && !observed.ok) {
       if (
         expected.status !== undefined &&
