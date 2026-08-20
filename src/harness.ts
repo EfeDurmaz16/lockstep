@@ -7,7 +7,7 @@ import ts from "typescript";
 import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
 import { jsIdent, pyIdent } from "./ident.js";
-import { jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
+import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
@@ -539,6 +539,11 @@ function makeMismatch(expected: Observation, observed: Observation, cause: strin
 }
 
 function describeCause(expected: unknown, observed: unknown): string {
+  const unwrap = envelopeUnwrapKey(expected, observed);
+  if (unwrap && isRecord(expected)) {
+    const missing = Object.keys(expected).filter((key) => key !== unwrap);
+    return `envelope unwrap: published body equals HTTP.${unwrap}; missing ${missing.join(", ")}`;
+  }
   if (isRecord(expected) && isRecord(observed)) {
     const missing = Object.keys(expected).filter((key) => !(key in observed));
     const extra = Object.keys(observed).filter((key) => !(key in expected));

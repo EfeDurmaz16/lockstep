@@ -19,6 +19,7 @@ export function classifySeverity(input: SeverityInput): Severity {
   }
   if (looksLikeRename(input.expected, input.observed)) return "high";
   if (looksLikePageDrift(input.expected, input.observed)) return "high";
+  if (/envelope unwrap/.test(input.cause)) return "informational";
   if (/path encoding|path: expected|query: missing|query: extra|query |body encoding/.test(input.cause)) return "high";
   if (/status: expected/.test(input.cause)) return "medium";
   if (/extra field|missing field/i.test(input.cause)) return "high";

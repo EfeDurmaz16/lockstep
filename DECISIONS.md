@@ -64,6 +64,8 @@ Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-docu
 
 Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
 
+If the published body equals one inner object of the HTTP JSON, compare names `envelope unwrap` and scores it informational. Do not pre-unwrap official returns before compare. Open Food Facts `openfoodfacts` 5.3.0 product get is the live case.
+
 Python wire records httpx, urllib, aiohttp, and `requests.Session.send`. Stripe's sync client uses requests. Empty `serialize()` means `save()` never POSTs.
 
 Default `lockstep` and `lockstep help` show the product loop. Lab commands stay behind `help --all`.

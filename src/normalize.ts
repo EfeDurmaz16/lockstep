@@ -133,6 +133,23 @@ export function jsonEqual(a: unknown, b: unknown, ignore: string[] = []): boolea
   return stableString(normalizeJson(stripKeys(a, ignore))) === stableString(normalizeJson(stripKeys(b, ignore)));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Published client returned one inner object from an HTTP envelope. */
+export function envelopeUnwrapKey(expected: unknown, observed: unknown): string | undefined {
+  if (!isRecord(expected) || !isRecord(observed)) return undefined;
+  const keys = Object.keys(expected);
+  if (keys.length < 2) return undefined;
+  for (const key of keys) {
+    const inner = expected[key];
+    if (!isRecord(inner) && !Array.isArray(inner)) continue;
+    if (jsonEqual(inner, observed)) return key;
+  }
+  return undefined;
+}
+
 function stableString(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value)) {
     return String(value);

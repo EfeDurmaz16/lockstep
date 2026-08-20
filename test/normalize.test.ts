@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
+import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
 
 describe("normalize", () => {
   it("treats key order as irrelevant and keeps null", () => {
@@ -42,6 +42,16 @@ describe("normalize", () => {
         "https://api.example.com/v1/orders",
       ),
     ).toMatch(/query: missing cursor/);
+  });
+
+  it("names an HTTP envelope when the client returns only the inner object", () => {
+    expect(
+      envelopeUnwrapKey(
+        { code: "1", status: 1, product: { code: "1", name: "Nutella" } },
+        { code: "1", name: "Nutella" },
+      ),
+    ).toBe("product");
+    expect(envelopeUnwrapKey({ id: "1" }, { id: "1" })).toBeUndefined();
   });
 
   it("treats a JSON object vs a form string as a body-encoding lie", () => {

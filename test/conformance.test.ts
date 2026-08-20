@@ -117,6 +117,28 @@ describe("conformance harness", () => {
     expect(report.mismatches[0]?.cause).toMatch(/path encoding/);
   });
 
+  it("names envelope unwrap when the published client returns an inner object", () => {
+    const http = [{
+      surface: "http" as const,
+      step: "get product",
+      ok: true,
+      status: 200,
+      value: { code: "1", status: 1, status_verbose: "ok", product: { code: "1", name: "Nutella" } },
+    }];
+    const client = [{
+      surface: "py" as const,
+      step: "get product",
+      ok: true,
+      status: 200,
+      value: { code: "1", name: "Nutella" },
+      label: "openfoodfacts 5.3.0",
+    }];
+    const report = compare(http, client, {});
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toMatch(/envelope unwrap: published body equals HTTP\.product/);
+    expect(report.mismatches[0]?.severity).toBe("informational");
+  });
+
   it("fails when the client form-encodes a JSON body even if statuses match", () => {
     const http = [{
       surface: "http" as const,
