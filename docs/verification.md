@@ -11,7 +11,7 @@ HTTP is the oracle. Compile success is not conformance.
 
 `check` is a generator smoke test. It is not a published-client audit.
 
-`audit` needs adapters. Official SDKs are not auto-imported from npm or PyPI. Point `clients[].path` at a thin class that exposes operation ids. The file does not have to be named `sdk.py`.
+`audit` needs adapters. `lockstep adapt` can draft one from a throwaway npm or PyPI install. It does not install into the project. Review the draft, then point `clients[].path` at that file. The file does not have to be named `sdk.py`.
 
 ## What a finding contains
 

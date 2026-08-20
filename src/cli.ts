@@ -30,6 +30,18 @@ import { formatHelp } from "./help.js";
 import { findProject, packageRoot, type ProjectConfig } from "./project.js";
 import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
+import {
+  adaptPublished,
+  defaultRegistryPath,
+  formatAdapt,
+  guessLanguage,
+  installPublished,
+  introspectNpm,
+  introspectPython,
+  refuseRemotePackage,
+  upsertRegistry,
+  type ExportTree,
+} from "./adapt.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -66,6 +78,15 @@ const VALUE_FLAGS = new Set([
   "--scenarios",
   "--header",
   "--token",
+  "--spec",
+  "--class",
+  "--language",
+  "--registry",
+  "--exports",
+  "--ctor",
+  "--import",
+  "--from-dir",
+  "--sandbox",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -424,6 +445,43 @@ async function main(): Promise<void> {
     await new Promise(() => {
       /* run until SIGINT */
     });
+    return;
+  }
+  if (command === "adapt") {
+    const pkg = positionals(argv)[0];
+    if (!pkg) usage();
+    refuseRemotePackage(pkg);
+    const project = projectOf(argv);
+    const specPath = arg("--spec", argv) ?? project?.spec;
+    if (!specPath) missingSpec();
+    const language = guessLanguage(pkg, arg("--language", argv));
+    const ir = loadOpenApi(resolve(specPath), project?.overlay);
+    const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
+    const exportsPath = arg("--exports", argv);
+    const fromDir = arg("--from-dir", argv);
+    let tree: ExportTree = {};
+    if (exportsPath) {
+      tree = JSON.parse(readFileSync(resolve(exportsPath), "utf8")) as ExportTree;
+    } else if (fromDir) {
+      tree = language === "py" ? introspectPython(resolve(fromDir), arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(resolve(fromDir), pkg);
+    } else {
+      const sandbox = installPublished(pkg, language, arg("--sandbox", argv));
+      tree = language === "py" ? introspectPython(sandbox, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(sandbox, pkg);
+    }
+    const result = adaptPublished({
+      ir,
+      pkg,
+      language,
+      className,
+      tree,
+      importName: arg("--import", argv),
+      ctor: arg("--ctor", argv),
+    });
+    const out = resolve(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, result.source);
+    upsertRegistry(resolve(arg("--registry", argv) ?? defaultRegistryPath()), result.entry);
+    process.stdout.write(formatAdapt(pkg, result.mappings, out));
     return;
   }
   if (command === "init") {

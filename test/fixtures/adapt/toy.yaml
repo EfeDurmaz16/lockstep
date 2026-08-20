@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Toy
+  version: "1"
+paths:
+  /v1/widgets:
+    get:
+      operationId: widgets:list
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/widgets/{id}:
+    get:
+      operationId: widgets:get
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object

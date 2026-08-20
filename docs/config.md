@@ -67,4 +67,4 @@ scenarios: ./scenarios/proposed.yaml
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep diff --observe --base-url` is the only live GET probe. It does not POST.
 
-`lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. Official SDK adapters stay human-written. See `examples/jikan` for a finished one.
+`lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.

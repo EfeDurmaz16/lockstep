@@ -15,7 +15,9 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
 | `mcp.ts` | Job-grouped MCP. Cap 15 tools |
-| `adapter.ts` / `adapter.py` | Thin wrappers for published SDKs |
+| `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
+
+`lockstep adapt` writes a draft that calls the official package. Review it before audit. That is not this generate output.
 | `README.md` | Human docs for the generated kit |
 | `skills/` | Agent skills that match CLI `resource verb` names |
 

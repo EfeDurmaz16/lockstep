@@ -37,9 +37,10 @@ pnpm lockstep demo-harbor
 
 ```bash
 pnpm lockstep init
-# edit lockstep.yaml: api.baseUrl, wire adapters/ to published SDKs
+# edit lockstep.yaml: api.baseUrl
 pnpm lockstep inspect
 pnpm lockstep generate
+pnpm lockstep adapt <npm-or-pypi-package>
 pnpm lockstep check
 pnpm lockstep propose
 pnpm lockstep diff --observe

@@ -15,6 +15,7 @@
     "examples/customer",
     "examples/harbor",
     "examples/jikan",
+    "experiments/adapt/registry.json",
     "scripts/prepare.mjs",
     "tsconfig.json",
     "tsconfig.build.json",

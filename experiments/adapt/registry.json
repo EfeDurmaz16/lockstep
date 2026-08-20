@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "updated": "2026-08-21",
+  "packages": {
+    "@polar-sh/sdk": {
+      "package": "@polar-sh/sdk",
+      "language": "ts",
+      "version": "1.0.0-alpha.17",
+      "mappings": [
+        { "operationId": "organizations:list", "method": "GET", "path": "/v1/organizations/", "target": "organizations.list", "confidence": "high" },
+        { "operationId": "organizations:get", "method": "GET", "path": "/v1/organizations/{id}", "target": "organizations.get", "confidence": "high" },
+        { "operationId": "products:list", "method": "GET", "path": "/v1/products/", "target": "products.list", "confidence": "high" },
+        { "operationId": "products:get", "method": "GET", "path": "/v1/products/{id}", "target": "products.get", "confidence": "high" },
+        { "operationId": "customers:list", "method": "GET", "path": "/v1/customers/", "target": "customers.list", "confidence": "high" },
+        { "operationId": "customers:get", "method": "GET", "path": "/v1/customers/{id}", "target": "customers.get", "confidence": "high" },
+        { "operationId": "orders:list", "method": "GET", "path": "/v1/orders/", "target": "orders.list", "confidence": "high" },
+        { "operationId": "orders:get", "method": "GET", "path": "/v1/orders/{id}", "target": "orders.get", "confidence": "high" },
+        { "operationId": "subscriptions:list", "method": "GET", "path": "/v1/subscriptions/", "target": "subscriptions.list", "confidence": "high" },
+        { "operationId": "subscriptions:get", "method": "GET", "path": "/v1/subscriptions/{id}", "target": "subscriptions.get", "confidence": "high" },
+        { "operationId": "checkouts:list", "method": "GET", "path": "/v1/checkouts/", "target": "checkouts.list", "confidence": "high" },
+        { "operationId": "checkouts:get", "method": "GET", "path": "/v1/checkouts/{id}", "target": "checkouts.get", "confidence": "high" },
+        { "operationId": "benefits:list", "method": "GET", "path": "/v1/benefits/", "target": "benefits.list", "confidence": "high" },
+        { "operationId": "benefits:get", "method": "GET", "path": "/v1/benefits/{id}", "target": "benefits.get", "confidence": "high" },
+        { "operationId": "discounts:list", "method": "GET", "path": "/v1/discounts/", "target": "discounts.list", "confidence": "high" },
+        { "operationId": "discounts:get", "method": "GET", "path": "/v1/discounts/{id}", "target": "discounts.get", "confidence": "high" },
+        { "operationId": "refunds:list", "method": "GET", "path": "/v1/refunds/", "target": "refunds.list", "confidence": "high" },
+        { "operationId": "refunds:get", "method": "GET", "path": "/v1/refunds/{id}", "target": "refunds.get", "confidence": "high" },
+        { "operationId": "files:list", "method": "GET", "path": "/v1/files/", "target": "files.list", "confidence": "high" },
+        { "operationId": "checkout-links:list", "method": "GET", "path": "/v1/checkout-links/", "target": "checkoutLinks.list", "confidence": "high" },
+        { "operationId": "checkout-links:get", "method": "GET", "path": "/v1/checkout-links/{id}", "target": "checkoutLinks.get", "confidence": "high" },
+        { "operationId": "custom-fields:list", "method": "GET", "path": "/v1/custom-fields/", "target": "customFields.list", "confidence": "high" },
+        { "operationId": "custom-fields:get", "method": "GET", "path": "/v1/custom-fields/{id}", "target": "customFields.get", "confidence": "high" },
+        { "operationId": "license_keys:list", "method": "GET", "path": "/v1/license-keys/", "target": "licenseKeys.list", "confidence": "high" },
+        { "operationId": "license_keys:get", "method": "GET", "path": "/v1/license-keys/{id}", "target": "licenseKeys.get", "confidence": "high" },
+        { "operationId": "meters:list", "method": "GET", "path": "/v1/meters/", "target": "meters.list", "confidence": "high" },
+        { "operationId": "meters:get", "method": "GET", "path": "/v1/meters/{id}", "target": "meters.get", "confidence": "high" },
+        { "operationId": "webhooks:list_webhook_endpoints", "method": "GET", "path": "/v1/webhooks/endpoints", "target": "webhooks.listWebhookEndpoints", "confidence": "high" },
+        { "operationId": "webhooks:get_webhook_endpoint", "method": "GET", "path": "/v1/webhooks/endpoints/{id}", "target": "webhooks.getWebhookEndpoint", "confidence": "high" },
+        { "operationId": "payments:list", "method": "GET", "path": "/v1/payments/", "target": "payments.list", "confidence": "high" },
+        { "operationId": "payments:get", "method": "GET", "path": "/v1/payments/{id}", "target": "payments.get", "confidence": "high" },
+        { "operationId": "disputes:list", "method": "GET", "path": "/v1/disputes/", "target": "disputes.list", "confidence": "high" },
+        { "operationId": "disputes:get", "method": "GET", "path": "/v1/disputes/{id}", "target": "disputes.get", "confidence": "high" },
+        { "operationId": "event-types:list", "method": "GET", "path": "/v1/event-types/", "target": "eventTypes.list", "confidence": "high" }
+      ]
+    },
+    "polar-sdk": {
+      "package": "polar-sdk",
+      "language": "py",
+      "version": "1.0.0a17",
+      "mappings": [
+        { "operationId": "organizations:list", "method": "GET", "path": "/v1/organizations/", "target": "organizations.list", "confidence": "high" },
+        { "operationId": "organizations:get", "method": "GET", "path": "/v1/organizations/{id}", "target": "organizations.get", "confidence": "high" },
+        { "operationId": "products:list", "method": "GET", "path": "/v1/products/", "target": "products.list", "confidence": "high" },
+        { "operationId": "products:get", "method": "GET", "path": "/v1/products/{id}", "target": "products.get", "confidence": "high" },
+        { "operationId": "customers:list", "method": "GET", "path": "/v1/customers/", "target": "customers.list", "confidence": "high" },
+        { "operationId": "customers:get", "method": "GET", "path": "/v1/customers/{id}", "target": "customers.get", "confidence": "high" },
+        { "operationId": "orders:list", "method": "GET", "path": "/v1/orders/", "target": "orders.list", "confidence": "high" },
+        { "operationId": "orders:get", "method": "GET", "path": "/v1/orders/{id}", "target": "orders.get", "confidence": "high" },
+        { "operationId": "subscriptions:list", "method": "GET", "path": "/v1/subscriptions/", "target": "subscriptions.list", "confidence": "high" },
+        { "operationId": "subscriptions:get", "method": "GET", "path": "/v1/subscriptions/{id}", "target": "subscriptions.get", "confidence": "high" },
+        { "operationId": "checkouts:list", "method": "GET", "path": "/v1/checkouts/", "target": "checkouts.list", "confidence": "high" },
+        { "operationId": "checkouts:get", "method": "GET", "path": "/v1/checkouts/{id}", "target": "checkouts.get", "confidence": "high" },
+        { "operationId": "benefits:list", "method": "GET", "path": "/v1/benefits/", "target": "benefits.list", "confidence": "high" },
+        { "operationId": "benefits:get", "method": "GET", "path": "/v1/benefits/{id}", "target": "benefits.get", "confidence": "high" },
+        { "operationId": "discounts:list", "method": "GET", "path": "/v1/discounts/", "target": "discounts.list", "confidence": "high" },
+        { "operationId": "discounts:get", "method": "GET", "path": "/v1/discounts/{id}", "target": "discounts.get", "confidence": "high" },
+        { "operationId": "refunds:list", "method": "GET", "path": "/v1/refunds/", "target": "refunds.list", "confidence": "high" },
+        { "operationId": "files:list", "method": "GET", "path": "/v1/files/", "target": "files.list", "confidence": "high" },
+        { "operationId": "checkout-links:list", "method": "GET", "path": "/v1/checkout-links/", "target": "checkout_links.list", "confidence": "high" },
+        { "operationId": "checkout-links:get", "method": "GET", "path": "/v1/checkout-links/{id}", "target": "checkout_links.get", "confidence": "high" },
+        { "operationId": "custom-fields:list", "method": "GET", "path": "/v1/custom-fields/", "target": "custom_fields.list", "confidence": "high" },
+        { "operationId": "custom-fields:get", "method": "GET", "path": "/v1/custom-fields/{id}", "target": "custom_fields.get", "confidence": "high" },
+        { "operationId": "license_keys:list", "method": "GET", "path": "/v1/license-keys/", "target": "license_keys.list", "confidence": "high" },
+        { "operationId": "license_keys:get", "method": "GET", "path": "/v1/license-keys/{id}", "target": "license_keys.get", "confidence": "high" },
+        { "operationId": "meters:list", "method": "GET", "path": "/v1/meters/", "target": "meters.list", "confidence": "high" },
+        { "operationId": "meters:get", "method": "GET", "path": "/v1/meters/{id}", "target": "meters.get", "confidence": "high" },
+        { "operationId": "webhooks:list_webhook_endpoints", "method": "GET", "path": "/v1/webhooks/endpoints", "target": "webhooks.list_webhook_endpoints", "confidence": "high" },
+        { "operationId": "webhooks:get_webhook_endpoint", "method": "GET", "path": "/v1/webhooks/endpoints/{id}", "target": "webhooks.get_webhook_endpoint", "confidence": "high" },
+        { "operationId": "payments:list", "method": "GET", "path": "/v1/payments/", "target": "payments.list", "confidence": "high" },
+        { "operationId": "payments:get", "method": "GET", "path": "/v1/payments/{id}", "target": "payments.get", "confidence": "high" },
+        { "operationId": "disputes:list", "method": "GET", "path": "/v1/disputes/", "target": "disputes.list", "confidence": "high" },
+        { "operationId": "disputes:get", "method": "GET", "path": "/v1/disputes/{id}", "target": "disputes.get", "confidence": "high" },
+        { "operationId": "event-types:list", "method": "GET", "path": "/v1/event-types/", "target": "event_types.list", "confidence": "high" }
+      ]
+    },
+    "jikanpy": {
+      "package": "jikanpy",
+      "language": "py",
+      "version": "4.3.2",
+      "mappings": [
+        {
+          "operationId": "getAnime",
+          "method": "GET",
+          "path": "/v4/anime/{id}",
+          "target": "Jikan.anime",
+          "confidence": "high",
+          "pathParams": [{ "name": "id", "integer": true }]
+        }
+      ]
+    }
+  }
+}

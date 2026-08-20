@@ -18,7 +18,7 @@ Each team's CI. Language-specific tests. Nobody else's matrix of HTTP vs that pa
 
 ## Score
 
-Evidence 4. Harbor published TS PASS, published Python FAIL ×4. Adapters required for official Polar-shaped SDKs. We do not auto-install npm/PyPI. That is a security feature, not just a gap.
+Evidence 4. Harbor published TS PASS, published Python FAIL ×4. Adapters required for official Polar-shaped SDKs. `lockstep adapt` installs npm/PyPI only in a throwaway sandbox. It does not install into the project.
 
 Buyer 4. Package owners care.
 

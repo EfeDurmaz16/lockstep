@@ -7,6 +7,7 @@ describe("cli help", () => {
     expect(help).toContain("inspect [openapi]");
     expect(help).toContain("generate [openapi]");
     expect(help).toContain("audit [--config lockstep.yaml]");
+    expect(help).toContain("adapt <package>");
     expect(help).toContain("lockstep.yaml is the project file");
     expect(help).not.toContain("polar-read");
     expect(help).not.toContain("campaign");

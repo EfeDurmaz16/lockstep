@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { officialPolarRoutes } from "./adapt.js";
 import { jsonEqual } from "./normalize.js";
 import { polarToken } from "./env.js";
 import { firstId, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
@@ -50,43 +51,8 @@ interface OfficialRoute {
   get?: "get" | "getWebhookEndpoint";
 }
 
-/** Deterministic Polar official map. Inspected from @polar-sh/sdk@next 1.0.0-alpha.17. */
-export const POLAR_OFFICIAL_ROUTES: Record<string, OfficialRoute> = {
-  "organizations:list": { resource: "organizations", list: "list" },
-  "organizations:get": { resource: "organizations", get: "get" },
-  "products:list": { resource: "products", list: "list" },
-  "products:get": { resource: "products", get: "get" },
-  "customers:list": { resource: "customers", list: "list" },
-  "customers:get": { resource: "customers", get: "get" },
-  "orders:list": { resource: "orders", list: "list" },
-  "orders:get": { resource: "orders", get: "get" },
-  "subscriptions:list": { resource: "subscriptions", list: "list" },
-  "subscriptions:get": { resource: "subscriptions", get: "get" },
-  "checkouts:list": { resource: "checkouts", list: "list" },
-  "checkouts:get": { resource: "checkouts", get: "get" },
-  "benefits:list": { resource: "benefits", list: "list" },
-  "benefits:get": { resource: "benefits", get: "get" },
-  "discounts:list": { resource: "discounts", list: "list" },
-  "discounts:get": { resource: "discounts", get: "get" },
-  "refunds:list": { resource: "refunds", list: "list" },
-  "refunds:get": { resource: "refunds", get: "get" },
-  "files:list": { resource: "files", list: "list" },
-  "checkout-links:list": { resource: "checkoutLinks", list: "list" },
-  "checkout-links:get": { resource: "checkoutLinks", get: "get" },
-  "custom-fields:list": { resource: "customFields", list: "list" },
-  "custom-fields:get": { resource: "customFields", get: "get" },
-  "license_keys:list": { resource: "licenseKeys", list: "list" },
-  "license_keys:get": { resource: "licenseKeys", get: "get" },
-  "meters:list": { resource: "meters", list: "list" },
-  "meters:get": { resource: "meters", get: "get" },
-  "webhooks:list_webhook_endpoints": { resource: "webhooks", list: "listWebhookEndpoints" },
-  "webhooks:get_webhook_endpoint": { resource: "webhooks", get: "getWebhookEndpoint" },
-  "payments:list": { resource: "payments", list: "list" },
-  "payments:get": { resource: "payments", get: "get" },
-  "disputes:list": { resource: "disputes", list: "list" },
-  "disputes:get": { resource: "disputes", get: "get" },
-  "event-types:list": { resource: "eventTypes", list: "list" },
-};
+/** Regenerated from experiments/adapt/registry.json via path+verb. */
+export const POLAR_OFFICIAL_ROUTES = officialPolarRoutes("@polar-sh/sdk", "ts") as Record<string, OfficialRoute>;
 
 export function polarOfficialSdkPath(cwd = process.cwd()): string {
   return resolve(cwd, "experiments/polar/node_modules/@polar-sh/sdk/dist/2026-04/index.mjs");

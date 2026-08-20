@@ -8,7 +8,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Get sandbox credentials | human | keep human | They mint the token. We never ask for production. |
 | Store the token | human | automate later | Env var `LOCKSTEP_TOKEN`. Never commit. Redaction is automatic on write. |
 | Point `lockstep.yaml` at spec, base URL, adapters | human | keep human | Customer should not learn Lockstep internals. We fill this. |
-| Write adapters for official SDKs | human | automate later | Official packages are not Lockstep-shaped. Thin wrappers per operation id. |
+| Write adapters for official SDKs | human | review draft | `lockstep adapt` drafts from a sandbox install. A human reviews before audit. |
 | `lockstep propose` candidate scenarios | machine | automate immediately | Done. IR → ranked YAML with `TODO_*`. |
 | `lockstep diff` two specs | machine | automate immediately | Done. Semantic IR diff + surface hit list. Humans still judge whether a breaking change is intended. |
 | Replace `TODO_*` with real ids and bodies | human | keep human | Machine cannot know their fixture data. |
@@ -31,8 +31,8 @@ Record what a human still does. Classify each step. Do not guess the future prod
 
 ## Automate later
 
-- Official SDK adapters without a human wrapper
-- npm / PyPI install + import of arbitrary packages
+- Official SDK adapters that skip human review
+- npm / PyPI install into the project tree
 - Executive copy that a buyer can send unchanged
 - Time-to-finding that includes calendar days of access chase
 

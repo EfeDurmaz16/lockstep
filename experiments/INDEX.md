@@ -49,6 +49,7 @@
 | Jikan published path | No-token request miss beyond OFF | `jikanpy` 4.3.2 hits `/v3/anime/1` (410). Live HTTP is `/v4/anime/1` (200). Compare names the path | `examples/jikan`, `experiments/jikan/REPORT.md` |
 | Whop public GET | Official TS + Python vs HTTP | Pinned `Api-Version-Date: 2026-07-20`: 0 findings. Omit the header: `total_usd` missing on both SDKs. Docs OpenAPI is a plant stub. Hosted spec is 389 ops | `examples/whop`, `experiments/whop/REPORT.md` |
 | `docs/why-these-decisions.md` | Why audit is the door and generate is not the product | Written from the 0.4 lab, kill thesis, and missing foreign sandbox | Do not sell the kit sentence until a live suite exists |
+| `adapt/` | Official SDKs can be drafted from path+verb | Polar TS/Python routes and Jikan `getAnime` regenerate from `registry.json` | Review drafts. Do not install into the project |
 
 ## Final question
 

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { officialPolarRoutes } from "./adapt.js";
 import { jsonEqual } from "./normalize.js";
 import { polarToken } from "./env.js";
 import { firstId, firstSlug, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
@@ -20,42 +21,8 @@ export interface OfficialPolarPyNs {
   get?: string;
 }
 
-/** Inspected from polar-sdk==1.0.0a17, polar.v2026_04.Polar. */
-export const POLAR_OFFICIAL_PY_ROUTES: Record<string, OfficialPolarPyNs> = {
-  "organizations:list": { resource: "organizations", list: "list" },
-  "organizations:get": { resource: "organizations", get: "get" },
-  "products:list": { resource: "products", list: "list" },
-  "products:get": { resource: "products", get: "get" },
-  "customers:list": { resource: "customers", list: "list" },
-  "customers:get": { resource: "customers", get: "get" },
-  "orders:list": { resource: "orders", list: "list" },
-  "orders:get": { resource: "orders", get: "get" },
-  "subscriptions:list": { resource: "subscriptions", list: "list" },
-  "subscriptions:get": { resource: "subscriptions", get: "get" },
-  "checkouts:list": { resource: "checkouts", list: "list" },
-  "checkouts:get": { resource: "checkouts", get: "get" },
-  "benefits:list": { resource: "benefits", list: "list" },
-  "benefits:get": { resource: "benefits", get: "get" },
-  "discounts:list": { resource: "discounts", list: "list" },
-  "discounts:get": { resource: "discounts", get: "get" },
-  "refunds:list": { resource: "refunds", list: "list" },
-  "files:list": { resource: "files", list: "list" },
-  "checkout-links:list": { resource: "checkout_links", list: "list" },
-  "checkout-links:get": { resource: "checkout_links", get: "get" },
-  "custom-fields:list": { resource: "custom_fields", list: "list" },
-  "custom-fields:get": { resource: "custom_fields", get: "get" },
-  "license_keys:list": { resource: "license_keys", list: "list" },
-  "license_keys:get": { resource: "license_keys", get: "get" },
-  "meters:list": { resource: "meters", list: "list" },
-  "meters:get": { resource: "meters", get: "get" },
-  "webhooks:list_webhook_endpoints": { resource: "webhooks", list: "list_webhook_endpoints" },
-  "webhooks:get_webhook_endpoint": { resource: "webhooks", get: "get_webhook_endpoint" },
-  "payments:list": { resource: "payments", list: "list" },
-  "payments:get": { resource: "payments", get: "get" },
-  "disputes:list": { resource: "disputes", list: "list" },
-  "disputes:get": { resource: "disputes", get: "get" },
-  "event-types:list": { resource: "event_types", list: "list" },
-};
+/** Regenerated from experiments/adapt/registry.json via path+verb. */
+export const POLAR_OFFICIAL_PY_ROUTES: Record<string, OfficialPolarPyNs> = officialPolarRoutes("polar-sdk", "py");
 
 export interface PolarPythonCompareRow {
   id: string;

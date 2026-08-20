@@ -13,6 +13,7 @@ Loop
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
   audit [--config lockstep.yaml]            published clients vs live HTTP
+  adapt <package> [--spec file]             draft a published-SDK adapter for review
   run <openapi-or-url>                      generate into lockstep-out
 
 Also
@@ -95,6 +96,14 @@ Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 Compare published clients to live HTTP. Generated replacements stay off
 unless includeGenerated is true.
 Defaults to lockstep.yaml in the current directory.
+`,
+  adapt: `lockstep adapt <npm-or-pypi-package> [--spec openapi] [--language ts|py] [--out file]
+
+Install the package in a throwaway sandbox, map exports to IR operations
+by path and verb, and write a draft adapter for review. Remote URLs are
+refused. The project tree is not installed into. Mappings append to
+experiments/adapt/registry.json unless --registry is set.
+Uses api.spec in lockstep.yaml when --spec is omitted.
 `,
   run: `lockstep run <openapi-or-url>
 

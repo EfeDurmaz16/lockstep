@@ -1,0 +1,397 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import type { ApiIR, Operation } from "./ir.js";
+import { jsIdent, pyIdent } from "./ident.js";
+import { packageRoot } from "./project.js";
+
+export const ADAPT_REGISTRY_VERSION = 1;
+
+export interface AdaptPathParam {
+  name: string;
+  integer: boolean;
+}
+
+export interface AdaptMapping {
+  operationId: string;
+  method: string;
+  path: string;
+  target: string;
+  confidence: "high" | "medium";
+  pathParams?: AdaptPathParam[];
+}
+
+export interface AdaptPackageEntry {
+  package: string;
+  language: "ts" | "py";
+  version?: string;
+  mappings: AdaptMapping[];
+}
+
+export interface AdaptRegistry {
+  version: number;
+  updated: string;
+  packages: Record<string, AdaptPackageEntry>;
+}
+
+export interface ExportTree {
+  [name: string]: ExportTree | "fn";
+}
+
+export interface PolarOfficialRoute {
+  resource: string;
+  list?: string;
+  get?: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function camelIdent(raw: string): string {
+  return raw.replace(/[-_]([a-zA-Z0-9])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+export function snakeIdent(raw: string): string {
+  return raw.replace(/-/g, "_");
+}
+
+export function lastStaticSegment(path: string): string {
+  const parts = path.split("/").filter((part) => part && !part.startsWith("{") && !part.includes("=") && !/^v\d+$/i.test(part));
+  return parts.at(-1) ?? "";
+}
+
+function normalizeKey(value: string): string {
+  return value.toLowerCase().replace(/[-_.:]/g, "");
+}
+
+export function walkExports(value: unknown, prefix = "", depth = 0): string[] {
+  if (depth > 3 || value == null) return [];
+  if (value === Object.prototype || value === Function.prototype) return [];
+  if (typeof value === "function") {
+    const names = prefix ? [prefix] : [];
+    if (value.prototype) names.push(...walkExports(value.prototype, prefix, depth + 1));
+    return [...new Set(names)];
+  }
+  if (typeof value !== "object") return [];
+  const out: string[] = [];
+  const keys = [...new Set([...Object.getOwnPropertyNames(value), ...Object.keys(value)])];
+  for (const key of keys) {
+    if (key === "constructor" || key === "prototype" || key.startsWith("_")) continue;
+    let child: unknown;
+    try {
+      child = (value as Record<string, unknown>)[key];
+    } catch {
+      continue;
+    }
+    const next = prefix ? `${prefix}.${key}` : key;
+    if (typeof child === "function") {
+      out.push(next);
+      if (depth < 3) out.push(...walkExports(child, next, depth + 1));
+    } else if (isRecord(child)) {
+      out.push(...walkExports(child, next, depth + 1));
+    }
+  }
+  return [...new Set(out)];
+}
+
+export function exportTreeFromModule(mod: unknown): ExportTree {
+  return treeFromPaths(walkExports(mod));
+}
+
+export function treeFromPaths(paths: string[]): ExportTree {
+  const tree: ExportTree = {};
+  for (const path of paths) {
+    let cur = tree;
+    const parts = path.split(".").filter(Boolean);
+    parts.forEach((part, i) => {
+      if (i === parts.length - 1) {
+        cur[part] = "fn";
+        return;
+      }
+      const next = cur[part];
+      if (!next || next === "fn") cur[part] = {};
+      cur = cur[part] as ExportTree;
+    });
+  }
+  return tree;
+}
+
+function flattenTree(tree: ExportTree, prefix = ""): string[] {
+  const out: string[] = [];
+  for (const [key, value] of Object.entries(tree)) {
+    const next = prefix ? `${prefix}.${key}` : key;
+    if (value === "fn") out.push(next);
+    else out.push(...flattenTree(value, next));
+  }
+  return out;
+}
+
+export function synthesizeColonTarget(operationId: string, language: "ts" | "py"): string {
+  if (!operationId.includes(":")) return "";
+  const [rawRes, rawVerb] = operationId.split(":");
+  const resource = language === "ts" ? camelIdent(rawRes ?? "") : snakeIdent(rawRes ?? "");
+  const verb = language === "ts" ? camelIdent(rawVerb ?? "get") : snakeIdent(rawVerb ?? "get");
+  if (!resource || !verb) return "";
+  return `${resource}.${verb}`;
+}
+
+function scoreTarget(op: Operation, target: string): number {
+  const leaf = target.split(".").at(-1)?.toLowerCase() ?? "";
+  const ns = target.split(".")[0]?.toLowerCase() ?? "";
+  const id = op.id.toLowerCase().replace(/[_:]/g, ".");
+  const res = lastStaticSegment(op.path).toLowerCase().replace(/-/g, "");
+  const verb = op.kind === "list" ? "list" : op.kind === "get" ? "get" : op.method;
+  let score = 0;
+  if (normalizeKey(target) === normalizeKey(op.id)) score += 8;
+  if (normalizeKey(id).endsWith(normalizeKey(leaf))) score += 4;
+  if (leaf === verb || normalizeKey(leaf) === normalizeKey(res)) score += 3;
+  if (normalizeKey(ns) === normalizeKey(res) || normalizeKey(ns).includes(normalizeKey(res))) score += 3;
+  if (op.method === "get" && (leaf === "get" || leaf === "retrieve" || normalizeKey(leaf) === normalizeKey(res))) score += 1;
+  return score;
+}
+
+function pathParamsOf(op: Operation): AdaptPathParam[] {
+  return op.pathParams.map((param) => ({ name: param.name, integer: param.schema.kind === "integer" }));
+}
+
+export function mapOpsToExports(ir: ApiIR, tree: ExportTree, language: "ts" | "py" = "ts"): AdaptMapping[] {
+  const targets = flattenTree(tree);
+  return ir.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const ranked = targets
+        .map((target) => ({ target, score: scoreTarget(op, target) }))
+        .sort((a, b) => b.score - a.score);
+      const best = ranked[0];
+      const synthesized = synthesizeColonTarget(op.id, language);
+      const target = best && best.score >= 3 ? best.target : synthesized;
+      const confidence = (best && best.score >= 6) || (Boolean(synthesized) && (!best || best.score < 3)) ? "high" : "medium";
+      return {
+        operationId: op.id,
+        method: op.method.toUpperCase(),
+        path: op.path,
+        target,
+        confidence: target ? confidence : "medium",
+        pathParams: pathParamsOf(op),
+      };
+    }),
+  );
+}
+
+export function polarRouteFromOperationId(operationId: string, language: "ts" | "py"): PolarOfficialRoute {
+  const [rawRes, rawVerb] = operationId.split(":");
+  const resource = language === "ts" ? camelIdent(rawRes ?? "") : snakeIdent(rawRes ?? "");
+  const verb = language === "ts" ? camelIdent(rawVerb ?? "get") : snakeIdent(rawVerb ?? "get");
+  if (verb.toLowerCase().startsWith("list")) return { resource, list: language === "ts" && verb === "list" ? "list" : verb };
+  return { resource, get: language === "ts" && verb === "get" ? "get" : verb };
+}
+
+export function polarRoutesFromIds(ids: string[], language: "ts" | "py"): Record<string, PolarOfficialRoute> {
+  return Object.fromEntries(ids.map((id) => [id, polarRouteFromOperationId(id, language)]));
+}
+
+export function defaultRegistryPath(root = packageRoot()): string {
+  return resolve(root, "experiments/adapt/registry.json");
+}
+
+export function loadRegistry(path: string): AdaptRegistry {
+  if (!existsSync(path)) return { version: ADAPT_REGISTRY_VERSION, updated: "", packages: {} };
+  return JSON.parse(readFileSync(path, "utf8")) as AdaptRegistry;
+}
+
+export function writeRegistry(path: string, registry: AdaptRegistry): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const next: AdaptRegistry = {
+    ...registry,
+    version: ADAPT_REGISTRY_VERSION,
+    updated: registry.updated || new Date().toISOString().slice(0, 10),
+  };
+  writeFileSync(path, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+export function upsertRegistry(path: string, entry: AdaptPackageEntry, merge = true): AdaptRegistry {
+  const registry = loadRegistry(path);
+  const prev = registry.packages[entry.package];
+  if (merge && prev) {
+    const byId = new Map(prev.mappings.map((row) => [row.operationId, row]));
+    for (const row of entry.mappings) byId.set(row.operationId, row);
+    registry.packages[entry.package] = { ...entry, mappings: [...byId.values()] };
+  } else {
+    registry.packages[entry.package] = entry;
+  }
+  if (!registry.updated) registry.updated = new Date().toISOString().slice(0, 10);
+  writeRegistry(path, registry);
+  return loadRegistry(path);
+}
+
+export function officialPolarRoutes(pkg: string, language: "ts" | "py", root = packageRoot()): Record<string, PolarOfficialRoute> {
+  const entry = loadRegistry(defaultRegistryPath(root)).packages[pkg];
+  const ids = entry?.mappings.map((row) => row.operationId) ?? [];
+  return polarRoutesFromIds(ids, language);
+}
+
+function clientCall(target: string): string {
+  const parts = target.split(".");
+  if (parts.length > 1 && /^[A-Z]/.test(parts[0] ?? "")) return parts.slice(1).join(".");
+  return target;
+}
+
+function pythonCallArgs(row: AdaptMapping): { sig: string; call: string } {
+  const params = row.pathParams ?? [];
+  if (params.length === 0) return { sig: "", call: "" };
+  const sig = params.map((param) => `${pyIdent(param.name)}: int | str`).join(", ");
+  const call = params.map((param) => (param.integer ? `int(${pyIdent(param.name)})` : pyIdent(param.name))).join(", ");
+  return { sig: `, ${sig}`, call };
+}
+
+export function emitPythonAdapter(opts: {
+  className: string;
+  importName: string;
+  ctor: string;
+  mappings: AdaptMapping[];
+}): string {
+  const methods = opts.mappings
+    .filter((row) => row.target)
+    .map((row) => {
+      const args = pythonCallArgs(row);
+      return `    def ${jsIdent(row.operationId)}(self${args.sig}):\n        return self.client.${clientCall(row.target)}(${args.call})`;
+    });
+  return `# Generated by lockstep adapt. Review before use.
+
+from __future__ import annotations
+
+
+class ${opts.className}:
+    def __init__(self, base_url: str, token: str | None = None) -> None:
+        from ${opts.importName} import ${opts.ctor}
+
+        self.base_url = base_url
+        self.token = token
+        self.client = ${opts.ctor}()
+
+${methods.join("\n\n")}
+`;
+}
+
+export function emitTypescriptAdapter(opts: { className: string; mappings: AdaptMapping[] }): string {
+  const methods = opts.mappings
+    .filter((row) => row.target)
+    .map((row) => {
+      const needsId = (row.pathParams ?? []).length > 0 || row.path.includes("{");
+      const names = (row.pathParams ?? []).map((param) => jsIdent(param.name));
+      const sig = names.length ? names.map((name) => `${name}: string`).join(", ") : needsId ? "id: string" : "";
+      const call = names.length ? names.join(", ") : needsId ? "id" : "";
+      return `  ${jsIdent(row.operationId)}(${sig}) {\n    return this.client.${clientCall(row.target)}(${call});\n  }`;
+    });
+  return `// Generated by lockstep adapt. Review before use.
+export class ${opts.className} {
+  constructor(private readonly options: { baseUrl: string; token?: string }, private readonly client: Record<string, unknown> = {}) {}
+
+${methods.join("\n\n")}
+}
+`;
+}
+
+export function refuseRemotePackage(pkg: string): void {
+  if (/^https?:\/\//i.test(pkg) || pkg.startsWith("git+") || pkg.startsWith("github:")) {
+    throw new Error("adapt refuses remote URLs. Pass an npm or PyPI package name, or a local path.");
+  }
+}
+
+export function installPublished(pkg: string, language: "ts" | "py", sandbox = join(tmpdir(), `lockstep-adapt-${process.pid}-${Date.now()}`)): string {
+  refuseRemotePackage(pkg);
+  mkdirSync(sandbox, { recursive: true });
+  if (language === "py") {
+    const result = spawnSync("python3", ["-m", "pip", "install", "--target", sandbox, "--disable-pip-version-check", pkg], {
+      encoding: "utf8",
+    });
+    if (result.status !== 0) throw new Error(result.stderr || result.stdout || "pip install failed");
+    return sandbox;
+  }
+  const result = spawnSync("npm", ["install", "--prefix", sandbox, "--omit=dev", "--no-fund", "--no-audit", pkg], {
+    encoding: "utf8",
+  });
+  if (result.status !== 0) throw new Error(result.stderr || result.stdout || "npm install failed");
+  return sandbox;
+}
+
+export function introspectNpm(sandbox: string, pkg: string): ExportTree {
+  const require = createRequire(join(sandbox, "package.json"));
+  return exportTreeFromModule(require(pkg));
+}
+
+export function introspectPython(sandbox: string, moduleName: string): ExportTree {
+  const script = [
+    "import importlib, inspect, json, sys",
+    "sys.path.insert(0, sys.argv[1])",
+    "mod = importlib.import_module(sys.argv[2])",
+    "out = []",
+    "def walk(obj, prefix, depth):",
+    "    if depth > 3: return",
+    "    if inspect.isclass(obj):",
+    "        for name, member in inspect.getmembers(obj, inspect.isfunction):",
+    "            if name.startswith('_'): continue",
+    "            out.append(f'{prefix}.{name}' if prefix else name)",
+    "        return",
+    "    names = [n for n in dir(obj) if not n.startswith('_')]",
+    "    for name in names:",
+    "        try: child = getattr(obj, name)",
+    "        except Exception: continue",
+    "        nextp = f'{prefix}.{name}' if prefix else name",
+    "        if inspect.isfunction(child) or inspect.ismethod(child):",
+    "            out.append(nextp)",
+    "        elif inspect.isclass(child):",
+    "            walk(child, nextp, depth + 1)",
+    "walk(mod, '', 0)",
+    "print(json.dumps(out))",
+  ].join("\n");
+  const result = spawnSync("python3", ["-c", script, sandbox, moduleName], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error(result.stderr || "python introspect failed");
+  return treeFromPaths(JSON.parse(result.stdout) as string[]);
+}
+
+export function guessLanguage(pkg: string, explicit?: string): "ts" | "py" {
+  if (explicit === "ts" || explicit === "py") return explicit;
+  if (pkg.startsWith("@") || pkg.includes("/")) return "ts";
+  return "py";
+}
+
+export function adaptPublished(opts: {
+  ir: ApiIR;
+  pkg: string;
+  language: "ts" | "py";
+  className: string;
+  tree: ExportTree;
+  importName?: string;
+  ctor?: string;
+  version?: string;
+}): { mappings: AdaptMapping[]; source: string; entry: AdaptPackageEntry } {
+  refuseRemotePackage(opts.pkg);
+  const mappings = mapOpsToExports(opts.ir, opts.tree, opts.language);
+  const source =
+    opts.language === "py"
+      ? emitPythonAdapter({
+          className: opts.className,
+          importName: opts.importName ?? opts.pkg.replace(/\[.*$/, "").replace(/-/g, "_"),
+          ctor: opts.ctor ?? "Client",
+          mappings,
+        })
+      : emitTypescriptAdapter({ className: opts.className, mappings });
+  return {
+    mappings,
+    source,
+    entry: { package: opts.pkg, language: opts.language, version: opts.version, mappings },
+  };
+}
+
+export function formatAdapt(pkg: string, mappings: AdaptMapping[], out?: string): string {
+  const mapped = mappings.filter((row) => row.target);
+  const lines = [`adapt ${pkg}: ${mapped.length}/${mappings.length} mapped`];
+  for (const row of mapped) {
+    lines.push(`  ${row.method} ${row.path} → ${row.target} (${row.confidence})`);
+  }
+  if (out) lines.push(`wrote ${out}`);
+  return `${lines.join("\n")}\n`;
+}

@@ -39,7 +39,7 @@ pnpm lockstep diff --observe
 pnpm lockstep init
 ```
 
-`init` writes adapters and a stub spec if `./openapi.yaml` is missing. Fill `api.baseUrl`. Wire the adapters to official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
+`init` writes adapters and a stub spec if `./openapi.yaml` is missing. Fill `api.baseUrl`. Draft official SDK adapters with `lockstep adapt <package>` and review them. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
 
 Finished adapters live in `examples/jikan` and `examples/whop`. Both are external validation, not customers.
 

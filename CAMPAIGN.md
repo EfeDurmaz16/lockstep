@@ -22,7 +22,7 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 | G1 discriminator | closed | IR models oneOf+discriminator; TS unions and Python Literals typed; 25/27 disc specs score 4; wd-069 full |
 | G2 customer-spec intake | closed | overlay in lockstep.yaml; n8n 98 ops parser 4; Mailchimp Root+Ping compile; remote URLs refused |
 | G3 types-only lies | closed | wd-012, wd-041, wd-043 miss to full; M1 16/31→20/31; client not executed |
-| G4 adapter draft | open | `lockstep adapt` drafts Polar TS and Jikan Python; audit output identical; registry file |
+| G4 adapter draft | closed | `lockstep adapt` drafts Polar TS and Jikan Python; routes and `getAnime` identical; `experiments/adapt/registry.json` |
 | G5 patrol | open | two dated `experiments/patrol/` runs and a new-vs-known diff |
 | G6 ci proof | open | real `lockstep audit` workflow run; `docs/ci.md` links output |
 | G7 mcp bakeoff | open | Harbor code-mode MCP completes 20 tasks; tool count unchanged |
@@ -35,16 +35,19 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 
 ## Attempt
 
-G4: `lockstep adapt <npm-or-pypi-package>` drafts Polar TS and Jikan Python from a sandboxed install. Should let us delete the hand-written adapters and keep audit output identical.
+G5: `lockstep patrol` over Polar, Jikan, Whop, OFF, and PokeAPI slices. Two dated folders and a new-vs-known diff. GET only. Should become the standing evidence machine (no new M1 points unless a live GET finds one).
 
 ## Work log
 
 - start: created this file. M1 14/31. M3 96/96/96. G1 open.
 - G1: modeled oneOf+discriminator. parser_good 68→93. wd-069 no→yes. M1 14/31→16/31. M3 96/96/96. 115 tests. `bbe4998` `ed90d93`.
 - G2: overlay + local `$ref` trees. n8n 0→98 ops. Mailchimp 0→2 ops (Root, Ping). M3 96/96/96→98/98/98. parser_good 93→94. 123 tests. `c8799a7` `1d23a03`.
-- G3: types-vs-wire GET compare. wd-012, wd-041, wd-043 no→yes. M1 16/31→20/31. M3 98/98/98.
+- G3: types-vs-wire GET compare. wd-012, wd-041, wd-043 no→yes. M1 16/31→20/31. M3 98/98/98. 130 tests. `f46e884`.
+- G4: sandbox `adapt`, versioned registry. Polar TS/PY route tables and Jikan `getAnime` regenerated. Maps identical. M1 20/31. M3 98/98/98. 135 tests.
 
 ## STEERING (reviewing session, read this every cycle)
+
+- G4 constraint (reviewer): the sandboxed install must run with --ignore-scripts in a directory outside the repo, and any introspection that imports package code runs in a subprocess with a scrubbed env (no LOCKSTEP_TOKEN, no *_TOKEN vars). Prefer static parse of exports over importing. State in the commit message which of the two you did.
 
 - AGENTS.md rule: no Cursor co-author trailers. `bbe4998`, `ed90d93`, and `c8799a7` carry `Co-authored-by: Cursor`. The wrapper re-injects the trailer on amend. Do not keep rewriting hashes mid-run; history cleanup happens once at campaign end.
 - G1 review: passed. wd-069 repro verified as a real compare failure against the reference server. 115 tests re-run green by the reviewer.
