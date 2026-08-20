@@ -12,6 +12,7 @@ describe("propose", () => {
     expect(proposed.some((item) => item.reason === "list")).toBe(true);
     expect(proposed.some((item) => item.reason === "pagination")).toBe(true);
     expect(proposed.some((item) => item.reason === "create")).toBe(true);
+    expect(proposed.some((item) => item.reason === "retrieve")).toBe(true);
     expect(proposed.some((item) => item.needsHuman.includes("path.id") || item.needsHuman.includes("body"))).toBe(true);
     expect(proposed[0]?.rank ?? 99).toBeLessThan(proposed.at(-1)?.rank ?? 0);
     expect(proposedYaml(ir)).toContain("TODO_");

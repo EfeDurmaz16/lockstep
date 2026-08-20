@@ -1,5 +1,22 @@
 # Polar public spec (2026-08-20)
 
+## Lockstep on this spec (2026-08-20, night)
+
+`lockstep analyze` on the 2026-10 file:
+
+| Field | Value |
+| --- | --- |
+| name | Polar API |
+| version | 2026-10 |
+| openapi | 3.1.0 |
+| paths | 127 |
+| operations | 186 |
+| resources | 27 |
+| schemas | 1010 |
+| auth | bearer |
+
+`lockstep propose` first returned 20 list-only scenarios because rank+slice starved create/get. Quotas were added so a large spec still gets retrieve and create. No Polar REST call was made. No sandbox token.
+
 Public HTTP and registries only. No Polar token. No call to `sandbox-api.polar.sh` beyond reading this spec. No REST resource call.
 
 ## Fetch status

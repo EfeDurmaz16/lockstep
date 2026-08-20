@@ -191,7 +191,34 @@ export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
     }
   }
 
-  return out.sort((a, b) => a.rank - b.rank).slice(0, limit);
+  return diversify(out.sort((a, b) => a.rank - b.rank), limit);
+}
+
+const REASON_QUOTA: Record<string, number> = {
+  authentication: 1,
+  list: 6,
+  pagination: 2,
+  filtering: 2,
+  create: 4,
+  retrieve: 4,
+  update: 2,
+  delete: 1,
+};
+
+function diversify(items: ProposedScenario[], limit: number): ProposedScenario[] {
+  const buckets = new Map<string, ProposedScenario[]>();
+  for (const item of items) {
+    const bucket = buckets.get(item.reason) ?? [];
+    bucket.push(item);
+    buckets.set(item.reason, bucket);
+  }
+  const out: ProposedScenario[] = [];
+  for (const reason of Object.keys(REASON_QUOTA)) {
+    const quota = REASON_QUOTA[reason] ?? 0;
+    out.push(...(buckets.get(reason) ?? []).slice(0, quota));
+    if (out.length >= limit) break;
+  }
+  return out.slice(0, limit);
 }
 
 export function proposedYaml(ir: ApiIR, limit = 20): string {
