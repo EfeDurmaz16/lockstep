@@ -165,6 +165,14 @@ function successFromResponses(doc: Json, responses: unknown): { schema: Schema; 
   return { schema: { kind: "any" }, status: 200 };
 }
 
+function errorStatusesFrom(responses: unknown): number[] {
+  if (!isRecord(responses)) return [];
+  return Object.keys(responses)
+    .map((code) => Number(code))
+    .filter((code) => Number.isInteger(code) && code >= 400 && code <= 599)
+    .sort((a, b) => a - b);
+}
+
 function detectAuth(doc: Json): AuthKind {
   const fromComponents = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
     ? doc.components.securitySchemes
@@ -282,6 +290,8 @@ export function parseOpenApi(_source: string, text: string): ApiIR {
         destructive: method === "delete",
         idempotent: method === "get" || method === "put" || method === "delete",
         summary: asString(op.summary) || undefined,
+        deprecated: op.deprecated === true,
+        errorStatuses: errorStatusesFrom(op.responses),
       });
       grouped.set(resName, resource);
     }

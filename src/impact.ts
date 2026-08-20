@@ -1,0 +1,428 @@
+import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import { goIdent, jsIdent, pyIdent } from "./ident.js";
+import type { Scenario } from "./scenario.js";
+
+export type ImpactKind = "breaking" | "warning" | "safe";
+
+export type ChangeCategory =
+  | "removed-operation"
+  | "added-operation"
+  | "path-change"
+  | "method-change"
+  | "status-change"
+  | "auth-change"
+  | "deprecated"
+  | "nullable"
+  | "type-change"
+  | "required-added"
+  | "required-removed"
+  | "enum-removed"
+  | "enum-added"
+  | "field-removed"
+  | "field-added"
+  | "error-status-removed"
+  | "error-status-added";
+
+export interface SurfaceHit {
+  surface: "sdk.ts" | "sdk.py" | "sdk.go" | "cli" | "mcp" | "docs" | "skills" | "scenarios";
+  name: string;
+}
+
+export interface Change {
+  id: string;
+  kind: ImpactKind;
+  category: ChangeCategory;
+  operationId?: string;
+  path: string;
+  before?: unknown;
+  after?: unknown;
+  surfaces: SurfaceHit[];
+}
+
+export interface ImpactReport {
+  from: { name: string; version: string; operations: number };
+  to: { name: string; version: string; operations: number };
+  breaking: number;
+  warning: number;
+  safe: number;
+  changes: Change[];
+}
+
+function resolve(schema: Schema, schemas: Record<string, Schema>, seen = new Set<string>()): Schema {
+  if (schema.kind !== "ref") return schema;
+  if (seen.has(schema.name)) return { kind: "any" };
+  const target = schemas[schema.name];
+  if (!target) return schema;
+  seen.add(schema.name);
+  return resolve(target, schemas, seen);
+}
+
+function ops(api: ApiIR): Operation[] {
+  return api.resources.flatMap((resource) => resource.operations);
+}
+
+function findResource(api: ApiIR, op: Operation): Resource | undefined {
+  return api.resources.find((resource) => resource.operations.some((item) => item.id === op.id));
+}
+
+function pairOps(before: ApiIR, after: ApiIR): { left?: Operation; right?: Operation }[] {
+  const lefts = ops(before);
+  const rights = ops(after);
+  const used = new Set<string>();
+  const pairs: { left?: Operation; right?: Operation }[] = [];
+  for (const left of lefts) {
+    const byId = rights.find((item) => item.id === left.id);
+    const byPath = rights.find((item) => item.method === left.method && item.path === left.path);
+    const right = byId ?? byPath;
+    if (right) used.add(right.id);
+    pairs.push({ left, right });
+  }
+  for (const right of rights) {
+    if (!used.has(right.id)) pairs.push({ right });
+  }
+  return pairs;
+}
+
+function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): SurfaceHit[] {
+  const resource = findResource(api, op);
+  const js = jsIdent(op.id);
+  const py = pyIdent(op.id);
+  const go = goIdent(op.id);
+  const hits: SurfaceHit[] = [
+    { surface: "sdk.ts", name: js },
+    { surface: "sdk.py", name: py },
+    { surface: "sdk.go", name: go },
+    { surface: "cli", name: `${resource?.name ?? "api"} ${op.kind}` },
+    { surface: "mcp", name: js },
+    { surface: "docs", name: `${op.method.toUpperCase()} ${op.path}` },
+  ];
+  if (resource) hits.push({ surface: "skills", name: resource.name });
+  for (const scenario of scenarios) {
+    if (scenario.steps.some((step) => step.operation === op.id)) {
+      hits.push({ surface: "scenarios", name: scenario.name });
+    }
+  }
+  return hits;
+}
+
+function schemaHits(name: string, api: ApiIR, scenarios: Scenario[]): SurfaceHit[] {
+  const related = ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
+  const hits = related.flatMap((op) => hitsFor(api, op, scenarios));
+  const seen = new Set<string>();
+  return hits.filter((hit) => {
+    const key = `${hit.surface}:${hit.name}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function nextId(changes: Change[]): string {
+  return `C${String(changes.length + 1).padStart(2, "0")}`;
+}
+
+function push(
+  changes: Change[],
+  partial: Omit<Change, "id">,
+): void {
+  changes.push({ id: nextId(changes), ...partial });
+}
+
+function compareSchemas(
+  path: string,
+  left: Schema,
+  right: Schema,
+  leftSchemas: Record<string, Schema>,
+  rightSchemas: Record<string, Schema>,
+  surfaces: SurfaceHit[],
+  operationId: string | undefined,
+  changes: Change[],
+): void {
+  const a = resolve(left, leftSchemas);
+  const b = resolve(right, rightSchemas);
+  if (a.kind === "any" || b.kind === "any") return;
+  if (a.kind !== b.kind) {
+    push(changes, {
+      kind: "breaking",
+      category: "type-change",
+      operationId,
+      path,
+      before: a.kind,
+      after: b.kind,
+      surfaces,
+    });
+    return;
+  }
+  if ("nullable" in a && "nullable" in b && a.nullable !== b.nullable) {
+    push(changes, {
+      kind: a.nullable === false && b.nullable === true ? "breaking" : "warning",
+      category: "nullable",
+      operationId,
+      path,
+      before: a.nullable,
+      after: b.nullable,
+      surfaces,
+    });
+  }
+  if (a.kind === "string" && b.kind === "string") {
+    const beforeEnum = a.enum ?? [];
+    const afterEnum = b.enum ?? [];
+    for (const value of beforeEnum) {
+      if (!afterEnum.includes(value)) {
+        push(changes, {
+          kind: "breaking",
+          category: "enum-removed",
+          operationId,
+          path,
+          before: value,
+          surfaces,
+        });
+      }
+    }
+    for (const value of afterEnum) {
+      if (!beforeEnum.includes(value) && beforeEnum.length) {
+        push(changes, {
+          kind: "safe",
+          category: "enum-added",
+          operationId,
+          path,
+          after: value,
+          surfaces,
+        });
+      }
+    }
+  }
+  if (a.kind === "array" && b.kind === "array") {
+    compareSchemas(`${path}[]`, a.items, b.items, leftSchemas, rightSchemas, surfaces, operationId, changes);
+  }
+  if (a.kind === "object" && b.kind === "object") {
+    for (const key of Object.keys(a.properties)) {
+      if (!(key in b.properties)) {
+        push(changes, {
+          kind: "breaking",
+          category: "field-removed",
+          operationId,
+          path: `${path}.${key}`,
+          before: key,
+          surfaces,
+        });
+        continue;
+      }
+      const child = b.properties[key];
+      const prior = a.properties[key];
+      if (child && prior) {
+        compareSchemas(`${path}.${key}`, prior, child, leftSchemas, rightSchemas, surfaces, operationId, changes);
+      }
+    }
+    for (const key of Object.keys(b.properties)) {
+      if (!(key in a.properties) && !b.required.includes(key)) {
+        push(changes, {
+          kind: "safe",
+          category: "field-added",
+          operationId,
+          path: `${path}.${key}`,
+          after: key,
+          surfaces,
+        });
+      }
+    }
+    for (const key of a.required) {
+      if (!b.required.includes(key)) {
+        push(changes, {
+          kind: "warning",
+          category: "required-removed",
+          operationId,
+          path: `${path}.${key}`,
+          before: key,
+          surfaces,
+        });
+      }
+    }
+    for (const key of b.required) {
+      if (!a.required.includes(key)) {
+        push(changes, {
+          kind: "breaking",
+          category: "required-added",
+          operationId,
+          path: `${path}.${key}`,
+          after: key,
+          surfaces,
+        });
+      }
+    }
+  }
+}
+
+export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []): ImpactReport {
+  const changes: Change[] = [];
+  if (before.auth !== after.auth) {
+    push(changes, {
+      kind: before.auth === "none" || after.auth !== "none" ? "breaking" : "warning",
+      category: "auth-change",
+      path: "auth",
+      before: before.auth,
+      after: after.auth,
+      surfaces: ops(after).flatMap((op) => hitsFor(after, op, scenarios)).slice(0, 12),
+    });
+  }
+
+  for (const [name, schema] of Object.entries(before.schemas)) {
+    const next = after.schemas[name];
+    if (!next) continue;
+    compareSchemas(
+      `schema.${name}`,
+      schema,
+      next,
+      before.schemas,
+      after.schemas,
+      schemaHits(name, after, scenarios).length ? schemaHits(name, after, scenarios) : schemaHits(name, before, scenarios),
+      undefined,
+      changes,
+    );
+  }
+
+  for (const { left, right } of pairOps(before, after)) {
+    if (left && !right) {
+      push(changes, {
+        kind: "breaking",
+        category: "removed-operation",
+        operationId: left.id,
+        path: `${left.method.toUpperCase()} ${left.path}`,
+        before: left.id,
+        surfaces: hitsFor(before, left, scenarios),
+      });
+      continue;
+    }
+    if (!left && right) {
+      push(changes, {
+        kind: "safe",
+        category: "added-operation",
+        operationId: right.id,
+        path: `${right.method.toUpperCase()} ${right.path}`,
+        after: right.id,
+        surfaces: hitsFor(after, right, scenarios),
+      });
+      continue;
+    }
+    if (!left || !right) continue;
+    const surfaces = hitsFor(after, right, scenarios);
+    if (left.path !== right.path) {
+      push(changes, {
+        kind: "breaking",
+        category: "path-change",
+        operationId: left.id,
+        path: left.id,
+        before: left.path,
+        after: right.path,
+        surfaces,
+      });
+    }
+    if (left.method !== right.method) {
+      push(changes, {
+        kind: "breaking",
+        category: "method-change",
+        operationId: left.id,
+        path: left.id,
+        before: left.method,
+        after: right.method,
+        surfaces,
+      });
+    }
+    if (left.successStatus !== right.successStatus) {
+      push(changes, {
+        kind: "warning",
+        category: "status-change",
+        operationId: left.id,
+        path: left.id,
+        before: left.successStatus,
+        after: right.successStatus,
+        surfaces,
+      });
+    }
+    if (!left.deprecated && right.deprecated) {
+      push(changes, {
+        kind: "warning",
+        category: "deprecated",
+        operationId: left.id,
+        path: left.id,
+        after: true,
+        surfaces,
+      });
+    }
+    for (const status of left.errorStatuses) {
+      if (!right.errorStatuses.includes(status)) {
+        push(changes, {
+          kind: "warning",
+          category: "error-status-removed",
+          operationId: left.id,
+          path: left.id,
+          before: status,
+          surfaces,
+        });
+      }
+    }
+    for (const status of right.errorStatuses) {
+      if (!left.errorStatuses.includes(status)) {
+        push(changes, {
+          kind: "safe",
+          category: "error-status-added",
+          operationId: left.id,
+          path: left.id,
+          after: status,
+          surfaces,
+        });
+      }
+    }
+    if (left.body && right.body) {
+      compareSchemas(`op.${left.id}.body`, left.body, right.body, before.schemas, after.schemas, surfaces, left.id, changes);
+    }
+    compareSchemas(`op.${left.id}.success`, left.success, right.success, before.schemas, after.schemas, surfaces, left.id, changes);
+  }
+
+  const unique: Change[] = [];
+  const seen = new Set<string>();
+  for (const change of changes) {
+    const key = `${change.kind}:${change.category}:${change.path.split(".").at(-1)}:${JSON.stringify(change.before)}:${JSON.stringify(change.after)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(change);
+  }
+  const rank: Record<ImpactKind, number> = { breaking: 0, warning: 1, safe: 2 };
+  unique.sort((a, b) => rank[a.kind] - rank[b.kind] || a.path.localeCompare(b.path));
+  return {
+    from: { name: before.name, version: before.version, operations: before.source.operationCount },
+    to: { name: after.name, version: after.version, operations: after.source.operationCount },
+    breaking: unique.filter((item) => item.kind === "breaking").length,
+    warning: unique.filter((item) => item.kind === "warning").length,
+    safe: unique.filter((item) => item.kind === "safe").length,
+    changes: unique,
+  };
+}
+
+export function formatImpact(report: ImpactReport): string {
+  const lines = [
+    `# API change impact`,
+    ``,
+    `${report.from.name} ${report.from.version} (${report.from.operations} ops) → ${report.to.name} ${report.to.version} (${report.to.operations} ops)`,
+    ``,
+    `| Kind | Count |`,
+    `| --- | --- |`,
+    `| breaking | ${report.breaking} |`,
+    `| warning | ${report.warning} |`,
+    `| safe | ${report.safe} |`,
+    ``,
+  ];
+  for (const change of report.changes) {
+    const surfaces = [...new Set(change.surfaces.map((hit) => hit.surface))].join(", ");
+    lines.push(`## ${change.id} ${change.kind} ${change.category}`);
+    lines.push(``);
+    lines.push(`${change.path}${change.operationId ? ` · ${change.operationId}` : ""}`);
+    if (change.before !== undefined) lines.push(`before: ${JSON.stringify(change.before)}`);
+    if (change.after !== undefined) lines.push(`after: ${JSON.stringify(change.after)}`);
+    lines.push(`surfaces: ${surfaces || "none"}`);
+    const named = change.surfaces.filter((hit) => hit.surface === "scenarios" || hit.surface === "cli").map((hit) => hit.name);
+    if (named.length) lines.push(`hits: ${named.join(", ")}`);
+    lines.push(``);
+  }
+  return `${lines.join("\n")}\n`;
+}

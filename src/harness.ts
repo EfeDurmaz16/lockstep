@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -7,6 +7,8 @@ import ts from "typescript";
 import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
 import { jsIdent, pyIdent } from "./ident.js";
+import { jsonEqual, meaningfulHeaderDiff } from "./normalize.js";
+import { classifySeverity, type Severity } from "./severity.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -18,6 +20,26 @@ export interface Step {
   query?: Record<string, string | number | boolean | undefined>;
 }
 
+export interface RunOptions {
+  baseUrl: string;
+  token?: string;
+  headers?: Record<string, string>;
+}
+
+export interface RequestTrace {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+}
+
+export interface ResponseTrace {
+  status: number;
+  headers: Record<string, string>;
+  body?: unknown;
+}
+
 export interface Observation {
   surface: Surface;
   step: string;
@@ -25,6 +47,10 @@ export interface Observation {
   status?: number;
   value?: unknown;
   error?: string;
+  request?: RequestTrace;
+  response?: ResponseTrace;
+  label?: string;
+  clientId?: string;
 }
 
 export interface Mismatch {
@@ -33,6 +59,11 @@ export interface Mismatch {
   expected: unknown;
   observed: unknown;
   cause: string;
+  severity: Severity;
+  expectedStatus?: number;
+  observedStatus?: number;
+  label?: string;
+  clientId?: string;
 }
 
 export interface ConformanceReport {
@@ -42,20 +73,8 @@ export interface ConformanceReport {
   mismatches: Mismatch[];
 }
 
-function normalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(normalize);
-  if (value && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) {
-      out[key] = normalize((value as Record<string, unknown>)[key]);
-    }
-    return out;
-  }
-  return value;
-}
-
-function equal(a: unknown, b: unknown): boolean {
-  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+export function asRunOptions(baseUrlOrOptions: string | RunOptions): RunOptions {
+  return typeof baseUrlOrOptions === "string" ? { baseUrl: baseUrlOrOptions } : baseUrlOrOptions;
 }
 
 function findOp(api: ApiIR, id: string): Operation {
@@ -74,21 +93,59 @@ function fillPath(path: string, args: Record<string, unknown>): string {
   });
 }
 
-export async function runHttp(api: ApiIR, steps: Step[], baseUrl: string): Promise<Observation[]> {
+function joinUrl(baseUrl: string, path: string): URL {
+  return new URL(`${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
+}
+
+function authHeaders(options: RunOptions, hasBody: boolean): Record<string, string> {
+  const headers: Record<string, string> = { accept: "application/json", ...options.headers };
+  if (options.token) headers.authorization = `Bearer ${options.token}`;
+  if (hasBody) headers["content-type"] = "application/json";
+  return headers;
+}
+
+function headerMap(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {};
+  headers.forEach((value, key) => {
+    out[key.toLowerCase()] = value;
+  });
+  return out;
+}
+
+export async function runHttp(
+  api: ApiIR,
+  steps: Step[],
+  baseUrlOrOptions: string | RunOptions,
+): Promise<Observation[]> {
+  const options = asRunOptions(baseUrlOrOptions);
   const out: Observation[] = [];
   for (const step of steps) {
     const op = findOp(api, step.operationId);
     const path = fillPath(op.path, step.args);
-    const url = new URL(`${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
+    const url = joinUrl(options.baseUrl, path);
     if (step.query) {
       for (const [key, value] of Object.entries(step.query)) {
         if (value !== undefined) url.searchParams.set(key, String(value));
       }
     }
+    const headers = authHeaders(options, step.body !== undefined);
+    const request: RequestTrace = {
+      method: op.method.toUpperCase(),
+      url: url.toString(),
+      headers,
+      query: step.query
+        ? Object.fromEntries(
+            Object.entries(step.query)
+              .filter(([, value]) => value !== undefined)
+              .map(([key, value]) => [key, String(value)]),
+          )
+        : undefined,
+      body: step.body,
+    };
     try {
       const response = await fetch(url, {
         method: op.method.toUpperCase(),
-        headers: step.body ? { "content-type": "application/json" } : undefined,
+        headers,
         body: step.body === undefined ? undefined : JSON.stringify(step.body),
       });
       const text = await response.text();
@@ -99,6 +156,8 @@ export async function runHttp(api: ApiIR, steps: Step[], baseUrl: string): Promi
         ok: response.ok,
         status: response.status,
         value,
+        request,
+        response: { status: response.status, headers: headerMap(response.headers), body: value },
       });
     } catch (error) {
       out.push({
@@ -106,6 +165,7 @@ export async function runHttp(api: ApiIR, steps: Step[], baseUrl: string): Promi
         step: step.name,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        request,
       });
     }
   }
@@ -129,19 +189,38 @@ function loadableSdk(sdkPath: string): string {
   return out;
 }
 
+function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTrace {
+  const op = findOp(api, step.operationId);
+  const path = fillPath(op.path, step.args);
+  const url = joinUrl(options.baseUrl, path);
+  if (step.query) {
+    for (const [key, value] of Object.entries(step.query)) {
+      if (value !== undefined) url.searchParams.set(key, String(value));
+    }
+  }
+  return {
+    method: op.method.toUpperCase(),
+    url: url.toString(),
+    headers: authHeaders(options, step.body !== undefined),
+    body: step.body,
+  };
+}
+
 export async function runTs(
   sdkPath: string,
   className: string,
   api: ApiIR,
   steps: Step[],
-  baseUrl: string,
+  baseUrlOrOptions: string | RunOptions,
 ): Promise<Observation[]> {
+  const options = asRunOptions(baseUrlOrOptions);
   const mod = await import(pathToFileURL(loadableSdk(sdkPath)).href);
   const Client = mod[className];
-  const client = new Client({ baseUrl });
+  const client = new Client({ baseUrl: options.baseUrl, token: options.token });
   const out: Observation[] = [];
   for (const step of steps) {
     const op = findOp(api, step.operationId);
+    const request = plannedRequest(api, step, options);
     try {
       const args = [
         ...op.pathParams.map((p) => step.args[p.name]),
@@ -151,25 +230,41 @@ export async function runTs(
       const method = typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId);
       const value = await client[method](...args);
       validateValue(op.success, value, step.name);
-      out.push({ surface: "ts", step: step.name, ok: true, value });
+      out.push({
+        surface: "ts",
+        step: step.name,
+        ok: true,
+        value,
+        request,
+        response: { status: 200, headers: {}, body: value },
+      });
     } catch (error) {
       out.push({
         surface: "ts",
         step: step.name,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
+        request,
       });
     }
   }
   return out;
 }
 
-export async function runPython(sdkPath: string, className: string, api: ApiIR, steps: Step[], baseUrl: string): Promise<Observation[]> {
+export async function runPython(
+  sdkPath: string,
+  className: string,
+  api: ApiIR,
+  steps: Step[],
+  baseUrlOrOptions: string | RunOptions,
+): Promise<Observation[]> {
+  const options = asRunOptions(baseUrlOrOptions);
   const script = `
-import json, sys
+import json, os, sys
 sys.path.insert(0, ${JSON.stringify(sdkPath.replace(/\/sdk\.py$/, ""))})
 from sdk import ${className}
-client = ${className}(${JSON.stringify(baseUrl)})
+token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
+client = ${className}(${JSON.stringify(options.baseUrl)}, token)
 steps = json.loads(sys.stdin.read())
 out = []
 for step in steps:
@@ -195,31 +290,51 @@ for step in steps:
         out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error)})
 print(json.dumps(out))
 `;
-  const file = join(tmpdir(), `lockstep-py-${Date.now()}.py`);
+  const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);
   writeFileSync(file, script);
   return new Promise((resolve) => {
-    const child = spawn("python3", [file], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("python3", [file], {
+      stdio: ["pipe", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
+      },
+    });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
+      try {
+        unlinkSync(file);
+      } catch {
+        /* already gone */
+      }
       resolve(
         steps.map((step) => ({
           surface: "py" as const,
           step: step.name,
           ok: false,
           error: stderr || "python3 timed out",
+          request: plannedRequest(api, step, options),
         })),
       );
-    }, 15_000);
+    }, 30_000);
     child.stdout.on("data", (chunk) => {
       stdout += String(chunk);
     });
     child.stderr.on("data", (chunk) => {
       stderr += String(chunk);
     });
+    const cleanup = (): void => {
+      try {
+        unlinkSync(file);
+      } catch {
+        /* already gone */
+      }
+    };
     child.on("close", (status) => {
       clearTimeout(timer);
+      cleanup();
       if (status !== 0) {
         resolve(
           steps.map((step) => ({
@@ -227,11 +342,18 @@ print(json.dumps(out))
             step: step.name,
             ok: false,
             error: stderr || stdout || "python3 failed",
+            request: plannedRequest(api, step, options),
           })),
         );
         return;
       }
-      resolve(JSON.parse(stdout) as Observation[]);
+      const parsed = JSON.parse(stdout) as Observation[];
+      resolve(
+        parsed.map((row, index) => ({
+          ...row,
+          request: plannedRequest(api, steps[index] ?? { name: row.step, operationId: "", args: {} }, options),
+        })),
+      );
     });
     child.stdin.write(JSON.stringify(steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) }))));
     child.stdin.end();
@@ -242,22 +364,41 @@ export function compare(
   oracle: Observation[],
   others: Observation[],
   schemas: Record<string, Schema>,
+  ignore: string[] = [],
 ): ConformanceReport {
   const mismatches: Mismatch[] = [];
   const observations = [...oracle, ...others];
   for (const observed of others) {
     const expected = oracle.find((item) => item.step === observed.step);
     if (!expected) continue;
-    if (!expected.ok && !observed.ok) continue;
-    if (expected.ok !== observed.ok || !equal(expected.value, observed.value)) {
-      const cause = describeCause(expected.value, observed.value);
-      mismatches.push({
-        step: observed.step,
-        surface: observed.surface,
-        expected: expected.value,
-        observed: observed.value ?? observed.error,
-        cause,
-      });
+    if (!expected.ok && !observed.ok) {
+      if (
+        expected.status !== undefined &&
+        observed.status !== undefined &&
+        expected.status !== observed.status
+      ) {
+        mismatches.push(makeMismatch(expected, observed, `status: expected ${expected.status}, observed ${observed.status}`));
+      }
+      continue;
+    }
+    if (expected.ok !== observed.ok) {
+      const cause = expected.ok
+        ? `${observed.label ?? observed.surface} failed while HTTP succeeded: ${observed.error ?? "error"}`
+        : `HTTP failed while ${observed.label ?? observed.surface} succeeded: ${expected.error ?? expected.status}`;
+      mismatches.push(makeMismatch(expected, observed, cause));
+      continue;
+    }
+    if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
+      mismatches.push(makeMismatch(expected, observed, `status: expected ${expected.status}, observed ${observed.status}`));
+      continue;
+    }
+    const headerCause = meaningfulHeaderDiff(expected.request?.headers, observed.request?.headers);
+    if (headerCause) {
+      mismatches.push(makeMismatch(expected, observed, headerCause));
+      continue;
+    }
+    if (!jsonEqual(expected.value, observed.value, ignore)) {
+      mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
   }
   void schemas;
@@ -269,15 +410,41 @@ export function compare(
   };
 }
 
+function makeMismatch(expected: Observation, observed: Observation, cause: string): Mismatch {
+  return {
+    step: observed.step,
+    surface: observed.surface,
+    expected: expected.value,
+    observed: observed.value ?? observed.error,
+    cause,
+    severity: classifySeverity({
+      httpOk: expected.ok,
+      clientOk: observed.ok,
+      cause,
+      expected: expected.value,
+      observed: observed.value ?? observed.error,
+    }),
+    expectedStatus: expected.status,
+    observedStatus: observed.status,
+    label: observed.label,
+    clientId: observed.clientId,
+  };
+}
+
 function describeCause(expected: unknown, observed: unknown): string {
   if (isRecord(expected) && isRecord(observed)) {
+    const missing = Object.keys(expected).filter((key) => !(key in observed));
+    const extra = Object.keys(observed).filter((key) => !(key in expected));
+    if (missing.length === 1 && extra.length === 1) {
+      return `${missing[0]} renamed to ${extra[0]}`;
+    }
     for (const key of new Set([...Object.keys(expected), ...Object.keys(observed)])) {
-      if (!equal(expected[key], observed[key])) {
+      if (!jsonEqual(expected[key], observed[key])) {
         const exp = expected[key];
         const obs = observed[key];
-        if (typeof exp === "string" && obs === null) {
-          return `${key}: expected string, observed null`;
-        }
+        if (!(key in observed)) return `${key}: missing field`;
+        if (!(key in expected)) return `${key}: extra field`;
+        if (typeof exp === "string" && obs === null) return `${key}: expected string, observed null`;
         return `${key}: expected ${JSON.stringify(exp)}, observed ${JSON.stringify(obs)}`;
       }
     }
@@ -290,14 +457,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function formatReport(report: ConformanceReport): string {
-  const lines = [
-    `oracle: ${report.oracle}`,
-    `ok: ${report.ok}`,
-    "",
-  ];
+  const lines = [`oracle: ${report.oracle}`, `ok: ${report.ok}`, ""];
   for (const mismatch of report.mismatches) {
-    lines.push(`${mismatch.surface.toUpperCase()}: FAIL`);
+    lines.push(`${(mismatch.label ?? mismatch.surface).toUpperCase()}: FAIL`);
     lines.push(`  step: ${mismatch.step}`);
+    lines.push(`  severity: ${mismatch.severity}`);
     lines.push(`  cause: ${mismatch.cause}`);
     lines.push(`  expected: ${JSON.stringify(mismatch.expected)}`);
     lines.push(`  observed: ${JSON.stringify(mismatch.observed)}`);

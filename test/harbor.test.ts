@@ -1,0 +1,57 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { startHarborServer } from "../examples/harbor/server.js";
+import { loadAuditConfig, runAudit } from "../src/audit.js";
+import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces } from "../src/generate.js";
+
+describe("Harbor generator", () => {
+  it("does not send query parameters as a GET body", () => {
+    const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+    const ir = parseOpenApi("harbor", spec);
+    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    expect(ts).toContain("undefined, query");
+    expect(ts).not.toMatch(/this\.request\("GET", `[^`]+`, query\)/);
+  });
+});
+
+describe("Harbor reference sandbox", () => {
+  it("detects four published Python lies, then goes green after the fix", async () => {
+    const server = await startHarborServer(0);
+    const config = loadAuditConfig(resolve("examples/harbor/audit.json"));
+    const before = await runAudit(config, {
+      baseUrl: server.url,
+      token: server.token,
+      out: mkdtempSync(join(tmpdir(), "harbor-before-")),
+    });
+    const after = await runAudit(
+      {
+        ...config,
+        clients: config.clients?.map((client) =>
+          client.id === "published-py"
+            ? {
+                ...client,
+                path: resolve("examples/harbor/clients/python-fixed/sdk.py"),
+                label: "Published Python 0.1.1",
+              }
+            : client,
+        ),
+      },
+      { baseUrl: server.url, token: server.token, out: mkdtempSync(join(tmpdir(), "harbor-after-")) },
+    );
+    await server.close();
+
+    expect(before.runs).toHaveLength(12);
+    expect(before.findings.length).toBeGreaterThanOrEqual(4);
+    expect(before.findings.some((finding) => /email: expected string, observed null/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => /status renamed to state/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => /failed: 404/.test(finding.cause))).toBe(true);
+    expect(before.findings.some((finding) => finding.step === "list page 2")).toBe(true);
+    const publishedTs = before.findings.filter((finding) => finding.client.includes("TypeScript 0.1.0"));
+    expect(publishedTs).toHaveLength(0);
+    expect(after.findings).toHaveLength(0);
+  }, 60_000);
+});

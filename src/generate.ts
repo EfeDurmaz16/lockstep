@@ -136,6 +136,14 @@ function methodId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
   return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
 }
 
+function tsQueryType(params: { name: string; schema: Schema; required: boolean }[], sanitize: boolean): string {
+  const fields = params.map((param) => {
+    const name = sanitize ? jsIdent(param.name) : param.name;
+    return `${name}${param.required ? "" : "?"}: ${tsType(param.schema)}`;
+  });
+  return `{ ${fields.join("; ")} }`;
+}
+
 function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const methods = api.resources.flatMap((resource) =>
@@ -144,14 +152,17 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const pathArgs = op.pathParams.map((p) => `${sanitize ? jsIdent(p.name) : p.name}: ${tsType(p.schema)}`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push(`body: ${tsType(op.body)}`);
-      if (op.queryParams.length) extra.push("query?: Record<string, string | number | boolean | undefined>");
+      if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize)}`);
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
       const pathExpr = interpolatePath(op.path, sanitize);
-      const bodySend = op.body ? ", body" : "";
+      const extras: string[] = [];
+      extras.push(op.body ? "body" : "undefined");
+      if (op.queryParams.length) extras.push("query");
+      const sendArgs = extras.includes("query") || op.body ? `, ${extras.join(", ")}` : "";
       const paramFields = op.pathParams.map((p) => (sanitize ? jsIdent(p.name) : p.name)).join(", ");
       return `  async ${id}(${args}): Promise<${tsType(op.success)}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`${bodySend}${op.queryParams.length ? ", query" : ""});
+    return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`${sendArgs});
   }`;
     }),
   );

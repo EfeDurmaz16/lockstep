@@ -11,3 +11,8 @@ export {
   type Step,
   type ConformanceReport,
 } from "./harness.js";
+export { parseScenarioDoc, executeScenario } from "./scenario.js";
+export { runAudit, loadAuditConfig } from "./audit.js";
+export { diffIr, formatImpact } from "./impact.js";
+export { formatFailures } from "./format.js";
+export { NORMALIZE_RULES } from "./normalize.js";

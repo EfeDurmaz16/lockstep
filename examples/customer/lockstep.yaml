@@ -1,0 +1,32 @@
+# Customer audit. Fill this in. Do not put secrets in this file.
+# Token comes from the environment named in api.tokenEnv.
+
+name: Customer API
+company: Customer
+mode: live
+includeGenerated: false
+
+api:
+  spec: ./openapi.yaml
+  baseUrl: https://sandbox.example.com
+  tokenEnv: LOCKSTEP_TOKEN
+
+# Official SDKs are usually not Lockstep-shaped. Point at a thin adapter
+# that constructs the published client and exposes operation ids as methods.
+clients:
+  - id: published-ts
+    label: Published TypeScript
+    language: ts
+    path: ./adapters/typescript.ts
+    className: CustomerClient
+    kind: published
+    package: example-sdk
+  - id: published-py
+    label: Published Python
+    language: py
+    path: ./adapters/python.py
+    className: CustomerClient
+    kind: published
+    package: example-sdk
+
+scenarios: ./scenarios/proposed.yaml

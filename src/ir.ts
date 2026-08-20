@@ -51,6 +51,8 @@ export interface Operation {
   destructive: boolean;
   idempotent: boolean;
   summary?: string;
+  deprecated?: boolean;
+  errorStatuses: number[];
 }
 
 export interface Resource {

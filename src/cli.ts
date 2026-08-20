@@ -9,20 +9,34 @@ import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
+import { loadAuditConfig, runAudit } from "./audit.js";
+import { runHarborDemo } from "./harbor-demo.js";
+import { runBakeoff } from "./bakeoff.js";
+import { proposedYaml } from "./propose.js";
+import { diffIr, formatImpact } from "./impact.js";
+import { loadScenarios } from "./audit.js";
 import type { ApiIR } from "./ir.js";
 
 function usage(): never {
   process.stderr.write(`lockstep <command>
 
+  analyze <openapi> [--out ir.json]
   ingest <openapi> --out ir.json
   generate <openapi> --out <dir> [--python-lie] [--sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
+  diff <old-openapi> <new-openapi> [--scenarios file] [--json]
   stats <openapi-or-ir>
   demo-lies
   corpus-stats <manifest.json>
   campaign [--sanitize] [--limit N]
   drift
   live
+  audit --config <audit.json|lockstep.yaml> [--base-url <url>] [--out <dir>]
+  propose <openapi> [--out scenarios.yaml]
+  init [--out lockstep.yaml]
+  demo-harbor
+  demo-evolve
+  bakeoff
   run <openapi-or-url>
 `);
   process.exit(2);
@@ -177,6 +191,25 @@ async function corpusStats(manifestPath: string): Promise<void> {
 async function main(): Promise<void> {
   const [command, ...argv] = process.argv.slice(2);
   if (!command) usage();
+  if (command === "analyze") {
+    if (!argv[0]) usage();
+    const ir = loadOpenApi(resolve(argv[0]));
+    const out = arg("--out", argv);
+    if (out) writeJson(resolve(out), ir);
+    stats(argv[0]);
+    return;
+  }
+  if (command === "diff") {
+    if (!argv[0] || !argv[1]) usage();
+    const before = loadOpenApi(resolve(argv[0]));
+    const after = loadOpenApi(resolve(argv[1]));
+    const scenarioPath = arg("--scenarios", argv);
+    const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
+    const report = diffIr(before, after, scenarios);
+    if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    else process.stdout.write(formatImpact(report));
+    process.exit(report.breaking ? 1 : 0);
+  }
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
   if (command === "check") return check(argv);
@@ -212,6 +245,75 @@ async function main(): Promise<void> {
     }
     return;
   }
+  if (command === "propose") {
+    const file = argv[0];
+    if (!file) usage();
+    const ir = loadOpenApi(resolve(file));
+    const out = resolve(arg("--out", argv) ?? "scenarios/proposed.yaml");
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, proposedYaml(ir));
+    process.stdout.write(`proposed scenarios → ${out}\n`);
+    process.stdout.write("Replace TODO_* values. Review delete steps. Do not run them on a shared sandbox without a human.\n");
+    return;
+  }
+  if (command === "init") {
+    const out = resolve(arg("--out", argv) ?? "lockstep.yaml");
+    const template = readFileSync(resolve("examples/customer/lockstep.yaml"), "utf8");
+    writeFileSync(out, template);
+    process.stdout.write(`wrote ${out}\n`);
+    process.stdout.write("Set LOCKSTEP_TOKEN. Point spec, baseUrl, and published client adapters at the customer.\n");
+    return;
+  }
+  if (command === "audit") {
+    const configPath = arg("--config", argv) ?? argv[0];
+    if (!configPath) usage();
+    const config = loadAuditConfig(resolve(configPath));
+    const result = await runAudit(config, {
+      baseUrl: arg("--base-url", argv),
+      token: process.env[config.tokenEnv ?? "LOCKSTEP_TOKEN"] || arg("--token", argv),
+      out: resolve(arg("--out", argv) ?? "lockstep-audit"),
+    });
+    process.stdout.write(`${result.name}: ${result.findings.length} findings, ${result.runs.length} scenarios, mode ${result.mode}\n`);
+    for (const finding of result.findings) {
+      process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}\n`);
+    }
+    process.exit(result.findings.length ? 1 : 0);
+  }
+  if (command === "demo-evolve") {
+    const before = loadOpenApi(resolve("examples/harbor/openapi.yaml"));
+    const after = loadOpenApi(resolve("examples/harbor/openapi-v2.yaml"));
+    const generated = generateSurfaces(before, { sanitizeIds: true });
+    const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
+    const report = diffIr(before, after, scenarios);
+    process.stdout.write("UNDERSTAND\n");
+    process.stdout.write(`${before.name} ${before.version}: ${before.source.operationCount} operations\n`);
+    process.stdout.write("GENERATE\n");
+    process.stdout.write(`  ${Object.keys(generated.files).filter((name) => !name.startsWith("skills/")).join("\n  ")}\n`);
+    process.stdout.write("VERIFY\n");
+    process.stdout.write("  Harbor published Python 0.1.0: 4 findings (see demo-harbor)\n");
+    process.stdout.write("EVOLVE\n");
+    process.stdout.write(formatImpact(report));
+    process.exit(report.breaking ? 1 : 0);
+  }
+  if (command === "demo-harbor") {
+    const demo = await runHarborDemo(process.cwd());
+    process.stdout.write(`BEFORE ${demo.before.findings.length} findings\n`);
+    for (const finding of demo.before.findings) {
+      process.stdout.write(`  ${finding.severity} ${finding.step}: ${finding.cause}\n`);
+    }
+    process.stdout.write(`AFTER ${demo.after.findings.length} findings\n`);
+    if (demo.before.findings.length > 0 && demo.after.findings.length === 0) {
+      process.stdout.write("published Python FAIL → PASS. suite is green.\n");
+      return;
+    }
+    process.exit(1);
+  }
+  if (command === "bakeoff") {
+    const rows = runBakeoff(process.cwd());
+    const mcp = rows.filter((row) => row.mcp).length;
+    process.stdout.write(`bakeoff: ${rows.length} tasks, MCP exposed ${mcp}. no LLM was run.\n`);
+    return;
+  }
   if (command === "run") {
     if (!argv[0]) usage();
     return runSpec(argv[0]);
@@ -227,6 +329,7 @@ function looksLikeSpec(value: string): boolean {
 async function runSpec(target: string): Promise<void> {
   let text: string;
   let source = target;
+  if (target.startsWith("file:")) throw new Error("refusing file URLs");
   if (/^https?:\/\//.test(target)) {
     const response = await fetch(target, { headers: { "user-agent": "lockstep/0.1" } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);

@@ -20,6 +20,9 @@
     "campaign:sanitize": "node dist/src/cli.js campaign --sanitize",
     "drift": "node dist/src/cli.js drift",
     "live": "node dist/src/cli.js live",
+    "audit": "node dist/src/cli.js audit --config examples/harbor/audit.json",
+    "demo:harbor": "node dist/src/cli.js demo-harbor",
+    "demo:evolve": "node dist/src/cli.js demo-evolve",
     "dev:web": "pnpm --dir apps/web dev",
     "build:web": "pnpm --dir apps/web build"
   },

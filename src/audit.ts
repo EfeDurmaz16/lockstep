@@ -1,0 +1,698 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import ts from "typescript";
+import { parse as parseYaml } from "yaml";
+import type { ApiIR } from "./ir.js";
+import { parseOpenApi } from "./parse.js";
+import { clientClassName, generateSurfaces } from "./generate.js";
+import { writeGenerated } from "./write.js";
+import { formatFailures } from "./format.js";
+import type { Mismatch } from "./harness.js";
+import { executeScenario, parseScenarioDoc, type ClientTarget, type Scenario, type ScenarioDoc, type ScenarioRun } from "./scenario.js";
+import { lookupNpm, lookupPypi, type PackageVersion } from "./packages.js";
+import { buyerImpact, type Severity } from "./severity.js";
+import { NORMALIZE_RULES } from "./normalize.js";
+import { REDACTED, redactString, redactValue, secretsFrom } from "./redact.js";
+
+export type AuditMode = "static" | "replay" | "live";
+
+export interface AuditConfig {
+  name: string;
+  company?: string;
+  mode: AuditMode;
+  spec: string;
+  scenarios?: string;
+  token?: string;
+  tokenEnv?: string;
+  baseUrl?: string;
+  clients?: ClientTarget[];
+  packages?: { npm?: string[]; pypi?: string[] };
+  includeGenerated?: boolean;
+  redactExtraKeys?: string[];
+}
+
+export interface AuditFinding {
+  id: string;
+  title: string;
+  severity: Severity;
+  client: string;
+  step: string;
+  cause: string;
+  expected: unknown;
+  observed: unknown;
+  impact: string;
+  reproduce: string;
+  confidence: "high" | "medium" | "low";
+}
+
+export interface AuditResult {
+  name: string;
+  company?: string;
+  mode: AuditMode;
+  date: string;
+  ir: ApiIR;
+  operations: number;
+  resources: number;
+  auth: string;
+  generated: boolean;
+  tsCompile: boolean;
+  pyCompile: boolean;
+  packages: PackageVersion[];
+  runs: ScenarioRun[];
+  findings: AuditFinding[];
+  before?: { ok: boolean; findings: number };
+  after?: { ok: boolean; findings: number };
+  startedAt?: number;
+  finishedAt?: number;
+  timeToFirstFindingMs?: number;
+}
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+export function loadAuditConfig(path: string): AuditConfig {
+  const text = readFileSync(path, "utf8");
+  const raw = (path.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as AuditConfig & {
+    api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
+  };
+  const root = dirname(resolve(path));
+  const spec = raw.api?.spec ?? raw.spec;
+  if (!spec) throw new Error("audit config needs spec or api.spec");
+  const tokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN";
+  const fromEnv = process.env[tokenEnv];
+  return {
+    ...raw,
+    spec: resolve(root, spec),
+    baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
+    tokenEnv,
+    token: fromEnv || raw.token,
+    scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
+    includeGenerated: raw.includeGenerated === true,
+    clients: (raw.clients ?? []).map((client) => ({ ...client, path: resolve(root, client.path) })),
+  };
+}
+
+export function loadScenarios(target: string): ScenarioDoc {
+  if (target.endsWith(".yaml") || target.endsWith(".yml") || target.endsWith(".json")) {
+    return parseScenarioDoc(readFileSync(target, "utf8"));
+  }
+  const files = readdirSync(target).filter((name) => /\.(ya?ml|json)$/.test(name));
+  const scenarios: Scenario[] = [];
+  let name: string | undefined;
+  let token: string | undefined;
+  for (const file of files) {
+    const doc = parseScenarioDoc(readFileSync(join(target, file), "utf8"));
+    name ??= doc.name;
+    token ??= doc.token;
+    scenarios.push(...doc.scenarios);
+  }
+  return { name, token, scenarios };
+}
+
+function compileTs(source: string): boolean {
+  const result = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, strict: true },
+    reportDiagnostics: true,
+    fileName: "sdk.ts",
+  });
+  const errors = (result.diagnostics ?? []).filter((item) => item.category === ts.DiagnosticCategory.Error);
+  return errors.length === 0 && Boolean(result.outputText.trim());
+}
+
+function compilePy(file: string): Promise<boolean> {
+  return new Promise((resolvePromise) => {
+    const child = spawn("python3", ["-m", "py_compile", file], { stdio: ["ignore", "ignore", "pipe"] });
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolvePromise(false);
+    }, 15_000);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolvePromise(code === 0);
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolvePromise(false);
+    });
+  });
+}
+
+function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
+  const out: AuditFinding[] = [];
+  let n = 0;
+  for (const run of runs) {
+    for (const mismatch of run.report.mismatches) {
+      n += 1;
+      const id = `F${String(n).padStart(2, "0")}`;
+      out.push({
+        id,
+        title: `${mismatch.label ?? mismatch.surface} disagrees on ${mismatch.step}`,
+        severity: mismatch.severity,
+        client: mismatch.label ?? mismatch.surface,
+        step: mismatch.step,
+        cause: mismatch.cause,
+        expected: mismatch.expected,
+        observed: mismatch.observed,
+        impact: buyerImpact(mismatch.severity),
+        reproduce: `lockstep audit --config <audit.json> --base-url $API --out ./lockstep-audit`,
+        confidence: "high",
+      });
+    }
+  }
+  const rank: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, informational: 4 };
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
+}
+
+export async function runAudit(config: AuditConfig, options?: { baseUrl?: string; token?: string; out?: string }): Promise<AuditResult> {
+  const startedAt = Date.now();
+  const specText = readFileSync(config.spec, "utf8");
+  const ir = parseOpenApi(config.spec, specText);
+  const generated = generateSurfaces(ir, { sanitizeIds: true });
+  const includeGenerated = options?.out ? config.includeGenerated === true : false;
+  const genDir = options?.out && includeGenerated ? join(options.out, "artifacts", "generated") : undefined;
+  if (genDir) writeGenerated(genDir, generated.files);
+  const tsCompile = compileTs(generated.files["sdk.ts"] ?? "");
+  const pySource = generated.files["sdk.py"] ?? "";
+  const pyFile = genDir ? join(genDir, "sdk.py") : join(tmpdir(), `lockstep-audit-${Date.now()}.py`);
+  if (!genDir) writeFileSync(pyFile, pySource);
+  const pyCompile = await compilePy(pyFile);
+
+  const packages: PackageVersion[] = [];
+  for (const name of config.packages?.npm ?? []) packages.push(await lookupNpm(name));
+  for (const name of config.packages?.pypi ?? []) packages.push(await lookupPypi(name));
+
+  const clients: ClientTarget[] = [...(config.clients ?? [])];
+  if (genDir) {
+    clients.unshift(
+      {
+        id: "generated-ts",
+        label: "Generated TypeScript",
+        language: "ts",
+        path: join(genDir, "sdk.ts"),
+        className: clientClassName(ir),
+        kind: "generated",
+      },
+      {
+        id: "generated-py",
+        label: "Generated Python",
+        language: "py",
+        path: join(genDir, "sdk.py"),
+        className: clientClassName(ir),
+        kind: "generated",
+      },
+    );
+  }
+
+  const runs: ScenarioRun[] = [];
+  const baseUrl = options?.baseUrl ?? config.baseUrl;
+  const token = options?.token ?? config.token;
+  let timeToFirstFindingMs: number | undefined;
+  if (config.mode === "live" && baseUrl && config.scenarios) {
+    const doc = loadScenarios(config.scenarios);
+    for (const scenario of doc.scenarios) {
+      const run = await executeScenario(ir, scenario, { baseUrl, token: token ?? doc.token }, clients);
+      runs.push(run);
+      if (timeToFirstFindingMs === undefined && run.report.mismatches.length) {
+        timeToFirstFindingMs = Date.now() - startedAt;
+      }
+    }
+  }
+
+  const findings = findingsFrom(runs);
+  const finishedAt = Date.now();
+  const result: AuditResult = {
+    name: config.name,
+    company: config.company,
+    mode: config.mode,
+    date: "2026-08-20",
+    ir,
+    operations: ir.source.operationCount,
+    resources: ir.resources.length,
+    auth: ir.auth,
+    generated: includeGenerated,
+    tsCompile,
+    pyCompile: Boolean(pyCompile),
+    packages,
+    runs,
+    findings,
+    startedAt,
+    finishedAt,
+    timeToFirstFindingMs,
+  };
+  if (options?.out) writeAuditFolder(options.out, result, specText, generated.files, config, token);
+  return result;
+}
+
+export function writeAuditFolder(
+  out: string,
+  result: AuditResult,
+  specText: string,
+  generated: Record<string, string>,
+  config: AuditConfig,
+  token?: string,
+): void {
+  const extras = secretsFrom(token, config.redactExtraKeys);
+  const safe = redactValue(result, extras) as AuditResult;
+  mkdirSync(out, { recursive: true });
+  mkdirSync(join(out, "findings"), { recursive: true });
+  mkdirSync(join(out, "traces"), { recursive: true });
+  mkdirSync(join(out, "scenarios"), { recursive: true });
+  mkdirSync(join(out, "ci"), { recursive: true });
+  if (config.includeGenerated) {
+    mkdirSync(join(out, "artifacts", "generated"), { recursive: true });
+    writeGenerated(join(out, "artifacts", "generated"), generated);
+  }
+  writeFileSync(join(out, "report.json"), JSON.stringify(toJson(safe), null, 2) + "\n");
+  writeFileSync(join(out, "README.md"), renderReadme(safe));
+  writeFileSync(join(out, "EXECUTIVE.md"), renderExecutive(safe));
+  writeFileSync(join(out, "FINDINGS.md"), renderFindings(safe));
+  writeFileSync(join(out, "matrix.md"), renderMatrix(safe));
+  writeFileSync(join(out, "inventory.md"), renderInventory(safe, specText));
+  writeFileSync(join(out, "clients.md"), renderClients(safe, config));
+  writeFileSync(join(out, "report.html"), renderHtml(safe));
+  writeFileSync(join(out, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
+  writeFileSync(join(out, "ci", "lockstep.yml"), renderCi());
+  writeFileSync(join(out, "normalization.md"), renderNorms());
+  for (const finding of safe.findings) {
+    writeFileSync(join(out, "findings", `${finding.id.toLowerCase()}.md`), renderFinding(finding, safe));
+  }
+  for (const run of safe.runs) {
+    writeFileSync(join(out, "traces", `${slug(run.scenario)}.json`), JSON.stringify(run, null, 2) + "\n");
+  }
+  if (config.scenarios && existsSync(config.scenarios)) {
+    const text = config.scenarios.endsWith(".yaml") || config.scenarios.endsWith(".yml") || config.scenarios.endsWith(".json")
+      ? readFileSync(config.scenarios, "utf8")
+      : readdirSync(config.scenarios)
+          .filter((name) => /\.(ya?ml|json)$/.test(name))
+          .map((name) => readFileSync(join(config.scenarios ?? "", name), "utf8"))
+          .join("\n\n");
+    writeFileSync(join(out, "scenarios", "used.yaml"), redactScenarioSource(text, extras));
+  }
+}
+
+function toJson(result: AuditResult): unknown {
+  return {
+    name: result.name,
+    company: result.company,
+    mode: result.mode,
+    date: result.date,
+    operations: result.operations,
+    resources: result.resources,
+    auth: result.auth,
+    tsCompile: result.tsCompile,
+    pyCompile: result.pyCompile,
+    packages: result.packages,
+    findings: result.findings,
+    scenarios: result.runs.map((run) => ({
+      name: run.scenario,
+      ok: run.report.ok,
+      mismatches: run.report.mismatches.length,
+    })),
+    before: result.before,
+    after: result.after,
+    timeToFirstFindingMs: result.timeToFirstFindingMs,
+    durationMs:
+      result.startedAt !== undefined && result.finishedAt !== undefined
+        ? result.finishedAt - result.startedAt
+        : undefined,
+  };
+}
+
+function redactScenarioSource(text: string, extras: string[]): string {
+  return redactString(text.replace(/^(token:\s*).+$/gm, `$1${REDACTED}`), extras);
+}
+
+function slug(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scenario";
+}
+
+function counts(findings: AuditFinding[]): Record<Severity, number> {
+  const out: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0, informational: 0 };
+  for (const finding of findings) out[finding.severity] += 1;
+  return out;
+}
+
+function renderReadme(result: AuditResult): string {
+  return [
+    `# Lockstep audit: ${result.name}`,
+    "",
+    "This folder is the deliverable. Start at `EXECUTIVE.md`.",
+    "",
+    "- `EXECUTIVE.md` is the two-minute story.",
+    "- `FINDINGS.md` is every mismatch, worst first.",
+    "- `findings/` is one file per finding, with expected, observed, and impact.",
+    "- `matrix.md` is scenario × surface.",
+    "- `traces/` is the raw HTTP and client observations.",
+    "- `reproduce.sh` reruns the suite.",
+    "- `ci/lockstep.yml` is the leftover CI workflow.",
+    "",
+    "The API is the source of truth. Clients should agree with it.",
+    "",
+  ].join("\n");
+}
+
+function renderExecutive(result: AuditResult): string {
+  const tally = counts(result.findings);
+  const top = result.findings[0];
+  const tested = result.runs.length;
+  const clients = new Set(result.runs.flatMap((run) => run.report.observations.map((item) => item.label ?? item.surface)));
+  return [
+    `# ${result.name}`,
+    "",
+    `API client conformance audit. ${result.date}. Mode: ${result.mode}.`,
+    "",
+    "## What we tested",
+    "",
+    `- API: ${result.operations} operations, ${result.resources} resources, auth ${result.auth}`,
+    `- Scenarios: ${tested}`,
+    `- Surfaces: ${[...clients].join(", ") || "inventory only"}`,
+    ...(result.timeToFirstFindingMs !== undefined
+      ? [`- Time to first finding: ${result.timeToFirstFindingMs}ms (machine time after the run started)`]
+      : []),
+    "",
+    "## What we found",
+    "",
+    `- ${result.findings.length} client/API mismatches`,
+    `- ${tally.critical} critical, ${tally.high} high, ${tally.medium} medium, ${tally.low} low`,
+    "",
+    top
+      ? [
+          "## Highest severity",
+          "",
+          `${top.title}`,
+          "",
+          `Cause: ${top.cause}`,
+          "",
+          `Impact: ${top.impact}`,
+          "",
+          `Evidence: findings/${top.id.toLowerCase()}.md`,
+          "",
+        ].join("\n")
+      : "No behavioral mismatches on the scenarios we ran.\n",
+    "## What this is not",
+    "",
+    "This is not a claim that Lockstep prevents all SDK drift.",
+    "We compare live HTTP to the clients we executed.",
+    "We do not discover undocumented paths, and we do not type-check.",
+    "",
+    "## Recommended plan",
+    "",
+    result.findings.length
+      ? [
+          "P0. Fix critical findings. Rerun the suite.",
+          "P1. Keep the leftover `ci/lockstep.yml` in the client repo.",
+          "P2. Add scenarios for the next release, not more languages.",
+          "",
+        ].join("\n")
+      : "Keep the suite in CI. Add scenarios when the API changes.\n",
+  ].join("\n");
+}
+
+function renderFindings(result: AuditResult): string {
+  if (!result.findings.length) return "# Findings\n\nNone on the executed scenarios.\n";
+  const lines = ["# Findings", "", "Worst first.", ""];
+  for (const finding of result.findings) {
+    lines.push(`## ${finding.id} ${finding.title}`);
+    lines.push("");
+    lines.push(`Severity: ${finding.severity}`);
+    lines.push(`Client: ${finding.client}`);
+    lines.push(`Step: ${finding.step}`);
+    lines.push(`Cause: ${finding.cause}`);
+    lines.push(`Impact: ${finding.impact}`);
+    lines.push("");
+    lines.push("```");
+    lines.push(`expected: ${JSON.stringify(finding.expected)}`);
+    lines.push(`observed: ${JSON.stringify(finding.observed)}`);
+    lines.push("```");
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
+function renderFinding(finding: AuditFinding, result: AuditResult): string {
+  const run = result.runs.find((item) => item.report.mismatches.some((mismatch) => mismatch.step === finding.step && mismatch.cause === finding.cause));
+  const mismatch = run?.report.mismatches.find((item) => item.step === finding.step && item.cause === finding.cause);
+  const pretty = run && mismatch ? formatFailures({ ...run.report, mismatches: [mismatch] }) : "";
+  return [
+    `# ${finding.id} ${finding.title}`,
+    "",
+    `| Field | Value |`,
+    `| --- | --- |`,
+    `| Severity | ${finding.severity} |`,
+    `| Client | ${finding.client} |`,
+    `| Step | ${finding.step} |`,
+    `| Confidence | ${finding.confidence} |`,
+    "",
+    "## Cause",
+    "",
+    finding.cause,
+    "",
+    "## Impact",
+    "",
+    finding.impact,
+    "",
+    "## Expected (HTTP)",
+    "",
+    "```json",
+    JSON.stringify(finding.expected, null, 2),
+    "```",
+    "",
+    "## Observed",
+    "",
+    "```json",
+    JSON.stringify(finding.observed, null, 2),
+    "```",
+    "",
+    pretty ? `## Diff\n\n\`\`\`\n${pretty.trim()}\n\`\`\`\n` : "",
+    "## Reproduction",
+    "",
+    "```bash",
+    finding.reproduce,
+    "```",
+    "",
+  ].join("\n");
+}
+
+function renderMatrix(result: AuditResult): string {
+  const lines = ["# Conformance matrix", "", "| Scenario | HTTP | Result | Failures |", "| --- | --- | --- | --- |"];
+  for (const run of result.runs) {
+    const http = run.report.observations.find((item) => item.surface === "http");
+    lines.push(
+      `| ${run.scenario} | ${http?.ok ? "ok" : "fail"} | ${run.report.ok ? "PASS" : "FAIL"} | ${run.report.mismatches.map((item) => item.cause).join("; ") || ""} |`,
+    );
+  }
+  if (!result.runs.length) lines.push("| (static mode) | | | |");
+  return `${lines.join("\n")}\n`;
+}
+
+function renderInventory(result: AuditResult, specText: string): string {
+  return [
+    "# Inventory",
+    "",
+    `| Item | Value |`,
+    `| --- | --- |`,
+    `| API | ${result.ir.name} ${result.ir.version} |`,
+    `| OpenAPI | ${result.ir.source.openapi} |`,
+    `| Operations | ${result.operations} |`,
+    `| Resources | ${result.resources} |`,
+    `| Auth | ${result.auth} |`,
+    `| Spec sha256 | ${sha256(specText)} |`,
+    `| Spec bytes | ${specText.length} |`,
+    "",
+    "## Resources",
+    "",
+    ...result.ir.resources.flatMap((resource) => [
+      `### ${resource.name}`,
+      "",
+      ...resource.operations.map((op) => `- \`${op.method.toUpperCase()} ${op.path}\` ${op.id}`),
+      "",
+    ]),
+  ].join("\n");
+}
+
+function renderClients(result: AuditResult, config: AuditConfig): string {
+  const lines = [
+    "# Clients",
+    "",
+    "Your API is the source of truth. Your clients should agree with it.",
+    "",
+    config.includeGenerated
+      ? "Generated TypeScript and Python were executed against HTTP because `includeGenerated` is true."
+      : "Generated clients are a compile check only. They were not compared to HTTP.",
+    "",
+    "| Client | Kind | Reality |",
+    "| --- | --- | --- |",
+    `| Generated TypeScript | compiler smoke | ${result.tsCompile ? "compiled" : "compile failed"} |`,
+    `| Generated Python | compiler smoke | ${result.pyCompile ? "compiled" : "compile failed"} |`,
+  ];
+  for (const client of config.clients ?? []) {
+    const failed = result.findings.filter((finding) => finding.client === client.label).length;
+    lines.push(
+      `| ${client.label} | ${client.kind} ${client.version ?? ""} | ${failed ? `${failed} mismatches` : result.runs.length ? "agreed with HTTP" : "not executed"} |`,
+    );
+  }
+  if (result.packages.length) {
+    lines.push("", "## Published package dates", "");
+    lines.push("| Ecosystem | Package | Version | Released |");
+    lines.push("| --- | --- | --- | --- |");
+    for (const pkg of result.packages) {
+      lines.push(`| ${pkg.ecosystem} | ${pkg.name} | ${pkg.version ?? pkg.error ?? ""} | ${pkg.released ?? ""} |`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function renderReproduce(config: AuditConfig): string {
+  const hint = basename(config.spec) === "openapi.yaml" ? "examples/harbor/audit.json" : "lockstep.yaml";
+  const envName = config.tokenEnv ?? "LOCKSTEP_TOKEN";
+  return `#!/bin/sh
+set -eu
+# Rerun this audit against a live base URL.
+# Token comes from ${envName}. Do not put it on the command line.
+# Usage: ${envName}=... ./reproduce.sh https://sandbox.example.com
+BASE="\${1:?base url}"
+: "\${${envName}:?set ${envName}}"
+node dist/src/cli.js audit --config ${JSON.stringify(hint)} --base-url "$BASE" --out ./lockstep-audit
+`;
+}
+
+function renderCi(): string {
+  return `name: lockstep
+on:
+  push:
+  pull_request:
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+      - run: node dist/src/cli.js audit --config examples/harbor/audit.json --base-url "$HARBOR_URL" --out lockstep-audit
+        env:
+          HARBOR_URL: \${{ secrets.HARBOR_URL }}
+`;
+}
+
+function renderNorms(): string {
+  return [
+    "# Normalization rules",
+    "",
+    "HTTP is the oracle. These rules decide what is a lie.",
+    "",
+    "| Id | Applies | We do | We fail when |",
+    "| --- | --- | --- | --- |",
+    ...NORMALIZE_RULES.map((rule) => `| ${rule.id} | ${rule.applies} | ${rule.action} | ${rule.fail_when} |`),
+    "",
+  ].join("\n");
+}
+
+function renderHtml(result: AuditResult): string {
+  const tally = counts(result.findings);
+  const top = result.findings[0];
+  const rows = result.runs
+    .map((run) => {
+      const klass = run.report.ok ? "pass" : "fail";
+      return `<tr class="${klass}"><td>${escape(run.scenario)}</td><td>${run.report.ok ? "PASS" : "FAIL"}</td><td>${escape(run.report.mismatches.map((item) => item.cause).join("; "))}</td></tr>`;
+    })
+    .join("");
+  const findingBlocks = result.findings
+    .map(
+      (finding) => `<article class="finding ${finding.severity}">
+  <p class="sev">${finding.severity} · ${escape(finding.id)}</p>
+  <h3>${escape(finding.title)}</h3>
+  <p>${escape(finding.cause)}</p>
+  <pre>HTTP  ${escape(JSON.stringify(finding.expected))}
+CLIENT ${escape(JSON.stringify(finding.observed))}</pre>
+  <p class="impact">${escape(finding.impact)}</p>
+</article>`,
+    )
+    .join("\n");
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lockstep audit · ${escape(result.name)}</title>
+  <style>
+    :root { --ink:#1f1f1f; --muted:#6f6f6f; --seam:#d8d8d8; --canvas:#fdfdfd; --danger:#a5341e; --ok:#2f6340; --soft:#f1f1f1; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 ui-sans-serif, system-ui, sans-serif; }
+    header, main, footer { max-width: 880px; padding: 32px 24px; }
+    h1,h2,h3 { font-weight:600; letter-spacing:-0.03em; }
+    h1 { font-size: 40px; margin: 0 0 8px; }
+    .muted { color: var(--muted); }
+    .nums { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid var(--seam); }
+    .nums div { padding:16px; border-right:1px solid var(--seam); }
+    .nums div:last-child { border-right:0; }
+    .num { font-size:32px; margin:0; font-variant-numeric:tabular-nums; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { text-align:left; padding:8px; border-bottom:1px solid var(--seam); }
+    tr.fail td { color: var(--danger); }
+    tr.pass td:nth-child(2) { color: var(--ok); }
+    .finding { border-top:1px solid var(--seam); padding:20px 0; }
+    .sev { text-transform:uppercase; letter-spacing:0.06em; font-size:12px; color:var(--muted); }
+    .critical .sev { color: var(--danger); }
+    pre { background:var(--soft); padding:12px; overflow:auto; }
+    footer { color:var(--muted); border-top:1px solid var(--seam); }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="muted">LOCKSTEP · API CLIENT CONFORMANCE AUDIT</p>
+    <h1>${escape(result.name)}</h1>
+    <p class="muted">${escape(result.company ?? "Reference environment")} · ${result.date} · ${result.mode}</p>
+    <div class="nums">
+      <div><p class="num">${result.findings.length}</p><p class="muted">findings</p></div>
+      <div><p class="num">${tally.critical}</p><p class="muted">critical</p></div>
+      <div><p class="num">${tally.high}</p><p class="muted">high</p></div>
+      <div><p class="num">${result.runs.length}</p><p class="muted">scenarios</p></div>
+    </div>
+  </header>
+  <main>
+    <h2>Executive</h2>
+    <p>${
+      top
+        ? escape(`${top.severity.toUpperCase()}: ${top.title}. ${top.cause}`)
+        : result.mode === "static"
+          ? "Static inventory only. No live HTTP."
+          : "No mismatches on the executed scenarios."
+    }</p>
+    <h2>Conformance matrix</h2>
+    <table>
+      <thead><tr><th>Scenario</th><th>Result</th><th>Difference</th></tr></thead>
+      <tbody>${rows || "<tr><td colspan=3>Static mode. No scenarios executed.</td></tr>"}</tbody>
+    </table>
+    <h2>Findings</h2>
+    ${findingBlocks || "<p class='muted'>None.</p>"}
+    <h2>Recommended plan</h2>
+    <ol>
+      <li>Fix critical findings first.</li>
+      <li>Rerun <code>reproduce.sh</code> until the matrix is green.</li>
+      <li>Keep <code>ci/lockstep.yml</code> in the client repository.</li>
+    </ol>
+  </main>
+  <footer>
+    <p>HTTP is the oracle. Compile success is not conformance.</p>
+  </footer>
+</body>
+</html>
+`;
+}
+
+function escape(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function summarizeMismatches(mismatches: Mismatch[]): string {
+  return mismatches.map((item) => `${item.step}: ${item.cause}`).join("; ");
+}

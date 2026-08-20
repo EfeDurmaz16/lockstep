@@ -1,0 +1,33 @@
+{
+  "name": "Harbor",
+  "company": "Lockstep reference environment. Not a customer.",
+  "mode": "live",
+  "spec": "openapi.yaml",
+  "scenarios": "scenarios/harbor.yaml",
+  "token": "harbor_test_key",
+  "tokenEnv": "LOCKSTEP_TOKEN",
+  "includeGenerated": true,
+  "clients": [
+    {
+      "id": "published-ts",
+      "label": "Published TypeScript 0.1.0",
+      "language": "ts",
+      "path": "clients/typescript/sdk.ts",
+      "className": "HarborClient",
+      "kind": "published",
+      "version": "0.1.0",
+      "released": "2026-01-15"
+    },
+    {
+      "id": "published-py",
+      "label": "Published Python 0.1.0",
+      "language": "py",
+      "path": "clients/python/sdk.py",
+      "className": "HarborClient",
+      "kind": "published",
+      "package": "harbor-sdk",
+      "version": "0.1.0",
+      "released": "2026-01-15"
+    }
+  ]
+}

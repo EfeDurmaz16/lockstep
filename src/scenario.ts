@@ -1,0 +1,138 @@
+import { parse as parseYaml } from "yaml";
+import type { ApiIR } from "./ir.js";
+import type { Observation, RunOptions, Step } from "./harness.js";
+import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
+
+export interface ScenarioStep {
+  id?: string;
+  name?: string;
+  operation: string;
+  args?: Record<string, unknown>;
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined>;
+  capture?: Record<string, string>;
+  auth?: boolean;
+}
+
+export interface Scenario {
+  name: string;
+  description?: string;
+  auth?: boolean;
+  ignore?: string[];
+  steps: ScenarioStep[];
+}
+
+export interface ScenarioDoc {
+  name?: string;
+  token?: string;
+  scenarios: Scenario[];
+}
+
+export interface ClientTarget {
+  id: string;
+  label: string;
+  language: "ts" | "py";
+  path: string;
+  className: string;
+  kind: "generated" | "published";
+  package?: string;
+  version?: string;
+  released?: string;
+}
+
+export interface ScenarioRun {
+  scenario: string;
+  steps: Step[];
+  report: ConformanceReport;
+}
+
+export function parseScenarioDoc(text: string): ScenarioDoc {
+  const raw = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as ScenarioDoc;
+  if (!raw || !Array.isArray(raw.scenarios)) throw new Error("scenario file needs a scenarios array");
+  return raw;
+}
+
+export function getPath(value: unknown, path: string): unknown {
+  const parts = path.replace(/^\$\.?/, "").split(".").filter(Boolean);
+  let current: unknown = value;
+  for (const part of parts) {
+    if (current == null) return undefined;
+    if (Array.isArray(current) && /^\d+$/.test(part)) {
+      current = current[Number(part)];
+      continue;
+    }
+    if (typeof current === "object" && !Array.isArray(current) && part in (current as Record<string, unknown>)) {
+      current = (current as Record<string, unknown>)[part];
+      continue;
+    }
+    return undefined;
+  }
+  return current;
+}
+
+export function substitute<T>(value: T, bindings: Record<string, unknown>): T {
+  if (typeof value === "string" && value.startsWith("$") && value.slice(1) in bindings) {
+    return bindings[value.slice(1)] as T;
+  }
+  if (Array.isArray(value)) return value.map((item) => substitute(item, bindings)) as T;
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) out[key] = substitute(item, bindings);
+    return out as T;
+  }
+  return value;
+}
+
+export function resolveSteps(scenario: Scenario, bindings: Record<string, unknown>): Step[] {
+  return scenario.steps.map((step, index) => ({
+    name: step.name ?? step.id ?? `${scenario.name}:${index + 1}`,
+    operationId: step.operation,
+    args: substitute(step.args ?? {}, bindings),
+    body: step.body === undefined ? undefined : substitute(step.body, bindings),
+    query: step.query === undefined ? undefined : substitute(step.query, bindings),
+  }));
+}
+
+export async function executeScenario(
+  ir: ApiIR,
+  scenario: Scenario,
+  options: RunOptions,
+  clients: ClientTarget[],
+): Promise<ScenarioRun> {
+  const bindings: Record<string, unknown> = {};
+  const resolved: Step[] = [];
+  const http: Observation[] = [];
+
+  for (const step of scenario.steps) {
+    const token = step.auth === false || scenario.auth === false ? undefined : options.token;
+    const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
+    if (!concrete) continue;
+    resolved.push(concrete);
+    const observed = await runHttp(ir, [concrete], { ...options, token });
+    http.push(...observed);
+    const value = observed[0]?.value;
+    if (step.capture && value !== undefined) {
+      for (const [name, path] of Object.entries(step.capture)) {
+        const captured = getPath(value, path);
+        if (captured !== undefined) bindings[name] = captured;
+      }
+    }
+  }
+
+  const others: Observation[] = [];
+  for (const client of clients) {
+    const runOpts = { ...options, token: scenario.auth === false ? undefined : options.token };
+    const observed = client.language === "ts"
+      ? await runTs(client.path, client.className, ir, resolved, runOpts)
+      : await runPython(client.path, client.className, ir, resolved, runOpts);
+    for (const row of observed) {
+      others.push({ ...row, label: client.label, clientId: client.id });
+    }
+  }
+  return {
+    scenario: scenario.name,
+    steps: resolved,
+    report: compare(http, others, ir.schemas, scenario.ignore ?? []),
+  };
+}
+
