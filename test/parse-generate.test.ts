@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces, validateValue } from "../src/generate.js";
+import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
@@ -43,6 +43,7 @@ describe("generate", () => {
     expect(files["sdk.ts"]).toContain("this.users =");
     expect(files["sdk.ts"]).toContain("lastRequest");
     expect(files["sdk.ts"]).toContain("lockstep-generated/0.1");
+    expect(files["sdk.ts"]).toContain('.replace(/%2F/gi, "/")');
     expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.py"]).toContain("def getUser");
@@ -67,6 +68,49 @@ describe("generate", () => {
     expect(files["sdk.ts"]).not.toMatch(/async customers:list/);
     const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
     expect(raw["sdk.py"]).toContain("def customers:list");
+  });
+
+  it("snakes Pascal list operation ids in generated Python", () => {
+    const ir = parseOpenApi(
+      "clerkish",
+      `openapi: 3.0.0
+info: { title: Clerkish, version: "1" }
+paths:
+  /billing/prices:
+    get:
+      operationId: GetBillingPriceList
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: array, items: { type: object } }
+`,
+    );
+    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+    expect(py).toContain("def list_all_get_billing_price_list");
+    expect(py).not.toContain("def list_all_GetBillingPriceList");
+  });
+
+  it("folds diacritics so PokéAPI becomes PokeAPIClient", () => {
+    expect(clientClassName({
+      name: "PokéAPI",
+      version: "2",
+      baseUrl: "https://pokeapi.co",
+      auth: "none",
+      resources: [],
+      schemas: {},
+      source: { openapi: "3.0.0", pathCount: 0, operationCount: 0 },
+    })).toBe("PokeAPIClient");
+    expect(clientClassName({
+      name: "Open Food Facts Open API",
+      version: "2",
+      baseUrl: "https://world.openfoodfacts.org",
+      auth: "none",
+      resources: [],
+      schemas: {},
+      source: { openapi: "3.1.0", pathCount: 0, operationCount: 0 },
+    })).toBe("OpenFoodFactsClient");
   });
 
   it("python lie nulls email on get", () => {

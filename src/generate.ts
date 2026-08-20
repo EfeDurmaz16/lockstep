@@ -32,7 +32,7 @@ function tsType(schema: Schema, depth = 0): string {
     case "union":
       return schema.variants.map((variant) => tsType(variant, depth + 1)).join(" | ") || "unknown";
     case "ref":
-      return schema.name;
+      return jsIdent(schema.name.replace(/\.(ya?ml|json)$/i, ""));
     case "any":
       return "unknown";
   }
@@ -118,9 +118,12 @@ export function validateValue(schema: Schema, value: unknown, path = "$"): unkno
   }
 }
 
+function asciiName(name: string): string {
+  return name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, " ").trim();
+}
+
 export function clientClassName(api: ApiIR): string {
-  const cleaned = api.name.replace(/[^A-Za-z0-9]+/g, " ").trim();
-  const parts = cleaned.split(" ").filter(Boolean);
+  const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " ")).split(" ").filter(Boolean);
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   return pascal.endsWith("Client") ? pascal : `${pascal}Client`;
 }
@@ -128,7 +131,7 @@ export function clientClassName(api: ApiIR): string {
 function interpolatePath(path: string, sanitize: boolean): string {
   return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
     const key = sanitize ? jsIdent(name) : name;
-    return `\${encodeURIComponent(String(params.${key}))}`;
+    return `\${encodeURIComponent(String(params.${key})).replace(/%2F/gi, "/")}`;
   });
 }
 
@@ -143,12 +146,22 @@ function methodId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
   return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
 }
 
+function camelToSnake(raw: string): string {
+  return raw
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .toLowerCase();
+}
+
 function listAllId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
   const base = methodId(op, lang, sanitize);
   if (lang === "js") return base.startsWith("list") ? `listAll${base.slice(4)}` : `listAll${base[0]?.toUpperCase()}${base.slice(1)}`;
-  if (base.startsWith("list_")) return `list_all_${base.slice(5)}`;
-  if (base.startsWith("list") && base.length > 4) return `list_all_${base.slice(4, 5).toLowerCase()}${base.slice(5)}`;
-  return `list_all_${base}`;
+  const snake = camelToSnake(base);
+  if (snake.startsWith("list_")) return `list_all_${snake.slice(5)}`;
+  if (snake.startsWith("list") && snake.length > 4) return `list_all_${snake.slice(4)}`;
+  return `list_all_${snake}`;
 }
 
 function tsListAll(op: Operation, sanitize: boolean): string {
@@ -566,7 +579,7 @@ function generateGoSdk(api: ApiIR): string {
       const args = [params, ...extra].filter(Boolean).join(", ");
       let path = op.path;
       for (const param of op.pathParams) {
-        path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
+        path = path.replace(`{${param.name}}`, `" + strings.ReplaceAll(url.PathEscape(${goIdent(param.name)}), "%2F", "/") + "`);
       }
       const bodyArg = op.body ? "body" : "nil";
       return `func (c *${className}) ${id}(${args}) (any, error) {
