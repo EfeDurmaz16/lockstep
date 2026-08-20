@@ -41,6 +41,7 @@ export interface Change {
   after?: unknown;
   surfaces: SurfaceHit[];
   observed?: boolean;
+  specAhead?: boolean;
 }
 
 export interface ImpactReport {
@@ -51,7 +52,16 @@ export interface ImpactReport {
   warning: number;
   safe: number;
   observedFailures: number;
+  observedGone: number;
+  specAhead: number;
+  observeTarget?: "reference" | "live";
   changes: Change[];
+}
+
+export interface ObserveOptions {
+  baseUrl?: string;
+  token?: string;
+  headers?: Record<string, string>;
 }
 
 function resolve(schema: Schema, schemas: Record<string, Schema>, seen = new Set<string>()): Schema {
@@ -412,6 +422,8 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
     warning: unique.filter((item) => item.kind === "warning").length,
     safe: unique.filter((item) => item.kind === "safe").length,
     observedFailures: 0,
+    observedGone: 0,
+    specAhead: 0,
     changes: unique,
   };
 }
@@ -481,6 +493,31 @@ function exampleBody(
   return { ...body, ...override };
 }
 
+export function valueHasField(value: unknown, field: string): boolean {
+  if (field === "") return false;
+  if (Array.isArray(value)) return value.some((item) => valueHasField(item, field));
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (field in record) return true;
+  for (const child of Object.values(record)) {
+    if (Array.isArray(child) && child.some((item) => typeof item === "object" && item !== null && field in (item as object))) {
+      return true;
+    }
+    if (typeof child === "object" && child !== null && !Array.isArray(child) && field in (child as object)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function responseProbeFor(after: ApiIR, change: Change): Step | undefined {
+  if (change.category !== "field-removed") return undefined;
+  const op = findOp(after, change.operationId);
+  if (!op || op.method !== "get") return undefined;
+  if (op.pathParams.some((param) => param.required)) return undefined;
+  return { name: `probe-field ${change.id}`, operationId: op.id, args: {} };
+}
+
 function probeFor(after: ApiIR, change: Change): Step | undefined {
   if (change.kind !== "breaking") return undefined;
   const field = change.path.split(".").at(-1) ?? "";
@@ -506,8 +543,14 @@ function probeFor(after: ApiIR, change: Change): Step | undefined {
   return undefined;
 }
 
-export async function observeDiff(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []): Promise<ImpactReport> {
+export async function observeDiff(
+  before: ApiIR,
+  after: ApiIR,
+  scenarios: Scenario[] = [],
+  options: ObserveOptions = {},
+): Promise<ImpactReport> {
   const predicted = diffIr(before, after, scenarios);
+  if (options.baseUrl) return observeLive(predicted, after, options);
   const server = await startReferenceServer(after);
   const failed = new Set<string>();
   try {
@@ -524,19 +567,77 @@ export async function observeDiff(before: ApiIR, after: ApiIR, scenarios: Scenar
   } finally {
     await server.close();
   }
-  return observeImpact(predicted, [...failed]);
+  return observeImpact(predicted, [...failed], { target: "reference" });
 }
 
-export function observeImpact(report: ImpactReport, failedOperations: string[]): ImpactReport {
+async function observeLive(predicted: ImpactReport, after: ApiIR, options: ObserveOptions): Promise<ImpactReport> {
+  const gone = new Set<string>();
+  const present = new Set<string>();
+  const grouped = new Map<string, Change[]>();
+  for (const change of predicted.changes) {
+    if (change.kind !== "breaking") continue;
+    const step = responseProbeFor(after, change);
+    if (!step) continue;
+    const list = grouped.get(step.operationId) ?? [];
+    list.push(change);
+    grouped.set(step.operationId, list);
+  }
+  const ranked = [...grouped.keys()].sort((left, right) => liveProbeRank(after, left) - liveProbeRank(after, right));
+  let successes = 0;
+  let attempts = 0;
+  for (const operationId of ranked) {
+    if (successes >= 20 || attempts >= 40) break;
+    attempts += 1;
+    const rows = await runHttp(after, [{ name: `probe-field ${operationId}`, operationId, args: {} }], {
+      baseUrl: options.baseUrl!,
+      token: options.token,
+      headers: { "user-agent": "lockstep-observe/0.1", ...options.headers },
+    });
+    const row = rows[0];
+    if (!row?.ok) continue;
+    successes += 1;
+    for (const change of grouped.get(operationId) ?? []) {
+      const field = change.path.split(".").at(-1) ?? "";
+      if (valueHasField(row.value, field)) present.add(change.id);
+      else gone.add(change.id);
+    }
+  }
+  return observeImpact(predicted, [], { gone: [...gone], present: [...present], target: "live" });
+}
+
+function liveProbeRank(api: ApiIR, operationId: string): number {
+  const op = findOp(api, operationId);
+  const path = op?.path ?? "";
+  if (/rate_limit|^\/zen$|^\/meta$|^\/emojis$|^\/$/.test(path)) return 0;
+  if (/\/user|\/notifications|\/orgs$/.test(path)) return 2;
+  return 1;
+}
+
+export function observeImpact(
+  report: ImpactReport,
+  failedOperations: string[],
+  extra: { gone?: string[]; present?: string[]; target?: "reference" | "live" } = {},
+): ImpactReport {
   const failed = new Set(failedOperations);
-  const changes = report.changes.map((change) => ({
-    ...change,
-    observed: failed.has(change.id) || Boolean(change.operationId && failed.has(change.operationId)),
-  }));
+  const gone = new Set(extra.gone ?? []);
+  const present = new Set(extra.present ?? []);
+  const requestFailed = (change: Change) =>
+    failed.has(change.id) || Boolean(change.operationId && failed.has(change.operationId));
+  const changes = report.changes.map((change) => {
+    const hit = requestFailed(change) || gone.has(change.id);
+    return {
+      ...change,
+      observed: hit,
+      specAhead: !hit && present.has(change.id),
+    };
+  });
   return {
     ...report,
     mode: "observed",
-    observedFailures: changes.filter((change) => change.observed).length,
+    observeTarget: extra.target ?? "reference",
+    observedFailures: changes.filter((change) => requestFailed(change)).length,
+    observedGone: changes.filter((change) => gone.has(change.id)).length,
+    specAhead: changes.filter((change) => change.specAhead).length,
     changes,
   };
 }
@@ -546,7 +647,9 @@ export function formatImpact(report: ImpactReport): string {
     ? `# Observed API change impact`
     : `# Predicted API change impact`;
   const disclaimer = report.mode === "observed"
-    ? `These rows ran against the v2 reference API. ${report.observedFailures} predicted changes also failed at runtime.`
+    ? report.observeTarget === "live"
+      ? `These rows ran against the live base URL. ${report.observedGone} predicted field removals were gone. ${report.specAhead} were still present (spec ahead).`
+      : `These rows ran against the v2 reference API. ${report.observedFailures} predicted changes also failed at runtime.`
     : `Predicted from the spec diff. Not executed.`;
   const lines = [
     heading,
@@ -564,7 +667,14 @@ export function formatImpact(report: ImpactReport): string {
   ];
   for (const change of report.changes) {
     const surfaces = [...new Set(change.surfaces.map((hit) => hit.surface))].join(", ");
-    lines.push(`## ${change.id} ${change.kind} ${change.category}${change.observed ? " · observed" : report.mode === "predicted" ? " · predicted" : ""}`);
+    const mark = change.observed
+      ? " · observed"
+      : change.specAhead
+        ? " · spec-ahead"
+        : report.mode === "predicted"
+          ? " · predicted"
+          : "";
+    lines.push(`## ${change.id} ${change.kind} ${change.category}${mark}`);
     lines.push(``);
     lines.push(`${change.path}${change.operationId ? ` · ${change.operationId}` : ""}`);
     if (change.before !== undefined) lines.push(`before: ${JSON.stringify(change.before)}`);

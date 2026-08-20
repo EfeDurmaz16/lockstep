@@ -1,38 +1,51 @@
 # Autonomous State
 
-## Product
+## CURRENT PRODUCT STATE
 
-Understand → Generate → Verify → Evolve.
+Understand → Generate → Verify → Evolve. One system. Not READY.
 
-One system. Harbor is a reference environment, not a customer.
+Level 1 Harbor: 13 scenarios, 4 published Python findings, 0 after fix.
 
-## Current highest-leverage problem
+Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare offline. GitHub dated pair now has live observe scores.
 
-A live published-SDK wire miss still needs a foreign token (Twilio SID, Cloudflare, Adyen, Clerk, Intercom). Predicted GitHub and Adyen pairs are real; observed impact on the foreign host is not.
+Level 3 customer sandbox: not achieved.
 
-## Current experiment
+Ralph loop is active (max 80, promise READY only when criteria are true).
 
-Wire-level request compare, messy OpenAPI, real version pairs.
+## STRONGEST EVIDENCE
 
-## Last proven result
+Harbor detects planted Python lies. Polar official TS matches HTTP. Compare catches path encoding and JSON-vs-form. Dated pairs: Clerk, Intercom, Adyen 70→71, GitHub 2022-11-28 → 2026-03-10 (73 breaking). Live observe against api.github.com: 0 gone, 4 spec-ahead. Wild headline stays 70 / 14% / 54%.
 
-Compare now fails on JSON vs form body encoding (Twilio async class). httpx wire records request content. Twilio 9.11.0 confirmed offline: sync uses `json=`, async always `data=`. GitHub REST 2022-11-28 → 2026-03-10: 1220/1220 ops, predicted 73 breaking. Live `/rate_limit` still has `rate` under both version headers. Repo `has_downloads` already gone on both. Wild headline stays 70 / 14% / 54%.
+## BIGGEST UNRESOLVED UNCERTAINTIES
 
-## Current blocker
+1. Can we observe a field removal that is actually gone on a live host (true positive)?
+2. Can we show a live published-SDK miss without a foreign token?
+3. Who pays for a recurring loop, not a one-shot audit?
 
-No paying customer. Twilio/Adyen/Clerk/Intercom/Cloudflare observed HTTP still need secrets.
+## ACTIVE EXPERIMENTS
 
-## Next action
+Live `diff --observe --base-url`. Next: a dated pair whose public GET already dropped a predicted field, or GitLab v17→v18 op churn.
 
-Live Twilio or Cloudflare if a token appears. GitLab v17→v18 if a loud op-churn pair is needed. Do not recount the 70.
+## IMPORTANT DISCOVERIES
 
-## Important rejected ideas
+Default `--observe` only sees request failures on the after-spec mock. Live mode GETs predicted `field-removed` on no-path-param operations. Forwarding `LOCKSTEP_TOKEN` to a foreign host 401s the probes; token is opt-in via `--token`. GitHub `rate` is still on the wire. Spec ahead of runtime.
 
-- Competing A–H product theses
-- Audit-only company
-- Speakeasy language race
-- Hosted control plane
-- Blending filtered incident rates into 29%
-- Treating empty Polar lists as failure
-- Inventing a Polar SDK bug after a green compare
-- Hitting Polar production after sandbox success
+## KNOWN LIMITATIONS
+
+No paying customer. Most live SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST and skips path-param GETs (`/repos/{owner}/{repo}`).
+
+## REJECTED DIRECTIONS
+
+Competing A–H theses. Audit-only company. Speakeasy language race. Hosted control plane. Inflating 70. Inventing Polar/Octokit bugs. Another green GET unless it tests a new capability.
+
+## CURRENT HIGHEST-LEVERAGE OBJECTIVE
+
+Find a real version pair where a predicted response field is already gone on a public GET.
+
+## NEXT EXPERIMENT
+
+GitLab v17→v18 predicted diff, then live GET `/api/v4/projects/278964` if a field-removed is probeable. Or Docker Hub / PokeAPI additive pairs only if they test observe scoring.
+
+## READY CRITERIA STATUS
+
+Not satisfied. Missing: customer sandbox, live published-SDK miss, a live true-positive field removal, recurring commercial proof, agent bakeoff.

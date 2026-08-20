@@ -1,10 +1,60 @@
+import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { loadScenarios } from "../src/audit.js";
-import { diffIr, observeDiff } from "../src/impact.js";
+import { diffIr, observeDiff, valueHasField } from "../src/impact.js";
 import { generateSurfaces } from "../src/generate.js";
+
+const RATE_BEFORE = `openapi: 3.0.3
+info: { title: Rate, version: "1" }
+paths:
+  /rate_limit:
+    get:
+      operationId: rate-limit/get
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resources, rate]
+                properties:
+                  rate: { type: object }
+                  resources: { type: object }
+`;
+
+const RATE_AFTER = `openapi: 3.0.3
+info: { title: Rate, version: "2" }
+paths:
+  /rate_limit:
+    get:
+      operationId: rate-limit/get
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resources]
+                properties:
+                  resources: { type: object }
+`;
+
+async function serveJson(body: unknown): Promise<{ url: string; close: () => Promise<void> }> {
+  const server: Server = createServer((_req, res) => {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(body));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no listen port");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise((done) => server.close(() => done())),
+  };
+}
 
 describe("change impact", () => {
   it("maps Harbor v1 → v2 onto published-client surfaces", () => {
@@ -53,5 +103,47 @@ describe("change impact", () => {
     expect(country?.observed).toBe(true);
     expect(cancelled?.observed).toBe(true);
     expect(nullable?.observed).toBe(false);
+    expect(report.observeTarget).toBe("reference");
+  });
+
+  it("treats a nested object field as present", () => {
+    expect(valueHasField({ rate: { limit: 1 }, resources: {} }, "rate")).toBe(true);
+    expect(valueHasField({ resources: { core: { limit: 1 } } }, "rate")).toBe(false);
+    expect(valueHasField({ items: [{ has_downloads: true }] }, "has_downloads")).toBe(true);
+  });
+
+  it("marks a live field removal as observed when the wire dropped it", async () => {
+    const before = parseOpenApi("rate-before", RATE_BEFORE);
+    const after = parseOpenApi("rate-after", RATE_AFTER);
+    const predicted = diffIr(before, after);
+    expect(predicted.changes.some((item) => item.category === "field-removed" && item.path.endsWith(".rate"))).toBe(true);
+    const gone = await serveJson({ resources: { core: {} } });
+    try {
+      const report = await observeDiff(before, after, [], { baseUrl: gone.url });
+      expect(report.observeTarget).toBe("live");
+      expect(report.observedGone).toBeGreaterThanOrEqual(1);
+      expect(report.specAhead).toBe(0);
+      const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
+      expect(rate?.observed).toBe(true);
+      expect(rate?.specAhead).toBeFalsy();
+    } finally {
+      await gone.close();
+    }
+  });
+
+  it("marks a live field removal as spec-ahead when the wire still has it", async () => {
+    const before = parseOpenApi("rate-before", RATE_BEFORE);
+    const after = parseOpenApi("rate-after", RATE_AFTER);
+    const live = await serveJson({ rate: { limit: 60 }, resources: { core: {} } });
+    try {
+      const report = await observeDiff(before, after, [], { baseUrl: live.url });
+      expect(report.observeTarget).toBe("live");
+      expect(report.specAhead).toBeGreaterThanOrEqual(1);
+      const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
+      expect(rate?.observed).toBeFalsy();
+      expect(rate?.specAhead).toBe(true);
+    } finally {
+      await live.close();
+    }
   });
 });

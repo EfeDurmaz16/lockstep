@@ -37,7 +37,8 @@
 | DigitalOcean refs | Root YAML is a `$ref` tree | Thin 4 resources / `any`. Bundled 55 resources and real query/schemas | `experiments/digitalocean/REPORT.md` |
 | GitHub Octokit | Official REST vs public HTTP | 2/2 matched, wire URL matched, 0 findings | `experiments/github/REPORT.md` |
 | Twilio async JSON | Async client form-encodes JSON | Offline on 9.11.0: sync uses `json=`, async always `data=`. Live 400 needs SID | `experiments/incidents/twilio-async-json.md` |
-| GitHub dated pair | 2022-11-28 vs 2026-03-10 | Predicted 73 breaking, same 1220 ops. Live `/rate_limit` still has `rate` | `experiments/evolve/github-2022-11-28-2026-03-10.md` |
+| GitHub dated pair | 2022-11-28 vs 2026-03-10 | Predicted 73 breaking. Live observe: 0 gone, 4 spec-ahead including `rate` | `experiments/evolve/github-2022-11-28-2026-03-10.md` |
+| Live observe | `--observe --base-url` scores response field removals | GitHub: 4 public GETs, all spec-ahead. Does not POST. Does not send LOCKSTEP_TOKEN | `src/impact.ts` |
 
 ## Final question
 

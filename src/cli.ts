@@ -34,7 +34,7 @@ function usage(): never {
   ingest <openapi> --out ir.json
   generate <openapi> --out <dir> [--python-lie] [--no-sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
-  diff <old-openapi> <new-openapi> [--scenarios file] [--observe] [--json]
+  diff <old-openapi> <new-openapi> [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json]
   stats <openapi-or-ir>
   demo-lies
   corpus-stats <manifest.json>
@@ -60,6 +60,28 @@ function arg(name: string, argv: string[]): string | undefined {
   const i = argv.indexOf(name);
   if (i === -1) return undefined;
   return argv[i + 1];
+}
+
+function argsAll(name: string, argv: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i + 1];
+    if (argv[i] === name && value) {
+      out.push(value);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function parseHeaders(argv: string[]): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const raw of argsAll("--header", argv)) {
+    const split = raw.indexOf(":");
+    if (split === -1) continue;
+    headers[raw.slice(0, split).trim().toLowerCase()] = raw.slice(split + 1).trim();
+  }
+  return headers;
 }
 
 function loadOpenApi(path: string): ApiIR {
@@ -230,8 +252,11 @@ async function main(): Promise<void> {
     const after = loadOpenApi(resolve(argv[1]));
     const scenarioPath = arg("--scenarios", argv);
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
+    const liveUrl = arg("--base-url", argv);
     const report = argv.includes("--observe")
-      ? await observeDiff(before, after, scenarios)
+      ? await observeDiff(before, after, scenarios, liveUrl
+        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv) }
+        : {})
       : diffIr(before, after, scenarios);
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
