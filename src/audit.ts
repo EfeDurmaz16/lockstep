@@ -556,7 +556,7 @@ set -eu
 # Usage: ${envName}=... ./reproduce.sh https://sandbox.example.com
 BASE="\${1:?base url}"
 : "\${${envName}:?set ${envName}}"
-node dist/src/cli.js audit --config ${JSON.stringify(hint)} --base-url "$BASE" --out ./lockstep-audit
+pnpm lockstep audit --config ${JSON.stringify(hint)} --base-url "$BASE" --out ./lockstep-audit
 `;
 }
 
@@ -566,7 +566,7 @@ on:
   push:
   pull_request:
 jobs:
-  conformance:
+  api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -575,11 +575,14 @@ jobs:
           node-version: "22"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
       - run: pnpm build
-      - run: node dist/src/cli.js audit --config examples/harbor/audit.json --base-url "$HARBOR_URL" --out lockstep-audit
+      - run: pnpm lockstep inspect
+      - run: pnpm lockstep generate
+      - run: pnpm lockstep check
+      - run: pnpm lockstep diff --observe
+      - run: pnpm lockstep audit --out lockstep-audit
         env:
-          HARBOR_URL: \${{ secrets.HARBOR_URL }}
+          LOCKSTEP_TOKEN: \${{ secrets.LOCKSTEP_TOKEN }}
 `;
 }
 

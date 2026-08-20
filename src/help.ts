@@ -2,19 +2,21 @@ const PRODUCT = `lockstep <command>
 
 Understand an API, generate surfaces, verify clients against HTTP, then name what a spec change breaks.
 
+lockstep.yaml is the project file. After lockstep init, most commands can omit the spec path.
+
 Loop
-  inspect <openapi>                         read the model
-  generate <openapi> --out <dir>            SDK, CLI, MCP, docs, skills
-  check <openapi>                           generated clients vs local HTTP
-  propose <openapi> [--out scenarios.yaml]  high-signal scenarios
-  serve <openapi> [--port N]                reference server from the model
-  diff <old> <new> [--observe] [--base-url url] [--scenarios file]
-  regenerate <old> <new>                    which generated files change
-  audit --config lockstep.yaml              published clients vs live HTTP
+  inspect [openapi]                         read the model
+  generate [openapi] [--out dir]            SDK, CLI, MCP, docs, skills
+  check [openapi]                           generated clients vs local HTTP
+  propose [openapi] [--out scenarios.yaml]  high-signal scenarios
+  serve [openapi] [--port N]                reference server from the model
+  diff [old] [new] [--observe] [--base-url url] [--scenarios file]
+  regenerate [old] [new]                    which generated files change
+  audit [--config lockstep.yaml]            published clients vs live HTTP
   run <openapi-or-url>                      generate into lockstep-out
 
 Also
-  analyze <openapi> [--out ir.json]
+  analyze [openapi] [--out ir.json]
   init [--out lockstep.yaml]
   demo-harbor
   demo-evolve
@@ -39,59 +41,72 @@ Lab
 `;
 
 const COMMANDS: Record<string, string> = {
-  inspect: `lockstep inspect <openapi>
+  inspect: `lockstep inspect [openapi]
 
 Print resources, operations, and auth from the OpenAPI file.
+Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate <openapi> --out <dir> [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [openapi] [--out dir] [--python-lie] [--no-sanitize]
 
 Write TypeScript, Python, Go, CLI, MCP, docs, and skills.
 Sanitize operation ids by default.
+Uses api.spec and generate.out from lockstep.yaml when omitted.
+Default out is generated/.
 `,
-  check: `lockstep check <openapi> [--limit N]
+  check: `lockstep check [openapi] [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
 First form generates surfaces, starts a reference server, and compares
 generated TypeScript and Python to HTTP.
 
 That is not a published-client audit. Use audit for that.
+Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  propose: `lockstep propose <openapi> [--out scenarios.yaml] [--limit N]
+  propose: `lockstep propose [openapi] [--out scenarios.yaml] [--limit N]
 
 Pick scenarios that cover auth, lifecycle, pagination, and schema diversity.
 Replace TODO_* values before running them on a shared sandbox.
+Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  serve: `lockstep serve <openapi> [--port N]
+  serve: `lockstep serve [openapi] [--port N]
 
 Host a reference API from the model. Token is printed as LOCKSTEP_TOKEN.
+Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  diff: `lockstep diff <old-openapi> <new-openapi> [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json]
+  diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json] [--fail-on-predicted]
 
-Predicted impact by default.
---observe probes the after-spec reference server.
+Predicted impact by default. Exit 0 unless --fail-on-predicted.
+--observe probes the after-spec reference server. Exit 1 if a probe fails.
 --observe --base-url GETs live hosts. It does not POST.
+Live observe exits 1 only when a predicted removal is gone on the wire.
+Spec-ahead (still present) is not a live break.
 It does not send LOCKSTEP_TOKEN unless --token is set.
+Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omitted.
 `,
-  regenerate: `lockstep regenerate <old-openapi> <new-openapi>
+  regenerate: `lockstep regenerate [old-openapi] [new-openapi]
 
 Show which generated files and symbols change.
+Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  audit: `lockstep audit --config <lockstep.yaml|audit.json> [--base-url url] [--out dir]
+  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
 
 Compare published clients to live HTTP. Generated replacements stay off
 unless includeGenerated is true.
+Defaults to lockstep.yaml in the current directory.
 `,
   run: `lockstep run <openapi-or-url>
 
 Fetch or read a spec and write generated surfaces to lockstep-out.
 `,
-  analyze: `lockstep analyze <openapi> [--out ir.json]
+  analyze: `lockstep analyze [openapi] [--out ir.json]
 
 Print operation, resource, schema, and auth counts.
+Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  init: `lockstep init [--out lockstep.yaml]
+  init: `lockstep init [--out lockstep.yaml] [--force]
 
-Write a customer audit config template.
+Write a lockstep.yaml template. Fill api.spec, then run inspect, generate, check, audit.
+Refuses to overwrite unless --force is set.
 `,
   "demo-harbor": `lockstep demo-harbor
 

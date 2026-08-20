@@ -21,7 +21,7 @@ describe("Harbor generator", () => {
 describe("Harbor reference sandbox", () => {
   it("detects four published Python lies, then goes green after the fix", async () => {
     const server = await startHarborServer(0);
-    const config = loadAuditConfig(resolve("examples/harbor/audit.json"));
+    const config = loadAuditConfig(resolve("examples/harbor/lockstep.yaml"));
     const before = await runAudit(config, {
       baseUrl: server.url,
       token: server.token,

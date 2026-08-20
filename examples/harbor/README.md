@@ -15,7 +15,7 @@ direct HTTP            PASS
 13 scenarios
 4 findings
 patch python-fixed
-12/12 green
+13/13 green
 ```
 
 ## Known lies in `clients/python/sdk.py`
@@ -31,7 +31,7 @@ patch python-fixed
 
 ```bash
 pnpm build
-node dist/src/cli.js demo-harbor
+pnpm lockstep demo-harbor
 ```
 
 Token: `harbor_test_key`

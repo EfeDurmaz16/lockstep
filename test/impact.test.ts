@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { loadScenarios } from "../src/audit.js";
-import { diffIr, fieldPathFromChange, observeDiff, valueHasField, valueHasPath } from "../src/impact.js";
+import { diffIr, fieldPathFromChange, formatImpact, impactExitCode, observeDiff, valueHasField, valueHasPath } from "../src/impact.js";
 import { generateSurfaces } from "../src/generate.js";
 
 const RATE_BEFORE = `openapi: 3.0.3
@@ -69,6 +69,12 @@ describe("change impact", () => {
 
     expect(report.mode).toBe("predicted");
     expect(report.observedFailures).toBe(0);
+    expect(impactExitCode(report)).toBe(0);
+    expect(impactExitCode(report, { failOnPredicted: true })).toBe(1);
+    const text = formatImpact(report);
+    expect(text).toContain("predicted only");
+    expect(text).toContain("| predicted breaking |");
+    expect(text).not.toContain("| observed gone |");
     expect(report.breaking).toBeGreaterThanOrEqual(3);
     expect(report.changes.some((item) => item.category === "nullable" && item.kind === "breaking")).toBe(true);
     expect(report.changes.some((item) => item.category === "enum-removed" && item.before === "cancelled")).toBe(true);
@@ -138,6 +144,8 @@ describe("change impact", () => {
       const report = await observeDiff(before, after, [], { baseUrl: gone.url });
       expect(report.observeTarget).toBe("live");
       expect(report.observedGone).toBeGreaterThanOrEqual(1);
+      expect(impactExitCode(report)).toBe(1);
+      expect(formatImpact(report)).toContain("Confidence: observed.");
       expect(report.specAhead).toBe(0);
       const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
       expect(rate?.observed).toBe(true);
@@ -203,6 +211,8 @@ paths:
     try {
       const report = await observeDiff(before, after, [], { baseUrl: live.url });
       expect(report.observeTarget).toBe("live");
+      expect(impactExitCode(report)).toBe(0);
+      expect(formatImpact(report)).toContain("spec is ahead of the live API");
       expect(report.specAhead).toBeGreaterThanOrEqual(1);
       const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
       expect(rate?.observed).toBeFalsy();

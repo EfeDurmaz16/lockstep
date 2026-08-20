@@ -25,7 +25,7 @@
     <main>
       <section id="sample-audit" class="block sample">
         <p class="eyebrow">Sample audit · Harbor reference · not a customer</p>
-        <h1>4 findings. 12 scenarios. 2 published clients.</h1>
+        <h1>4 findings. 13 scenarios. 2 published clients.</h1>
         <p class="lede">
           3 critical or high. Published TypeScript agreed with HTTP. Published Python did not.
         </p>
@@ -98,32 +98,36 @@
         <p>Harbor 2026-08 → 2026-09. A spec we wrote. Not a customer pull request.</p>
         <table>
           <thead>
-            <tr><th>Kind</th><th>Change</th><th>Hits</th></tr>
+            <tr><th>Kind</th><th>Change</th><th>Evidence</th><th>Hits</th></tr>
           </thead>
           <tbody>
             <tr>
               <td class="sev-crit">breaking</td>
               <td><code>Customer.email</code> becomes nullable</td>
+              <td>predicted</td>
               <td>sdk.ts, sdk.py, <code>get-customer</code></td>
             </tr>
             <tr>
               <td class="sev-crit">breaking</td>
               <td><code>Order.status</code> loses <code>cancelled</code></td>
+              <td>observed</td>
               <td>sdk.ts, sdk.py, <code>list-orders</code>, <code>get-order</code></td>
             </tr>
             <tr>
               <td class="sev-crit">breaking</td>
               <td><code>NewShipment.country</code> becomes required</td>
+              <td>observed</td>
               <td>sdk.ts, sdk.py, <code>create-shipment</code></td>
             </tr>
             <tr>
               <td>safe</td>
               <td><code>Customer.note</code> added, <code>listShipments</code> added</td>
+              <td>predicted</td>
               <td>new surfaces only</td>
             </tr>
           </tbody>
         </table>
-        <p class="fine"><code>lockstep diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml</code></p>
+        <p class="fine"><code>pnpm lockstep diff --observe</code>. Predicted is not observed. GitHub dated pair: 73 predicted, 0 gone.</p>
       </section>
 
       <section class="block">
@@ -137,7 +141,7 @@
             <tr><td>Published TypeScript</td><td>PASS</td><td>PASS</td></tr>
             <tr><td>Published Python</td><td>FAIL, 4 findings</td><td>PASS</td></tr>
             <tr><td>Direct HTTP</td><td>PASS</td><td>PASS</td></tr>
-            <tr><td>Scenarios</td><td>12</td><td>12 / 12 green</td></tr>
+            <tr><td>Scenarios</td><td>13</td><td>13 / 13 green</td></tr>
           </tbody>
         </table>
         <p class="fine">Fix the client. The suite goes green. That suite is what you keep in CI if you want it. You do not have to adopt Lockstep.</p>
@@ -160,6 +164,21 @@
           <p class="num">8/10</p>
           <p class="lbl">injected mutations detected</p>
         </div>
+      </section>
+
+      <section id="run" class="block">
+        <h2>Run it</h2>
+        <p>After <code>pnpm install</code> and <code>pnpm build</code>:</p>
+        <pre>pnpm lockstep init
+pnpm lockstep inspect
+pnpm lockstep generate
+pnpm lockstep check
+pnpm lockstep diff --observe
+pnpm lockstep audit</pre>
+        <p class="fine">
+          <code>lockstep.yaml</code> is the project file. Tokens come from <code>LOCKSTEP_TOKEN</code>.
+          Harbor in this repo is a reference environment, not a customer.
+        </p>
       </section>
 
       <section id="audit" class="block">

@@ -69,7 +69,7 @@ Fill adapters under `examples/customer/adapters/` as a pattern. Official SDKs ne
 ## Run
 
 ```text
-LOCKSTEP_TOKEN=... node dist/src/cli.js audit --config lockstep.yaml --base-url https://sandbox.example.com --out lockstep-audit
+LOCKSTEP_TOKEN=... pnpm lockstep audit --base-url https://sandbox.example.com --out lockstep-audit
 ```
 
 HTTP is the oracle. The question is: does what they ship agree with what the API does?

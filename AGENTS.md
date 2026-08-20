@@ -12,4 +12,6 @@ Lockstep is a compiler plus a conformance harness.
 - No em dashes in product copy.
 - No Cursor co-author trailers.
 - Tests must call a real HTTP server for conformance. Do not mock the oracle.
-- Local loop: `inspect`, `generate`, `check`, `propose`, `serve`, `diff --observe`, `regenerate`. `diff` is predicted. `diff --observe` is executed against the after-spec reference server. `diff --observe --base-url` probes live GET field removals and removed GETs (404 vs 200). `--scenarios` fills path params. It does not POST.
+- `lockstep.yaml` is the project file. After `lockstep init`, inspect, generate, check, propose, serve, diff, regenerate, and audit can omit paths that the file already names.
+- Product command is `pnpm lockstep` after `pnpm build`. Do not tell a stranger to run `node dist/src/cli.js`.
+- Local loop: `inspect`, `generate`, `check`, `propose`, `serve`, `diff --observe`, `regenerate`. `diff` is predicted and exits 0. `diff --observe` is executed against the after-spec reference server. `diff --observe --base-url` probes live GET field removals and removed GETs (404 vs 200) and exits 1 only when a predicted removal is gone. `--scenarios` fills path params. It does not POST.

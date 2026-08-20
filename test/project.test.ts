@@ -1,0 +1,59 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { customerTemplatePath, findProject, loadProjectFile, packageRoot } from "../src/project.js";
+
+describe("project config", () => {
+  it("loads api.spec, generate.out, and evolve paths from lockstep.yaml", () => {
+    const project = loadProjectFile(resolve("lockstep.yaml"));
+    expect(project.name).toBe("Harbor");
+    expect(project.spec).toBe(resolve("examples/harbor/openapi.yaml"));
+    expect(project.generateOut).toBe(resolve("generated/harbor"));
+    expect(project.evolve?.before).toBe(resolve("examples/harbor/openapi.yaml"));
+    expect(project.evolve?.after).toBe(resolve("examples/harbor/openapi-v2.yaml"));
+    expect(project.evolve?.scenarios).toBe(resolve("examples/harbor/scenarios/harbor.yaml"));
+  });
+
+  it("finds lockstep.yaml in the working directory", () => {
+    const found = findProject(process.cwd());
+    expect(found?.path).toBe(resolve("lockstep.yaml"));
+    expect(found?.spec).toBe(resolve("examples/harbor/openapi.yaml"));
+  });
+
+  it("resolves the customer template from the package root", () => {
+    expect(packageRoot()).toBe(resolve("."));
+    expect(customerTemplatePath()).toBe(resolve("examples/customer/lockstep.yaml"));
+  });
+
+  it("does not invent a project when the directory has no config", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-project-"));
+    expect(findProject(dir)).toBeUndefined();
+  });
+
+  it("loads an explicit config path", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-project-"));
+    const path = join(dir, "lockstep.yaml");
+    writeFileSync(
+      path,
+      [
+        "name: Acme",
+        "api:",
+        "  spec: ./openapi.yaml",
+        "  tokenEnv: ACME_TOKEN",
+        "generate:",
+        "  out: ./out",
+        "evolve:",
+        "  before: ./v1.yaml",
+        "  after: ./v2.yaml",
+        "",
+      ].join("\n"),
+    );
+    const project = findProject(dir, path);
+    expect(project?.name).toBe("Acme");
+    expect(project?.tokenEnv).toBe("ACME_TOKEN");
+    expect(project?.spec).toBe(resolve(dir, "openapi.yaml"));
+    expect(project?.generateOut).toBe(resolve(dir, "out"));
+    expect(project?.evolve?.before).toBe(resolve(dir, "v1.yaml"));
+  });
+});

@@ -1,0 +1,31 @@
+# Copy to .github/workflows/lockstep.yml
+# Requires lockstep.yaml in the repository root.
+# Set LOCKSTEP_TOKEN as a repository secret. Do not commit it.
+
+name: lockstep
+on:
+  push:
+  pull_request:
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lockstep inspect
+      - run: pnpm lockstep generate
+      - run: pnpm lockstep check
+      - run: pnpm lockstep diff --observe
+      - run: pnpm lockstep audit --out lockstep-audit
+        env:
+          LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lockstep-audit
+          path: lockstep-audit

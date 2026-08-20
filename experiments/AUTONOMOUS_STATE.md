@@ -6,6 +6,14 @@ Understand → Generate → Verify → Evolve. One system. Not READY.
 
 Ralph loop is active: max 150, promise READY only when criteria are true.
 
+Stranger loop from this repo after `pnpm build`:
+
+`pnpm lockstep` → `inspect` → `generate` → `check` → `diff` (exit 0) → `diff --observe` (exit 1 on Harbor reference probes)
+
+`lockstep.yaml` is the project file. Commands omit the spec path. `pnpm lockstep` is the product command.
+
+Predicted vs observed are separate evidence. `diff` exits 0. Live observe exits 1 only when a predicted removal is gone.
+
 Level 1 Harbor: 13 scenarios, 4 published Python findings, 0 after fix.
 
 Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare/stripe-python serialize offline. GitHub spec-ahead. GitLab, Discourse, PokeAPI evolution-chain have live field-removal true positives.
@@ -18,6 +26,8 @@ Level 3 customer sandbox: not achieved.
 
 Harbor detects planted Python lies. Polar official TS matches HTTP. Compare catches path encoding and JSON-vs-form.
 
+A stranger can run the Harbor loop without `node dist/src/cli.js` or repeating spec paths.
+
 Evolve live observe on foreign hosts:
 
 | Pair | Predicted breaking | Gone | Spec-ahead |
@@ -27,11 +37,7 @@ Evolve live observe on foreign hosts:
 | Discourse 2026-07-23 → 07-29 | 4 | 3 | 0 |
 | PokeAPI evolution-chain rename | 4 | 2 | 0 |
 
-stripe-python 15.5.1 `serialize` drops nested `APIResource`. `requests.Session.send` is on the wire. Offline only. Not added to the 70.
-
-`openfoodfacts` 5.3.0 vs live HTTP: envelope unwrap on product get; `text_search` hits `/cgi/search.pl`. Not added to the 70.
-
-Generated TypeScript emits named interfaces (`User`, recursive `Node`). Generated Python emits TypedDicts and return annotations. `lockstep help` shows the product loop instead of the lab dump.
+That table is why predicted diffs no longer fail CI.
 
 Wild headline stays 70 / 14% / 54%.
 
@@ -43,19 +49,19 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE WORK
 
-Envelope unwrap is a first-class compare cause. OFF 5.3.0 is the live no-token published-client miss. Generated CLI/MCP quality landed earlier. No model bakeoff.
+Product install path and honest evolve exit codes landed. Next: a live published-client request bug beyond OFF search, or a customer sandbox.
 
 ## IMPORTANT DISCOVERIES
 
-Last-segment field checks lie when a sibling uses the same name. Stripe serialize skips `APIResource` children. GitLab removed `/api/v3/user` still 401s. `spawnSync` against a Node server deadlocks the event loop.
+Last-segment field checks lie when a sibling uses the same name. Stripe serialize skips `APIResource` children. GitLab removed `/api/v3/user` still 401s. `spawnSync` against a Node server deadlocks the event loop. `lockstep init` without `--force` must not overwrite an existing project file.
 
 ## KNOWN LIMITATIONS
 
-No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated CLI/MCP untested with a real agent.
+No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated CLI/MCP untested with a real agent. npm package is still private.
 
 ## REJECTED DIRECTIONS
 
-Competing A–H theses. Audit-only company. Speakeasy language race. Hosted control plane. Inflating 70. Inventing Polar/Octokit bugs. Another green GET unless it tests a new capability.
+Competing A–H theses. Audit-only company. Speakeasy language race. Hosted control plane. Inflating 70. Inventing Polar/Octokit bugs. Another green GET unless it tests a new capability. Treating 73 predicted GitHub breaks as a CI failure.
 
 ## CURRENT HIGHEST-LEVERAGE OBJECTIVE
 
@@ -63,8 +69,8 @@ A live published-client request bug that changes HTTP, not only return shape.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Use the product like an API team on Harbor: inspect, generate, check, diff --observe. Then hunt a no-token request-path or body miss beyond OFF search.
+Hunt a no-token request-path or body miss beyond OFF search. Then make generated TypeScript `request()` stop returning `any`.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Have a live no-token published-client miss (OFF envelope + cgi search path). Still missing: customer sandbox, recurring commercial proof, model bakeoff.
+Not satisfied. Stranger loop works on Harbor. Still missing: customer sandbox, recurring commercial proof, model bakeoff, public install without cloning this repo.

@@ -23,7 +23,7 @@ After replacing `clients/python/sdk.py` with `clients/python-fixed/sdk.py`: 0 fi
 | F03 | high | list page 2 | cursor dropped, first page returned | Yes. Silent wrong page. |
 | F04 | critical | create shipment | POST /v1/shipment 404 | Yes. Cannot ship. |
 
-Reproduction: `node dist/src/cli.js demo-harbor`
+Reproduction: `pnpm lockstep demo-harbor`
 
 ## Recommended plan
 

@@ -9,45 +9,54 @@ Generation is machinery. Verification is the proof. Change impact is the evolve 
 ```text
 UNDERSTAND → GENERATE → VERIFY → EVOLVE
    IR           SDKs      HTTP vs       spec v1 vs v2
-               CLI MCP    published     surface hit list
+               CLI MCP    published     predicted, then observed
 ```
 
 ## Install
+
+Node 22 or newer. pnpm via Corepack.
 
 ```bash
 pnpm install
 pnpm test
 pnpm build
-pnpm demo:harbor
+pnpm lockstep help
 ```
 
-`demo:harbor` starts the Harbor reference API (not a customer), runs 13 scenarios against the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before`, patches Python, and writes `lockstep-audit/harbor-after`.
-
-## CLI
+After `pnpm build`, `pnpm lockstep` is the product command. You do not need `node dist/src/cli.js` unless you are changing Lockstep itself.
 
 ```bash
-pnpm build
-node dist/src/cli.js help
-node dist/src/cli.js demo-harbor
-node dist/src/cli.js demo-evolve
-node dist/src/cli.js inspect examples/harbor/openapi.yaml
-node dist/src/cli.js generate examples/harbor/openapi.yaml --out generated/harbor
-node dist/src/cli.js propose examples/harbor/openapi.yaml --limit 20
-node dist/src/cli.js check examples/harbor/openapi.yaml
-node dist/src/cli.js serve examples/harbor/openapi.yaml
-node dist/src/cli.js diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml
-node dist/src/cli.js audit --config examples/harbor/audit.json --base-url http://127.0.0.1:8788 --out lockstep-audit
+pnpm lockstep demo-harbor
 ```
 
-`lockstep check` generates surfaces, starts a reference server from the IR, and compares generated TypeScript and Python to HTTP.
+`demo-harbor` starts the Harbor reference API (not a customer), runs 13 scenarios against the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before`, patches Python, and writes `lockstep-audit/harbor-after`.
 
-See `docs/getting-started.md`. Historical thesis scores: `docs/product-theses/`.
+## Your API
+
+```bash
+pnpm lockstep init
+# edit lockstep.yaml: api.spec, api.baseUrl, published client adapters
+pnpm lockstep inspect
+pnpm lockstep generate
+pnpm lockstep check
+pnpm lockstep propose
+pnpm lockstep diff --observe
+pnpm lockstep audit
+```
+
+`lockstep.yaml` is the project file. After init, most commands can omit the spec path. Tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
+
+`lockstep check` generates surfaces, starts a reference server from the IR, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
+
+`lockstep diff` is predicted. It exits 0. `lockstep diff --observe` is executed. Live `--base-url` exits 1 only when a predicted removal is gone on the wire.
+
+See `docs/getting-started.md` and `docs/config.md`. CI: `docs/ci.md`.
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 
 ## What we do not do
 
-We do not invent testimonials. We do not claim we catch Stripe drift. We do not hide the 14% detect rate. We do not generate one MCP tool per HTTP endpoint.
+We do not invent testimonials. We do not claim we catch Stripe drift. We do not hide the 14% detect rate. We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
 
 ## License
 

@@ -14,7 +14,8 @@ export {
 export { parseScenarioDoc, executeScenario } from "./scenario.js";
 export { proposeScenarios, coverageOf } from "./propose.js";
 export { runAudit, loadAuditConfig } from "./audit.js";
-export { diffIr, formatImpact, observeImpact } from "./impact.js";
+export { findProject, loadProjectFile } from "./project.js";
+export { diffIr, formatImpact, impactExitCode, observeImpact } from "./impact.js";
 export { startReferenceServer } from "./serve.js";
 export { runLocalCheck } from "./check.js";
 export { formatFailures } from "./format.js";

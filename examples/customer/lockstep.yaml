@@ -11,6 +11,14 @@ api:
   baseUrl: https://sandbox.example.com
   tokenEnv: LOCKSTEP_TOKEN
 
+generate:
+  out: ./generated
+
+evolve:
+  before: ./openapi.yaml
+  after: ./openapi-next.yaml
+  scenarios: ./scenarios/proposed.yaml
+
 # Official SDKs are usually not Lockstep-shaped. Point at a thin adapter
 # that constructs the published client and exposes operation ids as methods.
 clients:

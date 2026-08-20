@@ -70,6 +70,8 @@ Python wire records httpx, urllib, aiohttp, and `requests.Session.send`. Stripe'
 
 Default `lockstep` and `lockstep help` show the product loop. Lab commands stay behind `help --all`.
 
+`lockstep.yaml` is the project file. After `pnpm build`, the product command is `pnpm lockstep`. `diff` is predicted and exits 0. `diff --observe --base-url` exits 1 only when a predicted removal is gone. Spec-ahead is not a live break.
+
 Generated CLI help is grouped by resource. A single-action GET resource uses `get`, not the raw operation id. Python string enums emit `Literal[...]`. Docs and skills use the same `resource verb` names as the CLI.
 
 Generated MCP is job-grouped: `list_resources` plus get/list/create/update/delete/run. A catalog maps operations to those tools. Do not emit one tool per endpoint. Cap remains 15.

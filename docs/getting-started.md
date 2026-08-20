@@ -1,50 +1,63 @@
 # Getting started
 
+Prerequisites: Node 22+, Python 3 for the generated Python client, pnpm via Corepack.
+
 ```bash
 pnpm install
 pnpm test
 pnpm build
+pnpm lockstep help
 ```
+
+`pnpm lockstep` runs the built CLI. That is the install path for this repository.
 
 ## Reference demo
 
 ```bash
-node dist/src/cli.js demo-harbor
-node dist/src/cli.js demo-evolve
+pnpm lockstep demo-harbor
+pnpm lockstep demo-evolve
 ```
 
 Harbor is a Lockstep reference environment. It is not a customer.
 
 `demo-harbor` runs 13 scenarios against published TypeScript (PASS) and published Python 0.1.0 (4 findings), then the fixed Python (0 findings).
 
-`demo-evolve` diffs Harbor 2026-08 against 2026-09, then probes breaking changes on a v2 reference server. Expect 3 breaking changes. Country and cancelled are observed. Email nullable stays predicted. Exit code 1.
+`demo-evolve` diffs Harbor 2026-08 against 2026-09, then probes breaking changes on a v2 reference server. Country and cancelled are observed. Email nullable stays predicted. Exit code 1 because the reference probes failed.
+
+This repository already has a Harbor `lockstep.yaml`. From the repo root:
+
+```bash
+pnpm lockstep inspect
+pnpm lockstep generate
+pnpm lockstep check
+pnpm lockstep diff --observe
+```
 
 ## Your API
 
 ```bash
-node dist/src/cli.js help
-node dist/src/cli.js inspect openapi.yaml
-node dist/src/cli.js generate openapi.yaml --out generated/api
-node dist/src/cli.js regenerate openapi-old.yaml openapi.yaml
-node dist/src/cli.js analyze openapi.yaml --out ir.json
-node dist/src/cli.js propose openapi.yaml --out scenarios/proposed.yaml
-node dist/src/cli.js check openapi.yaml
-node dist/src/cli.js serve openapi.yaml
-node dist/src/cli.js init --out lockstep.yaml
+pnpm lockstep init
+```
+
+Fill `api.spec` and `api.baseUrl`. Add thin adapters for official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
+
+```bash
+pnpm lockstep inspect
+pnpm lockstep generate
+pnpm lockstep propose
+pnpm lockstep check
+pnpm lockstep serve
+LOCKSTEP_TOKEN=... pnpm lockstep audit --out lockstep-audit
+pnpm lockstep diff --observe
 ```
 
 `check` generates SDKs, starts a local reference server from the model, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
 
-`diff` is predicted impact. `diff --observe` starts the v2 reference server and marks which predicted breaks also fail at runtime.
-
-Fill adapters for official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
-
-```bash
-LOCKSTEP_TOKEN=... node dist/src/cli.js audit --config lockstep.yaml --out lockstep-audit
-node dist/src/cli.js diff openapi-old.yaml openapi.yaml --scenarios scenarios/proposed.yaml
-```
+`diff` is predicted impact. Exit 0. `diff --observe` starts the v2 reference server and marks which predicted breaks also fail at runtime. `diff --observe --base-url` GETs a live host. It does not POST. It exits 1 only when a predicted removal is gone.
 
 Published clients are compared to HTTP. Generated replacements are off unless `includeGenerated: true`.
+
+See `docs/config.md` and `docs/ci.md`.
 
 ## What this is not
 

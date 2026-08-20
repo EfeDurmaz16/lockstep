@@ -1,0 +1,40 @@
+# Harbor is a Lockstep reference environment. Not a customer.
+# Token comes from the environment named in api.tokenEnv.
+
+name: Harbor
+company: Lockstep reference environment. Not a customer.
+mode: live
+includeGenerated: true
+
+api:
+  spec: ./openapi.yaml
+  tokenEnv: LOCKSTEP_TOKEN
+
+generate:
+  out: ../../generated/harbor
+
+evolve:
+  before: ./openapi.yaml
+  after: ./openapi-v2.yaml
+  scenarios: ./scenarios/harbor.yaml
+
+scenarios: ./scenarios/harbor.yaml
+
+clients:
+  - id: published-ts
+    label: Published TypeScript 0.1.0
+    language: ts
+    path: ./clients/typescript/sdk.ts
+    className: HarborClient
+    kind: published
+    version: "0.1.0"
+    released: "2026-01-15"
+  - id: published-py
+    label: Published Python 0.1.0
+    language: py
+    path: ./clients/python/sdk.py
+    className: HarborClient
+    kind: published
+    package: harbor-sdk
+    version: "0.1.0"
+    released: "2026-01-15"

@@ -4,6 +4,8 @@
 
 It is a semantic spec diff with a surface hit list. It is not HTTP. If the spec lies, the impact report lies.
 
+Predicted and observed are different evidence. A report with 73 predicted breaking changes and 0 gone is not a live break. `diff` exits 0. `diff --observe --base-url` exits 1 only when a predicted removal is gone on the wire.
+
 ## What it detects
 
 | Category | Kind | Example |
@@ -31,20 +33,12 @@ sdk.ts, sdk.py, sdk.go, CLI `resource verb`, MCP tool, docs path, skill pack, sc
 ## Harbor measurement
 
 ```text
-node dist/src/cli.js diff \
-  examples/harbor/openapi.yaml \
-  examples/harbor/openapi-v2.yaml \
-  --scenarios examples/harbor/scenarios/harbor.yaml
+pnpm lockstep diff --observe
 ```
 
-3 breaking, 2 safe. Predicted by default.
+From this repository, `lockstep.yaml` already names the Harbor pair.
 
-```text
-node dist/src/cli.js diff \
-  examples/harbor/openapi.yaml \
-  examples/harbor/openapi-v2.yaml \
-  --observe
-```
+3 predicted breaking, 2 safe. Country and cancelled fail against the v2 reference API. Email becoming nullable stays predicted.
 
 Observed: missing `country` and `status: cancelled` fail against the v2 reference API. Email becoming nullable does not fail until a client validates the response. Tested in `test/impact.test.ts`.
 

@@ -1,0 +1,85 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
+
+export interface ProjectEvolve {
+  before?: string;
+  after?: string;
+  scenarios?: string;
+}
+
+export interface ProjectConfig {
+  path: string;
+  name?: string;
+  spec?: string;
+  baseUrl?: string;
+  tokenEnv: string;
+  generateOut: string;
+  scenarios?: string;
+  evolve?: ProjectEvolve;
+}
+
+type RawProject = {
+  name?: string;
+  spec?: string;
+  baseUrl?: string;
+  tokenEnv?: string;
+  scenarios?: string;
+  api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
+  generate?: { out?: string };
+  evolve?: { before?: string; after?: string; scenarios?: string };
+};
+
+const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
+
+export function packageRoot(from = import.meta.url): string {
+  let dir = dirname(fileURLToPath(from));
+  for (let i = 0; i < 6; i += 1) {
+    if (existsSync(join(dir, "package.json"))) return dir;
+    dir = dirname(dir);
+  }
+  return process.cwd();
+}
+
+export function findProject(cwd: string, explicit?: string): ProjectConfig | undefined {
+  if (explicit) {
+    const path = resolve(cwd, explicit);
+    if (!existsSync(path)) throw new Error(`config not found: ${path}`);
+    return loadProjectFile(path);
+  }
+  for (const name of CONFIG_NAMES) {
+    const path = join(cwd, name);
+    if (existsSync(path)) return loadProjectFile(path);
+  }
+  return undefined;
+}
+
+export function loadProjectFile(path: string): ProjectConfig {
+  const resolved = resolve(path);
+  const text = readFileSync(resolved, "utf8");
+  const raw = (resolved.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as RawProject;
+  const root = dirname(resolved);
+  const specRel = raw.api?.spec ?? raw.spec;
+  const scenariosRel = raw.evolve?.scenarios ?? raw.scenarios;
+  return {
+    path: resolved,
+    name: raw.name,
+    spec: specRel ? resolve(root, specRel) : undefined,
+    baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
+    tokenEnv: raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN",
+    generateOut: resolve(root, raw.generate?.out ?? "generated"),
+    scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
+    evolve: raw.evolve || scenariosRel
+      ? {
+          before: raw.evolve?.before ? resolve(root, raw.evolve.before) : undefined,
+          after: raw.evolve?.after ? resolve(root, raw.evolve.after) : undefined,
+          scenarios: scenariosRel ? resolve(root, scenariosRel) : undefined,
+        }
+      : undefined,
+  };
+}
+
+export function customerTemplatePath(): string {
+  return join(packageRoot(), "examples/customer/lockstep.yaml");
+}

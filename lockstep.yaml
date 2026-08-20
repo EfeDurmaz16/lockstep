@@ -1,0 +1,19 @@
+# Harbor is a Lockstep reference environment. Not a customer.
+# Token comes from LOCKSTEP_TOKEN. Do not put secrets in this file.
+
+name: Harbor
+company: Lockstep reference environment. Not a customer.
+
+api:
+  spec: examples/harbor/openapi.yaml
+  tokenEnv: LOCKSTEP_TOKEN
+
+generate:
+  out: generated/harbor
+
+evolve:
+  before: examples/harbor/openapi.yaml
+  after: examples/harbor/openapi-v2.yaml
+  scenarios: examples/harbor/scenarios/harbor.yaml
+
+scenarios: examples/harbor/scenarios/harbor.yaml

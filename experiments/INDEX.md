@@ -43,6 +43,7 @@
 | Discourse 2026-07-23→07-29 | Same 93 ops, getSite field drop | Predicted 4 breaking. Live observe 3 gone / 0 spec-ahead on meta.discourse.org | `experiments/evolve/discourse-2026-07-23-2026-07-29.md` |
 | PokeAPI evolution rename | region_id/base_form_id → region/base_form | Predicted 4 breaking. Live observe 2 gone. Regen missed until type depth 8 / 48 props | `experiments/evolve/pokeapi-evolution-chain.md` |
 | stripe-python serialize | Nested APIResource omitted | Offline 15.5.1: object assign `{}`, string assign kept, empty save skips POST. `requests` now on the wire | `experiments/incidents/stripe-serialize-nested.md` |
+| Product yaml + honest evolve | Stranger can run the loop from lockstep.yaml | `pnpm lockstep inspect/generate/check/diff`. Predicted exits 0. Live observe exits 1 only on gone | `src/project.ts`, `docs/config.md` |
 
 ## Final question
 

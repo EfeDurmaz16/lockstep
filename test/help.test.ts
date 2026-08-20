@@ -4,9 +4,10 @@ import { formatHelp } from "../src/help.js";
 describe("cli help", () => {
   it("leads with the product loop, not the lab dump", () => {
     const help = formatHelp();
-    expect(help).toContain("inspect <openapi>");
-    expect(help).toContain("generate <openapi> --out <dir>");
-    expect(help).toContain("audit --config lockstep.yaml");
+    expect(help).toContain("inspect [openapi]");
+    expect(help).toContain("generate [openapi]");
+    expect(help).toContain("audit [--config lockstep.yaml]");
+    expect(help).toContain("lockstep.yaml is the project file");
     expect(help).not.toContain("polar-read");
     expect(help).not.toContain("campaign");
   });

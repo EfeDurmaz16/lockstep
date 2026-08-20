@@ -9,8 +9,10 @@ OpenAPI ──parse──► IR ──generate──► TS / Python / Go / CLI /
                      │
                      ├──audit──► HTTP oracle vs executed clients ──► findings
                      │
-                     └──diff──► v1 IR vs v2 IR ──► breaking / warning / safe
+                     └──diff──► v1 IR vs v2 IR ──► predicted, then observed
 ```
+
+`lockstep.yaml` is the project file. It names the spec, generate output, evolve pair, and published-client adapters.
 
 One process. TypeScript. No package split until a second caller exists.
 

@@ -1,0 +1,29 @@
+# CLI
+
+The product command is `lockstep` after install, or `pnpm lockstep` in this repository after `pnpm build`.
+
+```bash
+pnpm lockstep help
+pnpm lockstep help diff
+pnpm lockstep help --all
+```
+
+| Command | Job |
+| --- | --- |
+| `inspect` | Read the model |
+| `generate` | Write SDK, CLI, MCP, docs, skills |
+| `check` | Generated clients vs a local reference server |
+| `propose` | High-signal scenarios. Humans replace `TODO_*` |
+| `serve` | Reference server from the model |
+| `diff` | Predicted impact. Exit 0 |
+| `diff --observe` | Executed impact on the v2 reference API |
+| `diff --observe --base-url` | Live GET probes. Exit 1 only if a predicted removal is gone |
+| `regenerate` | Which generated files change |
+| `audit` | Published clients vs live HTTP |
+| `init` | Write `lockstep.yaml` |
+
+Lab commands stay behind `lockstep help --all`.
+
+JSON: `diff --json`. Exit codes: 0 success or predicted-only, 1 observed break or audit findings, 2 usage error.
+
+See `docs/config.md` for `lockstep.yaml`.

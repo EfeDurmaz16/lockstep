@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { formatInspect } from "./adapter.js";
@@ -15,7 +15,7 @@ import { loadAuditConfig, runAudit } from "./audit.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
-import { diffIr, formatImpact, observeDiff } from "./impact.js";
+import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
 import { formatCheck, runLocalCheck } from "./check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
@@ -25,6 +25,7 @@ import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatri
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
+import { customerTemplatePath, findProject, type ProjectConfig } from "./project.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -49,6 +50,48 @@ function argsAll(name: string, argv: string[]): string[] {
   return out;
 }
 
+const VALUE_FLAGS = new Set([
+  "--out",
+  "--config",
+  "--base-url",
+  "--ir",
+  "--gen",
+  "--limit",
+  "--port",
+  "--scenarios",
+  "--header",
+]);
+
+function positionals(argv: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i];
+    if (!value) continue;
+    if (VALUE_FLAGS.has(value)) {
+      i += 1;
+      continue;
+    }
+    if (value.startsWith("-")) continue;
+    out.push(value);
+  }
+  return out;
+}
+
+function projectOf(argv: string[]): ProjectConfig | undefined {
+  return findProject(process.cwd(), arg("--config", argv));
+}
+
+function missingSpec(): never {
+  process.stderr.write("Need an OpenAPI file, or api.spec in lockstep.yaml.\n\n");
+  usage();
+}
+
+function specFrom(argv: string[], project?: ProjectConfig): string {
+  const file = positionals(argv)[0] ?? project?.spec;
+  if (!file) missingSpec();
+  return resolve(file);
+}
+
 function parseHeaders(argv: string[]): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const raw of argsAll("--header", argv)) {
@@ -60,6 +103,9 @@ function parseHeaders(argv: string[]): Record<string, string> {
 }
 
 function loadOpenApi(path: string): ApiIR {
+  if (!existsSync(path)) {
+    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+  }
   return parseOpenApi(path, readFileSync(path, "utf8"));
 }
 
@@ -80,15 +126,15 @@ async function ingest(argv: string[]): Promise<void> {
 }
 
 async function generate(argv: string[]): Promise<void> {
-  const file = argv[0];
-  const out = arg("--out", argv);
-  if (!file || !out) usage();
-  const ir = loadOpenApi(resolve(file));
+  const project = projectOf(argv);
+  const file = specFrom(argv, project);
+  const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
+  const ir = loadOpenApi(file);
   const files = generateSurfaces(ir, {
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),
   });
-  writeGenerated(resolve(out), files.files);
+  writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
 }
 
@@ -199,10 +245,24 @@ async function corpusStats(manifestPath: string): Promise<void> {
   }
 }
 
+function printProjectHint(project?: ProjectConfig): void {
+  if (project) {
+    process.stdout.write(`\nUsing ${project.path}\n`);
+    if (project.name) process.stdout.write(`  ${project.name}\n`);
+    if (project.spec) process.stdout.write(`  spec ${project.spec}\n`);
+    return;
+  }
+  process.stdout.write("\nNo lockstep.yaml here. Run lockstep init.\n");
+}
+
 async function main(): Promise<void> {
   loadEnv();
   const [command, ...argv] = process.argv.slice(2);
-  if (!command) usage();
+  if (!command) {
+    process.stdout.write(formatHelp());
+    printProjectHint(findProject(process.cwd()));
+    return;
+  }
   const allHelp = argv.includes("--all") || command === "--all";
   if (command === "help" || command === "--help" || command === "-h") {
     const topic = argv.find((value) => value !== "--all" && value !== "--help" && value !== "-h");
@@ -214,28 +274,41 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "regenerate") {
-    if (!argv[0] || !argv[1]) usage();
-    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(argv[0])), loadOpenApi(resolve(argv[1])))));
+    const project = projectOf(argv);
+    const files = positionals(argv);
+    const beforePath = files[0] ?? project?.evolve?.before;
+    const afterPath = files[1] ?? project?.evolve?.after;
+    if (!beforePath || !afterPath) {
+      process.stderr.write("Need two OpenAPI files, or evolve.before and evolve.after in lockstep.yaml.\n\n");
+      usage();
+    }
+    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(beforePath)), loadOpenApi(resolve(afterPath)))));
     return;
   }
   if (command === "inspect") {
-    if (!argv[0]) usage();
-    process.stdout.write(formatInspect(loadOpenApi(resolve(argv[0]))));
+    process.stdout.write(formatInspect(loadOpenApi(specFrom(argv, projectOf(argv)))));
     return;
   }
   if (command === "analyze") {
-    if (!argv[0]) usage();
-    const ir = loadOpenApi(resolve(argv[0]));
+    const file = specFrom(argv, projectOf(argv));
+    const ir = loadOpenApi(file);
     const out = arg("--out", argv);
     if (out) writeJson(resolve(out), ir);
-    stats(argv[0]);
+    stats(file);
     return;
   }
   if (command === "diff") {
-    if (!argv[0] || !argv[1]) usage();
-    const before = loadOpenApi(resolve(argv[0]));
-    const after = loadOpenApi(resolve(argv[1]));
-    const scenarioPath = arg("--scenarios", argv);
+    const project = projectOf(argv);
+    const files = positionals(argv);
+    const beforePath = files[0] ?? project?.evolve?.before;
+    const afterPath = files[1] ?? project?.evolve?.after;
+    if (!beforePath || !afterPath) {
+      process.stderr.write("Need two OpenAPI files, or evolve.before and evolve.after in lockstep.yaml.\n\n");
+      usage();
+    }
+    const before = loadOpenApi(resolve(beforePath));
+    const after = loadOpenApi(resolve(afterPath));
+    const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
     const report = argv.includes("--observe")
@@ -245,15 +318,13 @@ async function main(): Promise<void> {
       : diffIr(before, after, scenarios);
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
-    process.exit(report.breaking ? 1 : 0);
+    process.exit(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
   }
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
   if (command === "check") {
     if (arg("--ir", argv)) return check(argv);
-    const file = argv[0];
-    if (!file) usage();
-    const ir = loadOpenApi(resolve(file));
+    const ir = loadOpenApi(specFrom(argv, projectOf(argv)));
     const limitRaw = arg("--limit", argv);
     const report = await runLocalCheck(ir, limitRaw ? Number(limitRaw) : 20);
     process.stdout.write(formatCheck(report));
@@ -292,9 +363,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "propose") {
-    const file = argv[0];
-    if (!file) usage();
-    const ir = loadOpenApi(resolve(file));
+    const ir = loadOpenApi(specFrom(argv, projectOf(argv)));
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
     const out = resolve(arg("--out", argv) ?? "scenarios/proposed.yaml");
@@ -307,9 +376,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "serve") {
-    const file = argv[0];
-    if (!file) usage();
-    const ir = loadOpenApi(resolve(file));
+    const ir = loadOpenApi(specFrom(argv, projectOf(argv)));
     const portRaw = arg("--port", argv);
     const server = await startReferenceServer(ir, portRaw ? Number(portRaw) : 0);
     process.stdout.write(`${ir.name} reference server ${server.url}\n`);
@@ -322,15 +389,22 @@ async function main(): Promise<void> {
   }
   if (command === "init") {
     const out = resolve(arg("--out", argv) ?? "lockstep.yaml");
-    const template = readFileSync(resolve("examples/customer/lockstep.yaml"), "utf8");
+    if (existsSync(out) && !argv.includes("--force")) {
+      throw new Error(`${out} already exists. Pass --force to overwrite.`);
+    }
+    const template = readFileSync(customerTemplatePath(), "utf8");
     writeFileSync(out, template);
     process.stdout.write(`wrote ${out}\n`);
-    process.stdout.write("Set LOCKSTEP_TOKEN. Point spec, baseUrl, and published client adapters at the customer.\n");
+    process.stdout.write("Fill api.spec. Set LOCKSTEP_TOKEN. Then run lockstep inspect, generate, check, audit.\n");
     return;
   }
   if (command === "audit") {
-    const configPath = arg("--config", argv) ?? argv[0];
-    if (!configPath) usage();
+    const project = projectOf(argv);
+    const configPath = arg("--config", argv) ?? positionals(argv)[0] ?? project?.path;
+    if (!configPath) {
+      process.stderr.write("Need --config lockstep.yaml, or a lockstep.yaml in this directory.\n\n");
+      usage();
+    }
     const config = loadAuditConfig(resolve(configPath));
     const result = await runAudit(config, {
       baseUrl: arg("--base-url", argv),
@@ -358,7 +432,7 @@ async function main(): Promise<void> {
     process.stdout.write("  Harbor published Python 0.1.0: 4 findings (see demo-harbor)\n");
     process.stdout.write("EVOLVE\n");
     process.stdout.write(formatImpact(report));
-    process.exit(report.breaking ? 1 : 0);
+    process.exit(impactExitCode(report));
   }
   if (command === "demo-harbor") {
     const demo = await runHarborDemo(process.cwd());

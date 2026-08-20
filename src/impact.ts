@@ -709,29 +709,62 @@ export function observeImpact(
   };
 }
 
+export function impactExitCode(report: ImpactReport, options: { failOnPredicted?: boolean } = {}): number {
+  if (report.mode === "predicted") {
+    return options.failOnPredicted && report.breaking > 0 ? 1 : 0;
+  }
+  if (report.observeTarget === "live") {
+    return report.observedGone > 0 ? 1 : 0;
+  }
+  return report.observedFailures > 0 ? 1 : 0;
+}
+
 export function formatImpact(report: ImpactReport): string {
   const heading = report.mode === "observed"
     ? `# Observed API change impact`
     : `# Predicted API change impact`;
+  const unprobed = report.mode === "observed"
+    ? report.changes.filter((change) => change.kind === "breaking" && !change.observed && !change.specAhead).length
+    : report.breaking;
   const disclaimer = report.mode === "observed"
     ? report.observeTarget === "live"
-      ? `These rows ran against the live base URL. ${report.observedGone} predicted field removals were gone. ${report.specAhead} were still present (spec ahead).`
+      ? `These rows ran against the live base URL. ${report.observedGone} predicted removals were gone. ${report.specAhead} were still present (spec ahead). ${unprobed} breaking rows were not probed.`
       : `These rows ran against the v2 reference API. ${report.observedFailures} predicted changes also failed at runtime.`
-    : `Predicted from the spec diff. Not executed.`;
+    : `Predicted from the spec diff. Not executed. A high breaking count is not evidence the live API already broke.`;
+  const confidence = report.mode === "predicted"
+    ? `Confidence: predicted only. Run lockstep diff --observe before treating this as a release break.`
+    : report.observeTarget === "live"
+      ? report.observedGone > 0
+        ? `Confidence: observed. ${report.observedGone} predicted removals were gone on the live host.`
+        : report.specAhead > 0
+          ? `Confidence: spec is ahead of the live API. ${report.specAhead} predicted removals were still present. Do not treat predicted breaking as a live break.`
+          : `Confidence: observed. No predicted field removals were confirmed gone or present.`
+      : report.observedFailures > 0
+        ? `Confidence: observed on the v2 reference API. ${report.observedFailures} predicted changes failed at runtime.`
+        : `Confidence: observed on the v2 reference API. Predicted breaking changes did not fail the probes.`;
   const lines = [
     heading,
     ``,
     disclaimer,
     ``,
+    confidence,
+    ``,
     `${report.from.name} ${report.from.version} (${report.from.operations} ops) → ${report.to.name} ${report.to.version} (${report.to.operations} ops)`,
     ``,
-    `| Kind | Count |`,
+    `| Evidence | Count |`,
     `| --- | --- |`,
-    `| breaking | ${report.breaking} |`,
-    `| warning | ${report.warning} |`,
-    `| safe | ${report.safe} |`,
-    ``,
+    `| predicted breaking | ${report.breaking} |`,
   ];
+  if (report.mode === "observed" && report.observeTarget === "live") {
+    lines.push(`| observed gone | ${report.observedGone} |`);
+    lines.push(`| spec-ahead | ${report.specAhead} |`);
+    lines.push(`| unprobed breaking | ${unprobed} |`);
+  } else if (report.mode === "observed") {
+    lines.push(`| observed request failures | ${report.observedFailures} |`);
+  }
+  lines.push(`| warning | ${report.warning} |`);
+  lines.push(`| safe | ${report.safe} |`);
+  lines.push(``);
   for (const change of report.changes) {
     const surfaces = [...new Set(change.surfaces.map((hit) => hit.surface))].join(", ");
     const mark = change.observed

@@ -20,4 +20,8 @@ jobs:
       - run: pnpm install
       - run: pnpm test
       - run: pnpm build
-      - run: node dist/src/cli.js demo-lies
+      - run: pnpm lockstep help
+      - run: pnpm lockstep inspect
+      - run: pnpm lockstep generate
+      - run: pnpm lockstep check
+      - run: pnpm lockstep demo-lies
