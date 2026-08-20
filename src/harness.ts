@@ -361,11 +361,14 @@ for step in steps:
             positional = [args[name] for name in route["pathParams"]]
             if route["hasBody"]:
                 positional.append(body)
-            query = step.get("query")
+            kwargs = {}
             if route["hasQuery"]:
-                value = fn(*positional, query=query or {})
-            else:
-                value = fn(*positional)
+                kwargs["query"] = step.get("query") or {}
+            if route.get("hasHeaders"):
+                kwargs["headers"] = step.get("headers") or {}
+            if route.get("hasCookies"):
+                kwargs["cookies"] = step.get("cookies") or {}
+            value = fn(*positional, **kwargs)
         traces = list(WIRE)
         WIRE.clear()
         out.append({"surface": "py", "step": step["name"], "ok": True, "value": as_jsonable(value), "request": recorded_request(traces), "wire": traces})

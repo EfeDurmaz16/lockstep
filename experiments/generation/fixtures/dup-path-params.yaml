@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info:
+  title: Dup Params
+  version: "1"
+paths:
+  /projects/{project_gid}/statuses:
+    parameters:
+      - name: project_gid
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getProjectStatusesForProject
+      parameters:
+        - name: project_gid
+          in: path
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }

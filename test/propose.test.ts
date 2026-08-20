@@ -17,6 +17,8 @@ function wideApi(count: number): ApiIR {
       path: `/v1/${name}`,
       pathParams: [],
       queryParams: [{ name: "page", schema: { kind: "integer", nullable: false }, required: false }],
+      headerParams: [],
+      cookieParams: [],
       success: {
         kind: "object",
         properties: {
@@ -40,6 +42,8 @@ function wideApi(count: number): ApiIR {
       path: `/v1/${name}`,
       pathParams: [],
       queryParams: [],
+      headerParams: [],
+      cookieParams: [],
       body: { kind: "object", properties: { name: { kind: "string", nullable: false } }, required: ["name"], additional: false, nullable: false },
       success: { kind: "object", properties: { id: { kind: "string", nullable: false } }, required: ["id"], additional: false, nullable: false },
       successStatus: 201,
@@ -55,6 +59,8 @@ function wideApi(count: number): ApiIR {
       path: `/v1/${name}/{id}`,
       pathParams: [{ name: "id", schema: { kind: "string", nullable: false }, required: true }],
       queryParams: [],
+      headerParams: [],
+      cookieParams: [],
       success: { kind: "object", properties: { id: { kind: "string", nullable: false } }, required: ["id"], additional: false, nullable: false },
       successStatus: 200,
       destructive: false,

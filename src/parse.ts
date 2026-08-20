@@ -298,12 +298,17 @@ function deref(doc: Json, raw: unknown): unknown {
 function collectParams(doc: Json, pathItem: Json, op: Json): Json[] {
   const fromPath = Array.isArray(pathItem.parameters) ? pathItem.parameters : [];
   const fromOp = Array.isArray(op.parameters) ? op.parameters : [];
-  const out: Json[] = [];
+  const byKey = new Map<string, Json>();
+  let anon = 0;
   for (const raw of [...fromPath, ...fromOp]) {
     const resolved = deref(doc, raw);
-    if (isRecord(resolved)) out.push(resolved);
+    if (!isRecord(resolved)) continue;
+    const loc = asString(resolved.in, "query");
+    const name = asString(resolved.name);
+    const key = name ? `${loc}:${name}` : `${loc}:anon${anon++}`;
+    byKey.set(key, resolved);
   }
-  return out;
+  return [...byKey.values()];
 }
 
 export function parseOpenApi(source: string, text: string): ApiIR {
@@ -345,6 +350,8 @@ export function parseOpenApi(source: string, text: string): ApiIR {
       };
       const pathParams = [];
       const queryParams = [];
+      const headerParams = [];
+      const cookieParams = [];
       let body: Schema | undefined;
       for (const param of collectParams(doc, item, op)) {
         const loc = asString(param.in);
@@ -357,6 +364,8 @@ export function parseOpenApi(source: string, text: string): ApiIR {
         const parsed = { name, schema, required: param.required === true || loc === "path" };
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);
+        if (loc === "header") headerParams.push(parsed);
+        if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") body = schema;
       }
       const requestBody = deref(doc, op.requestBody);
@@ -373,6 +382,8 @@ export function parseOpenApi(source: string, text: string): ApiIR {
         path,
         pathParams,
         queryParams,
+        headerParams,
+        cookieParams,
         body,
         success: success.schema,
         successStatus: success.status,

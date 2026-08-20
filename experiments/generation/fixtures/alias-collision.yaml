@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: Alias Collision
+  version: "1"
+paths:
+  /pools/{id}:
+    get:
+      operationId: getPool
+      tags: [pools]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }
+  /pools/{id}/health:
+    get:
+      operationId: getPoolHealth
+      tags: [pools]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }

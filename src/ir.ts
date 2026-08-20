@@ -55,6 +55,8 @@ export interface Operation {
   path: string;
   pathParams: Param[];
   queryParams: Param[];
+  headerParams: Param[];
+  cookieParams: Param[];
   body?: Schema;
   success: Schema;
   successStatus: number;

@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Reserved Names
+  version: "1"
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Parameters:
+      type: object
+      properties:
+        q: { type: string }
+    Promise:
+      type: object
+      properties:
+        id: { type: string }

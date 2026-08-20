@@ -205,6 +205,55 @@ paths:
       schemas: {},
       source: { openapi: "3.0.0", pathCount: 0, operationCount: 0 },
     })).toBe("CoinGeckoDemoClient");
+    expect(clientClassName({
+      name: "1Password Connect API",
+      version: "1.7.0",
+      baseUrl: "http://localhost:8080",
+      auth: "bearer",
+      resources: [],
+      schemas: {},
+      source: { openapi: "3.0.3", pathCount: 0, operationCount: 0 },
+    })).toBe("Api1PasswordConnectClient");
+  });
+
+  it("prefixes client class names that start with a digit", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/leading-digit-title.yaml"), "utf8");
+    const ir = parseOpenApi("leading-digit", spec);
+    const files = generateSurfaces(ir).files;
+    expect(clientClassName(ir)).toBe("Api1PasswordConnectClient");
+    expect(files["sdk.ts"]).toContain("export class Api1PasswordConnectClient");
+    expect(files["sdk.py"]).toContain("class Api1PasswordConnectClient:");
+    expect(files["sdk.ts"]).not.toMatch(/export class 1Password/);
+    expect(files["sdk.py"]).not.toMatch(/class 1Password/);
+  });
+
+  it("keeps unique resource aliases when get and health share a tag", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/alias-collision.yaml"), "utf8");
+    const ir = parseOpenApi("alias-collision", spec);
+    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    expect(py).toContain("get=self.getPool");
+    expect(py).toContain("getPoolHealth=self.getPoolHealth");
+    expect(py).not.toMatch(/SimpleNamespace\(\s*get=self\.getPool,\s*get=self\.getPoolHealth/);
+    expect(ts).toContain('"get":');
+    expect(ts).toContain('"getPoolHealth":');
+  });
+
+  it("keeps header and cookie parameters in IR and generated clients", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/header-params.yaml"), "utf8");
+    const ir = parseOpenApi("header-params", spec);
+    const op = ir.resources[0]?.operations[0];
+    expect(op?.headerParams.map((p) => p.name)).toEqual(["X-Version", "Prefer"]);
+    expect(op?.cookieParams.map((p) => p.name)).toEqual(["session"]);
+    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+    expect(ts).toContain('"X-Version"');
+    expect(ts).toContain("extraHeaders");
+    expect(ts).toContain("extraCookies");
+    expect(py).toContain("headers: dict[str, object] | None = None");
+    expect(py).toContain("cookies: dict[str, object] | None = None");
+    expect(py).not.toMatch(/None = None, headers: dict\[str, object\]\)/);
+    expect(py).toContain("extra_headers");
   });
 
   it("emits named TypeScript interfaces from component schemas", () => {
@@ -280,6 +329,29 @@ paths:
   it("python lie nulls email on get", () => {
     const files = generateSurfaces(ir, { pythonLie: true }).files;
     expect(files["sdk.py"]).toContain('data["email"] = None');
+  });
+
+  it("dedupes path-item and operation parameters with the same name", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/dup-path-params.yaml"), "utf8");
+    const dup = parseOpenApi(resolve("experiments/generation/fixtures/dup-path-params.yaml"), spec);
+    const op = dup.resources[0]?.operations[0];
+    expect(op?.pathParams.map((p) => p.name)).toEqual(["project_gid"]);
+    expect(op?.queryParams.map((p) => p.name)).toEqual(["limit"]);
+    const py = generateSurfaces(dup).files["sdk.py"] ?? "";
+    expect(py).toContain("def getProjectStatusesForProject(self, project_gid: str, query: dict[str, object] | None = None)");
+    expect(py).not.toContain("project_gid: str, project_gid: str");
+  });
+
+  it("renames schemas that collide with TypeScript builtins", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/reserved-schema-names.yaml"), "utf8");
+    const reserved = parseOpenApi("reserved", spec);
+    const ts = generateSurfaces(reserved).files["sdk.ts"] ?? "";
+    expect(ts).toContain("export interface ErrorSchema");
+    expect(ts).toContain("export interface ParametersSchema");
+    expect(ts).toContain("export interface PromiseSchema");
+    expect(ts).not.toMatch(/export interface Error\b/);
+    expect(ts).not.toMatch(/export interface Parameters\b/);
+    expect(ts).toContain("Promise<ErrorSchema>");
   });
 });
 

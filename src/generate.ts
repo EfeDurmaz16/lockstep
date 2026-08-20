@@ -1,5 +1,5 @@
 import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
-import { goIdent, jsIdent, pyIdent } from "./ident.js";
+import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { asObject, resolveSchema } from "./schema.js";
 
@@ -13,7 +13,7 @@ function schemaTypeName(name: string): string {
 }
 
 function schemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api)]);
+  const reserved = new Set(["ApiError", clientClassName(api), ...TS_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -93,7 +93,7 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
 }
 
 function pySchemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", "TypedDict", "NotRequired", "Any", clientClassName(api)]);
+  const reserved = new Set(["ApiError", clientClassName(api), ...PY_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -245,17 +245,24 @@ export function clientClassName(api: ApiIR): string {
   const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " ")).split(" ").filter(Boolean);
   if (parts.at(-1)?.toLowerCase() === "api") parts.pop();
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
-  return pascal.endsWith("Client") ? pascal : `${pascal}Client`;
+  const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
+  return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
 }
 
-function interpolatePath(path: string, sanitize: boolean): string {
+function interpolatePath(path: string, names: Map<string, string>, sanitize: boolean): string {
   return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const key = sanitize ? jsIdent(name) : name;
+    const key = names.get(name) ?? (sanitize ? jsIdent(name) : name);
     return `\${encodeURIComponent(String(params.${key})).replace(/%2F/gi, "/")}`;
   });
 }
 
-function resourceAlias(resource: Resource, op: Operation, lang: "js" | "py", sanitize: boolean): string {
+function resourceAlias(
+  resource: Resource,
+  op: Operation,
+  lang: "js" | "py",
+  sanitize: boolean,
+  ids?: Map<string, string>,
+): string {
   const same = resource.operations.filter((item) => item.kind === op.kind);
   if (same.length === 1 && op.kind !== "action") return op.kind;
   if (same.length === 1 && op.kind === "action") {
@@ -263,12 +270,81 @@ function resourceAlias(resource: Resource, op: Operation, lang: "js" | "py", san
     if (op.method === "delete") return "delete";
     return "run";
   }
-  return methodId(op, lang, sanitize);
+  return methodId(op, lang, sanitize, ids, resource.name);
 }
 
-function methodId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
+function uniqueIdent(base: string, used: Set<string>): string {
+  let ident = base || "op";
+  let n = 2;
+  while (used.has(ident)) {
+    ident = `${base}_${n}`;
+    n += 1;
+  }
+  used.add(ident);
+  return ident;
+}
+
+function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean): Map<string, string> {
+  const used = new Set<string>();
+  const ids = new Map<string, string>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      const key = `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
+      const raw = sanitize ? (lang === "js" ? jsIdent(op.id) : pyIdent(op.id)) : op.id;
+      ids.set(key, uniqueIdent(raw, used));
+    }
+  }
+  return ids;
+}
+
+function methodId(op: Operation, lang: "js" | "py", sanitize: boolean, ids?: Map<string, string>, resourceName?: string): string {
+  if (ids && resourceName) {
+    return ids.get(`${resourceName}\0${op.method}\0${op.path}\0${op.id}`) ?? (sanitize ? (lang === "js" ? jsIdent(op.id) : pyIdent(op.id)) : op.id);
+  }
   if (!sanitize) return op.id;
   return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
+}
+
+function uniqueParamNames(params: { name: string }[], ident: (raw: string) => string): string[] {
+  const used = new Set<string>();
+  return params.map((param) => uniqueIdent(ident(param.name), used));
+}
+
+function opKey(resource: Resource, op: Operation): string {
+  return `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
+}
+
+function resourceAliasMaps(
+  api: ApiIR,
+  lang: "js" | "py",
+  sanitize: boolean,
+  ids: Map<string, string>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const resource of api.resources) {
+    const used = new Set<string>();
+    if (resource.operations.some((op) => op.kind === "list" && op.pathParams.length === 0)) {
+      used.add(lang === "py" ? "list_all" : "listAll");
+    }
+    for (const op of resource.operations) {
+      let base = resourceAlias(resource, op, lang, sanitize, ids);
+      if (lang === "py") base = pyIdent(base);
+      if (used.has(base)) {
+        const fallback = methodId(op, lang, sanitize, ids, resource.name);
+        base = lang === "py" ? pyIdent(fallback) : fallback;
+      }
+      out.set(opKey(resource, op), uniqueIdent(base, used));
+    }
+  }
+  return out;
+}
+
+function aliasName(maps: Map<string, string>, resource: Resource, op: Operation): string {
+  return maps.get(opKey(resource, op)) ?? op.kind;
+}
+
+function tsHeadersType(params: { name: string; required: boolean }[]): string {
+  return `{ ${params.map((param) => `${JSON.stringify(param.name)}${param.required ? "" : "?"}: string | number | boolean`).join("; ")} }`;
 }
 
 function camelToSnake(raw: string): string {
@@ -280,8 +356,8 @@ function camelToSnake(raw: string): string {
     .toLowerCase();
 }
 
-function listAllId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
-  const base = methodId(op, lang, sanitize);
+function listAllId(op: Operation, lang: "js" | "py", sanitize: boolean, ids?: Map<string, string>, resourceName?: string): string {
+  const base = methodId(op, lang, sanitize, ids, resourceName);
   if (lang === "js") return base.startsWith("list") ? `listAll${base.slice(4)}` : `listAll${base[0]?.toUpperCase()}${base.slice(1)}`;
   const snake = camelToSnake(base);
   if (snake.startsWith("list_")) return `list_all_${snake.slice(5)}`;
@@ -307,9 +383,16 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
 }
 
-function tsListAll(op: Operation, api: ApiIR, sanitize: boolean, aliases: Map<string, string>): string {
-  const id = listAllId(op, "js", sanitize);
-  const list = methodId(op, "js", sanitize);
+function tsListAll(
+  op: Operation,
+  api: ApiIR,
+  sanitize: boolean,
+  aliases: Map<string, string>,
+  ids: Map<string, string>,
+  resourceName: string,
+): string {
+  const id = listAllId(op, "js", sanitize, ids, resourceName);
+  const list = methodId(op, "js", sanitize, ids, resourceName);
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
@@ -354,9 +437,9 @@ function tsListAll(op: Operation, api: ApiIR, sanitize: boolean, aliases: Map<st
   }`;
 }
 
-function pyListAllFn(op: Operation, sanitize: boolean): string {
-  const id = listAllId(op, "py", sanitize);
-  const list = methodId(op, "py", sanitize);
+function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string): string {
+  const id = listAllId(op, "py", sanitize, ids, resourceName);
+  const list = methodId(op, "py", sanitize, ids, resourceName);
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
@@ -420,35 +503,44 @@ function tsQueryType(
 function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const typeAliases = schemaAliases(api);
+  const ids = methodIds(api, "js", sanitize);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = methodId(op, "js", sanitize);
-      const pathArgs = op.pathParams.map((p) => `${sanitize ? jsIdent(p.name) : p.name}: ${tsType(p.schema, typeAliases)}`).join(", ");
+      const id = methodId(op, "js", sanitize, ids, resource.name);
+      const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((p) => p.name);
+      const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
+      const pathArgs = op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${tsType(p.schema, typeAliases)}`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push(`body: ${tsType(op.body, typeAliases)}`);
       if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
+      if (op.headerParams.length) extra.push(`headers?: ${tsHeadersType(op.headerParams)}`);
+      if (op.cookieParams.length) extra.push(`cookies?: ${tsHeadersType(op.cookieParams)}`);
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
-      const pathExpr = interpolatePath(op.path, sanitize);
+      const pathExpr = interpolatePath(op.path, pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
-      const paramFields = op.pathParams.map((p) => (sanitize ? jsIdent(p.name) : p.name)).join(", ");
+      const headerArg = op.headerParams.length ? "headers" : "undefined";
+      const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
+      const extraArgs = op.headerParams.length || op.cookieParams.length ? `, ${headerArg}, ${cookieArg}` : "";
+      const paramFields = pathNames.join(", ");
       const ret = tsType(op.success, typeAliases);
       return `  async ${id}(${args}): Promise<${ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"});
+    return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}${extraArgs});
   }`;
     }),
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.kind === "list" && op.pathParams.length === 0)
-      .map((op) => tsListAll(op, api, sanitize, typeAliases)),
+      .map((op) => tsListAll(op, api, sanitize, typeAliases, ids, resource.name)),
   );
 
   const resourceFields = api.resources.map((resource) => {
     const fields = resource.operations.map((op) => {
-      const alias = resourceAlias(resource, op, "js", sanitize);
-      const id = methodId(op, "js", sanitize);
+      const alias = aliasName(aliasesMap, resource, op);
+      const id = methodId(op, "js", sanitize, ids, resource.name);
       return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => ReturnType<${className}["${id}"]>;`;
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
@@ -466,16 +558,17 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
 
   const aliases = api.resources.map((resource) => {
     const fields = resource.operations.map((op) => {
-      const alias = resourceAlias(resource, op, "js", sanitize);
-      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${methodId(op, "js", sanitize)}"]>) => this.${methodId(op, "js", sanitize)}(...args),`;
+      const alias = aliasName(aliasesMap, resource, op);
+      const id = methodId(op, "js", sanitize, ids, resource.name);
+      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => this.${id}(...args),`;
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
     if (lists.length === 1 && lists[0]) {
       const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
       fields.push(
         queryType
-          ? `    "listAll": (query?: ${queryType}) => this.${listAllId(lists[0], "js", sanitize)}(query),`
-          : `    "listAll": () => this.${listAllId(lists[0], "js", sanitize)}(),`,
+          ? `    "listAll": (query?: ${queryType}) => this.${listAllId(lists[0], "js", sanitize, ids, resource.name)}(query),`
+          : `    "listAll": () => this.${listAllId(lists[0], "js", sanitize, ids, resource.name)}(),`,
       );
     }
     return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
@@ -501,7 +594,7 @@ ${resourceFields}
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -512,6 +605,15 @@ ${aliases.join("\n")}
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
     if (this.options.token) headers.authorization = \`Bearer \${this.options.token}\`;
     if (body !== undefined) headers["content-type"] = "application/json";
+    if (extraHeaders) {
+      for (const [key, value] of Object.entries(extraHeaders)) {
+        if (value !== undefined) headers[key] = String(value);
+      }
+    }
+    if (extraCookies) {
+      const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
+      if (parts.length) headers.cookie = parts.join("; ");
+    }
     this.lastRequest = { method, url: url.toString(), headers, body };
     let last: ApiError | undefined;
     for (let attempt = 0; attempt < (retry ? 2 : 1); attempt += 1) {
@@ -543,16 +645,22 @@ ${listAll.join("\n\n")}
 function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string {
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
+  const ids = methodIds(api, "py", sanitize);
+  const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = methodId(op, "py", sanitize);
+      const id = methodId(op, "py", sanitize, ids, resource.name);
+      const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((p) => p.name);
+      const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
       const args = [
         "self",
-        ...op.pathParams.map((p) => `${sanitize ? pyIdent(p.name) : p.name}: ${pyType(p.schema, typeAliases)}`),
+        ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases)}`),
         ...(op.body ? [`body: ${pyType(op.body, typeAliases)}`] : []),
         ...(op.queryParams.length ? ["query: dict[str, object] | None = None"] : []),
+        ...(op.headerParams.length ? ["headers: dict[str, object] | None = None"] : []),
+        ...(op.cookieParams.length ? ["cookies: dict[str, object] | None = None"] : []),
       ];
-      const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{str(${sanitize ? pyIdent(name) : name})}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{str(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
       const lie = buggyEmail && op.kind === "get"
         ? `
         if isinstance(data, dict) and "email" in data:
@@ -562,25 +670,28 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
         : "";
       const bodyArg = op.body ? "body" : "None";
       const queryArg = op.queryParams.length ? "query" : "None";
+      const extraArgs = op.headerParams.length || op.cookieParams.length
+        ? `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}`
+        : "";
       return `    def ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases)}:
-        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"})
+        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
     }),
   );
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.kind === "list" && op.pathParams.length === 0)
-      .map((op) => pyListAllFn(op, sanitize)),
+      .map((op) => pyListAllFn(op, sanitize, ids, resource.name)),
   );
 
   const pyAliases = api.resources.map((resource) => {
     const fields = resource.operations.map((op) => {
-      const alias = resourceAlias(resource, op, "py", sanitize);
-      return `            ${alias}=self.${methodId(op, "py", sanitize)}`;
+      const alias = aliasName(aliasesMap, resource, op);
+      return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
     if (lists.length === 1 && lists[0]) {
-      fields.push(`            list_all=self.${listAllId(lists[0], "py", sanitize)}`);
+      fields.push(`            list_all=self.${listAllId(lists[0], "py", sanitize, ids, resource.name)}`);
     }
     return `        self.${pyIdent(resource.name)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
@@ -620,7 +731,7 @@ class ${className}:
         self.last_request = None
 ${pyAliases.join("\n")}
 
-    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, retry: bool = False) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, retry: bool = False, extra_headers: dict[str, object] | None = None, extra_cookies: dict[str, object] | None = None) -> Any:
         url = self.base_url + path
         if query:
             from urllib.parse import urlencode
@@ -634,6 +745,14 @@ ${pyAliases.join("\n")}
         if body is not None:
             headers["content-type"] = "application/json"
             data = json.dumps(body).encode()
+        if extra_headers:
+            for key, value in extra_headers.items():
+                if value is not None:
+                    headers[str(key)] = str(value)
+        if extra_cookies:
+            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
+            if cookie:
+                headers["cookie"] = cookie
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
         last: ApiError | None = None
         attempts = 2 if retry else 1
@@ -668,29 +787,33 @@ function cliFlags(op: Operation): string {
   return [
     ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
     ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
+    ...op.headerParams.map((p) => `--${p.name} <${p.name}>`),
+    ...op.cookieParams.map((p) => `--${p.name} <${p.name}>`),
     ...(op.body ? ["--body <json>"] : []),
   ].join(" ");
 }
 
-function cliResourceHelp(resource: Resource, sanitize: boolean): string {
+function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>): string {
   const lines = [resource.name, ""];
   for (const op of resource.operations) {
-    const verb = resourceAlias(resource, op, "js", sanitize);
+    const verb = aliasName(aliasesMap, resource, op);
     const flags = cliFlags(op);
     lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
   }
   const list = resource.operations.find((op) => op.kind === "list");
   const get = resource.operations.find((op) => op.kind === "get" && op.pathParams[0]);
   lines.push("", "Examples");
-  if (list) lines.push(`  ${resource.name} ${resourceAlias(resource, list, "js", sanitize)} --json`);
+  if (list) lines.push(`  ${resource.name} ${aliasName(aliasesMap, resource, list)} --json`);
   if (get && get.pathParams[0]) {
-    lines.push(`  ${resource.name} ${resourceAlias(resource, get, "js", sanitize)} --${get.pathParams[0].name} ID --json`);
+    lines.push(`  ${resource.name} ${aliasName(aliasesMap, resource, get)} --${get.pathParams[0].name} ID --json`);
   }
-  if (!list && !get) lines.push(`  ${resource.name} ${resourceAlias(resource, resource.operations[0]!, "js", sanitize)} --json`);
+  if (!list && !get && resource.operations[0]) {
+    lines.push(`  ${resource.name} ${aliasName(aliasesMap, resource, resource.operations[0])} --json`);
+  }
   return lines.join("\n");
 }
 
-function cliRootHelp(api: ApiIR, sanitize: boolean): string {
+function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
   const lines = [
     `${api.name} CLI`,
     "",
@@ -709,7 +832,7 @@ function cliRootHelp(api: ApiIR, sanitize: boolean): string {
     "Resources",
   ];
   for (const resource of api.resources) {
-    const verbs = resource.operations.map((op) => resourceAlias(resource, op, "js", sanitize)).join(", ");
+    const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op)).join(", ");
     lines.push(`  ${resource.name.padEnd(16)} ${verbs}`);
   }
   return lines.join("\n");
@@ -717,21 +840,25 @@ function cliRootHelp(api: ApiIR, sanitize: boolean): string {
 
 function generateCli(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
+  const ids = methodIds(api, "js", sanitize);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const verb = resourceAlias(resource, op, "js", sanitize);
+      const verb = aliasName(aliasesMap, resource, op);
       return {
         resource: resource.name,
         verb,
-        id: methodId(op, "js", sanitize),
+        id: methodId(op, "js", sanitize, ids, resource.name),
         pathParams: op.pathParams.map((p) => p.name),
         queryParams: op.queryParams.map((p) => p.name),
+        headerParams: op.headerParams.map((p) => p.name),
+        cookieParams: op.cookieParams.map((p) => p.name),
         hasBody: Boolean(op.body),
       };
     }),
   );
-  const resourceHelp = Object.fromEntries(api.resources.map((resource) => [resource.name, cliResourceHelp(resource, sanitize)]));
-  const rootHelp = cliRootHelp(api, sanitize);
+  const resourceHelp = Object.fromEntries(api.resources.map((resource) => [resource.name, cliResourceHelp(resource, aliasesMap)]));
+  const rootHelp = cliRootHelp(api, aliasesMap);
 
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams.map((p) => `flags[${JSON.stringify(p)}]`).join(", ");
@@ -739,8 +866,14 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     const query = cmd.queryParams.length
       ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
+    const headers = cmd.headerParams.length
+      ? `${args || cmd.hasBody || cmd.queryParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.headerParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
+      : "";
+    const cookies = cmd.cookieParams.length
+      ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
+      : "";
     return `    if (resource === ${JSON.stringify(cmd.resource)} && verb === ${JSON.stringify(cmd.verb)}) {
-      const result = await client.${cmd.id}(${args}${body}${query});
+      const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
       print(result, jsonl);
       return;
     }`;
@@ -902,15 +1035,17 @@ function mcpToolFor(op: Operation): "get" | "list" | "create" | "update" | "dele
 }
 
 function generateMcp(api: ApiIR, sanitize: boolean): string {
+  const ids = methodIds(api, "js", sanitize);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
       resource: resource.name,
       tool: mcpToolFor(op),
-      operation: methodId(op, "js", sanitize),
+      operation: methodId(op, "js", sanitize, ids, resource.name),
       operationId: op.id,
       method: op.method.toUpperCase(),
       path: op.path,
-      summary: op.summary ?? `${resource.name} ${resourceAlias(resource, op, "js", sanitize)}`,
+      summary: op.summary ?? `${resource.name} ${aliasName(aliasesMap, resource, op)}`,
     })),
   );
   const kinds = [...new Set(catalog.map((row) => row.tool))];
@@ -970,8 +1105,10 @@ function exampleCall(api: ApiIR): { ts: string; py: string } | undefined {
   if (!resource || !op) return undefined;
   const ns = jsIdent(resource.name);
   const pyNs = pyIdent(resource.name);
-  const verb = resourceAlias(resource, op, "js", true);
-  const pyVerb = resourceAlias(resource, op, "py", true);
+  const jsIds = methodIds(api, "js", true);
+  const pyIds = methodIds(api, "py", true);
+  const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
+  const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const tsArgs = [
     ...op.pathParams.map((param) => JSON.stringify(param.name)),
     ...(op.body ? ["{ /* body */ }"] : []),
@@ -989,6 +1126,8 @@ function exampleCall(api: ApiIR): { ts: string; py: string } | undefined {
 function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
   const example = exampleCall(api);
+  const ids = methodIds(api, "js", true);
+  const aliasesMap = resourceAliasMaps(api, "js", true, ids);
   const lines = [
     `# ${api.name}`,
     "",
@@ -1034,20 +1173,25 @@ function generateDocs(api: ApiIR): string {
   for (const resource of api.resources) {
     lines.push(`### ${resource.name}`, "");
     for (const op of resource.operations) {
-      const verb = resourceAlias(resource, op, "js", true);
+      const verb = aliasName(aliasesMap, resource, op);
+      const extras = [
+        ...op.headerParams.map((param) => `header ${param.name}`),
+        ...op.cookieParams.map((param) => `cookie ${param.name}`),
+      ];
       const label = op.summary ?? `${resource.name} ${verb}`;
-      lines.push(`- \`${resource.name} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}`);
+      lines.push(`- \`${resource.name} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}${extras.length ? ` (${extras.join(", ")})` : ""}`);
     }
     lines.push("");
   }
   return `${lines.join("\n")}\n`;
 }
 
-function generateSkill(resource: Resource): string {
+function generateSkill(resource: Resource, aliasesMap: Map<string, string>): string {
   const ops = resource.operations
     .map((op) => {
-      const verb = resourceAlias(resource, op, "js", true);
-      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}`;
+      const verb = aliasName(aliasesMap, resource, op);
+      const headers = op.headerParams.map((param) => param.name).join(", ");
+      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
     })
     .join("\n");
   return `# ${resource.name}
@@ -1084,8 +1228,10 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
+  const skillIds = methodIds(api, "js", sanitize);
+  const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds);
   for (const resource of api.resources) {
-    files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource);
+    files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases);
   }
   return { files };
 }

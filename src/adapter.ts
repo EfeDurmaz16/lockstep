@@ -11,12 +11,16 @@ export interface AdapterRoute {
   pathParams: string[];
   hasBody: boolean;
   hasQuery: boolean;
+  hasHeaders?: boolean;
+  hasCookies?: boolean;
 }
 
 export interface AdapterCall {
   args?: Record<string, unknown>;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  headers?: Record<string, string | number | boolean | undefined>;
+  cookies?: Record<string, string | number | boolean | undefined>;
 }
 
 function uniqueKind(resource: Resource, op: Operation): string {
@@ -44,6 +48,8 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
         pathParams: op.pathParams.map((param) => param.name),
         hasBody: Boolean(op.body),
         hasQuery: op.queryParams.length > 0,
+        hasHeaders: op.headerParams.length > 0,
+        hasCookies: op.cookieParams.length > 0,
       };
     }),
   );
@@ -90,6 +96,8 @@ export function lockstepArgs(route: AdapterRoute, call: AdapterCall): unknown[] 
   const out: unknown[] = route.pathParams.map((name) => args[name]);
   if (route.hasBody) out.push(call.body);
   if (route.hasQuery) out.push(call.query ?? {});
+  if (route.hasHeaders) out.push(call.headers ?? {});
+  if (route.hasCookies) out.push(call.cookies ?? {});
   return out;
 }
 

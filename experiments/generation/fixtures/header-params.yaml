@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Header Params
+  version: "1"
+paths:
+  /things/{id}:
+    get:
+      operationId: getThing
+      tags: [things]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Version, in: header, required: true, schema: { type: string } }
+        - { name: Prefer, in: header, schema: { type: string } }
+        - { name: session, in: cookie, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }

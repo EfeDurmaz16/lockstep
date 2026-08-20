@@ -3,6 +3,7 @@ const PY_RESERVED = new Set([
   "del", "elif", "else", "except", "False", "finally", "for", "from", "global",
   "if", "import", "in", "is", "lambda", "None", "nonlocal", "not", "or", "pass",
   "raise", "return", "True", "try", "while", "with", "yield",
+  "match", "case",
 ]);
 
 const JS_RESERVED = new Set([
@@ -10,7 +11,24 @@ const JS_RESERVED = new Set([
   "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for",
   "function", "if", "import", "in", "instanceof", "new", "null", "return",
   "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void",
-  "while", "with", "yield",
+  "while", "with", "yield", "implements", "interface", "let", "package",
+  "private", "protected", "public", "static", "await",
+]);
+
+export const TS_TYPE_RESERVED = new Set([
+  "string", "number", "boolean", "any", "unknown", "never", "void", "object",
+  "undefined", "null", "bigint", "symbol", "Promise", "Array", "Record", "Map",
+  "Set", "Date", "Error", "Object", "Function", "String", "Number", "Boolean",
+  "Symbol", "BigInt", "Partial", "Required", "Pick", "Omit", "Readonly",
+  "ReadonlyArray", "Parameters", "ReturnType", "Awaited", "Iterable",
+  "AsyncGenerator", "type", "interface", "enum", "namespace", "module",
+  "declare", "abstract", "constructor",
+]);
+
+export const PY_TYPE_RESERVED = new Set([
+  "Any", "Literal", "TypedDict", "NotRequired", "Optional", "Union", "list",
+  "dict", "str", "int", "float", "bool", "object", "type", "None", "True",
+  "False",
 ]);
 
 export function jsIdent(raw: string): string {
@@ -18,7 +36,7 @@ export function jsIdent(raw: string): string {
   value = value.replace(/_+/g, "_").replace(/^_|_$/g, "");
   if (!value) value = "op";
   if (!/^[A-Za-z_]/.test(value)) value = `op_${value}`;
-  if (JS_RESERVED.has(value)) value = `${value}_`;
+  if (JS_RESERVED.has(value) || value === "constructor") value = `${value}_`;
   return value;
 }
 
@@ -27,7 +45,7 @@ export function pyIdent(raw: string): string {
   value = value.replace(/_+/g, "_").replace(/^_|_$/g, "");
   if (!value) value = "op";
   if (!/^[A-Za-z_]/.test(value)) value = `op_${value}`;
-  if (PY_RESERVED.has(value)) value = `${value}_`;
+  if (PY_RESERVED.has(value) || value === "__init__" || value === "__new__") value = `${value}_`;
   return value;
 }
 
