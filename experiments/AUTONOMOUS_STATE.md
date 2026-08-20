@@ -8,23 +8,23 @@ One system. Harbor is a reference environment, not a customer.
 
 ## Current highest-leverage problem
 
-Observed impact on a real dated spec pair (Clerk or Intercom) needs a foreign token. Official CoinGecko SDKs need a demo key.
+Observed impact on a real dated spec pair still needs a foreign token. Wire URL compare exists; it is not yet run against a live published SDK incident.
 
 ## Current experiment
 
-Level 2 published-client verification plus real API evolution.
+Wire-level request compare, messy OpenAPI, real version pairs.
 
 ## Last proven result
 
-Local sibling OpenAPI `$ref` files inline. OFF `get-product-by-code` now has `fields` and a product envelope. Harbor `missing-customer` expects HTTP 404. CoinGecko generated `ping` and `simple/price` matched HTTP 200. Polar Organization extras stay classified as spec lag. Wild headline stays 70 / 14% / 54%.
+Request path encoding is compared (`%2F` vs `/`). `listAll` no longer invents cursors. Adyen Checkout 70→71 predicted 32 breaking (DonationPaymentRequest 75→43 fields). DigitalOcean `$ref` tree: thin 4 resources, bundled 55. CLI `generate` emitted broken `replace(//$, "")` after `tsc`; fixed. Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
-No paying customer. Clerk/Intercom observed impact need secrets. CoinGecko official SDK needs a demo key.
+No paying customer. Adyen/Clerk/Intercom observed impact need secrets.
 
 ## Next action
 
-Observed Clerk or Intercom impact if a token appears, or a Twilio test-account content-type reproduce, or Polar Python 3.11 in CI without advertising a customer.
+A live published-SDK wire miss (Twilio form-encode or Cloudflare with a token), or octokit vs GitHub public GET with URL compare.
 
 ## Important rejected ideas
 

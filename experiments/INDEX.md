@@ -32,6 +32,9 @@
 | Cloudflare #2718 | path_template encodes `/` | Reproduced offline on 5.6.0. Generator no longer encodes `/` in path params | `experiments/incidents/cloudflare-path-template.md` |
 | Intercom evolve | 2.14 → 2.16 actually differs | Predicted 31 breaking, 81 added, 0 removed | `experiments/evolve/intercom-2.14-2.16.md` |
 | CoinGecko demo | No-key HTTP works | Official SDKs need a demo key. Generated ping + simple price matched HTTP 200 | `experiments/coingecko/REPORT.md` |
+| Wire path encoding | Body compare misses `%2F` vs `/` | Compare now fails on Cloudflare-class encoding. Headline 70 unchanged | `experiments/incidents/wire-path-encoding.md` |
+| Adyen Checkout 70→71 | Dated files actually differ | Predicted 32 breaking, same 28 ops, DonationPaymentRequest 75→43 fields | `experiments/evolve/adyen-checkout-70-71.md` |
+| DigitalOcean refs | Root YAML is a `$ref` tree | Thin 4 resources / `any`. Bundled 55 resources and real query/schemas | `experiments/digitalocean/REPORT.md` |
 
 ## Final question
 
