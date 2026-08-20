@@ -42,6 +42,9 @@ describe("generate", () => {
     expect(files["sdk.ts"]).toContain("class ApiError");
     expect(files["sdk.ts"]).toContain("this.users =");
     expect(files["sdk.ts"]).toContain("lastRequest");
+    expect(files["sdk.ts"]).toContain("lockstep-generated/0.1");
+    expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
+    expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.py"]).toContain("def getUser");
     expect(files["sdk.py"]).toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
@@ -52,6 +55,18 @@ describe("generate", () => {
     expect(files["adapter.ts"]).toContain("listUsers");
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["skills/users/SKILL.md"]).toContain("users.get");
+  });
+
+  it("sanitizes Polar colon operation ids into valid Python and TypeScript", () => {
+    const polar = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+    const files = generateSurfaces(polar).files;
+    expect(files["sdk.py"]).toContain("def customers_list");
+    expect(files["sdk.py"]).toContain("list=self.customers_list");
+    expect(files["sdk.py"]).not.toContain("organizations:list");
+    expect(files["sdk.ts"]).toContain("async customers_list");
+    expect(files["sdk.ts"]).not.toMatch(/async customers:list/);
+    const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
+    expect(raw["sdk.py"]).toContain("def customers:list");
   });
 
   it("python lie nulls email on get", () => {

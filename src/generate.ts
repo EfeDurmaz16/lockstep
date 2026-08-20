@@ -312,7 +312,7 @@ ${aliases.join("\n")}
         if (value !== undefined) url.searchParams.set(key, String(value));
       }
     }
-    const headers: Record<string, string> = { accept: "application/json" };
+    const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
     if (this.options.token) headers.authorization = \`Bearer \${this.options.token}\`;
     if (body !== undefined) headers["content-type"] = "application/json";
     this.lastRequest = { method, url: url.toString(), headers, body };
@@ -418,7 +418,7 @@ ${pyAliases.join("\n")}
             encoded = urlencode({key: value for key, value in query.items() if value is not None})
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": "application/json"}
+        headers = {"accept": "application/json", "user-agent": "lockstep-generated/0.1"}
         if self.token:
             headers["authorization"] = f"Bearer {self.token}"
         data = None
@@ -611,6 +611,7 @@ func (c *${className}) request(method, path string, body any) (any, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "lockstep-generated/0.1")
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
