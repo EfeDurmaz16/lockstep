@@ -54,6 +54,8 @@ The authority is the harness, not the generator language. OpenAPI parsers, the M
 
 Generated TypeScript types expand objects to depth 8 and 48 properties. Shallower caps hid PokeAPI `region_id` → `region`, so `regenerate` reported no surface change on a real rename.
 
+Component schemas keep their names on object IR. Generated TypeScript emits those names as interfaces and uses them in method signatures. A recursive `$ref` compiles as `child?: Node` instead of inlining until collapse.
+
 Rejected: a Rust compiler first. Correctness is proven by comparing normalized observations to HTTP, not by the generator's memory safety. A Rust rewrite is allowed only if generation time or IR size becomes the bottleneck.
 
 Rejected: OpenAPI as the execution model. OpenAPI is input. The IR is ours.
@@ -61,6 +63,10 @@ Rejected: OpenAPI as the execution model. OpenAPI is input. The IR is ours.
 Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-document. Remote `$ref` URLs are not fetched. A `$ref` that leaves the spec directory is refused.
 
 Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
+
+Python wire records httpx, urllib, aiohttp, and `requests.Session.send`. Stripe's sync client uses requests. Empty `serialize()` means `save()` never POSTs.
+
+Default `lockstep` and `lockstep help` show the product loop. Lab commands stay behind `help --all`.
 
 `diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` GETs predicted `field-removed` and removed GET operations. Path params come from `--scenarios`. Live field checks walk the change path (`categories[].allowed_tags`), not the last segment alone. A sibling `name` is not `required_tag_groups[].name`. A removed GET is observed on 404 and spec-ahead on 200. 401 is uncertain. It does not POST. It does not send `LOCKSTEP_TOKEN` unless `--token` is set.
 

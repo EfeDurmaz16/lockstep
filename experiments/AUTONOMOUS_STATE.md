@@ -4,7 +4,7 @@
 
 Understand → Generate → Verify → Evolve. One system. Not READY.
 
-Ralph loop restarted: max 120, promise READY only when criteria are true.
+Ralph loop is active: max 150, promise READY only when criteria are true.
 
 Level 1 Harbor: 13 scenarios, 4 published Python findings, 0 after fix.
 
@@ -25,9 +25,9 @@ Evolve live observe on foreign hosts:
 | Discourse 2026-07-23 → 07-29 | 4 | 3 | 0 |
 | PokeAPI evolution-chain rename | 4 | 2 | 0 |
 
-PokeAPI `/api/v2/evolution-chain/67/` has `region` / `base_form` and no `region_id` / `base_form_id`.
+stripe-python 15.5.1 `serialize` drops nested `APIResource`. `requests.Session.send` is on the wire. Offline only. Not added to the 70.
 
-stripe-python 12.0.0 `serialize` still drops nested `APIResource` (`default_source` omitted). Offline only.
+Generated TypeScript now emits named interfaces (`User`, recursive `Node`). `lockstep help` shows the product loop instead of the lab dump.
 
 Wild headline stays 70 / 14% / 54%.
 
@@ -37,17 +37,17 @@ Wild headline stays 70 / 14% / 54%.
 2. Are GitLab's 99 removed operations real runtime 404s? `/api/v3/user` is 401, not 404.
 3. Who pays for a recurring loop, not a one-shot audit?
 
-## ACTIVE EXPERIMENTS
+## ACTIVE WORK
 
-Generated TS types now expand to depth 8 / 48 properties so `regenerate` sees the PokeAPI rename. Next: a published-SDK wire miss.
+Named TS types and grouped CLI help landed. Python generated types are still `dict[str, object]`. No agent bakeoff.
 
 ## IMPORTANT DISCOVERIES
 
-Last-segment field checks lie when a sibling uses the same name. Stripe serialize skips `APIResource` children. GitLab removed `/api/v3/user` still 401s.
+Last-segment field checks lie when a sibling uses the same name. Stripe serialize skips `APIResource` children. GitLab removed `/api/v3/user` still 401s. `spawnSync` against a Node server deadlocks the event loop.
 
 ## KNOWN LIMITATIONS
 
-No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST.
+No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated Python types are coarse. Generated CLI/MCP untested with a real agent.
 
 ## REJECTED DIRECTIONS
 
@@ -55,12 +55,12 @@ Competing A–H theses. Audit-only company. Speakeasy language race. Hosted cont
 
 ## CURRENT HIGHEST-LEVERAGE OBJECTIVE
 
-A live published-SDK behavioral miss.
+A live published-SDK behavioral miss, or Python types that match the new TypeScript names.
 
-## NEXT EXPERIMENT
+## NEXT HIGHEST-VALUE OBJECTIVE
 
-Use the offline SDK hunt. Probe a public removed GET that returns 404. Do not recount the 70.
+Emit Python TypedDicts from the same named IR schemas. Then use the product like a developer on Harbor and PokeAPI.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Have predicted+observed evolve on three foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff.
+Not satisfied. Have predicted+observed evolve on three foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff, Python type quality.
