@@ -73,3 +73,5 @@ Unproven. The only paid-shaped artifact that exists is the Harbor audit folder. 
 ## Combination we are building
 
 One compiler loop: model, generate, verify, evolve. Historical labels A/C/F/D are stages of that loop. E is parked. H is a diagram, not a company.
+
+Longer why the decisions hold, including the “they can audit internally” objection: `docs/why-these-decisions.md`.

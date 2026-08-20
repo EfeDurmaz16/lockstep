@@ -2,6 +2,8 @@
 
 Dominant property, written first: **fidelity**. Every generated surface must agree with the live HTTP API and with the other surfaces. If TypeScript works and Python lies, the product failed.
 
+Why the wedge, why generate is infrastructure, why a company can audit itself, and what would flip each rule: `docs/why-these-decisions.md`.
+
 ## North star (2026-08-20, night)
 
 Lockstep understands an API, generates developer and agent surfaces, verifies the clients you ship, and names what a spec change breaks.
@@ -80,7 +82,9 @@ Default `lockstep` and `lockstep help` show the product loop. Lab commands stay 
 
 Generated CLI help is grouped by resource. A single-action GET resource uses `get`, not the raw operation id. Python string enums emit `Literal[...]`. Docs and skills use the same `resource verb` names as the CLI.
 
-Generated MCP is job-grouped: `list_resources` plus get/list/create/update/delete/run. A catalog maps operations to those tools. Do not emit one tool per endpoint. Cap remains 15.
+Resource names come from a compiler shape pass, not the first path segment. Version prefixes (`v1`, dates) and noise tags (`core`, `api`) are skipped. A tag that covers most of a large API is ignored. OpenAPI stays input. The IR stays the public shape.
+
+Generated MCP is code mode: `search` plus `execute`. The agent writes JavaScript against the catalog and the generated client. Do not emit one tool per endpoint. Cap remains 15. Job-grouped CRUD tools (`list_resources`, get, list, create, update, delete, run) were rejected for large APIs after Cloudflare Code Mode: a 2500-endpoint catalog is about a million tokens.
 
 `diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` GETs predicted `field-removed` and removed GET operations. Path params come from `--scenarios`. Live field checks walk the change path (`categories[].allowed_tags`), not the last segment alone. A sibling `name` is not `required_tag_groups[].name`. A removed GET is observed on 404 and spec-ahead on 200. 401 is uncertain. It does not POST. It does not send `LOCKSTEP_TOKEN` unless `--token` is set.
 
@@ -108,7 +112,7 @@ Name: keep **Lockstep**.
 
 CLI is resource-oriented: `lockstep <resource> <verb>`. JSON and JSONL are first-class.
 
-MCP is not one tool per endpoint. Group by job. Cap a static server at about 15 tools.
+MCP is code mode: `search` and `execute` over the generated SDK. Not one tool per endpoint. Cap remains 15.
 
 ## Pricing (from sourced analogues, 2026-08-20)
 
