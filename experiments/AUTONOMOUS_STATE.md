@@ -6,6 +6,8 @@ Understand → Generate → Verify → Evolve. One system. Not READY.
 
 Ralph loop is active: max 150, promise READY only when criteria are true.
 
+Install is proven from a clean directory: `pnpm pack` then `pnpm add` the tarball. From that project: init, inspect, generate, check (Widget PASS), demo-harbor (4 findings → 0). Harbor fixtures load from the package, not the user's cwd.
+
 Stranger loop from this repo after `pnpm build`:
 
 `pnpm lockstep` → `inspect` → `generate` → `check` → `diff` (exit 0) → `diff --observe` (exit 1 on Harbor reference probes)
@@ -49,7 +51,7 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE WORK
 
-Product install path and honest evolve exit codes landed. Next: a live published-client request bug beyond OFF search, or a customer sandbox.
+Tarball install and package-local Harbor demo landed. Next: a live published-client request bug beyond OFF search, or a customer sandbox.
 
 ## IMPORTANT DISCOVERIES
 
@@ -57,7 +59,7 @@ Last-segment field checks lie when a sibling uses the same name. Stripe serializ
 
 ## KNOWN LIMITATIONS
 
-No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated CLI/MCP untested with a real agent. npm package is still private.
+No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated CLI/MCP untested with a real agent. npm package is private. Tarball install is tested.
 
 ## REJECTED DIRECTIONS
 
@@ -69,8 +71,8 @@ A live published-client request bug that changes HTTP, not only return shape.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Hunt a no-token request-path or body miss beyond OFF search. Then a public install path that does not require cloning this repo.
+Hunt a no-token request-path or body miss beyond OFF search. Then a customer sandbox.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Stranger loop works on Harbor. Still missing: customer sandbox, recurring commercial proof, model bakeoff, public install without cloning this repo.
+Not satisfied. Stranger loop works on Harbor and from a packed tarball. Still missing: customer sandbox, recurring commercial proof, model bakeoff, npm registry publish.

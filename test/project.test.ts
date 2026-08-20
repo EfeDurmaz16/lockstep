@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,6 +24,15 @@ describe("project config", () => {
   it("resolves the customer template from the package root", () => {
     expect(packageRoot()).toBe(resolve("."));
     expect(customerTemplatePath()).toBe(resolve("examples/customer/lockstep.yaml"));
+  });
+
+  it("publishes the CLI and fixtures, not compiled tests", async () => {
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { files: string[]; scripts: { build: string } };
+    expect(pkg.files).toContain("dist/src");
+    expect(pkg.files).toContain("examples/customer");
+    expect(pkg.files).toContain("examples/harbor");
+    expect(pkg.files.some((entry) => entry.includes("test"))).toBe(false);
+    expect(pkg.scripts.build).toContain("tsconfig.build.json");
   });
 
   it("does not invent a project when the directory has no config", () => {

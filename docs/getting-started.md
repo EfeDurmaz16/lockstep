@@ -9,7 +9,7 @@ pnpm build
 pnpm lockstep help
 ```
 
-`pnpm lockstep` runs the built CLI. That is the install path for this repository.
+`pnpm lockstep` runs the built CLI. That is the install path for this repository. To install into another project, see `docs/install.md`.
 
 ## Reference demo
 

@@ -45,6 +45,7 @@
 | stripe-python serialize | Nested APIResource omitted | Offline 15.5.1: object assign `{}`, string assign kept, empty save skips POST. `requests` now on the wire | `experiments/incidents/stripe-serialize-nested.md` |
 | Product yaml + honest evolve | Stranger can run the loop from lockstep.yaml | `pnpm lockstep inspect/generate/check/diff`. Predicted exits 0. Live observe exits 1 only on gone | `src/project.ts`, `docs/config.md` |
 | Generated TS types | request() was `any`; namespaces undeclared | `request<T>`, typed `listAll`, declared resource fields, unquoted interface keys | `src/generate.ts` |
+| Tarball install | Stranger needs the repo internals | Clean dir: pack, add, init, generate, check, demo-harbor. Fixtures from packageRoot | `docs/install.md` |
 
 ## Final question
 

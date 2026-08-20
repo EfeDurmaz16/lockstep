@@ -25,7 +25,7 @@ import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatri
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
-import { customerTemplatePath, findProject, type ProjectConfig } from "./project.js";
+import { customerTemplatePath, findProject, packageRoot, type ProjectConfig } from "./project.js";
 
 function usage(topic?: string): never {
   process.stderr.write(formatHelp(topic));
@@ -191,7 +191,7 @@ function stats(file: string): void {
 
 async function demoLies(): Promise<void> {
   const server = await startWidgetServer(0);
-  const spec = resolve("examples/widget/openapi.yaml");
+  const spec = resolve(packageRoot(), "examples/widget/openapi.yaml");
   const ir = loadOpenApi(spec);
   const good = generateSurfaces(ir);
   const bad = generateSurfaces(ir, { pythonLie: true });
@@ -395,7 +395,11 @@ async function main(): Promise<void> {
     const template = readFileSync(customerTemplatePath(), "utf8");
     writeFileSync(out, template);
     process.stdout.write(`wrote ${out}\n`);
-    process.stdout.write("Fill api.spec. Set LOCKSTEP_TOKEN. Then run lockstep inspect, generate, check, audit.\n");
+    process.stdout.write("Next: put your OpenAPI at ./openapi.yaml (or change api.spec), set LOCKSTEP_TOKEN, then:\n");
+    process.stdout.write("  lockstep inspect\n");
+    process.stdout.write("  lockstep generate\n");
+    process.stdout.write("  lockstep check\n");
+    process.stdout.write("  lockstep audit\n");
     return;
   }
   if (command === "audit") {
@@ -418,10 +422,11 @@ async function main(): Promise<void> {
     process.exit(result.findings.length ? 1 : 0);
   }
   if (command === "demo-evolve") {
-    const before = loadOpenApi(resolve("examples/harbor/openapi.yaml"));
-    const after = loadOpenApi(resolve("examples/harbor/openapi-v2.yaml"));
+    const fixtures = packageRoot();
+    const before = loadOpenApi(resolve(fixtures, "examples/harbor/openapi.yaml"));
+    const after = loadOpenApi(resolve(fixtures, "examples/harbor/openapi-v2.yaml"));
     const generated = generateSurfaces(before, { sanitizeIds: true });
-    const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
+    const scenarios = loadScenarios(resolve(fixtures, "examples/harbor/scenarios/harbor.yaml")).scenarios;
     const report = await observeDiff(before, after, scenarios);
     process.stdout.write("UNDERSTAND\n");
     process.stdout.write(`${before.name} ${before.version}: ${before.source.operationCount} operations\n`);

@@ -72,6 +72,8 @@ Default `lockstep` and `lockstep help` show the product loop. Lab commands stay 
 
 `lockstep.yaml` is the project file. After `pnpm build`, the product command is `pnpm lockstep`. `diff` is predicted and exits 0. `diff --observe --base-url` exits 1 only when a predicted removal is gone. Spec-ahead is not a live break.
 
+`pnpm pack` is the tested install into another project. Harbor demo fixtures load from the package root. The website sample HTML is copied only when `apps/web` exists. The tarball ships `dist/src` and fixtures, not compiled tests.
+
 Generated CLI help is grouped by resource. A single-action GET resource uses `get`, not the raw operation id. Python string enums emit `Literal[...]`. Docs and skills use the same `resource verb` names as the CLI.
 
 Generated MCP is job-grouped: `list_resources` plus get/list/create/update/delete/run. A catalog maps operations to those tools. Do not emit one tool per endpoint. Cap remains 15.

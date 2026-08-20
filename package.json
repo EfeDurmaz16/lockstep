@@ -8,14 +8,16 @@
     "lockstep": "./dist/src/cli.js"
   },
   "files": [
-    "dist",
+    "dist/src",
+    "dist/examples/widget/server.js",
+    "dist/examples/harbor/server.js",
     "examples/customer",
     "examples/harbor",
     "README.md"
   ],
   "scripts": {
     "lockstep": "node dist/src/cli.js",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "tsc -p tsconfig.json --noEmit && vitest run",

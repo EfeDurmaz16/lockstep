@@ -23,4 +23,4 @@ GitHub 2022-11-28 → 2026-03-10 predicted 73 breaking changes. Live observe: 0 
 - Live observe GETs. It does not POST
 - Official SDKs need an explicit adapter
 - Generated MCP is untested with a live agent
-- The npm package is private. Install is clone, `pnpm install`, `pnpm build`, `pnpm lockstep`
+- The npm package is private. Install is this repo, or `pnpm pack` plus `pnpm add -D` the tarball. See `docs/install.md`

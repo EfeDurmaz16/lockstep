@@ -25,6 +25,8 @@ pnpm lockstep help
 
 After `pnpm build`, `pnpm lockstep` is the product command. You do not need `node dist/src/cli.js` unless you are changing Lockstep itself.
 
+To install Lockstep into another repository, pack it and add the tarball. See `docs/install.md`.
+
 ```bash
 pnpm lockstep demo-harbor
 ```
