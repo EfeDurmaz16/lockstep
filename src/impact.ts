@@ -510,12 +510,19 @@ export function valueHasField(value: unknown, field: string): boolean {
   return false;
 }
 
-export function responseProbeFor(after: ApiIR, change: Change): Step | undefined {
+export function responseProbeFor(after: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
   if (change.category !== "field-removed") return undefined;
   const op = findOp(after, change.operationId);
   if (!op || op.method !== "get") return undefined;
-  if (op.pathParams.some((param) => param.required)) return undefined;
-  return { name: `probe-field ${change.id}`, operationId: op.id, args: {} };
+  const fromScenario = scenarios.flatMap((scenario) => scenario.steps).find((step) => step.operation === op.id);
+  const args = { ...(fromScenario?.args ?? {}) };
+  if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
+  return {
+    name: `probe-field ${change.id}`,
+    operationId: op.id,
+    args,
+    query: fromScenario?.query,
+  };
 }
 
 function probeFor(after: ApiIR, change: Change): Step | undefined {
@@ -550,7 +557,7 @@ export async function observeDiff(
   options: ObserveOptions = {},
 ): Promise<ImpactReport> {
   const predicted = diffIr(before, after, scenarios);
-  if (options.baseUrl) return observeLive(predicted, after, options);
+  if (options.baseUrl) return observeLive(predicted, after, options, scenarios);
   const server = await startReferenceServer(after);
   const failed = new Set<string>();
   try {
@@ -570,17 +577,22 @@ export async function observeDiff(
   return observeImpact(predicted, [...failed], { target: "reference" });
 }
 
-async function observeLive(predicted: ImpactReport, after: ApiIR, options: ObserveOptions): Promise<ImpactReport> {
+async function observeLive(
+  predicted: ImpactReport,
+  after: ApiIR,
+  options: ObserveOptions,
+  scenarios: Scenario[] = [],
+): Promise<ImpactReport> {
   const gone = new Set<string>();
   const present = new Set<string>();
-  const grouped = new Map<string, Change[]>();
+  const grouped = new Map<string, { step: Step; changes: Change[] }>();
   for (const change of predicted.changes) {
     if (change.kind !== "breaking") continue;
-    const step = responseProbeFor(after, change);
+    const step = responseProbeFor(after, change, scenarios);
     if (!step) continue;
-    const list = grouped.get(step.operationId) ?? [];
-    list.push(change);
-    grouped.set(step.operationId, list);
+    const existing = grouped.get(step.operationId);
+    if (existing) existing.changes.push(change);
+    else grouped.set(step.operationId, { step, changes: [change] });
   }
   const ranked = [...grouped.keys()].sort((left, right) => liveProbeRank(after, left) - liveProbeRank(after, right));
   let successes = 0;
@@ -588,7 +600,9 @@ async function observeLive(predicted: ImpactReport, after: ApiIR, options: Obser
   for (const operationId of ranked) {
     if (successes >= 20 || attempts >= 40) break;
     attempts += 1;
-    const rows = await runHttp(after, [{ name: `probe-field ${operationId}`, operationId, args: {} }], {
+    const group = grouped.get(operationId);
+    if (!group) continue;
+    const rows = await runHttp(after, [group.step], {
       baseUrl: options.baseUrl!,
       token: options.token,
       headers: { "user-agent": "lockstep-observe/0.1", ...options.headers },
@@ -596,7 +610,7 @@ async function observeLive(predicted: ImpactReport, after: ApiIR, options: Obser
     const row = rows[0];
     if (!row?.ok) continue;
     successes += 1;
-    for (const change of grouped.get(operationId) ?? []) {
+    for (const change of group.changes) {
       const field = change.path.split(".").at(-1) ?? "";
       if (valueHasField(row.value, field)) present.add(change.id);
       else gone.add(change.id);

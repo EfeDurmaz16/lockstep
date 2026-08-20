@@ -131,6 +131,55 @@ describe("change impact", () => {
     }
   });
 
+  it("uses scenario args to probe a path-param GET", async () => {
+    const before = parseOpenApi("item-before", `openapi: 3.0.3
+info: { title: Item, version: "1" }
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  extra: { type: string }
+                  name: { type: string }
+`);
+    const after = parseOpenApi("item-after", `openapi: 3.0.3
+info: { title: Item, version: "2" }
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+`);
+    const live = await serveJson({ name: "widget" });
+    try {
+      const report = await observeDiff(before, after, [
+        { name: "get item", steps: [{ operation: "getItem", args: { id: "1" } }] },
+      ], { baseUrl: live.url });
+      const extra = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".extra"));
+      expect(extra?.observed).toBe(true);
+      expect(report.observedGone).toBeGreaterThanOrEqual(1);
+    } finally {
+      await live.close();
+    }
+  });
+
   it("marks a live field removal as spec-ahead when the wire still has it", async () => {
     const before = parseOpenApi("rate-before", RATE_BEFORE);
     const after = parseOpenApi("rate-after", RATE_AFTER);

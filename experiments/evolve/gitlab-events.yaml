@@ -1,0 +1,9 @@
+name: gitlab-events
+scenarios:
+  - name: public project events
+    steps:
+      - operation: getApiV4ProjectsIdEvents
+        args:
+          id: "278964"
+        query:
+          per_page: 5
