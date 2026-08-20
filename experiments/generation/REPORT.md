@@ -1,9 +1,9 @@
 # Lockstep generation quality
 
-Benchmark: `generation-lab-0.4` (2026-08-21).
+Benchmark: `generation-lab-0.5` (2026-08-21).
 Corpus: 98 real OpenAPI documents in `experiments/generation/corpus/index.json`.
 Machine-readable: `results.json`, `results.jsonl`, `delta.json`.
-Previous full run: `results.prev.json` (0.4 first pass) and `baseline.json` (0.3).
+Previous full run: `results.prev.json` (0.4) and `baseline.json` (0.3).
 
 Scores: 0 unusable, 3 usable, 4 good, 5 excellent. Compile is not a 5. A 5 requires a local reference-server `check` pass.
 
@@ -15,7 +15,7 @@ If you give Lockstep a bundled real-world OpenAPI file, it still compiles TypeSc
 
 Stripe is 219 resources. Largest is `refunds` at 13 of 621 operations. It is no longer `client.v1.GetAccountsAccount`. Cloudflare is 535 resources, not one dump. GitHub is 47 resources, largest `repos`.
 
-That is still not a Stainless-grade SDK. Verbs on a busy resource still fall back to operation ids (`client.accounts.GetV2CoreAccounts()`). Discriminators are still unions. GitHub still shows `auth: none` when the spec omits schemes. n8n and Mailchimp are still empty.
+That is still not a Stainless-grade SDK. Verbs on a busy resource still fall back to operation ids (`client.accounts.GetV2CoreAccounts()`). Discriminators are now on the IR: 25 of 27 specs that declare them score parser 4. Discord still drops 3. GitHub still shows `auth: none` when the spec omits schemes. n8n and Mailchimp are still empty.
 
 ## 1. How many APIs were tested?
 
@@ -30,8 +30,9 @@ Compiler, not a post-pass and not Tree-sitter.
 3. MCP is code mode: `search` plus `execute`. The agent writes JavaScript against the catalog and the generated client. Cap stays 2 tools. Catalog stays out of the model context.
 4. Large APIs get one `skills/code-mode/SKILL.md` instead of one skill per resource. Docs list verb counts instead of every path when operations exceed 80.
 5. Lab 0.4 scores grouping, CLI, and MCP from that shape. A full run writes `results.prev.json` and `delta.json`.
+6. Lab 0.5 models `oneOf` + `discriminator` on the IR. Generated TypeScript unions and Python Literals carry the mapped tag. A fetch-failed full run writes `results.degraded.json` instead of clobbering the scored corpus.
 
-First 0.4 pass: grouping 95 good, 3 marked version because leftover `/api` resources existed; runtime 8 because apiKey clients no longer sent Bearer and the server still required it. Second pass fixed scoring and the oracle. Settled.
+First 0.4 pass: grouping 95 good, 3 marked version because leftover `/api` resources existed; runtime 8 because apiKey clients no longer sent Bearer and the server still required it. Second pass fixed scoring and the oracle. Settled. 0.5: parser good 68 to 93. Discord still drops 3 discriminators. customer-io-track stays 3 on a dropped header param.
 
 ## 3. Parse and compile
 

@@ -1,6 +1,6 @@
 {
   "from": "generation-lab-0.4",
-  "to": "generation-lab-0.4",
+  "to": "generation-lab-0.5",
   "apis": 98,
   "totals": {
     "parsed": {
@@ -40,11 +40,11 @@
       "after": 96
     },
     "runtime": {
-      "before": 8,
+      "before": 10,
       "after": 10
     },
     "cli_good": {
-      "before": 93,
+      "before": 96,
       "after": 96
     },
     "mcp_good": {
@@ -52,15 +52,19 @@
       "after": 96
     },
     "grouping_good": {
-      "before": 95,
-      "after": 98
+      "before": 98,
+      "after": 96
+    },
+    "parser_good": {
+      "before": 0,
+      "after": 93
     }
   },
   "grouping": {
     "before": {
-      "good": 95,
+      "good": 98,
       "dump": 0,
-      "version": 3,
+      "version": 0,
       "unset": 0
     },
     "after": {
