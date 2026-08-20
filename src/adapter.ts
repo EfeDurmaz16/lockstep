@@ -49,15 +49,37 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
   );
 }
 
+function clientRoots(client: Record<string, unknown>): Record<string, unknown>[] {
+  const roots = [client];
+  for (const key of ["rest", "api"]) {
+    const nested = client[key];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      roots.push(nested as Record<string, unknown>);
+    }
+  }
+  return roots;
+}
+
+export function unwrapPublished(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if ("data" in record && "headers" in record && ("status" in record || "statusCode" in record)) {
+    return record.data;
+  }
+  return value;
+}
+
 export function pickFunction(client: Record<string, unknown>, route: AdapterRoute): ((...args: unknown[]) => unknown) | undefined {
-  const direct = client[route.operationId] ?? client[jsIdent(route.operationId)];
-  if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(client);
-  const ns = client[route.resource];
-  if (ns && typeof ns === "object") {
-    const record = ns as Record<string, unknown>;
-    for (const name of [route.method, ...route.altMethods]) {
-      const fn = record[name];
-      if (typeof fn === "function") return (fn as (...args: unknown[]) => unknown).bind(ns);
+  for (const root of clientRoots(client)) {
+    const direct = root[route.operationId] ?? root[jsIdent(route.operationId)];
+    if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(root);
+    const ns = root[route.resource];
+    if (ns && typeof ns === "object") {
+      const record = ns as Record<string, unknown>;
+      for (const name of [route.method, ...route.altMethods]) {
+        const fn = record[name];
+        if (typeof fn === "function") return (fn as (...args: unknown[]) => unknown).bind(ns);
+      }
     }
   }
   return undefined;
@@ -94,8 +116,8 @@ export async function invoke(
 ): Promise<unknown> {
   const fn = pickFunction(client, route);
   if (!fn) throw new Error(`no adapter for ${route.operationId} (${route.resource}.${route.method})`);
-  if (style === "kwargs") return fn(kwargsInput(call));
-  return fn(...lockstepArgs(route, call));
+  if (style === "kwargs") return unwrapPublished(await fn(kwargsInput(call)));
+  return unwrapPublished(await fn(...lockstepArgs(route, call)));
 }
 
 export function generateAdapterTs(api: ApiIR): string {

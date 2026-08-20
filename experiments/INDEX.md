@@ -35,6 +35,7 @@
 | Wire path encoding | Body compare misses `%2F` vs `/` | Compare now fails on Cloudflare-class encoding. Headline 70 unchanged | `experiments/incidents/wire-path-encoding.md` |
 | Adyen Checkout 70→71 | Dated files actually differ | Predicted 32 breaking, same 28 ops, DonationPaymentRequest 75→43 fields | `experiments/evolve/adyen-checkout-70-71.md` |
 | DigitalOcean refs | Root YAML is a `$ref` tree | Thin 4 resources / `any`. Bundled 55 resources and real query/schemas | `experiments/digitalocean/REPORT.md` |
+| GitHub Octokit | Official REST vs public HTTP | 2/2 matched, wire URL matched, 0 findings | `experiments/github/REPORT.md` |
 
 ## Final question
 

@@ -16,7 +16,7 @@ Wire-level request compare, messy OpenAPI, real version pairs.
 
 ## Last proven result
 
-Request path encoding is compared (`%2F` vs `/`). `listAll` no longer invents cursors. Adyen Checkout 70→71 predicted 32 breaking (DonationPaymentRequest 75→43 fields). DigitalOcean `$ref` tree: thin 4 resources, bundled 55. CLI `generate` emitted broken `replace(//$, "")` after `tsc`; fixed. Wild headline stays 70 / 14% / 54%.
+Request path encoding is compared (`%2F` vs `/`). `listAll` no longer invents cursors. Adyen Checkout 70→71 predicted 32 breaking (DonationPaymentRequest 75→43 fields). DigitalOcean `$ref` tree: thin 4 resources, bundled 55. CLI `generate` emitted broken `replace(//$, "")` after `tsc`; fixed. Octokit `@octokit/rest` 21: 2/2 public GETs matched HTTP including wire URL. Adapter unwraps `{ data, status, headers }` and looks under `rest`. Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
@@ -24,7 +24,7 @@ No paying customer. Adyen/Clerk/Intercom observed impact need secrets.
 
 ## Next action
 
-A live published-SDK wire miss (Twilio form-encode or Cloudflare with a token), or octokit vs GitHub public GET with URL compare.
+A live published-SDK wire miss (Twilio form-encode or Cloudflare with a token). Observed Adyen/Clerk/Intercom if a key appears.
 
 ## Important rejected ideas
 

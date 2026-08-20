@@ -31,6 +31,32 @@ describe("published client adapter", () => {
     expect(seen).toEqual([{ id: "cus_1" }]);
   });
 
+  it("finds octokit-style rest.users.get and unwraps { data, status, headers }", async () => {
+    const client = {
+      rest: {
+        users: {
+          get: (input: { username: string }) => ({
+            data: { login: input.username, id: 2 },
+            status: 200,
+            headers: {},
+            url: "https://api.github.com/users/defunkt",
+          }),
+        },
+      },
+    };
+    const route = {
+      operationId: "users/get-by-username",
+      resource: "users",
+      method: "get",
+      altMethods: ["getByUsername"],
+      pathParams: ["username"],
+      hasBody: false,
+      hasQuery: false,
+    };
+    const value = await invoke(client, route, { args: { username: "defunkt" } }, "kwargs");
+    expect(value).toEqual({ login: "defunkt", id: 2 });
+  });
+
   it("writes adapter.ts and a CLI help catalog", () => {
     const files = generateSurfaces(ir).files;
     expect(files["adapter.ts"]).toContain("customers:list");
