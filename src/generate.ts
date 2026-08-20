@@ -8,7 +8,7 @@ export interface GenerateOptions {
 }
 
 function tsType(schema: Schema, depth = 0): string {
-  if (depth > 3) return "unknown";
+  if (depth > 8) return "unknown";
   switch (schema.kind) {
     case "string":
       return schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
@@ -22,7 +22,7 @@ function tsType(schema: Schema, depth = 0): string {
       return `Array<${tsType(schema.items, depth + 1)}>`;
     case "object": {
       const entries = Object.entries(schema.properties);
-      if (entries.length > 16) return "Record<string, unknown>";
+      if (entries.length > 48) return "Record<string, unknown>";
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
         return `  ${JSON.stringify(key)}${optional}: ${tsType(value, depth + 1)};`;

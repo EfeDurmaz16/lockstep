@@ -52,6 +52,8 @@ Harbor is the reference environment. It is labeled as such. It is not a customer
 
 The authority is the harness, not the generator language. OpenAPI parsers, the MCP SDK, the website, and the TypeScript client live in one toolchain. That chose TypeScript for the compiler. Python and later Go are *outputs*, not the compiler.
 
+Generated TypeScript types expand objects to depth 8 and 48 properties. Shallower caps hid PokeAPI `region_id` → `region`, so `regenerate` reported no surface change on a real rename.
+
 Rejected: a Rust compiler first. Correctness is proven by comparing normalized observations to HTTP, not by the generator's memory safety. A Rust rewrite is allowed only if generation time or IR size becomes the bottleneck.
 
 Rejected: OpenAPI as the execution model. OpenAPI is input. The IR is ours.

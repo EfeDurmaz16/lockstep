@@ -39,7 +39,7 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE EXPERIMENTS
 
-Live observe now scores removed GETs: 404 observed, 200 spec-ahead, 401 uncertain. Next: a published-SDK wire miss, or a public removed GET that is actually 404.
+Generated TS types now expand to depth 8 / 48 properties so `regenerate` sees the PokeAPI rename. Next: a published-SDK wire miss.
 
 ## IMPORTANT DISCOVERIES
 

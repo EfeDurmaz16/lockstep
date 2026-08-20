@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces } from "../src/generate.js";
 import { diffGenerated } from "../src/regen.js";
 import { formatInspect } from "../src/adapter.js";
 
@@ -14,6 +15,66 @@ describe("regenerate after a spec change", () => {
     expect(sdk?.status).toBe("changed");
     expect(sdk?.added).toContain("listShipments");
     expect(sdk?.added).toContain("listAllShipments");
+  });
+
+  it("changes generated TypeScript when a deep response field is renamed", () => {
+    const fields = Array.from({ length: 20 }, (_, i) => `      f${i}: { type: string }`).join("\n");
+    const before = parseOpenApi("deep-before", `openapi: 3.0.3
+info: { title: Deep, version: "1" }
+paths:
+  /chain/{id}:
+    get:
+      operationId: getChain
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chain:
+                    type: object
+                    properties:
+                      details:
+                        type: object
+                        properties:
+                          region_id: { type: integer }
+${fields}
+`);
+    const after = parseOpenApi("deep-after", `openapi: 3.0.3
+info: { title: Deep, version: "2" }
+paths:
+  /chain/{id}:
+    get:
+      operationId: getChain
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chain:
+                    type: object
+                    properties:
+                      details:
+                        type: object
+                        properties:
+                          region: { type: integer }
+${fields}
+`);
+    const report = diffGenerated(before, after);
+    const sdk = report.files.find((file) => file.file === "sdk.ts");
+    expect(sdk?.status).toBe("changed");
+    const beforeTs = generateSurfaces(before).files["sdk.ts"] ?? "";
+    const afterTs = generateSurfaces(after).files["sdk.ts"] ?? "";
+    expect(beforeTs).toContain("region_id");
+    expect(afterTs).toContain("region");
+    expect(afterTs).not.toContain("region_id");
   });
 
   it("does not call health a list", () => {

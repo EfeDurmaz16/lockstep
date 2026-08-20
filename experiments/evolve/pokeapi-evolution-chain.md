@@ -36,6 +36,8 @@ Scenario fills `{id}=67`. No token.
 
 Live `GET /api/v2/evolution-chain/67/` has `region` and `base_form` (19 each) and no `region_id` / `base_form_id`. Required-adds were not scored as gone. Field removals are a true positive.
 
+`lockstep regenerate` on this pair first reported no surface change. Generated TypeScript collapsed objects deeper than 3 levels, or with more than 16 properties, to `unknown` / `Record<string, unknown>`. Depth is now 8 and the property cap is 48 so the rename is visible in `sdk.ts`.
+
 ## Command
 
 ```
