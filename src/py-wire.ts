@@ -1,4 +1,4 @@
-/** Process-local Python wire recorder. Covers httpx (Polar), urllib (Harbor), and aiohttp (Twilio async). */
+/** Process-local Python wire recorder. Covers httpx (Polar), urllib (Harbor), aiohttp (Twilio async), and requests (Stripe). */
 export const PYTHON_WIRE_PRELUDE = `
 WIRE = []
 
@@ -121,6 +121,37 @@ def _install_wire():
             _record(method, str(resp.url), dict(kwargs.get("headers") or {}), body, resp.status, dict(resp.headers), parsed, int((time.time() - started) * 1000))
             return resp
         aiohttp.ClientSession._request = aio_request
+    except Exception:
+        pass
+    try:
+        import requests
+        _req_send = requests.Session.send
+        def req_send(self, request, **kwargs):
+            started = time.time()
+            body = None
+            try:
+                raw = request.body
+                if raw:
+                    body = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
+                    try:
+                        body = json.loads(body)
+                    except Exception:
+                        pass
+            except Exception:
+                body = None
+            try:
+                resp = _req_send(self, request, **kwargs)
+            except Exception as exc:
+                _record(request.method, request.url, dict(request.headers or {}), body, None, {}, None, int((time.time() - started) * 1000), str(exc))
+                raise
+            parsed = None
+            try:
+                parsed = resp.json()
+            except Exception:
+                parsed = resp.text[:2000] if getattr(resp, "text", None) else None
+            _record(request.method, str(resp.url), dict(request.headers or {}), body, resp.status_code, dict(resp.headers), parsed, int((time.time() - started) * 1000))
+            return resp
+        requests.Session.send = req_send
     except Exception:
         pass
 

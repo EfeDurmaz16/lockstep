@@ -1,31 +1,40 @@
 # stripe-python serialize drops nested APIResource
 
-Not added to the wild-drift 70.
+Source: [stripe-python#1559](https://github.com/stripe/stripe-python/issues/1559), closed wontfix. Not added to the wild-drift 70.
 
 ## Hypothesis
 
-`StripeObject.serialize` skips any value that is a `stripe.APIResource`. A nested object the HTTP API would accept never leaves the client.
+`StripeObject.serialize` skips any value that is a `stripe.APIResource`. Assign a PaymentMethod object and the field never leaves the client. Assign the same value as a string and it does.
 
 ## Method
 
-Offline on `stripe==12.0.0` (no Stripe key):
+Offline on `stripe==15.5.1` (current PyPI, no Stripe key). Also confirmed on 12.0.0.
 
 ```
-card = stripe.Card.construct_from({"id": "card_1", "object": "card", "last4": "4242"}, "sk_test_x")
-customer = stripe.Customer.construct_from({"id": "cus_1", "object": "customer", "name": "Ada"}, "sk_test_x")
-customer.default_source = card
-customer.name = "Ada Lovelace"
-customer.serialize(None)
+c = stripe.Customer()
+c.default_payment_method = stripe.PaymentMethod(id="pm_456")
+c.serialize(None)  # {}
+
+c.default_payment_method = "pm_456"
+c.serialize(None)  # {'default_payment_method': 'pm_456'}
+
+c = stripe.Customer()
+c.balance = 1000
+c.invoice_settings = stripe.Customer.InvoiceSettings()
+c.invoice_settings.default_payment_method = stripe.PaymentMethod(id="pm_123")
+c.serialize(None)  # {'balance': 1000}
 ```
+
+`UpdateableAPIResource.save` does `if updated_params:` before POST. Empty serialize means no HTTP call.
 
 ## Result
 
-Serialized keys: `name` only. `default_source` is absent.
-
-A plain unsaved `metadata` dict is kept. The lie is the nested resource, not all nesting.
+Object assign: `{}`. String assign: field kept. Nested `invoice_settings.default_payment_method` is dropped while `balance` is kept.
 
 ## Detection
 
-Lockstep compare would flag a missing request-body field if HTTP sent `default_source` and the client body omitted it. That run still needs a Stripe key. Offline proof is the serializer, not a live 400.
+PARTIAL. Request-body compare would flag the omitted field if the published client POSTed and the wire recorded it. Generated clients never call `serialize`. Until now `py-wire` hooked httpx, urllib, and aiohttp, not `requests`, which is Stripe's first sync client. `requests.Session.send` is now recorded.
+
+Live 200 vs silent `save()` still needs a Stripe key or a local mock.
 
 Do not count this as a new wild-drift row.

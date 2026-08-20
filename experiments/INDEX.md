@@ -42,7 +42,7 @@
 | GitLab v17→v18 | OAS2 dated pair | Predicted 100 breaking (99 removed ops). Live observe confirmed `note.attachment` gone | `experiments/evolve/gitlab-v17-v18.md` |
 | Discourse 2026-07-23→07-29 | Same 93 ops, getSite field drop | Predicted 4 breaking. Live observe 3 gone / 0 spec-ahead on meta.discourse.org | `experiments/evolve/discourse-2026-07-23-2026-07-29.md` |
 | PokeAPI evolution rename | region_id/base_form_id → region/base_form | Predicted 4 breaking. Live observe 2 gone. Regen missed until type depth 8 / 48 props | `experiments/evolve/pokeapi-evolution-chain.md` |
-| stripe-python serialize | Nested APIResource omitted | Offline 12.0.0: `default_source` dropped. Live 400 needs a key | `experiments/incidents/stripe-serialize-nested.md` |
+| stripe-python serialize | Nested APIResource omitted | Offline 15.5.1: object assign `{}`, string assign kept, empty save skips POST. `requests` now on the wire | `experiments/incidents/stripe-serialize-nested.md` |
 
 ## Final question
 
