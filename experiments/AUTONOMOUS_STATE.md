@@ -27,7 +27,7 @@ Evolve live observe on foreign hosts:
 
 stripe-python 15.5.1 `serialize` drops nested `APIResource`. `requests.Session.send` is on the wire. Offline only. Not added to the 70.
 
-Generated TypeScript now emits named interfaces (`User`, recursive `Node`). `lockstep help` shows the product loop instead of the lab dump.
+Generated TypeScript emits named interfaces (`User`, recursive `Node`). Generated Python emits TypedDicts and return annotations. `lockstep help` shows the product loop instead of the lab dump.
 
 Wild headline stays 70 / 14% / 54%.
 
@@ -39,7 +39,7 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE WORK
 
-Named TS types and grouped CLI help landed. Python generated types are still `dict[str, object]`. No agent bakeoff.
+Named types landed in TypeScript and Python. Generated CLI help is still a flat command dump. No agent bakeoff.
 
 ## IMPORTANT DISCOVERIES
 
@@ -47,7 +47,7 @@ Last-segment field checks lie when a sibling uses the same name. Stripe serializ
 
 ## KNOWN LIMITATIONS
 
-No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated Python types are coarse. Generated CLI/MCP untested with a real agent.
+No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Generated CLI/MCP untested with a real agent.
 
 ## REJECTED DIRECTIONS
 
@@ -55,12 +55,12 @@ Competing A–H theses. Audit-only company. Speakeasy language race. Hosted cont
 
 ## CURRENT HIGHEST-LEVERAGE OBJECTIVE
 
-A live published-SDK behavioral miss, or Python types that match the new TypeScript names.
+A live published-SDK behavioral miss.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Emit Python TypedDicts from the same named IR schemas. Then use the product like a developer on Harbor and PokeAPI.
+Group generated CLI help by resource and add per-resource help. Then use Harbor like a developer.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Have predicted+observed evolve on three foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff, Python type quality.
+Not satisfied. Have predicted+observed evolve on three foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff.

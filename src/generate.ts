@@ -91,7 +91,40 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
   return parts.length ? `${parts.join("\n\n")}\n\n` : "";
 }
 
-function pyType(schema: Schema): string {
+function pySchemaAliases(api: ApiIR): Map<string, string> {
+  const reserved = new Set(["ApiError", "TypedDict", "NotRequired", "Any", clientClassName(api)]);
+  const used = new Set(reserved);
+  const aliases = new Map<string, string>();
+  for (const name of Object.keys(api.schemas).sort()) {
+    let base = pyIdent(name.replace(/\.(ya?ml|json)$/i, ""));
+    if (used.has(base)) base = `${base}_schema`;
+    let ident = base;
+    let n = 2;
+    while (used.has(ident)) {
+      ident = `${base}${n}`;
+      n += 1;
+    }
+    used.add(ident);
+    aliases.set(name, ident);
+  }
+  return aliases;
+}
+
+function pyNamedType(schema: Schema, aliases: Map<string, string>): string | undefined {
+  if (schema.kind === "ref") return aliases.get(schema.name) ?? pyIdent(schema.name.replace(/\.(ya?ml|json)$/i, ""));
+  if (schema.kind === "object" && schema.name && aliases.has(schema.name)) {
+    const ident = aliases.get(schema.name);
+    if (!ident) return undefined;
+    return schema.nullable ? `${ident} | None` : ident;
+  }
+  return undefined;
+}
+
+function pyType(schema: Schema, aliases: Map<string, string> = new Map(), expand = false): string {
+  if (!expand) {
+    const named = pyNamedType(schema, aliases);
+    if (named) return named;
+  }
   switch (schema.kind) {
     case "string":
       return "str";
@@ -102,16 +135,46 @@ function pyType(schema: Schema): string {
     case "boolean":
       return "bool";
     case "array":
-      return `list[${pyType(schema.items)}]`;
+      return `list[${pyType(schema.items, aliases)}]`;
     case "object":
       return "dict[str, object]";
     case "union":
-      return schema.variants.map(pyType).join(" | ") || "object";
+      return schema.variants.map((variant) => pyType(variant, aliases)).join(" | ") || "object";
     case "ref":
-      return "dict[str, object]";
+      return aliases.get(schema.name) ?? "dict[str, object]";
     case "any":
       return "object";
   }
+}
+
+function emitPyTypes(api: ApiIR, aliases: Map<string, string>): string {
+  const parts: string[] = [];
+  for (const name of Object.keys(api.schemas).sort()) {
+    const schema = api.schemas[name];
+    if (!schema) continue;
+    const ident = aliases.get(name) ?? pyIdent(name);
+    if (schema.kind === "object") {
+      const entries = Object.entries(schema.properties);
+      if (!entries.length || entries.length > 48) {
+        parts.push(`${ident} = dict[str, object]`);
+        continue;
+      }
+      const classOk = entries.every(([key]) => pyIdent(key) === key);
+      const fields = entries.map(([key, value]) => {
+        const ty = pyType(value, aliases);
+        const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
+        return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
+      });
+      parts.push(
+        classOk
+          ? `class ${ident}(TypedDict):\n${fields.join("\n")}`
+          : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`,
+      );
+    } else {
+      parts.push(`${ident} = ${pyType(schema, aliases, true)}`);
+    }
+  }
+  return parts.length ? `${parts.join("\n\n")}\n\n` : "";
 }
 
 function assertObject(value: unknown, path: string): asserts value is Record<string, unknown> {
@@ -427,13 +490,14 @@ ${listAll.join("\n\n")}
 
 function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string {
   const className = clientClassName(api);
+  const typeAliases = pySchemaAliases(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const id = methodId(op, "py", sanitize);
       const args = [
         "self",
-        ...op.pathParams.map((p) => `${sanitize ? pyIdent(p.name) : p.name}: ${pyType(p.schema)}`),
-        ...(op.body ? ["body: dict[str, object]"] : []),
+        ...op.pathParams.map((p) => `${sanitize ? pyIdent(p.name) : p.name}: ${pyType(p.schema, typeAliases)}`),
+        ...(op.body ? [`body: ${pyType(op.body, typeAliases)}`] : []),
         ...(op.queryParams.length ? ["query: dict[str, object] | None = None"] : []),
       ];
       const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{str(${sanitize ? pyIdent(name) : name})}`);
@@ -446,7 +510,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
         : "";
       const bodyArg = op.body ? "body" : "None";
       const queryArg = op.queryParams.length ? "query" : "None";
-      return `    def ${id}(${args.join(", ")}):
+      return `    def ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases)}:
         data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"})
 ${lie}        return data`;
     }),
@@ -469,16 +533,24 @@ ${lie}        return data`;
     return `        self.${pyIdent(resource.name)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
 
+  const types = emitPyTypes(api, typeAliases);
+  const typing = types.includes("TypedDict")
+    ? `from typing import Any, TypedDict
+
+try:
+    from typing import NotRequired
+except ImportError:
+    from typing_extensions import NotRequired`
+    : "from typing import Any";
   return `from __future__ import annotations
 
 import json
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
-from typing import Any
+${typing}
 
-
-class ApiError(RuntimeError):
+${types}class ApiError(RuntimeError):
     def __init__(self, status: int, body: object = None, request_id: str | None = None) -> None:
         self.status = status
         self.body = body

@@ -54,7 +54,7 @@ The authority is the harness, not the generator language. OpenAPI parsers, the M
 
 Generated TypeScript types expand objects to depth 8 and 48 properties. Shallower caps hid PokeAPI `region_id` → `region`, so `regenerate` reported no surface change on a real rename.
 
-Component schemas keep their names on object IR. Generated TypeScript emits those names as interfaces and uses them in method signatures. A recursive `$ref` compiles as `child?: Node` instead of inlining until collapse.
+Component schemas keep their names on object IR. Generated TypeScript emits those names as interfaces and uses them in method signatures. Generated Python emits TypedDicts and return annotations. A recursive `$ref` compiles as `child?: Node` instead of inlining until collapse.
 
 Rejected: a Rust compiler first. Correctness is proven by comparing normalized observations to HTTP, not by the generator's memory safety. A Rust rewrite is allowed only if generation time or IR size becomes the bottleneck.
 

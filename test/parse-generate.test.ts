@@ -189,6 +189,10 @@ paths:
     expect(files["sdk.ts"]).toContain("async getUser(id: string): Promise<User>");
     expect(files["sdk.ts"]).toContain("async createUser(body: NewUser): Promise<User>");
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
+    expect(files["sdk.py"]).toContain("class User(TypedDict)");
+    expect(files["sdk.py"]).toContain("class NewUser(TypedDict)");
+    expect(files["sdk.py"]).toContain("def getUser(self, id: str) -> User:");
+    expect(files["sdk.py"]).toContain("def createUser(self, body: NewUser) -> User:");
   });
 
   it("keeps recursive schema names instead of inlining forever", () => {
@@ -223,6 +227,10 @@ paths:
     expect(ts).toContain("export interface Node");
     expect(ts).toMatch(/"child"\?: Node;/);
     expect(ts).toContain("async getNode(id: string): Promise<Node>");
+    const py = generateSurfaces(tree).files["sdk.py"] ?? "";
+    expect(py).toContain("class Node(TypedDict)");
+    expect(py).toMatch(/child: NotRequired\[Node\]/);
+    expect(py).toContain("def getNode(self, id: str) -> Node:");
     expect(tree.schemas.Node?.kind).toBe("object");
     if (tree.schemas.Node?.kind === "object") {
       expect(tree.schemas.Node.name).toBe("Node");
