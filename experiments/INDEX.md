@@ -51,6 +51,7 @@
 | `docs/why-these-decisions.md` | Why audit is the door and generate is not the product | Written from the 0.4 lab, kill thesis, and missing foreign sandbox | Do not sell the kit sentence until a live suite exists |
 | `adapt/` | Official SDKs can be drafted from path+verb | Polar TS/Python routes and Jikan `getAnime` regenerate from `registry.json` | Review drafts. Do not install into the project |
 | `patrol/` | Dated GET loop is the evidence machine | Two dated runs and a new-vs-known diff | Lab command. GET only. Redact tokens |
+| `ci/` | Leftover audit workflow is real | Harbor lie exit 1, fix exit 0 | `docs/ci.md` links the logs. Not a foreign API |
 
 ## Final question
 

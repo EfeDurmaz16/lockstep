@@ -611,7 +611,7 @@ pnpm lockstep audit --config ${JSON.stringify(hint)} --base-url "$BASE" --out ./
 `;
 }
 
-function renderCi(): string {
+export function renderCi(): string {
   return `name: lockstep
 on:
   push:

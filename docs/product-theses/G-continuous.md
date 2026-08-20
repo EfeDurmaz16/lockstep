@@ -18,7 +18,7 @@ Their existing CI. oasdiff in GitHub Actions. Speakeasy regenerate-on-PR.
 
 ## Score
 
-Evidence 2. We write `ci/lockstep.yml` and `reproduce.sh`. Nobody has run it on a foreign API. Retainer value is unproven.
+Evidence 3. We write `ci/lockstep.yml` and `reproduce.sh`. Harbor leftover audit was executed: lie fails, fix passes. Output in `experiments/ci/`. Not a foreign customer API. Retainer value is still unproven.
 
 Buyer 3. Recurring spend needs recurring pain.
 

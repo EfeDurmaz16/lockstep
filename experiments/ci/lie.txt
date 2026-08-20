@@ -1,0 +1,6 @@
+Harbor: 4 findings, 13 scenarios, mode live
+  critical F01 email: expected string, observed null
+  critical F04 path: expected /v1/shipments, observed /v1/shipment
+  high F02 status renamed to state
+  high F03 query: missing cursor
+exit 1

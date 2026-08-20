@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { startHarborServer } from "../examples/harbor/server.js";
-import { loadAuditConfig, runAudit } from "../src/audit.js";
+import { loadAuditConfig, renderCi, runAudit } from "../src/audit.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 
@@ -22,10 +22,11 @@ describe("Harbor reference sandbox", () => {
   it("detects four published Python lies, then goes green after the fix", async () => {
     const server = await startHarborServer(0);
     const config = loadAuditConfig(resolve("examples/harbor/lockstep.yaml"));
+    const beforeDir = mkdtempSync(join(tmpdir(), "harbor-before-"));
     const before = await runAudit(config, {
       baseUrl: server.url,
       token: server.token,
-      out: mkdtempSync(join(tmpdir(), "harbor-before-")),
+      out: beforeDir,
     });
     const after = await runAudit(
       {
@@ -53,5 +54,7 @@ describe("Harbor reference sandbox", () => {
     const publishedTs = before.findings.filter((finding) => finding.client.includes("TypeScript 0.1.0"));
     expect(publishedTs).toHaveLength(0);
     expect(after.findings).toHaveLength(0);
+    expect(readFileSync(join(beforeDir, "ci/lockstep.yml"), "utf8")).toBe(renderCi());
+    expect(renderCi()).toContain("pnpm lockstep audit --out lockstep-audit");
   }, 60_000);
 });

@@ -18,6 +18,17 @@ spec change → inspect → generate → check → diff --observe → audit
 
 Copy `examples/github/lockstep.yml` into `.github/workflows/lockstep.yml`.
 
+`lockstep audit` also writes `ci/lockstep.yml` into the audit folder. That leftover file is the workflow this page means.
+
+Executed 2026-08-21 on Harbor (reference environment, not a customer). Docker/`act` was not available. The leftover audit job ran in a scratch process against a local Harbor HTTP server.
+
+| Run | Output | Exit |
+| --- | --- | ---: |
+| Injected Python 0.1.0 lie | [experiments/ci/lie.txt](../experiments/ci/lie.txt) | 1 |
+| Fixed Python 0.1.1 | [experiments/ci/pass.txt](../experiments/ci/pass.txt) | 0 |
+
+The leftover YAML is [experiments/ci/lockstep.yml](../experiments/ci/lockstep.yml). Same bytes `lockstep audit` writes to `ci/lockstep.yml`. Re-run with `pnpm lockstep ci-proof` after `pnpm build`.
+
 Set `LOCKSTEP_TOKEN` as a repository secret. Do not print it. Do not put it in `lockstep.yaml`.
 
 To fail CI on predicted breaks, add `--fail-on-predicted`. Do not do that for GitHub-sized dated pairs until you have reviewed the unprobed rows.

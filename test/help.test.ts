@@ -21,6 +21,7 @@ describe("cli help", () => {
     expect(help).toContain("generation-lab");
     expect(help).toContain("types <file.d.ts|.pyi>");
     expect(help).toContain("patrol [--date");
+    expect(help).toContain("ci-proof");
   });
 
   it("explains a single command", () => {

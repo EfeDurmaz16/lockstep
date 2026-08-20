@@ -42,6 +42,7 @@ Lab
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>
   patrol [--date YYYY-MM-DD] [--out dir]
+  ci-proof
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -136,6 +137,11 @@ Harbor 2026-08 vs 2026-09 predicted and observed impact.
 GET-only loop over Polar, Jikan, Whop, Open Food Facts, and PokeAPI slices.
 Writes dated folders under experiments/patrol/. Redacts tokens. Compares
 the new run to the previous dated folder. Lab command.
+`,
+  "ci-proof": `lockstep ci-proof [--out dir]
+
+Run the leftover audit workflow against Harbor: injected Python lie fails,
+fixed Python passes. Writes experiments/ci/. Lab command.
 `,
 };
 

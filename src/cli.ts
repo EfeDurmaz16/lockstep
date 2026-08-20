@@ -31,6 +31,7 @@ import { findProject, packageRoot, type ProjectConfig } from "./project.js";
 import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
+import { runCiProof } from "./ci-proof.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -395,6 +396,11 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatLabSummary(summary));
     return;
+  }
+  if (command === "ci-proof") {
+    const result = await runCiProof(resolve(arg("--out", argv) ?? "experiments/ci"));
+    process.stdout.write(`ci-proof: lie ${result.lie.findings.length} findings, pass ${result.pass.findings.length}\n`);
+    process.exit(result.lie.findings.length > 0 && result.pass.findings.length === 0 ? 0 : 1);
   }
   if (command === "patrol") {
     const only = argsAll("--only", argv);
