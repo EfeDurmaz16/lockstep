@@ -17,7 +17,7 @@ Harbor is a Lockstep reference environment. It is not a customer.
 
 `demo-harbor` runs 12 scenarios against published TypeScript (PASS) and published Python 0.1.0 (4 findings), then the fixed Python (0 findings).
 
-`demo-evolve` diffs Harbor 2026-08 against 2026-09. Expect 3 breaking changes. Exit code 1.
+`demo-evolve` diffs Harbor 2026-08 against 2026-09, then probes breaking changes on a v2 reference server. Expect 3 breaking changes. Country and cancelled are observed. Email nullable stays predicted. Exit code 1.
 
 ## Your API
 
@@ -31,7 +31,7 @@ node dist/src/cli.js init --out lockstep.yaml
 
 `check` generates SDKs, starts a local reference server from the model, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
 
-`diff` is predicted impact. It has not executed the clients.
+`diff` is predicted impact. `diff --observe` starts the v2 reference server and marks which predicted breaks also fail at runtime.
 
 Fill adapters for official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
 

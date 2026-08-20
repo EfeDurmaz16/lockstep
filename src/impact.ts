@@ -1,6 +1,9 @@
 import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent } from "./ident.js";
 import type { Scenario } from "./scenario.js";
+import { asObject, resolveSchema } from "./schema.js";
+import { runHttp, type Step } from "./harness.js";
+import { startReferenceServer } from "./serve.js";
 
 export type ImpactKind = "breaking" | "warning" | "safe";
 
@@ -383,11 +386,20 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
   }
 
   const unique: Change[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, Change>();
   for (const change of changes) {
     const key = `${change.kind}:${change.category}:${change.path.split(".").at(-1)}:${JSON.stringify(change.before)}:${JSON.stringify(change.after)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const existing = seen.get(key);
+    if (existing) {
+      existing.operationId = preferOperationId(after, change.category, existing.operationId, change.operationId);
+      for (const hit of change.surfaces) {
+        if (!existing.surfaces.some((item) => item.surface === hit.surface && item.name === hit.name)) {
+          existing.surfaces.push(hit);
+        }
+      }
+      continue;
+    }
+    seen.set(key, change);
     unique.push(change);
   }
   const rank: Record<ImpactKind, number> = { breaking: 0, warning: 1, safe: 2 };
@@ -404,11 +416,122 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
   };
 }
 
+function probeScore(api: ApiIR, category: ChangeCategory, id: string | undefined): number {
+  const op = findOp(api, id);
+  if (!op) return 0;
+  const request = category === "required-added" || category === "enum-removed";
+  if (request) {
+    if (op.kind === "create" || op.kind === "update") return 3;
+    if (op.body) return 2;
+    return 0;
+  }
+  if (op.kind === "get") return 3;
+  if (op.kind === "list") return 1;
+  return 0;
+}
+
+function preferOperationId(
+  api: ApiIR,
+  category: ChangeCategory,
+  current: string | undefined,
+  next: string | undefined,
+): string | undefined {
+  if (!current) return next;
+  if (!next) return current;
+  return probeScore(api, category, next) > probeScore(api, category, current) ? next : current;
+}
+
+function findOp(api: ApiIR, id: string | undefined): Operation | undefined {
+  if (!id) return undefined;
+  for (const resource of api.resources) {
+    const op = resource.operations.find((item) => item.id === id);
+    if (op) return op;
+  }
+  return undefined;
+}
+
+function exampleScalar(schema: Schema, key: string): unknown {
+  const resolved = schema.kind === "ref" ? schema : schema;
+  if (resolved.kind === "string") {
+    if (resolved.enum?.length) return resolved.enum[0];
+    if (resolved.format === "email" || key === "email") return "user@example.com";
+    if (key === "id" || key.endsWith("_id")) return `${key.replace(/_id$/, "")}_1`;
+    return `${key}_1`;
+  }
+  if (resolved.kind === "integer" || resolved.kind === "number") return 1;
+  if (resolved.kind === "boolean") return true;
+  return null;
+}
+
+function exampleBody(
+  op: Operation,
+  schemas: Record<string, Schema>,
+  omit: string[],
+  override: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!op.body) return undefined;
+  const object = asObject(op.body, schemas);
+  if (!object) return { ...override };
+  const body: Record<string, unknown> = {};
+  for (const key of object.required) {
+    if (omit.includes(key)) continue;
+    const field = object.properties[key];
+    body[key] = field ? exampleScalar(resolveSchema(field, schemas), key) : `${key}_1`;
+  }
+  return { ...body, ...override };
+}
+
+function probeFor(after: ApiIR, change: Change): Step | undefined {
+  if (change.kind !== "breaking") return undefined;
+  const field = change.path.split(".").at(-1) ?? "";
+  const hinted = findOp(after, change.operationId);
+  const op = hinted?.body
+    ? hinted
+    : ops(after).find((item) => {
+        if (!item.body || !field) return false;
+        const object = asObject(item.body, after.schemas);
+        return Boolean(object?.properties[field]);
+      });
+  if (!op || !op.body) return undefined;
+  if (change.category === "required-added" && field) {
+    const body = exampleBody(op, after.schemas, [field], {});
+    if (!body) return undefined;
+    return { name: `probe ${change.id}`, operationId: op.id, args: {}, body };
+  }
+  if (change.category === "enum-removed" && field && change.before !== undefined) {
+    const body = exampleBody(op, after.schemas, [], { [field]: change.before });
+    if (!body) return undefined;
+    return { name: `probe ${change.id}`, operationId: op.id, args: {}, body };
+  }
+  return undefined;
+}
+
+export async function observeDiff(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []): Promise<ImpactReport> {
+  const predicted = diffIr(before, after, scenarios);
+  const server = await startReferenceServer(after);
+  const failed = new Set<string>();
+  try {
+    for (const change of predicted.changes) {
+      const step = probeFor(after, change);
+      if (!step) continue;
+      const observed = await runHttp(after, [step], { baseUrl: server.url, token: server.token });
+      if (observed.some((row) => !row.ok)) {
+        failed.add(change.id);
+        failed.add(step.operationId);
+        if (change.operationId) failed.add(change.operationId);
+      }
+    }
+  } finally {
+    await server.close();
+  }
+  return observeImpact(predicted, [...failed]);
+}
+
 export function observeImpact(report: ImpactReport, failedOperations: string[]): ImpactReport {
   const failed = new Set(failedOperations);
   const changes = report.changes.map((change) => ({
     ...change,
-    observed: change.operationId ? failed.has(change.operationId) : false,
+    observed: failed.has(change.id) || Boolean(change.operationId && failed.has(change.operationId)),
   }));
   return {
     ...report,
@@ -423,7 +546,7 @@ export function formatImpact(report: ImpactReport): string {
     ? `# Observed API change impact`
     : `# Predicted API change impact`;
   const disclaimer = report.mode === "observed"
-    ? `These rows ran against HTTP and a client. ${report.observedFailures} predicted changes also failed at runtime.`
+    ? `These rows ran against the v2 reference API. ${report.observedFailures} predicted changes also failed at runtime.`
     : `Predicted from the spec diff. Not executed.`;
   const lines = [
     heading,

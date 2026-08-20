@@ -8,15 +8,15 @@ One system. Not competing theses. Generation is infrastructure inside that loop,
 
 ## Current highest-leverage problem
 
-Generated clients are still thin. Official SDKs namespace resources, throw typed errors, and page. We now namespace and throw `ApiError`. Retries and list iterators are next.
+Published-client adapters for real packages. Official SDKs will not look like `client.run(operation)`.
 
 ## Current experiment
 
-`lockstep check` on Harbor and Polar slice against a generated reference server.
+Generated SDK quality (listAll, retry, lastRequest) plus observed change impact.
 
 ## Last proven result
 
-Polar propose 20: auth + 17 lifecycles + pagination + 1 list (18/27 resources). Harbor `lockstep check`: PASS. Harbor published Python: 4 findings → 0. Wild headline unchanged: 70 / 14% / 54%.
+Harbor v1→v2: 3 breaking predicted. `observeDiff` marks country + cancelled as observed against the v2 reference API. Email nullable stays predicted. Polar propose 20 is not 20 lists. Wild headline unchanged: 70 / 14% / 54%.
 
 ## Current blocker
 
@@ -24,7 +24,7 @@ No Polar sandbox token. No paying customer.
 
 ## Next action
 
-Request-body compare. List iterators. Observed impact after a real v2 run.
+Published adapters. Generated CLI quality. Request-body compare on published clients needs a wire interceptor, not `lastRequest`.
 
 ## Important rejected ideas
 

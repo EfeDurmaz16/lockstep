@@ -45,4 +45,24 @@ describe("conformance harness", () => {
     expect(dirty.mismatches[0]?.surface).toBe("py");
     expect(dirty.mismatches[0]?.cause).toMatch(/email: expected string, observed null/);
   });
+
+  it("fails when the client recorded a different request body", () => {
+    const http = [{
+      surface: "http" as const,
+      step: "create",
+      ok: true,
+      value: { id: "1" },
+      request: { method: "POST", url: "http://127.0.0.1/x", headers: {}, body: { email: "a@x.com" } },
+    }];
+    const client = [{
+      surface: "ts" as const,
+      step: "create",
+      ok: true,
+      value: { id: "1" },
+      request: { method: "POST", url: "http://127.0.0.1/x", headers: {}, body: { email: "a@x.com", extra: true } },
+    }];
+    const report = compare(http, client, {});
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toMatch(/request body/);
+  });
 });

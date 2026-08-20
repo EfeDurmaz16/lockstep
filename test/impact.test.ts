@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { loadScenarios } from "../src/audit.js";
-import { diffIr } from "../src/impact.js";
+import { diffIr, observeDiff } from "../src/impact.js";
 import { generateSurfaces } from "../src/generate.js";
 
 describe("change impact", () => {
@@ -35,5 +35,23 @@ describe("change impact", () => {
     expect(ts).toContain("cursor?:");
     expect(ts).toContain("limit?:");
     expect(ts).not.toMatch(/listOrders\([^)]*Record<string, string/);
+    expect(ts).toContain("async *listAllOrders");
+    expect(ts).toContain('"listAll"');
+  });
+
+  it("observes Harbor required country and cancelled enum against the v2 reference API", async () => {
+    const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
+    const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
+    const report = await observeDiff(before, after, scenarios);
+    expect(report.mode).toBe("observed");
+    expect(report.breaking).toBeGreaterThanOrEqual(3);
+    expect(report.observedFailures).toBeGreaterThanOrEqual(2);
+    const country = report.changes.find((item) => item.category === "required-added" && item.after === "country");
+    const cancelled = report.changes.find((item) => item.category === "enum-removed" && item.before === "cancelled");
+    const nullable = report.changes.find((item) => item.category === "nullable");
+    expect(country?.observed).toBe(true);
+    expect(cancelled?.observed).toBe(true);
+    expect(nullable?.observed).toBe(false);
   });
 });

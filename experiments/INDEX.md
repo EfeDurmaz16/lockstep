@@ -18,8 +18,8 @@
 | `agents/` | CLI/MCP/skills help agents | 20 tasks, discoverability only, no LLM | Stop until a model bakeoff is funded |
 | `website/` | Evidence can replace decoration | Landing page leads with the Harbor fail | Keep 14% visible |
 | `sales/` | Ten researched targets beat spray | Polar first. Four drafts. No email sent | Send Polar when a human sends it |
-| `product-theses/` | One category is premature | A+C+F scores highest | Keep theses competing |
-| Harbor v2 | Spec diff can name surfaces | 3 breaking, 2 safe, tested | `lockstep diff` is predicted, not observed |
+| `product-theses/` | One category is premature | Integrated Understand → Generate → Verify → Evolve | Do not split into competing products |
+| Harbor v2 | Spec diff can name surfaces | 3 breaking, 2 safe. country + cancelled observed on v2 reference API | `diff` predicted. `diff --observe` executed |
 | `propose/` | Coverage beats list quotas | Polar 20: auth+lifecycle+page, not 20 lists | Greedy atoms. Auth/pagination first |
 | `serve` | IR can host a reference API | Harbor + Polar slice check PASS | `lockstep check` / `lockstep serve` |
 

@@ -28,7 +28,7 @@ canonical model → generate → verify (HTTP + published clients) → predicted
 
 A public Lockstep API is refused until a second real caller exists. Agent-native surfaces stay generated outputs, not the category.
 
-`lockstep diff` is predicted impact. Harbor 2026-08 → 2026-09: 3 breaking, 2 safe. Spec we wrote. That is not a live client failure until the suite runs.
+`lockstep diff` is predicted impact. `diff --observe` probes breaking changes on the v2 reference API. Harbor 2026-08 → 2026-09: 3 breaking, 2 safe. Country and cancelled are observed. Email nullable stays predicted. Spec we wrote.
 
 ## One sandbox (2026-08-20, evening)
 

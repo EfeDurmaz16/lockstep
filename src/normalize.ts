@@ -55,6 +55,12 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
     fail_when: "Authorization is missing on one side, or Content-Type changes request meaning.",
   },
   {
+    id: "request.body",
+    applies: "json",
+    action: "Compare recorded request bodies when both traces have one. Ignore generated ids already listed on the scenario.",
+    fail_when: "The client sent a different JSON body than HTTP.",
+  },
+  {
     id: "status.compare",
     applies: "status",
     action: "Compare HTTP status when both surfaces recorded one.",

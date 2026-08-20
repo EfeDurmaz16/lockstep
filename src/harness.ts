@@ -230,12 +230,15 @@ export async function runTs(
       const method = typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId);
       const value = await client[method](...args);
       validateValue(op.success, value, step.name);
+      const recorded = client.lastRequest as RequestTrace | undefined;
       out.push({
         surface: "ts",
         step: step.name,
         ok: true,
         value,
-        request,
+        request: recorded
+          ? { method: recorded.method, url: recorded.url, headers: recorded.headers, body: recorded.body }
+          : request,
         response: { status: 200, headers: {}, body: value },
       });
     } catch (error) {
@@ -285,7 +288,7 @@ for step in steps:
             value = fn(*positional, query=query)
         else:
             value = fn(*positional)
-        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value})
+        out.append({"surface": "py", "step": step["name"], "ok": True, "value": value, "request": getattr(client, "last_request", None)})
     except Exception as error:
         out.append({"surface": "py", "step": step["name"], "ok": False, "error": str(error)})
 print(json.dumps(out))
@@ -349,10 +352,21 @@ print(json.dumps(out))
       }
       const parsed = JSON.parse(stdout) as Observation[];
       resolve(
-        parsed.map((row, index) => ({
-          ...row,
-          request: plannedRequest(api, steps[index] ?? { name: row.step, operationId: "", args: {} }, options),
-        })),
+        parsed.map((row, index) => {
+          const planned = plannedRequest(api, steps[index] ?? { name: row.step, operationId: "", args: {} }, options);
+          const recorded = row.request;
+          return {
+            ...row,
+            request: recorded?.url
+              ? {
+                  method: recorded.method ?? planned.method,
+                  url: recorded.url,
+                  headers: recorded.headers ?? planned.headers,
+                  body: recorded.body,
+                }
+              : planned,
+          };
+        }),
       );
     });
     child.stdin.write(JSON.stringify(steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) }))));
@@ -395,6 +409,14 @@ export function compare(
     const headerCause = meaningfulHeaderDiff(expected.request?.headers, observed.request?.headers);
     if (headerCause) {
       mismatches.push(makeMismatch(expected, observed, headerCause));
+      continue;
+    }
+    if (
+      expected.request?.body !== undefined &&
+      observed.request?.body !== undefined &&
+      !jsonEqual(expected.request.body, observed.request.body, ignore)
+    ) {
+      mismatches.push(makeMismatch(expected, observed, `request body: ${describeCause(expected.request.body, observed.request.body)}`));
       continue;
     }
     if (!jsonEqual(expected.value, observed.value, ignore)) {

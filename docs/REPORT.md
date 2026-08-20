@@ -76,7 +76,7 @@ Living answer: `docs/product-thesis.md`.
 
 Still true: no paying customer, no third-party sandbox, 14% / 54% on the unfiltered 70.
 
-Night: Understand → Generate → Verify → Evolve is one system. `lockstep propose` is coverage-greedy. Polar 20 is auth + lifecycles + pagination, not 20 lists. `lockstep serve` and `lockstep check` run generated clients against an IR reference server. Harbor check PASS. `diff` is labeled predicted. Generated SDKs namespace resources and throw `ApiError`.
+Night: Understand → Generate → Verify → Evolve is one system. Polar 20 is not 20 lists. `lockstep check` matches generated clients to a reference server. `diff --observe` marks country + cancelled as observed on Harbor v2. Generated SDKs namespace, throw `ApiError`, retry once, and expose `listAll`.
 
 Pass 3 added wd-071..100 (30 public tickets, dates checked). 19 yes / 11 partial / 0 no. The batch skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths. Do not market the blended 29%. The new Partials are the product-shaped ones: Plaid, Square, Vercel, GitHub, DigitalOcean, Kubernetes, Anthropic published packages.
 
@@ -87,7 +87,7 @@ pnpm test && pnpm build
 node dist/src/cli.js demo-harbor
 node dist/src/cli.js audit --config examples/harbor/audit.json --base-url $URL --out lockstep-audit
 node dist/src/cli.js demo-evolve
-node dist/src/cli.js diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml
+node dist/src/cli.js diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml --observe
 node dist/src/cli.js propose examples/harbor/openapi.yaml --out /tmp/proposed.yaml
 node dist/src/cli.js check examples/harbor/openapi.yaml
 node dist/src/cli.js init --out /tmp/lockstep.yaml

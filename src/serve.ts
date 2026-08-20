@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
-import { asObject } from "./schema.js";
+import { asObject, resolveSchema } from "./schema.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
@@ -27,6 +27,30 @@ function compilePath(path: string): { regex: RegExp; names: string[] } {
     return "([^/]+)";
   });
   return { regex: new RegExp(`^${source}/?$`), names };
+}
+
+function bodyError(
+  body: Record<string, unknown>,
+  schema: Schema | undefined,
+  schemas: Record<string, Schema>,
+  checkRequired: boolean,
+): string | undefined {
+  const object = schema ? asObject(schema, schemas) : undefined;
+  if (!object) return undefined;
+  if (checkRequired) {
+    for (const key of object.required) {
+      if (body[key] === undefined) return key;
+    }
+  }
+  for (const [key, field] of Object.entries(object.properties)) {
+    const value = body[key];
+    if (value === undefined) continue;
+    const resolved = resolveSchema(field, schemas);
+    if (resolved.kind === "string" && resolved.enum && typeof value === "string" && !resolved.enum.includes(value)) {
+      return key;
+    }
+  }
+  return undefined;
 }
 
 function firstError(op: Operation, fallback: number): number {
@@ -176,10 +200,8 @@ export async function startReferenceServer(
       if (op.kind === "create") {
         const raw = (await readBody(req)) || "{}";
         const body = JSON.parse(raw) as Record<string, unknown>;
-        const required = op.body?.kind === "object" ? op.body.required : [];
-        for (const key of required) {
-          if (body[key] === undefined) return send(firstError(op, 422), { error: "invalid", field: key });
-        }
+        const invalid = bodyError(body, op.body, ir.schemas, true);
+        if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const n = (counters.get(resource.name) ?? 0) + 1;
         counters.set(resource.name, n);
         const record = {
@@ -203,6 +225,8 @@ export async function startReferenceServer(
         if (!record) return send(firstError(op, 404), { error: "not_found" });
         const raw = (await readBody(req)) || "{}";
         const body = JSON.parse(raw) as Record<string, unknown>;
+        const invalid = bodyError(body, op.body, ir.schemas, false);
+        if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const next = { ...record, ...body, id: record.id };
         store.set(String(next.id), next);
         return send(op.successStatus || 200, next);

@@ -13,7 +13,7 @@ import { loadAuditConfig, runAudit } from "./audit.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
-import { diffIr, formatImpact } from "./impact.js";
+import { diffIr, formatImpact, observeDiff } from "./impact.js";
 import { formatCheck, runLocalCheck } from "./check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
@@ -26,7 +26,7 @@ function usage(): never {
   ingest <openapi> --out ir.json
   generate <openapi> --out <dir> [--python-lie] [--sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
-  diff <old-openapi> <new-openapi> [--scenarios file] [--json]
+  diff <old-openapi> <new-openapi> [--scenarios file] [--observe] [--json]
   stats <openapi-or-ir>
   demo-lies
   corpus-stats <manifest.json>
@@ -209,7 +209,9 @@ async function main(): Promise<void> {
     const after = loadOpenApi(resolve(argv[1]));
     const scenarioPath = arg("--scenarios", argv);
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
-    const report = diffIr(before, after, scenarios);
+    const report = argv.includes("--observe")
+      ? await observeDiff(before, after, scenarios)
+      : diffIr(before, after, scenarios);
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
     process.exit(report.breaking ? 1 : 0);
@@ -315,7 +317,7 @@ async function main(): Promise<void> {
     const after = loadOpenApi(resolve("examples/harbor/openapi-v2.yaml"));
     const generated = generateSurfaces(before, { sanitizeIds: true });
     const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
-    const report = diffIr(before, after, scenarios);
+    const report = await observeDiff(before, after, scenarios);
     process.stdout.write("UNDERSTAND\n");
     process.stdout.write(`${before.name} ${before.version}: ${before.source.operationCount} operations\n`);
     process.stdout.write("GENERATE\n");

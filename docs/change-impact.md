@@ -37,4 +37,13 @@ node dist/src/cli.js diff \
   --scenarios examples/harbor/scenarios/harbor.yaml
 ```
 
-3 breaking, 2 safe. Tested in `test/impact.test.ts`.
+3 breaking, 2 safe. Predicted by default.
+
+```text
+node dist/src/cli.js diff \
+  examples/harbor/openapi.yaml \
+  examples/harbor/openapi-v2.yaml \
+  --observe
+```
+
+Observed: missing `country` and `status: cancelled` fail against the v2 reference API. Email becoming nullable does not fail until a client validates the response. Tested in `test/impact.test.ts`.

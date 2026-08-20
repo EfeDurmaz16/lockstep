@@ -23,6 +23,12 @@ describe("reference server", () => {
       const body = await created.json() as { id: string; email: string };
       const got = await fetch(`${server.url}/v1/customers/${body.id}`, { headers }).then((r) => r.json()) as { email: string };
       expect(got.email).toBe("new@example.com");
+      const badStatus = await fetch(`${server.url}/v1/orders`, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ customer_id: "customer_1", status: "not-a-status" }),
+      });
+      expect(badStatus.status).toBe(422);
     } finally {
       await server.close();
     }
