@@ -25,6 +25,7 @@
 | `adapter` | Official SDKs are namespaced | kwargs `customers.get({ id })` works in harness | `callStyle: kwargs`. No Polar token used |
 | `regen` | v2 should change generated methods | Harbor adds `listShipments` / `listAllShipments` | `lockstep regenerate` |
 | Polar live | Real Polar + official TS | 19/19 HTTP 2xx. 19/19 official TS matched. Generated Python needed a User-Agent | `polar-read` / `polar-compare` |
+| PokeAPI live | No-auth published wrapper | 3/3 official and 3/3 generated matched HTTP | `experiments/pokeapi/REPORT.md` |
 
 ## Final question
 

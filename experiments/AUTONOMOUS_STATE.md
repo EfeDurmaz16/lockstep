@@ -8,23 +8,23 @@ One system. Harbor is a reference environment, not a customer.
 
 ## Current highest-leverage problem
 
-Official Polar Python (`polar-sdk` preview) is not executed yet. Next no-key Level 2 is PokeAPI.
+Preview Polar Python `1.0.0a17` needs Python 3.11+. Open Food Facts and CoinGecko are the next no-key Level 2 targets.
 
 ## Current experiment
 
-Polar sandbox published-client verification.
+Level 2 published-client verification on Polar and PokeAPI.
 
 ## Last proven result
 
-Polar sandbox: 19/19 HTTP 2xx reads. Official `@polar-sh/sdk@next` 1.0.0-alpha.17: 19/19 values matched HTTP with fetch wire traces. Generated TypeScript matched live `organizations.list`. Generated Python was 403 until User-Agent `lockstep-generated/0.1`. Polar 2026-04 vs 2026-10 predicted 0 changes (same 186 ops). Wild headline stays 70 / 14% / 54%.
+Polar sandbox: 19/19 HTTP 2xx. Official `@polar-sh/sdk@next` 19/19 matched HTTP. Generated Polar Python needed User-Agent `lockstep-generated/0.1`. Speakeasy `polar-sdk` 0.32.0 unwraps lists and drops Organization fields not in its 24-field model. PokeAPI: 3/3 official `pokedex-promise-v2@4.2.3` and 3/3 generated matched HTTP. Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
-Official Polar Python not installed. No paying customer.
+Preview Polar Python not installable on Python 3.9. No paying customer.
 
 ## Next action
 
-`pip install --pre polar-sdk` and compare `polar.v2026_04.Polar(..., environment="sandbox")` to HTTP. Then PokeAPI HTTP plus `pokedex-promise-v2`.
+Run `polar-sdk==1.0.0a17` on Python 3.11+, or Open Food Facts HTTP plus `openfoodfacts` 5.3.0.
 
 ## Important rejected ideas
 

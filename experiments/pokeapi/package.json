@@ -1,0 +1,9 @@
+{
+  "name": "lockstep-pokeapi-official",
+  "private": true,
+  "type": "module",
+  "description": "Official-adjacent PokeAPI wrapper for published-client verification. Not a Lockstep-generated replacement.",
+  "dependencies": {
+    "pokedex-promise-v2": "4.2.3"
+  }
+}

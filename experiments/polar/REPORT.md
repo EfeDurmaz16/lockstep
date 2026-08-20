@@ -45,4 +45,17 @@ After the fixes: generated TypeScript `organizations.list` matched live HTTP. Ge
 
 ## Official Python
 
-Not executed this pass. Preview package is `polar-sdk` (`pip install --pre`). Next: `from polar.v2026_04 import Polar` with `environment="sandbox"`.
+Two lines exist on the `polar-sdk` name. This machine has Python 3.9. `pip install --pre polar-sdk` installed **0.32.0** (Speakeasy `polar_sdk.Polar`). Preview `1.0.0a17` (`polar.v2026_04`) is not installable here.
+
+0.32.0 `list_organizations` was executed on sandbox with `server="sandbox"`. Wire: GET `/v1/organizations/`, no `Polar-Version` header.
+
+After unwrap (`response.result` → `{ items, pagination }`):
+
+| Layer | What we saw | Class |
+| --- | --- | --- |
+| Envelope | SDK returns `{ next, result }`, HTTP returns `{ items, pagination }` | adapter / SDK pagination wrapper |
+| Timestamps | HTTP `2026-01-18T22:49:42.754584Z`, SDK `2026-01-18 22:49:42.754584+00:00` | deserialization, same instant |
+| Extra nulls | `customer_portal_settings.customer` and `subscription.pause` are null on the SDK object | pydantic defaults |
+| Dropped fields | HTTP has `bio`, `blog`, `company`, pledge fields, and others. The 0.32.0 `Organization` model has 24 fields and does not include those names | schema lag on the Speakeasy line |
+
+Do not headline this as a Polar API bug. Official TypeScript `@next` / `2026-04` matched HTTP. This is the older Python package dropping fields it does not model. Re-run on Python 3.11+ with `polar-sdk==1.0.0a17` before treating it as a current-client finding.
