@@ -72,6 +72,8 @@ describe("generate", () => {
     expect(files["sdk.ts"]).toContain("lastRequest");
     expect(files["sdk.ts"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.ts"]).toContain('.replace(/%2F/gi, "/")');
+    expect(files["sdk.ts"]).toContain("endsWith(\"/\")");
+    expect(files["sdk.ts"]).not.toContain("replace(//$");
     expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.py"]).toContain("def getUser");

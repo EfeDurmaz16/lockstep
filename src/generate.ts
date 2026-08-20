@@ -329,7 +329,7 @@ ${aliases.join("\n")}
   }
 
   private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false): Promise<any> {
-    const root = this.options.baseUrl.replace(/\/$/, "");
+    const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
       for (const [key, value] of Object.entries(query)) {
