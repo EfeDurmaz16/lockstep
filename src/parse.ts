@@ -4,6 +4,7 @@ import { parse as parseYaml } from "yaml";
 import type {
   ApiIR,
   AuthScheme,
+  Discriminator,
   HttpMethod,
   Operation,
   OperationKind,
@@ -11,7 +12,7 @@ import type {
   Resource,
   Schema,
 } from "./ir.js";
-import { listCursorPath, listItemsPath } from "./schema.js";
+import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, resourceName, sortResources, tagShares } from "./shape.js";
 
 const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
@@ -134,14 +135,25 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     const variants = ((raw.oneOf ?? raw.anyOf) as unknown[]).map((v) =>
       schemaFromOpenApi(doc, v, seen),
     );
-    return { kind: "union", variants, nullable };
+    const discriminator = discriminatorFrom(raw, variants);
+    return {
+      kind: "union",
+      variants: discriminator ? variants.map((variant) => stampDiscriminator(variant, discriminator)) : variants,
+      nullable,
+      discriminator,
+    };
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length === 1) {
-    return schemaFromOpenApi(doc, raw.allOf[0], seen);
+    const inner = schemaFromOpenApi(doc, raw.allOf[0], seen);
+    const discriminator = discriminatorFrom(raw, inner.kind === "union" ? inner.variants : [inner]);
+    if (inner.kind === "union") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
+    if (inner.kind === "object") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
+    return inner;
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length > 1) {
     const parts = raw.allOf.map((item) => schemaFromOpenApi(doc, item, seen));
     const objects = parts.filter((part): part is Extract<Schema, { kind: "object" }> => part.kind === "object");
+    const discriminator = discriminatorFrom(raw, parts);
     if (objects.length === parts.length && objects.length > 0) {
       const properties: Record<string, Schema> = {};
       const required: string[] = [];
@@ -155,9 +167,15 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
         required: [...new Set(required)],
         additional: objects.some((object) => object.additional),
         nullable,
+        discriminator,
       };
     }
-    return { kind: "union", variants: parts, nullable };
+    return {
+      kind: "union",
+      variants: discriminator ? parts.map((part) => stampDiscriminator(part, discriminator)) : parts,
+      nullable,
+      discriminator,
+    };
   }
 
   const type = Array.isArray(raw.type) ? raw.type.find((t) => t !== "null") : raw.type;
@@ -182,6 +200,7 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
       required: Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [],
       additional: raw.additionalProperties !== false,
       nullable,
+      discriminator: discriminatorFrom(raw, []),
     };
   }
   if (type === "integer") return { kind: "integer", nullable };
@@ -449,7 +468,54 @@ export function parseOpenApi(source: string, text: string): ApiIR {
     },
   };
   attachPagination(ir);
+  stampNamedSchemas(ir);
   return ir;
+}
+
+function discriminatorFrom(raw: Json, variants: Schema[]): Discriminator | undefined {
+  if (!isRecord(raw.discriminator)) return undefined;
+  const property = asString(raw.discriminator.propertyName);
+  if (!property) return undefined;
+  const mapping: Record<string, string> = {};
+  if (isRecord(raw.discriminator.mapping)) {
+    for (const [key, value] of Object.entries(raw.discriminator.mapping)) {
+      if (typeof value !== "string") continue;
+      mapping[key] = value.split("/").at(-1) ?? value;
+    }
+  }
+  if (!Object.keys(mapping).length) {
+    for (const variant of variants) {
+      const name = variant.kind === "object" || variant.kind === "ref" ? variant.name : undefined;
+      if (name) mapping[name] = name;
+    }
+  }
+  return { property, mapping };
+}
+
+function stampNamedSchemas(ir: ApiIR): void {
+  const unions: Array<Extract<Schema, { kind: "union" }>> = [];
+  const collect = (schema: Schema) => {
+    walkSchema(schema, (node) => {
+      if (node.kind === "union" && node.discriminator) unions.push(node);
+    });
+  };
+  for (const schema of Object.values(ir.schemas)) collect(schema);
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.body) collect(op.body);
+      collect(op.success);
+    }
+  }
+  for (const union of unions) {
+    const disc = union.discriminator;
+    if (!disc) continue;
+    for (const [tag, name] of Object.entries(disc.mapping)) {
+      const schema = ir.schemas[name];
+      if (schema?.kind !== "object") continue;
+      schema.properties[disc.property] = { kind: "string", enum: [tag], nullable: false };
+      if (!schema.required.includes(disc.property)) schema.required.push(disc.property);
+    }
+  }
 }
 
 const CURSOR_QUERY = new Set(["cursor", "starting_after", "after"]);

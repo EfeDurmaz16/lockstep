@@ -8,6 +8,11 @@ export type OperationKind =
   | "delete"
   | "action";
 
+export interface Discriminator {
+  property: string;
+  mapping: Record<string, string>;
+}
+
 export type Schema =
   | {
       kind: "string";
@@ -26,8 +31,14 @@ export type Schema =
       required: string[];
       additional: boolean;
       nullable: boolean;
+      discriminator?: Discriminator;
     }
-  | { kind: "union"; variants: Schema[]; nullable: boolean }
+  | {
+      kind: "union";
+      variants: Schema[];
+      nullable: boolean;
+      discriminator?: Discriminator;
+    }
   | { kind: "ref"; name: string }
   | { kind: "any" };
 

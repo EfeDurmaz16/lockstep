@@ -66,7 +66,7 @@ function bodyError(
   schemas: Record<string, Schema>,
   checkRequired: boolean,
 ): string | undefined {
-  const object = schema ? asObject(schema, schemas) : undefined;
+  const object = schema ? asObject(schema, schemas, body) : undefined;
   if (!object) return undefined;
   if (checkRequired) {
     for (const key of object.required) {
@@ -88,17 +88,44 @@ function firstError(op: Operation, fallback: number): number {
   return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
 }
 
-function exampleValue(schema: Schema, key: string, index: number): unknown {
-  if (schema.kind === "string") {
-    if (schema.enum?.length) return schema.enum[0];
-    if (schema.format === "email" || key === "email") return `user${index}@example.com`;
+function exampleValue(schema: Schema, key: string, index: number, schemas: Record<string, Schema> = {}): unknown {
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "string") {
+    if (resolved.enum?.length) return resolved.enum[index % resolved.enum.length];
+    if (resolved.format === "email" || key === "email") return `user${index}@example.com`;
     if (key === "id") return `${key}_${index}`;
     return `${key}_${index}`;
   }
-  if (schema.kind === "integer" || schema.kind === "number") return index;
-  if (schema.kind === "boolean") return true;
-  if (schema.kind === "array") return [];
-  if (schema.kind === "object") return {};
+  if (resolved.kind === "integer" || resolved.kind === "number") return index;
+  if (resolved.kind === "boolean") return true;
+  if (resolved.kind === "array") {
+    return resolved.items ? [exampleValue(resolved.items, key, index, schemas)] : [];
+  }
+  if (resolved.kind === "union") {
+    const disc = resolved.discriminator;
+    const tags = disc ? Object.keys(disc.mapping) : [];
+    const tag = tags[index % Math.max(tags.length, 1)];
+    const mapped = tag && disc ? disc.mapping[tag] : undefined;
+    const variant =
+      (mapped
+        ? resolved.variants.find((item) => (item.kind === "object" || item.kind === "ref") && item.name === mapped)
+        : undefined) ??
+      (mapped ? schemas[mapped] : undefined) ??
+      resolved.variants[index % Math.max(resolved.variants.length, 1)];
+    if (!variant) return null;
+    const inner = exampleValue(variant, key, index, schemas);
+    if (disc && tag && typeof inner === "object" && inner !== null && !Array.isArray(inner)) {
+      return { ...inner, [disc.property]: tag };
+    }
+    return inner;
+  }
+  if (resolved.kind === "object") {
+    const record: Record<string, unknown> = {};
+    for (const [field, fieldSchema] of Object.entries(resolved.properties)) {
+      record[field] = exampleValue(fieldSchema, field, index, schemas);
+    }
+    return record;
+  }
   return null;
 }
 
@@ -108,28 +135,44 @@ function stableDefaults(schema: Schema, schemas: Record<string, Schema>): Record
   if (!object) return record;
   for (const [key, field] of Object.entries(object.properties)) {
     if (key === "id" || key === "created_at") continue;
-    record[key] = exampleValue(field, key, 0);
+    record[key] = exampleValue(field, key, 0, schemas);
   }
   return record;
 }
 
-function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
-  const sample = resource.operations.find((op) => op.kind === "get" || op.kind === "create")?.success;
-  const object = sample ? asObject(sample, schemas) : undefined;
-  const record: Record<string, unknown> = {
-    id: `${resource.singular}_${index}`,
-    created_at: CLOCK,
-  };
-  if (!object) return record;
-  for (const [key, field] of Object.entries(object.properties)) {
-    if (key === "id") continue;
-    if (key === "created_at") {
-      record[key] = CLOCK;
-      continue;
+function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
+  if (!schema) return undefined;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
+  const object = asObject(resolved, schemas);
+  if (object) {
+    for (const key of ["items", "data", "results", "objects"]) {
+      const field = object.properties[key];
+      if (!field) continue;
+      const inner = resolveSchema(field, schemas);
+      if (inner.kind === "array") return resolveSchema(inner.items, schemas);
     }
-    record[key] = exampleValue(field, key, index);
   }
-  return record;
+  return resolved;
+}
+
+function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
+  const sample = resource.operations.find((op) => op.kind === "get" || op.kind === "create" || op.kind === "list")?.success;
+  const item = itemSchema(sample, schemas);
+  const id = `${resource.singular}_${index}`;
+  if (item && (item.kind === "union" || item.kind === "object")) {
+    const value = exampleValue(item, resource.singular, index, schemas);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      const record: Record<string, unknown> = { ...value, id };
+      const object = asObject(item, schemas, record);
+      if (object?.properties.created_at && record.created_at === undefined) {
+        record.created_at = CLOCK;
+      }
+      if (!object?.properties.created_at) delete record.created_at;
+      return record;
+    }
+  }
+  return { id };
 }
 
 function wrapList(op: Operation, rows: Record<string, unknown>[], next: string | null): unknown {

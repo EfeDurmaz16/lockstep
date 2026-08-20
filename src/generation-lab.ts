@@ -10,9 +10,10 @@ import { writeGenerated } from "./write.js";
 import { runLocalCheck } from "./check.js";
 import { needsSanitizing } from "./ident.js";
 import { groupingKind, largestResource } from "./shape.js";
+import { countIrDiscriminators } from "./schema.js";
 import type { ApiIR } from "./ir.js";
 
-export const LAB_VERSION = "generation-lab-0.4";
+export const LAB_VERSION = "generation-lab-0.5";
 export const BENCHMARK_VERSION = "2026-08-21";
 
 const USER_AGENT = "lockstep-generation-lab/0.2 (+https://github.com/EfeDurmaz16)";
@@ -111,13 +112,14 @@ export interface LabApiResult {
   largest_resource?: string;
   largest_resource_ops?: number;
   grouping?: "good" | "dump" | "version";
+  ir_discriminators?: number;
   timings: { parse_ms?: number; generate_ms?: number };
   timestamp: string;
   benchmark_version: string;
 }
 
 export interface LabSummary {
-  version: typeof LAB_VERSION;
+  version: string;
   benchmark_version: typeof BENCHMARK_VERSION;
   started: string;
   finished: string;
@@ -357,14 +359,24 @@ function scoreParser(parseOk: boolean, empty: boolean, inv: SpecInventory | unde
   if (inv && inv.file_refs) evidence.push(`${inv.file_refs} file $ref values (bundled only when entry is a real path)`);
   const headerLost = Boolean(inv?.header_params && irHeaders === 0);
   const cookieLost = Boolean(inv?.cookie_params && irCookies === 0);
+  const irDisc = countIrDiscriminators(ir);
+  if (inv && inv.discriminator > 0) {
+    evidence.push(
+      irDisc > 0
+        ? `spec discriminators ${inv.discriminator}, IR ${irDisc}`
+        : `${inv.discriminator} discriminators dropped`,
+    );
+  }
   if (ratio < 0.5) return scoreOf(2, evidence);
   if (ratio < 0.95 || (inv && inv.remote_refs > 0)) return scoreOf(3, evidence);
-  if (headerLost || cookieLost || (inv && inv.discriminator > 0)) {
+  if (headerLost || cookieLost || (inv && inv.discriminator > 0 && irDisc === 0)) {
     evidence.push("structural counts match; header/cookie/discriminator modeling is incomplete");
     return scoreOf(3, evidence);
   }
   return scoreOf(4, evidence);
 }
+
+export { scoreParser };
 
 function scoreCompileSurface(
   generated: boolean,
@@ -636,6 +648,7 @@ export async function processLabApi(
   result.ir_cookie_params = countIrParams(ir, "cookieParams");
   result.auth = ir.auth;
   result.ir_resources = ir.resources.length;
+  result.ir_discriminators = countIrDiscriminators(ir);
   const largest = largestResource(ir);
   result.largest_resource = largest.name;
   result.largest_resource_ops = largest.ops;
@@ -736,6 +749,12 @@ function groupingCounts(summary: LabSummary): Record<string, number> {
   return out;
 }
 
+export function labResultsName(full: boolean, prevParsed: number | undefined, parsed: number): string {
+  if (!full) return "results.partial.json";
+  if (prevParsed !== undefined && parsed < prevParsed) return "results.degraded.json";
+  return "results.json";
+}
+
 export function compareLab(prev: LabSummary, next: LabSummary): LabDelta {
   const keys = [
     "parsed",
@@ -751,6 +770,7 @@ export function compareLab(prev: LabSummary, next: LabSummary): LabDelta {
     "cli_good",
     "mcp_good",
     "grouping_good",
+    "parser_good",
   ] as const;
   const totals: LabDelta["totals"] = {};
   for (const key of keys) {
@@ -836,6 +856,7 @@ export async function runGenerationLab(opts: {
     grouping_good: count((row) => row.parse_status === "pass" && row.grouping === "good"),
     grouping_dump: count((row) => row.parse_status === "pass" && row.grouping === "dump"),
     grouping_version: count((row) => row.parse_status === "pass" && row.grouping === "version"),
+    parser_good: count((row) => row.scores.parser_ir.score >= 4),
   };
   const summary: LabSummary = {
     version: LAB_VERSION,
@@ -860,16 +881,25 @@ export async function runGenerationLab(opts: {
   const outDir = resolve(opts.root, "experiments/generation");
   mkdirSync(outDir, { recursive: true });
   const full = !opts.only?.length && !opts.limit;
-  const resultsName = full ? "results.json" : "results.partial.json";
   const prevPath = join(outDir, "results.json");
   let prev: LabSummary | undefined;
-  if (full && existsSync(prevPath)) {
+  if (existsSync(prevPath)) {
     try {
       prev = JSON.parse(readFileSync(prevPath, "utf8")) as LabSummary;
-      writeFileSync(join(outDir, "results.prev.json"), `${JSON.stringify(prev, null, 2)}\n`);
     } catch {
       prev = undefined;
     }
+  }
+  const resultsName = labResultsName(full, prev?.totals.parsed, totals.parsed);
+  if (resultsName === "results.degraded.json") {
+    writeFileSync(join(outDir, resultsName), `${JSON.stringify(summary, null, 2)}\n`);
+    process.stdout.write(
+      `refusing to clobber results.json: parsed ${prev?.totals.parsed} → ${totals.parsed}. wrote results.degraded.json\n`,
+    );
+    return summary;
+  }
+  if (full && prev) {
+    writeFileSync(join(outDir, "results.prev.json"), `${JSON.stringify(prev, null, 2)}\n`);
   }
   writeFileSync(join(outDir, resultsName), `${JSON.stringify(summary, null, 2)}\n`);
   if (full) writeFileSync(join(outDir, "results.jsonl"), `${apis.map((row) => JSON.stringify(row)).join("\n")}\n`);
@@ -892,6 +922,7 @@ export function formatLabSummary(summary: LabSummary): string {
     `py compile: ${t.py_compile} (${summary.rates.py_compile}%) usable: ${t.py_usable} (${summary.rates.py_usable}%)`,
     `cli usable: ${t.cli_usable} good: ${t.cli_good ?? 0}  mcp usable: ${t.mcp_usable} good: ${t.mcp_good ?? 0}  docs usable: ${t.docs_usable}  skills usable: ${t.skills_usable}`,
     `grouping good: ${t.grouping_good ?? 0} dump: ${t.grouping_dump ?? 0} version: ${t.grouping_version ?? 0}`,
+    `parser good: ${t.parser_good ?? 0}`,
     `runtime checks passed: ${t.runtime}`,
     "",
   ].join("\n");

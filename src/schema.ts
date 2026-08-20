@@ -1,4 +1,4 @@
-import type { Schema } from "./ir.js";
+import type { ApiIR, Discriminator, Schema } from "./ir.js";
 
 export function resolveSchema(
   schema: Schema,
@@ -13,19 +13,101 @@ export function resolveSchema(
   return resolveSchema(target, schemas, seen);
 }
 
+export function walkSchema(schema: Schema, visit: (node: Schema) => void): void {
+  visit(schema);
+  if (schema.kind === "array") walkSchema(schema.items, visit);
+  if (schema.kind === "object") {
+    for (const field of Object.values(schema.properties)) walkSchema(field, visit);
+  }
+  if (schema.kind === "union") {
+    for (const variant of schema.variants) walkSchema(variant, visit);
+  }
+}
+
+export function schemaName(schema: Schema): string | undefined {
+  if (schema.kind === "ref" || schema.kind === "object") return schema.name;
+  return undefined;
+}
+
+export function pickUnionVariant(
+  schema: Extract<Schema, { kind: "union" }>,
+  value: unknown,
+  schemas: Record<string, Schema> = {},
+): Schema | undefined {
+  const disc = schema.discriminator;
+  if (!disc) return undefined;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const tag = (value as Record<string, unknown>)[disc.property];
+  if (typeof tag !== "string") return undefined;
+  const mapped = disc.mapping[tag];
+  if (mapped) {
+    const named = schema.variants.find((variant) => schemaName(variant) === mapped);
+    if (named) return named;
+    if (schemas[mapped]) return schemas[mapped];
+  }
+  for (const variant of schema.variants) {
+    const object = asObject(variant, schemas);
+    const field = object?.properties[disc.property];
+    if (field?.kind === "string" && field.enum?.includes(tag)) return variant;
+  }
+  return undefined;
+}
+
+export function countDiscriminators(schema: Schema): number {
+  let n = 0;
+  walkSchema(schema, (node) => {
+    if ((node.kind === "union" || node.kind === "object") && node.discriminator) n += 1;
+  });
+  return n;
+}
+
+export function countIrDiscriminators(ir: ApiIR): number {
+  let n = 0;
+  for (const schema of Object.values(ir.schemas)) n += countDiscriminators(schema);
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.body) n += countDiscriminators(op.body);
+      n += countDiscriminators(op.success);
+    }
+  }
+  return n;
+}
+
 export function asObject(
   schema: Schema,
   schemas: Record<string, Schema>,
+  value?: unknown,
 ): Extract<Schema, { kind: "object" }> | undefined {
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") return resolved;
   if (resolved.kind === "union") {
+    const picked = pickUnionVariant(resolved, value, schemas);
+    if (picked) return asObject(picked, schemas, value);
     for (const variant of resolved.variants) {
-      const object = asObject(variant, schemas);
+      const object = asObject(variant, schemas, value);
       if (object) return object;
     }
   }
   return undefined;
+}
+
+export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema {
+  if (schema.kind !== "object") return schema;
+  const tags = Object.entries(disc.mapping)
+    .filter(([, name]) => name === schema.name)
+    .map(([tag]) => tag);
+  if (!tags.length) return schema;
+  const required = schema.required.includes(disc.property)
+    ? schema.required
+    : [...schema.required, disc.property];
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      [disc.property]: { kind: "string", enum: tags, nullable: false },
+    },
+    required,
+  };
 }
 
 const ITEM_KEYS = ["items", "data", "results"];

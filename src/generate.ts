@@ -1,7 +1,7 @@
 import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
-import { asObject, resolveSchema } from "./schema.js";
+import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -297,6 +297,17 @@ export function validateValue(schema: Schema, value: unknown, path = "$"): unkno
       return out;
     }
     case "union": {
+      if (schema.discriminator) {
+        const tag =
+          typeof value === "object" && value !== null && !Array.isArray(value)
+            ? (value as Record<string, unknown>)[schema.discriminator.property]
+            : undefined;
+        const picked = pickUnionVariant(schema, value);
+        if (picked) return validateValue(picked, value, path);
+        throw new Error(
+          `${path}: unknown ${schema.discriminator.property} ${typeof tag === "string" ? tag : "value"}`,
+        );
+      }
       const errors: string[] = [];
       for (const variant of schema.variants) {
         try {

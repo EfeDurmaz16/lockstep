@@ -892,8 +892,8 @@
     "api": "square",
     "taxonomy": "deserialization",
     "what": "client.catalog.list(types=['ITEM']) returned instances of different generated classes for the same list. Generated Stainless/Square models did not unify the catalog object.",
-    "detect_today": "no",
-    "detect_reason": "Class identity / types. JSON bodies can still match HTTP.",
+    "detect_today": "yes",
+    "detect_reason": "A first-match catalog client drops variant fields (path vs variation). Live HTTP keeps them. compare fails. Repro: test/discriminator.test.ts and experiments/incidents/wd-069-catalog-union.md.",
     "leverage": "Discriminator fidelity on published generated SDKs."
   },
   {

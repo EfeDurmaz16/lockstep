@@ -1,0 +1,59 @@
+openapi: 3.0.3
+info:
+  title: Catalog
+  version: "1"
+paths:
+  /catalog:
+    get:
+      operationId: listCatalog
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogObject"
+  /catalog/{id}:
+    get:
+      operationId: getCatalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogObject"
+components:
+  schemas:
+    CatalogObject:
+      oneOf:
+        - $ref: "#/components/schemas/CatalogItem"
+        - $ref: "#/components/schemas/CatalogCategory"
+      discriminator:
+        propertyName: type
+        mapping:
+          ITEM: "#/components/schemas/CatalogItem"
+          CATEGORY: "#/components/schemas/CatalogCategory"
+    CatalogItem:
+      type: object
+      required: [type, name, variation]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        name: { type: string }
+        variation: { type: string }
+    CatalogCategory:
+      type: object
+      required: [type, name, path]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        name: { type: string }
+        path: { type: string }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareLab, inventorySpec, loadCorpus, type LabSummary } from "../src/generation-lab.js";
+import { compareLab, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../src/generation-lab.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { groupingKind } from "../src/shape.js";
@@ -83,5 +83,11 @@ describe("generation fixtures", () => {
     const delta = compareLab(empty, next);
     expect(delta.totals.grouping_good).toEqual({ before: 10, after: 80 });
     expect(delta.from).toBe("generation-lab-0.3");
+  });
+
+  it("does not clobber the scored corpus when a full run parses fewer APIs", () => {
+    expect(labResultsName(true, 96, 61)).toBe("results.degraded.json");
+    expect(labResultsName(true, 96, 96)).toBe("results.json");
+    expect(labResultsName(false, 96, 10)).toBe("results.partial.json");
   });
 });

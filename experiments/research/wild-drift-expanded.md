@@ -6,7 +6,7 @@ Machine-readable dataset: `incidents.json` (wd-001..wd-100).
 Original 16 notes: `wild-drift.md`.
 Rollup: `taxonomy.md`.
 
-Pass 3 (wd-071..wd-100) skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths on purpose. Do not blend that batch into the 70-case 14% / 54% headline.
+Pass 3 (wd-071..wd-100) skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths on purpose. Do not blend that batch into the 70-case 16% / 53% headline.
 
 Question for each case: would Lockstep's **current** harness have caught it? The harness is `src/harness.ts` today.
 
@@ -114,7 +114,7 @@ New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match t
 | wd-066 | GitHub git-tree has no required fields | no |
 | wd-067 | openai-python realtime transcript type | no |
 | wd-068 | openapi-generator pagination `$ref` as models | partial |
-| wd-069 | Square catalog.list mixed classes | no |
+| wd-069 | Square catalog.list mixed classes | yes |
 | wd-070 | HN: generators erase generics | no |
 | wd-071 | openapi-generator Python extra fields `ApiAttributeError` | yes |
 | wd-072 | typescript-fetch oneOf `number\|string` `ToJSON` `{}` | yes |
@@ -435,7 +435,7 @@ New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match t
 
 - **URL:** https://github.com/square/square-python-sdk/issues/149
 - **Date:** 2025-04-29
-- **Detect?** **No.** Class identity. JSON can still match.
+- **Detect?** **Yes.** A first-match client that collapses every catalog row to the first variant drops `path` or `variation`. HTTP keeps the field. `test/discriminator.test.ts` is the live repro.
 
 ### wd-070. Generics erased
 

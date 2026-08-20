@@ -7,7 +7,7 @@ Scoring is against the harness in `src/harness.ts` today: same scenario through 
 
 ## Headline number (keep this)
 
-**wd-001..070, unfiltered: Yes 10 (14%). Partial 22 (31%). No 38 (54%).**
+**wd-001..070, unfiltered: Yes 11 (16%). Partial 22 (31%). No 37 (53%).**
 
 The website and sales copy use this set. Pass 3 searched for throw and serialize tickets and skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths. Blending that batch into 29% yes would wash the miss rate.
 
@@ -35,13 +35,13 @@ Schema is still the biggest bucket. Most of those are type files or OpenAPI requ
 
 | Set | Yes | Partial | No |
 | --- | ---: | ---: | ---: |
-| Unfiltered 70 (headline) | 10 (14%) | 22 (31%) | 38 (54%) |
+| Unfiltered 70 (headline) | 11 (16%) | 22 (31%) | 37 (53%) |
 | Pass 3 filtered 30 | 19 | 11 | 0 |
-| Union 100 (do not market) | 29 | 33 | 38 |
+| Union 100 (do not market) | 30 | 33 | 37 |
 
 Do not round the 70-case rates up. More than half of the unfiltered set are honest misses.
 
-**Yes (29 in the union).** Almost all are "if that third-party generated client is the harness input":
+**Yes (30 in the union).** Most are "if that third-party generated client is the harness input". wd-069 now has a Lockstep-native HTTP repro:
 
 | ID | Incident |
 | --- | --- |
@@ -55,6 +55,7 @@ Do not round the 70-case rates up. More than half of the unfiltered set are hone
 | wd-037 | openapi-generator Python oneOf multiple matches |
 | wd-038 | hey-api class SDK drops nested operationIds |
 | wd-060 | openapi-generator Python allOf discriminator lookup |
+| wd-069 | Square catalog first-match drops variant fields |
 | wd-071 | openapi-generator Python extra fields `ApiAttributeError` |
 | wd-072 | typescript-fetch oneOf `number\|string` `ToJSON` `{}` |
 | wd-073 | typescript-fetch `ToJSON` drops discriminator |
@@ -81,7 +82,7 @@ Lockstep's own thin TS/Python clients would not have emitted those bugs. The one
 
 Pass 3 product-shaped Partials: Plaid `redacted_at` (wd-090), Square Bookings (wd-091), GitHub `has_discussions` / `has_downloads` (wd-092, wd-093), Vercel Zod / path (wd-094..096), Kubernetes `event_time` (wd-097), DigitalOcean pydo (wd-098, wd-099), Anthropic `caller` (wd-100).
 
-**No (38).** Unchanged. Types-only, missing-from-spec paths, headers, webhooks, streaming, Go/Java/.NET, pagination helpers, ergonomics. Pass 3 added none because those classes were filtered out.
+**No (37).** Types-only, missing-from-spec paths, headers, webhooks, streaming, Go/Java/.NET, pagination helpers, ergonomics. wd-069 left this list after the catalog union repro.
 
 ## Highest-leverage missing capability
 
