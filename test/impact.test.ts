@@ -13,6 +13,8 @@ describe("change impact", () => {
     const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
     const report = diffIr(before, after, scenarios);
 
+    expect(report.mode).toBe("predicted");
+    expect(report.observedFailures).toBe(0);
     expect(report.breaking).toBeGreaterThanOrEqual(3);
     expect(report.changes.some((item) => item.category === "nullable" && item.kind === "breaking")).toBe(true);
     expect(report.changes.some((item) => item.category === "enum-removed" && item.before === "cancelled")).toBe(true);

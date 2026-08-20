@@ -14,6 +14,8 @@ import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact } from "./impact.js";
+import { formatCheck, runLocalCheck } from "./check.js";
+import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
 import type { ApiIR } from "./ir.js";
 
@@ -33,6 +35,8 @@ function usage(): never {
   live
   audit --config <audit.json|lockstep.yaml> [--base-url <url>] [--out <dir>]
   propose <openapi> [--out scenarios.yaml] [--limit N]
+  serve <openapi> [--port N]
+  check <openapi> [--limit N]
   init [--out lockstep.yaml]
   demo-harbor
   demo-evolve
@@ -212,7 +216,16 @@ async function main(): Promise<void> {
   }
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
-  if (command === "check") return check(argv);
+  if (command === "check") {
+    if (arg("--ir", argv)) return check(argv);
+    const file = argv[0];
+    if (!file) usage();
+    const ir = loadOpenApi(resolve(file));
+    const limitRaw = arg("--limit", argv);
+    const report = await runLocalCheck(ir, limitRaw ? Number(limitRaw) : 20);
+    process.stdout.write(formatCheck(report));
+    process.exit(report.ok ? 0 : 1);
+  }
   if (command === "stats") {
     if (!argv[0]) usage();
     return stats(argv[0]);
@@ -258,6 +271,20 @@ async function main(): Promise<void> {
     process.stdout.write(`${formatCoverage(coverage)}\n`);
     process.stdout.write(`wrote ${out}\n`);
     process.stdout.write("Replace TODO_* values. Review delete steps. Do not run them on a shared sandbox without a human.\n");
+    return;
+  }
+  if (command === "serve") {
+    const file = argv[0];
+    if (!file) usage();
+    const ir = loadOpenApi(resolve(file));
+    const portRaw = arg("--port", argv);
+    const server = await startReferenceServer(ir, portRaw ? Number(portRaw) : 0);
+    process.stdout.write(`${ir.name} reference server ${server.url}\n`);
+    process.stdout.write(`token env LOCKSTEP_TOKEN=${server.token}\n`);
+    process.stdout.write("Ctrl-C to stop.\n");
+    await new Promise(() => {
+      /* run until SIGINT */
+    });
     return;
   }
   if (command === "init") {

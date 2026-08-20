@@ -131,6 +131,12 @@ function interpolatePath(path: string, sanitize: boolean): string {
   });
 }
 
+function resourceAlias(resource: Resource, op: Operation, lang: "js" | "py", sanitize: boolean): string {
+  const same = resource.operations.filter((item) => item.kind === op.kind);
+  if (op.kind !== "action" && same.length === 1) return op.kind;
+  return methodId(op, lang, sanitize);
+}
+
 function methodId(op: Operation, lang: "js" | "py", sanitize: boolean): string {
   if (!sanitize) return op.id;
   return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
@@ -167,8 +173,31 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
     }),
   );
 
-  return `export class ${className} {
-  constructor(private readonly options: { baseUrl: string; token?: string }) {}
+  const aliases = api.resources.map((resource) => {
+    const fields = resource.operations.map((op) => {
+      const alias = resourceAlias(resource, op, "js", sanitize);
+      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${methodId(op, "js", sanitize)}"]>) => this.${methodId(op, "js", sanitize)}(...args),`;
+    });
+    return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
+  });
+
+  return `export class ApiError extends Error {
+  readonly status: number;
+  readonly body: unknown;
+  readonly requestId?: string;
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(requestId ? \`\${status} \${requestId}\` : String(status));
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+    this.requestId = requestId;
+  }
+}
+
+export class ${className} {
+  constructor(private readonly options: { baseUrl: string; token?: string }) {
+${aliases.join("\n")}
+  }
 
   private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>): Promise<any> {
     const root = this.options.baseUrl.replace(/\/$/, "");
@@ -187,7 +216,10 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
-      throw new Error(\`\${method} \${path} failed: \${response.status}\`);
+      let parsed: unknown = undefined;
+      const requestId = response.headers.get("x-request-id") ?? undefined;
+      try { parsed = await response.json(); } catch { parsed = await response.text(); }
+      throw new ApiError(response.status, parsed, requestId);
     }
     if (response.status === 204) return {};
     return response.json();
@@ -224,18 +256,36 @@ ${lie}        return data`;
     }),
   );
 
+  const pyAliases = api.resources.map((resource) => {
+    const fields = resource.operations.map((op) => {
+      const alias = resourceAlias(resource, op, "py", sanitize);
+      return `            ${alias}=self.${methodId(op, "py", sanitize)}`;
+    });
+    return `        self.${pyIdent(resource.name)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
+  });
+
   return `from __future__ import annotations
 
 import json
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 from typing import Any
+
+
+class ApiError(RuntimeError):
+    def __init__(self, status: int, body: object = None, request_id: str | None = None) -> None:
+        self.status = status
+        self.body = body
+        self.request_id = request_id
+        super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
 
 
 class ${className}:
     def __init__(self, base_url: str, token: str | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
+${pyAliases.join("\n")}
 
     def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None) -> Any:
         url = self.base_url + path
@@ -259,7 +309,14 @@ class ${className}:
                     return {}
                 return json.loads(raw.decode())
         except urllib.error.HTTPError as error:
-            raise RuntimeError(f"{method} {path} failed: {error.code}") from error
+            raw_error = error.read()
+            parsed: object
+            try:
+                parsed = json.loads(raw_error.decode()) if raw_error else None
+            except Exception:
+                parsed = raw_error.decode() if raw_error else None
+            request_id = error.headers.get("X-Request-Id") if error.headers else None
+            raise ApiError(error.code, parsed, request_id) from error
 
 ${methods.join("\n\n")}
 `;

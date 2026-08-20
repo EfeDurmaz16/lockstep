@@ -23,6 +23,7 @@
     "audit": "node dist/src/cli.js audit --config examples/harbor/audit.json",
     "demo:harbor": "node dist/src/cli.js demo-harbor",
     "demo:evolve": "node dist/src/cli.js demo-evolve",
+    "check:harbor": "node dist/src/cli.js check examples/harbor/openapi.yaml",
     "dev:web": "pnpm --dir apps/web dev",
     "build:web": "pnpm --dir apps/web build"
   },

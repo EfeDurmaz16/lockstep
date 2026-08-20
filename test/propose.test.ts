@@ -87,6 +87,7 @@ describe("propose", () => {
     expect(orders?.pagination?.cursorPath).toBe("$.next_cursor");
 
     const proposed = proposeScenarios(ir, 20);
+    expect(proposed.some((item) => item.reason === "authentication")).toBe(true);
     expect(proposed.some((item) => item.name === "unauthorized-list")).toBe(true);
     expect(proposed.some((item) => item.reason === "list")).toBe(true);
     expect(proposed.some((item) => item.reason === "pagination")).toBe(true);
@@ -120,6 +121,8 @@ describe("propose", () => {
     expect(page?.steps.some((step) => step.query?.page === 2)).toBe(true);
     expect(page?.steps.some((step) => step.capture?.cursor === "$.next_cursor")).toBeFalsy();
     expect(proposed.some((item) => item.reason === "lifecycle")).toBe(true);
+    expect(proposed.some((item) => item.reason === "authentication")).toBe(true);
+    expect(proposed.some((item) => item.reason === "pagination")).toBe(true);
     expect(proposed.filter((item) => item.reason === "list").length).toBeLessThan(proposed.length);
     const coverage = coverageOf(ir, proposed);
     expect(coverage.resourcesCovered).toBeGreaterThanOrEqual(3);

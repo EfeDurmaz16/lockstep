@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseOpenApi } from "../src/parse.js";
+import { startReferenceServer } from "../src/serve.js";
+
+describe("reference server", () => {
+  it("serves Harbor list, create, get, and 401 without a token", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const denied = await fetch(`${server.url}/v1/customers`);
+      expect(denied.status).toBe(401);
+      const headers = { authorization: `Bearer ${server.token}` };
+      const list = await fetch(`${server.url}/v1/customers`, { headers }).then((r) => r.json()) as { id: string }[];
+      expect(list.length).toBeGreaterThanOrEqual(5);
+      const created = await fetch(`${server.url}/v1/customers`, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ email: "new@example.com", name: "New" }),
+      });
+      expect(created.status).toBe(201);
+      const body = await created.json() as { id: string; email: string };
+      const got = await fetch(`${server.url}/v1/customers/${body.id}`, { headers }).then((r) => r.json()) as { email: string };
+      expect(got.email).toBe("new@example.com");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("pages Polar-style items without inventing next_cursor", async () => {
+    const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const headers = { authorization: `Bearer ${server.token}` };
+      const page1 = await fetch(`${server.url}/v1/customers/?page=1&limit=2`, { headers }).then((r) => r.json()) as {
+        items: unknown[];
+        pagination: { max_page: number };
+      };
+      expect(page1.items).toHaveLength(2);
+      expect(page1.pagination.max_page).toBe(2);
+      expect("next_cursor" in page1).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+});

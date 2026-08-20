@@ -37,14 +37,17 @@ export interface Change {
   before?: unknown;
   after?: unknown;
   surfaces: SurfaceHit[];
+  observed?: boolean;
 }
 
 export interface ImpactReport {
+  mode: "predicted" | "observed";
   from: { name: string; version: string; operations: number };
   to: { name: string; version: string; operations: number };
   breaking: number;
   warning: number;
   safe: number;
+  observedFailures: number;
   changes: Change[];
 }
 
@@ -390,18 +393,42 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
   const rank: Record<ImpactKind, number> = { breaking: 0, warning: 1, safe: 2 };
   unique.sort((a, b) => rank[a.kind] - rank[b.kind] || a.path.localeCompare(b.path));
   return {
+    mode: "predicted",
     from: { name: before.name, version: before.version, operations: before.source.operationCount },
     to: { name: after.name, version: after.version, operations: after.source.operationCount },
     breaking: unique.filter((item) => item.kind === "breaking").length,
     warning: unique.filter((item) => item.kind === "warning").length,
     safe: unique.filter((item) => item.kind === "safe").length,
+    observedFailures: 0,
     changes: unique,
   };
 }
 
+export function observeImpact(report: ImpactReport, failedOperations: string[]): ImpactReport {
+  const failed = new Set(failedOperations);
+  const changes = report.changes.map((change) => ({
+    ...change,
+    observed: change.operationId ? failed.has(change.operationId) : false,
+  }));
+  return {
+    ...report,
+    mode: "observed",
+    observedFailures: changes.filter((change) => change.observed).length,
+    changes,
+  };
+}
+
 export function formatImpact(report: ImpactReport): string {
+  const heading = report.mode === "observed"
+    ? `# Observed API change impact`
+    : `# Predicted API change impact`;
+  const disclaimer = report.mode === "observed"
+    ? `These rows ran against HTTP and a client. ${report.observedFailures} predicted changes also failed at runtime.`
+    : `Predicted from the spec diff. Not executed.`;
   const lines = [
-    `# API change impact`,
+    heading,
+    ``,
+    disclaimer,
     ``,
     `${report.from.name} ${report.from.version} (${report.from.operations} ops) → ${report.to.name} ${report.to.version} (${report.to.operations} ops)`,
     ``,
@@ -414,7 +441,7 @@ export function formatImpact(report: ImpactReport): string {
   ];
   for (const change of report.changes) {
     const surfaces = [...new Set(change.surfaces.map((hit) => hit.surface))].join(", ");
-    lines.push(`## ${change.id} ${change.kind} ${change.category}`);
+    lines.push(`## ${change.id} ${change.kind} ${change.category}${change.observed ? " · observed" : report.mode === "predicted" ? " · predicted" : ""}`);
     lines.push(``);
     lines.push(`${change.path}${change.operationId ? ` · ${change.operationId}` : ""}`);
     if (change.before !== undefined) lines.push(`before: ${JSON.stringify(change.before)}`);

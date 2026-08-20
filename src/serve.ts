@@ -1,0 +1,239 @@
+import { createServer, type IncomingMessage } from "node:http";
+import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import { asObject } from "./schema.js";
+
+export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
+const CLOCK = "2026-08-20T12:00:00Z";
+
+export interface ServeHandle {
+  url: string;
+  token: string;
+  close: () => Promise<void>;
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function compilePath(path: string): { regex: RegExp; names: string[] } {
+  const names: string[] = [];
+  const source = path.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    names.push(name);
+    return "([^/]+)";
+  });
+  return { regex: new RegExp(`^${source}/?$`), names };
+}
+
+function firstError(op: Operation, fallback: number): number {
+  return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
+}
+
+function exampleValue(schema: Schema, key: string, index: number): unknown {
+  if (schema.kind === "string") {
+    if (schema.enum?.length) return schema.enum[0];
+    if (schema.format === "email" || key === "email") return `user${index}@example.com`;
+    if (key === "id") return `${key}_${index}`;
+    return `${key}_${index}`;
+  }
+  if (schema.kind === "integer" || schema.kind === "number") return index;
+  if (schema.kind === "boolean") return true;
+  if (schema.kind === "array") return [];
+  if (schema.kind === "object") return {};
+  return null;
+}
+
+function stableDefaults(schema: Schema, schemas: Record<string, Schema>): Record<string, unknown> {
+  const object = asObject(schema, schemas);
+  const record: Record<string, unknown> = {};
+  if (!object) return record;
+  for (const [key, field] of Object.entries(object.properties)) {
+    if (key === "id" || key === "created_at") continue;
+    record[key] = exampleValue(field, key, 0);
+  }
+  return record;
+}
+
+function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
+  const sample = resource.operations.find((op) => op.kind === "get" || op.kind === "create")?.success;
+  const object = sample ? asObject(sample, schemas) : undefined;
+  const record: Record<string, unknown> = {
+    id: `${resource.singular}_${index}`,
+    created_at: CLOCK,
+  };
+  if (!object) return record;
+  for (const [key, field] of Object.entries(object.properties)) {
+    if (key === "id") continue;
+    if (key === "created_at") {
+      record[key] = CLOCK;
+      continue;
+    }
+    record[key] = exampleValue(field, key, index);
+  }
+  return record;
+}
+
+function wrapList(op: Operation, rows: Record<string, unknown>[], next: string | null): unknown {
+  const itemsPath = op.pagination?.itemsPath ?? "$";
+  if (itemsPath === "$") return rows;
+  if (itemsPath === "$.data") return { data: rows, next_cursor: next };
+  if (itemsPath === "$.items") {
+    return { items: rows, pagination: { total_count: rows.length, max_page: next ? 2 : 1 } };
+  }
+  return { data: rows, next_cursor: next };
+}
+
+function matchOp(
+  ir: ApiIR,
+  method: string,
+  pathname: string,
+): { resource: Resource; op: Operation; args: Record<string, string> } | undefined {
+  const verb = method.toLowerCase();
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.method !== verb) continue;
+      const compiled = compilePath(op.path);
+      const match = compiled.regex.exec(pathname);
+      if (!match) continue;
+      const args: Record<string, string> = {};
+      compiled.names.forEach((name, index) => {
+        args[name] = decodeURIComponent(match[index + 1] ?? "");
+      });
+      return { resource, op, args };
+    }
+  }
+  return undefined;
+}
+
+export async function startReferenceServer(
+  ir: ApiIR,
+  port = 0,
+  options?: { seed?: boolean; token?: string },
+): Promise<ServeHandle> {
+  const token = options?.token ?? REFERENCE_TOKEN;
+  const stores = new Map<string, Map<string, Record<string, unknown>>>();
+  const counters = new Map<string, number>();
+
+  for (const resource of ir.resources) {
+    const store = new Map<string, Record<string, unknown>>();
+    stores.set(resource.name, store);
+    counters.set(resource.name, 0);
+    if (options?.seed !== false) {
+      for (let i = 1; i <= 5; i += 1) {
+        const record = seedRecord(resource, i, ir.schemas);
+        store.set(String(record.id), record);
+        counters.set(resource.name, i);
+      }
+    }
+  }
+
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const send = (status: number, body?: unknown) => {
+      res.statusCode = status;
+      if (body === undefined) {
+        res.end();
+        return;
+      }
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(body));
+    };
+
+    try {
+      const hit = matchOp(ir, req.method ?? "GET", url.pathname);
+      if (!hit) return send(404, { error: "not_found" });
+      const { resource, op, args } = hit;
+      const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
+      if (ir.auth !== "none" && !probe) {
+        const header = req.headers.authorization ?? "";
+        if (header !== `Bearer ${token}`) return send(401, { error: "unauthorized" });
+      }
+
+      const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();
+      const id = args.id ?? args[op.pathParams[0]?.name ?? "id"];
+
+      if (op.kind === "list") {
+        let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        for (const [key, value] of url.searchParams.entries()) {
+          if (key === op.pagination?.param || key === op.pagination?.limitParam) continue;
+          rows = rows.filter((row) => String(row[key] ?? "") === value);
+        }
+        const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);
+        const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 10;
+        const style = op.pagination?.style ?? "cursor";
+        const rawPage = Number(url.searchParams.get(op.pagination?.param ?? "page") ?? (style === "page" ? 1 : 0));
+        const start = style === "page" ? Math.max(0, (rawPage - 1) * pageSize) : Math.max(0, rawPage);
+        const slice = rows.slice(start, start + pageSize);
+        const hasMore = start + pageSize < rows.length;
+        const next = hasMore ? String(style === "page" ? rawPage + 1 : start + pageSize) : null;
+        return send(op.successStatus || 200, wrapList(op, slice, next));
+      }
+
+      if (op.kind === "create") {
+        const raw = (await readBody(req)) || "{}";
+        const body = JSON.parse(raw) as Record<string, unknown>;
+        const required = op.body?.kind === "object" ? op.body.required : [];
+        for (const key of required) {
+          if (body[key] === undefined) return send(firstError(op, 422), { error: "invalid", field: key });
+        }
+        const n = (counters.get(resource.name) ?? 0) + 1;
+        counters.set(resource.name, n);
+        const record = {
+          ...stableDefaults(op.success, ir.schemas),
+          ...stableDefaults(op.body ?? { kind: "any" }, ir.schemas),
+          ...body,
+          id: `${resource.singular}_${n}`,
+          created_at: CLOCK,
+        };
+        store.set(String(record.id), record);
+        return send(op.successStatus || 201, record);
+      }
+
+      if (op.kind === "get") {
+        const record = id ? store.get(id) : undefined;
+        return record ? send(op.successStatus || 200, record) : send(firstError(op, 404), { error: "not_found" });
+      }
+
+      if (op.kind === "update") {
+        const record = id ? store.get(id) : undefined;
+        if (!record) return send(firstError(op, 404), { error: "not_found" });
+        const raw = (await readBody(req)) || "{}";
+        const body = JSON.parse(raw) as Record<string, unknown>;
+        const next = { ...record, ...body, id: record.id };
+        store.set(String(next.id), next);
+        return send(op.successStatus || 200, next);
+      }
+
+      if (op.kind === "delete") {
+        if (!id || !store.delete(id)) return send(firstError(op, 404), { error: "not_found" });
+        return op.successStatus === 204 ? send(204) : send(op.successStatus || 200, {});
+      }
+
+      const record = id ? store.get(id) : undefined;
+      if (id && !record) return send(firstError(op, 404), { error: "not_found" });
+      const raw = req.method === "GET" ? "{}" : (await readBody(req)) || "{}";
+      const body = JSON.parse(raw) as Record<string, unknown>;
+      return send(op.successStatus || 200, { ...(record ?? {}), ...body, ok: true });
+    } catch {
+      send(500, { error: "server" });
+    }
+  });
+
+  await new Promise<void>((resolve) => {
+    server.listen(port, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("reference server failed to bind");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    token,
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
+  };
+}

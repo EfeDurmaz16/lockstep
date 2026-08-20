@@ -37,7 +37,10 @@ describe("generate", () => {
   it("emits sdk, cli, mcp, docs, and a skill", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
+    expect(files["sdk.ts"]).toContain("class ApiError");
+    expect(files["sdk.ts"]).toContain("this.users =");
     expect(files["sdk.py"]).toContain("def getUser");
+    expect(files["sdk.py"]).toContain("class ApiError");
     expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
     expect(files["cli.ts"]).toContain("users");
     expect(files["mcp.ts"]).toContain("getUser");

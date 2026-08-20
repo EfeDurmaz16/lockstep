@@ -117,7 +117,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       }));
 
       if (list.pagination) {
-        out.push(paginationScenario(resource, list, ir, core));
+        out.push(paginationScenario(resource, list, core));
       }
 
       const filter = list.queryParams.find((param) => !PAGE_QUERY.has(param.name));
@@ -305,7 +305,6 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
 function paginationScenario(
   resource: Resource,
   list: Operation,
-  ir: ApiIR,
   core: number,
 ): ProposedScenario {
   const paging = list.pagination!;
@@ -364,7 +363,9 @@ function novelScore(candidate: ProposedScenario, covered: Set<string>): number {
   const cost = 1 + (candidate.reason === "delete" ? 1.4 : 0) + candidate.needsHuman.length * 0.08;
   const core = candidate.atoms.some((atom) => CORE_RESOURCE.test(atom.replace(/^resource:/, ""))) ? 0.4 : 0;
   const lifecycle = candidate.reason === "lifecycle" ? 0.6 : 0;
-  return novel / cost + core + lifecycle;
+  const auth = !covered.has("feature:auth") && candidate.atoms.includes("feature:auth") ? 8 : 0;
+  const paging = !covered.has("feature:pagination") && candidate.atoms.includes("feature:pagination") ? 3 : 0;
+  return novel / cost + core + lifecycle + auth + paging;
 }
 
 export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {

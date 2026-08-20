@@ -119,10 +119,13 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
 }
 
 function inferKind(method: HttpMethod, path: string): OperationKind {
+  const parts = path.split("/").filter(Boolean);
+  const last = parts.at(-1) ?? "";
+  const lastIsParam = last.startsWith("{");
   const hasId = /\{[^}]+\}/.test(path);
-  if (method === "get" && !hasId) return "list";
+  if (method === "get" && (!hasId || !lastIsParam)) return "list";
   if (method === "get") return "get";
-  if (method === "post" && !hasId) return "create";
+  if (method === "post" && (!hasId || !lastIsParam)) return "create";
   if (method === "patch" || method === "put") return "update";
   if (method === "delete") return "delete";
   return "action";
