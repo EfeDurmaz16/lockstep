@@ -1,0 +1,23 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@polar-sh/sdk':
+        specifier: next
+        version: 1.0.0-alpha.17
+
+packages:
+
+  '@polar-sh/sdk@1.0.0-alpha.17':
+    resolution: {integrity: sha512-H+o/n10d5jjD8WXi5vlmO9RTY5vxFwncUFGx4arO19PlDusBCJZWTsG+8wc+U0JJ8jFDQbSrO4VGsCzpK2E1fg==}
+    engines: {node: '>=22'}
+
+snapshots:
+
+  '@polar-sh/sdk@1.0.0-alpha.17': {}

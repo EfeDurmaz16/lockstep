@@ -20,6 +20,9 @@ import { formatCheck, runLocalCheck } from "./check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
 import type { ApiIR } from "./ir.js";
+import { loadEnv } from "./env.js";
+import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
+import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 
 function usage(): never {
   process.stderr.write(`lockstep <command>
@@ -28,7 +31,7 @@ function usage(): never {
   inspect <openapi>
   regenerate <old-openapi> <new-openapi>
   ingest <openapi> --out ir.json
-  generate <openapi> --out <dir> [--python-lie] [--sanitize]
+  generate <openapi> --out <dir> [--python-lie] [--no-sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
   diff <old-openapi> <new-openapi> [--scenarios file] [--observe] [--json]
   stats <openapi-or-ir>
@@ -45,6 +48,8 @@ function usage(): never {
   demo-harbor
   demo-evolve
   bakeoff
+  polar-read [--matrix] [--limit N] [--json]
+  polar-compare [--limit N] [--json]
   run <openapi-or-url>
 `);
   process.exit(2);
@@ -83,7 +88,7 @@ async function generate(argv: string[]): Promise<void> {
   const ir = loadOpenApi(resolve(file));
   const files = generateSurfaces(ir, {
     pythonLie: argv.includes("--python-lie"),
-    sanitizeIds: argv.includes("--sanitize"),
+    sanitizeIds: !argv.includes("--no-sanitize"),
   });
   writeGenerated(resolve(out), files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -197,6 +202,7 @@ async function corpusStats(manifestPath: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  loadEnv();
   const [command, ...argv] = process.argv.slice(2);
   if (!command) usage();
   if (command === "regenerate") {
@@ -361,6 +367,29 @@ async function main(): Promise<void> {
     const mcp = rows.filter((row) => row.mcp).length;
     process.stdout.write(`bakeoff: ${rows.length} tasks, MCP exposed ${mcp}. no LLM was run.\n`);
     return;
+  }
+  if (command === "polar-read") {
+    const limitRaw = arg("--limit", argv);
+    const matrix = argv.includes("--matrix") || Boolean(limitRaw);
+    const asJson = argv.includes("--json");
+    if (!matrix) {
+      const { probe } = await firstSafePolarRead();
+      process.stdout.write(asJson ? `${JSON.stringify(probe)}\n` : formatPolarProbe(probe));
+      process.exit(probe.ok ? 0 : 1);
+    }
+    const limit = limitRaw ? Number(limitRaw) : 5;
+    const result = await polarReadMatrix(Number.isFinite(limit) ? limit : 5);
+    process.stdout.write(asJson ? `${JSON.stringify(result)}\n` : formatPolarMatrix(result));
+    const failed = [...result.lists, ...result.retrieves].some((probe) => !probe.ok);
+    process.exit(failed ? 1 : 0);
+  }
+  if (command === "polar-compare") {
+    const limitRaw = arg("--limit", argv);
+    const limit = limitRaw ? Number(limitRaw) : 5;
+    const asJson = argv.includes("--json");
+    const result = await comparePolarOfficial(Number.isFinite(limit) ? limit : 5);
+    process.stdout.write(asJson ? `${JSON.stringify({ package: result.package, matched: result.matched, compared: result.compared, rows: result.rows })}\n` : formatPolarOfficialCompare(result));
+    process.exit(result.matched === result.compared ? 0 : 1);
   }
   if (command === "run") {
     if (!argv[0]) usage();

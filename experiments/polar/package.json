@@ -1,0 +1,9 @@
+{
+  "name": "lockstep-polar-official",
+  "private": true,
+  "type": "module",
+  "description": "Official Polar SDK install for published-client verification. Not a Lockstep-generated replacement.",
+  "dependencies": {
+    "@polar-sh/sdk": "next"
+  }
+}
