@@ -24,6 +24,7 @@
 | `serve` | IR can host a reference API | Harbor + Polar slice check PASS | `lockstep check` / `lockstep serve` |
 | `adapter` | Official SDKs are namespaced | kwargs `customers.get({ id })` works in harness | `callStyle: kwargs`. No Polar token used |
 | `regen` | v2 should change generated methods | Harbor adds `listShipments` / `listAllShipments` | `lockstep regenerate` |
+| Polar live | Real Polar + official TS | 19/19 HTTP 2xx. 19/19 official TS matched. Generated Python needed a User-Agent | `polar-read` / `polar-compare` |
 
 ## Final question
 

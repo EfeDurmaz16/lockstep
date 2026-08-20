@@ -4,27 +4,27 @@
 
 Understand → Generate → Verify → Evolve.
 
-One system. Not competing theses. Generation is infrastructure inside that loop, not the sales sentence.
+One system. Harbor is a reference environment, not a customer.
 
 ## Current highest-leverage problem
 
-A live published-client audit on a third-party sandbox. Harbor is the only executed published-client proof.
+Official Polar Python (`polar-sdk` preview) is not executed yet. Next no-key Level 2 is PokeAPI.
 
 ## Current experiment
 
-Local Understand → Generate → Verify → Evolve loop.
+Polar sandbox published-client verification.
 
 ## Last proven result
 
-`inspect` / `generate` / `check` / `diff --observe` / `regenerate` run on Harbor. country + cancelled observed. listShipments appears in regenerated SDKs. Wild headline 70 / 14% / 54%.
+Polar sandbox: 19/19 HTTP 2xx reads. Official `@polar-sh/sdk@next` 1.0.0-alpha.17: 19/19 values matched HTTP with fetch wire traces. Generated TypeScript matched live `organizations.list`. Generated Python was 403 until User-Agent `lockstep-generated/0.1`. Polar 2026-04 vs 2026-10 predicted 0 changes (same 186 ops). Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
-No Polar sandbox token. No paying customer.
+Official Polar Python not installed. No paying customer.
 
 ## Next action
 
-Do not invent Polar access. Next live proof needs a real OAT or another sandbox.
+`pip install --pre polar-sdk` and compare `polar.v2026_04.Polar(..., environment="sandbox")` to HTTP. Then PokeAPI HTTP plus `pokedex-promise-v2`.
 
 ## Important rejected ideas
 
@@ -33,7 +33,6 @@ Do not invent Polar access. Next live proof needs a real OAT or another sandbox.
 - Speakeasy language race
 - Hosted control plane
 - Blending filtered incident rates into 29%
-
-## Evidence
-
-`experiments/research/polar-public.md`, `experiments/research/taxonomy.md`, `test/harbor.test.ts`
+- Treating empty Polar lists as failure
+- Inventing a Polar SDK bug after a green compare
+- Hitting Polar production after sandbox success

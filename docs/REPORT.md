@@ -24,7 +24,7 @@ The compiler still exists. HTTP is still the oracle. The deliverable is the audi
 
 ## What is not real
 
-- No paying customer. No third-party sandbox key.
+- No paying customer. Polar sandbox reads ran. Polar is not a customer.
 - We do not auto-load arbitrary npm or PyPI packages and call them.
 - CLI and MCP are still not an agent measurement with a model.
 - Compile rates are still not compatibility.
@@ -33,9 +33,9 @@ The compiler still exists. HTTP is still the oracle. The deliverable is the audi
 
 Still no.
 
-What changed: the $5k artifact is now something a CTO can open. Harbor is the before/after. That is enough to sell the audit. It is not enough to sell production infrastructure, because the green suite is on an API we wrote.
+What changed: Harbor is still the failing published-client demo. Polar sandbox is a green Level 2 read suite against the official TypeScript client. That is coverage, not a Polar bug.
 
-What would flip $22k to yes: the same folder, on their sandbox, failing their published client.
+What would flip $22k to yes: the same folder, on their sandbox, failing their published client. Polar is now a green Level 2 read suite, not a failing customer audit.
 
 ## Decision
 
@@ -57,7 +57,7 @@ Built for that job:
 
 Still true:
 
-- No paying customer. No third-party sandbox key.
+- No paying customer. Polar sandbox reads ran. Polar is not a customer.
 - 14% yes / 54% no on 70 public incidents. Do not market 14% as coverage.
 - Official SDKs need a thin adapter. We do not import `@polar-sh/sdk` magically.
 

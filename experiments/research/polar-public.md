@@ -15,9 +15,9 @@
 | schemas | 1010 |
 | auth | bearer |
 
-`lockstep propose` first returned 20 list-only scenarios because rank+slice starved create/get. Quotas mixed kinds but still favored early resources. Coverage-atom selection now returns, at limit 20: 1 auth, 17 lifecycles, 1 pagination, 1 list (18/27 resources). At 50 it covers all 27 resources. Page lists use `page`, not `next_cursor`. No Polar REST call was made. No sandbox token.
+`lockstep propose` first returned 20 list-only scenarios because rank+slice starved create/get. Quotas mixed kinds but still favored early resources. Coverage-atom selection now returns, at limit 20: 1 auth, 17 lifecycles, 1 pagination, 1 list (18/27 resources). At 50 it covers all 27 resources. Page lists use `page`, not `next_cursor`.
 
-Public HTTP and registries only. No Polar token. No call to `sandbox-api.polar.sh` beyond reading this spec. No REST resource call.
+A later pass executed sandbox REST and the official TypeScript client. See `experiments/polar/REPORT.md`. This file stays the spec/registry note.
 
 ## Fetch status
 
@@ -125,9 +125,6 @@ Both examples pin the **2026-04** client path, not 2026-10.
 
 `pip install --pre polar-sdk` is what the docs tell you to run. That is the preview line.
 
-## What this does not prove
+## What this file does not prove
 
-- No Polar REST call was made.
-- Production and sandbox hosts were not used with a token.
-- We did not install `@polar-sh/sdk`, `@polar-sh/sdk@next`, or `polar-sdk`.
-- Docs vs `latest` is a packaging split. Do not treat it as a body lie.
+Docs vs `latest` is a packaging split. Do not treat it as a body lie. Live Polar evidence is in `experiments/polar/REPORT.md`.
