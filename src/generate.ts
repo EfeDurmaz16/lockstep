@@ -961,7 +961,34 @@ export function listTools() {
 `;
 }
 
+function exampleCall(api: ApiIR): { ts: string; py: string } | undefined {
+  const resource = api.resources.find((item) => item.operations.some((op) => op.kind === "get" || op.kind === "list"))
+    ?? api.resources[0];
+  const op = resource?.operations.find((item) => item.kind === "get")
+    ?? resource?.operations.find((item) => item.kind === "list")
+    ?? resource?.operations[0];
+  if (!resource || !op) return undefined;
+  const ns = jsIdent(resource.name);
+  const pyNs = pyIdent(resource.name);
+  const verb = resourceAlias(resource, op, "js", true);
+  const pyVerb = resourceAlias(resource, op, "py", true);
+  const tsArgs = [
+    ...op.pathParams.map((param) => JSON.stringify(param.name)),
+    ...(op.body ? ["{ /* body */ }"] : []),
+  ].join(", ");
+  const pyArgs = [
+    ...op.pathParams.map((param) => JSON.stringify(param.name)),
+    ...(op.body ? ["{}"] : []),
+  ].join(", ");
+  return {
+    ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
+    py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
+  };
+}
+
 function generateDocs(api: ApiIR): string {
+  const className = clientClassName(api);
+  const example = exampleCall(api);
   const lines = [
     `# ${api.name}`,
     "",
@@ -972,26 +999,55 @@ function generateDocs(api: ApiIR): string {
     `- Auth: ${api.auth}`,
     `- Operations: ${api.source.operationCount}`,
     "",
-    "## Resources",
-    "",
   ];
+  if (example) {
+    lines.push(
+      "## Use",
+      "",
+      "Token comes from `LOCKSTEP_TOKEN`. Do not put it in this file.",
+      "",
+      "### TypeScript",
+      "",
+      "```ts",
+      `import { ${className} } from "./sdk.js";`,
+      "",
+      `const client = new ${className}({`,
+      `  baseUrl: ${JSON.stringify(api.baseUrl)},`,
+      "  token: process.env.LOCKSTEP_TOKEN,",
+      "});",
+      example.ts,
+      "```",
+      "",
+      "### Python",
+      "",
+      "```python",
+      "import os",
+      `from sdk import ${className}`,
+      "",
+      `client = ${className}(${JSON.stringify(api.baseUrl)}, token=os.environ.get("LOCKSTEP_TOKEN"))`,
+      example.py,
+      "```",
+      "",
+    );
+  }
+  lines.push("## Resources", "");
   for (const resource of api.resources) {
     lines.push(`### ${resource.name}`, "");
     for (const op of resource.operations) {
       const verb = resourceAlias(resource, op, "js", true);
       const label = op.summary ?? `${resource.name} ${verb}`;
-      lines.push(`- \`${resource.name} ${verb}\` — \`${op.method.toUpperCase()} ${op.path}\` — ${label}`);
+      lines.push(`- \`${resource.name} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}`);
     }
     lines.push("");
   }
-  return lines.join("\n");
+  return `${lines.join("\n")}\n`;
 }
 
 function generateSkill(resource: Resource): string {
   const ops = resource.operations
     .map((op) => {
       const verb = resourceAlias(resource, op, "js", true);
-      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` — ${op.summary}` : ""}`;
+      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}`;
     })
     .join("\n");
   return `# ${resource.name}

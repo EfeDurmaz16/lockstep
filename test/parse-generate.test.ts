@@ -92,6 +92,10 @@ describe("generate", () => {
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["mcp.ts"]).toContain('"operationId": "getUser"');
     expect(files["skills/users/SKILL.md"]).toContain("users get");
+    expect(files["README.md"]).toContain("import { WidgetClient }");
+    expect(files["README.md"]).toContain("LOCKSTEP_TOKEN");
+    expect(files["README.md"]).toContain("client.users.get");
+    expect(files["README.md"]).not.toContain("—");
   });
 
   it("types generated TypeScript request and resource namespaces", () => {
