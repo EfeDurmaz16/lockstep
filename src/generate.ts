@@ -7,7 +7,44 @@ export interface GenerateOptions {
   sanitizeIds?: boolean;
 }
 
-function tsType(schema: Schema, depth = 0): string {
+function schemaTypeName(name: string): string {
+  return jsIdent(name.replace(/\.(ya?ml|json)$/i, ""));
+}
+
+function schemaAliases(api: ApiIR): Map<string, string> {
+  const reserved = new Set(["ApiError", clientClassName(api)]);
+  const used = new Set(reserved);
+  const aliases = new Map<string, string>();
+  for (const name of Object.keys(api.schemas).sort()) {
+    let base = schemaTypeName(name);
+    if (used.has(base)) base = `${base}Schema`;
+    let ident = base;
+    let n = 2;
+    while (used.has(ident)) {
+      ident = `${base}${n}`;
+      n += 1;
+    }
+    used.add(ident);
+    aliases.set(name, ident);
+  }
+  return aliases;
+}
+
+function namedType(schema: Schema, aliases: Map<string, string>): string | undefined {
+  if (schema.kind === "ref") return aliases.get(schema.name) ?? schemaTypeName(schema.name);
+  if (schema.kind === "object" && schema.name && aliases.has(schema.name)) {
+    const ident = aliases.get(schema.name);
+    if (!ident) return undefined;
+    return schema.nullable ? `${ident} | null` : ident;
+  }
+  return undefined;
+}
+
+function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand = false): string {
+  if (!expand) {
+    const named = namedType(schema, aliases);
+    if (named) return named;
+  }
   if (depth > 8) return "unknown";
   switch (schema.kind) {
     case "string":
@@ -19,23 +56,39 @@ function tsType(schema: Schema, depth = 0): string {
     case "boolean":
       return "boolean";
     case "array":
-      return `Array<${tsType(schema.items, depth + 1)}>`;
+      return `Array<${tsType(schema.items, aliases, depth + 1)}>`;
     case "object": {
       const entries = Object.entries(schema.properties);
       if (entries.length > 48) return "Record<string, unknown>";
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
-        return `  ${JSON.stringify(key)}${optional}: ${tsType(value, depth + 1)};`;
+        return `  ${JSON.stringify(key)}${optional}: ${tsType(value, aliases, depth + 1)};`;
       });
       return fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
     }
     case "union":
-      return schema.variants.map((variant) => tsType(variant, depth + 1)).join(" | ") || "unknown";
+      return schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
     case "ref":
-      return jsIdent(schema.name.replace(/\.(ya?ml|json)$/i, ""));
+      return aliases.get(schema.name) ?? schemaTypeName(schema.name);
     case "any":
       return "unknown";
   }
+}
+
+function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
+  const parts: string[] = [];
+  for (const name of Object.keys(api.schemas).sort()) {
+    const schema = api.schemas[name];
+    if (!schema) continue;
+    const ident = aliases.get(name) ?? schemaTypeName(name);
+    const body = tsType(schema, aliases, 0, true);
+    if (schema.kind === "object" && body.startsWith("{") && !schema.nullable) {
+      parts.push(`export interface ${ident} ${body}`);
+    } else {
+      parts.push(`export type ${ident} = ${schema.kind === "object" && schema.nullable && body.startsWith("{") ? `${body} | null` : body};`);
+    }
+  }
+  return parts.length ? `${parts.join("\n\n")}\n\n` : "";
 }
 
 function pyType(schema: Schema): string {
@@ -263,29 +316,34 @@ function pyListAllFn(op: Operation, sanitize: boolean): string {
             cursor = nxt`;
 }
 
-function tsQueryType(params: { name: string; schema: Schema; required: boolean }[], sanitize: boolean): string {
+function tsQueryType(
+  params: { name: string; schema: Schema; required: boolean }[],
+  sanitize: boolean,
+  aliases: Map<string, string>,
+): string {
   const fields = params.map((param) => {
     const name = sanitize ? jsIdent(param.name) : param.name;
-    return `${name}${param.required ? "" : "?"}: ${tsType(param.schema)}`;
+    return `${name}${param.required ? "" : "?"}: ${tsType(param.schema, aliases)}`;
   });
   return `{ ${fields.join("; ")} }`;
 }
 
 function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
+  const typeAliases = schemaAliases(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const id = methodId(op, "js", sanitize);
-      const pathArgs = op.pathParams.map((p) => `${sanitize ? jsIdent(p.name) : p.name}: ${tsType(p.schema)}`).join(", ");
+      const pathArgs = op.pathParams.map((p) => `${sanitize ? jsIdent(p.name) : p.name}: ${tsType(p.schema, typeAliases)}`).join(", ");
       const extra: string[] = [];
-      if (op.body) extra.push(`body: ${tsType(op.body)}`);
-      if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize)}`);
+      if (op.body) extra.push(`body: ${tsType(op.body, typeAliases)}`);
+      if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
       const pathExpr = interpolatePath(op.path, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const paramFields = op.pathParams.map((p) => (sanitize ? jsIdent(p.name) : p.name)).join(", ");
-      return `  async ${id}(${args}): Promise<${tsType(op.success)}> {
+      return `  async ${id}(${args}): Promise<${tsType(op.success, typeAliases)}> {
     const params = { ${paramFields} } as Record<string, string | number>;
     return this.request(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"});
   }`;
@@ -309,7 +367,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
     return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
   });
 
-  return `export class ApiError extends Error {
+  return `${emitTsTypes(api, typeAliases)}export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
   readonly requestId?: string;

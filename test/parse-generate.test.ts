@@ -56,6 +56,7 @@ describe("parse widget OpenAPI", () => {
     const email = user.properties.email;
     expect(email).toEqual({ kind: "string", format: "email", nullable: false });
     expect(user.required).toContain("email");
+    expect(user.name).toBe("User");
   });
 });
 
@@ -179,6 +180,53 @@ paths:
       schemas: {},
       source: { openapi: "3.0.0", pathCount: 0, operationCount: 0 },
     })).toBe("CoinGeckoDemoClient");
+  });
+
+  it("emits named TypeScript interfaces from component schemas", () => {
+    const files = generateSurfaces(ir).files;
+    expect(files["sdk.ts"]).toContain("export interface User");
+    expect(files["sdk.ts"]).toContain("export interface NewUser");
+    expect(files["sdk.ts"]).toContain("async getUser(id: string): Promise<User>");
+    expect(files["sdk.ts"]).toContain("async createUser(body: NewUser): Promise<User>");
+    expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
+  });
+
+  it("keeps recursive schema names instead of inlining forever", () => {
+    const tree = parseOpenApi(
+      "tree",
+      `openapi: 3.0.3
+info: { title: Tree, version: "1" }
+components:
+  schemas:
+    Node:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        child:
+          $ref: "#/components/schemas/Node"
+paths:
+  /nodes/{id}:
+    get:
+      operationId: getNode
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Node"
+`,
+    );
+    const ts = generateSurfaces(tree).files["sdk.ts"] ?? "";
+    expect(ts).toContain("export interface Node");
+    expect(ts).toMatch(/"child"\?: Node;/);
+    expect(ts).toContain("async getNode(id: string): Promise<Node>");
+    expect(tree.schemas.Node?.kind).toBe("object");
+    if (tree.schemas.Node?.kind === "object") {
+      expect(tree.schemas.Node.name).toBe("Node");
+    }
   });
 
   it("python lie nulls email on get", () => {

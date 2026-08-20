@@ -322,7 +322,8 @@ export function parseOpenApi(source: string, text: string): ApiIR {
       ? doc.definitions
       : {};
   for (const [name, raw] of Object.entries(rawSchemas)) {
-    schemas[name] = schemaFromOpenApi(doc, raw);
+    const parsed = schemaFromOpenApi(doc, raw);
+    schemas[name] = parsed.kind === "object" ? { ...parsed, name } : parsed;
   }
 
   const grouped = new Map<string, Resource>();
