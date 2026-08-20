@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jsonEqual, meaningfulHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
+import { jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
 
 describe("normalize", () => {
   it("treats key order as irrelevant and keeps null", () => {
@@ -42,5 +42,10 @@ describe("normalize", () => {
         "https://api.example.com/v1/orders",
       ),
     ).toMatch(/query: missing cursor/);
+  });
+
+  it("treats a JSON object vs a form string as a body-encoding lie", () => {
+    expect(meaningfulBodyEncodingDiff({ sender_id: "X" }, { sender_id: "X" })).toBeUndefined();
+    expect(meaningfulBodyEncodingDiff({ sender_id: "X" }, "sender_id=X")).toMatch(/body encoding: expected json, observed form/);
   });
 });

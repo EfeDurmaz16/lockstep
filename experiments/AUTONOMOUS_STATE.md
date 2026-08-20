@@ -8,7 +8,7 @@ One system. Harbor is a reference environment, not a customer.
 
 ## Current highest-leverage problem
 
-Observed impact on a real dated spec pair still needs a foreign token. Wire URL compare exists; it is not yet run against a live published SDK incident.
+A live published-SDK wire miss still needs a foreign token (Twilio SID, Cloudflare, Adyen, Clerk, Intercom). Predicted GitHub and Adyen pairs are real; observed impact on the foreign host is not.
 
 ## Current experiment
 
@@ -16,15 +16,15 @@ Wire-level request compare, messy OpenAPI, real version pairs.
 
 ## Last proven result
 
-Request path encoding is compared (`%2F` vs `/`). `listAll` no longer invents cursors. Adyen Checkout 70→71 predicted 32 breaking (DonationPaymentRequest 75→43 fields). DigitalOcean `$ref` tree: thin 4 resources, bundled 55. CLI `generate` emitted broken `replace(//$, "")` after `tsc`; fixed. Octokit `@octokit/rest` 21: 2/2 public GETs matched HTTP including wire URL. Adapter unwraps `{ data, status, headers }` and looks under `rest`. Wild headline stays 70 / 14% / 54%.
+Compare now fails on JSON vs form body encoding (Twilio async class). httpx wire records request content. Twilio 9.11.0 confirmed offline: sync uses `json=`, async always `data=`. GitHub REST 2022-11-28 → 2026-03-10: 1220/1220 ops, predicted 73 breaking. Live `/rate_limit` still has `rate` under both version headers. Repo `has_downloads` already gone on both. Wild headline stays 70 / 14% / 54%.
 
 ## Current blocker
 
-No paying customer. Adyen/Clerk/Intercom observed impact need secrets.
+No paying customer. Twilio/Adyen/Clerk/Intercom/Cloudflare observed HTTP still need secrets.
 
 ## Next action
 
-A live published-SDK wire miss (Twilio form-encode or Cloudflare with a token). Observed Adyen/Clerk/Intercom if a key appears.
+Live Twilio or Cloudflare if a token appears. GitLab v17→v18 if a loud op-churn pair is needed. Do not recount the 70.
 
 ## Important rejected ideas
 

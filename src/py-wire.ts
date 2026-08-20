@@ -1,4 +1,4 @@
-/** Process-local Python wire recorder. Covers httpx (Polar) and urllib (Harbor). */
+/** Process-local Python wire recorder. Covers httpx (Polar), urllib (Harbor), and aiohttp (Twilio async). */
 export const PYTHON_WIRE_PRELUDE = `
 WIRE = []
 
@@ -31,7 +31,18 @@ def _install_wire():
                 parsed = resp.json()
             except Exception:
                 parsed = resp.text[:2000] if getattr(resp, "text", None) else None
-            _record(request.method, str(request.url), dict(request.headers), None, resp.status_code, dict(resp.headers), parsed, int((time.time() - started) * 1000))
+            req_body = None
+            try:
+                raw_req = request.content
+                if raw_req:
+                    req_body = raw_req.decode() if isinstance(raw_req, (bytes, bytearray)) else raw_req
+                    try:
+                        req_body = json.loads(req_body)
+                    except Exception:
+                        pass
+            except Exception:
+                req_body = None
+            _record(request.method, str(request.url), dict(request.headers), req_body, resp.status_code, dict(resp.headers), parsed, int((time.time() - started) * 1000))
             return resp
         httpx.Client.send = send
     except Exception:
@@ -82,6 +93,34 @@ def _install_wire():
             _record(method, url, headers, body, getattr(resp, "status", 200), dict(resp.headers), parsed, int((time.time() - started) * 1000))
             return Replay(resp, raw)
         urllib.request.urlopen = urlopen
+    except Exception:
+        pass
+    try:
+        import aiohttp
+        _aio_request = aiohttp.ClientSession._request
+        async def aio_request(self, method, str_or_url, **kwargs):
+            started = time.time()
+            body = kwargs.get("json")
+            if body is None and kwargs.get("data") is not None:
+                data = kwargs.get("data")
+                if isinstance(data, dict):
+                    from urllib.parse import urlencode
+                    body = urlencode(data, doseq=True)
+                else:
+                    body = data.decode() if isinstance(data, (bytes, bytearray)) else data
+            try:
+                resp = await _aio_request(self, method, str_or_url, **kwargs)
+            except Exception as exc:
+                _record(method, str(str_or_url), dict(kwargs.get("headers") or {}), body, None, {}, None, int((time.time() - started) * 1000), str(exc))
+                raise
+            parsed = None
+            try:
+                parsed = await resp.json()
+            except Exception:
+                parsed = None
+            _record(method, str(resp.url), dict(kwargs.get("headers") or {}), body, resp.status, dict(resp.headers), parsed, int((time.time() - started) * 1000))
+            return resp
+        aiohttp.ClientSession._request = aio_request
     except Exception:
         pass
 

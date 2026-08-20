@@ -24,3 +24,5 @@ Not compared in this run. GitHub OpenAPI is 1220 operations and previously faile
 ## Findings
 
 0. Do not invent an Octokit bug.
+
+Dated specs 2022-11-28 → 2026-03-10 are a real predicted pair (73 breaking). See `experiments/evolve/github-2022-11-28-2026-03-10.md`. Live `/rate_limit` still returns `rate`.

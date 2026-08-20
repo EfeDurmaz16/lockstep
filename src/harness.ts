@@ -7,7 +7,7 @@ import ts from "typescript";
 import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
 import { jsIdent, pyIdent } from "./ident.js";
-import { jsonEqual, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
+import { jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
@@ -489,6 +489,11 @@ export function compare(
     const headerCause = meaningfulHeaderDiff(expected.request?.headers, observed.request?.headers);
     if (headerCause) {
       mismatches.push(makeMismatch(expected, observed, headerCause));
+      continue;
+    }
+    const encodingCause = meaningfulBodyEncodingDiff(expected.request?.body, observed.request?.body);
+    if (encodingCause) {
+      mismatches.push(makeMismatch(expected, observed, encodingCause));
       continue;
     }
     if (

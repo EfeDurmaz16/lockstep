@@ -116,4 +116,26 @@ describe("conformance harness", () => {
     expect(report.ok).toBe(false);
     expect(report.mismatches[0]?.cause).toMatch(/path encoding/);
   });
+
+  it("fails when the client form-encodes a JSON body even if statuses match", () => {
+    const http = [{
+      surface: "http" as const,
+      step: "update sender",
+      ok: true,
+      status: 200,
+      value: { ok: true },
+      request: { method: "POST", url: "https://api.example.com/v2/senders", headers: { "content-type": "application/json" }, body: { sender_id: "X" } },
+    }];
+    const client = [{
+      surface: "py" as const,
+      step: "update sender",
+      ok: true,
+      status: 200,
+      value: { ok: true },
+      request: { method: "POST", url: "https://api.example.com/v2/senders", headers: { "content-type": "application/json" }, body: "sender_id=X" },
+    }];
+    const report = compare(http, client, {});
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toMatch(/body encoding: expected json, observed form/);
+  });
 });

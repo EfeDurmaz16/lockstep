@@ -78,6 +78,12 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
     action: "Compare query keys and values. Order does not matter.",
     fail_when: "A query parameter is missing, extra, or has a different value.",
   },
+  {
+    id: "request.body-encoding",
+    applies: "json",
+    action: "A JSON Content-Type with a form-urlencoded body is a lie. Object vs a=b is not the same transfer.",
+    fail_when: "One side sent JSON and the other sent form fields under application/json.",
+  },
 ];
 
 const NOISE_HEADERS = new Set([
@@ -228,6 +234,29 @@ export function meaningfulUrlDiff(expected?: string, observed?: string): string 
     if (JSON.stringify(leftQuery[key]) !== JSON.stringify(rightQuery[key])) {
       return `query ${key}: expected ${leftQuery[key]?.join(",")}, observed ${rightQuery[key]?.join(",")}`;
     }
+  }
+  return undefined;
+}
+
+export function bodyKind(body: unknown): "json" | "form" | "empty" | "other" {
+  if (body == null || body === "") return "empty";
+  if (typeof body === "object") return "json";
+  if (typeof body === "string") {
+    const text = body.trim();
+    if (text.startsWith("{") || text.startsWith("[")) return "json";
+    if (text.includes("=") && !text.startsWith("<")) return "form";
+  }
+  return "other";
+}
+
+/** Twilio-class: one side sent JSON, the other sent form fields. */
+export function meaningfulBodyEncodingDiff(expected?: unknown, observed?: unknown): string | undefined {
+  if (expected === undefined || observed === undefined) return undefined;
+  const left = bodyKind(expected);
+  const right = bodyKind(observed);
+  if (left === right) return undefined;
+  if ((left === "json" && right === "form") || (left === "form" && right === "json")) {
+    return `body encoding: expected ${left}, observed ${right}`;
   }
   return undefined;
 }

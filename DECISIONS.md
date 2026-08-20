@@ -58,6 +58,8 @@ Rejected: OpenAPI as the execution model. OpenAPI is input. The IR is ours.
 
 Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-document. Remote `$ref` URLs are not fetched. A `$ref` that leaves the spec directory is refused.
 
+Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
+
 ## Shape
 
 Hybrid studio, not a Speakeasy clone.
