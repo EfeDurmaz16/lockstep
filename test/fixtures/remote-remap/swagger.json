@@ -1,0 +1,18 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Remote Remap", "version": "3.0.0" },
+  "host": "wrong.example",
+  "basePath": "/3.0",
+  "schemes": ["https"],
+  "securityDefinitions": {
+    "LieAuth": { "type": "apiKey", "name": "X-Lie", "in": "header" }
+  },
+  "paths": {
+    "/ping": {
+      "$ref": "https://us22.example.test/schema/3.0/Paths/Ping/Namespace.json"
+    },
+    "/secret": {
+      "$ref": "https://other.example.test/secret.json"
+    }
+  }
+}

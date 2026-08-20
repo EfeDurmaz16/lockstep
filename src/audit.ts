@@ -7,6 +7,7 @@ import ts from "typescript";
 import { parse as parseYaml } from "yaml";
 import type { ApiIR } from "./ir.js";
 import { parseOpenApi } from "./parse.js";
+import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { formatFailures } from "./format.js";
@@ -33,6 +34,7 @@ export interface AuditConfig {
   packages?: { npm?: string[]; pypi?: string[] };
   includeGenerated?: boolean;
   redactExtraKeys?: string[];
+  overlay?: SpecOverlay;
 }
 
 export interface AuditFinding {
@@ -95,6 +97,7 @@ export function loadAuditConfig(path: string): AuditConfig {
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
     includeGenerated: raw.includeGenerated === true,
     clients: (raw.clients ?? []).map((client) => ({ ...client, path: resolve(root, client.path) })),
+    overlay: overlayFromUnknown(raw.overlay),
   };
 }
 
@@ -172,7 +175,7 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
 export async function runAudit(config: AuditConfig, options?: { baseUrl?: string; token?: string; out?: string; headers?: Record<string, string> }): Promise<AuditResult> {
   const startedAt = Date.now();
   const specText = readFileSync(config.spec, "utf8");
-  const ir = parseOpenApi(config.spec, specText);
+  const ir = parseOpenApi(config.spec, specText, config.overlay);
   const generated = generateSurfaces(ir, { sanitizeIds: true });
   const includeGenerated = options?.out ? config.includeGenerated === true : false;
   const genDir = options?.out && includeGenerated ? join(options.out, "artifacts", "generated") : undefined;

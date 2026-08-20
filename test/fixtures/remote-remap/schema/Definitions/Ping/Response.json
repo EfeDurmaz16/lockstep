@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "required": ["health_status"],
+  "properties": {
+    "health_status": { "type": "string" }
+  }
+}

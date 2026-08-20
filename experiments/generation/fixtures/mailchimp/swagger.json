@@ -1,0 +1,23 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Mailchimp Marketing API",
+    "version": "3.0.91",
+    "description": "Official Swagger 2 path $refs remapped onto a local vendor of Root and Ping."
+  },
+  "host": "server.api.mailchimp.com",
+  "basePath": "/3.0",
+  "schemes": ["https"],
+  "security": [{ "basicAuth": [] }],
+  "securityDefinitions": {
+    "basicAuth": { "type": "basic" }
+  },
+  "paths": {
+    "/": {
+      "$ref": "https://us22.api.mailchimp.com/schema/3.0/Paths/Root/Namespace.json"
+    },
+    "/ping": {
+      "$ref": "https://us22.api.mailchimp.com/schema/3.0/Paths/Ping/Namespace.json"
+    }
+  }
+}

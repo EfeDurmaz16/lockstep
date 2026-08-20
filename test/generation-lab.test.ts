@@ -90,4 +90,32 @@ describe("generation fixtures", () => {
     expect(labResultsName(true, 96, 96)).toBe("results.json");
     expect(labResultsName(false, 96, 10)).toBe("results.partial.json");
   });
+
+  it("parses the vendored n8n $ref tree and compiles TypeScript", () => {
+    const entry = loadCorpus(process.cwd()).find((item) => item.id === "n8n");
+    expect(entry?.file).toBe("experiments/generation/fixtures/n8n/openapi.yml");
+    const file = resolve(entry!.file!);
+    const ir = parseOpenApi(file, readFileSync(file, "utf8"), entry?.overlay);
+    expect(ir.source.operationCount).toBeGreaterThan(50);
+    expect(ir.name).toMatch(/n8n/i);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).toContain("export class");
+    expect(files["sdk.py"]).toContain("class ");
+  });
+
+  it("parses Mailchimp Root and Ping after overlay remaps remote $refs", () => {
+    const entry = loadCorpus(process.cwd()).find((item) => item.id === "mailchimp");
+    expect(entry?.file).toBe("experiments/generation/fixtures/mailchimp/swagger.json");
+    expect(entry?.overlay?.refs?.["https://us22.api.mailchimp.com/schema/3.0/"]).toBe("./schema/");
+    const file = resolve(entry!.file!);
+    const ir = parseOpenApi(file, readFileSync(file, "utf8"), entry?.overlay);
+    expect(ir.source.operationCount).toBeGreaterThanOrEqual(2);
+    expect(ir.resources.flatMap((resource) => resource.operations).map((op) => op.id).sort()).toEqual([
+      "getPing",
+      "getRoot",
+    ]);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).toContain("getPing");
+    expect(files["sdk.py"]).toContain("getPing");
+  });
 });

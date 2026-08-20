@@ -1,0 +1,10 @@
+{
+  "description": "server error",
+  "schema": {
+    "type": "object",
+    "required": ["detail"],
+    "properties": {
+      "detail": { "type": "string" }
+    }
+  }
+}

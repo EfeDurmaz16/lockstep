@@ -15,6 +15,18 @@ api:
   baseUrl: https://sandbox.example.com
   tokenEnv: LOCKSTEP_TOKEN
 
+overlay:
+  auth:
+    kind: apiKey
+    in: header
+    name: X-API-Key
+  servers:
+    - https://sandbox.example.com
+  operationIds:
+    GET /ping: getPing
+  refs:
+    https://us22.example.test/schema/3.0/: ./schema/
+
 generate:
   out: ./generated
 
@@ -47,8 +59,12 @@ scenarios: ./scenarios/proposed.yaml
 | `evolve.scenarios` | Path params for live observe |
 | `clients` | Published SDK adapters. Official clients are not auto-discovered |
 | `includeGenerated` | Compare generated clients to HTTP. Default false |
+| `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey`. Default unset |
+| `overlay.servers` | Replace servers / swagger host. Default unset |
+| `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined. Default unset |
+| `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched. A rewritten path that leaves the spec directory is refused. Default unset |
 | `scenarios` | Audit scenario file or directory |
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep diff --observe --base-url` is the only live GET probe. It does not POST.
 
-`lockstep init` writes this file plus `adapters/`. Official SDK adapters stay human-written. See `examples/jikan` for a finished one.
+`lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. Official SDK adapters stay human-written. See `examples/jikan` for a finished one.

@@ -17,6 +17,7 @@ experiments/generation/specs/
 experiments/generation/*/
 !experiments/generation/corpus/
 !experiments/generation/fixtures/
+!experiments/generation/fixtures/**
 lockstep-out/
 lockstep-audit/
 .cursor/

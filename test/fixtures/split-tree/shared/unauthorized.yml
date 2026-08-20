@@ -1,0 +1,9 @@
+description: unauthorized
+content:
+  application/json:
+    schema:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

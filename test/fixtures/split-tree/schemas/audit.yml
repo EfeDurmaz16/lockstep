@@ -1,0 +1,7 @@
+type: object
+required: [ok]
+properties:
+  ok:
+    type: boolean
+  findings:
+    type: integer

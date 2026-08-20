@@ -12,8 +12,9 @@ import { needsSanitizing } from "./ident.js";
 import { groupingKind, largestResource } from "./shape.js";
 import { countIrDiscriminators } from "./schema.js";
 import type { ApiIR } from "./ir.js";
+import type { SpecOverlay } from "./overlay.js";
 
-export const LAB_VERSION = "generation-lab-0.5";
+export const LAB_VERSION = "generation-lab-0.6";
 export const BENCHMARK_VERSION = "2026-08-21";
 
 const USER_AGENT = "lockstep-generation-lab/0.2 (+https://github.com/EfeDurmaz16)";
@@ -30,6 +31,7 @@ export interface CorpusEntry {
   why?: string;
   bundled?: boolean;
   source_kind?: string;
+  overlay?: SpecOverlay;
 }
 
 export interface SpecInventory {
@@ -519,17 +521,17 @@ async function loadSpec(
   const existing = ["json", "yaml", "yml"]
     .map((ext) => join(snapshots, `${entry.id}.${ext}`))
     .find((path) => existsSync(path));
-  if (existing) {
-    const text = readFileSync(existing, "utf8");
-    const date = statSync(existing).mtime.toISOString().slice(0, 10);
-    return { text, snapshot: existing.replace(`${root}/`, ""), download_date: date, bytes: text.length, sha: sha256(text) };
-  }
   if (entry.file) {
     const path = resolve(root, entry.file);
     if (!existsSync(path)) return { error: `missing file ${entry.file}` };
     const text = readFileSync(path, "utf8");
     const date = statSync(path).mtime.toISOString().slice(0, 10);
     return { text, snapshot: entry.file, download_date: date, bytes: text.length, sha: sha256(text) };
+  }
+  if (existing) {
+    const text = readFileSync(existing, "utf8");
+    const date = statSync(existing).mtime.toISOString().slice(0, 10);
+    return { text, snapshot: existing.replace(`${root}/`, ""), download_date: date, bytes: text.length, sha: sha256(text) };
   }
   if (!entry.url) return { error: "no url or file" };
   try {
@@ -623,8 +625,12 @@ export async function processLabApi(
   const parseStarted = Date.now();
   let ir: ApiIR | undefined;
   try {
-    const source = entry.file ? resolve(opts.root, entry.file) : entry.id;
-    ir = parseOpenApi(source, loaded.text);
+    const source = loaded.snapshot
+      ? resolve(opts.root, loaded.snapshot)
+      : entry.file
+        ? resolve(opts.root, entry.file)
+        : entry.id;
+    ir = parseOpenApi(source, loaded.text, entry.overlay);
     result.timings.parse_ms = Date.now() - parseStarted;
   } catch (error) {
     result.timings.parse_ms = Date.now() - parseStarted;

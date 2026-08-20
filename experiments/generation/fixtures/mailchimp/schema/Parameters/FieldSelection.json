@@ -1,0 +1,12 @@
+{
+    "name": "fields",
+    "x-title": "Fields",
+    "in": "query",
+    "description": "A comma-separated list of fields to return. Reference parameters of sub-objects with dot notation.",
+    "required": false,
+    "type": "array",
+    "collectionFormat": "csv",
+    "items": {
+        "type": "string"
+    }
+}

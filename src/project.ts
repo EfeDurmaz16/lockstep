@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -18,6 +19,7 @@ export interface ProjectConfig {
   generateOut: string;
   scenarios?: string;
   evolve?: ProjectEvolve;
+  overlay?: SpecOverlay;
 }
 
 type RawProject = {
@@ -29,6 +31,7 @@ type RawProject = {
   api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
   generate?: { out?: string };
   evolve?: { before?: string; after?: string; scenarios?: string };
+  overlay?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -77,6 +80,7 @@ export function loadProjectFile(path: string): ProjectConfig {
           scenarios: scenariosRel ? resolve(root, scenariosRel) : undefined,
         }
       : undefined,
+    overlay: overlayFromUnknown(raw.overlay),
   };
 }
 

@@ -1,0 +1,12 @@
+post:
+  tags: [audit]
+  summary: Run audit
+  responses:
+    "200":
+      description: ok
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/audit.yml
+    "401":
+      $ref: ../shared/unauthorized.yml

@@ -170,9 +170,10 @@
     "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/cli/src/public-api/v1/openapi.yml",
     "repository": "https://github.com/n8n-io/n8n",
     "category": "ops",
-    "why": "Official n8n public API OpenAPI in the source tree. Paths are local $ref files; a lone download has 0 operations.",
+    "why": "Official n8n public API tree vendored locally. Paths are sibling $ref files.",
     "bundled": false,
-    "source_kind": "official-github"
+    "source_kind": "official-github",
+    "file": "experiments/generation/fixtures/n8n/openapi.yml"
   },
   {
     "id": "grafana",
@@ -863,9 +864,15 @@
     "name": "Mailchimp Marketing API",
     "url": "https://api.mailchimp.com/schema/3.0/Swagger.json",
     "category": "email",
-    "why": "Official Swagger 2.0 Marketing API self-description.",
-    "bundled": true,
-    "source_kind": "official-docs"
+    "why": "Official Swagger 2 remote $ref tree. Overlay remaps Root and Ping onto a local vendor. Leftover remotes stay unresolved.",
+    "bundled": false,
+    "source_kind": "official-docs",
+    "file": "experiments/generation/fixtures/mailchimp/swagger.json",
+    "overlay": {
+      "refs": {
+        "https://us22.api.mailchimp.com/schema/3.0/": "./schema/"
+      }
+    }
   },
   {
     "id": "beehiiv",

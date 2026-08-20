@@ -14,6 +14,7 @@ import type {
 } from "./ir.js";
 import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, resourceName, sortResources, tagShares } from "./shape.js";
+import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
 const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
 
@@ -59,10 +60,11 @@ function withinRoot(rootDir: string, file: string): boolean {
 }
 
 /** Inline relative `$ref` files next to the entry spec. `#/` refs stay for later deref. */
-export function bundleExternalRefs(doc: Json, entryFile: string): Json {
-  const rootDir = dirname(resolve(entryFile));
+export function bundleExternalRefs(doc: Json, entryFile: string, refs?: Record<string, string>): Json {
+  const entryAbs = resolve(entryFile);
+  const rootDir = dirname(entryAbs);
   const cache = new Map<string, unknown>();
-  cache.set(resolve(entryFile), doc);
+  cache.set(entryAbs, doc);
 
   function loadFile(abs: string): unknown {
     if (cache.has(abs)) return cache.get(abs);
@@ -76,10 +78,12 @@ export function bundleExternalRefs(doc: Json, entryFile: string): Json {
   }
 
   function resolveExternal(ref: string, fromFile: string, stack: Set<string>): unknown {
-    const hash = ref.indexOf("#");
-    const filePart = (hash === -1 ? ref : ref.slice(0, hash)).trim();
-    const pointer = hash === -1 ? "" : ref.slice(hash);
-    const abs = filePart ? resolve(dirname(fromFile), filePart) : fromFile;
+    const mapped = refs && Object.keys(refs).length ? rewriteRef(ref, refs) : ref;
+    const from = mapped !== ref ? entryAbs : fromFile;
+    const hash = mapped.indexOf("#");
+    const filePart = (hash === -1 ? mapped : mapped.slice(0, hash)).trim();
+    const pointer = hash === -1 ? "" : mapped.slice(hash);
+    const abs = filePart ? resolve(dirname(from), filePart) : from;
     if (!withinRoot(rootDir, abs)) return undefined;
     const key = `${abs}${pointer}`;
     if (stack.has(key)) return { $ref: ref };
@@ -112,7 +116,7 @@ export function bundleExternalRefs(doc: Json, entryFile: string): Json {
     return out;
   }
 
-  return walk(doc, resolve(entryFile), new Set()) as Json;
+  return walk(doc, entryAbs, new Set()) as Json;
 }
 
 export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string>()): Schema {
@@ -332,10 +336,12 @@ function collectParams(doc: Json, pathItem: Json, op: Json): Json[] {
   return [...byKey.values()];
 }
 
-export function parseOpenApi(source: string, text: string): ApiIR {
+export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay): ApiIR {
   let doc = parseDoc(text) as Json;
+  if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   const entry = existsSync(source) ? resolve(source) : "";
-  if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry);
+  if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry, overlay?.refs);
+  if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);

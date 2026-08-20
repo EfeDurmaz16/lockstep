@@ -1,0 +1,18 @@
+{
+  "get": {
+    "operationId": "getPing",
+    "summary": "Ping",
+    "tags": ["ping"],
+    "responses": {
+      "200": {
+        "description": "ok",
+        "schema": {
+          "$ref": "https://us22.example.test/schema/3.0/Definitions/Ping/Response.json"
+        }
+      },
+      "500": {
+        "$ref": "https://us22.example.test/schema/3.0/Responses/ServerError.json"
+      }
+    }
+  }
+}

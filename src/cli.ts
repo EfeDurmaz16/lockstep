@@ -27,6 +27,7 @@ import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-offici
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
 import { findProject, packageRoot, type ProjectConfig } from "./project.js";
+import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 
 function usage(topic?: string): never {
@@ -106,11 +107,16 @@ function parseHeaders(argv: string[]): Record<string, string> {
   return headers;
 }
 
-function loadOpenApi(path: string): ApiIR {
+function loadOpenApi(path: string, overlay?: SpecOverlay): ApiIR {
   if (!existsSync(path)) {
     throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  return parseOpenApi(path, readFileSync(path, "utf8"));
+  return parseOpenApi(path, readFileSync(path, "utf8"), overlay);
+}
+
+function loadProjectApi(argv: string[]): ApiIR {
+  const project = projectOf(argv);
+  return loadOpenApi(specFrom(argv, project), project?.overlay);
 }
 
 function writeJson(path: string, value: unknown): void {
@@ -133,7 +139,7 @@ async function generate(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
-  const ir = loadOpenApi(file);
+  const ir = loadOpenApi(file, project?.overlay);
   const files = generateSurfaces(ir, {
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),
@@ -170,11 +176,11 @@ async function check(argv: string[]): Promise<void> {
   process.exit(report.ok ? 0 : 1);
 }
 
-function stats(file: string): void {
+function stats(file: string, overlay?: SpecOverlay): void {
   const text = readFileSync(resolve(file), "utf8");
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
-    : parseOpenApi(file, text);
+    : parseOpenApi(file, text, overlay);
   process.stdout.write(
     JSON.stringify(
       {
@@ -286,19 +292,21 @@ async function main(): Promise<void> {
       process.stderr.write("Need two OpenAPI files, or evolve.before and evolve.after in lockstep.yaml.\n\n");
       usage();
     }
-    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(beforePath)), loadOpenApi(resolve(afterPath)))));
+    const overlay = project?.overlay;
+    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(beforePath), overlay), loadOpenApi(resolve(afterPath), overlay))));
     return;
   }
   if (command === "inspect") {
-    process.stdout.write(formatInspect(loadOpenApi(specFrom(argv, projectOf(argv)))));
+    process.stdout.write(formatInspect(loadProjectApi(argv)));
     return;
   }
   if (command === "analyze") {
-    const file = specFrom(argv, projectOf(argv));
-    const ir = loadOpenApi(file);
+    const project = projectOf(argv);
+    const file = specFrom(argv, project);
+    const ir = loadOpenApi(file, project?.overlay);
     const out = arg("--out", argv);
     if (out) writeJson(resolve(out), ir);
-    stats(file);
+    stats(file, project?.overlay);
     return;
   }
   if (command === "diff") {
@@ -310,8 +318,8 @@ async function main(): Promise<void> {
       process.stderr.write("Need two OpenAPI files, or evolve.before and evolve.after in lockstep.yaml.\n\n");
       usage();
     }
-    const before = loadOpenApi(resolve(beforePath));
-    const after = loadOpenApi(resolve(afterPath));
+    const before = loadOpenApi(resolve(beforePath), project?.overlay);
+    const after = loadOpenApi(resolve(afterPath), project?.overlay);
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
@@ -328,7 +336,7 @@ async function main(): Promise<void> {
   if (command === "generate") return generate(argv);
   if (command === "check") {
     if (arg("--ir", argv)) return check(argv);
-    const ir = loadOpenApi(specFrom(argv, projectOf(argv)));
+    const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const report = await runLocalCheck(ir, limitRaw ? Number(limitRaw) : 20);
     process.stdout.write(formatCheck(report));
@@ -378,7 +386,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "propose") {
-    const ir = loadOpenApi(specFrom(argv, projectOf(argv)));
+    const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
     const out = resolve(arg("--out", argv) ?? "scenarios/proposed.yaml");
@@ -391,7 +399,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "serve") {
-    const ir = loadOpenApi(specFrom(argv, projectOf(argv)));
+    const ir = loadProjectApi(argv);
     const portRaw = arg("--port", argv);
     const server = await startReferenceServer(ir, portRaw ? Number(portRaw) : 0);
     process.stdout.write(`${ir.name} reference server ${server.url}\n`);

@@ -1,0 +1,16 @@
+openapi: 3.0.3
+info:
+  title: Split Tree
+  version: "1"
+servers:
+  - url: https://wrong.example
+paths:
+  /audit:
+    $ref: ./handlers/audit.yml
+  /widgets/{id}:
+    $ref: ./handlers/widget.yml
+components:
+  securitySchemes:
+    LieAuth:
+      type: http
+      scheme: bearer
