@@ -233,6 +233,26 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   };
 }
 
+// lockstep adapt drafts a class named after the API; lockstep.yaml may still say CustomerClient.
+// When the configured name is absent, a single exported class is unambiguous. Anything else is an error.
+function resolveClientClass(
+  mod: Record<string, unknown>,
+  className: string,
+  sdkPath: string,
+): new (options: { baseUrl: string; token?: string }) => Record<string, unknown> {
+  const named = mod[className];
+  if (typeof named === "function") return named as never;
+  const classes = Object.entries(mod).filter(
+    ([name, value]) => typeof value === "function" && /^[A-Z]/.test(name) && (value as { prototype?: unknown }).prototype,
+  );
+  const clientLike = classes.filter(([name]) => /Client$|Published$/.test(name));
+  const candidates = clientLike.length > 0 ? clientLike : classes;
+  if (candidates.length === 1) return candidates[0]![1] as never;
+  throw new Error(
+    `${sdkPath} does not export class ${className}. Exports: ${Object.keys(mod).join(", ") || "none"}. Set clients[].className in lockstep.yaml.`,
+  );
+}
+
 export async function runTs(
   sdkPath: string,
   className: string,
@@ -242,7 +262,7 @@ export async function runTs(
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
   const mod = await import(pathToFileURL(loadableSdk(sdkPath)).href);
-  const Client = mod[className];
+  const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   const client = new Client({ baseUrl: options.baseUrl, token: options.token });
   const out: Observation[] = [];
   for (const step of steps) {
@@ -254,7 +274,8 @@ export async function runTs(
         if (route) {
           return invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep");
         }
-        return client[typeof client[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)](
+        const dyn = client as Record<string, (...callArgs: unknown[]) => unknown>;
+        return dyn[typeof dyn[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)]!(
           ...[
             ...op.pathParams.map((p) => step.args[p.name]),
             ...(op.body ? [step.body] : []),
@@ -323,7 +344,16 @@ if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
 _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
-Client = getattr(_mod, ${JSON.stringify(className)})
+Client = getattr(_mod, ${JSON.stringify(className)}, None)
+if Client is None:
+    _cands = [v for k, v in vars(_mod).items() if isinstance(v, type) and getattr(v, "__module__", "") == _mod.__name__ and not hasattr(v, "__required_keys__")]
+    _client_like = [v for v in _cands if v.__name__.endswith("Client") or v.__name__.endswith("Published")]
+    if _client_like:
+        _cands = _client_like
+    if len(_cands) == 1:
+        Client = _cands[0]
+    else:
+        raise AttributeError("adapter does not define class ${className}; found: " + (", ".join(c.__name__ for c in _cands) or "no classes") + ". Set clients[].className in lockstep.yaml.")
 token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
 client = Client(${JSON.stringify(options.baseUrl)}, token)
 routes = json.loads(${JSON.stringify(JSON.stringify(Object.fromEntries(routesFromIr(api).map((route) => [route.operationId, route]))))})

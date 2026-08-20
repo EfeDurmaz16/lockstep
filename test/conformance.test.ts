@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { readFileSync } from "node:fs";
@@ -159,5 +159,51 @@ describe("conformance harness", () => {
     const report = compare(http, client, {});
     expect(report.ok).toBe(false);
     expect(report.mismatches[0]?.cause).toMatch(/body encoding: expected json, observed form/);
+  });
+
+  it("falls back to the only exported class when the configured name is wrong", async () => {
+    const server = await startWidgetServer(0);
+    const ir = parseOpenApi("widget", spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-fallback-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const created = (await fetch(`${server.url}/users`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "ada@example.com", name: "Ada" }),
+    }).then((r) => r.json())) as { id: string };
+    const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
+    if (!get) throw new Error("missing get");
+    const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: created.id } }];
+    const http = await runHttp(ir, steps, server.url);
+    const ts = await runTs(join(dir, "sdk.ts"), "CustomerClient", ir, steps, server.url);
+    const py = await runPython(join(dir, "sdk.py"), "CustomerClient", ir, steps, server.url);
+    await server.close();
+    expect(compare(http, [...ts, ...py], ir.schemas).ok).toBe(true);
+  });
+
+  it("serializes cyclic object returns from a published Python client", async () => {
+    const server = await startWidgetServer(0);
+    const ir = parseOpenApi("widget", spec);
+    const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
+    if (!get) throw new Error("missing get");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-cyclic-"));
+    const adapter = [
+      "class CyclicPublished:",
+      "    def __init__(self, base_url, token=None):",
+      "        self.base_url = base_url",
+      "    def __getattr__(self, name):",
+      "        def call(*args, **kwargs):",
+      "            box = {\"email\": \"ada@example.com\"}",
+      "            box[\"self\"] = box",
+      "            return box",
+      "        return call",
+      "",
+    ].join("\n");
+    writeFileSync(join(dir, "cyclic.py"), adapter);
+    const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: "u1" } }];
+    const py = await runPython(join(dir, "cyclic.py"), "CyclicPublished", ir, steps, server.url);
+    await server.close();
+    expect(py[0]?.error).toBeUndefined();
+    expect(JSON.stringify(py[0]?.value)).toContain("<circular>");
   });
 });

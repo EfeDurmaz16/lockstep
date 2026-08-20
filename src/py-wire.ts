@@ -2,24 +2,34 @@
 export const PYTHON_WIRE_PRELUDE = `
 WIRE = []
 
-def as_jsonable(value):
+def as_jsonable(value, _depth=0, _seen=None):
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
+    if _seen is None:
+        _seen = set()
+    if id(value) in _seen:
+        return "<circular>"
+    _seen = _seen | {id(value)}
     if hasattr(value, "model_dump"):
         try:
-            return as_jsonable(value.model_dump())
+            return as_jsonable(value.model_dump(), _depth, _seen)
         except Exception:
             pass
     if hasattr(value, "dict") and callable(value.dict) and not isinstance(value, dict):
         try:
-            return as_jsonable(value.dict())
+            return as_jsonable(value.dict(), _depth, _seen)
         except Exception:
             pass
     if isinstance(value, dict):
-        return {str(key): as_jsonable(item) for key, item in value.items()}
+        return {str(key): as_jsonable(item, _depth, _seen) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
-        return [as_jsonable(item) for item in value]
-    return value
+        return [as_jsonable(item, _depth, _seen) for item in value]
+    if hasattr(value, "__dict__"):
+        # Object-style SDK returns (pokebase APIResource): dump loaded attributes, never crash on cycles.
+        if _depth > 8:
+            return "<max-depth>"
+        return {str(key): as_jsonable(item, _depth + 1, _seen) for key, item in vars(value).items() if not str(key).startswith("_") and not callable(item)}
+    return str(value)
 
 
 def _record(method, url, headers, body, status, resp_headers, resp_body, ms, error=None):
