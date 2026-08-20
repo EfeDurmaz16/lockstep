@@ -12,6 +12,7 @@ export {
   type ConformanceReport,
 } from "./harness.js";
 export { parseScenarioDoc, executeScenario } from "./scenario.js";
+export { proposeScenarios, coverageOf } from "./propose.js";
 export { runAudit, loadAuditConfig } from "./audit.js";
 export { diffIr, formatImpact } from "./impact.js";
 export { formatFailures } from "./format.js";

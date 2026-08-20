@@ -3,10 +3,13 @@ import type {
   ApiIR,
   AuthKind,
   HttpMethod,
+  Operation,
   OperationKind,
+  Pagination,
   Resource,
   Schema,
 } from "./ir.js";
+import { listCursorPath, listItemsPath } from "./schema.js";
 
 const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
 
@@ -297,7 +300,7 @@ export function parseOpenApi(_source: string, text: string): ApiIR {
     }
   }
 
-  return {
+  const ir: ApiIR = {
     name: asString(info.title, "API"),
     version: asString(info.version, "0.0.0"),
     baseUrl: firstServer,
@@ -310,5 +313,38 @@ export function parseOpenApi(_source: string, text: string): ApiIR {
       pathCount: Object.keys(paths).length,
       operationCount,
     },
+  };
+  attachPagination(ir);
+  return ir;
+}
+
+const CURSOR_QUERY = new Set(["cursor", "starting_after", "after"]);
+const PAGE_QUERY = new Set(["page"]);
+const OFFSET_QUERY = new Set(["offset"]);
+const LIMIT_QUERY = new Set(["limit", "per_page", "page_size", "pageSize"]);
+
+function attachPagination(ir: ApiIR): void {
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.kind !== "list") continue;
+      const pagination = paginationFrom(op, ir.schemas);
+      if (pagination) op.pagination = pagination;
+    }
+  }
+}
+
+function paginationFrom(op: Operation, schemas: Record<string, Schema>): Pagination | undefined {
+  const cursor = op.queryParams.find((param) => CURSOR_QUERY.has(param.name));
+  const page = op.queryParams.find((param) => PAGE_QUERY.has(param.name));
+  const offset = op.queryParams.find((param) => OFFSET_QUERY.has(param.name));
+  const limit = op.queryParams.find((param) => LIMIT_QUERY.has(param.name));
+  if (!cursor && !page && !offset && !limit) return undefined;
+  const style = cursor ? "cursor" : page ? "page" : offset ? "offset" : "cursor";
+  return {
+    style,
+    param: (cursor ?? page ?? offset)?.name ?? "cursor",
+    limitParam: limit?.name,
+    itemsPath: listItemsPath(op.success, schemas),
+    cursorPath: listCursorPath(op.success, schemas),
   };
 }

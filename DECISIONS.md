@@ -2,13 +2,13 @@
 
 Dominant property, written first: **fidelity**. Every generated surface must agree with the live HTTP API and with the other surfaces. If TypeScript works and Python lies, the product failed.
 
-## North star (2026-08-20, afternoon)
+## North star (2026-08-20, night)
 
-The product is conformance evidence, not another SDK generator.
+Lockstep understands an API, generates developer and agent surfaces, verifies the clients you ship, and names what a spec change breaks.
 
-Given a company's real API and existing developer surfaces, find concrete places where those surfaces disagree with live HTTP, explain why, and produce an executable regression suite.
+Understand, generate, verify, and evolve are stages of one system. They are not competing products.
 
-SDK, CLI, MCP, docs, and generation are supporting machinery.
+Do not sell "another SDK generator." Do not collapse the company to a $5k audit. The audit is an entry. Generation is infrastructure.
 
 Rejected this phase: hosted control plane, accounts, billing, dashboards.
 
@@ -18,13 +18,17 @@ Do not sell "TypeScript + MCP + harness." That is a Speakeasy sentence.
 
 Sell the $5k API/client conformance audit. $22k is not for sale until a real customer asks for remediations and CI after a live suite is green.
 
-## Competing theses (2026-08-20, night)
+## Integrated system (2026-08-20, night)
 
-The $5k audit is still the only offer we can sell. The technical product is larger.
+The $5k audit is the current paid entry. The technical product is the loop:
 
-Scored theses live in `docs/product-theses/`. Winner this pass: **A + C + F** (conformance + change impact + published-client certification). Generation (D) is machinery. Agent-native (E) stays parked. A public Lockstep API (H) is refused until a second real caller exists.
+```text
+canonical model → generate → verify (HTTP + published clients) → predicted impact → observed impact → regenerate
+```
 
-`lockstep diff` is the evolve step. Harbor 2026-08 → 2026-09: 3 breaking, 2 safe. Spec we wrote.
+A public Lockstep API is refused until a second real caller exists. Agent-native surfaces stay generated outputs, not the category.
+
+`lockstep diff` is predicted impact. Harbor 2026-08 → 2026-09: 3 breaking, 2 safe. Spec we wrote. That is not a live client failure until the suite runs.
 
 ## One sandbox (2026-08-20, evening)
 

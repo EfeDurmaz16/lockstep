@@ -1,10 +1,10 @@
 # What Lockstep is
 
-Living document. 2026-08-20 evening. Competing theses live in `docs/product-theses/`.
+Living document. 2026-08-20 night. Historical thesis scores live in `docs/product-theses/`. They are stages, not a menu.
 
 ## One sentence
 
-Lockstep turns an API into a model, optional surfaces, a live conformance suite, and a change-impact map.
+Understand an API. Verify the clients you ship. Name what a spec change breaks.
 
 ## Who it is for
 
@@ -18,7 +18,7 @@ Clients lie. Specs change. The two facts are usually owned by different tools.
 
 ## Why it is difficult
 
-OpenAPI is incomplete. Published SDKs are not shaped like generated twins. HTTP has noise. Meaningful drift is a small slice of public incidents (14% yes, 54% no on 70 cases).
+OpenAPI is incomplete. Published SDKs are not shaped like generated twins. HTTP has noise. Meaningful drift is a small slice of public incidents (14% yes, 54% no on 70 unfiltered cases). A third pass added 30 filtered tickets. That batch is not the headline.
 
 ## Why now
 
@@ -72,4 +72,4 @@ Unproven. The only paid-shaped artifact that exists is the Harbor audit folder. 
 
 ## Combination we are building
 
-A + C + F, with D as machinery. E is parked. H is a diagram, not a company.
+One compiler loop: model, generate, verify, evolve. Historical labels A/C/F/D are stages of that loop. E is parked. H is a diagram, not a company.

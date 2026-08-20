@@ -37,6 +37,16 @@ export interface Param {
   required: boolean;
 }
 
+export type PaginationStyle = "cursor" | "page" | "offset";
+
+export interface Pagination {
+  style: PaginationStyle;
+  param: string;
+  limitParam?: string;
+  itemsPath?: string;
+  cursorPath?: string;
+}
+
 export interface Operation {
   id: string;
   name: string;
@@ -53,6 +63,7 @@ export interface Operation {
   summary?: string;
   deprecated?: boolean;
   errorStatuses: number[];
+  pagination?: Pagination;
 }
 
 export interface Resource {

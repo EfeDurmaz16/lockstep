@@ -12,7 +12,7 @@ import { runLiveLab } from "./live.js";
 import { loadAuditConfig, runAudit } from "./audit.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
-import { proposedYaml } from "./propose.js";
+import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact } from "./impact.js";
 import { loadScenarios } from "./audit.js";
 import type { ApiIR } from "./ir.js";
@@ -32,7 +32,7 @@ function usage(): never {
   drift
   live
   audit --config <audit.json|lockstep.yaml> [--base-url <url>] [--out <dir>]
-  propose <openapi> [--out scenarios.yaml]
+  propose <openapi> [--out scenarios.yaml] [--limit N]
   init [--out lockstep.yaml]
   demo-harbor
   demo-evolve
@@ -249,10 +249,14 @@ async function main(): Promise<void> {
     const file = argv[0];
     if (!file) usage();
     const ir = loadOpenApi(resolve(file));
+    const limitRaw = arg("--limit", argv);
+    const limit = limitRaw ? Number(limitRaw) : 20;
     const out = resolve(arg("--out", argv) ?? "scenarios/proposed.yaml");
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, proposedYaml(ir));
-    process.stdout.write(`proposed scenarios → ${out}\n`);
+    writeFileSync(out, proposedYaml(ir, limit));
+    const coverage = coverageOf(ir, proposeScenarios(ir, limit));
+    process.stdout.write(`${formatCoverage(coverage)}\n`);
+    process.stdout.write(`wrote ${out}\n`);
     process.stdout.write("Replace TODO_* values. Review delete steps. Do not run them on a shared sandbox without a human.\n");
     return;
   }

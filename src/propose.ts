@@ -1,14 +1,31 @@
 import type { ApiIR, Operation, Resource } from "./ir.js";
-import type { Scenario, ScenarioDoc } from "./scenario.js";
+import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
+import { createdIdPath, itemIdPath, schemaRisk } from "./schema.js";
 import { stringify as stringifyYaml } from "yaml";
 
 export interface ProposedScenario extends Scenario {
   rank: number;
   needsHuman: string[];
   reason: string;
+  atoms: string[];
 }
 
-const PAGE_QUERY = new Set(["cursor", "page", "offset", "starting_after", "limit"]);
+export interface ProposalCoverage {
+  scenarios: number;
+  resourcesCovered: number;
+  resourcesTotal: number;
+  operationsCovered: number;
+  operationsTotal: number;
+  kinds: Record<string, number>;
+  features: Record<string, number>;
+  needsHuman: number;
+  destructive: number;
+  runnable: number;
+}
+
+const SKIP_RESOURCE = /^(health|ready|live|openapi|well-known)$/i;
+const CORE_RESOURCE = /^(customers?|users?|orders?|products?|payments?|subscriptions?|invoices?|checkouts?|organizations?|orgs?|accounts?)$/i;
+const PAGE_QUERY = new Set(["cursor", "page", "offset", "starting_after", "limit", "per_page", "page_size", "pageSize"]);
 
 function isProbe(op: Operation): boolean {
   return /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
@@ -43,73 +60,74 @@ function needsFrom(op: Operation, extra: string[] = []): string[] {
   return [...new Set(needs)];
 }
 
-export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
+function schemaAtoms(op: Operation, ir: ApiIR): string[] {
+  const risk = schemaRisk(op.success, ir.schemas) + (op.body ? schemaRisk(op.body, ir.schemas) : 0);
+  const atoms = [`op:${op.id}`, `kind:${op.kind}`];
+  if (risk >= 3) atoms.push("schema:complex");
+  if (op.deprecated) atoms.push("deprecated");
+  return atoms;
+}
+
+function candidate(
+  partial: Omit<ProposedScenario, "atoms"> & { atoms?: string[] },
+): ProposedScenario {
+  return { atoms: [], ...partial };
+}
+
+function candidatesFrom(ir: ApiIR): ProposedScenario[] {
   const out: ProposedScenario[] = [];
 
   if (ir.auth !== "none") {
     const list = ir.resources
       .flatMap((resource) => opsByKind(resource, "list"))
-      .find((op) => !isProbe(op));
+      .find((op) => !isProbe(op) && !op.pathParams.length);
     if (list) {
-      out.push({
+      out.push(candidate({
         name: "unauthorized-list",
         description: "Missing bearer should fail on HTTP and on every published client.",
         auth: false,
         rank: 10,
         needsHuman: [],
         reason: "authentication",
+        atoms: ["feature:auth", `resource:${resourceOf(ir, list)}`, "kind:list"],
         steps: [{ operation: list.id, name: "list without token", auth: false }],
-      });
+      }));
     }
   }
 
   for (const resource of ir.resources) {
-    if (/^(health|ready|live)$/i.test(resource.name)) continue;
-    const list = opsByKind(resource, "list")[0];
+    if (SKIP_RESOURCE.test(resource.name)) continue;
+    const list = opsByKind(resource, "list").find((op) => !op.pathParams.length);
     const get = opsByKind(resource, "get")[0];
     const create = opsByKind(resource, "create")[0];
     const update = opsByKind(resource, "update")[0];
     const del = opsByKind(resource, "delete")[0];
+    const action = opsByKind(resource, "action")[0];
+    const core = CORE_RESOURCE.test(resource.name) ? 1 : 0;
 
-    if (list && !list.pathParams.length) {
-      const page = list.queryParams.find((param) => PAGE_QUERY.has(param.name));
-      out.push({
+    if (list) {
+      out.push(candidate({
         name: `list-${resource.name}`,
-        rank: 20,
+        rank: 20 - core,
         needsHuman: [],
         reason: "list",
         ignore: ["id", "created_at"],
+        atoms: [`resource:${resource.name}`, ...schemaAtoms(list, ir), "feature:list"],
         steps: [{ operation: list.id, name: `list ${resource.name}` }],
-      });
-      if (page) {
-        out.push({
-          name: `list-${resource.name}-page-2`,
-          rank: 21,
-          needsHuman: [`query.${page.name}`],
-          reason: "pagination",
-          ignore: ["id", "created_at"],
-          steps: [
-            {
-              operation: list.id,
-              name: `list ${resource.name} page 1`,
-              query: { limit: 2 },
-              capture: { cursor: "$.next_cursor" },
-            },
-            {
-              operation: list.id,
-              name: `list ${resource.name} page 2`,
-              query: { limit: 2, [page.name]: "$cursor" },
-            },
-          ],
-        });
+      }));
+
+      if (list.pagination) {
+        out.push(paginationScenario(resource, list, ir, core));
       }
+
       const filter = list.queryParams.find((param) => !PAGE_QUERY.has(param.name));
       if (filter) {
-        out.push({
+        out.push(candidate({
           name: `filter-${resource.name}`,
           rank: 22,
           needsHuman: [`query.${filter.name}`],
           reason: "filtering",
+          atoms: [`resource:${resource.name}`, "feature:filter", `kind:list`],
           steps: [
             {
               operation: list.id,
@@ -117,35 +135,105 @@ export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
               query: { [filter.name]: `TODO_${filter.name}` },
             },
           ],
-        });
+        }));
+      }
+
+      if (get) {
+        const idField = get.pathParams[0]?.name ?? "id";
+        const capturePath = itemIdPath(list.pagination?.itemsPath ?? "$", idField === "id" ? "id" : "id");
+        out.push(candidate({
+          name: `get-${resource.singular}-from-list`,
+          rank: 28 - core,
+          needsHuman: [],
+          reason: "retrieve",
+          atoms: [`resource:${resource.name}`, "kind:list", "kind:get", "feature:from-list", ...schemaAtoms(get, ir)],
+          steps: [
+            {
+              operation: list.id,
+              name: `list ${resource.name} for id`,
+              capture: { [`${resource.singular}_id`]: capturePath },
+            },
+            {
+              operation: get.id,
+              name: `get ${resource.singular} from list`,
+              args: { [idField]: `$${resource.singular}_id` },
+            },
+          ],
+        }));
       }
     }
 
-    if (create) {
-      out.push({
+    if (create && get) {
+      const idField = get.pathParams[0]?.name ?? "id";
+      const capture = createdIdPath(create.success, ir.schemas);
+      const steps: ScenarioStep[] = [
+        {
+          operation: create.id,
+          name: `create ${resource.singular}`,
+          args: todoArgs(create),
+          body: todoBody(create),
+          capture: { [`${resource.singular}_id`]: capture },
+        },
+        {
+          operation: get.id,
+          name: `get created ${resource.singular}`,
+          args: { [idField]: `$${resource.singular}_id` },
+        },
+      ];
+      const atoms = [
+        `resource:${resource.name}`,
+        "feature:lifecycle",
+        ...schemaAtoms(create, ir),
+        ...schemaAtoms(get, ir),
+      ];
+      if (update) {
+        steps.push({
+          operation: update.id,
+          name: `update ${resource.singular}`,
+          args: { [idField]: `$${resource.singular}_id` },
+          body: todoBody(update),
+        });
+        steps.push({
+          operation: get.id,
+          name: `get updated ${resource.singular}`,
+          args: { [idField]: `$${resource.singular}_id` },
+        });
+        atoms.push(...schemaAtoms(update, ir));
+      }
+      out.push(candidate({
+        name: `${resource.singular}-lifecycle`,
+        rank: 25 - core,
+        needsHuman: needsFrom(create),
+        reason: "lifecycle",
+        ignore: ["id", "created_at", "tracking"],
+        atoms,
+        steps,
+      }));
+    } else if (create) {
+      out.push(candidate({
         name: `create-${resource.singular}`,
         rank: 30,
         needsHuman: needsFrom(create),
         reason: "create",
         ignore: ["id", "created_at", "tracking"],
+        atoms: [`resource:${resource.name}`, ...schemaAtoms(create, ir)],
         steps: [
           {
             operation: create.id,
             name: `create ${resource.singular}`,
             args: todoArgs(create),
             body: todoBody(create),
-            capture: { [`${resource.singular}_id`]: "$.id" },
+            capture: { [`${resource.singular}_id`]: createdIdPath(create.success, ir.schemas) },
           },
         ],
-      });
-    }
-
-    if (get) {
-      out.push({
+      }));
+    } else if (get) {
+      out.push(candidate({
         name: `get-${resource.singular}`,
         rank: 31,
         needsHuman: needsFrom(get),
         reason: "retrieve",
+        atoms: [`resource:${resource.name}`, ...schemaAtoms(get, ir)],
         steps: [
           {
             operation: get.id,
@@ -153,16 +241,17 @@ export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
             args: todoArgs(get),
           },
         ],
-      });
+      }));
     }
 
-    if (update) {
-      out.push({
+    if (update && !create) {
+      out.push(candidate({
         name: `update-${resource.singular}`,
         rank: 32,
         needsHuman: needsFrom(update),
         reason: "update",
         ignore: ["id", "created_at"],
+        atoms: [`resource:${resource.name}`, ...schemaAtoms(update, ir)],
         steps: [
           {
             operation: update.id,
@@ -171,15 +260,34 @@ export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
             body: todoBody(update),
           },
         ],
-      });
+      }));
+    }
+
+    if (action && !isProbe(action)) {
+      out.push(candidate({
+        name: `action-${resource.name}-${action.id.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}`,
+        rank: 40,
+        needsHuman: needsFrom(action),
+        reason: "action",
+        atoms: [`resource:${resource.name}`, ...schemaAtoms(action, ir), "feature:action"],
+        steps: [
+          {
+            operation: action.id,
+            name: action.summary ?? action.name,
+            args: todoArgs(action),
+            body: todoBody(action),
+          },
+        ],
+      }));
     }
 
     if (del) {
-      out.push({
+      out.push(candidate({
         name: `delete-${resource.singular}`,
         rank: 90,
         needsHuman: [...needsFrom(del), "destructive"],
         reason: "delete",
+        atoms: [`resource:${resource.name}`, ...schemaAtoms(del, ir), "feature:destructive"],
         steps: [
           {
             operation: del.id,
@@ -187,48 +295,166 @@ export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
             args: todoArgs(del),
           },
         ],
-      });
+      }));
     }
   }
 
-  return diversify(out.sort((a, b) => a.rank - b.rank), limit);
+  return out;
 }
 
-const REASON_QUOTA: Record<string, number> = {
-  authentication: 1,
-  list: 6,
-  pagination: 2,
-  filtering: 2,
-  create: 4,
-  retrieve: 4,
-  update: 2,
-  delete: 1,
-};
+function paginationScenario(
+  resource: Resource,
+  list: Operation,
+  ir: ApiIR,
+  core: number,
+): ProposedScenario {
+  const paging = list.pagination!;
+  const limitKey = paging.limitParam ?? "limit";
+  if (paging.style === "page") {
+    return candidate({
+      name: `list-${resource.name}-page-2`,
+      rank: 21 - core,
+      needsHuman: [],
+      reason: "pagination",
+      ignore: ["id", "created_at"],
+      atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
+      steps: [
+        {
+          operation: list.id,
+          name: `list ${resource.name} page 1`,
+          query: { [limitKey]: 2, [paging.param]: 1 },
+        },
+        {
+          operation: list.id,
+          name: `list ${resource.name} page 2`,
+          query: { [limitKey]: 2, [paging.param]: 2 },
+        },
+      ],
+    });
+  }
+  return candidate({
+    name: `list-${resource.name}-page-2`,
+    rank: 21 - core,
+    needsHuman: paging.cursorPath ? [] : [`query.${paging.param}`],
+    reason: "pagination",
+    ignore: ["id", "created_at"],
+    atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
+    steps: [
+      {
+        operation: list.id,
+        name: `list ${resource.name} page 1`,
+        query: { [limitKey]: 2 },
+        capture: paging.cursorPath ? { cursor: paging.cursorPath } : undefined,
+      },
+      {
+        operation: list.id,
+        name: `list ${resource.name} page 2`,
+        query: { [limitKey]: 2, [paging.param]: "$cursor" },
+      },
+    ],
+  });
+}
 
-function diversify(items: ProposedScenario[], limit: number): ProposedScenario[] {
-  const buckets = new Map<string, ProposedScenario[]>();
-  for (const item of items) {
-    const bucket = buckets.get(item.reason) ?? [];
-    bucket.push(item);
-    buckets.set(item.reason, bucket);
+function resourceOf(ir: ApiIR, op: Operation): string {
+  return ir.resources.find((resource) => resource.operations.some((item) => item.id === op.id))?.name ?? "api";
+}
+
+function novelScore(candidate: ProposedScenario, covered: Set<string>): number {
+  const novel = candidate.atoms.filter((atom) => !covered.has(atom)).length;
+  const cost = 1 + (candidate.reason === "delete" ? 1.4 : 0) + candidate.needsHuman.length * 0.08;
+  const core = candidate.atoms.some((atom) => CORE_RESOURCE.test(atom.replace(/^resource:/, ""))) ? 0.4 : 0;
+  const lifecycle = candidate.reason === "lifecycle" ? 0.6 : 0;
+  return novel / cost + core + lifecycle;
+}
+
+export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
+  const remaining = candidatesFrom(ir);
+  const picked: ProposedScenario[] = [];
+  const covered = new Set<string>();
+
+  while (picked.length < limit && remaining.length) {
+    let best = 0;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < remaining.length; i += 1) {
+      const item = remaining[i];
+      if (!item) continue;
+      const score = novelScore(item, covered);
+      const rankBias = (100 - item.rank) / 200;
+      const total = score + rankBias;
+      if (total > bestScore) {
+        bestScore = total;
+        best = i;
+      }
+    }
+    const chosen = remaining.splice(best, 1)[0];
+    if (!chosen) break;
+    const novel = chosen.atoms.filter((atom) => !covered.has(atom));
+    if (novel.length === 0 && picked.length > 0 && chosen.reason === "list") continue;
+    picked.push(chosen);
+    for (const atom of chosen.atoms) covered.add(atom);
   }
-  const out: ProposedScenario[] = [];
-  for (const reason of Object.keys(REASON_QUOTA)) {
-    const quota = REASON_QUOTA[reason] ?? 0;
-    out.push(...(buckets.get(reason) ?? []).slice(0, quota));
-    if (out.length >= limit) break;
+
+  return picked;
+}
+
+export function coverageOf(ir: ApiIR, scenarios: ProposedScenario[]): ProposalCoverage {
+  const kinds: Record<string, number> = {};
+  const features: Record<string, number> = {};
+  const resources = new Set<string>();
+  const operations = new Set<string>();
+  let needsHuman = 0;
+  let destructive = 0;
+  let runnable = 0;
+  for (const scenario of scenarios) {
+    if (scenario.needsHuman.length) needsHuman += 1;
+    else runnable += 1;
+    if (scenario.reason === "delete") destructive += 1;
+    kinds[scenario.reason] = (kinds[scenario.reason] ?? 0) + 1;
+    for (const atom of scenario.atoms) {
+      if (atom.startsWith("resource:")) resources.add(atom.slice(9));
+      if (atom.startsWith("op:")) operations.add(atom.slice(3));
+      if (atom.startsWith("feature:")) {
+        features[atom.slice(8)] = (features[atom.slice(8)] ?? 0) + 1;
+      }
+    }
   }
-  return out.slice(0, limit);
+  const realResources = ir.resources.filter((resource) => !SKIP_RESOURCE.test(resource.name)).length;
+  return {
+    scenarios: scenarios.length,
+    resourcesCovered: resources.size,
+    resourcesTotal: realResources,
+    operationsCovered: operations.size,
+    operationsTotal: ir.source.operationCount,
+    kinds,
+    features,
+    needsHuman,
+    destructive,
+    runnable,
+  };
+}
+
+export function formatCoverage(coverage: ProposalCoverage): string {
+  const kinds = Object.entries(coverage.kinds)
+    .map(([name, count]) => `${name} ${count}`)
+    .join(", ");
+  return [
+    `proposed ${coverage.scenarios} scenarios`,
+    `resources ${coverage.resourcesCovered}/${coverage.resourcesTotal}`,
+    `operations ${coverage.operationsCovered}/${coverage.operationsTotal}`,
+    kinds,
+    `runnable ${coverage.runnable}, needs human ${coverage.needsHuman}, destructive ${coverage.destructive}`,
+  ].join("\n");
 }
 
 export function proposedYaml(ir: ApiIR, limit = 20): string {
   const scenarios = proposeScenarios(ir, limit);
+  const coverage = coverageOf(ir, scenarios);
   const doc: ScenarioDoc & { note?: string } = {
     name: ir.name,
-    note: "Proposed from the IR. Replace TODO_* values. Review destructive steps. Do not run deletes on a shared sandbox without a human.",
+    note: `Proposed from the IR. ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources. Replace TODO_* values. Review destructive steps.`,
     scenarios: scenarios.map((item) => ({
       name: item.name,
-      description: `${item.reason}. ${item.needsHuman.length ? `Needs human: ${item.needsHuman.join(", ")}` : "Runnable if the operation has no path args."}`,
+      description: `${item.reason}. ${item.needsHuman.length ? `Needs human: ${item.needsHuman.join(", ")}` : "Runnable if captured ids resolve."}`,
       auth: item.auth,
       ignore: item.ignore,
       steps: item.steps,
