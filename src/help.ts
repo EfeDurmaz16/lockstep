@@ -41,6 +41,7 @@ Lab
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>
+  patrol [--date YYYY-MM-DD] [--out dir]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -129,6 +130,12 @@ Published Python 0.1.0 fails. The patched client passes.
   "demo-evolve": `lockstep demo-evolve
 
 Harbor 2026-08 vs 2026-09 predicted and observed impact.
+`,
+  patrol: `lockstep patrol [--date YYYY-MM-DD] [--out dir] [--only id]
+
+GET-only loop over Polar, Jikan, Whop, Open Food Facts, and PokeAPI slices.
+Writes dated folders under experiments/patrol/. Redacts tokens. Compares
+the new run to the previous dated folder. Lab command.
 `,
 };
 

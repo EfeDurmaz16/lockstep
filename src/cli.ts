@@ -22,7 +22,7 @@ import { formatCheck, runLocalCheck } from "./check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
 import type { ApiIR } from "./ir.js";
-import { loadEnv } from "./env.js";
+import { loadEnv, polarToken } from "./env.js";
 import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
@@ -30,6 +30,7 @@ import { formatHelp } from "./help.js";
 import { findProject, packageRoot, type ProjectConfig } from "./project.js";
 import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
+import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -87,6 +88,7 @@ const VALUE_FLAGS = new Set([
   "--import",
   "--from-dir",
   "--sandbox",
+  "--date",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -392,6 +394,18 @@ async function main(): Promise<void> {
       skipRuntime: argv.includes("--skip-runtime"),
     });
     process.stdout.write(formatLabSummary(summary));
+    return;
+  }
+  if (command === "patrol") {
+    const only = argsAll("--only", argv);
+    const targets = only.length ? PATROL_TARGETS.filter((target) => only.includes(target.id)) : PATROL_TARGETS;
+    const result = await runPatrol({
+      out: arg("--out", argv),
+      date: arg("--date", argv),
+      targets,
+      token: arg("--token", argv) ?? polarToken(),
+    });
+    process.stdout.write(formatPatrol(result.run, result.diff));
     return;
   }
   if (command === "types") {

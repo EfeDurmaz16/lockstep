@@ -1,0 +1,108 @@
+{
+  "date": "2026-08-14",
+  "userAgent": "lockstep/0.1",
+  "probes": [
+    {
+      "target": "jikan",
+      "id": "anime-1",
+      "url": "https://api.jikan.moe/v4/anime/1",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "data"
+      ]
+    },
+    {
+      "target": "pokeapi",
+      "id": "pokemon-1",
+      "url": "https://pokeapi.co/api/v2/pokemon/1/",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "abilities",
+        "base_experience",
+        "cries",
+        "forms",
+        "game_indices",
+        "height",
+        "held_items",
+        "id",
+        "is_default",
+        "location_area_encounters",
+        "moves",
+        "name",
+        "order",
+        "past_abilities",
+        "past_stats",
+        "past_types",
+        "species",
+        "sprites",
+        "stats",
+        "types",
+        "weight"
+      ]
+    },
+    {
+      "target": "pokeapi",
+      "id": "pokemon-list",
+      "url": "https://pokeapi.co/api/v2/pokemon/?limit=1",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "count",
+        "next",
+        "previous",
+        "results"
+      ]
+    },
+    {
+      "target": "off",
+      "id": "product",
+      "url": "https://world.openfoodfacts.org/api/v2/product/3017620422003",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "code",
+        "product",
+        "status",
+        "status_verbose"
+      ]
+    },
+    {
+      "target": "whop",
+      "id": "user-j",
+      "url": "https://api.whop.com/api/v1/users/j",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "balance",
+        "balance_history",
+        "banner",
+        "bio",
+        "created_at",
+        "earnings_usd",
+        "email",
+        "id",
+        "name",
+        "profile_picture",
+        "social_accounts",
+        "staff",
+        "username",
+        "verification",
+        "whop_partner_enabled_at"
+      ]
+    },
+    {
+      "target": "polar",
+      "id": "organizations",
+      "url": "https://sandbox-api.polar.sh/v1/organizations/?limit=1",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "items",
+        "pagination"
+      ]
+    }
+  ],
+  "findings": []
+}

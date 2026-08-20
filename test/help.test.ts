@@ -11,6 +11,7 @@ describe("cli help", () => {
     expect(help).toContain("lockstep.yaml is the project file");
     expect(help).not.toContain("polar-read");
     expect(help).not.toContain("campaign");
+    expect(help).not.toContain("patrol");
   });
 
   it("hides lab commands until --all", () => {
@@ -19,6 +20,7 @@ describe("cli help", () => {
     expect(help).toContain("campaign");
     expect(help).toContain("generation-lab");
     expect(help).toContain("types <file.d.ts|.pyi>");
+    expect(help).toContain("patrol [--date");
   });
 
   it("explains a single command", () => {
