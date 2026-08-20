@@ -104,13 +104,28 @@ function joinUrl(baseUrl: string, path: string): URL {
   return new URL(`${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
 }
 
-function authHeaders(options: RunOptions, hasBody: boolean): Record<string, string> {
+function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
     ...options.headers,
   };
-  if (options.token) headers.authorization = `Bearer ${options.token}`;
+  const token = options.token;
+  const auth = api.authScheme ?? { kind: api.auth };
+  if (token) {
+    if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+      url.searchParams.set(auth.name, token);
+    } else if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+      headers.cookie = `${auth.name}=${token}`;
+    } else if (auth.kind === "apiKey" && auth.name) {
+      headers[auth.name.toLowerCase()] = token;
+    } else if (auth.kind === "basic") {
+      const raw = token.includes(":") ? token : `${token}:`;
+      headers.authorization = `Basic ${Buffer.from(raw).toString("base64")}`;
+    } else {
+      headers.authorization = `Bearer ${token}`;
+    }
+  }
   if (hasBody) headers["content-type"] = "application/json";
   return headers;
 }
@@ -139,7 +154,7 @@ export async function runHttp(
         if (value !== undefined) url.searchParams.set(key, String(value));
       }
     }
-    const headers = authHeaders(options, step.body !== undefined);
+    const headers = authHeaders(api, options, step.body !== undefined, url);
     const request: RequestTrace = {
       method: op.method.toUpperCase(),
       url: url.toString(),
@@ -213,7 +228,7 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   return {
     method: op.method.toUpperCase(),
     url: url.toString(),
-    headers: authHeaders(options, step.body !== undefined),
+    headers: authHeaders(api, options, step.body !== undefined, url),
     body: step.body,
   };
 }

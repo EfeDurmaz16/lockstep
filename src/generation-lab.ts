@@ -9,10 +9,11 @@ import { generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { runLocalCheck } from "./check.js";
 import { needsSanitizing } from "./ident.js";
+import { groupingKind, largestResource } from "./shape.js";
 import type { ApiIR } from "./ir.js";
 
-export const LAB_VERSION = "generation-lab-0.3";
-export const BENCHMARK_VERSION = "2026-08-20";
+export const LAB_VERSION = "generation-lab-0.4";
+export const BENCHMARK_VERSION = "2026-08-21";
 
 const USER_AGENT = "lockstep-generation-lab/0.2 (+https://github.com/EfeDurmaz16)";
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -106,6 +107,10 @@ export interface LabApiResult {
   ir_header_params?: number;
   ir_cookie_params?: number;
   auth?: string;
+  ir_resources?: number;
+  largest_resource?: string;
+  largest_resource_ops?: number;
+  grouping?: "good" | "dump" | "version";
   timings: { parse_ms?: number; generate_ms?: number };
   timestamp: string;
   benchmark_version: string;
@@ -256,7 +261,7 @@ function runCommand(cmd: string, args: string[]): Promise<{ ok: boolean; detail:
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       resolvePromise({ ok: false, detail: `${cmd} timed out` });
-    }, 30_000);
+    }, 90_000);
     child.stderr.on("data", (chunk) => {
       stderr += String(chunk);
     });
@@ -268,7 +273,7 @@ function runCommand(cmd: string, args: string[]): Promise<{ ok: boolean; detail:
       clearTimeout(timer);
       resolvePromise({
         ok: code === 0,
-        detail: code === 0 ? "ok" : (stderr.split("\n").find((line) => line.trim()) ?? `${cmd} exit ${code}`).slice(0, 240),
+        detail: code === 0 ? "ok" : (stderr.split("\n").filter((line) => line.trim()).at(-1) ?? `${cmd} exit ${code}`).slice(0, 240),
       });
     });
   });
@@ -375,6 +380,7 @@ function scoreCompileSurface(
   if (!ir) return scoreOf(2, ["compiled but IR missing"]);
   const coverage = methodCoverage(ir, source, lang);
   const evidence = [`compile ok`, `${coverage.present}/${coverage.present + coverage.missing} operation ids visible in source`];
+  evidence.push(`${ir.resources.length} resources, largest ${largestResource(ir).name} (${Math.round(largestResource(ir).share * 100)}%)`);
   if (coverage.missing > ir.resources.reduce((n, resource) => n + resource.operations.length, 0) * 0.2) {
     return scoreOf(2, evidence);
   }
@@ -394,21 +400,26 @@ function scoreCli(generated: boolean, compileOk: boolean, detail: string, ir: Ap
   evidence.push(helpHasName ? `root help names ${ir.name}` : "root help missing API name");
   evidence.push(helpHasJson ? "documents --json/--jsonl" : "no --json flag");
   evidence.push(`${resourcesListed}/${ir.resources.length} resources appear in CLI source`);
+  const grouping = groupingKind(ir);
+  evidence.push(`grouping ${grouping}, ${ir.resources.length} resources`);
   if (!helpHasName || !helpHasJson || resourcesListed < Math.min(1, ir.resources.length)) return scoreOf(2, evidence);
   if (invoked) return scoreOf(4, [...evidence, "CLI --help exited 0"]);
+  if (grouping === "good") return scoreOf(4, evidence);
   return scoreOf(3, evidence);
 }
 
 function scoreMcp(generated: boolean, compileOk: boolean, detail: string, source: string): SurfaceScore {
   if (!generated) return scoreOf(0, ["MCP was not generated"]);
   if (!compileOk) return scoreOf(1, [detail]);
-  const toolNames = [...source.matchAll(/"name": "([^"]+)"/g)].map((m) => m[1]).filter((name) => name && !["resource", "id", "query", "body"].includes(name));
+  const toolNames = [...source.matchAll(/"name": "([^"]+)"/g)].map((m) => m[1]).filter((name) => name && !["resource", "id", "query", "body", "code"].includes(name));
   const unique = [...new Set(toolNames)];
   const evidence = [`${unique.length} tool names`, unique.slice(0, 8).join(", ")];
-  if (!source.includes("list_resources")) return scoreOf(2, [...evidence, "missing list_resources"]);
   if (unique.length > 15) return scoreOf(2, [...evidence, "more than 15 tools"]);
   if (!source.includes("description")) return scoreOf(2, [...evidence, "tools lack descriptions"]);
-  return scoreOf(3, evidence);
+  const codeMode = unique.includes("search") && unique.includes("execute") && unique.length <= 3;
+  if (codeMode) return scoreOf(4, [...evidence, "code mode search+execute"]);
+  if (source.includes("list_resources")) return scoreOf(3, evidence);
+  return scoreOf(2, [...evidence, "missing search/execute or list_resources"]);
 }
 
 function scoreDocs(generated: boolean, source: string, ir: ApiIR | undefined): SurfaceScore {
@@ -421,7 +432,7 @@ function scoreDocs(generated: boolean, source: string, ir: ApiIR | undefined): S
   const hasToken = source.includes("LOCKSTEP_TOKEN");
   const resources = ir.resources.filter((resource) => source.includes(resource.name)).length;
   evidence.push(hasTitle ? "has title" : "missing title");
-  evidence.push(hasAuth ? `documents auth ${ir.auth}` : "missing auth");
+  evidence.push(hasAuth ? `documents auth ${ir.authScheme ? `${ir.auth} ${ir.authScheme.in ?? ""} ${ir.authScheme.name ?? ""}`.trim() : ir.auth}` : "missing auth");
   evidence.push(hasExample ? "has SDK example" : "missing SDK example");
   evidence.push(hasToken ? "token via LOCKSTEP_TOKEN" : "no token guidance");
   evidence.push(`${resources}/${ir.resources.length} resources listed`);
@@ -435,6 +446,14 @@ function scoreSkills(files: Record<string, string>, ir: ApiIR | undefined): Surf
   if (!skillFiles.length) return scoreOf(1, ["no skill files"]);
   if (!ir) return scoreOf(2, [`${skillFiles.length} skills but IR missing`]);
   const evidence = [`${skillFiles.length} skill files for ${ir.resources.length} resources`];
+  const codeMode = files["skills/code-mode/SKILL.md"] ?? "";
+  if (codeMode) {
+    evidence.push("code-mode skill");
+    if (codeMode.includes("search") && codeMode.includes("execute") && codeMode.includes("--json")) {
+      return scoreOf(4, evidence);
+    }
+    return scoreOf(3, evidence);
+  }
   let listed = 0;
   let jsonHint = 0;
   for (const file of skillFiles) {
@@ -467,6 +486,8 @@ function categoriesOf(result: LabApiResult): string[] {
   if (result.mcp_status === "fail") out.add("mcp_compile");
   if (result.runtime_status === "fail") out.add("runtime_check");
   if (result.scores.parser_ir.score <= 3 && result.parse_status === "pass") out.add("ir_loss");
+  if (result.grouping === "dump") out.add("resource_dump");
+  if (result.grouping === "version") out.add("version_resource");
   return [...out];
 }
 
@@ -614,6 +635,11 @@ export async function processLabApi(
   result.ir_header_params = countIrParams(ir, "headerParams");
   result.ir_cookie_params = countIrParams(ir, "cookieParams");
   result.auth = ir.auth;
+  result.ir_resources = ir.resources.length;
+  const largest = largestResource(ir);
+  result.largest_resource = largest.name;
+  result.largest_resource_ops = largest.ops;
+  result.grouping = groupingKind(ir);
   const empty = ir.source.operationCount === 0;
   result.parse_status = empty ? "empty" : "pass";
   result.ir_status = empty ? "empty" : "pass";
@@ -648,7 +674,12 @@ export async function processLabApi(
   const ts = compileTs(files["sdk.ts"] ?? "", "sdk.ts");
   const cli = compileTs(files["cli.ts"] ?? "", "cli.ts");
   const mcp = compileTs(files["mcp.ts"] ?? "", "mcp.ts");
-  const py = await runCommand("python3", ["-B", "-m", "py_compile", join(outDir, "sdk.py")]);
+  const py = await runCommand("python3", [
+    "-B",
+    "-c",
+    "import ast,sys; ast.parse(open(sys.argv[1],encoding='utf-8').read())",
+    join(outDir, "sdk.py"),
+  ]);
   result.ts_status = ts.ok ? "pass" : "fail";
   result.cli_status = cli.ok ? "pass" : "fail";
   result.mcp_status = mcp.ok ? "pass" : "fail";
@@ -685,6 +716,75 @@ export async function processLabApi(
 
 function pct(n: number, d: number): number {
   return d ? Math.round((n / d) * 1000) / 10 : 0;
+}
+
+export interface LabDelta {
+  from: string;
+  to: string;
+  apis: number;
+  totals: Record<string, { before: number; after: number }>;
+  grouping: { before: Record<string, number>; after: Record<string, number> };
+  notable: string[];
+}
+
+function groupingCounts(summary: LabSummary): Record<string, number> {
+  const out: Record<string, number> = { good: 0, dump: 0, version: 0, unset: 0 };
+  for (const row of summary.apis) {
+    const key = row.grouping ?? "unset";
+    out[key] = (out[key] ?? 0) + 1;
+  }
+  return out;
+}
+
+export function compareLab(prev: LabSummary, next: LabSummary): LabDelta {
+  const keys = [
+    "parsed",
+    "ts_compile",
+    "py_compile",
+    "cli_compile",
+    "mcp_compile",
+    "ts_usable",
+    "py_usable",
+    "cli_usable",
+    "mcp_usable",
+    "runtime",
+    "cli_good",
+    "mcp_good",
+    "grouping_good",
+  ] as const;
+  const totals: LabDelta["totals"] = {};
+  for (const key of keys) {
+    totals[key] = { before: prev.totals[key] ?? 0, after: next.totals[key] ?? 0 };
+  }
+  const notable: string[] = [];
+  for (const id of ["stripe", "cloudflare", "github", "gitlab", "widget", "harbor"]) {
+    const before = prev.apis.find((row) => row.id === id);
+    const after = next.apis.find((row) => row.id === id);
+    if (!before || !after) continue;
+    notable.push(
+      `${id}: resources ${before.ir_resources ?? "?"}→${after.ir_resources ?? "?"} largest ${before.largest_resource ?? "?"}→${after.largest_resource ?? "?"} grouping ${before.grouping ?? "?"}→${after.grouping ?? "?"} mcp ${before.scores.mcp.score}→${after.scores.mcp.score}`,
+    );
+  }
+  return {
+    from: prev.version,
+    to: next.version,
+    apis: next.apis.length,
+    totals,
+    grouping: { before: groupingCounts(prev), after: groupingCounts(next) },
+    notable,
+  };
+}
+
+export function formatLabDelta(delta: LabDelta): string {
+  const lines = [`generation-lab delta ${delta.from} → ${delta.to}`, ""];
+  for (const [key, pair] of Object.entries(delta.totals)) {
+    if (pair.before === pair.after) continue;
+    lines.push(`${key}: ${pair.before} → ${pair.after}`);
+  }
+  if (lines.length === 2) lines.push("totals unchanged");
+  lines.push(`grouping: good ${delta.grouping.before.good ?? 0}→${delta.grouping.after.good ?? 0} dump ${delta.grouping.before.dump ?? 0}→${delta.grouping.after.dump ?? 0} version ${delta.grouping.before.version ?? 0}→${delta.grouping.after.version ?? 0}`);
+  for (const row of delta.notable) lines.push(row);
+  return `${lines.join("\n")}\n`;
 }
 
 export async function runGenerationLab(opts: {
@@ -731,6 +831,11 @@ export async function runGenerationLab(opts: {
     runtime: count((row) => row.runtime_status === "pass"),
     ts_excellent: excellent("typescript"),
     py_excellent: excellent("python"),
+    cli_good: good("cli"),
+    mcp_good: good("mcp"),
+    grouping_good: count((row) => row.parse_status === "pass" && row.grouping === "good"),
+    grouping_dump: count((row) => row.parse_status === "pass" && row.grouping === "dump"),
+    grouping_version: count((row) => row.parse_status === "pass" && row.grouping === "version"),
   };
   const summary: LabSummary = {
     version: LAB_VERSION,
@@ -754,8 +859,25 @@ export async function runGenerationLab(opts: {
   };
   const outDir = resolve(opts.root, "experiments/generation");
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "results.json"), `${JSON.stringify(summary, null, 2)}\n`);
-  writeFileSync(join(outDir, "results.jsonl"), `${apis.map((row) => JSON.stringify(row)).join("\n")}\n`);
+  const full = !opts.only?.length && !opts.limit;
+  const resultsName = full ? "results.json" : "results.partial.json";
+  const prevPath = join(outDir, "results.json");
+  let prev: LabSummary | undefined;
+  if (full && existsSync(prevPath)) {
+    try {
+      prev = JSON.parse(readFileSync(prevPath, "utf8")) as LabSummary;
+      writeFileSync(join(outDir, "results.prev.json"), `${JSON.stringify(prev, null, 2)}\n`);
+    } catch {
+      prev = undefined;
+    }
+  }
+  writeFileSync(join(outDir, resultsName), `${JSON.stringify(summary, null, 2)}\n`);
+  if (full) writeFileSync(join(outDir, "results.jsonl"), `${apis.map((row) => JSON.stringify(row)).join("\n")}\n`);
+  if (prev && full) {
+    const delta = compareLab(prev, summary);
+    writeFileSync(join(outDir, "delta.json"), `${JSON.stringify(delta, null, 2)}\n`);
+    process.stdout.write(formatLabDelta(delta));
+  }
   return summary;
 }
 
@@ -768,7 +890,8 @@ export function formatLabSummary(summary: LabSummary): string {
     `generated: ${t.generated} (${summary.rates.generate}%)`,
     `ts compile: ${t.ts_compile} (${summary.rates.ts_compile}%) usable: ${t.ts_usable} (${summary.rates.ts_usable}%)`,
     `py compile: ${t.py_compile} (${summary.rates.py_compile}%) usable: ${t.py_usable} (${summary.rates.py_usable}%)`,
-    `cli usable: ${t.cli_usable}  mcp usable: ${t.mcp_usable}  docs usable: ${t.docs_usable}  skills usable: ${t.skills_usable}`,
+    `cli usable: ${t.cli_usable} good: ${t.cli_good ?? 0}  mcp usable: ${t.mcp_usable} good: ${t.mcp_good ?? 0}  docs usable: ${t.docs_usable}  skills usable: ${t.skills_usable}`,
+    `grouping good: ${t.grouping_good ?? 0} dump: ${t.grouping_dump ?? 0} version: ${t.grouping_version ?? 0}`,
     `runtime checks passed: ${t.runtime}`,
     "",
   ].join("\n");

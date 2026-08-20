@@ -6,7 +6,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 
 Loop
   inspect [openapi]                         read the model
-  generate [openapi] [--out dir]            SDK, CLI, MCP, docs, skills
+  generate [openapi] [--out dir]            SDK, CLI, code-mode MCP, docs, skills
   check [openapi]                           generated clients vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
   serve [openapi] [--port N]                reference server from the model

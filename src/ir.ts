@@ -76,12 +76,22 @@ export interface Resource {
 
 export type AuthKind = "none" | "bearer" | "basic" | "apiKey";
 
+export type AuthIn = "header" | "query" | "cookie";
+
+export interface AuthScheme {
+  kind: AuthKind;
+  in?: AuthIn;
+  name?: string;
+  scheme?: string;
+}
+
 export interface ApiIR {
   name: string;
   version: string;
   baseUrl: string;
   description?: string;
   auth: AuthKind;
+  authScheme?: AuthScheme;
   resources: Resource[];
   schemas: Record<string, Schema>;
   source: {

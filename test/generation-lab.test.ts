@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { inventorySpec, loadCorpus } from "../src/generation-lab.js";
+import { compareLab, inventorySpec, loadCorpus, type LabSummary } from "../src/generation-lab.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
+import { groupingKind } from "../src/shape.js";
 
 describe("generation lab inventory", () => {
   it("counts operations, schemas, and local refs on the widget spec", () => {
@@ -56,5 +57,31 @@ describe("generation fixtures", () => {
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
     expect(py.match(/project_gid/g)?.length).toBeGreaterThan(0);
     expect(py).not.toContain("project_gid: str, project_gid: str");
+  });
+
+  it("marks versioned-path fixtures as good grouping", () => {
+    const file = resolve("experiments/generation/fixtures/versioned-paths.yaml");
+    const ir = parseOpenApi(file, readFileSync(file, "utf8"));
+    expect(groupingKind(ir)).toBe("good");
+  });
+
+  it("compares lab totals without inventing APIs", () => {
+    const empty = {
+      version: "generation-lab-0.3",
+      benchmark_version: "2026-08-20",
+      started: "",
+      finished: "",
+      apis: [],
+      totals: { parsed: 96, ts_compile: 96, mcp_usable: 96, grouping_good: 10 },
+      rates: {},
+    } as unknown as LabSummary;
+    const next: LabSummary = {
+      ...empty,
+      version: "generation-lab-0.4",
+      totals: { parsed: 96, ts_compile: 96, mcp_usable: 96, grouping_good: 80 },
+    };
+    const delta = compareLab(empty, next);
+    expect(delta.totals.grouping_good).toEqual({ before: 10, after: 80 });
+    expect(delta.from).toBe("generation-lab-0.3");
   });
 });

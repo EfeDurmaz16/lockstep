@@ -3,7 +3,7 @@ import { dirname, normalize, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type {
   ApiIR,
-  AuthKind,
+  AuthScheme,
   HttpMethod,
   Operation,
   OperationKind,
@@ -12,6 +12,7 @@ import type {
   Schema,
 } from "./ir.js";
 import { listCursorPath, listItemsPath } from "./schema.js";
+import { firstUsableTag, resourceName, sortResources, tagShares } from "./shape.js";
 
 const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
 
@@ -211,14 +212,6 @@ function inferKind(method: HttpMethod, path: string): OperationKind {
   return "action";
 }
 
-function resourceName(path: string, tags: unknown): string {
-  if (Array.isArray(tags) && typeof tags[0] === "string") {
-    return tags[0].toLowerCase().replace(/\s+/g, "-");
-  }
-  const parts = path.split("/").filter((p) => p && !p.startsWith("{"));
-  return (parts[0] ?? "root").toLowerCase();
-}
-
 function singularize(name: string): string {
   if (name.endsWith("ies")) return `${name.slice(0, -3)}y`;
   if (name.endsWith("ses")) return name.slice(0, -2);
@@ -259,7 +252,7 @@ function errorStatusesFrom(responses: unknown): number[] {
     .sort((a, b) => a - b);
 }
 
-function detectAuth(doc: Json): AuthKind {
+function detectAuth(doc: Json): AuthScheme {
   const fromComponents = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
     ? doc.components.securitySchemes
     : {};
@@ -268,12 +261,21 @@ function detectAuth(doc: Json): AuthKind {
   const values = Object.values(schemes);
   for (const scheme of values) {
     if (!isRecord(scheme)) continue;
-    if (scheme.type === "http" && scheme.scheme === "bearer") return "bearer";
-    if (scheme.type === "http" && scheme.scheme === "basic") return "basic";
-    if (scheme.type === "apiKey") return "apiKey";
-    if (scheme.type === "oauth2") return "bearer";
+    if (scheme.type === "http" && scheme.scheme === "bearer") {
+      return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+    }
+    if (scheme.type === "http" && scheme.scheme === "basic") {
+      return { kind: "basic", in: "header", name: "Authorization", scheme: "basic" };
+    }
+    if (scheme.type === "apiKey") {
+      const loc = scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header";
+      return { kind: "apiKey", in: loc, name: asString(scheme.name) || (loc === "header" ? "X-API-Key" : "api_key") };
+    }
+    if (scheme.type === "oauth2") {
+      return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+    }
   }
-  return "none";
+  return { kind: "none" };
 }
 
 function baseUrlFromDoc(doc: Json): string {
@@ -331,8 +333,21 @@ export function parseOpenApi(source: string, text: string): ApiIR {
     schemas[name] = parsed.kind === "object" ? { ...parsed, name } : parsed;
   }
 
-  const grouped = new Map<string, Resource>();
-  let operationCount = 0;
+  const pending: Array<{
+    path: string;
+    tags: unknown;
+    method: HttpMethod;
+    kind: OperationKind;
+    op: Json;
+    pathParams: Operation["pathParams"];
+    queryParams: Operation["queryParams"];
+    headerParams: Operation["headerParams"];
+    cookieParams: Operation["cookieParams"];
+    body?: Schema;
+    success: Schema;
+    successStatus: number;
+    errorStatuses: number[];
+  }> = [];
 
   for (const [path, rawItem] of Object.entries(paths)) {
     const item = deref(doc, rawItem);
@@ -340,14 +355,7 @@ export function parseOpenApi(source: string, text: string): ApiIR {
     for (const method of METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
-      operationCount += 1;
-      const resName = resourceName(path, op.tags);
       const kind = inferKind(method, path);
-      const resource = grouped.get(resName) ?? {
-        name: resName,
-        singular: singularize(resName),
-        operations: [],
-      };
       const pathParams = [];
       const queryParams = [];
       const headerParams = [];
@@ -374,12 +382,12 @@ export function parseOpenApi(source: string, text: string): ApiIR {
         : undefined;
       if (!body && isRecord(bodyContent)) body = schemaFromOpenApi(doc, bodyContent.schema);
       const success = successFromResponses(doc, op.responses);
-      resource.operations.push({
-        id: asString(op.operationId, `${resName}_${kind}_${operationCount}`),
-        name: opName(kind, resName),
-        kind,
-        method,
+      pending.push({
         path,
+        tags: op.tags,
+        method,
+        kind,
+        op,
         pathParams,
         queryParams,
         headerParams,
@@ -387,28 +395,57 @@ export function parseOpenApi(source: string, text: string): ApiIR {
         body,
         success: success.schema,
         successStatus: success.status,
-        destructive: method === "delete",
-        idempotent: method === "get" || method === "put" || method === "delete",
-        summary: asString(op.summary) || undefined,
-        deprecated: op.deprecated === true,
         errorStatuses: errorStatusesFrom(op.responses),
       });
-      grouped.set(resName, resource);
     }
   }
 
+  const shares = tagShares(pending);
+  const grouped = new Map<string, Resource>();
+  pending.forEach((item, index) => {
+    const tag = firstUsableTag(item.tags);
+    const resName = resourceName(item.path, item.tags, tag ? shares.get(tag) ?? 0 : 0, pending.length);
+    const resource = grouped.get(resName) ?? {
+      name: resName,
+      singular: singularize(resName),
+      operations: [],
+    };
+    resource.operations.push({
+      id: asString(item.op.operationId, `${resName}_${item.kind}_${index + 1}`),
+      name: opName(item.kind, resName),
+      kind: item.kind,
+      method: item.method,
+      path: item.path,
+      pathParams: item.pathParams,
+      queryParams: item.queryParams,
+      headerParams: item.headerParams,
+      cookieParams: item.cookieParams,
+      body: item.body,
+      success: item.success,
+      successStatus: item.successStatus,
+      destructive: item.method === "delete",
+      idempotent: item.method === "get" || item.method === "put" || item.method === "delete",
+      summary: asString(item.op.summary) || undefined,
+      deprecated: item.op.deprecated === true,
+      errorStatuses: item.errorStatuses,
+    });
+    grouped.set(resName, resource);
+  });
+
+  const authScheme = detectAuth(doc);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
     version: asString(info.version, "0.0.0"),
     baseUrl: firstServer,
     description: asString(info.description) || undefined,
-    auth: detectAuth(doc),
-    resources: [...grouped.values()],
+    auth: authScheme.kind,
+    authScheme,
+    resources: sortResources([...grouped.values()]),
     schemas,
     source: {
       openapi: asString(doc.openapi, asString(doc.swagger, "unknown")),
       pathCount: Object.keys(paths).length,
-      operationCount,
+      operationCount: pending.length,
     },
   };
   attachPagination(ir);

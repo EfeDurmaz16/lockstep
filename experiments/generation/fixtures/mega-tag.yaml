@@ -1,0 +1,217 @@
+openapi: 3.0.3
+info:
+  title: Mega Tag
+  version: "1"
+paths:
+  /v2/customers:
+    get:
+      tags: [Stripe]
+      operationId: listCustomers
+      responses:
+        "200": { description: ok }
+  /v2/customers/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getCustomer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/invoices:
+    get:
+      tags: [Stripe]
+      operationId: listInvoices
+      responses:
+        "200": { description: ok }
+  /v2/invoices/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getInvoice
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/products:
+    get:
+      tags: [Stripe]
+      operationId: listProducts
+      responses:
+        "200": { description: ok }
+  /v2/products/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getProduct
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/orders:
+    get:
+      tags: [Stripe]
+      operationId: listOrders
+      responses:
+        "200": { description: ok }
+  /v2/orders/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getOrder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/refunds:
+    get:
+      tags: [Stripe]
+      operationId: listRefunds
+      responses:
+        "200": { description: ok }
+  /v2/refunds/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getRefund
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/payouts:
+    get:
+      tags: [Stripe]
+      operationId: listPayouts
+      responses:
+        "200": { description: ok }
+  /v2/payouts/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getPayout
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/disputes:
+    get:
+      tags: [Stripe]
+      operationId: listDisputes
+      responses:
+        "200": { description: ok }
+  /v2/disputes/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getDispute
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/coupons:
+    get:
+      tags: [Stripe]
+      operationId: listCoupons
+      responses:
+        "200": { description: ok }
+  /v2/coupons/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getCoupon
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/plans:
+    get:
+      tags: [Stripe]
+      operationId: listPlans
+      responses:
+        "200": { description: ok }
+  /v2/plans/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getPlan
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/events:
+    get:
+      tags: [Stripe]
+      operationId: listEvents
+      responses:
+        "200": { description: ok }
+  /v2/events/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getEvent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/files:
+    get:
+      tags: [Stripe]
+      operationId: listFiles
+      responses:
+        "200": { description: ok }
+  /v2/files/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getFile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/balance:
+    get:
+      tags: [Stripe]
+      operationId: getBalance
+      responses:
+        "200": { description: ok }
+  /v2/tokens:
+    post:
+      tags: [Stripe]
+      operationId: createToken
+      responses:
+        "200": { description: ok }
+  /v2/webhooks:
+    get:
+      tags: [Stripe]
+      operationId: listWebhooks
+      responses:
+        "200": { description: ok }
+  /v2/webhooks/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getWebhook
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/usage:
+    get:
+      tags: [Stripe]
+      operationId: getUsage
+      responses:
+        "200": { description: ok }
+  /v2/setup:
+    post:
+      tags: [Stripe]
+      operationId: createSetup
+      responses:
+        "200": { description: ok }
+  /v2/tax:
+    get:
+      tags: [Stripe]
+      operationId: getTax
+      responses:
+        "200": { description: ok }
+  /v2/tax/{id}:
+    get:
+      tags: [Stripe]
+      operationId: getTaxId
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v2/reports:
+    get:
+      tags: [Stripe]
+      operationId: listReports
+      responses:
+        "200": { description: ok }

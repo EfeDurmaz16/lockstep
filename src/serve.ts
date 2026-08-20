@@ -1,9 +1,40 @@
 import { createServer, type IncomingMessage } from "node:http";
-import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { asObject, resolveSchema } from "./schema.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
+
+function cookieValue(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    if (trimmed.slice(0, eq) === name) return trimmed.slice(eq + 1);
+  }
+  return undefined;
+}
+
+function authorized(req: IncomingMessage, url: URL, ir: ApiIR, token: string): boolean {
+  const auth: AuthScheme = ir.authScheme ?? { kind: ir.auth };
+  if (auth.kind === "none") return true;
+  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+    return url.searchParams.get(auth.name) === token;
+  }
+  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+    return cookieValue(req.headers.cookie, auth.name) === token;
+  }
+  if (auth.kind === "apiKey" && auth.name) {
+    const value = req.headers[auth.name.toLowerCase()];
+    return value === token;
+  }
+  if (auth.kind === "basic") {
+    const raw = token.includes(":") ? token : `${token}:`;
+    return (req.headers.authorization ?? "") === `Basic ${Buffer.from(raw).toString("base64")}`;
+  }
+  return (req.headers.authorization ?? "") === `Bearer ${token}`;
+}
 
 export interface ServeHandle {
   url: string;
@@ -172,9 +203,8 @@ export async function startReferenceServer(
       if (!hit) return send(404, { error: "not_found" });
       const { resource, op, args } = hit;
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
-      if (ir.auth !== "none" && !probe) {
-        const header = req.headers.authorization ?? "";
-        if (header !== `Bearer ${token}`) return send(401, { error: "unauthorized" });
+      if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
+        return send(401, { error: "unauthorized" });
       }
 
       const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();

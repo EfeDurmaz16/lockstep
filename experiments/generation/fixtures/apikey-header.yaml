@@ -1,0 +1,16 @@
+openapi: 3.0.3
+info:
+  title: Keyed
+  version: "1"
+components:
+  securitySchemes:
+    key:
+      type: apiKey
+      in: header
+      name: X-API-Key
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200": { description: ok }

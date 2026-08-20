@@ -88,13 +88,15 @@ describe("generate", () => {
     expect(files["cli.ts"]).toContain("Examples");
     expect(files["cli.ts"]).toContain("RESOURCE_HELP");
     expect(files["adapter.ts"]).toContain("listUsers");
-    expect(files["mcp.ts"]).toContain("list_resources");
+    expect(files["mcp.ts"]).toContain('"name": "search"');
+    expect(files["mcp.ts"]).toContain('"name": "execute"');
     expect(files["mcp.ts"]).toContain("getUser");
     expect(files["mcp.ts"]).toContain('"operationId": "getUser"');
+    expect(files["mcp.ts"]).not.toContain("list_resources");
     expect(files["skills/users/SKILL.md"]).toContain("users get");
     expect(files["README.md"]).toContain("import { WidgetClient }");
     expect(files["README.md"]).toContain("LOCKSTEP_TOKEN");
-    expect(files["README.md"]).toContain("client.users.get");
+    expect(files["README.md"]).toContain("client.users.list");
     expect(files["README.md"]).not.toContain("—");
   });
 
@@ -320,9 +322,10 @@ paths:
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
     expect(files["cli.ts"]).toContain("health get --json");
     expect(files["cli.ts"]).toContain('verb === "get"');
-    expect(files["mcp.ts"]).toContain("list_resources");
-    expect(files["mcp.ts"]).toContain('"name": "get"');
+    expect(files["mcp.ts"]).toContain('"name": "search"');
+    expect(files["mcp.ts"]).toContain('"name": "execute"');
     expect(files["mcp.ts"]).toContain('"operationId": "getCustomer"');
+    expect(files["mcp.ts"]).not.toContain("list_resources");
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
   });
 
@@ -352,6 +355,41 @@ paths:
     expect(ts).not.toMatch(/export interface Error\b/);
     expect(ts).not.toMatch(/export interface Parameters\b/);
     expect(ts).toContain("Promise<ErrorSchema>");
+  });
+
+  it("groups versioned paths as real resources, not v1", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/versioned-paths.yaml"), "utf8");
+    const ir = parseOpenApi("versioned", spec);
+    expect(ir.resources.map((resource) => resource.name).sort()).toEqual(["charges", "customers"]);
+    expect(ir.resources.some((resource) => resource.name === "v1")).toBe(false);
+    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    expect(ts).toContain("this.customers =");
+    expect(ts).toContain("this.charges =");
+    expect(ts).not.toContain("this.v1 =");
+  });
+
+  it("ignores a mega-tag that covers the whole API", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/mega-tag.yaml"), "utf8");
+    const ir = parseOpenApi("mega-tag", spec);
+    expect(ir.resources.some((resource) => resource.name === "stripe")).toBe(false);
+    expect(ir.resources.some((resource) => resource.name === "v2")).toBe(false);
+    expect(ir.resources.map((resource) => resource.name)).toEqual(
+      expect.arrayContaining(["customers", "invoices", "products", "orders"]),
+    );
+    expect(ir.resources.length).toBeGreaterThan(8);
+  });
+
+  it("sends api keys in the declared header, not Bearer", () => {
+    const spec = readFileSync(resolve("experiments/generation/fixtures/apikey-header.yaml"), "utf8");
+    const ir = parseOpenApi("apikey", spec);
+    expect(ir.auth).toBe("apiKey");
+    expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-API-Key" });
+    const files = generateSurfaces(ir).files;
+    expect(files["sdk.ts"]).toContain('headers["x-api-key"]');
+    expect(files["sdk.ts"]).not.toContain("Bearer ${this.options.token}");
+    expect(files["sdk.py"]).toContain('headers["X-API-Key"]');
+    expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
+    expect(files["README.md"]).toContain("apiKey in header X-API-Key");
   });
 });
 

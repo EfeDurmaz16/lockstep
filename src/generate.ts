@@ -1,7 +1,83 @@
-import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { asObject, resolveSchema } from "./schema.js";
+
+const SKILL_PER_RESOURCE_MAX = 16;
+const COMPACT_DOCS_OPS = 80;
+
+function authOf(api: ApiIR): AuthScheme {
+  return api.authScheme ?? { kind: api.auth };
+}
+
+function authLabel(api: ApiIR): string {
+  const auth = authOf(api);
+  if (auth.kind === "apiKey") {
+    return `apiKey in ${auth.in ?? "header"} ${auth.name ?? "X-API-Key"}`;
+  }
+  if (auth.kind === "basic") return "basic (LOCKSTEP_TOKEN is the key; empty password)";
+  return auth.kind;
+}
+
+function tsApplyAuth(api: ApiIR): string {
+  const auth = authOf(api);
+  if (auth.kind === "none") {
+    return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+  }
+  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+    return `    if (this.options.token) url.searchParams.set(${JSON.stringify(auth.name)}, this.options.token);\n`;
+  }
+  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+    return `    if (this.options.token) headers.cookie = \`${auth.name}=\${this.options.token}\`;\n`;
+  }
+  if (auth.kind === "apiKey" && auth.name) {
+    return `    if (this.options.token) headers[${JSON.stringify(auth.name.toLowerCase())}] = this.options.token;\n`;
+  }
+  if (auth.kind === "basic") {
+    return `    if (this.options.token) headers.authorization = \`Basic \${btoa(this.options.token.includes(":") ? this.options.token : \`\${this.options.token}:\`)}\`;\n`;
+  }
+  return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+}
+
+function pyApplyAuth(api: ApiIR): string {
+  const auth = authOf(api);
+  if (auth.kind === "none") {
+    return `        if self.token:\n            headers["authorization"] = f"Bearer {self.token}"`;
+  }
+  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+    return `        if self.token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self.token})`;
+  }
+  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+    return `        if self.token:\n            headers["cookie"] = f"${auth.name}={self.token}"`;
+  }
+  if (auth.kind === "apiKey" && auth.name) {
+    return `        if self.token:\n            headers[${JSON.stringify(auth.name)}] = self.token`;
+  }
+  if (auth.kind === "basic") {
+    return `        if self.token:\n            import base64\n            raw = self.token if ":" in self.token else f"{self.token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
+  }
+  return `        if self.token:\n            headers["authorization"] = f"Bearer {self.token}"`;
+}
+
+function goApplyAuth(api: ApiIR): string {
+  const auth = authOf(api);
+  if (auth.kind === "none") {
+    return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
+  }
+  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+    return `\tif c.Token != "" {\n\t\tq := req.URL.Query()\n\t\tq.Set(${JSON.stringify(auth.name)}, c.Token)\n\t\treq.URL.RawQuery = q.Encode()\n\t}`;
+  }
+  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+    return `\tif c.Token != "" {\n\t\treq.AddCookie(&http.Cookie{Name: ${JSON.stringify(auth.name)}, Value: c.Token})\n\t}`;
+  }
+  if (auth.kind === "apiKey" && auth.name) {
+    return `\tif c.Token != "" {\n\t\treq.Header.Set(${JSON.stringify(auth.name)}, c.Token)\n\t}`;
+  }
+  if (auth.kind === "basic") {
+    return `\tif c.Token != "" {\n\t\traw := c.Token\n\t\tif !strings.Contains(raw, ":") {\n\t\t\traw = raw + ":"\n\t\t}\n\t\treq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(raw)))\n\t}`;
+  }
+  return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
+}
 
 export interface GenerateOptions {
   pythonLie?: boolean;
@@ -603,8 +679,7 @@ ${aliases.join("\n")}
       }
     }
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
-    if (this.options.token) headers.authorization = \`Bearer \${this.options.token}\`;
-    if (body !== undefined) headers["content-type"] = "application/json";
+${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         if (value !== undefined) headers[key] = String(value);
@@ -739,8 +814,7 @@ ${pyAliases.join("\n")}
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": "application/json", "user-agent": "lockstep-generated/0.1"}
-        if self.token:
-            headers["authorization"] = f"Bearer {self.token}"
+${pyApplyAuth(api)}
         data = None
         if body is not None:
             headers["content-type"] = "application/json"
@@ -964,10 +1038,12 @@ function generateGoSdk(api: ApiIR): string {
     }),
   );
 
+  const auth = authOf(api);
+  const needsB64 = auth.kind === "basic";
   return `package lockstep
 
 import (
-	"bytes"
+	"bytes"${needsB64 ? `\n	"encoding/base64"` : ""}
 	"encoding/json"
 	"fmt"
 	"io"
@@ -1001,9 +1077,7 @@ func (c *${className}) request(method, path string, body any) (any, error) {
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "lockstep-generated/0.1")
-	if c.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.Token)
-	}
+${goApplyAuth(api)}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -1029,79 +1103,105 @@ ${methods.join("\n\n")}
 `;
 }
 
-function mcpToolFor(op: Operation): "get" | "list" | "create" | "update" | "delete" | "run" {
-  if (op.kind === "action") return "run";
-  return op.kind;
-}
-
 function generateMcp(api: ApiIR, sanitize: boolean): string {
+  const className = clientClassName(api);
   const ids = methodIds(api, "js", sanitize);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
       resource: resource.name,
-      tool: mcpToolFor(op),
+      verb: aliasName(aliasesMap, resource, op),
       operation: methodId(op, "js", sanitize, ids, resource.name),
       operationId: op.id,
       method: op.method.toUpperCase(),
       path: op.path,
       summary: op.summary ?? `${resource.name} ${aliasName(aliasesMap, resource, op)}`,
+      pathParams: op.pathParams.map((param) => param.name),
     })),
   );
-  const kinds = [...new Set(catalog.map((row) => row.tool))];
-  const resources = api.resources.map((resource) => resource.name);
-  const describe: Record<string, string> = {
-    get: "Fetch one record. Set resource and id.",
-    list: "List records. Set resource. Add id for a nested collection. Add query for filters and pages.",
-    create: "Create a record. Set resource and body. Add id when creating under a parent.",
-    update: "Update a record. Set resource, id, and body.",
-    delete: "Delete a record. Set resource and id.",
-    run: "Run an action such as health. Set resource.",
-  };
   const tools = [
     {
-      name: "list_resources",
-      description: `List ${api.name} resources and the operations on each. Call this first.`,
-      inputSchema: { type: "object", properties: {}, required: [] as string[] },
-    },
-    ...kinds.map((kind) => ({
-      name: kind,
-      description: describe[kind] ?? kind,
+      name: "search",
+      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
       inputSchema: {
         type: "object",
         properties: {
-          resource: { type: "string", enum: resources },
-          ...(kind === "get" || kind === "update" || kind === "delete" || kind === "list" || kind === "create" || kind === "run"
-            ? { id: { type: "string" } }
-            : {}),
-          ...(kind === "list" ? { query: { type: "object" } } : {}),
-          ...(kind === "create" || kind === "update" ? { body: { type: "object" } } : {}),
+          code: { type: "string", description: "JavaScript async arrow function. Example: async () => spec.filter((op) => op.path.includes('/customers'))" },
         },
-        required: [
-          "resource",
-          ...(kind === "get" || kind === "update" || kind === "delete" ? ["id"] : []),
-          ...(kind === "create" || kind === "update" ? ["body"] : []),
-        ],
+        required: ["code"],
       },
-    })),
-  ].slice(0, 15);
+    },
+    {
+      name: "execute",
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client and spec. Compose calls, paginate, and return only the data the user asked for. Token is LOCKSTEP_TOKEN.`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          code: { type: "string", description: "JavaScript async arrow function. Example: async () => client.users.list()" },
+        },
+        required: ["code"],
+      },
+    },
+  ];
 
-  return `export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
+  return `import { runInNewContext } from "node:vm";
+import { ${className} } from "./sdk.js";
+
+export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
+
+export const spec = catalog;
 
 export const tools = ${JSON.stringify(tools, null, 2)} as const;
 
 export function listTools() {
   return tools;
 }
+
+function runAgentCode(code: string, sandbox: Record<string, unknown>): Promise<unknown> {
+  const trimmed = code.trim();
+  const source = trimmed.startsWith("async") || trimmed.startsWith("(") ? \`(\${trimmed})\` : \`(async () => { \${trimmed}\\n })\`;
+  const fn = runInNewContext(source, sandbox, { timeout: 4000 });
+  if (typeof fn !== "function") throw new Error("code must be a function");
+  return Promise.resolve(fn());
+}
+
+export async function search(code: string): Promise<unknown> {
+  return runAgentCode(code, { spec: catalog });
+}
+
+export async function execute(code: string): Promise<unknown> {
+  const client = new ${className}({
+    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
+    token: process.env.LOCKSTEP_TOKEN,
+  });
+  return runAgentCode(code, { client, spec: catalog });
+}
 `;
 }
 
+function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
+  for (const resource of api.resources) {
+    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body);
+    if (list) return { resource, op: list };
+  }
+  for (const resource of api.resources) {
+    const get = resource.operations.find((op) => op.kind === "get" && !op.body);
+    if (get) return { resource, op: get };
+  }
+  for (const resource of api.resources) {
+    const op = resource.operations.find((item) => !item.body);
+    if (op) return { resource, op };
+  }
+  const resource = api.resources[0];
+  const op = resource?.operations[0];
+  if (!resource || !op) return undefined;
+  return { resource, op };
+}
+
 function exampleCall(api: ApiIR): { ts: string; py: string } | undefined {
-  const resource = api.resources.find((item) => item.operations.some((op) => op.kind === "get" || op.kind === "list"))
-    ?? api.resources[0];
-  const op = resource?.operations.find((item) => item.kind === "get")
-    ?? resource?.operations.find((item) => item.kind === "list")
-    ?? resource?.operations[0];
+  const picked = pickExample(api);
+  const resource = picked?.resource;
+  const op = picked?.op;
   if (!resource || !op) return undefined;
   const ns = jsIdent(resource.name);
   const pyNs = pyIdent(resource.name);
@@ -1135,7 +1235,7 @@ function generateDocs(api: ApiIR): string {
     "",
     `- Version: ${api.version}`,
     `- Base URL: ${api.baseUrl}`,
-    `- Auth: ${api.auth}`,
+    `- Auth: ${authLabel(api)}`,
     `- Operations: ${api.source.operationCount}`,
     "",
   ];
@@ -1170,8 +1270,15 @@ function generateDocs(api: ApiIR): string {
     );
   }
   lines.push("## Resources", "");
+  const compact = api.source.operationCount > COMPACT_DOCS_OPS;
   for (const resource of api.resources) {
     lines.push(`### ${resource.name}`, "");
+    if (compact) {
+      const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op));
+      lines.push(`${resource.operations.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
+      lines.push("");
+      continue;
+    }
     for (const op of resource.operations) {
       const verb = aliasName(aliasesMap, resource, op);
       const extras = [
@@ -1182,6 +1289,9 @@ function generateDocs(api: ApiIR): string {
       lines.push(`- \`${resource.name} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}${extras.length ? ` (${extras.join(", ")})` : ""}`);
     }
     lines.push("");
+  }
+  if (compact) {
+    lines.push("## Agents", "", "Generated MCP is code mode: `search` then `execute`. Do not load every operation into context.", "");
   }
   return `${lines.join("\n")}\n`;
 }
@@ -1199,6 +1309,33 @@ function generateSkill(resource: Resource, aliasesMap: Map<string, string>): str
 Use this command family when the task is about ${resource.singular} records.
 
 ${ops}
+
+Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
+Do not invent identifiers. If a required path parameter is missing, ask.
+`;
+}
+
+function generateCodeModeSkill(api: ApiIR): string {
+  const names = api.resources.map((resource) => resource.name);
+  const shown = names.slice(0, 40).join(", ");
+  const more = names.length > 40 ? `, and ${names.length - 40} more` : "";
+  return `# ${api.name} code mode
+
+Do not load every endpoint into context. This API has ${api.source.operationCount} operations on ${api.resources.length} resources.
+
+## MCP
+
+Two tools. Token is \`LOCKSTEP_TOKEN\`.
+
+1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams}). Return only matching rows.
+2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Compose calls and return only the data the user asked for.
+
+Example search: \`async () => spec.filter((op) => op.resource === "customers")\`
+Example execute: \`async () => client.customers.list()\`
+
+## CLI
+
+\`<resource> <verb> --json\`. Resources include ${shown}${more}.
 
 Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
 Do not invent identifiers. If a required path parameter is missing, ask.
@@ -1230,8 +1367,12 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   }
   const skillIds = methodIds(api, "js", sanitize);
   const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds);
-  for (const resource of api.resources) {
-    files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases);
+  if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
+    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api);
+  } else {
+    for (const resource of api.resources) {
+      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases);
+    }
   }
   return { files };
 }

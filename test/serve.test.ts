@@ -34,6 +34,24 @@ describe("reference server", () => {
     }
   });
 
+  it("accepts an apiKey header when the spec declares one", async () => {
+    const ir = parseOpenApi(
+      "apikey",
+      readFileSync(resolve("experiments/generation/fixtures/apikey-header.yaml"), "utf8"),
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const denied = await fetch(`${server.url}/items`);
+      expect(denied.status).toBe(401);
+      const bearer = await fetch(`${server.url}/items`, { headers: { authorization: `Bearer ${server.token}` } });
+      expect(bearer.status).toBe(401);
+      const ok = await fetch(`${server.url}/items`, { headers: { "x-api-key": server.token } });
+      expect(ok.status).toBe(200);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("pages Polar-style items without inventing next_cursor", async () => {
     const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
