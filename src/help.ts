@@ -31,6 +31,7 @@ Lab
   ingest <openapi> --out ir.json
   stats <openapi-or-ir>
   campaign [--sanitize] [--limit N]
+  generation-lab [--limit N] [--only id] [--skip-runtime]
   drift
   live
   bakeoff

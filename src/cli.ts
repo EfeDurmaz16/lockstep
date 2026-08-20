@@ -9,6 +9,7 @@ import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
+import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
 import { loadAuditConfig, runAudit } from "./audit.js";
@@ -58,6 +59,7 @@ const VALUE_FLAGS = new Set([
   "--ir",
   "--gen",
   "--limit",
+  "--only",
   "--port",
   "--scenarios",
   "--header",
@@ -349,6 +351,17 @@ async function main(): Promise<void> {
       limit: limitRaw ? Number(limitRaw) : undefined,
     });
     process.stdout.write(formatSummary(summary));
+    return;
+  }
+  if (command === "generation-lab") {
+    const limitRaw = arg("--limit", argv);
+    const summary = await runGenerationLab({
+      root: process.cwd(),
+      limit: limitRaw ? Number(limitRaw) : undefined,
+      only: argsAll("--only", argv),
+      skipRuntime: argv.includes("--skip-runtime"),
+    });
+    process.stdout.write(formatLabSummary(summary));
     return;
   }
   if (command === "drift") {

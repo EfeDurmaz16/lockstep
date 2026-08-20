@@ -12,7 +12,11 @@ coverage/
 .DS_Store
 generated/
 experiments/corpus/snapshots/
-experiments/generation/
+experiments/generation/out/
+experiments/generation/specs/
+experiments/generation/*/
+!experiments/generation/corpus/
+!experiments/generation/fixtures/
 lockstep-out/
 lockstep-audit/
 .cursor/

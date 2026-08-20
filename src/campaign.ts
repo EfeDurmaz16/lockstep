@@ -199,7 +199,7 @@ export async function processApi(
   opts: { root: string; sanitizeIds: boolean },
 ): Promise<ApiReport> {
   const snapshots = resolve(opts.root, "experiments/corpus/snapshots");
-  const generation = resolve(opts.root, "experiments/generation", candidate.id);
+  const generation = resolve(opts.root, "experiments/generation/out", candidate.id);
   mkdirSync(snapshots, { recursive: true });
 
   const stages: Record<string, StageResult> = {};
@@ -317,7 +317,7 @@ export async function processApi(
   stages.mcp = stage(mcp.ok ? "pass" : "fail", 0, mcp.detail);
 
   const pyFile = join(generation, "sdk.py");
-  const py = await runCommand("python3", ["-m", "py_compile", pyFile]);
+  const py = await runCommand("python3", ["-B", "-m", "py_compile", pyFile]);
   stages.py_sdk = stage(py.ok ? "pass" : "fail", 0, py.detail);
 
   const goFile = join(generation, "sdk.go");

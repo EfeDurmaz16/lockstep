@@ -41,7 +41,7 @@ async function widgetSteps(): Promise<{
   const spec = resolve("examples/widget/openapi.yaml");
   const ir = parseOpenApi(spec, readFileSync(spec, "utf8"));
   const files = generateSurfaces(ir).files;
-  const goodDir = resolve("experiments/generation/widget-drift-good");
+  const goodDir = resolve("experiments/generation/out/widget-drift-good");
   writeGenerated(goodDir, files);
   const server = await startWidgetServer(0);
   const created = await fetch(`${server.url}/users`, {

@@ -16,6 +16,7 @@ describe("cli help", () => {
     const help = formatHelp(undefined, true);
     expect(help).toContain("polar-read");
     expect(help).toContain("campaign");
+    expect(help).toContain("generation-lab");
   });
 
   it("explains a single command", () => {

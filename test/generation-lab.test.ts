@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { inventorySpec, loadCorpus } from "../src/generation-lab.js";
+import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces } from "../src/generate.js";
+
+describe("generation lab inventory", () => {
+  it("counts operations, schemas, and local refs on the widget spec", () => {
+    const text = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+    const inv = inventorySpec(text);
+    expect(inv.openapi_version).toMatch(/^3\./);
+    expect(inv.operations).toBe(5);
+    expect(inv.paths).toBeGreaterThan(0);
+    expect(inv.schemas).toBeGreaterThan(0);
+    expect(inv.remote_refs).toBe(0);
+  });
+
+  it("does not count security schemes as header or cookie parameters", () => {
+    const inv = inventorySpec(`openapi: 3.0.3
+info: { title: Auth Only, version: "1" }
+components:
+  securitySchemes:
+    api_key:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+paths:
+  /ok:
+    get:
+      responses:
+        "200": { description: ok }
+`);
+    expect(inv.header_params).toBe(0);
+    expect(inv.cookie_params).toBe(0);
+    expect(inv.auth_schemes).toEqual(["api_key:apiKey:header", "session:apiKey:cookie"]);
+  });
+
+  it("loads the corpus index without inventing entries", () => {
+    const corpus = loadCorpus(process.cwd());
+    expect(corpus.length).toBeGreaterThanOrEqual(70);
+    expect(corpus.every((item) => item.id && item.name)).toBe(true);
+    expect(corpus.some((item) => item.id === "stripe")).toBe(true);
+    expect(corpus.some((item) => item.id === "digitalocean-split")).toBe(true);
+  });
+});
+
+describe("generation fixtures", () => {
+  it("generates valid Python for duplicated path parameters", () => {
+    const file = resolve("experiments/generation/fixtures/dup-path-params.yaml");
+    const ir = parseOpenApi(file, readFileSync(file, "utf8"));
+    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+    expect(py.match(/project_gid/g)?.length).toBeGreaterThan(0);
+    expect(py).not.toContain("project_gid: str, project_gid: str");
+  });
+});

@@ -1,0 +1,924 @@
+[
+  {
+    "id": "widget",
+    "name": "Widget fixture",
+    "file": "examples/widget/openapi.yaml",
+    "category": "demo",
+    "why": "Local CRUD fixture used by the product tests.",
+    "bundled": true,
+    "source_kind": "local"
+  },
+  {
+    "id": "harbor",
+    "name": "Harbor",
+    "file": "examples/harbor/openapi.yaml",
+    "category": "demo",
+    "why": "Local reference environment, not a customer.",
+    "bundled": true,
+    "source_kind": "local"
+  },
+  {
+    "id": "customer",
+    "name": "Customer example",
+    "file": "examples/customer/openapi.yaml",
+    "category": "demo",
+    "why": "Local customer-shaped fixture shipped with the repo.",
+    "bundled": true,
+    "source_kind": "local"
+  },
+  {
+    "id": "jikan",
+    "name": "Jikan",
+    "file": "examples/jikan/openapi.yaml",
+    "category": "public-data",
+    "why": "Local Jikan slice used for published-client path-lie work.",
+    "bundled": true,
+    "source_kind": "local"
+  },
+  {
+    "id": "whop",
+    "name": "Whop public user slice",
+    "file": "examples/whop/openapi.yaml",
+    "repository": "https://github.com/whopio/whop-mcp-server",
+    "category": "payments",
+    "why": "Thin official-derived public GET slice. Full Whop OpenAPI is gitignored.",
+    "bundled": true,
+    "source_kind": "local"
+  },
+  {
+    "id": "digitalocean-split",
+    "name": "DigitalOcean API (split source)",
+    "file": "experiments/corpus/snapshots/digitalocean/DigitalOcean-public.v2.yaml",
+    "repository": "https://github.com/digitalocean/openapi",
+    "category": "cloud",
+    "why": "Official multi-file OpenAPI tree. Tests local sibling $ref bundling.",
+    "bundled": false,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "digitalocean",
+    "name": "DigitalOcean API (bundled)",
+    "url": "https://api-engineering.nyc3.digitaloceanspaces.com/spec-ci/DigitalOcean-public.v2.yaml",
+    "repository": "https://github.com/digitalocean/openapi",
+    "category": "cloud",
+    "why": "Official bundled public v2 spec published by DigitalOcean.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "openfoodfacts",
+    "name": "Open Food Facts",
+    "file": "experiments/corpus/snapshots/off-api-v2.yaml",
+    "repository": "https://github.com/openfoodfacts/openfoodfacts-server",
+    "category": "public-data",
+    "why": "Official v2 OpenAPI snapshot already fetched for the live lab.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "coingecko",
+    "name": "CoinGecko Demo API",
+    "file": "experiments/corpus/snapshots/coingecko-demo.json",
+    "category": "public-data",
+    "why": "Official demo API snapshot already fetched.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "discourse",
+    "name": "Discourse",
+    "file": "experiments/corpus/snapshots/discourse-2026-07-29-openapi.yml",
+    "repository": "https://github.com/discourse/discourse",
+    "category": "comms",
+    "why": "Official Discourse OpenAPI snapshot from the evolve pair.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "cloudflare",
+    "name": "Cloudflare API",
+    "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+    "repository": "https://github.com/cloudflare/api-schemas",
+    "category": "cloud",
+    "why": "Official Cloudflare OpenAPI schemas repo.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "klaviyo",
+    "name": "Klaviyo API",
+    "url": "https://raw.githubusercontent.com/klaviyo/openapi/main/openapi/stable.json",
+    "repository": "https://github.com/klaviyo/openapi",
+    "category": "email",
+    "why": "Official full GA spec used for Klaviyo docs and SDKs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "kubernetes",
+    "name": "Kubernetes API",
+    "url": "https://raw.githubusercontent.com/kubernetes/kubernetes/master/api/openapi-spec/swagger.json",
+    "repository": "https://github.com/kubernetes/kubernetes",
+    "category": "infra",
+    "why": "Official Kubernetes OpenAPI for the core API.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "gitea",
+    "name": "Gitea API",
+    "url": "https://gitea.com/swagger.v1.json",
+    "repository": "https://github.com/go-gitea/gitea",
+    "category": "infra",
+    "why": "Official live Swagger for Gitea HTTP API.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "harbor-cncf",
+    "name": "CNCF Harbor",
+    "url": "https://raw.githubusercontent.com/goharbor/harbor/main/api/v2.0/swagger.yaml",
+    "repository": "https://github.com/goharbor/harbor",
+    "category": "infra",
+    "why": "Official Harbor registry Swagger 2.0.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry API",
+    "url": "https://raw.githubusercontent.com/getsentry/sentry-api-schema/main/openapi-derefed.json",
+    "repository": "https://github.com/getsentry/sentry-api-schema",
+    "category": "ops",
+    "why": "Official dereferenced Sentry OpenAPI.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "snyk",
+    "name": "Snyk REST API",
+    "url": "https://api.snyk.io/rest/openapi/2026-03-25",
+    "repository": "https://github.com/snyk/user-docs",
+    "category": "security",
+    "why": "Official versioned Snyk REST OpenAPI. The unversioned /rest/openapi URL is a version catalog, not a spec.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "n8n",
+    "name": "n8n Public API",
+    "url": "https://raw.githubusercontent.com/n8n-io/n8n/master/packages/cli/src/public-api/v1/openapi.yml",
+    "repository": "https://github.com/n8n-io/n8n",
+    "category": "ops",
+    "why": "Official n8n public API OpenAPI in the source tree. Paths are local $ref files; a lone download has 0 operations.",
+    "bundled": false,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "grafana",
+    "name": "Grafana HTTP API",
+    "url": "https://raw.githubusercontent.com/grafana/grafana/main/public/api-merged.json",
+    "repository": "https://github.com/grafana/grafana",
+    "category": "ops",
+    "why": "Grafana publishes a merged HTTP API description in-tree.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "petstore-expanded",
+    "name": "Swagger Petstore expanded",
+    "url": "https://raw.githubusercontent.com/swagger-api/swagger-petstore/master/src/main/resources/openapi.yaml",
+    "repository": "https://github.com/swagger-api/swagger-petstore",
+    "category": "demo",
+    "why": "Official expanded Petstore used by swagger-codegen fixtures.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "noaa-weather",
+    "name": "NOAA Weather.gov",
+    "url": "https://api.weather.gov/openapi.json",
+    "repository": "https://github.com/weather-gov/api",
+    "category": "weather",
+    "why": "Official OpenAPI 3.1 for the National Weather Service API.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "wikipedia-rest",
+    "name": "Wikimedia REST API",
+    "url": "https://en.wikipedia.org/api/rest_v1/?spec",
+    "repository": "https://github.com/wikimedia/restbase",
+    "category": "public-data",
+    "why": "Official live OpenAPI 3.0.1 served by Wikipedia REST.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "met-norway",
+    "name": "MET Norway Locationforecast",
+    "url": "https://api.met.no/weatherapi/locationforecast/2.0/swagger",
+    "repository": "https://github.com/metno",
+    "category": "weather",
+    "why": "Official Swagger 2 locationforecast service definition.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "typesense",
+    "name": "Typesense",
+    "url": "https://raw.githubusercontent.com/typesense/typesense-api-spec/master/openapi.yml",
+    "repository": "https://github.com/typesense/typesense-api-spec",
+    "category": "search",
+    "why": "Official Typesense OpenAPI.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "algolia-search",
+    "name": "Algolia Search",
+    "url": "https://raw.githubusercontent.com/algolia/api-clients-automation/main/specs/bundled/search.yml",
+    "repository": "https://github.com/algolia/api-clients-automation",
+    "category": "search",
+    "why": "Official bundled Algolia Search OpenAPI from their codegen repo.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "neon",
+    "name": "Neon API",
+    "url": "https://neon.tech/api_spec/release/v2.json",
+    "repository": "https://github.com/neondatabase/website",
+    "category": "cloud",
+    "why": "Official Neon management API spec used by their docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "nasa-apod",
+    "name": "NASA APOD",
+    "url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/main/APIs/nasa.gov/apod/1.0.0/openapi.yaml",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "public-data",
+    "why": "OpenAPI Directory copy of the NASA APOD description.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "netlify",
+    "name": "Netlify API",
+    "url": "https://api.apis.guru/v2/specs/netlify.com/2.15.0/swagger.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "cloud",
+    "why": "OpenAPI Directory copy of Netlify's published spec.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "trello",
+    "name": "Trello API",
+    "url": "https://api.apis.guru/v2/specs/trello.com/1.0/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "productivity",
+    "why": "OpenAPI Directory copy of Trello REST.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "vimeo",
+    "name": "Vimeo API",
+    "url": "https://api.apis.guru/v2/specs/vimeo.com/3.4/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "comms",
+    "why": "OpenAPI Directory copy of Vimeo API 3.4.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "zoom",
+    "name": "Zoom API",
+    "url": "https://api.apis.guru/v2/specs/zoom.us/2.0.0/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "comms",
+    "why": "OpenAPI Directory copy of Zoom API 2.0.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "webflow",
+    "name": "Webflow API",
+    "url": "https://api.apis.guru/v2/specs/webflow.com/2023-03-01T164537Z/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "productivity",
+    "why": "OpenAPI Directory copy of Webflow Data API.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "braze",
+    "name": "Braze API",
+    "url": "https://api.apis.guru/v2/specs/braze.com/1.0.0/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "comms",
+    "why": "OpenAPI Directory copy of Braze REST.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "postmark",
+    "name": "Postmark Server API",
+    "url": "https://api.apis.guru/v2/specs/postmarkapp.com/server/1.0.0/swagger.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "email",
+    "why": "OpenAPI Directory copy of Postmark server API.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "launchdarkly",
+    "name": "LaunchDarkly API",
+    "url": "https://api.apis.guru/v2/specs/launchdarkly.com/5.3.0/swagger.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "ops",
+    "why": "OpenAPI Directory copy. First-party host requires an Authorization header.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "circleci-v1",
+    "name": "CircleCI API v1",
+    "url": "https://api.apis.guru/v2/specs/circleci.com/v1/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "infra",
+    "why": "OpenAPI Directory copy of CircleCI v1. Live v2 OpenAPI URL returned 404.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "mastodon",
+    "name": "Mastodon API",
+    "url": "https://api.apis.guru/v2/specs/mastodon.local/1.0/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "comms",
+    "why": "OpenAPI Directory Mastodon REST description. Mastodon itself is not OAS-first.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "apple-asc",
+    "name": "App Store Connect",
+    "url": "https://api.apis.guru/v2/specs/apple.com/app-store-connect/1.4.1/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "productivity",
+    "why": "OpenAPI Directory copy of App Store Connect API.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "youtube",
+    "name": "YouTube Data API",
+    "url": "https://api.apis.guru/v2/specs/googleapis.com/youtube/v3/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "public-data",
+    "why": "OpenAPI Directory copy of Google YouTube Data API v3.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "google-drive",
+    "name": "Google Drive API",
+    "url": "https://api.apis.guru/v2/specs/googleapis.com/drive/v3/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "productivity",
+    "why": "OpenAPI Directory copy of Google Drive v3.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "tvmaze",
+    "name": "TVmaze",
+    "url": "https://api.apis.guru/v2/specs/tvmaze.com/1.0/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "public-data",
+    "why": "OpenAPI Directory copy of the public TVmaze API.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "exchangerate-api",
+    "name": "ExchangeRate-API",
+    "url": "https://api.apis.guru/v2/specs/exchangerate-api.com/4/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "public-data",
+    "why": "OpenAPI Directory copy of ExchangeRate-API v4.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "apis-guru",
+    "name": "APIs.guru directory",
+    "url": "https://api.apis.guru/v2/specs/apis.guru/2.2.0/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "public-data",
+    "why": "Official OpenAPI for the APIs.guru directory itself.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "spotify",
+    "name": "Spotify Web API",
+    "url": "https://api.apis.guru/v2/specs/spotify.com/sonallux/2023.2.27/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "public-data",
+    "why": "Directory copy of the community reconstruction of Spotify's official OpenAPI.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "onepassword-connect",
+    "name": "1Password Connect",
+    "url": "https://api.apis.guru/v2/specs/1password.local/connect/1.5.7/openapi.json",
+    "repository": "https://github.com/APIs-guru/openapi-directory",
+    "category": "security",
+    "why": "OpenAPI Directory copy of 1Password Connect.",
+    "bundled": true,
+    "source_kind": "openapi-directory"
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe API",
+    "url": "https://raw.githubusercontent.com/stripe/openapi/master/latest/openapi.spec3.json",
+    "category": "payments",
+    "why": "Large payments spec with cursors, expandable fields, and v1 plus v2.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "plaid",
+    "name": "Plaid",
+    "url": "https://raw.githubusercontent.com/plaid/plaid-openapi/master/2020-09-14.yml",
+    "category": "payments",
+    "why": "Banking oneOf variants and mixed pagination in one mid-size YAML.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "square",
+    "name": "Square",
+    "url": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
+    "category": "payments",
+    "why": "Payments plus catalog in one spec with Square-Version headers.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "adyen",
+    "name": "Adyen Checkout v71",
+    "url": "https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+    "category": "payments",
+    "why": "Small OpenAPI 3.1 surface with payment-method discriminators.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "paypal",
+    "name": "PayPal Orders v2",
+    "url": "https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json",
+    "category": "payments",
+    "why": "Small OAuth checkout spec with HATEOAS links and oneOf.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "github",
+    "name": "GitHub REST API",
+    "url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+    "category": "infra",
+    "why": "Huge official REST description with missing securitySchemes.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel API",
+    "url": "https://openapi.vercel.sh/",
+    "category": "infra",
+    "why": "Live official OpenAPI for team and project scoped deploy APIs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "docker",
+    "name": "Docker Engine API",
+    "url": "https://raw.githubusercontent.com/moby/moby/master/api/swagger.yaml",
+    "category": "infra",
+    "why": "Compact Swagger 2.0 spec with hijacked streams and exec.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "twilio",
+    "name": "Twilio API v2010",
+    "url": "https://raw.githubusercontent.com/twilio/twilio-oai/main/spec/json/twilio_api_v2010.json",
+    "category": "comms",
+    "why": "Form-urlencoded Twilio core API with nested subresources.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "slack",
+    "name": "Slack Web API",
+    "url": "https://raw.githubusercontent.com/slackapi/slack-api-specs/master/web-api/slack_web_openapi_v2.json",
+    "category": "comms",
+    "why": "Swagger 2.0 method-as-path Web API with OAuth scopes.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "discord",
+    "name": "Discord HTTP API",
+    "url": "https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json",
+    "category": "comms",
+    "why": "OpenAPI 3.1 bot and OAuth routes with component oneOfs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "zendesk",
+    "name": "Zendesk Support",
+    "url": "https://developer.zendesk.com/zendesk/oas.yaml",
+    "category": "support",
+    "why": "Official Support OAS with tickets, attachments, and export cursors.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "etsy",
+    "name": "Etsy Open API v3",
+    "url": "https://www.etsy.com/openapi/generated/oas/3.0.0.json",
+    "category": "ecommerce",
+    "why": "Live shop-scoped commerce spec with multipart listing images.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI API",
+    "url": "https://raw.githubusercontent.com/openai/openai-openapi/master/openapi.yaml",
+    "category": "ai",
+    "why": "Official 3.1 spec with SSE, multipart uploads, and structured outputs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "deepgram",
+    "name": "Deepgram REST API",
+    "url": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
+    "category": "ai",
+    "why": "Small AI spec with binary audio and OpenAPI 3.1.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "jira",
+    "name": "Jira Cloud platform",
+    "url": "https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json",
+    "category": "enterprise",
+    "why": "Issue field bags, JQL, and experimental operations in one live spec.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "confluence",
+    "name": "Confluence Cloud",
+    "url": "https://developer.atlassian.com/cloud/confluence/swagger.v3.json",
+    "category": "enterprise",
+    "why": "Smaller Atlassian sibling with CQL and content-body variants.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "box",
+    "name": "Box Platform",
+    "url": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
+    "category": "enterprise",
+    "why": "Files, collaborations, multipart uploads, and webhook CRUD.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "asana",
+    "name": "Asana",
+    "url": "https://raw.githubusercontent.com/Asana/openapi/master/defs/asana_oas.yaml",
+    "category": "productivity",
+    "why": "opt_fields sparse fieldsets and cursor pagination.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "petstore3",
+    "name": "Swagger Petstore 3",
+    "url": "https://petstore3.swagger.io/api/v3/openapi.json",
+    "category": "demo",
+    "why": "Tiny official OpenAPI 3 fixture used by generators.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "httpbin",
+    "name": "httpbin",
+    "url": "https://httpbin.org/spec.json",
+    "category": "demo",
+    "why": "Tiny live Swagger 2.0 HTTP echo service spec.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "jsonplaceholder",
+    "name": "JSONPlaceholder (unofficial)",
+    "url": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
+    "category": "demo",
+    "why": "Unofficial tiny CRUD spec for the public fake REST API.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "pokeapi",
+    "name": "PokeAPI",
+    "url": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+    "category": "public-data",
+    "why": "Official small read-only game-data API with offset pages.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "open-meteo",
+    "name": "Open-Meteo Forecast",
+    "url": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi/forecast.yml",
+    "category": "weather",
+    "why": "Small official forecast spec with dense query enums.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "restcountries",
+    "name": "REST Countries (unofficial)",
+    "url": "https://raw.githubusercontent.com/api-evangelist/rest-countries/main/openapi/rest-countries-all-api-openapi.yml",
+    "category": "public-data",
+    "why": "Unofficial v3.1 country lookup spec; no official OAS exists.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "incident-io",
+    "name": "incident.io",
+    "url": "https://api.incident.io/v1/openapiV3.json",
+    "category": "ops",
+    "why": "Live official OpenAPI v3 from the public utilities endpoint.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "polar",
+    "name": "Polar API",
+    "url": "https://docs.polar.sh/openapi.json",
+    "category": "payments",
+    "why": "Official merchant-of-record API with checkouts and subscriptions.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "resend",
+    "name": "Resend",
+    "url": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
+    "category": "email",
+    "why": "Small official email API with cursor pagination and 3.1.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "notion",
+    "name": "Notion API",
+    "url": "https://developers.notion.com/openapi.json",
+    "category": "productivity",
+    "why": "Official 3.1 Notion REST spec served from developer docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "okta",
+    "name": "Okta Management",
+    "url": "https://raw.githubusercontent.com/okta/okta-management-openapi-spec/master/dist/current/management-minimal.yaml",
+    "category": "identity",
+    "why": "Current official management-minimal YAML for Okta admin APIs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "ramp",
+    "name": "Ramp Developer API",
+    "url": "https://docs.ramp.com/openapi/developer-api.json",
+    "category": "payments",
+    "why": "Canonical spend-card developer schema linked from Ramp docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "sendgrid",
+    "name": "SendGrid Mail v3",
+    "url": "https://raw.githubusercontent.com/twilio/sendgrid-oai/main/spec/json/tsg_mail_v3.json",
+    "category": "email",
+    "why": "Small official mail-send slice after the SendGrid OAI repo split.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "petstore",
+    "name": "Swagger Petstore 2",
+    "url": "https://petstore.swagger.io/v2/swagger.json",
+    "category": "demo",
+    "why": "Classic tiny Swagger 2.0 generator fixture.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "gitlab",
+    "name": "GitLab REST API",
+    "url": "https://gitlab.com/gitlab-org/gitlab/-/raw/master/doc/api/openapi/openapi_v3.yaml",
+    "category": "infra",
+    "why": "Official auto-generated OpenAPI 3.0 for GitLab REST.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "pagerduty",
+    "name": "PagerDuty REST API",
+    "url": "https://raw.githubusercontent.com/PagerDuty/api-schema/main/reference/REST/openapiv3.json",
+    "category": "ops",
+    "why": "Official REST OpenAPI used for Postman import.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "hetzner",
+    "name": "Hetzner Cloud API",
+    "url": "https://docs.hetzner.cloud/cloud.spec.json",
+    "category": "cloud",
+    "why": "Official live cloud.spec.json for servers, networks, and volumes.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "elevenlabs",
+    "name": "ElevenLabs API",
+    "url": "https://api.elevenlabs.io/openapi.json",
+    "category": "ai",
+    "why": "Live official 3.1 spec from the public API host.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "assemblyai",
+    "name": "AssemblyAI API",
+    "url": "https://www.assemblyai.com/docs/openapi.json",
+    "category": "ai",
+    "why": "Official 3.1 speech-to-text REST spec from docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "auth0",
+    "name": "Auth0 Management API",
+    "url": "https://auth0.com/docs/oas/management/v2/management-api-oas.json",
+    "category": "identity",
+    "why": "Official Management API OpenAPI 3.1 linked from Auth0 docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "appwrite",
+    "name": "Appwrite Server",
+    "url": "https://raw.githubusercontent.com/appwrite/specs/main/specs/latest/open-api3-latest-server.json",
+    "category": "backend",
+    "why": "Official latest OpenAPI 3 server spec from appwrite/specs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "replicate",
+    "name": "Replicate API",
+    "url": "https://api.replicate.com/openapi.json",
+    "category": "ai",
+    "why": "Live official predictions and models spec under 100 KB.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "clerk",
+    "name": "Clerk Backend API",
+    "url": "https://raw.githubusercontent.com/clerk/openapi-specs/main/bapi/2021-02-05.yml",
+    "category": "identity",
+    "why": "Official versioned backend API YAML from clerk/openapi-specs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "workos",
+    "name": "WorkOS API",
+    "url": "https://raw.githubusercontent.com/workos/openapi-spec/main/spec/open-api-spec.yaml",
+    "category": "identity",
+    "why": "Official 3.1.1 WorkOS REST spec for SSO and directory sync.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "posthog",
+    "name": "PostHog API",
+    "url": "https://app.posthog.com/api/schema/",
+    "category": "analytics",
+    "why": "Live official schema endpoint used to generate PostHog API docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "intercom",
+    "name": "Intercom API 2.16",
+    "url": "https://raw.githubusercontent.com/intercom/Intercom-OpenAPI/main/descriptions/2.16/api.intercom.io.yaml",
+    "category": "support",
+    "why": "Official current Intercom REST description used for SDK generation.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "bitbucket",
+    "name": "Bitbucket Cloud API",
+    "url": "https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json",
+    "category": "infra",
+    "why": "Official Atlassian-hosted OpenAPI 3 for Bitbucket Cloud.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "mailchimp",
+    "name": "Mailchimp Marketing API",
+    "url": "https://api.mailchimp.com/schema/3.0/Swagger.json",
+    "category": "email",
+    "why": "Official Swagger 2.0 Marketing API self-description.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "beehiiv",
+    "name": "beehiiv API Reference",
+    "url": "https://developers.beehiiv.com/openapi/api-reference.yaml",
+    "category": "email",
+    "why": "Official OpenAPI 3.1 publications and posts slice from developer docs.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "attio",
+    "name": "Attio REST API",
+    "url": "https://api.attio.com/openapi/api",
+    "category": "crm",
+    "why": "Top prospect. Official OpenAPI 3.1, no first-party REST SDK.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "buttondown",
+    "name": "Buttondown",
+    "url": "https://raw.githubusercontent.com/buttondown/openapi/main/openapi.json",
+    "category": "email",
+    "why": "Top prospect. They publish a spec and say they do not ship SDKs.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "kit",
+    "name": "Kit API v4",
+    "url": "https://developers.kit.com/api-reference/v4.json",
+    "category": "email",
+    "why": "Top prospect. Official OpenAPI 3.0.3, no REST SDK.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  },
+  {
+    "id": "column",
+    "name": "Column",
+    "url": "https://raw.githubusercontent.com/column/openapi/main/openapi.yaml",
+    "category": "finance",
+    "why": "Top prospect. Docs tell you to generate clients from the spec.",
+    "bundled": true,
+    "source_kind": "official-github"
+  },
+  {
+    "id": "customer-io-track",
+    "name": "Customer.io Track API",
+    "url": "https://docs.customer.io/files/journeys-track.json",
+    "category": "comms",
+    "why": "Top prospect. Docs say OpenAPI 3.0; file is 3.1.0.",
+    "bundled": true,
+    "source_kind": "official-docs"
+  }
+]
