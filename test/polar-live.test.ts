@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPolarMatrix, formatPolarProbe, type PolarMatrixResult } from "../src/polar-live.js";
+import { firstSlug, formatPolarMatrix, formatPolarProbe, type PolarMatrixResult } from "../src/polar-live.js";
 
 describe("polar live summaries", () => {
   it("prints status and keys, not bodies", () => {
@@ -49,5 +49,10 @@ describe("polar live summaries", () => {
     expect(text).toContain("PASS retrieve");
     expect(text).toContain("2/2 HTTP 2xx");
     expect(text).not.toContain("org_x");
+  });
+
+  it("captures slug from a list envelope without requiring a network call", () => {
+    expect(firstSlug({ items: [{ id: "org_x", slug: "acme" }], pagination: {} })).toBe("acme");
+    expect(firstSlug({ items: [] })).toBeUndefined();
   });
 });

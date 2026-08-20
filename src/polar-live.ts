@@ -70,6 +70,12 @@ export function firstId(body: unknown): string | undefined {
   return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
+export function firstSlug(body: unknown): string | undefined {
+  const item = firstItem(body);
+  const slug = item?.slug;
+  return typeof slug === "string" && slug.length > 0 ? slug : undefined;
+}
+
 function summarize(id: string | undefined, path: string, status: number, body: unknown, ms?: number): PolarProbe {
   const record = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
   const items = record && Array.isArray(record.items) ? record.items : undefined;

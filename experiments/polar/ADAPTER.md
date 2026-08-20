@@ -23,4 +23,6 @@ Rule used for the table:
 
 That is deterministic from the installed TypeScript types. It is not an LLM guess.
 
-`src/polar-official.ts` is the versioned map. `experiments/polar/clients/official-ts/sdk.ts` is the harness-shaped wrapper. Environment is always sandbox. Production is refused.
+Python `polar-sdk==1.0.0a17` uses the same resources with snake_case (`checkout_links`, `list_webhook_endpoints`). `src/polar-python.ts` is that map. `refunds.get` does not exist on the Python client.
+
+`src/polar-official.ts` is the versioned TypeScript map. `experiments/polar/clients/official-ts/sdk.ts` is the harness-shaped wrapper. Environment is always sandbox. Production is refused.

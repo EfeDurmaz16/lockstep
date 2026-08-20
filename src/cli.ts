@@ -23,6 +23,7 @@ import type { ApiIR } from "./ir.js";
 import { loadEnv } from "./env.js";
 import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
+import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 
 function usage(): never {
   process.stderr.write(`lockstep <command>
@@ -49,7 +50,7 @@ function usage(): never {
   demo-evolve
   bakeoff
   polar-read [--matrix] [--limit N] [--json]
-  polar-compare [--limit N] [--json]
+  polar-compare [--limit N] [--json] [--python]
   run <openapi-or-url>
 `);
   process.exit(2);
@@ -387,6 +388,15 @@ async function main(): Promise<void> {
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 5;
     const asJson = argv.includes("--json");
+    if (argv.includes("--python")) {
+      const result = await comparePolarPython(Number.isFinite(limit) ? limit : 5);
+      process.stdout.write(
+        asJson
+          ? `${JSON.stringify({ package: result.package, python: result.python, matched: result.matched, compared: result.compared, rows: result.rows })}\n`
+          : formatPolarPythonCompare(result),
+      );
+      process.exit(result.compared > 0 && result.matched === result.compared ? 0 : 1);
+    }
     const result = await comparePolarOfficial(Number.isFinite(limit) ? limit : 5);
     process.stdout.write(asJson ? `${JSON.stringify({ package: result.package, matched: result.matched, compared: result.compared, rows: result.rows })}\n` : formatPolarOfficialCompare(result));
     process.exit(result.matched === result.compared ? 0 : 1);

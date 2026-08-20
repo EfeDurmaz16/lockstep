@@ -45,17 +45,21 @@ After the fixes: generated TypeScript `organizations.list` matched live HTTP. Ge
 
 ## Official Python
 
-Two lines exist on the `polar-sdk` name. This machine has Python 3.9. `pip install --pre polar-sdk` installed **0.32.0** (Speakeasy `polar_sdk.Polar`). Preview `1.0.0a17` (`polar.v2026_04`) is not installable here.
+Two lines exist on the `polar-sdk` name.
 
-0.32.0 `list_organizations` was executed on sandbox with `server="sandbox"`. Wire: GET `/v1/organizations/`, no `Polar-Version` header.
+| Package | Python | Client | Envelope vs HTTP | Polar-Version |
+| --- | --- | --- | --- | --- |
+| 0.32.0 (Speakeasy `polar_sdk`) | 3.9 | `Polar(server="sandbox")` | `{ next, result }` | absent |
+| **1.0.0a17** (`polar.v2026_04`) | 3.11+ | `Polar(environment="sandbox")` | `{ items, pagination }` | present |
 
-After unwrap (`response.result` → `{ items, pagination }`):
+Preview `1.0.0a17` was executed on Python 3.11. 17/19 empty-list bodies matched HTTP. `organizations:list` and `organizations:get` did not.
 
-| Layer | What we saw | Class |
-| --- | --- | --- |
-| Envelope | SDK returns `{ next, result }`, HTTP returns `{ items, pagination }` | adapter / SDK pagination wrapper |
-| Timestamps | HTTP `2026-01-18T22:49:42.754584Z`, SDK `2026-01-18 22:49:42.754584+00:00` | deserialization, same instant |
-| Extra nulls | `customer_portal_settings.customer` and `subscription.pause` are null on the SDK object | pydantic defaults |
-| Dropped fields | HTTP has `bio`, `blog`, `company`, pledge fields, and others. The 0.32.0 `Organization` model has 24 fields and does not include those names | schema lag on the Speakeasy line |
+HTTP Organization includes `bio`, `blog`, `company`, `location`, `twitter_username`, pledge fields, `notification_settings`, and `feature_settings.unit_based_pricing_enabled`. Polar OpenAPI 2026-04 `Organization` has 28 properties and names none of those. Official TypeScript `@next` keeps the extra keys because it returns JSON. Official Python drops them because the dataclass follows the spec.
 
-Do not headline this as a Polar API bug. Official TypeScript `@next` / `2026-04` matched HTTP. This is the older Python package dropping fields it does not model. Re-run on Python 3.11+ with `polar-sdk==1.0.0a17` before treating it as a current-client finding.
+Python also fills optional spec fields the wire omitted (`customer_portal_settings.customer`, `subscription.pause`).
+
+Classification: spec lag plus typed-client defaults. **Not a current Polar SDK bug.** The 0.32.0 envelope mismatch is package history. The undocumented Organization fields remain on 1.0.0a17.
+
+Deeper reads on the same sandbox: `limit=1` and `slug=` returned the same Organization shape. A missing UUID get was HTTP 4xx and the Python client raised.
+
+Command: `lockstep polar-compare --python`. Requires `POLAR_PYTHON` pointing at 3.11+ with `polar-sdk==1.0.0a17`.
