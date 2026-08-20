@@ -39,4 +39,5 @@ This measures discoverability, not model skill.
 
 Conclusion: CLI and MCP expose the same Harbor operations the IR already has.
 Skills mention paths. That is not evidence that a model does the task better.
-Stop investing in agent surfaces until a real model bakeoff is funded.
+
+A later code-mode session ran the 20 tasks through generated `search` and `execute` against the Harbor reference server. Completion 20/20. Tools stayed at two. See `mcp-session.md`.

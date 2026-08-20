@@ -22,6 +22,7 @@ describe("cli help", () => {
     expect(help).toContain("types <file.d.ts|.pyi>");
     expect(help).toContain("patrol [--date");
     expect(help).toContain("ci-proof");
+    expect(help).toContain("mcp-bakeoff");
   });
 
   it("explains a single command", () => {

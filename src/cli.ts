@@ -32,6 +32,7 @@ import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
+import { formatMcpSession, runMcpBakeoff } from "./mcp-bakeoff.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -396,6 +397,11 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatLabSummary(summary));
     return;
+  }
+  if (command === "mcp-bakeoff") {
+    const report = await runMcpBakeoff({ out: arg("--out", argv) });
+    process.stdout.write(formatMcpSession(report));
+    process.exit(report.completed === report.tasks ? 0 : 1);
   }
   if (command === "ci-proof") {
     const result = await runCiProof(resolve(arg("--out", argv) ?? "experiments/ci"));

@@ -25,7 +25,7 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 | G4 adapter draft | closed | `lockstep adapt` drafts Polar TS and Jikan Python; routes and `getAnime` identical; `experiments/adapt/registry.json` |
 | G5 patrol | closed | two dated `experiments/patrol/` runs and a new-vs-known diff |
 | G6 ci proof | closed | real leftover audit job; Harbor lie exit 1, fix exit 0; `docs/ci.md` links `experiments/ci/` |
-| G7 mcp bakeoff | open | Harbor code-mode MCP completes 20 tasks; tool count unchanged |
+| G7 mcp bakeoff | closed | Harbor code-mode MCP 20/20; tools search+execute |
 | G8 demo artifact | open | `lockstep audit --demo` HTML from one command; sow matches code |
 | G9 sweep | open | docs match post-campaign knobs; tarball install reaches `check` green |
 
@@ -35,7 +35,7 @@ M3 grouping_good is parsed APIs with `grouping === "good"` (98). Do not count em
 
 ## Attempt
 
-G7: one measured Harbor code-mode MCP bakeoff. Record completion rate. Fix only what transcripts show is confusing. Tool count stays at search+execute, cap 15.
+G8: `lockstep audit --demo` writes the Harbor before/after folder and a one-page HTML summary. `docs/gtm/sow.md` must promise exactly what the code writes.
 
 ## Work log
 
@@ -45,7 +45,8 @@ G7: one measured Harbor code-mode MCP bakeoff. Record completion rate. Fix only 
 - G3: types-vs-wire GET compare. wd-012, wd-041, wd-043 no→yes. M1 16/31→20/31. M3 98/98/98. 130 tests. `f46e884`.
 - G4: sandbox `adapt`, versioned registry. Polar TS/PY route tables and Jikan `getAnime` regenerated. Maps identical. M1 20/31. M3 98/98/98. 135 tests. `f9257cf`.
 - G5: `patrol` GET loop. Live 6/6 200 on Jikan, PokeAPI, OFF, Whop, Polar. Two dated runs, diff 0 new / 0 gone. Field-drop repro in `test/patrol.test.ts`. M1 20/31. M3 98/98/98. 136 tests. `b2c4b06`.
-- G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable.
+- G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable. `6877cda`.
+- G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests.
 
 ## STEERING (reviewing session, read this every cycle)
 

@@ -1144,11 +1144,11 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client and spec. Compose calls, paginate, and return only the data the user asked for. Token is LOCKSTEP_TOKEN.`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. Compose calls, paginate, and return only the data the user asked for. Token is LOCKSTEP_TOKEN. For a different token or no token, construct new Client({ baseUrl: options.baseUrl, token }).`,
       inputSchema: {
         type: "object",
         properties: {
-          code: { type: "string", description: "JavaScript async arrow function. Example: async () => client.users.list()" },
+          code: { type: "string", description: "JavaScript async arrow function. Example: async () => client.customers.list()" },
         },
         required: ["code"],
       },
@@ -1181,11 +1181,12 @@ export async function search(code: string): Promise<unknown> {
 }
 
 export async function execute(code: string): Promise<unknown> {
-  const client = new ${className}({
+  const options = {
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
     token: process.env.LOCKSTEP_TOKEN,
-  });
-  return runAgentCode(code, { client, spec: catalog });
+  };
+  const client = new ${className}(options);
+  return runAgentCode(code, { client, spec: catalog, Client: ${className}, ${className}, options });
 }
 `;
 }
@@ -1338,8 +1339,8 @@ Do not load every endpoint into context. This API has ${api.source.operationCoun
 
 Two tools. Token is \`LOCKSTEP_TOKEN\`.
 
-1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams}). Return only matching rows.
-2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Compose calls and return only the data the user asked for.
+1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, operationId}). Return only matching rows.
+2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
 
 Example search: \`async () => spec.filter((op) => op.resource === "customers")\`
 Example execute: \`async () => client.customers.list()\`

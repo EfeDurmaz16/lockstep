@@ -22,7 +22,7 @@ GitHub 2022-11-28 → 2026-03-10 predicted 73 breaking changes. Live observe: 0 
 - Go is generated only
 - Live observe GETs. It does not POST
 - Official SDKs need an explicit adapter. `lockstep adapt` drafts one; a human reviews it
-- Generated MCP is untested with a live agent
+- Generated MCP is code mode. Harbor search+execute session is 20/20. That is not a paid-LLM bakeoff
 - The npm package is private. Install is this repo, or `pnpm pack` plus `pnpm add -D` the tarball. See `docs/install.md`
 - `jikanpy` 4.3.2 vs Jikan HTTP is external validation, not a customer sandbox
 - Whop official TS/Python vs `GET /users/j` is external validation. Not a customer. The published docs OpenAPI is a plant-store stub

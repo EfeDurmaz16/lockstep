@@ -43,6 +43,7 @@ Lab
   types <file.d.ts|.pyi> --type Name --url <http-url>
   patrol [--date YYYY-MM-DD] [--out dir]
   ci-proof
+  mcp-bakeoff
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -142,6 +143,11 @@ the new run to the previous dated folder. Lab command.
 
 Run the leftover audit workflow against Harbor: injected Python lie fails,
 fixed Python passes. Writes experiments/ci/. Lab command.
+`,
+  "mcp-bakeoff": `lockstep mcp-bakeoff
+
+Run the 20 Harbor tasks through generated search and execute.
+Writes experiments/agents/mcp-session.json. Lab command.
 `,
 };
 
