@@ -8,15 +8,15 @@ One system. Not competing theses. Generation is infrastructure inside that loop,
 
 ## Current highest-leverage problem
 
-Wire a real published package (`@polar-sh/sdk`) through kwargs adapters once a sandbox OAT exists.
+A live published-client audit on a third-party sandbox. Harbor is the only executed published-client proof.
 
 ## Current experiment
 
-Adapter map + inspect + generated CLI help.
+Local Understand → Generate → Verify → Evolve loop.
 
 ## Last proven result
 
-Harness can call `client.customers.get({ id })` via kwargs. Harbor published Python still 4→0. Observed Harbor v2: country + cancelled. Wild headline 70 / 14% / 54%.
+`inspect` / `generate` / `check` / `diff --observe` / `regenerate` run on Harbor. country + cancelled observed. listShipments appears in regenerated SDKs. Wild headline 70 / 14% / 54%.
 
 ## Current blocker
 
@@ -24,7 +24,7 @@ No Polar sandbox token. No paying customer.
 
 ## Next action
 
-Regenerate-and-compare surfaces after a spec change. Do not invent Polar access.
+Do not invent Polar access. Next live proof needs a real OAT or another sandbox.
 
 ## Important rejected ideas
 

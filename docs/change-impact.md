@@ -47,3 +47,5 @@ node dist/src/cli.js diff \
 ```
 
 Observed: missing `country` and `status: cancelled` fail against the v2 reference API. Email becoming nullable does not fail until a client validates the response. Tested in `test/impact.test.ts`.
+
+`lockstep regenerate` compares generated surfaces after the spec change. Harbor v2 adds `listShipments`.

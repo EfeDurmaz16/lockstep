@@ -11,3 +11,4 @@ Lockstep is a compiler plus a conformance harness.
 - No em dashes in product copy.
 - No Cursor co-author trailers.
 - Tests must call a real HTTP server for conformance. Do not mock the oracle.
+- Local loop: `inspect`, `generate`, `check`, `propose`, `serve`, `diff --observe`, `regenerate`. `diff` is predicted. `diff --observe` is executed.

@@ -119,6 +119,7 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
 }
 
 function inferKind(method: HttpMethod, path: string): OperationKind {
+  if (/health|ready|livez|readyz/i.test(path)) return "action";
   const parts = path.split("/").filter(Boolean);
   const last = parts.at(-1) ?? "";
   const lastIsParam = last.startsWith("{");

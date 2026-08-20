@@ -89,6 +89,8 @@ node dist/src/cli.js audit --config examples/harbor/audit.json --base-url $URL -
 node dist/src/cli.js demo-evolve
 node dist/src/cli.js diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml --observe
 node dist/src/cli.js propose examples/harbor/openapi.yaml --out /tmp/proposed.yaml
+node dist/src/cli.js inspect examples/harbor/openapi.yaml
 node dist/src/cli.js check examples/harbor/openapi.yaml
+node dist/src/cli.js regenerate examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml
 node dist/src/cli.js init --out /tmp/lockstep.yaml
 ```

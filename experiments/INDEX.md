@@ -22,6 +22,8 @@
 | Harbor v2 | Spec diff can name surfaces | 3 breaking, 2 safe. country + cancelled observed on v2 reference API | `diff` predicted. `diff --observe` executed |
 | `propose/` | Coverage beats list quotas | Polar 20: auth+lifecycle+page, not 20 lists | Greedy atoms. Auth/pagination first |
 | `serve` | IR can host a reference API | Harbor + Polar slice check PASS | `lockstep check` / `lockstep serve` |
+| `adapter` | Official SDKs are namespaced | kwargs `customers.get({ id })` works in harness | `callStyle: kwargs`. No Polar token used |
+| `regen` | v2 should change generated methods | Harbor adds `listShipments` / `listAllShipments` | `lockstep regenerate` |
 
 ## Final question
 

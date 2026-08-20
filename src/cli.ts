@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { formatInspect } from "./adapter.js";
+import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
@@ -25,6 +26,7 @@ function usage(): never {
 
   analyze <openapi> [--out ir.json]
   inspect <openapi>
+  regenerate <old-openapi> <new-openapi>
   ingest <openapi> --out ir.json
   generate <openapi> --out <dir> [--python-lie] [--sanitize]
   check --ir ir.json --base-url <url> --gen <dir>
@@ -197,6 +199,11 @@ async function corpusStats(manifestPath: string): Promise<void> {
 async function main(): Promise<void> {
   const [command, ...argv] = process.argv.slice(2);
   if (!command) usage();
+  if (command === "regenerate") {
+    if (!argv[0] || !argv[1]) usage();
+    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(argv[0])), loadOpenApi(resolve(argv[1])))));
+    return;
+  }
   if (command === "inspect") {
     if (!argv[0]) usage();
     process.stdout.write(formatInspect(loadOpenApi(resolve(argv[0]))));
@@ -329,6 +336,7 @@ async function main(): Promise<void> {
     process.stdout.write(`${before.name} ${before.version}: ${before.source.operationCount} operations\n`);
     process.stdout.write("GENERATE\n");
     process.stdout.write(`  ${Object.keys(generated.files).filter((name) => !name.startsWith("skills/")).join("\n  ")}\n`);
+    process.stdout.write(formatRegen(diffGenerated(before, after)));
     process.stdout.write("VERIFY\n");
     process.stdout.write("  Harbor published Python 0.1.0: 4 findings (see demo-harbor)\n");
     process.stdout.write("EVOLVE\n");
