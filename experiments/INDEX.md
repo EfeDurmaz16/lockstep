@@ -40,6 +40,7 @@
 | GitHub dated pair | 2022-11-28 vs 2026-03-10 | Predicted 73 breaking. Live observe: 0 gone, 4 spec-ahead including `rate` | `experiments/evolve/github-2022-11-28-2026-03-10.md` |
 | Live observe | `--observe --base-url` scores response field removals | GitHub: 4 spec-ahead. GitLab events: 1 gone (`note.attachment`). Scenarios fill path params | `src/impact.ts` |
 | GitLab v17→v18 | OAS2 dated pair | Predicted 100 breaking (99 removed ops). Live observe confirmed `note.attachment` gone | `experiments/evolve/gitlab-v17-v18.md` |
+| Discourse 2026-07-23→07-29 | Same 93 ops, getSite field drop | Predicted 4 breaking. Live observe 3 gone / 0 spec-ahead on meta.discourse.org | `experiments/evolve/discourse-2026-07-23-2026-07-29.md` |
 
 ## Final question
 

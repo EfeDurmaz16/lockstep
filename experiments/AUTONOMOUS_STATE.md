@@ -6,7 +6,7 @@ Understand → Generate → Verify → Evolve. One system. Not READY.
 
 Level 1 Harbor: 13 scenarios, 4 published Python findings, 0 after fix.
 
-Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare offline. GitHub dated pair is spec-ahead. GitLab v17→v18 has a live true-positive field removal.
+Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare offline. GitHub dated pair is spec-ahead. GitLab v17→v18 and Discourse 2026-07-23→07-29 have live true-positive field removals.
 
 Level 3 customer sandbox: not achieved.
 
@@ -16,7 +16,15 @@ Ralph loop is active (max 80, promise READY only when criteria are true).
 
 Harbor detects planted Python lies. Polar official TS matches HTTP. Compare catches path encoding and JSON-vs-form.
 
-Evolve: GitHub 2022-11-28 → 2026-03-10 predicted 73 breaking, live observe 0 gone / 4 spec-ahead. GitLab v17→v18 predicted 100 breaking, live observe 1 gone (`note.attachment` on public project events). First foreign-host true positive for a predicted response field removal.
+Evolve live observe on foreign hosts:
+
+| Pair | Predicted breaking | Gone | Spec-ahead |
+| --- | ---: | ---: | ---: |
+| GitHub 2022-11-28 → 2026-03-10 | 73 | 0 | 4 |
+| GitLab v17 → v18 | 100 | 1 | 0 |
+| Discourse 2026-07-23 → 07-29 | 4 | 3 | 0 |
+
+Discourse `GET /site.json` on meta.discourse.org dropped `allowed_tags`, `allowed_tag_groups`, and `required_tag_groups[].name`. No token.
 
 Wild headline stays 70 / 14% / 54%.
 
@@ -28,11 +36,11 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE EXPERIMENTS
 
-Live `diff --observe --base-url` plus scenario path args. Next: a published-SDK wire miss, or probe one removed GitLab GET if it is public.
+Path-aware live field observe. Next: a published-SDK wire miss. PokeAPI `region_id` → `region` is a real rename but needs a scenario id.
 
 ## IMPORTANT DISCOVERIES
 
-Live observe must not send `LOCKSTEP_TOKEN` by default. Path-param GETs need `--scenarios`. GitHub `rate` is still on the wire. GitLab `note.attachment` is already gone.
+Last-segment field checks lie when a sibling uses the same name. Walk `categories[].required_tag_groups[].name`. Live observe must not send `LOCKSTEP_TOKEN` by default. GitHub `rate` is still on the wire.
 
 ## KNOWN LIMITATIONS
 
@@ -44,12 +52,12 @@ Competing A–H theses. Audit-only company. Speakeasy language race. Hosted cont
 
 ## CURRENT HIGHEST-LEVERAGE OBJECTIVE
 
-A live published-SDK behavioral miss, or observe a removed operation on a public GET.
+A live published-SDK behavioral miss.
 
 ## NEXT EXPERIMENT
 
-Offline stripe-python serialize or a public GitLab removed GET. Do not recount the 70.
+Offline stripe-python serialize, or PokeAPI evolution-chain rename with a scenario id. Do not recount the 70.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Have predicted+observed evolve on a foreign host. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff.
+Not satisfied. Have predicted+observed evolve on two foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff.

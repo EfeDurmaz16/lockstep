@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { loadScenarios } from "../src/audit.js";
-import { diffIr, observeDiff, valueHasField } from "../src/impact.js";
+import { diffIr, fieldPathFromChange, observeDiff, valueHasField, valueHasPath } from "../src/impact.js";
 import { generateSurfaces } from "../src/generate.js";
 
 const RATE_BEFORE = `openapi: 3.0.3
@@ -110,6 +110,18 @@ describe("change impact", () => {
     expect(valueHasField({ rate: { limit: 1 }, resources: {} }, "rate")).toBe(true);
     expect(valueHasField({ resources: { core: { limit: 1 } } }, "rate")).toBe(false);
     expect(valueHasField({ items: [{ has_downloads: true }] }, "has_downloads")).toBe(true);
+  });
+
+  it("does not treat a sibling name as the nested required_tag_groups name", () => {
+    expect(fieldPathFromChange("op.getSite.success.categories[].required_tag_groups[].name")).toEqual([
+      "categories",
+      "required_tag_groups",
+      "name",
+    ]);
+    const body = { categories: [{ name: "general", required_tag_groups: [] }] };
+    expect(valueHasPath(body, ["categories", "required_tag_groups", "name"])).toBe(false);
+    expect(valueHasPath(body, ["categories", "allowed_tags"])).toBe(false);
+    expect(valueHasField(body, "name")).toBe(true);
   });
 
   it("marks a live field removal as observed when the wire dropped it", async () => {

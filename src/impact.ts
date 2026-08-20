@@ -493,6 +493,24 @@ function exampleBody(
   return { ...body, ...override };
 }
 
+export function fieldPathFromChange(path: string): string[] {
+  const afterSuccess = path.split(".success.")[1];
+  const afterSchema = path.match(/^schema\.[^.]+\.(.+)$/)?.[1];
+  const raw = afterSuccess ?? afterSchema ?? path.split(".").at(-1) ?? "";
+  return raw.split(".").map((part) => part.replace(/\[\]$/, "")).filter(Boolean);
+}
+
+export function valueHasPath(value: unknown, parts: string[]): boolean {
+  if (parts.length === 0) return false;
+  if (Array.isArray(value)) return value.some((item) => valueHasPath(item, parts));
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  const [head, ...tail] = parts;
+  if (!head || !(head in record)) return false;
+  if (tail.length === 0) return true;
+  return valueHasPath(record[head], tail);
+}
+
 export function valueHasField(value: unknown, field: string): boolean {
   if (field === "") return false;
   if (Array.isArray(value)) return value.some((item) => valueHasField(item, field));
@@ -611,8 +629,7 @@ async function observeLive(
     if (!row?.ok) continue;
     successes += 1;
     for (const change of group.changes) {
-      const field = change.path.split(".").at(-1) ?? "";
-      if (valueHasField(row.value, field)) present.add(change.id);
+      if (valueHasPath(row.value, fieldPathFromChange(change.path))) present.add(change.id);
       else gone.add(change.id);
     }
   }

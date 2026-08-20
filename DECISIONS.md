@@ -60,7 +60,7 @@ Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-docu
 
 Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
 
-`diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` only GETs predicted `field-removed`. Path params come from `--scenarios`. It does not POST to a foreign host. It does not send `LOCKSTEP_TOKEN` unless `--token` is set. A field still present on the wire is spec-ahead. A field already gone is observed.
+`diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` only GETs predicted `field-removed`. Path params come from `--scenarios`. Live field checks walk the change path (`categories[].allowed_tags`), not the last segment alone. A sibling `name` is not `required_tag_groups[].name`. It does not POST to a foreign host. It does not send `LOCKSTEP_TOKEN` unless `--token` is set. A field still present on the wire is spec-ahead. A field already gone is observed.
 
 ## Shape
 
