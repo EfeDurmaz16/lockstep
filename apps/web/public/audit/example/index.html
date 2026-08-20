@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lockstep audit · Harbor</title>
+  <style>
+    :root { --ink:#1f1f1f; --muted:#6f6f6f; --seam:#d8d8d8; --canvas:#fdfdfd; --danger:#a5341e; --ok:#2f6340; --soft:#f1f1f1; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 ui-sans-serif, system-ui, sans-serif; }
+    header, main, footer { max-width: 880px; padding: 32px 24px; }
+    h1,h2,h3 { font-weight:600; letter-spacing:-0.03em; }
+    h1 { font-size: 40px; margin: 0 0 8px; }
+    .muted { color: var(--muted); }
+    .nums { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid var(--seam); }
+    .nums div { padding:16px; border-right:1px solid var(--seam); }
+    .nums div:last-child { border-right:0; }
+    .num { font-size:32px; margin:0; font-variant-numeric:tabular-nums; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { text-align:left; padding:8px; border-bottom:1px solid var(--seam); }
+    tr.fail td { color: var(--danger); }
+    tr.pass td:nth-child(2) { color: var(--ok); }
+    .finding { border-top:1px solid var(--seam); padding:20px 0; }
+    .sev { text-transform:uppercase; letter-spacing:0.06em; font-size:12px; color:var(--muted); }
+    .critical .sev { color: var(--danger); }
+    pre { background:var(--soft); padding:12px; overflow:auto; }
+    footer { color:var(--muted); border-top:1px solid var(--seam); }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="muted">LOCKSTEP · API CLIENT CONFORMANCE AUDIT</p>
+    <h1>Harbor</h1>
+    <p class="muted">Lockstep reference environment. Not a customer. · 2026-08-20 · live</p>
+    <div class="nums">
+      <div><p class="num">4</p><p class="muted">findings</p></div>
+      <div><p class="num">2</p><p class="muted">critical</p></div>
+      <div><p class="num">2</p><p class="muted">high</p></div>
+      <div><p class="num">12</p><p class="muted">scenarios</p></div>
+    </div>
+  </header>
+  <main>
+    <h2>Executive</h2>
+    <p>CRITICAL: Published Python 0.1.0 disagrees on get seeded customer. email: expected string, observed null</p>
+    <h2>Conformance matrix</h2>
+    <table>
+      <thead><tr><th>Scenario</th><th>Result</th><th>Difference</th></tr></thead>
+      <tbody><tr class="pass"><td>health</td><td>PASS</td><td></td></tr><tr class="pass"><td>unauthorized-list</td><td>PASS</td><td></td></tr><tr class="pass"><td>create-customer</td><td>PASS</td><td></td></tr><tr class="fail"><td>get-customer</td><td>FAIL</td><td>email: expected string, observed null</td></tr><tr class="pass"><td>update-customer-phone</td><td>PASS</td><td></td></tr><tr class="pass"><td>create-order</td><td>PASS</td><td></td></tr><tr class="fail"><td>get-order</td><td>FAIL</td><td>status renamed to state</td></tr><tr class="pass"><td>list-orders-page-1</td><td>PASS</td><td></td></tr><tr class="fail"><td>list-orders-page-2</td><td>FAIL</td><td>data: expected [{"id":"ord_5","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_6","customer_id":"cus_1","status":"shipped","total":0,"created_at":"2026-08-20T12:00:00Z"}], observed [{"id":"ord_3","customer_id":"cus_1","status":"draft","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_4","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"}]</td></tr><tr class="pass"><td>add-line-item</td><td>PASS</td><td></td></tr><tr class="fail"><td>create-shipment</td><td>FAIL</td><td>Published Python 0.1.0 failed while HTTP succeeded: POST /v1/shipment failed: 404</td></tr><tr class="pass"><td>filter-paid-orders</td><td>PASS</td><td></td></tr></tbody>
+    </table>
+    <h2>Findings</h2>
+    <article class="finding critical">
+  <p class="sev">critical · F01</p>
+  <h3>Published Python 0.1.0 disagrees on get seeded customer</h3>
+  <p>email: expected string, observed null</p>
+  <pre>HTTP  {"id":"cus_1","email":"ada@example.com","name":"Ada","phone":null,"created_at":"2026-08-20T12:00:00Z"}
+CLIENT {"id":"cus_1","email":null,"name":"Ada","phone":null,"created_at":"2026-08-20T12:00:00Z"}</pre>
+  <p class="impact">Can corrupt data or block a call that HTTP accepts.</p>
+</article>
+<article class="finding critical">
+  <p class="sev">critical · F04</p>
+  <h3>Published Python 0.1.0 disagrees on create shipment</h3>
+  <p>Published Python 0.1.0 failed while HTTP succeeded: POST /v1/shipment failed: 404</p>
+  <pre>HTTP  {"id":"shp_23","order_id":"ord_4","carrier":"usps","tracking":"trk_23","created_at":"2026-08-20T12:00:00Z"}
+CLIENT "POST /v1/shipment failed: 404"</pre>
+  <p class="impact">Can corrupt data or block a call that HTTP accepts.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F02</p>
+  <h3>Published Python 0.1.0 disagrees on get first seeded order</h3>
+  <p>status renamed to state</p>
+  <pre>HTTP  {"id":"ord_3","customer_id":"cus_1","status":"draft","total":0,"created_at":"2026-08-20T12:00:00Z"}
+CLIENT {"id":"ord_3","customer_id":"cus_1","total":0,"created_at":"2026-08-20T12:00:00Z","state":"draft"}</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F03</p>
+  <h3>Published Python 0.1.0 disagrees on list page 2</h3>
+  <p>data: expected [{"id":"ord_5","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_6","customer_id":"cus_1","status":"shipped","total":0,"created_at":"2026-08-20T12:00:00Z"}], observed [{"id":"ord_3","customer_id":"cus_1","status":"draft","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_4","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"}]</p>
+  <pre>HTTP  {"data":[{"id":"ord_5","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_6","customer_id":"cus_1","status":"shipped","total":0,"created_at":"2026-08-20T12:00:00Z"}],"next_cursor":"4"}
+CLIENT {"data":[{"id":"ord_3","customer_id":"cus_1","status":"draft","total":0,"created_at":"2026-08-20T12:00:00Z"},{"id":"ord_4","customer_id":"cus_1","status":"paid","total":0,"created_at":"2026-08-20T12:00:00Z"}],"next_cursor":"2"}</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+    <h2>Recommended plan</h2>
+    <ol>
+      <li>Fix critical findings first.</li>
+      <li>Rerun <code>reproduce.sh</code> until the matrix is green.</li>
+      <li>Keep <code>ci/lockstep.yml</code> in the client repository.</li>
+    </ol>
+  </main>
+  <footer>
+    <p>HTTP is the oracle. Compile success is not conformance.</p>
+  </footer>
+</body>
+</html>

@@ -15,3 +15,9 @@
 | 2026-08-20 | 8/10 client mutations detected | experiments/drift/report.json | high | Content-Type on GET is a miss |
 | 2026-08-20 | JSONPlaceholder live conformant | experiments/live/report.json | high | First third-party HTTP proof |
 | 2026-08-20 | Current harness misses most wild drift | experiments/research/wild-drift.md | high | Do not overclaim |
+| 2026-08-20 | 70 wild incidents, 14% detect today | experiments/research/taxonomy.md | high | Highest leverage is published-client execution |
+| 2026-08-20 | No public killer case without an account | experiments/research/case-studies.md | high | Do not invent a Stripe catch |
+| 2026-08-20 | Harbor published Python lies are detectable | test/harbor.test.ts | high | 4 findings then 0 after fix |
+| 2026-08-20 | Scenario language + traces + severity exist | src/scenario.ts, src/normalize.ts | high | Audit command writes the folder |
+| 2026-08-20 | Harbor v1→v2 impact is 3 breaking 2 safe | test/impact.test.ts, demo-evolve | high | Change impact is a real command |
+| 2026-08-20 | A+C+F is the strongest thesis combo | docs/product-theses/ | medium | Commercial wedge remains the $5k audit |

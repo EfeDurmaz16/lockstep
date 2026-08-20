@@ -1,6 +1,7 @@
 # Stripe API
 
 Date: 2026-08-20. Spec: stripe/openapi `latest/openapi.spec3.json` (4,482,264 bytes)
+Mode: static. No live key. Do not claim we caught stripe-go.
 
 ## Inventory
 

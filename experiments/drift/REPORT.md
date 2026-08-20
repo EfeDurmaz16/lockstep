@@ -12,14 +12,14 @@ Hypothesis: Client mutations that change JSON bodies or fail the request are vis
 
 ## Trials
 
-- ts null_email: detected (value drift: expected {"id":"usr_1","email":"ada@example.com","name":"Ada"}, observed undefined)
+- ts null_email: detected (ts failed while HTTP succeeded: get user.email: expected string)
 - py null_email: detected (email: expected string, observed null)
-- ts rename_field: detected (value drift: expected {"id":"usr_1","email":"ada@example.com","name":"Ada"}, observed undefined)
-- py rename_field: detected (email: expected "ada@example.com", observed undefined)
-- ts wrong_method: detected (value drift: expected {"id":"usr_1","email":"ada@example.com","name":"Ada"}, observed undefined)
-- py wrong_method: detected (value drift: expected {"id":"usr_1","email":"ada@example.com","name":"Ada"}, observed undefined)
-- ts wrong_path: detected (value drift: expected {"id":"usr_1","email":"ada@example.com","name":"Ada"}, observed undefined)
-- py wrong_path: detected (value drift: expected {"id":"usr_1","email":"ada@example.com","name":"Ada"}, observed undefined)
+- ts rename_field: detected (ts failed while HTTP succeeded: get user.email: missing required field)
+- py rename_field: detected (email renamed to email_address)
+- ts wrong_method: detected (ts failed while HTTP succeeded: POST /users/usr_1 failed: 404)
+- py wrong_method: detected (py failed while HTTP succeeded: POST /users/usr_1 failed: 404)
+- ts wrong_path: detected (ts failed while HTTP succeeded: GET /user/usr_1 failed: 404)
+- py wrong_path: detected (py failed while HTTP succeeded: GET /user/usr_1 failed: 404)
 - ts drop_content_type: missed
 - py drop_content_type: missed
 

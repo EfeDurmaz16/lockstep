@@ -123,3 +123,7 @@ What would retire this file:
 3. CLI or MCP on the same scenario, or an honest "we do not do those yet" removed from the pitch.
 
 Until those exist, do not pitch Directus, Stripe, or OpenAI as problems we solve. The notes say we would have missed them.
+
+## Update 2026-08-20 afternoon
+
+Harbor is a published-client before/after on an API we wrote. That retires the "only Widget email" line. It does not retire the file. The failing report is still not on a third-party API.

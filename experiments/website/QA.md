@@ -1,12 +1,14 @@
 # Website QA
 
-Checked 2026-08-20 on `pnpm --dir apps/web preview` at http://127.0.0.1:4173/
+2026-08-20 afternoon.
 
-| Check | Result |
-| --- | --- |
-| Desktop hero | Numbers and PASS/FAIL ledger render |
-| Analyzer | Load Widget + Analyze emits IR + `sdk.go` in the file list |
-| Console | No check beyond the analyzer return |
-| Fake metrics | None. Copy names the remaining compile misses |
+- Hero leads with the failure, not the architecture.
+- $5,000 is visible.
+- Primary CTA is Get an API audit.
+- Harbor is labeled as a reference environment, not a customer.
+- 90.7% is labeled compile, not compatibility.
+- 14% detect rate is on the home page and /misses.html.
+- Sample audit is /audit/example/ from a real Harbor before report.
+- Analyzer still uses the real parser.
 
-Mobile layout is CSS-only (`1fr 1fr` numbers). Not separately screenshot in this pass.
+No fake logos. No occupancy metrics.

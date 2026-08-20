@@ -1,6 +1,7 @@
 # Attio REST API
 
 Date: 2026-08-20. Spec: https://api.attio.com/openapi/api
+Mode: static. No sandbox. No published REST SDK to execute.
 
 ## Inventory
 

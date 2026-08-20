@@ -1,0 +1,182 @@
+[
+  {
+    "id": "t01",
+    "ask": "Is the API up?",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t02",
+    "ask": "List customers",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t03",
+    "ask": "Fetch customer cus_1",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t04",
+    "ask": "Create a customer",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t05",
+    "ask": "Set a phone to null",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t06",
+    "ask": "List orders",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t07",
+    "ask": "Get the next page of orders",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t08",
+    "ask": "Filter paid orders",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t09",
+    "ask": "Create an order",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t10",
+    "ask": "Fetch an order",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t11",
+    "ask": "Add a line item",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t12",
+    "ask": "List line items",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t13",
+    "ask": "Create a shipment",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t14",
+    "ask": "Fetch a shipment",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t15",
+    "ask": "Call list without a token",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t16",
+    "ask": "Fetch a missing customer",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t17",
+    "ask": "Create then fetch a customer",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t18",
+    "ask": "List orders then fetch the first id",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t19",
+    "ask": "Ship a paid order",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  },
+  {
+    "id": "t20",
+    "ask": "List cancelled orders",
+    "http": true,
+    "cli": true,
+    "cli_json": true,
+    "skills": true,
+    "mcp": true
+  }
+]

@@ -1,39 +1,39 @@
-# $5k API audit
+# $5k API client conformance audit
 
 For: [company]
 API: [name]
-Spec: [url]
 Date:
+Mode: static | replay | live
+
+## Executive
+
+We tested: n scenarios (or inventory only)
+Found: n mismatches
+Highest severity:
 
 ## Inventory
 
 | Item | Value |
 | --- | --- |
-| OpenAPI | version, bytes, sha256 |
+| OpenAPI | version, bytes |
 | Operations | n |
 | Resources | n |
 | Auth | |
-| Official SDKs | |
-| Official CLI | |
-| Official MCP | |
+| Official SDKs | package + version + date |
+| Live HTTP | run / not run |
 
-## Lockstep run
+## Clients
 
-| Stage | Result |
-| --- | --- |
-| Parse | |
-| Generate | |
-| TypeScript compile | |
-| Python compile | |
-| Go compile | |
-| CLI / MCP / docs | |
-| HTTP execute | |
-| Conformance | |
+| Client | Reality | Difference | Severity |
+| --- | --- | --- | --- |
+| HTTP | oracle | | |
+| Published TS | | | |
+| Published Python | | | |
 
-## Failures
+## Findings
 
-Only verified facts.
+Only verified facts. Each finding needs command, expected, observed, trace.
 
-## Recommended next step
+## Recommended plan
 
-Audit only / wedge ($22k: TS + MCP + harness) / full kit / do not buy.
+P0 / P1 / P2. Audit only / wait for sandbox / do not buy.

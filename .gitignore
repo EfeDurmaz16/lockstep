@@ -21,3 +21,4 @@ apps/web/dist/
 __pycache__/
 *.pyc
 .pytest_cache/
+**/.sdk.js

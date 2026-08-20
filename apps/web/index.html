@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lockstep</title>
+    <title>Lockstep · Understand, verify, evolve APIs</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link href="https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-sans/style.css" rel="stylesheet" />
@@ -11,91 +11,191 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <a class="skip" href="#work">Skip to demo</a>
+    <a class="skip" href="#sample-audit">Skip to sample audit</a>
     <header class="top">
       <p class="mark">Lockstep</p>
       <nav>
-        <a href="#evidence">Evidence</a>
-        <a href="#work">Demo</a>
-        <a href="#price">Pricing</a>
+        <a href="#sample-audit">Sample audit</a>
+        <a href="#evolve">Change impact</a>
+        <a href="/misses.html">What we miss</a>
+        <a href="#price">$5,000</a>
       </nav>
     </header>
 
     <main>
-      <section class="hero">
-        <p class="eyebrow">Measured 20 August 2026</p>
-        <h1>HTTP is the oracle.</h1>
+      <section id="sample-audit" class="block sample">
+        <p class="eyebrow">Sample audit · Harbor reference · not a customer</p>
+        <h1>4 findings. 12 scenarios. 2 published clients.</h1>
         <p class="lede">
-          Give Lockstep an OpenAPI file. It emits TypeScript, Python, Go, a CLI, and MCP.
-          Then it runs the same call through live HTTP. If Python returns <code>email: null</code>, the suite fails.
+          3 critical or high. Published TypeScript agreed with HTTP. Published Python did not.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Severity</th><th>Client</th><th>Difference</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="sev-crit">critical</td>
+              <td>Published Python 0.1.0</td>
+              <td><code>getCustomer</code> sets <code>email</code> to null</td>
+            </tr>
+            <tr>
+              <td class="sev-crit">critical</td>
+              <td>Published Python 0.1.0</td>
+              <td><code>createShipment</code> posts <code>/v1/shipment</code> and 404s</td>
+            </tr>
+            <tr>
+              <td class="sev-high">high</td>
+              <td>Published Python 0.1.0</td>
+              <td><code>getOrder</code> renames <code>status</code> to <code>state</code></td>
+            </tr>
+            <tr>
+              <td class="sev-high">high</td>
+              <td>Published Python 0.1.0</td>
+              <td><code>listOrders</code> drops <code>cursor</code>, always page 1</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="actions">
+          <a class="btn" href="/audit/example/">Open the report</a>
+          <a class="btn ghost" href="mailto:efe@sardis.sh?subject=Lockstep%20API%20audit">Get an audit</a>
         </p>
       </section>
 
-      <section class="nums" aria-label="Measured rates">
-        <div>
-          <p class="num">54</p>
-          <p class="lbl">public specs fetched</p>
-        </div>
-        <div>
-          <p class="num">90.7%</p>
-          <p class="lbl">TypeScript compile, run 2</p>
-        </div>
-        <div>
-          <p class="num">8/10</p>
-          <p class="lbl">client mutations detected</p>
-        </div>
-        <div>
-          <p class="num">1</p>
-          <p class="lbl">third-party API conformant</p>
-        </div>
+      <section class="hero">
+        <p class="eyebrow">API clients can lie. Specs change.</p>
+        <h1>Understand an API. Verify every surface. See what a change breaks.</h1>
+        <p class="lede">
+          Lockstep models an API, generates optional clients, runs published SDKs against live HTTP, and maps a spec change onto SDK methods, CLI commands, MCP tools, and scenarios.
+        </p>
       </section>
 
-      <section class="ledger" aria-label="Widget conformance">
+      <section id="system" class="block">
+        <h2>The system</h2>
+        <ol class="steps">
+          <li><strong>Understand.</strong> OpenAPI becomes an IR: resources, schemas, auth, nullability, enums.</li>
+          <li><strong>Generate.</strong> TypeScript, Python, Go, CLI, MCP, docs, skills. Thin on purpose.</li>
+          <li><strong>Verify.</strong> Same scenario through HTTP and the clients you already ship.</li>
+          <li><strong>Evolve.</strong> Diff two specs. Name the surfaces that break.</li>
+        </ol>
+      </section>
+
+      <section class="ledger" aria-label="Harbor published clients">
         <div class="col pass">
-          <p class="kicker">TypeScript</p>
+          <p class="kicker">Published TypeScript 0.1.0</p>
           <p class="verdict">PASS</p>
-          <p class="detail">Widget get user. email is a string.</p>
+          <p class="detail">Harbor get customer. email is a string.</p>
         </div>
         <div class="col fail">
-          <p class="kicker">Python</p>
+          <p class="kicker">Published Python 0.1.0</p>
           <p class="verdict">FAIL</p>
           <p class="detail">email: expected string, observed null</p>
         </div>
       </section>
 
-      <section id="evidence" class="block">
-        <h2>What is actually true</h2>
+      <section id="evolve" class="block">
+        <h2>When the API changes</h2>
+        <p>Harbor 2026-08 → 2026-09. A spec we wrote. Not a customer pull request.</p>
         <table>
           <thead>
-            <tr><th>Claim</th><th>Measurement</th></tr>
+            <tr><th>Kind</th><th>Change</th><th>Hits</th></tr>
           </thead>
           <tbody>
-            <tr><td>Parse public OpenAPI</td><td>53/54 after rejecting Mailchimp’s remote-ref index</td></tr>
-            <tr><td>Generate surfaces</td><td>53/54. Stripe failed run 1 (IR too large), passed run 2</td></tr>
-            <tr><td>Compile TypeScript</td><td>55.6% raw IDs, 90.7% after sanitize</td></tr>
-            <tr><td>Compile Python</td><td>53.7% then 94.4%</td></tr>
-            <tr><td>Detect injected lies</td><td>8/10 client mutations. Missed unused Content-Type on GET</td></tr>
-            <tr><td>Live HTTP</td><td>JSONPlaceholder GET /posts/1: HTTP, TS, Python agreed</td></tr>
+            <tr>
+              <td class="sev-crit">breaking</td>
+              <td><code>Customer.email</code> becomes nullable</td>
+              <td>sdk.ts, sdk.py, <code>get-customer</code></td>
+            </tr>
+            <tr>
+              <td class="sev-crit">breaking</td>
+              <td><code>Order.status</code> loses <code>cancelled</code></td>
+              <td>sdk.ts, sdk.py, <code>list-orders</code>, <code>get-order</code></td>
+            </tr>
+            <tr>
+              <td class="sev-crit">breaking</td>
+              <td><code>NewShipment.country</code> becomes required</td>
+              <td>sdk.ts, sdk.py, <code>create-shipment</code></td>
+            </tr>
+            <tr>
+              <td>safe</td>
+              <td><code>Customer.note</code> added, <code>listShipments</code> added</td>
+              <td>new surfaces only</td>
+            </tr>
           </tbody>
         </table>
-        <p class="fine">
-          Compile is not execute. GitHub, Box, ElevenLabs, and beehiiv still fail TypeScript compile.
-          httpbin ran all three surfaces and failed compare because it echoes headers.
-        </p>
+        <p class="fine"><code>lockstep diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml</code></p>
       </section>
 
       <section class="block">
-        <h2>Not a Speakeasy clone</h2>
+        <h2>Before / after</h2>
+        <p>Harbor is a Lockstep reference environment. It is not a customer.</p>
+        <table>
+          <thead>
+            <tr><th></th><th>Before</th><th>After the Python fix</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Published TypeScript</td><td>PASS</td><td>PASS</td></tr>
+            <tr><td>Published Python</td><td>FAIL, 4 findings</td><td>PASS</td></tr>
+            <tr><td>Direct HTTP</td><td>PASS</td><td>PASS</td></tr>
+            <tr><td>Scenarios</td><td>12</td><td>12 / 12 green</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">Fix the client. The suite goes green. That suite is what you keep in CI if you want it. You do not have to adopt Lockstep.</p>
+      </section>
+
+      <section class="nums" aria-label="Measured rates">
+        <div>
+          <p class="num">70</p>
+          <p class="lbl">wild incidents scored</p>
+        </div>
+        <div>
+          <p class="num">14%</p>
+          <p class="lbl">detectable by today&rsquo;s harness</p>
+        </div>
+        <div>
+          <p class="num">54%</p>
+          <p class="lbl">missed. the list is public</p>
+        </div>
+        <div>
+          <p class="num">8/10</p>
+          <p class="lbl">injected mutations detected</p>
+        </div>
+      </section>
+
+      <section id="audit" class="block">
+        <h2>What you get for $5,000</h2>
         <p>
-          Generators emit clients. Spec testers check HTTP against a document.
-          Lockstep compares generated surfaces to live HTTP, then names the field that drifted.
-          That is the wedge. The clients today are thin wrappers. We do not pretend they are Stripe-grade.
+          We run your published clients against your API. We leave a reproducible conformance suite.
+          You do not rewrite the API, regenerate SDKs, or install a hosted product.
+        </p>
+        <ul class="grid">
+          <li>
+            <strong>You give us</strong>
+            OpenAPI, published SDK versions, and a sandbox or test key.
+          </li>
+          <li>
+            <strong>We run</strong>
+            The same scenarios through live HTTP and the packages you already ship.
+          </li>
+          <li>
+            <strong>You keep</strong>
+            Findings, traces, a reproduction command, and a leftover CI workflow you can ignore.
+          </li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <h2>What we do not claim</h2>
+        <p>
+          Lockstep does not prevent all SDK drift. Of 70 public incidents, the current harness would catch 14% today.
+          We miss undocumented paths, streaming, types-only lies, package skew we do not execute, webhooks, and most languages we do not run.
+          <a href="/misses.html">The full miss list is public.</a>
         </p>
       </section>
 
       <section id="work" class="block">
         <h2>Paste a spec</h2>
-        <p>Runs the real parser in the browser. Nothing is uploaded.</p>
+        <p>Runs the real parser in the browser. Nothing is uploaded. This is inventory, not a live audit.</p>
         <textarea id="spec" rows="12" spellcheck="false"></textarea>
         <p class="actions">
           <button type="button" id="analyze">Analyze</button>
@@ -105,27 +205,27 @@
       </section>
 
       <section id="price" class="block">
-        <h2>Studio pricing</h2>
+        <h2>Price</h2>
         <table>
           <thead>
             <tr><th>Offer</th><th>What you get</th><th>Price</th></tr>
           </thead>
           <tbody>
-            <tr><td>Audit</td><td>The report we already produce: inventory, compile matrix, failures</td><td>$5,000</td></tr>
-            <tr><td>Wedge</td><td>TS + MCP + harness on one sandbox API</td><td>$22,000</td></tr>
-            <tr><td>Full kit</td><td>Plus CLI and a second language</td><td>$42,000</td></tr>
-            <tr><td>Retainer</td><td>Changelog, suite, releases</td><td>$6–8k / month</td></tr>
+            <tr>
+              <td>API / client conformance audit</td>
+              <td>Published clients vs live HTTP. Traces, reproduction, leftover CI workflow</td>
+              <td>$5,000</td>
+            </tr>
           </tbody>
         </table>
         <p class="fine">
-          Analogues, not occupancy metrics. We would not pay $22k yet for compile-only output.
-          We would pay $5k for this audit on our API, then $22k if a sandbox suite goes green.
+          First audit can be cheaper if that is what gets us sandbox access. Implementation across SDKs is a later conversation, after a live suite is green.
         </p>
       </section>
     </main>
 
     <footer>
-      <p>Lockstep is a studio first. The harness is what becomes software.</p>
+      <p>HTTP is the oracle. Compile success is not conformance.</p>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

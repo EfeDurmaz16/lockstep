@@ -1,4 +1,6 @@
-# JSONPlaceholder (unofficial spec)
+# JSONPlaceholder
+
+Mode: live (public GET). No official SDK. (unofficial spec)
 
 Date: 2026-08-20. Live base: https://jsonplaceholder.typicode.com/
 

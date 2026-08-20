@@ -8,4 +8,12 @@ export default defineConfig({
       "@engine": resolve(__dirname, "../../src"),
     },
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        misses: resolve(__dirname, "misses.html"),
+      },
+    },
+  },
 });

@@ -4,14 +4,23 @@
 | --- | --- | --- | --- |
 | `gap.md` | The old report over-claimed | Verified: 8 tests, one Widget lie, 3 parsed specs | Build a corpus |
 | `corpus/` | Random public OpenAPI compiles | Run 1 TS 55.6%. Run 2 TS 90.7% | Sanitize IDs by default |
+| `corpus/segments.md` | Not all specs are equal | Commercial slice named. Mailchimp still 0 ops | Weight Attio/Column/Polar over Petstore |
 | `drift/` | Client mutations are visible | 8/10 detected, 0 false positives | Ignore unused Content-Type on GET |
 | `live/` | Generated clients hit public HTTP | JSONPlaceholder conformant. httpbin header echo | Fix URL join. Don’t byte-compare headers |
-| `research/wild-drift.md` | Harness would catch real incidents | Yes 1, partial 3, no 12 | Do not sell “we catch Stripe drift” |
-| `research/kill-thesis.md` | Lockstep should not exist | Strong case. Weak rebuttal | Sell audit until a sandbox is green |
-| `prospects/` | Top 10 have OpenAPI we can run | 9/12 had a 200 spec. Calendly, Linear, Teller did not | Personalize only where a spec exists |
-| `audits/` | A $5k report can be real | 10 reports from campaign output | This is the sellable artifact today |
-| `website/` | Evidence can replace decoration | Landing page uses measured numbers only | Keep updating from the next run |
+| `research/wild-drift.md` | Harness would catch real incidents | 16 cases: 1/3/12 | Expanded |
+| `research/wild-drift-expanded.md` | 50+ more incidents exist | 70 total. 14% yes, 31% partial, 54% no | Test published clients, not our IR twins |
+| `research/taxonomy.md` | A score can be honest | Schema 36%. Auth/error empty on purpose | Do not inflate |
+| `research/case-studies.md` | A public killer case exists | None under no-account + buyer-value | Harbor is the demo. Do not fake a logo |
+| `research/sandboxes.md` | Public sandboxes are usable | Stripe/PayPal/Adyen need signup | Do not create accounts |
+| `research/kill-thesis.md` | Lockstep should not exist | Still strong. Harbor is the rebuttal increment | Sell audit until a foreign sandbox is green |
+| `prospects/` | Top 10 have OpenAPI we can run | 9/12 had a 200 spec | Personalize only where a spec exists |
+| `audits/` | A $5k report can be real | Harbor live + 10 static company notes | 8/10 company audits found nothing live |
+| `agents/` | CLI/MCP/skills help agents | 20 tasks, discoverability only, no LLM | Stop until a model bakeoff is funded |
+| `website/` | Evidence can replace decoration | Landing page leads with the Harbor fail | Keep 14% visible |
+| `sales/` | Ten researched targets beat spray | Polar first. Four drafts. No email sent | Send Polar when a human sends it |
+| `product-theses/` | One category is premature | A+C+F scores highest | Keep theses competing |
+| Harbor v2 | Spec diff can name surfaces | 3 breaking, 2 safe, tested | `lockstep diff` is real |
 
 ## Final question
 
-Would we pay $22k? Not yet. We would pay $5k for the audit folder.
+Would we pay $22k? Not yet. We would pay $5k for the Harbor-shaped audit folder on our API.

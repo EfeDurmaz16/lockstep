@@ -1,17 +1,15 @@
 # Lockstep
 
-One API. Every surface. One conformance suite.
+Your API is the source of truth. Your clients should agree with it.
 
-Lockstep turns an OpenAPI document into an SDK, CLI, MCP server, docs, and agent skills from one intermediate representation. Then it runs the same scenarios through HTTP and every generated surface. If TypeScript works and Python lies, the harness fails with a cause, not a shrug.
+Lockstep runs the same scenarios through live HTTP and the clients you already ship. If the published Python SDK returns `email: null` while HTTP returns a string, the suite fails with a cause, a trace, and a leftover CI workflow.
 
-This is a studio kit first. The reusable piece is the harness.
+Generation is machinery. Verification is the proof. Change impact is the evolve step.
 
 ```text
-OpenAPI → IR → SDK / CLI / MCP / docs
-                ↓
-         HTTP oracle
-                ↓
-         conformance report
+UNDERSTAND → GENERATE → VERIFY → EVOLVE
+   IR           SDKs      HTTP vs       spec v1 vs v2
+               CLI MCP    published     surface hit list
 ```
 
 ## Install
@@ -20,37 +18,29 @@ OpenAPI → IR → SDK / CLI / MCP / docs
 pnpm install
 pnpm test
 pnpm build
-pnpm demo:lies
+pnpm demo:harbor
 ```
 
-`demo:lies` starts the Widget fixture, generates a correct client and a Python client that nulls `email`, and proves the harness catches it.
+`demo:harbor` starts the Harbor reference API (not a customer), runs 12 scenarios against the published TypeScript and lying Python SDKs, writes `lockstep-audit/harbor-before`, patches Python, and writes `lockstep-audit/harbor-after`.
 
 ## CLI
 
 ```bash
 pnpm build
-node dist/src/cli.js ingest examples/widget/openapi.yaml --out ir.json
-node dist/src/cli.js generate examples/widget/openapi.yaml --out generated/widget
-node dist/src/cli.js stats examples/widget/openapi.yaml
-node dist/src/cli.js run examples/widget/openapi.yaml
-node dist/src/cli.js campaign --sanitize
-node dist/src/cli.js drift
-node dist/src/cli.js live
+node dist/src/cli.js demo-harbor
+node dist/src/cli.js demo-evolve
+node dist/src/cli.js analyze examples/harbor/openapi.yaml
+node dist/src/cli.js diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml
+node dist/src/cli.js audit --config examples/harbor/audit.json --base-url http://127.0.0.1:8788 --out lockstep-audit
 ```
 
-Measured evidence lives in `experiments/`. Do not read the landing page as occupancy.
+See `docs/getting-started.md`. Competing product theses: `docs/product-theses/`.
+
+Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 
 ## What we do not do
 
-We do not invent testimonials. We do not compete with Mintlify on docs taste. We do not claim Stainless is still taking signups. We do not generate one MCP tool per HTTP endpoint.
-
-## Repo
-
-- `src/` compiler, CLI, harness
-- `examples/widget/` fixture API
-- `docs/research/` sourced market work
-- `docs/gtm/` pricing, playbook, prospects
-- `apps/web/` product site
+We do not invent testimonials. We do not claim we catch Stripe drift. We do not hide the 14% detect rate. We do not generate one MCP tool per HTTP endpoint.
 
 ## License
 

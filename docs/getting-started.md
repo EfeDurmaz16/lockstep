@@ -1,0 +1,41 @@
+# Getting started
+
+```bash
+pnpm install
+pnpm test
+pnpm build
+```
+
+## Reference demo
+
+```bash
+node dist/src/cli.js demo-harbor
+node dist/src/cli.js demo-evolve
+```
+
+Harbor is a Lockstep reference environment. It is not a customer.
+
+`demo-harbor` runs 12 scenarios against published TypeScript (PASS) and published Python 0.1.0 (4 findings), then the fixed Python (0 findings).
+
+`demo-evolve` diffs Harbor 2026-08 against 2026-09. Expect 3 breaking changes. Exit code 1.
+
+## Your API
+
+```bash
+node dist/src/cli.js analyze openapi.yaml --out ir.json
+node dist/src/cli.js propose openapi.yaml --out scenarios/proposed.yaml
+node dist/src/cli.js init --out lockstep.yaml
+```
+
+Fill adapters for official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
+
+```bash
+LOCKSTEP_TOKEN=... node dist/src/cli.js audit --config lockstep.yaml --out lockstep-audit
+node dist/src/cli.js diff openapi-old.yaml openapi.yaml --scenarios scenarios/proposed.yaml
+```
+
+Published clients are compared to HTTP. Generated replacements are off unless `includeGenerated: true`.
+
+## What this is not
+
+A Speakeasy replacement. A hosted control plane. A claim that we catch 54% of public SDK incidents. We miss those. See `/misses.html` and `experiments/research/taxonomy.md`.

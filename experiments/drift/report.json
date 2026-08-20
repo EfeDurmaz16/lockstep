@@ -10,7 +10,7 @@
       "kind": "null_email",
       "language": "ts",
       "detected": true,
-      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "cause": "ts failed while HTTP succeeded: get user.email: expected string",
       "expected": "detect"
     },
     {
@@ -24,42 +24,42 @@
       "kind": "rename_field",
       "language": "ts",
       "detected": true,
-      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "cause": "ts failed while HTTP succeeded: get user.email: missing required field",
       "expected": "detect"
     },
     {
       "kind": "rename_field",
       "language": "py",
       "detected": true,
-      "cause": "email: expected \"ada@example.com\", observed undefined",
+      "cause": "email renamed to email_address",
       "expected": "detect"
     },
     {
       "kind": "wrong_method",
       "language": "ts",
       "detected": true,
-      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "cause": "ts failed while HTTP succeeded: POST /users/usr_1 failed: 404",
       "expected": "detect"
     },
     {
       "kind": "wrong_method",
       "language": "py",
       "detected": true,
-      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "cause": "py failed while HTTP succeeded: POST /users/usr_1 failed: 404",
       "expected": "detect"
     },
     {
       "kind": "wrong_path",
       "language": "ts",
       "detected": true,
-      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "cause": "ts failed while HTTP succeeded: GET /user/usr_1 failed: 404",
       "expected": "detect"
     },
     {
       "kind": "wrong_path",
       "language": "py",
       "detected": true,
-      "cause": "value drift: expected {\"id\":\"usr_1\",\"email\":\"ada@example.com\",\"name\":\"Ada\"}, observed undefined",
+      "cause": "py failed while HTTP succeeded: GET /user/usr_1 failed: 404",
       "expected": "detect"
     },
     {
