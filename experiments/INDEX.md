@@ -25,7 +25,11 @@
 | `adapter` | Official SDKs are namespaced | kwargs `customers.get({ id })` works in harness | `callStyle: kwargs`. No Polar token used |
 | `regen` | v2 should change generated methods | Harbor adds `listShipments` / `listAllShipments` | `lockstep regenerate` |
 | Polar live | Real Polar + official TS | 19/19 HTTP 2xx. 19/19 official TS matched. Generated Python needed a User-Agent | `polar-read` / `polar-compare` |
+| Polar Python 1.0.0a17 | Preview Python drops Organization fields | 17/19 empty lists matched. Org extras are undocumented on OpenAPI 2026-04. TS keeps them | `polar-compare --python`. Not an SDK bug |
 | PokeAPI live | No-auth published wrapper | 3/3 official and 3/3 generated matched HTTP | `experiments/pokeapi/REPORT.md` |
+| OFF live | No-auth official Python | Official unwraps product. Generated 3 reads matched HTTP | `experiments/openfoodfacts/REPORT.md` |
+| Clerk evolve | Dated files actually differ | Predicted 39 breaking, `VerifySession` removed, commerce→billing | `experiments/evolve/clerk-bapi.md` |
+| Cloudflare #2718 | path_template encodes `/` | Reproduced offline on 5.6.0. Generator no longer encodes `/` in path params | `experiments/incidents/cloudflare-path-template.md` |
 
 ## Final question
 

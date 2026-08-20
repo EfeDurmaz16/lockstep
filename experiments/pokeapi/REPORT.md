@@ -20,6 +20,6 @@ Spec: PokeAPI 2.10.0, 100 operations, 11 resources, 271 schemas, no auth. Pagina
 
 ## Generated
 
-`lockstep generate` on the public OpenAPI. Class name is `PokAPIClient` (accent stripped). 3/3 generated values matched HTTP. Wire showed `user-agent: lockstep-generated/0.1`.
+`lockstep generate` on the public OpenAPI. Class name is `PokeAPIClient`. 3/3 generated values matched HTTP. Wire showed `user-agent: lockstep-generated/0.1`.
 
 0 findings. Do not invent a PokeAPI wrapper bug.
