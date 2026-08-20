@@ -40,6 +40,8 @@ Directus missing paths: no, because the spec is the input. stripe-go months with
 
 The one clean Yes is OpenAPI Generator Python dying inside urllib3. That is "the client throws." Any integration test would catch it. You do not need a cross-language oracle.
 
+The expanded set is 70 unfiltered (14% yes, 54% no) plus 30 filtered throw/serialize tickets (wd-071..100). Those extra Yes rows still fire only if that generator's output is the input. They do not rescue the miss list. Directus, stripe-go, OpenAI streams, and Octokit skew remain No.
+
 A product that misses the incidents it cites in `docs/research/pain.md` is a brochure.
 
 ### 4. HTTP-as-oracle still inherits the spec's blind spots

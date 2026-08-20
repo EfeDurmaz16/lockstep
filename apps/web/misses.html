@@ -23,7 +23,7 @@
         <p class="eyebrow">Honesty</p>
         <h1>What we do not catch</h1>
         <p class="lede">
-          70 public SDK and OpenAPI incidents. The current harness compares normalized JSON bodies of live HTTP against the clients we actually run.
+          70 public SDK and OpenAPI incidents, unfiltered. The current harness compares normalized JSON bodies of live HTTP against the clients we actually run. A later pass added 30 throw and serialize tickets. We did not blend those into the rates below.
         </p>
       </section>
       <section class="nums" aria-label="Detect rates">
@@ -48,7 +48,7 @@
         <h2>We catch</h2>
         <p>A client that throws while HTTP succeeds. A field that is a string on HTTP and null on the client. A renamed field. A dropped pagination cursor. A stale path that 404s. Status 200 vs 204 when both sides record status.</p>
         <h2>We partially catch</h2>
-        <p>Stale published packages, if you give us that package as a surface. Import crashes. Required-field throws on TypeScript validation. We do not invent those packages from npm by default.</p>
+        <p>Stale published packages, if you give us that package as a surface. Import crashes. Required-field throws on TypeScript validation. Later tickets in that shape: Plaid <code>redacted_at</code>, Square Bookings, Vercel Zod, GitHub required fields, DigitalOcean pydo, Kubernetes <code>event_time</code>, Anthropic <code>caller</code>. We do not invent those packages from npm by default.</p>
         <h2>We miss</h2>
         <p>Undocumented live paths (Directus). Language SDKs we do not execute (stripe-go, Stripe.net). Streaming (OpenAI logprobs). Types-only lies (ActionSearchSource). Octokit package skew. Webhooks. Header echo on httpbin. Ergonomics.</p>
         <p class="fine">Do not hire us to catch Directus missing paths or stripe-go lag. We would not have.</p>

@@ -8,7 +8,7 @@
 | `drift/` | Client mutations are visible | 8/10 detected, 0 false positives | Ignore unused Content-Type on GET |
 | `live/` | Generated clients hit public HTTP | JSONPlaceholder conformant. httpbin header echo | Fix URL join. Don’t byte-compare headers |
 | `research/wild-drift.md` | Harness would catch real incidents | 16 cases: 1/3/12 | Expanded |
-| `research/wild-drift-expanded.md` | 50+ more incidents exist | 70 total. 14% yes, 31% partial, 54% no | Test published clients, not our IR twins |
+| `research/wild-drift-expanded.md` | 50+ more incidents exist | 100 rows. Headline stays 70 / 14% / 54%. Pass 3 was filtered | Test published clients, not our IR twins |
 | `research/taxonomy.md` | A score can be honest | Schema 36%. Auth/error empty on purpose | Do not inflate |
 | `research/case-studies.md` | A public killer case exists | None under no-account + buyer-value | Harbor is the demo. Do not fake a logo |
 | `research/sandboxes.md` | Public sandboxes are usable | Stripe/PayPal/Adyen need signup | Do not create accounts |

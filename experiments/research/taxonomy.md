@@ -1,41 +1,47 @@
 # Wild-drift taxonomy
 
-Dataset: `experiments/research/incidents.json` (70 incidents, wd-001..wd-070).
+Dataset: `experiments/research/incidents.json` (wd-001..wd-100).
 Retrieved 2026-08-20. Public URLs only. No invented items.
 
 Scoring is against the harness in `src/harness.ts` today: same scenario through live HTTP, generated TypeScript, generated Python. Compare is normalized JSON bodies. HTTP is the oracle.
 
-## Counts by taxonomy
+## Headline number (keep this)
 
-| Taxonomy | Count | Share |
+**wd-001..070, unfiltered: Yes 10 (14%). Partial 22 (31%). No 38 (54%).**
+
+The website and sales copy use this set. Pass 3 searched for throw and serialize tickets and skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths. Blending that batch into 29% yes would wash the miss rate.
+
+## Counts by taxonomy (all 100)
+
+| Taxonomy | Count | Share of 100 |
 | --- | ---: | ---: |
-| schema | 25 | 36% |
-| generated_code | 12 | 17% |
-| version | 8 | 11% |
-| serialization | 7 | 10% |
-| deserialization | 7 | 10% |
-| transport | 4 | 6% |
-| docs | 3 | 4% |
-| pagination | 2 | 3% |
+| schema | 33 | 33% |
+| deserialization | 17 | 17% |
+| generated_code | 15 | 15% |
+| serialization | 14 | 14% |
+| version | 8 | 8% |
+| transport | 6 | 6% |
+| docs | 3 | 3% |
+| pagination | 2 | 2% |
 | semantic | 1 | 1% |
 | behavior | 1 | 1% |
 | auth | 0 | 0% |
 | error | 0 | 0% |
-| **Total** | **70** | **100%** |
+| **Total** | **100** | **100%** |
 
-Schema is the biggest bucket. Most of those are type files or OpenAPI required/nullable/enum lies, not body mismatches.
+Schema is still the biggest bucket. Most of those are type files or OpenAPI required/nullable/enum lies, not body mismatches.
 
 ## Detect today
 
-| Verdict | Count | Share |
-| --- | ---: | ---: |
-| yes | 10 | 14% |
-| partial | 22 | 31% |
-| no | 38 | 54% |
+| Set | Yes | Partial | No |
+| --- | ---: | ---: | ---: |
+| Unfiltered 70 (headline) | 10 (14%) | 22 (31%) | 38 (54%) |
+| Pass 3 filtered 30 | 19 | 11 | 0 |
+| Union 100 (do not market) | 29 | 33 | 38 |
 
-Do not round this up. More than half are honest misses.
+Do not round the 70-case rates up. More than half of the unfiltered set are honest misses.
 
-**Yes (10).** All but one are "if that third-party generated client is the harness input":
+**Yes (29 in the union).** Almost all are "if that third-party generated client is the harness input":
 
 | ID | Incident |
 | --- | --- |
@@ -49,22 +55,43 @@ Do not round this up. More than half are honest misses.
 | wd-037 | openapi-generator Python oneOf multiple matches |
 | wd-038 | hey-api class SDK drops nested operationIds |
 | wd-060 | openapi-generator Python allOf discriminator lookup |
+| wd-071 | openapi-generator Python extra fields `ApiAttributeError` |
+| wd-072 | typescript-fetch oneOf `number\|string` `ToJSON` `{}` |
+| wd-073 | typescript-fetch `ToJSON` drops discriminator |
+| wd-074 | openapi-generator Python string stays quoted |
+| wd-075 | openapi-generator Python `format:uuid` throw |
+| wd-076 | openapi-generator Python `List[...].from_dict` |
+| wd-077 | openapi-generator Python omit becomes `null` |
+| wd-078 | openapi-generator Python anyOf `.items()` on int |
+| wd-079 | typescript-fetch enum oneOf bitwise `ToJSON` |
+| wd-080 | typescript-fetch oneOf `toISOString` on every variant |
+| wd-081 | openapi-generator Python unused discriminator |
+| wd-082 | python-nextgen 2D arrays `from_dict` on list |
+| wd-083 | openapi-generator Python `AnyOf` `NameError` |
+| wd-084 | openapi-generator Python map props dropped |
+| wd-085 | Kiota TS derived fields in `additionalProperties` |
+| wd-086 | Kiota TS primitive-collection union as objects |
+| wd-087 | Kiota Python `from __future__` `SyntaxError` |
+| wd-088 | hey-api `stripEmptySlots` drops `[]` |
+| wd-089 | Speakeasy Python `__SPEAKEASY_UNSET__` |
 
 Lockstep's own thin TS/Python clients would not have emitted those bugs. The one clean Yes that is "Python is dead" is still wd-005.
 
-**Partial (22).** Need a stale published package, a compile/import gate, request-body compare, or a required-field throw on TS only. Examples: Twilio async JSON (wd-020), Plaid `area_code` (wd-027), Hopx/Socket/Scope3 missing endpoints (wd-015, wd-056, wd-057), GitHub `verified_at` required (wd-023).
+**Partial (33 in the union).** Need a stale published package, a compile/import gate, request-body compare, or a required-field throw on TS only.
 
-**No (38).** Types-only, missing-from-spec paths, headers, webhooks, streaming, Go/Java/.NET, pagination helpers, ergonomics.
+Pass 3 product-shaped Partials: Plaid `redacted_at` (wd-090), Square Bookings (wd-091), GitHub `has_discussions` / `has_downloads` (wd-092, wd-093), Vercel Zod / path (wd-094..096), Kubernetes `event_time` (wd-097), DigitalOcean pydo (wd-098, wd-099), Anthropic `caller` (wd-100).
+
+**No (38).** Unchanged. Types-only, missing-from-spec paths, headers, webhooks, streaming, Go/Java/.NET, pagination helpers, ergonomics. Pass 3 added none because those classes were filtered out.
 
 ## Highest-leverage missing capability
 
 **Run a published or third-party-generated client as a harness surface, and compare request encoding plus response parse, not only Lockstep-generated TS/Python from the same IR.**
 
-That single change turns most of the Yes list into a product claim you can stand behind, and it turns many Partials (stale Stripe/Plaid/Hopx/Socket/Twilio packages) into Yes.
+That single change turns most of the Yes list into a product claim you can stand behind, and it turns many Partials (stale Stripe/Plaid/Hopx/Socket/Twilio/Vercel/DigitalOcean packages) into Yes.
 
 Next capabilities, in order:
 
-1. **Request-body and query-string compare** (null drop, enum name, Set `{}`, explode, defaults like embeddings `base64`).
+1. **Request-body and query-string compare** (null drop, enum name, Set `{}`, explode, defaults like embeddings `base64`, output-only field stripping).
 2. **Required / enum / nullable validation on every surface**, including Python, not only `validateValue` on TS.
 3. **Method-presence table**: IR operations vs methods on a published package.
 4. **Spec-vs-live path discovery** (Directus, APIContext). This is a different product.

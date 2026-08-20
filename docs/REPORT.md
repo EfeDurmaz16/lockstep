@@ -74,7 +74,9 @@ Built:
 
 Living answer: `docs/product-thesis.md`.
 
-Still true: no paying customer, no third-party sandbox, 14% / 54%.
+Still true: no paying customer, no third-party sandbox, 14% / 54% on the unfiltered 70.
+
+Pass 3 added wd-071..100 (30 public tickets, dates checked). 19 yes / 11 partial / 0 no. The batch skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths. Do not market the blended 29%. The new Partials are the product-shaped ones: Plaid, Square, Vercel, GitHub, DigitalOcean, Kubernetes, Anthropic published packages.
 
 ## Commands
 

@@ -2,9 +2,11 @@
 
 Retrieved 2026-08-20. Public issues, PRs, changelogs, and HN threads only. No invented incidents.
 
-Machine-readable dataset: `incidents.json` (wd-001..wd-070).
+Machine-readable dataset: `incidents.json` (wd-001..wd-100).
 Original 16 notes: `wild-drift.md`.
 Rollup: `taxonomy.md`.
+
+Pass 3 (wd-071..wd-100) skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths on purpose. Do not blend that batch into the 70-case 14% / 54% headline.
 
 Question for each case: would Lockstep's **current** harness have caught it? The harness is `src/harness.ts` today.
 
@@ -34,9 +36,13 @@ Verdicts: **yes** / **partial** / **no**. Scoring is harsh. See `wild-drift.md` 
 
 ## Scoreboard
 
-**70 incidents. Yes: 10. Partial: 22. No: 38.**
+**Unfiltered (wd-001..070): 70. Yes: 10 (14%). Partial: 22 (31%). No: 38 (54%).** This is the public number.
 
-New rows start at wd-017 (54 added). wd-001..016 match the original notes.
+**Pass 3 filtered (wd-071..100): 30. Yes: 19. Partial: 11. No: 0.** Generator throws and published-SDK throws only.
+
+**Union if blended: 100. Yes: 29. Partial: 33. No: 38.** Do not market 29%.
+
+New rows start at wd-017 (54 added), then wd-071 (30 added). wd-001..016 match the original notes.
 
 | ID | Incident | Detect? |
 | --- | --- | --- |
@@ -110,6 +116,36 @@ New rows start at wd-017 (54 added). wd-001..016 match the original notes.
 | wd-068 | openapi-generator pagination `$ref` as models | partial |
 | wd-069 | Square catalog.list mixed classes | no |
 | wd-070 | HN: generators erase generics | no |
+| wd-071 | openapi-generator Python extra fields `ApiAttributeError` | yes |
+| wd-072 | typescript-fetch oneOf `number\|string` `ToJSON` `{}` | yes |
+| wd-073 | typescript-fetch `ToJSON` drops discriminator | yes |
+| wd-074 | openapi-generator Python string `"aa"` stays quoted | yes |
+| wd-075 | openapi-generator Python `format:uuid` deser throw | yes |
+| wd-076 | openapi-generator Python `List[...].from_dict` | yes |
+| wd-077 | openapi-generator Python omit becomes `null` | yes |
+| wd-078 | openapi-generator Python anyOf `.items()` on int | yes |
+| wd-079 | typescript-fetch enum oneOf bitwise `ToJSON` | yes |
+| wd-080 | typescript-fetch oneOf `toISOString` on every variant | yes |
+| wd-081 | openapi-generator Python unused discriminator | yes |
+| wd-082 | python-nextgen 2D object arrays `from_dict` on list | yes |
+| wd-083 | openapi-generator Python `AnyOf` `NameError` | yes |
+| wd-084 | openapi-generator Python map props dropped | yes |
+| wd-085 | Kiota TS derived fields in `additionalProperties` | yes |
+| wd-086 | Kiota TS primitive-collection union as objects | yes |
+| wd-087 | Kiota Python `from __future__` `SyntaxError` | yes |
+| wd-088 | hey-api `stripEmptySlots` drops `[]` | yes |
+| wd-089 | Speakeasy Python `__SPEAKEASY_UNSET__` | yes |
+| wd-090 | plaid-python live `redacted_at` not in model | partial |
+| wd-091 | Square Bookings missing `service_variation_id` | partial |
+| wd-092 | GitHub `has_discussions` required, live omit | partial |
+| wd-093 | githubkit search omits `has_downloads` | partial |
+| wd-094 | Vercel `createProjectEnv` stale Zod | partial |
+| wd-095 | Vercel `managedRules` required object | partial |
+| wd-096 | Vercel `teamId` never substituted | partial |
+| wd-097 | Kubernetes live `event_time` null | partial |
+| wd-098 | DigitalOcean patch_config 200 vs expected 204 | partial |
+| wd-099 | DigitalOcean `list_repository_tags` extra data | partial |
+| wd-100 | Anthropic output-only `caller` on round-trip | partial |
 
 ## New incidents (wd-017+)
 
@@ -408,16 +444,114 @@ New rows start at wd-017 (54 added). wd-001..016 match the original notes.
 - **What:** `ServiceResponse<T>` becomes one concrete DTO per T. OpenAPI describes schemas, not type systems.
 - **Detect?** **No.** Taste and types.
 
+## Pass 3 (wd-071..100)
+
+Filtered. Streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths were skipped. Dates checked against GitHub on 2026-08-20.
+
+### wd-071. Extra live fields crash generated Python
+
+- **URL:** https://github.com/OpenAPITools/openapi-generator/issues/12169
+- **Date:** 2022-04-19
+- **What:** Live extra fields raised `ApiAttributeError`.
+- **Detect?** **Yes** if that generated Python is the input.
+
+### wd-072 / wd-073 / wd-079 / wd-080. typescript-fetch ToJSON lies
+
+- **URLs:** [#21259](https://github.com/OpenAPITools/openapi-generator/issues/21259) (2025-05-10), [#20044](https://github.com/OpenAPITools/openapi-generator/issues/20044) (2024-11-07), [#11373](https://github.com/OpenAPITools/openapi-generator/issues/11373) (2022-01-21), [#24321](https://github.com/OpenAPITools/openapi-generator/issues/24321) (2026-07-16)
+- **What:** `oneOf` number|string emits `{}`. Discriminator dropped. Enum oneOf becomes bitwise `ToJSON`. Date `toISOString()` runs on every variant.
+- **Detect?** **Yes** if that generated TS is the input. Request JSON differs from HTTP.
+
+### wd-074 / wd-075 / wd-077 / wd-081 / wd-082 / wd-084. Python deser crashes or nulls
+
+- **URLs:** [#18774](https://github.com/OpenAPITools/openapi-generator/issues/18774), [#23281](https://github.com/OpenAPITools/openapi-generator/issues/23281), [#18394](https://github.com/OpenAPITools/openapi-generator/issues/18394), [#21337](https://github.com/OpenAPITools/openapi-generator/issues/21337), [#15816](https://github.com/OpenAPITools/openapi-generator/issues/15816), [#18459](https://github.com/OpenAPITools/openapi-generator/issues/18459)
+- **What:** String `"aa"` stays quoted. `format:uuid` throws. Omit becomes `null`. Discriminator unused. 2D arrays call `from_dict` on a list. Map props dropped.
+- **Detect?** **Yes** if that generated Python is the input.
+
+### wd-076 / wd-083. Generated Python does not load
+
+- **URLs:** [#21309](https://github.com/OpenAPITools/openapi-generator/issues/21309), [#18612](https://github.com/OpenAPITools/openapi-generator/issues/18612)
+- **What:** `List[...].from_dict` on GeoJSON. `NameError: AnyOf`.
+- **Detect?** **Yes.** Import or first call exits non-zero.
+
+### wd-078. anyOf primitive `.items()` on an int
+
+- **URL:** https://github.com/OpenAPITools/openapi-generator/issues/23409
+- **Date:** 2026-04-01
+- **Detect?** **Yes** if that generated Python is the input.
+
+### wd-085 / wd-086 / wd-087. Kiota TS/Python
+
+- **URLs:** [#6896](https://github.com/microsoft/kiota/issues/6896) (2025-09-08), [#8018](https://github.com/microsoft/kiota/issues/8018) (2026-08-03), [#4600](https://github.com/microsoft/kiota/issues/4600) (2024-05-04)
+- **What:** Derived fields in `additionalProperties`. Primitive collections serialized as objects. `from __future__` after other imports.
+- **Detect?** **Yes** if that generated client is the input.
+
+### wd-088. hey-api drops `[]`
+
+- **URL:** https://github.com/hey-api/openapi-ts/issues/3340
+- **Date:** 2026-02-05
+- **Detect?** **Yes** if that generated TS is the input.
+
+### wd-089. Speakeasy Python `__SPEAKEASY_UNSET__`
+
+- **URL:** https://github.com/speakeasy-api/speakeasy/issues/807
+- **Date:** 2024-07-16
+- **Detect?** **Yes** if that Speakeasy Python is the input.
+
+### wd-090. Plaid `redacted_at`
+
+- **URL:** https://github.com/plaid/plaid-python/issues/452
+- **Date:** 2023-02-09
+- **What:** Live Identity Verification included `redacted_at`. Model did not. Staff: generator config.
+- **Detect?** **Partial.** Published `plaid-python`.
+
+### wd-091. Square Bookings schema
+
+- **URL:** https://github.com/square/square-nodejs-sdk/issues/89
+- **Date:** 2022-05-04
+- **What:** HTTP 200 missing `service_variation_id`. SDK: response did not match schema.
+- **Detect?** **Partial.** Published Square SDK.
+
+### wd-092 / wd-093. GitHub required fields omitted live
+
+- **URLs:** [rest-api-description#2275](https://github.com/github/rest-api-description/issues/2275) (2023-03-04), [githubkit#293](https://github.com/yanyongyu/githubkit/issues/293) (2026-04-11)
+- **What:** `has_discussions` and `has_downloads` required in models, omitted on live PR/search objects.
+- **Detect?** **Partial.** Generated/published Python throws.
+
+### wd-094 / wd-095 / wd-096. Vercel published SDK
+
+- **URLs:** [#104](https://github.com/vercel/sdk/issues/104) (2025-06-13), [#193](https://github.com/vercel/sdk/issues/193) (2025-12-18), [#202](https://github.com/vercel/sdk/issues/202) (2026-01-11)
+- **What:** Zod `ResponseValidationError` on HTTP 201. `managedRules` required object. `teamId` never substituted.
+- **Detect?** **Partial.** `@vercel/sdk` as the surface.
+
+### wd-097. Kubernetes `event_time` null
+
+- **URL:** https://github.com/kubernetes-client/python/issues/1616
+- **Date:** 2021-11-06
+- **Detect?** **Partial.** Published kubernetes Python.
+
+### wd-098 / wd-099. DigitalOcean pydo
+
+- **URLs:** [#187](https://github.com/digitalocean/pydo/issues/187) (2023-08-15), [#173](https://github.com/digitalocean/pydo/issues/173) (2023-06-06)
+- **What:** Live 200, client expected 204. `list_repository_tags` `JSONDecodeError` after an OpenAPI path change.
+- **Detect?** **Partial.** Published `pydo`.
+
+### wd-100. Anthropic output-only `caller`
+
+- **URL:** https://github.com/anthropics/anthropic-sdk-python/issues/1112
+- **Date:** 2026-01-07
+- **What:** 0.75.0 put output-only `caller` on the next request. Live 400. 0.74.1 did not.
+- **Detect?** **Partial.** Published anthropic package plus request-body compare.
+
 ## What this adds to the original 16
 
-The first pass found one clean Yes: a generator that cannot call anything. This pass finds more Yes, and they cluster.
+The first pass found one clean Yes: a generator that cannot call anything. Pass 2 found more Yes, and they cluster. Pass 3 found still more, because it searched for throw/serialize cases and skipped the miss-shaped classes.
 
-They are almost all **generator runtime bugs** (enum tuples, null drop, `Set` `{}`, wrong path, oneOf throw, dropped methods). They fire only if that generator's output is the client under test.
+They are almost all **generator runtime bugs** (enum tuples, null drop, `Set` `{}`, wrong path, oneOf throw, dropped methods, extra-field crash). They fire only if that generator's output is the client under test. Lockstep's own thin clients would not emit them.
 
-The new Partials are the product-shaped cases: published Stripe/Plaid/Twilio/Anthropic/OpenAI/Socket/Scope3 packages that lag or over-validate the wire.
+The Partials are the product-shaped cases: published Plaid/Square/Vercel/GitHub/DigitalOcean/Kubernetes/Anthropic packages that throw or miss the wire while raw HTTP succeeds.
 
-The No pile is still the majority. Types, streams, other languages, missing spec paths.
+The unfiltered No pile is still 38 of 70. Types, streams, other languages, missing spec paths. Pass 3 did not add No rows because those classes were filtered out.
 
 Do not tell a buyer the current harness would have caught Directus, stripe-go, or OpenAI Realtime. It would not.
 
-Do not tell a buyer we catch "SDK drift" in general. Today we catch **body mismatch or throw** on **TS/Python we generated from the same OpenAPI**. That is a thin slice of this dataset.
+Do not tell a buyer we catch "SDK drift" in general. Today we catch **body mismatch or throw** on **TS/Python we execute**. Same-generation Lockstep clients are a thin slice. Published packages are the job.
