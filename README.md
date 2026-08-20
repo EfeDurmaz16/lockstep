@@ -27,9 +27,11 @@ pnpm demo:harbor
 
 ```bash
 pnpm build
+node dist/src/cli.js help
 node dist/src/cli.js demo-harbor
 node dist/src/cli.js demo-evolve
-node dist/src/cli.js analyze examples/harbor/openapi.yaml
+node dist/src/cli.js inspect examples/harbor/openapi.yaml
+node dist/src/cli.js generate examples/harbor/openapi.yaml --out generated/harbor
 node dist/src/cli.js propose examples/harbor/openapi.yaml --limit 20
 node dist/src/cli.js check examples/harbor/openapi.yaml
 node dist/src/cli.js serve examples/harbor/openapi.yaml

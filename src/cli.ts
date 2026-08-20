@@ -24,35 +24,10 @@ import { loadEnv } from "./env.js";
 import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
+import { formatHelp } from "./help.js";
 
-function usage(): never {
-  process.stderr.write(`lockstep <command>
-
-  analyze <openapi> [--out ir.json]
-  inspect <openapi>
-  regenerate <old-openapi> <new-openapi>
-  ingest <openapi> --out ir.json
-  generate <openapi> --out <dir> [--python-lie] [--no-sanitize]
-  check --ir ir.json --base-url <url> --gen <dir>
-  diff <old-openapi> <new-openapi> [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json]
-  stats <openapi-or-ir>
-  demo-lies
-  corpus-stats <manifest.json>
-  campaign [--sanitize] [--limit N]
-  drift
-  live
-  audit --config <audit.json|lockstep.yaml> [--base-url <url>] [--out <dir>]
-  propose <openapi> [--out scenarios.yaml] [--limit N]
-  serve <openapi> [--port N]
-  check <openapi> [--limit N]
-  init [--out lockstep.yaml]
-  demo-harbor
-  demo-evolve
-  bakeoff
-  polar-read [--matrix] [--limit N] [--json]
-  polar-compare [--limit N] [--json] [--python]
-  run <openapi-or-url>
-`);
+function usage(topic?: string): never {
+  process.stderr.write(formatHelp(topic));
   process.exit(2);
 }
 
@@ -228,6 +203,16 @@ async function main(): Promise<void> {
   loadEnv();
   const [command, ...argv] = process.argv.slice(2);
   if (!command) usage();
+  const allHelp = argv.includes("--all") || command === "--all";
+  if (command === "help" || command === "--help" || command === "-h") {
+    const topic = argv.find((value) => value !== "--all" && value !== "--help" && value !== "-h");
+    process.stdout.write(formatHelp(topic, allHelp));
+    return;
+  }
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write(formatHelp(command));
+    return;
+  }
   if (command === "regenerate") {
     if (!argv[0] || !argv[1]) usage();
     process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(argv[0])), loadOpenApi(resolve(argv[1])))));
@@ -431,6 +416,7 @@ async function main(): Promise<void> {
     return runSpec(argv[0]);
   }
   if (looksLikeSpec(command)) return runSpec(command);
+  process.stderr.write(`unknown command ${command}\n\n`);
   usage();
 }
 

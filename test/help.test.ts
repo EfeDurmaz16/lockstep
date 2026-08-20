@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { formatHelp } from "../src/help.js";
+
+describe("cli help", () => {
+  it("leads with the product loop, not the lab dump", () => {
+    const help = formatHelp();
+    expect(help).toContain("inspect <openapi>");
+    expect(help).toContain("generate <openapi> --out <dir>");
+    expect(help).toContain("audit --config lockstep.yaml");
+    expect(help).not.toContain("polar-read");
+    expect(help).not.toContain("campaign");
+  });
+
+  it("hides lab commands until --all", () => {
+    const help = formatHelp(undefined, true);
+    expect(help).toContain("polar-read");
+    expect(help).toContain("campaign");
+  });
+
+  it("explains a single command", () => {
+    expect(formatHelp("diff")).toContain("--observe --base-url");
+    expect(formatHelp("nope")).toContain("unknown command nope");
+  });
+});
