@@ -528,6 +528,21 @@ export function valueHasField(value: unknown, field: string): boolean {
   return false;
 }
 
+export function removedGetProbe(before: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
+  if (change.category !== "removed-operation") return undefined;
+  const op = findOp(before, change.operationId);
+  if (!op || op.method !== "get") return undefined;
+  const fromScenario = scenarios.flatMap((scenario) => scenario.steps).find((step) => step.operation === op.id);
+  const args = { ...(fromScenario?.args ?? {}) };
+  if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
+  return {
+    name: `probe-removed ${change.id}`,
+    operationId: op.id,
+    args,
+    query: fromScenario?.query,
+  };
+}
+
 export function responseProbeFor(after: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
   if (change.category !== "field-removed") return undefined;
   const op = findOp(after, change.operationId);
@@ -575,7 +590,7 @@ export async function observeDiff(
   options: ObserveOptions = {},
 ): Promise<ImpactReport> {
   const predicted = diffIr(before, after, scenarios);
-  if (options.baseUrl) return observeLive(predicted, after, options, scenarios);
+  if (options.baseUrl) return observeLive(predicted, before, after, options, scenarios);
   const server = await startReferenceServer(after);
   const failed = new Set<string>();
   try {
@@ -597,6 +612,7 @@ export async function observeDiff(
 
 async function observeLive(
   predicted: ImpactReport,
+  before: ApiIR,
   after: ApiIR,
   options: ObserveOptions,
   scenarios: Scenario[] = [],
@@ -631,6 +647,26 @@ async function observeLive(
     for (const change of group.changes) {
       if (valueHasPath(row.value, fieldPathFromChange(change.path))) present.add(change.id);
       else gone.add(change.id);
+    }
+  }
+  for (const change of predicted.changes) {
+    if (change.kind !== "breaking") continue;
+    const step = removedGetProbe(before, change, scenarios);
+    if (!step) continue;
+    if (successes >= 20 || attempts >= 40) break;
+    attempts += 1;
+    const rows = await runHttp(before, [step], {
+      baseUrl: options.baseUrl!,
+      token: options.token,
+      headers: { "user-agent": "lockstep-observe/0.1", ...options.headers },
+    });
+    const row = rows[0];
+    if (row?.status === 404) {
+      gone.add(change.id);
+      successes += 1;
+    } else if (row?.ok) {
+      present.add(change.id);
+      successes += 1;
     }
   }
   return observeImpact(predicted, [], { gone: [...gone], present: [...present], target: "live" });

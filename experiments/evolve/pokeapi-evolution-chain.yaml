@@ -1,0 +1,7 @@
+name: pokeapi-evolution-chain
+scenarios:
+  - name: evolution chain 67
+    steps:
+      - operation: api_v2_evolution_chain_retrieve
+        args:
+          id: "67"

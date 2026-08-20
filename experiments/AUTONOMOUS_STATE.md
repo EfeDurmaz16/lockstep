@@ -4,13 +4,13 @@
 
 Understand → Generate → Verify → Evolve. One system. Not READY.
 
+Ralph loop restarted: max 120, promise READY only when criteria are true.
+
 Level 1 Harbor: 13 scenarios, 4 published Python findings, 0 after fix.
 
-Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare offline. GitHub dated pair is spec-ahead. GitLab v17→v18 and Discourse 2026-07-23→07-29 have live true-positive field removals.
+Level 2: Polar, PokeAPI, OFF, CoinGecko, Octokit. Twilio/Cloudflare/stripe-python serialize offline. GitHub spec-ahead. GitLab, Discourse, PokeAPI evolution-chain have live field-removal true positives.
 
 Level 3 customer sandbox: not achieved.
-
-Ralph loop is active (max 80, promise READY only when criteria are true).
 
 ## STRONGEST EVIDENCE
 
@@ -23,28 +23,31 @@ Evolve live observe on foreign hosts:
 | GitHub 2022-11-28 → 2026-03-10 | 73 | 0 | 4 |
 | GitLab v17 → v18 | 100 | 1 | 0 |
 | Discourse 2026-07-23 → 07-29 | 4 | 3 | 0 |
+| PokeAPI evolution-chain rename | 4 | 2 | 0 |
 
-Discourse `GET /site.json` on meta.discourse.org dropped `allowed_tags`, `allowed_tag_groups`, and `required_tag_groups[].name`. No token.
+PokeAPI `/api/v2/evolution-chain/67/` has `region` / `base_form` and no `region_id` / `base_form_id`.
+
+stripe-python 12.0.0 `serialize` still drops nested `APIResource` (`default_source` omitted). Offline only.
 
 Wild headline stays 70 / 14% / 54%.
 
 ## BIGGEST UNRESOLVED UNCERTAINTIES
 
 1. Can we show a live published-SDK miss without a foreign token?
-2. Are GitLab's 99 removed operations real runtime 404s or spec cleanup?
+2. Are GitLab's 99 removed operations real runtime 404s? `/api/v3/user` is 401, not 404.
 3. Who pays for a recurring loop, not a one-shot audit?
 
 ## ACTIVE EXPERIMENTS
 
-Path-aware live field observe. Next: a published-SDK wire miss. PokeAPI `region_id` → `region` is a real rename but needs a scenario id.
+Live observe now scores removed GETs: 404 observed, 200 spec-ahead, 401 uncertain. Next: a published-SDK wire miss, or a public removed GET that is actually 404.
 
 ## IMPORTANT DISCOVERIES
 
-Last-segment field checks lie when a sibling uses the same name. Walk `categories[].required_tag_groups[].name`. Live observe must not send `LOCKSTEP_TOKEN` by default. GitHub `rate` is still on the wire.
+Last-segment field checks lie when a sibling uses the same name. Stripe serialize skips `APIResource` children. GitLab removed `/api/v3/user` still 401s.
 
 ## KNOWN LIMITATIONS
 
-No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST. Removed operations are predicted only.
+No paying customer. Most SDK misses need secrets. Remote `$ref` not fetched. Go generated only. Live observe does not POST.
 
 ## REJECTED DIRECTIONS
 
@@ -56,8 +59,8 @@ A live published-SDK behavioral miss.
 
 ## NEXT EXPERIMENT
 
-Offline stripe-python serialize, or PokeAPI evolution-chain rename with a scenario id. Do not recount the 70.
+Use the offline SDK hunt. Probe a public removed GET that returns 404. Do not recount the 70.
 
 ## READY CRITERIA STATUS
 
-Not satisfied. Have predicted+observed evolve on two foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff.
+Not satisfied. Have predicted+observed evolve on three foreign hosts. Still missing: customer sandbox, live published-SDK miss, recurring commercial proof, agent bakeoff.

@@ -42,8 +42,12 @@ paths:
                   resources: { type: object }
 `;
 
-async function serveJson(body: unknown): Promise<{ url: string; close: () => Promise<void> }> {
+async function serveJson(
+  body: unknown,
+  status = 200,
+): Promise<{ url: string; close: () => Promise<void> }> {
   const server: Server = createServer((_req, res) => {
+    res.statusCode = status;
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(body));
   });
@@ -205,6 +209,42 @@ paths:
       expect(rate?.specAhead).toBe(true);
     } finally {
       await live.close();
+    }
+  });
+
+  it("marks a removed GET as observed when live returns 404", async () => {
+    const before = parseOpenApi("old-get", `openapi: 3.0.3
+info: { title: Old, version: "1" }
+paths:
+  /legacy:
+    get:
+      operationId: getLegacy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object }
+`);
+    const after = parseOpenApi("new-get", `openapi: 3.0.3
+info: { title: New, version: "2" }
+paths:
+  /now:
+    get:
+      operationId: getNow
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object }
+`);
+    const gone = await serveJson({ message: "not found" }, 404);
+    try {
+      const report = await observeDiff(before, after, [], { baseUrl: gone.url });
+      const removed = report.changes.find((item) => item.category === "removed-operation");
+      expect(removed?.observed).toBe(true);
+      expect(report.observedGone).toBeGreaterThanOrEqual(1);
+    } finally {
+      await gone.close();
     }
   });
 });
