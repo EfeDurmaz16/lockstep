@@ -15,7 +15,7 @@
 | schemas | 1010 |
 | auth | bearer |
 
-`lockstep propose` first returned 20 list-only scenarios because rank+slice starved create/get. Quotas were added so a large spec still gets retrieve and create. No Polar REST call was made. No sandbox token.
+`lockstep propose` first returned 20 list-only scenarios because rank+slice starved create/get. Quotas mixed kinds but still favored early resources. Coverage-atom selection now returns, at limit 20: 1 auth, 17 lifecycles, 1 pagination, 1 list (18/27 resources). At 50 it covers all 27 resources. Page lists use `page`, not `next_cursor`. No Polar REST call was made. No sandbox token.
 
 Public HTTP and registries only. No Polar token. No call to `sandbox-api.polar.sh` beyond reading this spec. No REST resource call.
 

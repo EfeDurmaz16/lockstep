@@ -8,15 +8,15 @@ One system. Not competing theses. Generation is infrastructure inside that loop,
 
 ## Current highest-leverage problem
 
-Scenario proposal is still rank + quota. Polar (186 ops) first returned 20 lists. Quotas papered over it. Selection must maximize information, not fill buckets.
+Generated clients are still thin. Official SDKs namespace resources, throw typed errors, and page. We now namespace and throw `ApiError`. Retries and list iterators are next.
 
 ## Current experiment
 
-Coverage-atom greedy proposer: resource × kind × schema risk × pagination style × lifecycle chains.
+`lockstep check` on Harbor and Polar slice against a generated reference server.
 
 ## Last proven result
 
-Harbor published Python: 4 findings → 0. Wild corpus headline: 70 / 14% yes / 54% no. Polar public spec: 186 ops, 27 resources. Pass 3 incidents (wd-071..100) are filtered; do not blend.
+Polar propose 20: auth + 17 lifecycles + pagination + 1 list (18/27 resources). Harbor `lockstep check`: PASS. Harbor published Python: 4 findings → 0. Wild headline unchanged: 70 / 14% / 54%.
 
 ## Current blocker
 
@@ -24,7 +24,7 @@ No Polar sandbox token. No paying customer.
 
 ## Next action
 
-Ship the proposer, then a reference server so generate → verify can run without Harbor's handwritten API.
+Request-body compare. List iterators. Observed impact after a real v2 run.
 
 ## Important rejected ideas
 

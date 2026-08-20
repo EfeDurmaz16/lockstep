@@ -30,11 +30,16 @@ pnpm build
 node dist/src/cli.js demo-harbor
 node dist/src/cli.js demo-evolve
 node dist/src/cli.js analyze examples/harbor/openapi.yaml
+node dist/src/cli.js propose examples/harbor/openapi.yaml --limit 20
+node dist/src/cli.js check examples/harbor/openapi.yaml
+node dist/src/cli.js serve examples/harbor/openapi.yaml
 node dist/src/cli.js diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml --scenarios examples/harbor/scenarios/harbor.yaml
 node dist/src/cli.js audit --config examples/harbor/audit.json --base-url http://127.0.0.1:8788 --out lockstep-audit
 ```
 
-See `docs/getting-started.md`. Competing product theses: `docs/product-theses/`.
+`lockstep check` generates surfaces, starts a reference server from the IR, and compares generated TypeScript and Python to HTTP.
+
+See `docs/getting-started.md`. Historical thesis scores: `docs/product-theses/`.
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 

@@ -24,8 +24,14 @@ Harbor is a Lockstep reference environment. It is not a customer.
 ```bash
 node dist/src/cli.js analyze openapi.yaml --out ir.json
 node dist/src/cli.js propose openapi.yaml --out scenarios/proposed.yaml
+node dist/src/cli.js check openapi.yaml
+node dist/src/cli.js serve openapi.yaml
 node dist/src/cli.js init --out lockstep.yaml
 ```
+
+`check` generates SDKs, starts a local reference server from the model, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
+
+`diff` is predicted impact. It has not executed the clients.
 
 Fill adapters for official SDKs. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
 
