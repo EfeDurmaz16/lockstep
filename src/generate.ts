@@ -173,9 +173,13 @@ function tsListAll(op: Operation, sanitize: boolean): string {
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam ?? "limit";
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
-  if (!op.queryParams.length) {
-    return `  async *${id}(): AsyncGenerator<unknown> {
-    const page = await this.${list}();
+  if (!op.pagination) {
+    const call = op.queryParams.length ? `this.${list}(query)` : `this.${list}()`;
+    const args = op.queryParams.length
+      ? "query: Record<string, string | number | boolean | undefined> = {}"
+      : "";
+    return `  async *${id}(${args}): AsyncGenerator<unknown> {
+    const page = await ${call};
     const rows = ${rows};
     for (const row of rows) yield row;
   }`;
@@ -220,9 +224,15 @@ function pyListAllFn(op: Operation, sanitize: boolean): string {
     : items === "$.items"
       ? "page.get(\"items\", []) if isinstance(page, dict) else []"
       : "page.get(\"data\", []) if isinstance(page, dict) else []";
-  if (!op.queryParams.length) {
-    return `    def ${id}(self):
+  if (!op.pagination) {
+    if (!op.queryParams.length) {
+      return `    def ${id}(self):
         page = self.${list}()
+        rows = ${rows}
+        yield from rows`;
+    }
+    return `    def ${id}(self, query: dict[str, object] | None = None):
+        page = self.${list}(query)
         rows = ${rows}
         yield from rows`;
   }

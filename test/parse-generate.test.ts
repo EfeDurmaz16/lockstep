@@ -120,6 +120,35 @@ paths:
     expect(py).not.toContain("def list_all_GetBillingPriceList");
   });
 
+  it("does not invent cursor or limit on a filtered list without pagination", () => {
+    const price = parseOpenApi(
+      "coingecko-like",
+      `openapi: 3.0.0
+info: { title: Prices, version: "1" }
+paths:
+  /simple/price:
+    get:
+      operationId: simple-price
+      parameters:
+        - { name: ids, in: query, schema: { type: string } }
+        - { name: vs_currencies, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }
+`,
+    );
+    const ts = generateSurfaces(price).files["sdk.ts"] ?? "";
+    const py = generateSurfaces(price).files["sdk.py"] ?? "";
+    expect(price.resources[0]?.operations[0]?.pagination).toBeUndefined();
+    expect(ts).toContain("async *listAllSimple_price");
+    expect(ts).not.toMatch(/listAllSimple_price[\s\S]*"cursor"/);
+    expect(py).toContain("def list_all_simple_price");
+    expect(py).not.toMatch(/def list_all_simple_price[\s\S]*"cursor"/);
+  });
+
   it("folds diacritics so PokéAPI becomes PokeAPIClient", () => {
     expect(clientClassName({
       name: "PokéAPI",

@@ -94,4 +94,26 @@ describe("conformance harness", () => {
     expect(compare(http, lie, {}).ok).toBe(false);
     expect(compare(http, lie, {}).mismatches[0]?.cause).toMatch(/status: expected 404/);
   });
+
+  it("fails when the client encoded a slash the HTTP call kept", () => {
+    const http = [{
+      surface: "http" as const,
+      step: "run model",
+      ok: true,
+      status: 200,
+      value: { ok: true },
+      request: { method: "POST", url: "https://api.example.com/accounts/abc/ai/run/@cf/meta/llama", headers: {} },
+    }];
+    const client = [{
+      surface: "ts" as const,
+      step: "run model",
+      ok: true,
+      status: 200,
+      value: { ok: true },
+      request: { method: "POST", url: "https://api.example.com/accounts/abc/ai/run/@cf%2Fmeta%2Fllama", headers: {} },
+    }];
+    const report = compare(http, client, {});
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toMatch(/path encoding/);
+  });
 });

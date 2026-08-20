@@ -7,7 +7,7 @@ import ts from "typescript";
 import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
 import { jsIdent, pyIdent } from "./ident.js";
-import { jsonEqual, meaningfulHeaderDiff } from "./normalize.js";
+import { jsonEqual, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
@@ -96,7 +96,7 @@ function fillPath(path: string, args: Record<string, unknown>): string {
   return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
     const value = args[name];
     if (value === undefined) throw new Error(`missing path param ${name}`);
-    return encodeURIComponent(String(value));
+    return encodeURIComponent(String(value)).replace(/%2F/gi, "/");
   });
 }
 
@@ -479,6 +479,11 @@ export function compare(
     }
     if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
       mismatches.push(makeMismatch(expected, observed, `status: expected ${expected.status}, observed ${observed.status}`));
+      continue;
+    }
+    const urlCause = meaningfulUrlDiff(expected.request?.url, observed.request?.url);
+    if (urlCause) {
+      mismatches.push(makeMismatch(expected, observed, urlCause));
       continue;
     }
     const headerCause = meaningfulHeaderDiff(expected.request?.headers, observed.request?.headers);

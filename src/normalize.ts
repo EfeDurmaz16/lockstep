@@ -1,6 +1,6 @@
 export interface NormalizeRule {
   id: string;
-  applies: "json" | "header" | "status";
+  applies: "json" | "header" | "status" | "url";
   action: string;
   fail_when: string;
 }
@@ -65,6 +65,18 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
     applies: "status",
     action: "Compare HTTP status when both surfaces recorded one.",
     fail_when: "Statuses differ (200 vs 204 is a mismatch).",
+  },
+  {
+    id: "url.path-encoding",
+    applies: "url",
+    action: "Compare the raw request path. Decoded-equal but encoded-different is a lie (%2F vs /).",
+    fail_when: "The client encoded a reserved character the HTTP call did not.",
+  },
+  {
+    id: "url.query-keys",
+    applies: "url",
+    action: "Compare query keys and values. Order does not matter.",
+    fail_when: "A query parameter is missing, extra, or has a different value.",
   },
 ];
 
@@ -150,6 +162,71 @@ export function meaningfulHeaderDiff(
   for (const name of ["authorization", "content-type"]) {
     if (left[name] !== right[name] && (left[name] || right[name])) {
       return `${name}: expected ${left[name] ?? "absent"}, observed ${right[name] ?? "absent"}`;
+    }
+  }
+  return undefined;
+}
+
+function rawPathAndSearch(url: string): { path: string; search: string } | undefined {
+  try {
+    const parsed = new URL(url);
+    const hostAt = url.indexOf(parsed.host);
+    if (hostAt === -1) return undefined;
+    const afterHost = url.slice(hostAt + parsed.host.length);
+    const hash = afterHost.indexOf("#");
+    const pathAndQuery = hash === -1 ? afterHost : afterHost.slice(0, hash);
+    const q = pathAndQuery.indexOf("?");
+    return {
+      path: q === -1 ? pathAndQuery || "/" : pathAndQuery.slice(0, q) || "/",
+      search: q === -1 ? "" : pathAndQuery.slice(q + 1),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+function queryMap(search: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [key, value] of new URLSearchParams(search)) {
+    (out[key] ??= []).push(value);
+  }
+  for (const values of Object.values(out)) values.sort();
+  return out;
+}
+
+/** Compare recorded request URLs. Path encoding is significant. Query order is not. */
+export function meaningfulUrlDiff(expected?: string, observed?: string): string | undefined {
+  if (!expected || !observed) return undefined;
+  const left = rawPathAndSearch(expected);
+  const right = rawPathAndSearch(observed);
+  if (!left || !right) return undefined;
+  const leftDecoded = decodePath(left.path);
+  const rightDecoded = decodePath(right.path);
+  if (left.path !== right.path) {
+    if (leftDecoded === rightDecoded) {
+      return `path encoding: expected ${left.path}, observed ${right.path}`;
+    }
+    return `path: expected ${leftDecoded}, observed ${rightDecoded}`;
+  }
+  const leftQuery = queryMap(left.search);
+  const rightQuery = queryMap(right.search);
+  const leftKeys = Object.keys(leftQuery).sort();
+  const rightKeys = Object.keys(rightQuery).sort();
+  const missing = leftKeys.filter((key) => !rightKeys.includes(key));
+  const extra = rightKeys.filter((key) => !leftKeys.includes(key));
+  if (missing.length) return `query: missing ${missing.join(", ")}`;
+  if (extra.length) return `query: extra ${extra.join(", ")}`;
+  for (const key of leftKeys) {
+    if (JSON.stringify(leftQuery[key]) !== JSON.stringify(rightQuery[key])) {
+      return `query ${key}: expected ${leftQuery[key]?.join(",")}, observed ${rightQuery[key]?.join(",")}`;
     }
   }
   return undefined;

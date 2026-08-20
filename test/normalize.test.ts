@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jsonEqual, meaningfulHeaderDiff, normalizeHeaders } from "../src/normalize.js";
+import { jsonEqual, meaningfulHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
 
 describe("normalize", () => {
   it("treats key order as irrelevant and keeps null", () => {
@@ -21,5 +21,26 @@ describe("normalize", () => {
     expect(
       meaningfulHeaderDiff({ authorization: "Bearer a" }, { accept: "application/json" }),
     ).toMatch(/authorization/);
+  });
+
+  it("treats query order as irrelevant and path encoding as a lie", () => {
+    expect(
+      meaningfulUrlDiff(
+        "https://api.example.com/simple/price?ids=bitcoin&vs_currencies=usd",
+        "https://api.example.com/simple/price?vs_currencies=usd&ids=bitcoin",
+      ),
+    ).toBeUndefined();
+    expect(
+      meaningfulUrlDiff(
+        "https://api.example.com/accounts/abc/ai/run/@cf/meta/llama",
+        "https://api.example.com/accounts/abc/ai/run/@cf%2Fmeta%2Fllama",
+      ),
+    ).toMatch(/path encoding/);
+    expect(
+      meaningfulUrlDiff(
+        "https://api.example.com/v1/orders?cursor=c2",
+        "https://api.example.com/v1/orders",
+      ),
+    ).toMatch(/query: missing cursor/);
   });
 });
