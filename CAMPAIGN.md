@@ -42,14 +42,14 @@ DONE. Gates G1-G9 are closed. Do not pad.
 ## Work log
 
 - start: created this file. M1 14/31. M3 96/96/96. G1 open.
-- G1: modeled oneOf+discriminator. parser_good 68→93. wd-069 no→yes. M1 14/31→16/31. M3 96/96/96. 115 tests. `bbe4998` `ed90d93`.
-- G2: overlay + local `$ref` trees. n8n 0→98 ops. Mailchimp 0→2 ops (Root, Ping). M3 96/96/96→98/98/98. parser_good 93→94. 123 tests. `c8799a7` `1d23a03`.
-- G3: types-vs-wire GET compare. wd-012, wd-041, wd-043 no→yes. M1 16/31→20/31. M3 98/98/98. 130 tests. `f46e884`.
-- G4: sandbox `adapt`, versioned registry. Polar TS/PY route tables and Jikan `getAnime` regenerated. Maps identical. M1 20/31. M3 98/98/98. 135 tests. `f9257cf`.
-- G5: `patrol` GET loop. Live 6/6 200 on Jikan, PokeAPI, OFF, Whop, Polar. Two dated runs, diff 0 new / 0 gone. Field-drop repro in `test/patrol.test.ts`. M1 20/31. M3 98/98/98. 136 tests. `b2c4b06`.
-- G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable. `6877cda`.
-- G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests. `0ebb0e7`.
-- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the $5k audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests. `a0ea585`.
+- G1: modeled oneOf+discriminator. parser_good 68→93. wd-069 no→yes. M1 14/31→16/31. M3 96/96/96. 115 tests. `4091227` `7acd2f2`.
+- G2: overlay + local `$ref` trees. n8n 0→98 ops. Mailchimp 0→2 ops (Root, Ping). M3 96/96/96→98/98/98. parser_good 93→94. 123 tests. `7241c0b` `bcd772e`.
+- G3: types-vs-wire GET compare. wd-012, wd-041, wd-043 no→yes. M1 16/31→20/31. M3 98/98/98. 130 tests. `cdb6a99`.
+- G4: sandbox `adapt`, versioned registry. Polar TS/PY route tables and Jikan `getAnime` regenerated. Maps identical. M1 20/31. M3 98/98/98. 135 tests. `b5837d9`.
+- G5: `patrol` GET loop. Live 6/6 200 on Jikan, PokeAPI, OFF, Whop, Polar. Two dated runs, diff 0 new / 0 gone. Field-drop repro in `test/patrol.test.ts`. M1 20/31. M3 98/98/98. 136 tests. `64a4e5c`.
+- G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable. `4822a43`.
+- G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests. `7d72598`.
+- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the $5k audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests. `90cde4d`.
 - G9: docs and website now say 20% / 31% / 49% on the unfiltered 70. Every lockstep.yaml knob has a default in `docs/config.md`. Tarball install from `docs/install.md` reaches `lockstep check` green on the init stub. M1 20/31. M3 98/98/98. 143 tests.
 
 ## Report
@@ -79,5 +79,5 @@ Get one real sandbox (Polar first) or decide the package stays private. Not more
   Add one test proving a package with a malicious postinstall never executes it. Do not log G4 as closed until this lands.
 - G4 constraint (reviewer): the sandboxed install must run with --ignore-scripts in a directory outside the repo, and any introspection that imports package code runs in a subprocess with a scrubbed env (no LOCKSTEP_TOKEN, no *_TOKEN vars). Prefer static parse of exports over importing. State in the commit message which of the two you did.
 
-- AGENTS.md rule: no Cursor co-author trailers. `bbe4998`, `ed90d93`, and `c8799a7` carry `Co-authored-by: Cursor`. The wrapper re-injects the trailer on amend. Do not keep rewriting hashes mid-run; history cleanup happens once at campaign end.
+- AGENTS.md rule: no Cursor co-author trailers. `4091227`, `7acd2f2`, and `7241c0b` carry `Co-authored-by: Cursor`. The wrapper re-injects the trailer on amend. Do not keep rewriting hashes mid-run; history cleanup happens once at campaign end.
 - G1 review: passed. wd-069 repro verified as a real compare failure against the reference server. 115 tests re-run green by the reviewer.
