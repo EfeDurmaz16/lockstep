@@ -35,7 +35,7 @@ pnpm exec lockstep check
 
 `lockstep init` writes `lockstep.yaml`, `adapters/`, a stub `openapi.yaml` if you do not already have one, and `scenarios/proposed.yaml`.
 
-The package is private. There is no npm latest tag yet. The tarball is the install we have tested from a clean directory. A git clone with source present runs `prepare` and compiles. There is no public GitHub remote for this repository yet.
+The package is private. There is no npm latest tag yet. The tarball is the install we have tested from a clean directory. A source checkout or `pnpm add /path/to/lockstep` builds on first `lockstep` if `dist/` is missing. There is no public GitHub remote for this repository yet.
 
 Do not put tokens in `lockstep.yaml`. Use `LOCKSTEP_TOKEN`.
 

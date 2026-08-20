@@ -12,7 +12,7 @@ Request differences are reported before response or ok-mismatch. A published cli
 
 Live published-client request miss (no token): `jikanpy` 4.3.2 `GET /v3/anime/1` (410) vs HTTP `GET /v4/anime/1` (200). External validation. Not a customer. Not in the 70.
 
-Install is still this repo or a packed tarball. No public GitHub remote. npm is private.
+Install is this repo, a packed tarball, or `pnpm add /path/to/lockstep`. A source tree without `dist/` builds on first `lockstep`. No public GitHub remote. npm is private.
 
 Level 3 customer sandbox: not achieved.
 
@@ -24,6 +24,8 @@ Harbor detects planted Python lies, including `path: expected /v1/shipments, obs
 
 A stranger can `init` → `inspect` → `generate` → `check` on the stub and get PASS.
 
+`pnpm add /path/to/lockstep` from a source tree with no `dist/` built on first exec, then init/inspect/check PASS.
+
 ## BIGGEST UNRESOLVED UNCERTAINTIES
 
 1. Who pays for a recurring loop, not a one-shot audit?
@@ -32,7 +34,7 @@ A stranger can `init` → `inspect` → `generate` → `check` on the stub and g
 
 ## ACTIVE WORK
 
-Request-level evidence and stranger init landed. Next: public install path, or a customer sandbox. Do not relabel Harbor, Polar, or Jikan as customers.
+Request-level evidence, stranger init, and source-tree install landed. Next: a public registry or git remote, or a customer sandbox. Do not relabel Harbor, Polar, or Jikan as customers.
 
 ## IMPORTANT DISCOVERIES
 

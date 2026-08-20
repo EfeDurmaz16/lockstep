@@ -5,9 +5,10 @@
   "type": "module",
   "description": "One API. Every surface. One conformance suite.",
   "bin": {
-    "lockstep": "./dist/src/cli.js"
+    "lockstep": "./bin/lockstep.mjs"
   },
   "files": [
+    "bin/lockstep.mjs",
     "dist/src",
     "dist/examples/widget/server.js",
     "dist/examples/harbor/server.js",
@@ -15,6 +16,8 @@
     "examples/harbor",
     "examples/jikan",
     "scripts/prepare.mjs",
+    "tsconfig.json",
+    "tsconfig.build.json",
     "README.md"
   ],
   "scripts": {

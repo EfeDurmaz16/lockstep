@@ -27,7 +27,13 @@ describe("project config", () => {
   });
 
   it("publishes the CLI and fixtures, not compiled tests", async () => {
-    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { files: string[]; scripts: { build: string } };
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as {
+      files: string[];
+      scripts: { build: string };
+      bin: { lockstep: string };
+    };
+    expect(pkg.files).toContain("bin/lockstep.mjs");
+    expect(pkg.bin.lockstep).toBe("./bin/lockstep.mjs");
     expect(pkg.files).toContain("dist/src");
     expect(pkg.files).toContain("examples/customer");
     expect(pkg.files).toContain("examples/harbor");
