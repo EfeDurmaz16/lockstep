@@ -50,7 +50,7 @@ pnpm lockstep audit
 
 `lockstep diff` is predicted. It exits 0. `lockstep diff --observe` is executed. Live `--base-url` exits 1 only when a predicted removal is gone on the wire.
 
-See `docs/getting-started.md` and `docs/config.md`. CI: `docs/ci.md`.
+See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`.
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 

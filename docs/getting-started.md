@@ -57,7 +57,7 @@ pnpm lockstep diff --observe
 
 Published clients are compared to HTTP. Generated replacements are off unless `includeGenerated: true`.
 
-See `docs/config.md` and `docs/ci.md`.
+See `docs/config.md`, `docs/cli.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`.
 
 ## What this is not
 

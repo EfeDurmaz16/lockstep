@@ -1,0 +1,26 @@
+# Generation
+
+`lockstep generate` writes developer and agent surfaces from the IR.
+
+```bash
+pnpm lockstep generate
+```
+
+Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generated/`.
+
+| File | Role |
+| --- | --- |
+| `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `listAll` |
+| `sdk.py` | Python client. TypedDicts and return annotations |
+| `sdk.go` | Go client. Generated output only. Not executed |
+| `cli.ts` | Resource-oriented CLI |
+| `mcp.ts` | Job-grouped MCP. Cap 15 tools |
+| `adapter.ts` / `adapter.py` | Thin wrappers for published SDKs |
+| `README.md` | Human docs for the generated kit |
+| `skills/` | Agent skills that match CLI `resource verb` names |
+
+Sanitize operation ids by default. Pass `--no-sanitize` only when you need the raw OpenAPI ids.
+
+Generation is not verification. `lockstep check` compares generated TypeScript and Python to a local reference server. `lockstep audit` compares the clients you already ship to live HTTP.
+
+Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go stays generated output.

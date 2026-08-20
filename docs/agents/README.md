@@ -7,8 +7,10 @@ Useful commands:
 ```bash
 pnpm test
 pnpm build
-node dist/src/cli.js stats examples/widget/openapi.yaml
-node dist/src/cli.js generate examples/widget/openapi.yaml --out generated/widget
+pnpm lockstep help
+pnpm lockstep inspect
+pnpm lockstep generate
+pnpm lockstep check
 pnpm demo:lies
 ```
 
