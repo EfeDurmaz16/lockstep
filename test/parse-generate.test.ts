@@ -84,9 +84,12 @@ describe("generate", () => {
     expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
     expect(files["cli.ts"]).toContain("users");
     expect(files["cli.ts"]).toContain("--help");
+    expect(files["cli.ts"]).toContain("Resources");
+    expect(files["cli.ts"]).toContain("Examples");
+    expect(files["cli.ts"]).toContain("RESOURCE_HELP");
     expect(files["adapter.ts"]).toContain("listUsers");
     expect(files["mcp.ts"]).toContain("getUser");
-    expect(files["skills/users/SKILL.md"]).toContain("users.get");
+    expect(files["skills/users/SKILL.md"]).toContain("users get");
   });
 
   it("sanitizes Polar colon operation ids into valid Python and TypeScript", () => {
@@ -235,6 +238,17 @@ paths:
     if (tree.schemas.Node?.kind === "object") {
       expect(tree.schemas.Node.name).toBe("Node");
     }
+  });
+
+  it("emits Python enums and short CLI verbs on Harbor", () => {
+    const harbor = parseOpenApi(
+      "examples/harbor/openapi.yaml",
+      readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"),
+    );
+    const files = generateSurfaces(harbor).files;
+    expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
+    expect(files["cli.ts"]).toContain("health get --json");
+    expect(files["cli.ts"]).toContain('verb === "get"');
   });
 
   it("python lie nulls email on get", () => {

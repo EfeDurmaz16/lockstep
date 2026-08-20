@@ -39,7 +39,7 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE WORK
 
-Named types landed in TypeScript and Python. Generated CLI help is still a flat command dump. No agent bakeoff.
+Named types landed in TypeScript and Python. Generated CLI help is grouped by resource. Harbor health is `health get`. Python enums are Literal. No agent bakeoff.
 
 ## IMPORTANT DISCOVERIES
 
@@ -59,7 +59,7 @@ A live published-SDK behavioral miss.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Group generated CLI help by resource and add per-resource help. Then use Harbor like a developer.
+Find a live published-SDK miss that does not need a foreign token. If none, improve generated MCP grouping next.
 
 ## READY CRITERIA STATUS
 

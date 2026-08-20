@@ -127,7 +127,9 @@ function pyType(schema: Schema, aliases: Map<string, string> = new Map(), expand
   }
   switch (schema.kind) {
     case "string":
-      return "str";
+      return schema.enum?.length
+        ? `Literal[${schema.enum.map((value) => JSON.stringify(value)).join(", ")}]`
+        : "str";
     case "number":
       return "float";
     case "integer":
@@ -254,7 +256,12 @@ function interpolatePath(path: string, sanitize: boolean): string {
 
 function resourceAlias(resource: Resource, op: Operation, lang: "js" | "py", sanitize: boolean): string {
   const same = resource.operations.filter((item) => item.kind === op.kind);
-  if (op.kind !== "action" && same.length === 1) return op.kind;
+  if (same.length === 1 && op.kind !== "action") return op.kind;
+  if (same.length === 1 && op.kind === "action") {
+    if (op.method === "get") return "get";
+    if (op.method === "delete") return "delete";
+    return "run";
+  }
   return methodId(op, lang, sanitize);
 }
 
@@ -534,14 +541,17 @@ ${lie}        return data`;
   });
 
   const types = emitPyTypes(api, typeAliases);
+  const extras = ["Any"];
+  if (types.includes("Literal[")) extras.push("Literal");
+  if (types.includes("TypedDict")) extras.push("TypedDict");
   const typing = types.includes("TypedDict")
-    ? `from typing import Any, TypedDict
+    ? `from typing import ${extras.join(", ")}
 
 try:
     from typing import NotRequired
 except ImportError:
     from typing_extensions import NotRequired`
-    : "from typing import Any";
+    : `from typing import ${extras.join(", ")}`;
   return `from __future__ import annotations
 
 import json
@@ -609,30 +619,74 @@ ${pyListAll.join("\n\n")}
 `;
 }
 
+function cliFlags(op: Operation): string {
+  return [
+    ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
+    ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
+    ...(op.body ? ["--body <json>"] : []),
+  ].join(" ");
+}
+
+function cliResourceHelp(resource: Resource, sanitize: boolean): string {
+  const lines = [resource.name, ""];
+  for (const op of resource.operations) {
+    const verb = resourceAlias(resource, op, "js", sanitize);
+    const flags = cliFlags(op);
+    lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
+  }
+  const list = resource.operations.find((op) => op.kind === "list");
+  const get = resource.operations.find((op) => op.kind === "get" && op.pathParams[0]);
+  lines.push("", "Examples");
+  if (list) lines.push(`  ${resource.name} ${resourceAlias(resource, list, "js", sanitize)} --json`);
+  if (get && get.pathParams[0]) {
+    lines.push(`  ${resource.name} ${resourceAlias(resource, get, "js", sanitize)} --${get.pathParams[0].name} ID --json`);
+  }
+  if (!list && !get) lines.push(`  ${resource.name} ${resourceAlias(resource, resource.operations[0]!, "js", sanitize)} --json`);
+  return lines.join("\n");
+}
+
+function cliRootHelp(api: ApiIR, sanitize: boolean): string {
+  const lines = [
+    `${api.name} CLI`,
+    "",
+    "Usage",
+    "  <resource> <command> [flags] [--json|--jsonl]",
+    "  <resource> --help",
+    "",
+    "Env",
+    "  LOCKSTEP_BASE_URL  LOCKSTEP_TOKEN",
+    "",
+    "Exit",
+    "  0 ok",
+    "  1 API error",
+    "  2 usage",
+    "",
+    "Resources",
+  ];
+  for (const resource of api.resources) {
+    const verbs = resource.operations.map((op) => resourceAlias(resource, op, "js", sanitize)).join(", ");
+    lines.push(`  ${resource.name.padEnd(16)} ${verbs}`);
+  }
+  return lines.join("\n");
+}
+
 function generateCli(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const verb = resourceAlias(resource, op, "js", sanitize);
-      const flags = [
-        ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
-        ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
-        ...(op.body ? ["--body <json>"] : []),
-      ].join(" ");
       return {
         resource: resource.name,
         verb,
         id: methodId(op, "js", sanitize),
-        flags,
         pathParams: op.pathParams.map((p) => p.name),
         queryParams: op.queryParams.map((p) => p.name),
         hasBody: Boolean(op.body),
       };
     }),
   );
-  const catalog = commands
-    .map((cmd) => `  ${cmd.resource} ${cmd.verb}${cmd.flags ? ` ${cmd.flags}` : ""}`)
-    .join("\\n");
+  const resourceHelp = Object.fromEntries(api.resources.map((resource) => [resource.name, cliResourceHelp(resource, sanitize)]));
+  const rootHelp = cliRootHelp(api, sanitize);
 
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams.map((p) => `flags[${JSON.stringify(p)}]`).join(", ");
@@ -677,19 +731,22 @@ function parseArgs(argv: string[]) {
   return { flags, rest, jsonl: argv.includes("--jsonl"), help: argv.includes("--help") || argv.includes("-h") };
 }
 
+const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
+const ROOT_HELP = ${JSON.stringify(rootHelp)};
+
 async function main() {
   const { flags, rest, jsonl, help } = parseArgs(process.argv.slice(2));
-  if (help || !rest[0]) {
-    process.stdout.write(${JSON.stringify(api.name)} + " CLI\\n\\n");
-    process.stdout.write("Usage: <resource> <command> [flags] [--json|--jsonl]\\n");
-    process.stdout.write("Env: LOCKSTEP_BASE_URL LOCKSTEP_TOKEN\\n");
-    process.stdout.write("Exit: 0 ok, 1 API error, 2 usage\\n\\n");
-    process.stdout.write("Commands:\\n${catalog}\\n");
+  const [resource, verb] = rest;
+  if (help && resource && RESOURCE_HELP[resource]) {
+    process.stdout.write(RESOURCE_HELP[resource] + "\\n");
+    process.exit(0);
+  }
+  if (help || !resource) {
+    process.stdout.write(ROOT_HELP + "\\n");
     process.exit(help ? 0 : 2);
   }
-  const [resource, verb] = rest;
   if (!verb) {
-    process.stderr.write("usage: <resource> <command> [--help]\\n");
+    process.stdout.write((RESOURCE_HELP[resource] ?? ROOT_HELP) + "\\n");
     process.exit(2);
   }
   const client = new ${className}({
@@ -844,7 +901,9 @@ function generateDocs(api: ApiIR): string {
   for (const resource of api.resources) {
     lines.push(`### ${resource.name}`, "");
     for (const op of resource.operations) {
-      lines.push(`- \`${op.method.toUpperCase()} ${op.path}\` — ${op.name}`);
+      const verb = resourceAlias(resource, op, "js", true);
+      const label = op.summary ?? `${resource.name} ${verb}`;
+      lines.push(`- \`${resource.name} ${verb}\` — \`${op.method.toUpperCase()} ${op.path}\` — ${label}`);
     }
     lines.push("");
   }
@@ -853,7 +912,10 @@ function generateDocs(api: ApiIR): string {
 
 function generateSkill(resource: Resource): string {
   const ops = resource.operations
-    .map((op) => `- \`${op.name}\`: ${op.method.toUpperCase()} ${op.path}`)
+    .map((op) => {
+      const verb = resourceAlias(resource, op, "js", true);
+      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` — ${op.summary}` : ""}`;
+    })
     .join("\n");
   return `# ${resource.name}
 

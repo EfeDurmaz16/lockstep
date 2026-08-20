@@ -68,6 +68,8 @@ Python wire records httpx, urllib, aiohttp, and `requests.Session.send`. Stripe'
 
 Default `lockstep` and `lockstep help` show the product loop. Lab commands stay behind `help --all`.
 
+Generated CLI help is grouped by resource. A single-action GET resource uses `get`, not the raw operation id. Python string enums emit `Literal[...]`. Docs and skills use the same `resource verb` names as the CLI.
+
 `diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` GETs predicted `field-removed` and removed GET operations. Path params come from `--scenarios`. Live field checks walk the change path (`categories[].allowed_tags`), not the last segment alone. A sibling `name` is not `required_tag_groups[].name`. A removed GET is observed on 404 and spec-ahead on 200. 401 is uncertain. It does not POST. It does not send `LOCKSTEP_TOKEN` unless `--token` is set.
 
 ## Shape
