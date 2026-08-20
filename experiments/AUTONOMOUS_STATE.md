@@ -39,7 +39,7 @@ Wild headline stays 70 / 14% / 54%.
 
 ## ACTIVE WORK
 
-Named types landed in TypeScript and Python. Generated CLI help is grouped by resource. Harbor health is `health get`. Python enums are Literal. No agent bakeoff.
+Named types landed in TypeScript and Python. Generated CLI help is grouped by resource. Harbor health is `health get`. Python enums are Literal. MCP is job-grouped with a catalog. Discoverability bakeoff still 20/20. No model bakeoff.
 
 ## IMPORTANT DISCOVERIES
 
@@ -59,7 +59,7 @@ A live published-SDK behavioral miss.
 
 ## NEXT HIGHEST-VALUE OBJECTIVE
 
-Find a live published-SDK miss that does not need a foreign token. If none, improve generated MCP grouping next.
+Find a live published-SDK miss that does not need a foreign token. Do not collect another green GET.
 
 ## READY CRITERIA STATUS
 

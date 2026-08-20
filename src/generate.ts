@@ -851,32 +851,64 @@ ${methods.join("\n\n")}
 `;
 }
 
-function generateMcp(api: ApiIR, sanitize: boolean): string {
-  const tools = api.resources.flatMap((resource) =>
-    resource.operations.slice(0, 8).map((op) => ({
-      name: methodId(op, "js", sanitize),
-      description: op.summary ?? `${op.kind} ${resource.name}`,
-      resource: resource.name,
-      op,
-    })),
-  ).slice(0, 15);
+function mcpToolFor(op: Operation): "get" | "list" | "create" | "update" | "delete" | "run" {
+  if (op.kind === "action") return "run";
+  return op.kind;
+}
 
-  const toolJson = tools.map((tool) => {
-    const props: Record<string, { type: string }> = {};
-    for (const param of tool.op.pathParams) props[param.name] = { type: "string" };
-    if (tool.op.body) props.body = { type: "object" };
-    return {
-      name: tool.name,
-      description: tool.description,
+function generateMcp(api: ApiIR, sanitize: boolean): string {
+  const catalog = api.resources.flatMap((resource) =>
+    resource.operations.map((op) => ({
+      resource: resource.name,
+      tool: mcpToolFor(op),
+      operation: methodId(op, "js", sanitize),
+      operationId: op.id,
+      method: op.method.toUpperCase(),
+      path: op.path,
+      summary: op.summary ?? `${resource.name} ${resourceAlias(resource, op, "js", sanitize)}`,
+    })),
+  );
+  const kinds = [...new Set(catalog.map((row) => row.tool))];
+  const resources = api.resources.map((resource) => resource.name);
+  const describe: Record<string, string> = {
+    get: "Fetch one record. Set resource and id.",
+    list: "List records. Set resource. Add id for a nested collection. Add query for filters and pages.",
+    create: "Create a record. Set resource and body. Add id when creating under a parent.",
+    update: "Update a record. Set resource, id, and body.",
+    delete: "Delete a record. Set resource and id.",
+    run: "Run an action such as health. Set resource.",
+  };
+  const tools = [
+    {
+      name: "list_resources",
+      description: `List ${api.name} resources and the operations on each. Call this first.`,
+      inputSchema: { type: "object", properties: {}, required: [] as string[] },
+    },
+    ...kinds.map((kind) => ({
+      name: kind,
+      description: describe[kind] ?? kind,
       inputSchema: {
         type: "object",
-        properties: props,
-        required: tool.op.pathParams.map((p) => p.name),
+        properties: {
+          resource: { type: "string", enum: resources },
+          ...(kind === "get" || kind === "update" || kind === "delete" || kind === "list" || kind === "create" || kind === "run"
+            ? { id: { type: "string" } }
+            : {}),
+          ...(kind === "list" ? { query: { type: "object" } } : {}),
+          ...(kind === "create" || kind === "update" ? { body: { type: "object" } } : {}),
+        },
+        required: [
+          "resource",
+          ...(kind === "get" || kind === "update" || kind === "delete" ? ["id"] : []),
+          ...(kind === "create" || kind === "update" ? ["body"] : []),
+        ],
       },
-    };
-  });
+    })),
+  ].slice(0, 15);
 
-  return `export const tools = ${JSON.stringify(toolJson, null, 2)} as const;
+  return `export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
+
+export const tools = ${JSON.stringify(tools, null, 2)} as const;
 
 export function listTools() {
   return tools;

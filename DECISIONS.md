@@ -70,6 +70,8 @@ Default `lockstep` and `lockstep help` show the product loop. Lab commands stay 
 
 Generated CLI help is grouped by resource. A single-action GET resource uses `get`, not the raw operation id. Python string enums emit `Literal[...]`. Docs and skills use the same `resource verb` names as the CLI.
 
+Generated MCP is job-grouped: `list_resources` plus get/list/create/update/delete/run. A catalog maps operations to those tools. Do not emit one tool per endpoint. Cap remains 15.
+
 `diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` GETs predicted `field-removed` and removed GET operations. Path params come from `--scenarios`. Live field checks walk the change path (`categories[].allowed_tags`), not the last segment alone. A sibling `name` is not `required_tag_groups[].name`. A removed GET is observed on 404 and spec-ahead on 200. 401 is uncertain. It does not POST. It does not send `LOCKSTEP_TOKEN` unless `--token` is set.
 
 ## Shape

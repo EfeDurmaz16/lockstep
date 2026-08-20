@@ -88,7 +88,9 @@ describe("generate", () => {
     expect(files["cli.ts"]).toContain("Examples");
     expect(files["cli.ts"]).toContain("RESOURCE_HELP");
     expect(files["adapter.ts"]).toContain("listUsers");
+    expect(files["mcp.ts"]).toContain("list_resources");
     expect(files["mcp.ts"]).toContain("getUser");
+    expect(files["mcp.ts"]).toContain('"operationId": "getUser"');
     expect(files["skills/users/SKILL.md"]).toContain("users get");
   });
 
@@ -249,6 +251,10 @@ paths:
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
     expect(files["cli.ts"]).toContain("health get --json");
     expect(files["cli.ts"]).toContain('verb === "get"');
+    expect(files["mcp.ts"]).toContain("list_resources");
+    expect(files["mcp.ts"]).toContain('"name": "get"');
+    expect(files["mcp.ts"]).toContain('"operationId": "getCustomer"');
+    expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
   });
 
   it("python lie nulls email on get", () => {

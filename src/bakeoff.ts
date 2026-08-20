@@ -58,7 +58,7 @@ export function runBakeoff(root = process.cwd()): BakeoffRow[] {
   const rows = TASKS.map((task) => {
     const inIr = ir.resources.some((resource) => resource.operations.some((op) => op.id === task.operation));
     const inCli = cli.includes(`client.${task.operation}(`);
-    const inMcp = mcp.includes(`"name": "${task.operation}"`);
+    const inMcp = mcp.includes(`"operationId": "${task.operation}"`) || mcp.includes(`"operation": "${task.operation}"`);
     const inSkills = skills.includes(task.path) || skills.includes(task.operation);
     return {
       id: task.id,
