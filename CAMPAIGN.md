@@ -198,8 +198,8 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
 | MB | blind-panel pairs that ship ours | 1/5 (Stripe split) | 1/5 | every pair |
-| M3C | four-claim `lockstep check` by size band | unset | 15/24 on ≤30 ops; 7/23 on 31–100 ops | curve, not one point; 51 specs over 100 not run |
-| M4 | `pnpm check` | green (181) | green (261) | green |
+| M3C | four-claim `lockstep check` by size band | unset | 22/24 on ≤30 ops; 18/23 on 31–100 ops; 7/10 on first 10 specs over 100 | curve; 41 specs over 100 not in the sample |
+| M4 | `pnpm check` | green (181) | green (273) | green |
 
 ### Gates
 
@@ -218,7 +218,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K10.5 claim-1 repair | closed | five vendor slices pass claims 1-4; floor interpreter imports the module; M3C 15/24 |
 | K11 kit deliverable | closed | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | closed | public copy matches kit truth; tarball still green |
-| K12.5 conformance failure clustering | open | cluster the 25 claim-1 failures, fix by count, re-run both bands, sample the 100-plus band |
+| K12.5 conformance failure clustering | closed | 25 failures clustered before the fix; both bands moved (15/24→22/24, 7/23→18/23); 100-plus sample 7/10; remaining named |
 | K13 async Python | closed | both sync and async clients, same wire tests, check covers async, PY rubric for both |
 
 ### STEERING (reviewer, read every cycle)
@@ -296,3 +296,4 @@ K14: run the frozen fifteen-vendor blind panel under the STEERING integrity rule
 - K12: README, limitations, MANUAL, install, getting-started, generate help, `docs/gtm/sow.md`, `docs/why-these-decisions.md`, and `apps/web/index.html` now say the kit is a folder they own plus four-claim proof. They quote M3C 15/24 and the panel losses. They do not say we beat a hand-written SDK. `python.floor` default 3.9 is in `docs/config.md`. Tarball path unchanged. M4 252.
 - K12-band: M3C on every scored-corpus spec with 31 to 100 operations is 7/23. Pass: typesense, braze, youtube, google-drive, spotify, pokeapi, resend. Fail: coingecko, discourse, n8n, noaa-weather, wikipedia-rest, algolia-search (py import), webflow, postmark, tvmaze, deepgram, httpbin, notion, replicate, beehiiv, attio, kit. Easy band stays 15/24 on the 24 specs with 30 or fewer operations. 51 specs over 100 operations not run. Mid band is worse (7/23 vs 15/24). Public copy now states both bands in one sentence. Sample in `experiments/generation/results.m3c-31-100.json`. M4 253. `8b2594d`.
 - K13: both Python clients from the same IR. Sync stays urllib and the default import. Async is `Async*` plus httpx. Same wire tests: named 401/429, Retry-After, one Idempotency-Key per call, timeout, cancellation, last_response, LOCKSTEP_TOKEN, path encoding. `lockstep check` runs async next to sync; removing the async class fails claim 1. Harbor PY 7/7 applicable (PY-05 N/A). Five vendor slices still pass claims 1-4 with async in the loop. Rubric Python column unchanged (91.7 / 84.8 / 91.7 / 87 / 86.7). Panel not re-run; REPORT says so. M4 261. `32cd521`.
+- K12.5: clustered the 25 named misses before any fix (`experiments/generation/CLUSTERS.md`). A: list-to-get capture and incomplete path args. B+C: missing record is 404 when 404 is listed. D: Python pick skips a resource namespace. E: alias refs are quoted so cyclic unions import. F: list items keep their schema type. G: claim 4 reads a JSON string. M3C 15/24→22/24 on ≤30 ops, 7/23→18/23 on 31–100 ops. First 10 corpus specs over 100 ops: 7/10 (cloudflare, klaviyo, kubernetes, harbor-cncf, sentry, snyk, grafana pass). Remaining: nasa-apod, assemblyai, deepgram, beehiiv, notion, noaa-weather, attio, plus digitalocean path encoding and gitea Python syntax in the sample. Public copy states all three points in one sentence. M4 273.

@@ -1,0 +1,1738 @@
+{
+  "version": "generation-lab-0.6",
+  "benchmark_version": "2026-08-21",
+  "started": "2026-08-21T17:11:56.984Z",
+  "finished": "2026-08-21T17:13:18.487Z",
+  "apis": [
+    {
+      "id": "digitalocean-split",
+      "name": "DigitalOcean API (split source)",
+      "source": "experiments/corpus/snapshots/digitalocean/DigitalOcean-public.v2.yaml",
+      "repository": "https://github.com/digitalocean/openapi",
+      "spec_version": "2.0",
+      "openapi": "3.0.0",
+      "operation_count": 659,
+      "schema_count": 0,
+      "path_count": 445,
+      "download_date": "2026-08-14",
+      "bundled": false,
+      "external_refs": true,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "fail",
+      "claims_status": "fail",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 659, IR ops 659 (100%)",
+            "spec schemas 0, IR schemas 0",
+            "659 file $ref values (bundled only when entry is a real path)"
+          ]
+        },
+        "typescript": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "659/659 operation ids visible in source",
+            "55 resources, largest gradientai-platform (18%)",
+            "reference-server check failed",
+            "2 operation ids required sanitizing"
+          ]
+        },
+        "python": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "659/659 operation ids visible in source",
+            "55 resources, largest gradientai-platform (18%)",
+            "reference-server check failed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names DigitalOcean API",
+            "documents --json/--jsonl",
+            "55/55 resources appear in CLI source",
+            "grouping good, 55 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth bearer header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "55/55 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 55 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [
+        "file_ref",
+        "runtime_check"
+      ],
+      "timings": {
+        "parse_ms": 968,
+        "generate_ms": 78
+      },
+      "timestamp": "2026-08-21T17:11:56.985Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/corpus/snapshots/digitalocean/DigitalOcean-public.v2.yaml",
+      "bytes": 111886,
+      "sha256": "4ce7b0b809e1029ad24420f5dcd5c550120f06f54388178a7fdf944ef880ffc0",
+      "inventory": {
+        "openapi_version": "3.0.0",
+        "paths": 445,
+        "operations": 659,
+        "schemas": 0,
+        "parameters": 0,
+        "responses": 0,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 0,
+        "path_params": 0,
+        "auth_schemes": [
+          "bearer_auth:http",
+          "inference_bearer_auth:http"
+        ],
+        "local_refs": 0,
+        "file_refs": 659,
+        "remote_refs": 0,
+        "oneOf": 0,
+        "anyOf": 0,
+        "allOf": 0,
+        "discriminator": 0,
+        "nullable": 0,
+        "enums": 0,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": []
+      },
+      "ir_ops": 659,
+      "ir_schemas": 0,
+      "ir_path_params": 525,
+      "ir_query_params": 499,
+      "ir_header_params": 4,
+      "ir_cookie_params": 0,
+      "auth": "bearer",
+      "ir_resources": 55,
+      "ir_discriminators": 10,
+      "largest_resource": "gradientai-platform",
+      "largest_resource_ops": 119,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "2 findings\n  batch-inference-lifecycle / generated Python / update batch-inference: path encoding: expected /%3Cupload_url%3E, observed /<upload_url>\n  batch-inference-lifecycle / generated Python async / update batch-inference: path encoding: expected /%3Cupload_url%3E, observed /<upload_url>"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "digitalocean",
+      "name": "DigitalOcean API (bundled)",
+      "source": "https://api-engineering.nyc3.digitaloceanspaces.com/spec-ci/DigitalOcean-public.v2.yaml",
+      "repository": "https://github.com/digitalocean/openapi",
+      "spec_version": "2.0",
+      "openapi": "3.0.0",
+      "operation_count": 659,
+      "schema_count": 902,
+      "path_count": 445,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "fail",
+      "claims_status": "fail",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 659, IR ops 659 (100%)",
+            "spec schemas 902, IR schemas 902",
+            "spec headers 4, IR headers 4",
+            "spec discriminators 13, IR 13"
+          ]
+        },
+        "typescript": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "659/659 operation ids visible in source",
+            "55 resources, largest gradientai-platform (18%)",
+            "reference-server check failed",
+            "2 operation ids required sanitizing"
+          ]
+        },
+        "python": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "659/659 operation ids visible in source",
+            "55 resources, largest gradientai-platform (18%)",
+            "reference-server check failed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names DigitalOcean API",
+            "documents --json/--jsonl",
+            "55/55 resources appear in CLI source",
+            "grouping good, 55 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth bearer header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "55/55 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 55 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [
+        "runtime_check"
+      ],
+      "timings": {
+        "parse_ms": 336,
+        "generate_ms": 55
+      },
+      "timestamp": "2026-08-21T17:12:05.442Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/digitalocean.yaml",
+      "bytes": 3087458,
+      "sha256": "d3b0fd48d3920c390d9281936a9f6f7acd965884ec165ad04e1cb1fdcaf5debe",
+      "inventory": {
+        "openapi_version": "3.0.0",
+        "paths": 445,
+        "operations": 659,
+        "schemas": 902,
+        "parameters": 353,
+        "responses": 4186,
+        "header_params": 4,
+        "cookie_params": 0,
+        "query_params": 159,
+        "path_params": 190,
+        "auth_schemes": [
+          "bearer_auth:http",
+          "inference_bearer_auth:http"
+        ],
+        "local_refs": 7784,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 30,
+        "anyOf": 29,
+        "allOf": 257,
+        "discriminator": 13,
+        "nullable": 185,
+        "enums": 334,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "application/json",
+          "application/octet-stream",
+          "application/pdf",
+          "application/yaml",
+          "description",
+          "example",
+          "items",
+          "nullable",
+          "oneOf",
+          "text/csv",
+          "text/event-stream",
+          "type"
+        ]
+      },
+      "ir_ops": 659,
+      "ir_schemas": 902,
+      "ir_path_params": 525,
+      "ir_query_params": 499,
+      "ir_header_params": 4,
+      "ir_cookie_params": 0,
+      "auth": "bearer",
+      "ir_resources": 55,
+      "ir_discriminators": 13,
+      "largest_resource": "gradientai-platform",
+      "largest_resource_ops": 119,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "2 findings\n  batch-inference-lifecycle / generated Python / update batch-inference: path encoding: expected /%3Cupload_url%3E, observed /<upload_url>\n  batch-inference-lifecycle / generated Python async / update batch-inference: path encoding: expected /%3Cupload_url%3E, observed /<upload_url>"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare API",
+      "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "repository": "https://github.com/cloudflare/api-schemas",
+      "spec_version": "4.0.0",
+      "openapi": "3.0.3",
+      "operation_count": 3334,
+      "schema_count": 6660,
+      "path_count": 2077,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 3334, IR ops 3334 (100%)",
+            "spec schemas 6660, IR schemas 6660",
+            "spec headers 82, IR headers 87",
+            "spec discriminators 56, IR 249"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "3262/3334 operation ids visible in source",
+            "535 resources, largest brand-protection (2%)",
+            "reference-server check passed",
+            "2702 operation ids required sanitizing"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "3262/3334 operation ids visible in source",
+            "535 resources, largest brand-protection (2%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Cloudflare API",
+            "documents --json/--jsonl",
+            "535/535 resources appear in CLI source",
+            "grouping good, 535 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth apiKey header X-Auth-Email",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "535/535 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 535 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 241,
+        "generate_ms": 315
+      },
+      "timestamp": "2026-08-21T17:12:13.820Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/cloudflare.json",
+      "bytes": 23792523,
+      "sha256": "c5cf6c05138d850c63c2df05079173fc5304acd5ac57145a34cfcd4195a22912",
+      "inventory": {
+        "openapi_version": "3.0.3",
+        "paths": 2077,
+        "operations": 3334,
+        "schemas": 6660,
+        "parameters": 9911,
+        "responses": 7840,
+        "header_params": 82,
+        "cookie_params": 0,
+        "query_params": 5150,
+        "path_params": 4679,
+        "auth_schemes": [
+          "api_email:apiKey:header",
+          "api_key:apiKey:header",
+          "api_token:http",
+          "user_service_key:apiKey:header"
+        ],
+        "local_refs": 22968,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 300,
+        "anyOf": 402,
+        "allOf": 3791,
+        "discriminator": 56,
+        "nullable": 2293,
+        "enums": 7493,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "",
+          "$ref",
+          "anyOf",
+          "application/javascript",
+          "application/json",
+          "application/merge-patch+json",
+          "application/octet-stream",
+          "application/pdf",
+          "application/scim+json",
+          "application/vnd.tcpdump.pcap",
+          "application/x-ndjson",
+          "application/x-pem-file",
+          "application/x-www-form-urlencoded",
+          "application/zip",
+          "cloud",
+          "description",
+          "example",
+          "format",
+          "image/*",
+          "image/jpg",
+          "image/png",
+          "image/webp",
+          "items",
+          "message/rfc822",
+          "minLength",
+          "multipart/form-data",
+          "oneOf",
+          "properties",
+          "readOnly",
+          "required",
+          "saas",
+          "string",
+          "text/csv",
+          "text/event-stream",
+          "text/html",
+          "text/javascript",
+          "text/markdown",
+          "text/plain",
+          "text/plain;charset=UTF-8",
+          "text/vtt",
+          "title",
+          "type",
+          "x-auditable"
+        ]
+      },
+      "ir_ops": 3334,
+      "ir_schemas": 6660,
+      "ir_path_params": 5161,
+      "ir_query_params": 5408,
+      "ir_header_params": 87,
+      "ir_cookie_params": 0,
+      "auth": "apiKey",
+      "ir_resources": 535,
+      "ir_discriminators": 249,
+      "largest_resource": "brand-protection",
+      "largest_resource_ops": 52,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "3 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "klaviyo",
+      "name": "Klaviyo API",
+      "source": "https://raw.githubusercontent.com/klaviyo/openapi/main/openapi/stable.json",
+      "repository": "https://github.com/klaviyo/openapi",
+      "spec_version": "2026-07-15",
+      "openapi": "3.0.2",
+      "operation_count": 345,
+      "schema_count": 1302,
+      "path_count": 238,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 345, IR ops 345 (100%)",
+            "spec schemas 1302, IR schemas 1302",
+            "spec headers 346, IR headers 346"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "345/345 operation ids visible in source",
+            "23 resources, largest catalogs (16%)",
+            "reference-server check passed"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "345/345 operation ids visible in source",
+            "23 resources, largest catalogs (16%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Klaviyo API",
+            "documents --json/--jsonl",
+            "23/23 resources appear in CLI source",
+            "grouping good, 23 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth apiKey header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "23/23 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 23 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 72,
+        "generate_ms": 115
+      },
+      "timestamp": "2026-08-21T17:12:38.338Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/klaviyo.json",
+      "bytes": 3079729,
+      "sha256": "41d52e7e8f96dc98d155a52053ac62f08e3ce6fe73f6c6949a7ecadb77e4e3a0",
+      "inventory": {
+        "openapi_version": "3.0.2",
+        "paths": 238,
+        "operations": 345,
+        "schemas": 1302,
+        "parameters": 1167,
+        "responses": 1038,
+        "header_params": 346,
+        "cookie_params": 0,
+        "query_params": 592,
+        "path_params": 229,
+        "auth_schemes": [
+          "Klaviyo-API-Key:apiKey:header"
+        ],
+        "local_refs": 4332,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 198,
+        "anyOf": 0,
+        "allOf": 25,
+        "discriminator": 0,
+        "nullable": 2415,
+        "enums": 1465,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "$ref",
+          "application/vnd.api+json",
+          "default",
+          "description",
+          "example",
+          "multipart/form-data",
+          "nullable",
+          "oneOf",
+          "operators",
+          "type",
+          "value"
+        ]
+      },
+      "ir_ops": 345,
+      "ir_schemas": 1302,
+      "ir_path_params": 229,
+      "ir_query_params": 592,
+      "ir_header_params": 346,
+      "ir_cookie_params": 0,
+      "auth": "apiKey",
+      "ir_resources": 23,
+      "ir_discriminators": 0,
+      "largest_resource": "catalogs",
+      "largest_resource_ops": 55,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes API",
+      "source": "https://raw.githubusercontent.com/kubernetes/kubernetes/master/api/openapi-spec/swagger.json",
+      "repository": "https://github.com/kubernetes/kubernetes",
+      "spec_version": "unversioned",
+      "openapi": "2.0",
+      "operation_count": 1190,
+      "schema_count": 862,
+      "path_count": 602,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 1190, IR ops 1190 (100%)",
+            "spec schemas 862, IR schemas 862"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "1190/1190 operation ids visible in source",
+            "65 resources, largest core-v1 (20%)",
+            "reference-server check passed"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "1190/1190 operation ids visible in source",
+            "65 resources, largest core-v1 (20%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Kubernetes",
+            "documents --json/--jsonl",
+            "65/65 resources appear in CLI source",
+            "grouping good, 65 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth apiKey header authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "65/65 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 65 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 82,
+        "generate_ms": 131
+      },
+      "timestamp": "2026-08-21T17:12:46.034Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/kubernetes.json",
+      "bytes": 4475293,
+      "sha256": "465276aedf437726de5a6ed23a41b86d78bb0d347edf251a755ae26a93cdd8a6",
+      "inventory": {
+        "openapi_version": "2.0",
+        "paths": 602,
+        "operations": 1190,
+        "schemas": 862,
+        "parameters": 1457,
+        "responses": 2985,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 961,
+        "path_params": 250,
+        "auth_schemes": [
+          "BearerToken:apiKey:header"
+        ],
+        "local_refs": 9258,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 0,
+        "anyOf": 0,
+        "allOf": 0,
+        "discriminator": 0,
+        "nullable": 0,
+        "enums": 0,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 0,
+        "content_types": []
+      },
+      "ir_ops": 1190,
+      "ir_schemas": 862,
+      "ir_path_params": 1219,
+      "ir_query_params": 8276,
+      "ir_header_params": 0,
+      "ir_cookie_params": 0,
+      "auth": "apiKey",
+      "ir_resources": 65,
+      "ir_discriminators": 0,
+      "largest_resource": "core-v1",
+      "largest_resource_ops": 236,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "gitea",
+      "name": "Gitea API",
+      "source": "https://gitea.com/swagger.v1.json",
+      "repository": "https://github.com/go-gitea/gitea",
+      "spec_version": "1.27.0+dev-836-g5f846d7aa5",
+      "openapi": "2.0",
+      "operation_count": 535,
+      "schema_count": 224,
+      "path_count": 340,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "fail",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "fail",
+      "claims_status": "fail",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 535, IR ops 535 (100%)",
+            "spec schemas 224, IR schemas 224"
+          ]
+        },
+        "typescript": {
+          "score": 3,
+          "evidence": [
+            "compile ok",
+            "535/535 operation ids visible in source",
+            "112 resources, largest user (17%)"
+          ]
+        },
+        "python": {
+          "score": 1,
+          "evidence": [
+            "SyntaxError: EOL while scanning string literal"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Gitea API",
+            "documents --json/--jsonl",
+            "112/112 resources appear in CLI source",
+            "grouping good, 112 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth apiKey query access_token",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "112/112 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 112 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [
+        "py_compile",
+        "runtime_check"
+      ],
+      "timings": {
+        "parse_ms": 13,
+        "generate_ms": 21
+      },
+      "timestamp": "2026-08-21T17:12:55.017Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/gitea.json",
+      "bytes": 945125,
+      "sha256": "88965a26771420fb53a34041367ee1e89c50791ae7347b4ed48e54fc4afb13d0",
+      "inventory": {
+        "openapi_version": "2.0",
+        "paths": 340,
+        "operations": 535,
+        "schemas": 224,
+        "parameters": 1668,
+        "responses": 1509,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 437,
+        "path_params": 1089,
+        "auth_schemes": [
+          "AccessToken:apiKey:query",
+          "AuthorizationHeaderToken:apiKey:header",
+          "BasicAuth:basic",
+          "SudoHeader:apiKey:header",
+          "SudoParam:apiKey:query",
+          "TOTPHeader:apiKey:header",
+          "Token:apiKey:query"
+        ],
+        "local_refs": 1567,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 0,
+        "anyOf": 0,
+        "allOf": 0,
+        "discriminator": 0,
+        "nullable": 0,
+        "enums": 23,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 0,
+        "content_types": []
+      },
+      "ir_ops": 535,
+      "ir_schemas": 224,
+      "ir_path_params": 1089,
+      "ir_query_params": 437,
+      "ir_header_params": 0,
+      "ir_cookie_params": 0,
+      "auth": "apiKey",
+      "ir_resources": 112,
+      "ir_discriminators": 0,
+      "largest_resource": "user",
+      "largest_resource_ops": 93,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "python import: SyntaxError: EOL while scanning string literal"
+        }
+      ]
+    },
+    {
+      "id": "harbor-cncf",
+      "name": "CNCF Harbor",
+      "source": "https://raw.githubusercontent.com/goharbor/harbor/main/api/v2.0/swagger.yaml",
+      "repository": "https://github.com/goharbor/harbor",
+      "spec_version": "2.0",
+      "openapi": "2.0",
+      "operation_count": 202,
+      "schema_count": 153,
+      "path_count": 135,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 202, IR ops 202 (100%)",
+            "spec schemas 153, IR schemas 153"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "202/202 operation ids visible in source",
+            "38 resources, largest preheat (9%)",
+            "reference-server check passed"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "202/202 operation ids visible in source",
+            "38 resources, largest preheat (9%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Harbor API",
+            "documents --json/--jsonl",
+            "38/38 resources appear in CLI source",
+            "grouping good, 38 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth none",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "38/38 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 38 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 52,
+        "generate_ms": 9
+      },
+      "timestamp": "2026-08-21T17:13:02.014Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/harbor-cncf.yaml",
+      "bytes": 319571,
+      "sha256": "dea3b3f6cfc225acb569019904218f30032a6fdf4331c86e372bc53198fab840",
+      "inventory": {
+        "openapi_version": "2.0",
+        "paths": 135,
+        "operations": 202,
+        "schemas": 153,
+        "parameters": 182,
+        "responses": 1060,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 65,
+        "path_params": 54,
+        "auth_schemes": [
+          "basic:basic"
+        ],
+        "local_refs": 1593,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 0,
+        "anyOf": 0,
+        "allOf": 0,
+        "discriminator": 0,
+        "nullable": 0,
+        "enums": 1,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": []
+      },
+      "ir_ops": 202,
+      "ir_schemas": 153,
+      "ir_path_params": 197,
+      "ir_query_params": 203,
+      "ir_header_params": 242,
+      "ir_cookie_params": 0,
+      "auth": "none",
+      "ir_resources": 38,
+      "ir_discriminators": 0,
+      "largest_resource": "preheat",
+      "largest_resource_ops": 19,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry API",
+      "source": "https://raw.githubusercontent.com/getsentry/sentry-api-schema/main/openapi-derefed.json",
+      "repository": "https://github.com/getsentry/sentry-api-schema",
+      "spec_version": "v0",
+      "openapi": "3.0.3",
+      "operation_count": 223,
+      "schema_count": 188,
+      "path_count": 137,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 223, IR ops 223 (100%)",
+            "spec schemas 188, IR schemas 188"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "223/223 operation ids visible in source",
+            "21 resources, largest projects (16%)",
+            "reference-server check passed",
+            "23 operation ids required sanitizing"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "223/223 operation ids visible in source",
+            "21 resources, largest projects (16%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names API Reference",
+            "documents --json/--jsonl",
+            "21/21 resources appear in CLI source",
+            "grouping good, 21 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth bearer header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "21/21 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 21 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 20,
+        "generate_ms": 16
+      },
+      "timestamp": "2026-08-21T17:13:06.483Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/sentry.json",
+      "bytes": 3868544,
+      "sha256": "b71216654e44cc18f5e262fbb5075df67f1504a123d4bcb51cc8e8cc74ebd435",
+      "inventory": {
+        "openapi_version": "3.0.3",
+        "paths": 137,
+        "operations": 223,
+        "schemas": 188,
+        "parameters": 819,
+        "responses": 817,
+        "header_params": 0,
+        "cookie_params": 0,
+        "query_params": 388,
+        "path_params": 431,
+        "auth_schemes": [
+          "auth_token:http",
+          "dsn:http"
+        ],
+        "local_refs": 0,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 5,
+        "anyOf": 124,
+        "allOf": 26,
+        "discriminator": 0,
+        "nullable": 3051,
+        "enums": 402,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "application/json",
+          "multipart/form-data",
+          "type"
+        ]
+      },
+      "ir_ops": 223,
+      "ir_schemas": 188,
+      "ir_path_params": 431,
+      "ir_query_params": 388,
+      "ir_header_params": 0,
+      "ir_cookie_params": 0,
+      "auth": "bearer",
+      "ir_resources": 21,
+      "ir_discriminators": 0,
+      "largest_resource": "projects",
+      "largest_resource_ops": 35,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "2 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "snyk",
+      "name": "Snyk REST API",
+      "source": "https://api.snyk.io/rest/openapi/2026-03-25",
+      "repository": "https://github.com/snyk/user-docs",
+      "spec_version": "REST",
+      "openapi": "3.0.3",
+      "operation_count": 290,
+      "schema_count": 843,
+      "path_count": 192,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 290, IR ops 290 (100%)",
+            "spec schemas 843, IR schemas 843",
+            "spec headers 3, IR headers 9",
+            "spec discriminators 19, IR 79"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "290/290 operation ids visible in source",
+            "49 resources, largest inventory-assets (12%)",
+            "reference-server check passed"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "290/290 operation ids visible in source",
+            "49 resources, largest inventory-assets (12%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Snyk API",
+            "documents --json/--jsonl",
+            "49/49 resources appear in CLI source",
+            "grouping good, 49 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth apiKey header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "49/49 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 49 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 25,
+        "generate_ms": 21
+      },
+      "timestamp": "2026-08-21T17:13:09.410Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/snyk.json",
+      "bytes": 2365320,
+      "sha256": "a4b34b054aa61188d1d478ee7ee26b64b6e9219872c2ee94eb9976ef980ba499",
+      "inventory": {
+        "openapi_version": "3.0.3",
+        "paths": 192,
+        "operations": 290,
+        "schemas": 843,
+        "parameters": 714,
+        "responses": 1762,
+        "header_params": 3,
+        "cookie_params": 0,
+        "query_params": 399,
+        "path_params": 312,
+        "auth_schemes": [
+          "APIToken:apiKey:header",
+          "BearerAuth:http"
+        ],
+        "local_refs": 5273,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 252,
+        "anyOf": 10,
+        "allOf": 89,
+        "discriminator": 19,
+        "nullable": 104,
+        "enums": 741,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 1,
+        "content_types": [
+          "allOf",
+          "application/json",
+          "application/vnd.api+json",
+          "application/vnd.cyclonedx+json",
+          "application/vnd.cyclonedx+xml",
+          "dep_graph",
+          "description",
+          "example",
+          "type"
+        ]
+      },
+      "ir_ops": 290,
+      "ir_schemas": 843,
+      "ir_path_params": 478,
+      "ir_query_params": 825,
+      "ir_header_params": 9,
+      "ir_cookie_params": 0,
+      "auth": "apiKey",
+      "ir_resources": 49,
+      "ir_discriminators": 79,
+      "largest_resource": "inventory-assets",
+      "largest_resource_ops": 36,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "3 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana HTTP API",
+      "source": "https://raw.githubusercontent.com/grafana/grafana/main/public/api-merged.json",
+      "repository": "https://github.com/grafana/grafana",
+      "spec_version": "0.0.1",
+      "openapi": "2.0",
+      "operation_count": 314,
+      "schema_count": 472,
+      "path_count": 207,
+      "download_date": "2026-08-21",
+      "bundled": true,
+      "external_refs": false,
+      "parse_status": "pass",
+      "ir_status": "pass",
+      "generation_status": "pass",
+      "ts_status": "pass",
+      "py_status": "pass",
+      "cli_status": "pass",
+      "mcp_status": "pass",
+      "docs_status": "pass",
+      "skills_status": "pass",
+      "runtime_status": "pass",
+      "claims_status": "pass",
+      "scores": {
+        "parser_ir": {
+          "score": 4,
+          "evidence": [
+            "spec ops 314, IR ops 314 (100%)",
+            "spec schemas 472, IR schemas 472",
+            "spec headers 23, IR headers 23"
+          ]
+        },
+        "typescript": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "314/314 operation ids visible in source",
+            "35 resources, largest provisioning (10%)",
+            "reference-server check passed"
+          ]
+        },
+        "python": {
+          "score": 5,
+          "evidence": [
+            "compile ok",
+            "314/314 operation ids visible in source",
+            "35 resources, largest provisioning (10%)",
+            "reference-server check passed"
+          ]
+        },
+        "cli": {
+          "score": 4,
+          "evidence": [
+            "CLI TypeScript compiled",
+            "root help names Grafana HTTP API.",
+            "documents --json/--jsonl",
+            "35/35 resources appear in CLI source",
+            "grouping good, 35 resources"
+          ]
+        },
+        "mcp": {
+          "score": 4,
+          "evidence": [
+            "2 tool names",
+            "search, execute",
+            "code mode search+execute"
+          ]
+        },
+        "docs": {
+          "score": 4,
+          "evidence": [
+            "has title",
+            "documents auth apiKey header Authorization",
+            "has SDK example",
+            "token via LOCKSTEP_TOKEN",
+            "35/35 resources listed"
+          ]
+        },
+        "skills": {
+          "score": 4,
+          "evidence": [
+            "1 skill files for 35 resources",
+            "code-mode skill"
+          ]
+        }
+      },
+      "failure_categories": [],
+      "timings": {
+        "parse_ms": 10,
+        "generate_ms": 14
+      },
+      "timestamp": "2026-08-21T17:13:13.408Z",
+      "benchmark_version": "2026-08-21",
+      "snapshot": "experiments/generation/specs/grafana.json",
+      "bytes": 688149,
+      "sha256": "cca813b8967deff6eebd1009154729e0677b1eb620ec69dbc7099d27ccdfec12",
+      "inventory": {
+        "openapi_version": "2.0",
+        "paths": 207,
+        "operations": 314,
+        "schemas": 472,
+        "parameters": 488,
+        "responses": 1343,
+        "header_params": 23,
+        "cookie_params": 0,
+        "query_params": 141,
+        "path_params": 220,
+        "auth_schemes": [
+          "api_key:apiKey:header",
+          "basic:basic"
+        ],
+        "local_refs": 1422,
+        "file_refs": 0,
+        "remote_refs": 0,
+        "oneOf": 0,
+        "anyOf": 0,
+        "allOf": 0,
+        "discriminator": 0,
+        "nullable": 0,
+        "enums": 14,
+        "webhooks": 0,
+        "callbacks": 0,
+        "servers": 0,
+        "content_types": []
+      },
+      "ir_ops": 314,
+      "ir_schemas": 472,
+      "ir_path_params": 220,
+      "ir_query_params": 141,
+      "ir_header_params": 23,
+      "ir_cookie_params": 0,
+      "auth": "apiKey",
+      "ir_resources": 35,
+      "ir_discriminators": 0,
+      "largest_resource": "provisioning",
+      "largest_resource_ops": 31,
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "apis": 10,
+    "fetched": 10,
+    "parsed": 10,
+    "generated": 10,
+    "ts_compile": 10,
+    "py_compile": 9,
+    "cli_compile": 10,
+    "mcp_compile": 10,
+    "ts_usable": 10,
+    "py_usable": 9,
+    "cli_usable": 10,
+    "mcp_usable": 10,
+    "docs_usable": 10,
+    "skills_usable": 10,
+    "ts_good": 7,
+    "py_good": 7,
+    "runtime": 7,
+    "ts_excellent": 7,
+    "py_excellent": 7,
+    "cli_good": 10,
+    "mcp_good": 10,
+    "claims_ok": 7,
+    "claims_sampled": 10,
+    "grouping_good": 10,
+    "grouping_dump": 0,
+    "grouping_version": 0,
+    "parser_good": 10
+  },
+  "rates": {
+    "parse": 100,
+    "generate": 100,
+    "ts_compile": 100,
+    "py_compile": 90,
+    "ts_usable": 100,
+    "py_usable": 90,
+    "cli_usable": 100,
+    "mcp_usable": 100,
+    "docs_usable": 100,
+    "skills_usable": 100
+  }
+}

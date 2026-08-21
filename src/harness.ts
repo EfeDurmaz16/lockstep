@@ -427,7 +427,7 @@ out = []
 
 def pick(route):
     fn = getattr(client, route["operationId"], None) or getattr(client, route["operationId"].replace(":", "_"), None)
-    if fn:
+    if callable(fn):
         return fn
     ns = getattr(client, route["resource"], None)
     if ns is not None:

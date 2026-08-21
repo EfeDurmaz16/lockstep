@@ -415,6 +415,11 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") body = schema;
       }
+      for (const match of path.matchAll(/\{([^}]+)\}/g)) {
+        const name = match[1];
+        if (!name || pathParams.some((param) => param.name === name)) continue;
+        pathParams.push({ name, schema: { kind: "string" as const, nullable: false }, required: true });
+      }
       const requestBody = deref(doc, op.requestBody);
       const bodyContent = isRecord(requestBody) && isRecord(requestBody.content)
         ? requestBody.content["application/json"] ?? Object.values(requestBody.content)[0]

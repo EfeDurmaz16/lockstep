@@ -1,8 +1,8 @@
 {
   "version": "generation-lab-0.6",
   "benchmark_version": "2026-08-21",
-  "started": "2026-08-21T16:19:31.217Z",
-  "finished": "2026-08-21T16:20:16.314Z",
+  "started": "2026-08-21T17:09:40.336Z",
+  "finished": "2026-08-21T17:11:03.245Z",
   "apis": [
     {
       "id": "coingecko",
@@ -25,8 +25,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -36,22 +36,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "61/61 operation ids visible in source",
             "39 resources, largest list (10%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "60 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "61/61 operation ids visible in source",
             "39 resources, largest list (10%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -90,14 +90,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 18,
-        "generate_ms": 19
+        "parse_ms": 5,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-21T16:19:31.219Z",
+      "timestamp": "2026-08-21T17:09:40.336Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/coingecko-demo.json",
       "bytes": 580540,
@@ -148,7 +146,29 @@
       "ir_discriminators": 0,
       "largest_resource": "list",
       "largest_resource_ops": 6,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "discourse",
@@ -172,8 +192,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -184,21 +204,21 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "93/93 operation ids visible in source",
             "15 resources, largest users (26%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "93/93 operation ids visible in source",
             "15 resources, largest users (26%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -238,14 +258,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 106,
-        "generate_ms": 11
+        "parse_ms": 60,
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-21T16:19:34.252Z",
+      "timestamp": "2026-08-21T17:09:43.830Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/discourse-2026-07-29-openapi.yml",
       "bytes": 485818,
@@ -291,7 +309,29 @@
       "ir_discriminators": 0,
       "largest_resource": "users",
       "largest_resource_ops": 24,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "n8n",
@@ -315,8 +355,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -327,22 +367,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "98/98 operation ids visible in source",
             "22 resources, largest datatable (15%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "15 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "98/98 operation ids visible in source",
             "22 resources, largest datatable (15%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -382,14 +422,13 @@
         }
       },
       "failure_categories": [
-        "file_ref",
-        "runtime_check"
+        "file_ref"
       ],
       "timings": {
-        "parse_ms": 106,
-        "generate_ms": 8
+        "parse_ms": 66,
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-21T16:19:35.871Z",
+      "timestamp": "2026-08-21T17:09:47.543Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/fixtures/n8n/openapi.yml",
       "bytes": 8833,
@@ -435,7 +474,29 @@
       "ir_discriminators": 0,
       "largest_resource": "datatable",
       "largest_resource_ops": 15,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "noaa-weather",
@@ -529,9 +590,9 @@
       ],
       "timings": {
         "parse_ms": 5,
-        "generate_ms": 9
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-21T16:19:38.631Z",
+      "timestamp": "2026-08-21T17:09:50.747Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/noaa-weather.json",
       "bytes": 121410,
@@ -592,7 +653,29 @@
       "ir_discriminators": 0,
       "largest_resource": "stations",
       "largest_resource_ops": 7,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "5 findings\n  get-alert-from-list / generated Python async / list alerts for id: generated Python async failed while HTTP succeeded: 401\n  get-alert-from-list / generated Python async / get alert from list: status: expected 404, observed 401\n  list-icons / generated Python async / list icons: generated Python async failed while HTTP succeeded: 401\n  list-count / generated Python async / list count: generated Python async failed while HTTP succeeded: 401\n  list-glossary / generated Python async / list glossary: generated Python async failed while HTTP succeeded: 401"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "wikipedia-rest",
@@ -616,8 +699,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -628,22 +711,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "49/49 operation ids visible in source",
             "8 resources, largest page-content (29%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "27 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "49/49 operation ids visible in source",
             "8 resources, largest page-content (29%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -683,14 +766,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
-        "generate_ms": 5
+        "parse_ms": 3,
+        "generate_ms": 9
       },
-      "timestamp": "2026-08-21T16:19:39.631Z",
+      "timestamp": "2026-08-21T17:09:54.115Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/wikipedia-rest.json",
       "bytes": 106848,
@@ -754,7 +835,29 @@
       "ir_discriminators": 0,
       "largest_resource": "page-content",
       "largest_resource_ops": 14,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "typesense",
@@ -845,10 +948,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 36,
+        "parse_ms": 28,
         "generate_ms": 6
       },
-      "timestamp": "2026-08-21T16:19:40.171Z",
+      "timestamp": "2026-08-21T17:09:57.299Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/typesense.yaml",
       "bytes": 153825,
@@ -895,7 +998,29 @@
       "ir_discriminators": 0,
       "largest_resource": "documents",
       "largest_resource_ops": 10,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "algolia-search",
@@ -914,13 +1039,13 @@
       "ir_status": "pass",
       "generation_status": "pass",
       "ts_status": "pass",
-      "py_status": "fail",
+      "py_status": "pass",
       "cli_status": "pass",
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -931,17 +1056,21 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "78/78 operation ids visible in source",
-            "42 resources, largest batch (8%)"
+            "42 resources, largest batch (8%)",
+            "reference-server check passed"
           ]
         },
         "python": {
-          "score": 1,
+          "score": 5,
           "evidence": [
-            "NameError: name 'highlightResultArray' is not defined"
+            "compile ok",
+            "78/78 operation ids visible in source",
+            "42 resources, largest batch (8%)",
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -980,15 +1109,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "py_compile",
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 59,
-        "generate_ms": 11
+        "parse_ms": 40,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-21T16:19:43.323Z",
+      "timestamp": "2026-08-21T17:10:00.808Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/algolia-search.yaml",
       "bytes": 298662,
@@ -1035,7 +1161,29 @@
       "ir_discriminators": 0,
       "largest_resource": "batch",
       "largest_resource_ops": 6,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "webflow",
@@ -1059,8 +1207,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -1071,21 +1219,21 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "81/81 operation ids visible in source",
             "21 resources, largest executions (11%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "81/81 operation ids visible in source",
             "21 resources, largest executions (11%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -1124,14 +1272,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 6
+        "parse_ms": 5,
+        "generate_ms": 7
       },
-      "timestamp": "2026-08-21T16:19:44.291Z",
+      "timestamp": "2026-08-21T17:10:04.643Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/webflow.json",
       "bytes": 592903,
@@ -1180,7 +1326,29 @@
       "ir_discriminators": 0,
       "largest_resource": "executions",
       "largest_resource_ops": 9,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "braze",
@@ -1275,7 +1443,7 @@
         "parse_ms": 1,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-21T16:19:47.925Z",
+      "timestamp": "2026-08-21T17:10:08.546Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/braze.json",
       "bytes": 105294,
@@ -1319,7 +1487,29 @@
       "ir_discriminators": 0,
       "largest_resource": "data-series",
       "largest_resource_ops": 11,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "1 CLI --json call matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "1 execute call matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "postmark",
@@ -1343,8 +1533,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -1355,22 +1545,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "43/43 operation ids visible in source",
             "7 resources, largest stats-api (28%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "2 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "43/43 operation ids visible in source",
             "7 resources, largest stats-api (28%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -1410,14 +1600,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 2,
-        "generate_ms": 4
+        "parse_ms": 3,
+        "generate_ms": 2
       },
-      "timestamp": "2026-08-21T16:19:50.558Z",
+      "timestamp": "2026-08-21T17:10:11.986Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/postmark.json",
       "bytes": 101784,
@@ -1459,7 +1647,29 @@
       "ir_discriminators": 0,
       "largest_resource": "stats-api",
       "largest_resource_ops": 12,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "youtube",
@@ -1550,10 +1760,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 10,
-        "generate_ms": 11
+        "parse_ms": 8,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-21T16:19:53.011Z",
+      "timestamp": "2026-08-21T17:10:15.123Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/youtube.json",
       "bytes": 550285,
@@ -1708,7 +1918,29 @@
       "ir_discriminators": 0,
       "largest_resource": "livebroadcasts",
       "largest_resource_ops": 7,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "google-drive",
@@ -1800,10 +2032,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 4,
-        "generate_ms": 6
+        "parse_ms": 3,
+        "generate_ms": 4
       },
-      "timestamp": "2026-08-21T16:19:56.129Z",
+      "timestamp": "2026-08-21T17:10:18.941Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/google-drive.json",
       "bytes": 244332,
@@ -1853,7 +2085,29 @@
       "ir_discriminators": 0,
       "largest_resource": "files",
       "largest_resource_ops": 12,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "4 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "tvmaze",
@@ -1877,8 +2131,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -1888,22 +2142,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "42/42 operation ids visible in source",
             "10 resources, largest tagged-shows (17%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "35 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "42/42 operation ids visible in source",
             "10 resources, largest tagged-shows (17%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -1943,14 +2197,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 1,
-        "generate_ms": 2
+        "parse_ms": 0,
+        "generate_ms": 1
       },
-      "timestamp": "2026-08-21T16:19:58.463Z",
+      "timestamp": "2026-08-21T17:10:21.604Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/tvmaze.json",
       "bytes": 44025,
@@ -1996,7 +2248,29 @@
       "ir_discriminators": 0,
       "largest_resource": "tagged-shows",
       "largest_resource_ops": 7,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "6 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "spotify",
@@ -2089,10 +2363,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
-        "generate_ms": 10
+        "parse_ms": 5,
+        "generate_ms": 5
       },
-      "timestamp": "2026-08-21T16:19:59.275Z",
+      "timestamp": "2026-08-21T17:10:25.264Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/generation/specs/spotify.json",
       "bytes": 353978,
@@ -2139,7 +2413,29 @@
       "ir_discriminators": 7,
       "largest_resource": "player",
       "largest_resource_ops": 15,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "4 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "deepgram",
@@ -2232,10 +2528,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 44,
-        "generate_ms": 5
+        "parse_ms": 36,
+        "generate_ms": 4
       },
-      "timestamp": "2026-08-21T16:20:01.681Z",
+      "timestamp": "2026-08-21T17:10:28.589Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/deepgram.yaml",
       "bytes": 198064,
@@ -2282,7 +2578,14 @@
       "ir_discriminators": 0,
       "largest_resource": "configurations",
       "largest_resource_ops": 5,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "missing path param project_id"
+        }
+      ]
     },
     {
       "id": "httpbin",
@@ -2305,8 +2608,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -2317,22 +2620,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "73/73 operation ids visible in source",
             "11 resources, largest dynamic-data (18%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "40 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "73/73 operation ids visible in source",
             "11 resources, largest dynamic-data (18%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -2372,14 +2675,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
         "parse_ms": 1,
         "generate_ms": 3
       },
-      "timestamp": "2026-08-21T16:20:02.133Z",
+      "timestamp": "2026-08-21T17:10:28.964Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/httpbin.json",
       "bytes": 41019,
@@ -2412,7 +2713,7 @@
       },
       "ir_ops": 73,
       "ir_schemas": 0,
-      "ir_path_params": 39,
+      "ir_path_params": 45,
       "ir_query_params": 10,
       "ir_header_params": 5,
       "ir_cookie_params": 0,
@@ -2421,7 +2722,29 @@
       "ir_discriminators": 0,
       "largest_resource": "dynamic-data",
       "largest_resource_ops": 13,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "pokeapi",
@@ -2511,10 +2834,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 58,
-        "generate_ms": 9
+        "parse_ms": 43,
+        "generate_ms": 8
       },
-      "timestamp": "2026-08-21T16:20:02.443Z",
+      "timestamp": "2026-08-21T17:10:33.108Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/pokeapi.yaml",
       "bytes": 224768,
@@ -2558,7 +2881,29 @@
       "ir_discriminators": 0,
       "largest_resource": "pokemon",
       "largest_resource_ops": 32,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "resend",
@@ -2649,10 +2994,10 @@
       },
       "failure_categories": [],
       "timings": {
-        "parse_ms": 45,
-        "generate_ms": 7
+        "parse_ms": 40,
+        "generate_ms": 6
       },
-      "timestamp": "2026-08-21T16:20:05.142Z",
+      "timestamp": "2026-08-21T17:10:37.202Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/resend.yaml",
       "bytes": 204284,
@@ -2702,7 +3047,29 @@
       "ir_discriminators": 0,
       "largest_resource": "contacts",
       "largest_resource_ops": 13,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "notion",
@@ -2796,10 +3163,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 25,
-        "generate_ms": 38
+        "parse_ms": 22,
+        "generate_ms": 30
       },
-      "timestamp": "2026-08-21T16:20:07.774Z",
+      "timestamp": "2026-08-21T17:10:41.365Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/notion.json",
       "bytes": 884258,
@@ -2853,7 +3220,29 @@
       "ir_discriminators": 0,
       "largest_resource": "views",
       "largest_resource_ops": 8,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "1 findings\n  list-custom-emojis-page-2 / generated TypeScript / list custom-emojis page 1: pagination: expected 5 items [custom-emoji_1,custom-emoji_2,custom-emoji_3,custom-emoji_4,custom-emoji_5], observed 0 []"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "replicate",
@@ -2876,8 +3265,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -2888,22 +3277,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "36/36 operation ids visible in source",
             "15 resources, largest deployments (14%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "35 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "36/36 operation ids visible in source",
             "15 resources, largest deployments (14%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -2943,14 +3332,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
         "parse_ms": 2,
         "generate_ms": 2
       },
-      "timestamp": "2026-08-21T16:20:10.922Z",
+      "timestamp": "2026-08-21T17:10:46.878Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/replicate.json",
       "bytes": 92834,
@@ -3003,7 +3390,29 @@
       "ir_discriminators": 0,
       "largest_resource": "deployments",
       "largest_resource_ops": 5,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "beehiiv",
@@ -3097,10 +3506,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 88,
-        "generate_ms": 13
+        "parse_ms": 84,
+        "generate_ms": 12
       },
-      "timestamp": "2026-08-21T16:20:11.547Z",
+      "timestamp": "2026-08-21T17:10:51.131Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/beehiiv.yaml",
       "bytes": 512404,
@@ -3147,7 +3556,14 @@
       "ir_discriminators": 14,
       "largest_resource": "posts",
       "largest_resource_ops": 8,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "missing path param publicationId"
+        }
+      ]
     },
     {
       "id": "attio",
@@ -3240,10 +3656,10 @@
         "runtime_check"
       ],
       "timings": {
-        "parse_ms": 7,
-        "generate_ms": 9
+        "parse_ms": 11,
+        "generate_ms": 10
       },
-      "timestamp": "2026-08-21T16:20:12.444Z",
+      "timestamp": "2026-08-21T17:10:52.525Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/attio.json",
       "bytes": 851819,
@@ -3294,7 +3710,29 @@
       "ir_discriminators": 2,
       "largest_resource": "records",
       "largest_resource_ops": 12,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": false,
+          "detail": "18 findings\n  list-lifecycle / generated Python / get created list: path: expected /v2/lists/[object Object], observed /v2/lists/{'workspace_id': 'workspace_id_1', 'list_id': 'list_id_1'}\n  list-lifecycle / generated Python / update list: path: expected /v2/lists/[object Object], observed /v2/lists/{'workspace_id': 'workspace_id_1', 'list_id': 'list_id_1'}\n  list-lifecycle / generated Python / get updated list: path: expected /v2/lists/[object Object], observed /v2/lists/{'workspace_id': 'workspace_id_1', 'list_id': 'list_id_1'}\n  list-lifecycle / generated Python async / get created list: path: expected /v2/lists/[object Object], observed /v2/lists/{'workspace_id': 'workspace_id_1', 'list_id': 'list_id_1'}\n  list-lifecycle / generated Python async / update list: path: expected /v2/lists/[object Object], observed /v2/lists/{'workspace_id': 'workspace_id_1', 'list_id': 'list_id_1'}\n  list-lifecycle / generated Python async / get updated list: path: expected /v2/lists/[object Object], observed /v2/lists/{'workspace_id': 'workspace_id_1', 'list_id': 'list_id_1'}\n  object-lifecycle / generated Python / get created object: path: expected /v2/objects/[object Object], observed /v2/objects/{'workspace_id': 'workspace_id_1', 'object_id': 'object_id_1'}\n  object-lifecycle / generated Python / update object: path: expected /v2/objects/[object Object], observed /v2/objects/{'workspace_id': 'workspace_id_1', 'object_id': 'object_id_1'}"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     },
     {
       "id": "kit",
@@ -3317,8 +3755,8 @@
       "mcp_status": "pass",
       "docs_status": "pass",
       "skills_status": "pass",
-      "runtime_status": "fail",
-      "claims_status": "fail",
+      "runtime_status": "pass",
+      "claims_status": "pass",
       "scores": {
         "parser_ir": {
           "score": 4,
@@ -3328,22 +3766,22 @@
           ]
         },
         "typescript": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "73/73 operation ids visible in source",
             "14 resources, largest tags (16%)",
-            "reference-server check failed",
+            "reference-server check passed",
             "12 operation ids required sanitizing"
           ]
         },
         "python": {
-          "score": 3,
+          "score": 5,
           "evidence": [
             "compile ok",
             "73/73 operation ids visible in source",
             "14 resources, largest tags (16%)",
-            "reference-server check failed"
+            "reference-server check passed"
           ]
         },
         "cli": {
@@ -3383,14 +3821,12 @@
           ]
         }
       },
-      "failure_categories": [
-        "runtime_check"
-      ],
+      "failure_categories": [],
       "timings": {
-        "parse_ms": 6,
+        "parse_ms": 7,
         "generate_ms": 5
       },
-      "timestamp": "2026-08-21T16:20:13.810Z",
+      "timestamp": "2026-08-21T17:10:58.941Z",
       "benchmark_version": "2026-08-21",
       "snapshot": "experiments/corpus/snapshots/kit.json",
       "bytes": 660700,
@@ -3440,7 +3876,29 @@
       "ir_discriminators": 0,
       "largest_resource": "tags",
       "largest_resource_ops": 12,
-      "grouping": "good"
+      "grouping": "good",
+      "claims": [
+        {
+          "id": "1",
+          "ok": true,
+          "detail": "5 scenarios, TypeScript, Python, and async Python matched HTTP"
+        },
+        {
+          "id": "2",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ]
     }
   ],
   "totals": {
@@ -3449,23 +3907,23 @@
     "parsed": 23,
     "generated": 23,
     "ts_compile": 23,
-    "py_compile": 22,
+    "py_compile": 23,
     "cli_compile": 23,
     "mcp_compile": 23,
     "ts_usable": 23,
-    "py_usable": 22,
+    "py_usable": 23,
     "cli_usable": 23,
     "mcp_usable": 23,
     "docs_usable": 23,
     "skills_usable": 23,
-    "ts_good": 7,
-    "py_good": 7,
-    "runtime": 7,
-    "ts_excellent": 7,
-    "py_excellent": 7,
+    "ts_good": 18,
+    "py_good": 18,
+    "runtime": 18,
+    "ts_excellent": 18,
+    "py_excellent": 18,
     "cli_good": 23,
     "mcp_good": 23,
-    "claims_ok": 7,
+    "claims_ok": 18,
     "claims_sampled": 23,
     "grouping_good": 23,
     "grouping_dump": 0,
@@ -3476,9 +3934,9 @@
     "parse": 100,
     "generate": 100,
     "ts_compile": 100,
-    "py_compile": 95.7,
+    "py_compile": 100,
     "ts_usable": 100,
-    "py_usable": 95.7,
+    "py_usable": 100,
     "cli_usable": 100,
     "mcp_usable": 100,
     "docs_usable": 100,

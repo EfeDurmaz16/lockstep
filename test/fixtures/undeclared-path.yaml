@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info:
+  title: Undeclared Path
+  version: "1"
+paths:
+  /anything/{anything}:
+    get:
+      operationId: getAnything
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  anything:
+                    type: string
+  /files/{vaultUuid}/{itemUuid}:
+    get:
+      operationId: getFile
+      parameters:
+        - name: vaultUuid
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: itemUuid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+        "404":
+          description: missing

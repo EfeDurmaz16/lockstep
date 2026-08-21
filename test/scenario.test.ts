@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPath, parseScenarioDoc, substitute } from "../src/scenario.js";
+import { captureValue, getPath, parseScenarioDoc, substitute } from "../src/scenario.js";
 
 describe("scenario language", () => {
   it("parses yaml and substitutes captures", () => {
@@ -29,5 +29,11 @@ scenarios:
         expect: { status: 404 }
 `);
     expect(doc.scenarios[0]?.steps[0]?.expect?.status).toBe(404);
+  });
+
+  it("reads a list item field when the capture path assumed a bare array", () => {
+    expect(captureValue({ results: [{ title: "Home" }] }, "$.0.title")).toBe("Home");
+    expect(captureValue({ results: [{ title: "Home" }] }, "$.0.id")).toBeUndefined();
+    expect(captureValue({ data: [{ id: "p1" }] }, "$.0.id")).toBe("p1");
   });
 });

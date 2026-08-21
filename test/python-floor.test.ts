@@ -69,7 +69,8 @@ describe("python floor", () => {
     expect(py).toContain("from typing import");
     expect(py).toContain("Optional[");
     expect(py).toContain("Union[");
-    expect(py).toMatch(/Benefit = Union\[BenefitCustom, BenefitDiscord\]/);
+    expect(py).toMatch(/Benefit = Union\["BenefitCustom", "BenefitDiscord"\]/);
+    expect(py).toContain("NodeList = list[");
     expect(py.indexOf("class BenefitCustom")).toBeLessThan(py.indexOf("Benefit = Union["));
     expect(py.indexOf("class LLMMetadata")).toBeLessThan(py.indexOf("EventPayload"));
     expect(py).toMatch(/JsonValue = Union\[.*list\["JsonValue"\]/);
@@ -79,7 +80,7 @@ describe("python floor", () => {
 
   it("emits PEP 604 unions on a 3.10 floor", () => {
     const py = generateSurfaces(ir, { pythonFloor: "3.10" }).files["sdk.py"] ?? "";
-    expect(py).toContain("Benefit = BenefitCustom | BenefitDiscord");
+    expect(py).toContain('Benefit = "BenefitCustom" | "BenefitDiscord"');
     expect(py).toContain("int | None");
     expect(generateSurfaces(ir, { pythonFloor: "3.10" }).files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
   });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { claimsEligible, compareLab, formatLabSummary, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../src/generation-lab.js";
+import { claimsEligible, compareLab, firstFailingClaim, formatLabSummary, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../src/generation-lab.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { groupingKind } from "../src/shape.js";
@@ -83,6 +83,16 @@ describe("generation fixtures", () => {
     const delta = compareLab(empty, next);
     expect(delta.totals.grouping_good).toEqual({ before: 10, after: 80 });
     expect(delta.from).toBe("generation-lab-0.3");
+  });
+
+  it("names the first failing claim and keeps later ones", () => {
+    expect(firstFailingClaim()).toBeUndefined();
+    expect(firstFailingClaim([{ id: "1", ok: true, detail: "ok" }])).toBeUndefined();
+    expect(firstFailingClaim([
+      { id: "1", ok: true, detail: "ok" },
+      { id: "2", ok: false, detail: "CLI JSON did not match" },
+      { id: "3", ok: false, detail: "execute mismatch" },
+    ])).toEqual({ id: "2", detail: "CLI JSON did not match" });
   });
 
   it("treats 31 to 100 operations as a separate claims band, not as the easy set", () => {

@@ -109,4 +109,40 @@ describe("reference server", () => {
     expect(rec.name).toEqual(expect.any(String));
     expect(rec.url).toEqual(expect.any(String));
   });
+
+  it("lists string items as strings, not seed objects", async () => {
+    const ir = parseOpenApi("list-scalars", readFileSync(resolve("test/fixtures/list-scalars.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const tokens = (await fetch(`${server.url}/tokens`).then((r) => r.json())) as { ApiTokens: unknown[] };
+      expect(tokens.ApiTokens.every((item) => typeof item === "string")).toBe(true);
+      const data = await fetch(`${server.url}/data`);
+      expect(data.headers.get("content-type")).toContain("application/json");
+      expect(typeof await data.json()).toBe("string");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("returns 404 for a missing id even when 400 or 401 are listed first", async () => {
+    const ir = parseOpenApi("missing-4xx", readFileSync(resolve("test/fixtures/missing-4xx.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const user = await fetch(`${server.url}/users/missing`);
+      const order = await fetch(`${server.url}/orders/missing`);
+      expect(user.status).toBe(404);
+      expect(order.status).toBe(404);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("seeds the get path field so a title lookup hits the store", () => {
+    const ir = parseOpenApi("from-list-title", readFileSync(resolve("test/fixtures/from-list-title.yaml"), "utf8"));
+    const pages = ir.resources.find((row) => row.name === "pages");
+    expect(pages).toBeTruthy();
+    const rec = seedRecord(pages!, 1, ir.schemas);
+    expect(rec.id).toBe("page_1");
+    expect(rec.title).toBe("page_1");
+  });
 });

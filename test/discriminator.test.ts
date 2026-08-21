@@ -37,7 +37,7 @@ describe("discriminated unions", () => {
     expect(files["sdk.ts"]).toContain("export type CatalogObject = CatalogItem | CatalogCategory");
     expect(files["sdk.ts"]).toContain('type: "ITEM"');
     expect(files["sdk.ts"]).toContain('type: "CATEGORY"');
-    expect(files["sdk.py"]).toMatch(/CatalogObject = (Union\[CatalogItem, CatalogCategory\]|CatalogItem \| CatalogCategory)/);
+    expect(files["sdk.py"]).toMatch(/CatalogObject = (Union\[(?:"CatalogItem"|CatalogItem), (?:"CatalogCategory"|CatalogCategory)\]|(?:"CatalogItem"|CatalogItem) \| (?:"CatalogCategory"|CatalogCategory))/);
     expect(files["sdk.py"]).toContain('Literal["ITEM"]');
     expect(files["sdk.py"]).toContain('Literal["CATEGORY"]');
   });

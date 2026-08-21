@@ -116,6 +116,34 @@ describe("local check", () => {
     expect(report.claims.find((row) => row.id === "1")?.ok).toBe(false);
   });
 
+  it("does not call a Python resource namespace when the operation id matches it", async () => {
+    const ir = loadSpec("resource-op-collision", "test/fixtures/resource-op-collision.yaml");
+    const report = await runLocalCheck(ir, { limit: 8, claims: true });
+    const claim1 = report.claims.find((row) => row.id === "1");
+    expect(claim1?.ok, claim1?.detail).toBe(true);
+  }, 20_000);
+
+  it("keeps list item scalars as scalars in claim 1", async () => {
+    const ir = loadSpec("list-scalars", "test/fixtures/list-scalars.yaml");
+    const report = await runLocalCheck(ir, { limit: 8, claims: true });
+    const claim1 = report.claims.find((row) => row.id === "1");
+    expect(claim1?.ok, claim1?.detail).toBe(true);
+  }, 20_000);
+
+  it("treats a missing resource as 404 even when the spec lists 400 first", async () => {
+    const ir = loadSpec("missing-4xx", "test/fixtures/missing-4xx.yaml");
+    const report = await runLocalCheck(ir, { limit: 8, claims: true });
+    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+    expect(report.claims.find((row) => row.id === "1")?.ok).toBe(true);
+  }, 20_000);
+
+  it("binds a non-id path param from a wrapped list and still matches HTTP", async () => {
+    const ir = loadSpec("from-list-title", "test/fixtures/from-list-title.yaml");
+    const report = await runLocalCheck(ir, { limit: 8, claims: true });
+    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+    expect(report.claims.find((row) => row.id === "1")?.ok).toBe(true);
+  }, 20_000);
+
   it("keeps leftover CI on lockstep check", () => {
     const yml = renderCi();
     expect(yml).toContain("pnpm lockstep check");

@@ -356,7 +356,7 @@ function emitPyTypes(api: ApiIR, aliases: Map<string, string>, pep604: boolean):
           : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`,
       );
     } else {
-      parts.push(`${ident} = ${pyType(schema, aliases, true, pep604, false, ident)}`);
+      parts.push(`${ident} = ${pyType(schema, aliases, true, pep604, true, ident)}`);
     }
   }
   return parts.length ? `${parts.join("\n\n")}\n\n` : "";

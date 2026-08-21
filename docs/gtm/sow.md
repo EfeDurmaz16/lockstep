@@ -19,6 +19,6 @@
 
 **Maintenance.** Regenerate plus conformance plus drift on every spec change.
 
-**Not promised.** A green suite on every public spec. M3C is 15/24 on the 24 corpus specs with 30 or fewer operations, and 7/23 on the 23 specs with 31 to 100 operations. 51 specs over 100 operations are not yet run. A blind-panel win against Stripe, Polar, Cloudflare, Square, or Adyen (reviewers ship the vendor on four of five pairs; Stripe is split). Executed Go.
+**Not promised.** A green suite on every public spec. M3C is 22/24 on the 24 corpus specs with 30 or fewer operations, 18/23 on the 23 specs with 31 to 100 operations, and 7/10 on a deterministic sample of the first 10 corpus specs over 100 operations. 41 specs over 100 were not in that sample. A blind-panel win against Stripe, Polar, Cloudflare, Square, or Adyen (reviewers ship the vendor on four of five pairs; Stripe is split). Executed Go.
 
 **Also available.** A $5,000 audit of published clients vs sandbox HTTP. Credit 100% if they buy a kit within 60 days. That SOW is not this one.

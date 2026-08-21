@@ -402,6 +402,16 @@ paths:
     expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
     expect(files["README.md"]).toContain("apiKey in header X-API-Key");
   });
+
+  it("promotes undeclared {param} segments into path params", () => {
+    const ir = parseOpenApi(
+      "undeclared-path",
+      readFileSync(resolve("test/fixtures/undeclared-path.yaml"), "utf8"),
+    );
+    const get = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "getAnything");
+    expect(get?.path).toBe("/anything/{anything}");
+    expect(get?.pathParams.map((param) => param.name)).toEqual(["anything"]);
+  });
 });
 
 describe("validateValue", () => {

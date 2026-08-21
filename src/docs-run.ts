@@ -89,6 +89,13 @@ function runProcess(command: string, args: string[], cwd: string, env: NodeJS.Pr
 
 function lastJson(text: string): unknown {
   const trimmed = text.trim();
+  if (/^("|'|null|true|false|-?\d)/.test(trimmed)) {
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      /* look for an object or array below */
+    }
+  }
   const brace = trimmed.indexOf("{");
   const bracket = trimmed.indexOf("[");
   const start = brace === -1 ? bracket : bracket === -1 ? brace : Math.min(brace, bracket);

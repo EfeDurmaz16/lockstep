@@ -2,6 +2,7 @@ import { parse as parseYaml } from "yaml";
 import type { ApiIR } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
+import { LIST_ITEM_KEYS } from "./schema.js";
 
 export interface ScenarioStep {
   id?: string;
@@ -73,6 +74,29 @@ export function getPath(value: unknown, path: string): unknown {
   return current;
 }
 
+function firstItemRows(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== "object") return [];
+  const record = value as Record<string, unknown>;
+  for (const key of LIST_ITEM_KEYS) {
+    if (Array.isArray(record[key])) return record[key] as unknown[];
+  }
+  return [];
+}
+
+export function captureValue(value: unknown, path: string): unknown {
+  const direct = getPath(value, path);
+  if (direct !== undefined) return direct;
+  const field = path.split(".").filter((part) => part && part !== "$").at(-1);
+  const row = firstItemRows(value)[0];
+  if (!row || typeof row !== "object" || row === null || !field) return undefined;
+  const record = row as Record<string, unknown>;
+  if (record[field] !== undefined) return record[field];
+  if (record.id !== undefined) return record.id;
+  if (typeof record.name === "string") return record.name;
+  return undefined;
+}
+
 export function substitute<T>(value: T, bindings: Record<string, unknown>): T {
   if (typeof value === "string" && value.startsWith("$") && value.slice(1) in bindings) {
     return bindings[value.slice(1)] as T;
@@ -118,7 +142,7 @@ export async function executeScenario(
     const value = observed[0]?.value;
     if (step.capture && value !== undefined) {
       for (const [name, path] of Object.entries(step.capture)) {
-        const captured = getPath(value, path);
+        const captured = captureValue(value, path);
         if (captured !== undefined) bindings[name] = captured;
       }
     }

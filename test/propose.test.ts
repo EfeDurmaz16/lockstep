@@ -134,4 +134,20 @@ describe("propose", () => {
     const coverage = coverageOf(ir, proposed);
     expect(coverage.resourcesCovered).toBeGreaterThanOrEqual(3);
   });
+
+  it("does not emit missing-* when the get needs two path params", () => {
+    const ir = parseOpenApi("undeclared-path", readFileSync(resolve("test/fixtures/undeclared-path.yaml"), "utf8"));
+    const proposed = proposeScenarios(ir, 20);
+    expect(proposed.some((item) => item.name.startsWith("missing-"))).toBe(false);
+    const get = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "getAnything");
+    expect(get?.pathParams.map((param) => param.name)).toEqual(["anything"]);
+  });
+
+  it("captures the get path field from a wrapped list, not $.0.id", () => {
+    const ir = parseOpenApi("from-list-title", readFileSync(resolve("test/fixtures/from-list-title.yaml"), "utf8"));
+    const proposed = proposeScenarios(ir, 20);
+    const fromList = proposed.find((item) => item.name === "get-page-from-list");
+    expect(fromList?.steps[0]?.capture).toEqual({ page_id: "$.results.0.title" });
+    expect(fromList?.steps[1]?.args).toEqual({ title: "$page_id" });
+  });
 });

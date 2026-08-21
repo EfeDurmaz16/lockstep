@@ -94,6 +94,7 @@ export interface LabApiResult {
   skills_status: string;
   runtime_status: string;
   claims_status: string;
+  claims?: { id: string; ok: boolean; detail: string }[];
   scores: {
     parser_ir: SurfaceScore;
     typescript: SurfaceScore;
@@ -512,7 +513,7 @@ export function loadCorpus(root: string): CorpusEntry[] {
   return JSON.parse(readFileSync(path, "utf8")) as CorpusEntry[];
 }
 
-async function loadSpec(
+export async function loadSpec(
   entry: CorpusEntry,
   root: string,
 ): Promise<{ text: string; snapshot: string; download_date: string; bytes: number; sha: string } | { error: string }> {
@@ -551,6 +552,11 @@ async function loadSpec(
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+export function firstFailingClaim(claims?: { id: string; ok: boolean; detail: string }[]): { id: string; detail: string } | undefined {
+  const claim = claims?.find((row) => !row.ok);
+  return claim ? { id: claim.id, detail: claim.detail } : undefined;
 }
 
 export function claimsEligible(operationCount: number, maxOps = 30): boolean {
@@ -714,20 +720,25 @@ export async function processLabApi(
     if (!ts.ok || !py.ok) {
       result.runtime_status = "fail";
       result.claims_status = "fail";
+      result.claims = [
+        {
+          id: "1",
+          ok: false,
+          detail: !py.ok ? `python import: ${py.detail}` : `typescript compile: ${ts.detail}`,
+        },
+      ];
     } else {
       try {
         const check = await runLocalCheck(ir, { limit: 6, claims: true });
         runtimeOk = check.ok;
         result.runtime_status = check.ok ? "pass" : "fail";
         result.claims_status = check.claims.every((claim) => claim.ok) ? "pass" : "fail";
-        result.scores.typescript.evidence.push(
-          `claims: ${check.claims.map((claim) => `${claim.id}:${claim.ok ? "ok" : "fail"}`).join(" ")}`,
-        );
+        result.claims = check.claims.map((claim) => ({ id: claim.id, ok: claim.ok, detail: claim.detail }));
       } catch (error) {
         result.runtime_status = "fail";
         result.claims_status = "fail";
         runtimeOk = false;
-        result.scores.typescript.evidence.push(error instanceof Error ? error.message : String(error));
+        result.claims = [{ id: "1", ok: false, detail: error instanceof Error ? error.message : String(error) }];
       }
     }
   }

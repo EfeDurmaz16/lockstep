@@ -1,6 +1,6 @@
-import type { ApiIR, Operation, Resource } from "./ir.js";
+import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
-import { createdIdPath, itemIdPath, schemaRisk } from "./schema.js";
+import { asObject, createdIdPath, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
 import { stringify as stringifyYaml } from "yaml";
 
 export interface ProposedScenario extends Scenario {
@@ -41,6 +41,11 @@ function todoArgs(op: Operation): Record<string, unknown> {
   return args;
 }
 
+function retrieveArgs(op: Operation, idBinding: string): Record<string, unknown> {
+  const idField = op.pathParams[0]?.name ?? "id";
+  return { ...todoArgs(op), [idField]: idBinding };
+}
+
 function todoBody(op: Operation): unknown {
   if (!op.body) return undefined;
   if (op.body.kind === "object") {
@@ -58,6 +63,39 @@ function needsFrom(op: Operation, extra: string[] = []): string[] {
     ...extra,
   ];
   return [...new Set(needs)];
+}
+
+function listItemsPathOf(list: Operation, ir: ApiIR): string {
+  return list.pagination?.itemsPath ?? listItemsPath(list.success, ir.schemas);
+}
+
+function listItemProperties(list: Operation, ir: ApiIR): Record<string, Schema> | undefined {
+  const itemsPath = listItemsPathOf(list, ir);
+  const resolved = resolveSchema(list.success, ir.schemas);
+  if (itemsPath === "$") {
+    if (resolved.kind !== "array") return undefined;
+    return asObject(resolved.items, ir.schemas)?.properties;
+  }
+  const object = asObject(resolved, ir.schemas);
+  const key = itemsPath.replace(/^\$\./, "").split(".")[0];
+  if (!object || !key) return undefined;
+  const field = object.properties[key];
+  if (!field) return undefined;
+  const arr = resolveSchema(field, ir.schemas);
+  return arr.kind === "array" ? asObject(arr.items, ir.schemas)?.properties : undefined;
+}
+
+function captureIdField(list: Operation, idField: string, ir: ApiIR): string {
+  const props = listItemProperties(list, ir);
+  if (!props) return idField;
+  if (props[idField]) return idField;
+  if (props.id) return "id";
+  if (props.name) return "name";
+  return idField;
+}
+
+function fromListCapturePath(list: Operation, idField: string, ir: ApiIR): string {
+  return itemIdPath(listItemsPathOf(list, ir), captureIdField(list, idField, ir));
 }
 
 function schemaAtoms(op: Operation, ir: ApiIR): string[] {
@@ -138,33 +176,46 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         }));
       }
 
-      if (get) {
+      if (get && get.pathParams.length) {
         const idField = get.pathParams[0]?.name ?? "id";
-        const capturePath = itemIdPath(list.pagination?.itemsPath ?? "$", idField === "id" ? "id" : "id");
-        out.push(candidate({
-          name: `get-${resource.singular}-from-list`,
-          rank: 28 - core,
-          needsHuman: [],
-          reason: "retrieve",
-          atoms: [`resource:${resource.name}`, "kind:list", "kind:get", "feature:from-list", ...schemaAtoms(get, ir)],
-          steps: [
-            {
-              operation: list.id,
-              name: `list ${resource.name} for id`,
-              capture: { [`${resource.singular}_id`]: capturePath },
-            },
-            {
-              operation: get.id,
-              name: `get ${resource.singular} from list`,
-              args: { [idField]: `$${resource.singular}_id` },
-            },
-          ],
-        }));
+        const props = listItemProperties(list, ir) ?? {};
+        const extras = get.pathParams.slice(1);
+        const extrasMissing = extras.filter((param) => !props[param.name]);
+        if (!extrasMissing.length) {
+          const capture: Record<string, string> = {
+            [`${resource.singular}_id`]: fromListCapturePath(list, idField, ir),
+          };
+          const args: Record<string, unknown> = { [idField]: `$${resource.singular}_id` };
+          for (const param of extras) {
+            const binding = `${resource.singular}_${param.name}`;
+            capture[binding] = itemIdPath(listItemsPathOf(list, ir), param.name);
+            args[param.name] = `$${binding}`;
+          }
+          out.push(candidate({
+            name: `get-${resource.singular}-from-list`,
+            rank: 28 - core,
+            needsHuman: [],
+            reason: "retrieve",
+            atoms: [`resource:${resource.name}`, "kind:list", "kind:get", "feature:from-list", ...schemaAtoms(get, ir)],
+            steps: [
+              {
+                operation: list.id,
+                name: `list ${resource.name} for id`,
+                capture,
+              },
+              {
+                operation: get.id,
+                name: `get ${resource.singular} from list`,
+                args,
+              },
+            ],
+          }));
+        }
       }
     }
 
-    if (get && get.errorStatuses.includes(404) && get.pathParams[0]) {
-      const idField = get.pathParams[0].name;
+    if (get && get.errorStatuses.includes(404) && get.pathParams.length === 1) {
+      const idField = get.pathParams[0]?.name ?? "id";
       out.push(candidate({
         name: `missing-${resource.singular}`,
         rank: 24,
@@ -183,7 +234,6 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
     }
 
     if (create && get) {
-      const idField = get.pathParams[0]?.name ?? "id";
       const capture = createdIdPath(create.success, ir.schemas);
       const steps: ScenarioStep[] = [
         {
@@ -196,7 +246,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         {
           operation: get.id,
           name: `get created ${resource.singular}`,
-          args: { [idField]: `$${resource.singular}_id` },
+          args: retrieveArgs(get, `$${resource.singular}_id`),
         },
       ];
       const atoms = [
@@ -209,13 +259,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         steps.push({
           operation: update.id,
           name: `update ${resource.singular}`,
-          args: { [idField]: `$${resource.singular}_id` },
+          args: retrieveArgs(update, `$${resource.singular}_id`),
           body: todoBody(update),
         });
         steps.push({
           operation: get.id,
           name: `get updated ${resource.singular}`,
-          args: { [idField]: `$${resource.singular}_id` },
+          args: retrieveArgs(get, `$${resource.singular}_id`),
         });
         atoms.push(...schemaAtoms(update, ir));
       }

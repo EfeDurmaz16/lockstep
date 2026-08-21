@@ -12,7 +12,7 @@ Tek cümle: **sadakat**. Üretilen her yüzey canlı HTTP ile ve birbirleriyle a
 
 Satılan kapı: senin yayınladığın istemciyi senin HTTP’ine karşı çalıştıran **$5k audit**.
 
-Kit komutu var. `lockstep generate` soğuk bir spec’ten sahip olunan klasörü yazar. Dört iddia referans sunucuda koşar. Bu, el yazması bir satıcı SDK’sını yendiğimiz anlamına gelmez. Kör panel beş çiftin dördünde satıcıyı seçer. M3C 15/24 (30 operasyon veya daha küçük 24 spec) ve 7/23 (31–100 operasyon, 23 spec). 100’ün üstü 51 spec henüz koşulmadı. $22k SOW bu klasörü ve bakım döngüsünü vaat eder, zevk zaferi vaat etmez.
+Kit komutu var. `lockstep generate` soğuk bir spec’ten sahip olunan klasörü yazar. Dört iddia referans sunucuda koşar. Bu, el yazması bir satıcı SDK’sını yendiğimiz anlamına gelmez. Kör panel beş çiftin dördünde satıcıyı seçer. M3C 22/24 (30 operasyon veya daha küçük 24 spec), 18/23 (31–100 operasyon, 23 spec) ve 7/10 (100’ün üstü ilk 10 spec, deterministik örnek). Örnekte olmayan 41 spec var. $22k SOW bu klasörü ve bakım döngüsünü vaat eder, zevk zaferi vaat etmez.
 
 Reddedilen bu evre: hosted control plane, hesap, fatura, dashboard, iniş sayfası için yeni dil, Harbor’ı müşteri logosu yapmak.
 
@@ -54,7 +54,7 @@ Kaynak: `docs/research/pain.md`, `experiments/generation/REPORT.md`.
 
 70 kamuya açık SDK olayında bugünkü harness **%14 evet, %54 hayır**. Streaming, webhook, belgesiz path, çalıştırmadığımız dil, sadece tip yalanı görünmez.
 
-Beş satıcı dilimi (Stripe, Polar, Cloudflare, Square, Adyen) referans sunucuda claim 1–4 geçer. M3C 15/24 (≤30 ops) ve 7/23 (31–100 ops). Orta bant daha kötü. Kör panel hâlâ Polar, Cloudflare, Square, Adyen’de satıcıyı yollar. Stripe bölünür. “El yazması SDK’yı yendik” demek yalan olur. Satış cümlesi hâlâ kanıt. Yabancı bir müşteri sandbox’ında yayınlanmış istemci yeşili ayrı kapıdır.
+Beş satıcı dilimi (Stripe, Polar, Cloudflare, Square, Adyen) referans sunucuda claim 1–4 geçer. M3C 22/24 (≤30 ops), 18/23 (31–100 ops) ve 7/10 (100-plus örnek). Orta bant hâlâ daha kötü. Kör panel hâlâ Polar, Cloudflare, Square, Adyen’de satıcıyı yollar. Stripe bölünür. “El yazması SDK’yı yendik” demek yalan olur. Satış cümlesi hâlâ kanıt. Yabancı bir müşteri sandbox’ında yayınlanmış istemci yeşili ayrı kapıdır.
 
 Sıra duruyor: önce audit, yayınlanmış istemci dürüst kırmızı veya yeşil, sonra kit klasörü. Kit önce, audit sonra değil.
 
@@ -123,7 +123,7 @@ Bize güvenmek için büyük sebep, vaat değil, **onların ağında oluşan kan
 
 İki ayrı cümle karışıyor.
 
-**Mümkün mü?** Evet. `lockstep generate` kit klasörünü yazar. M3 98/98/98 derleme. M3C 15/24 (≤30) ve 7/23 (31–100). MCP `search` + `execute`.
+**Mümkün mü?** Evet. `lockstep generate` kit klasörünü yazar. M3 98/98/98 derleme. M3C 22/24 (≤30), 18/23 (31–100) ve 7/10 (100-plus örnek). MCP `search` + `execute`.
 
 **Satılır mı, Speakeasy yerine resmi istemci olarak mı?** Hayır. “Bunu yayınla, resmi istemcin bu olsun” demiyoruz.
 

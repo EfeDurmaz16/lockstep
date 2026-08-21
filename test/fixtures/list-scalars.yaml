@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info:
+  title: List Scalars
+  version: "1"
+paths:
+  /tokens:
+    get:
+      operationId: listTokens
+      tags: [tokens]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ApiTokens]
+                properties:
+                  ApiTokens:
+                    type: array
+                    items:
+                      type: string
+  /data:
+    get:
+      operationId: getData
+      tags: [data]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string

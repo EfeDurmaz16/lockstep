@@ -90,6 +90,10 @@ function firstError(op: Operation, fallback: number): number {
   return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
 }
 
+function notFoundStatus(op: Operation): number {
+  return op.errorStatuses.includes(404) ? 404 : firstError(op, 404);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -232,7 +236,8 @@ function mergeCompatible(
 
 function setItems(page: unknown, itemsPath: string, rows: unknown[]): unknown {
   if (itemsPath === "$") {
-    if (!isRecord(page)) return rows;
+    if (Array.isArray(page)) return rows;
+    if (!isRecord(page)) return page;
     for (const key of LIST_ITEM_KEYS) {
       if (Array.isArray(page[key])) {
         page[key] = rows;
@@ -262,7 +267,10 @@ export function shapeSuccess(
   const index = options?.index ?? 1;
   const itemsPath = options?.itemsPath ?? listItemsPath(schema, schemas);
   const resolved = resolveSchema(schema, schemas);
-  if (itemsPath === "$" && options?.items && resolved.kind === "array") return options.items;
+  if (itemsPath === "$" && options?.items) {
+    if (resolved.kind === "array") return options.items;
+    if (resolved.kind !== "object") return exampleValue(schema, "value", index, schemas);
+  }
   const shaped = exampleValue(schema, "value", index, schemas);
   const withItems = options?.items ? setItems(shaped, itemsPath, options.items) : shaped;
   const wrapKey = envelopeItemKey(schema, schemas);
@@ -338,6 +346,8 @@ export function seedRecord(resource: Resource, index: number, schemas: Record<st
   }
   const object = item ? asObject(item, schemas, record) : undefined;
   record.id = id;
+  const pathKey = resource.operations.find((op) => op.kind === "get")?.pathParams[0]?.name;
+  if (pathKey && pathKey !== "id") record[pathKey] = id;
   if (object?.properties.created_at && record.created_at === undefined) {
     record.created_at = CLOCK;
   }
@@ -373,10 +383,7 @@ function wrapList(
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
   const itemType = itemSchema(op.success, schemas);
   const items = itemType
-    ? rows.map((row, index) => {
-        const shaped = shapeSuccess(itemType, schemas, { index: index + 1, overlay: row });
-        return isRecord(shaped) ? shaped : row;
-      })
+    ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
     : rows;
   const page = shapeSuccess(op.success, schemas, { index: 0, itemsPath, items });
   if (!isRecord(page)) return page;
@@ -459,7 +466,13 @@ export async function startReferenceServer(
       }
 
       const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();
-      const id = args.id ?? args[op.pathParams[0]?.name ?? "id"];
+      const idField = op.pathParams[0]?.name ?? "id";
+      const id = args.id ?? args[idField];
+      const lookup = (value: unknown) => {
+        if (value === undefined || value === null) return undefined;
+        const key = String(value);
+        return store.get(key) ?? [...store.values()].find((row) => String(row.id) === key || String(row[idField]) === key);
+      };
 
       if (op.stream) {
         res.writeHead(200, {
@@ -506,15 +519,15 @@ export async function startReferenceServer(
       }
 
       if (op.kind === "get") {
-        const record = id ? store.get(id) : undefined;
+        const record = lookup(id);
         return record
           ? send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: record }))
-          : send(firstError(op, 404), { error: "not_found" });
+          : send(notFoundStatus(op), { error: "not_found" });
       }
 
       if (op.kind === "update") {
-        const record = id ? store.get(id) : undefined;
-        if (!record) return send(firstError(op, 404), { error: "not_found" });
+        const record = lookup(id);
+        if (!record) return send(notFoundStatus(op), { error: "not_found" });
         const raw = (await readBody(req)) || "{}";
         const body = JSON.parse(raw) as Record<string, unknown>;
         const invalid = bodyError(body, op.body, ir.schemas, false);
@@ -528,12 +541,13 @@ export async function startReferenceServer(
       }
 
       if (op.kind === "delete") {
-        if (!id || !store.delete(id)) return send(firstError(op, 404), { error: "not_found" });
+        const record = lookup(id);
+        if (!record || !store.delete(String(record.id ?? id))) return send(notFoundStatus(op), { error: "not_found" });
         return op.successStatus === 204 ? send(204) : send(op.successStatus || 200, {});
       }
 
-      const record = id ? store.get(id) : undefined;
-      if (id && !record) return send(firstError(op, 404), { error: "not_found" });
+      const record = lookup(id);
+      if (id && !record) return send(notFoundStatus(op), { error: "not_found" });
       const raw = req.method === "GET" ? "{}" : (await readBody(req)) || "{}";
       const body = JSON.parse(raw) as Record<string, unknown>;
       return send(op.successStatus || 200, { ...(record ?? {}), ...body, ok: true });

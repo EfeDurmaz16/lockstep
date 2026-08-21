@@ -63,6 +63,14 @@ components:
       required: [model]
       properties:
         model: { type: string }
+    Node:
+      oneOf:
+        - $ref: "#/components/schemas/LLMMetadata"
+        - $ref: "#/components/schemas/NodeList"
+    NodeList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Node"
     BenefitDiscord:
       type: object
       required: [id, kind]
