@@ -50,6 +50,7 @@ Lab
   mcp-bakeoff
   dx-score <dir> [--json]
   dx-score --baseline [--out dir]
+  incident-rules [--out dir]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -169,6 +170,11 @@ fixed Python passes. Writes experiments/ci/. Lab command.
 
 Run the 20 Harbor tasks through generated search and execute.
 Writes experiments/agents/mcp-session.json. Lab command.
+`,
+  "incident-rules": `lockstep incident-rules [--out dir]
+
+Score generated Harbor output against the incident rules.
+Writes experiments/incidents/MI.md. Lab command.
 `,
   "dx-score": `lockstep dx-score <dir> [--json]
 lockstep dx-score --baseline [--out dir]

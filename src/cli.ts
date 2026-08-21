@@ -34,6 +34,7 @@ import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
 import { formatMcpSession, runMcpBakeoff } from "./mcp-bakeoff.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
+import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import {
   adaptPublished,
@@ -404,6 +405,16 @@ async function main(): Promise<void> {
     const report = await runMcpBakeoff({ out: arg("--out", argv) });
     process.stdout.write(formatMcpSession(report));
     process.exit(report.completed === report.tasks ? 0 : 1);
+  }
+  if (command === "incident-rules") {
+    const spec = resolve("examples/harbor/openapi.yaml");
+    const ir = parseOpenApi("harbor", readFileSync(spec, "utf8"));
+    const { verdicts } = scoreIncidentKit(ir);
+    const mi = measureMi(verdicts);
+    const written = writeIncidentReport(process.cwd(), ir);
+    process.stdout.write(formatIncidentRules(verdicts, mi));
+    process.stdout.write(`${written.path}\n`);
+    return;
   }
   if (command === "dx-score") {
     if (argv.includes("--baseline")) {

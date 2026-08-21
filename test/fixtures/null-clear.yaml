@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Null Clear
+  version: "1"
+servers:
+  - url: http://127.0.0.1
+paths:
+  /items/{id}:
+    patch:
+      tags: [items]
+      operationId: patchItem
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  nullable: true
+              required: [rating]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  rating:
+                    type: integer
+                    nullable: true
+                required: [id, rating]
