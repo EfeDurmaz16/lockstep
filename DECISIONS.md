@@ -134,6 +134,29 @@ Distribution stays closed for now. Full OSS is not decided; the open question is
 
 The 15-conversation sales test is deferred by choice, not cancelled. It runs after depth. Founder is full-time on Lockstep for this phase.
 
+## Kit phase (2026-08-21, evening). This reverses part of the wedge section
+
+Earlier this file said: do not sell generation, that sentence belongs to Speakeasy. That reasoning held for generation alone. It does not hold for generation plus proof plus taste. The product is now an opinionated agent-readiness kit whose generated surfaces are proven against live HTTP and against each other.
+
+What we sell: **make your software agent ready.** MCP, typed SDKs, CLI, docs, and a skills pack, generated from one model, delivered as code the customer owns, with an executable conformance suite that proves every surface agrees. Human DX is the foundation, agent readiness is the headline. Both sentences ship.
+
+Why this is not the Speakeasy sentence: they generate and hope. We generate, then prove. Four executable claims, not one marketing line.
+
+- SDK equals HTTP on the wire.
+- CLI equals SDK, JSON output byte for byte.
+- MCP catalog is real and execute agrees with the SDK.
+- Every documented example compiles, runs, and produces the output the docs claim.
+
+Delivery: the customer owns the generated code in their own repository. No vendor lock on a public artifact. Recurring revenue is the maintenance package, not the codegen: regenerate plus conformance plus drift on every spec change.
+
+Taste becomes rules. A written DX specification is derived from studying real exemplars (Stripe, Vercel, Polar, Metronome, Autumn, Cloudflare and others) and every rule in it must be checkable. One house style, configurable at the edges. We do not clone a customer's chosen exemplar; that multiplies the matrix and kills the conformance guarantee.
+
+Language freeze holds. TypeScript and Python execute. Go stays generated only and is labeled outside the conformance guarantee. We sell proof, and there is no proof in a language we do not run.
+
+The verification work built to date is not discarded. `audit` and `diff --observe` become the maintenance package. `trust` and patrol stay lab and evidence. The 70-incident corpus is repurposed as the generator's regression suite: every wild failure becomes a rule our generated output must not violate. A competitor's generator has not been tested against those traps.
+
+Still refused: hosted control plane, accounts, billing, dashboards, new execution languages, cloning a customer style, selling a kit whose conformance suite does not run.
+
 ## Pricing (from sourced analogues, 2026-08-20)
 
 - Audit: $5k
