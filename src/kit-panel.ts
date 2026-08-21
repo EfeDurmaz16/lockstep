@@ -8,8 +8,10 @@ import { generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { packageRoot } from "./project.js";
 
-export const K14_VERSION = "k14-panel-0.1";
-export const K14_LINE_CAP = 60;
+export const K14_VERSION = "k14-panel-0.2";
+export const K14_RESOURCE_LINES = 30;
+export const K14_ERROR_LINES = 30;
+export const K14_LINE_CAP = K14_RESOURCE_LINES + K14_ERROR_LINES;
 export const K14_DIR = "experiments/benchmark/k14";
 export const K15_DIR = "experiments/benchmark/k15";
 
@@ -124,6 +126,13 @@ export const K14_PAIRS: K14PairConfig[] = [
   },
 ];
 
+export interface K14CategoryLines {
+  oursResource: number;
+  oursError: number;
+  theirsResource: number;
+  theirsError: number;
+}
+
 export interface K14Selection {
   id: string;
   kept: boolean;
@@ -132,6 +141,9 @@ export interface K14Selection {
   firstResource: string;
   oursFirst: boolean;
   lineCount: number;
+  theirsLineCount: number;
+  categoryLines: K14CategoryLines;
+  shortfall: K14CategoryLines;
   oursFile: string;
   theirsErrorFile: string;
   theirsResourceFile: string;
@@ -156,6 +168,9 @@ export interface PreparedExcerpt {
   ours: string;
   theirs: string;
   lineCount: number;
+  theirsLineCount: number;
+  categoryLines: K14CategoryLines;
+  shortfall: K14CategoryLines;
   selection: Pick<K14Selection, "theirsErrorFile" | "theirsResourceFile" | "resourceFallback">;
 }
 
@@ -277,14 +292,33 @@ export function excerptErrorTypes(sdk: string): string {
   return from.slice(0, timeout.index + timeout[0].length);
 }
 
-export function excerptGeneratedResource(sdk: string, resource: string): string {
-  const ident = jsIdent(resource);
+function clientHeader(sdk: string): { header: string; offset: number } | undefined {
+  const match = /export class \w+ \{/.exec(sdk);
+  if (match?.index == null) return undefined;
+  const from = sdk.slice(match.index);
+  const ctor = from.search(/\n  constructor\(/);
+  const header = ctor >= 0 ? from.slice(0, ctor) : from;
+  return { header, offset: match.index };
+}
+
+function takeNamedBlocks(sdk: string, ident: string): string {
   const field = new RegExp(`^  ${ident}: \\{`, "m").exec(sdk);
   const assign = new RegExp(`^    this\\.${ident} = \\{`, "m").exec(sdk);
   const parts: string[] = [];
   if (field?.index != null) parts.push(takeBalanced(sdk, field.index));
   if (assign?.index != null) parts.push(takeBalanced(sdk, assign.index));
   return parts.join("\n\n");
+}
+
+export function excerptGeneratedResource(sdk: string, resource: string): string {
+  const preferred = takeNamedBlocks(sdk, jsIdent(resource));
+  if (preferred) return preferred;
+  const client = clientHeader(sdk);
+  if (!client) return "";
+  const field = /^  (?!lastRequest|lastResponse)([A-Za-z_]\w*): \{/m.exec(client.header);
+  const name = field?.[1];
+  if (!name) return "";
+  return takeNamedBlocks(sdk, name);
 }
 
 function normalizeName(value: string): string {
@@ -407,6 +441,47 @@ function takeLines(text: string, n: number): string {
   return text.split("\n").slice(0, n).join("\n");
 }
 
+function lineCount(text: string): number {
+  if (!text) return 0;
+  return text.split("\n").length;
+}
+
+function takeCategory(text: string, budget: number): { text: string; lines: number; shortfall: number } {
+  const trimmed = text.trim();
+  if (!trimmed) return { text: "", lines: 0, shortfall: budget };
+  const taken = takeLines(trimmed, budget);
+  const lines = lineCount(taken);
+  return { text: taken, lines, shortfall: Math.max(0, budget - lines) };
+}
+
+function joinCategories(resource: string, error: string): string {
+  return [resource, error].filter(Boolean).join("\n\n");
+}
+
+export function emptyCategoryLines(shortfall = 0): K14CategoryLines {
+  return { oursResource: shortfall, oursError: shortfall, theirsResource: shortfall, theirsError: shortfall };
+}
+
+export function emptySelection(id: string, dropReason: string | null): K14Selection {
+  return {
+    id,
+    kept: false,
+    dropReason,
+    specOps: 0,
+    firstResource: "",
+    oursFirst: k14OursFirst(id),
+    lineCount: 0,
+    theirsLineCount: 0,
+    categoryLines: emptyCategoryLines(0),
+    shortfall: emptyCategoryLines(K14_RESOURCE_LINES),
+    oursFile: "",
+    theirsErrorFile: "",
+    theirsResourceFile: "",
+    resourceFallback: false,
+    specSource: "",
+  };
+}
+
 export function prepareK14Excerpt(opts: {
   id: string;
   sdk: string;
@@ -414,29 +489,42 @@ export function prepareK14Excerpt(opts: {
   resource: string;
   singular: string;
 }): PreparedExcerpt {
-  const errors = excerptErrorTypes(opts.sdk);
-  const resource = excerptGeneratedResource(opts.sdk, opts.resource);
-  const oursRaw = anonymizeK14([errors, resource].filter(Boolean).join("\n\n"));
+  const oursResource = takeCategory(anonymizeK14(excerptGeneratedResource(opts.sdk, opts.resource)), K14_RESOURCE_LINES);
+  const oursError = takeCategory(anonymizeK14(excerptErrorTypes(opts.sdk)), K14_ERROR_LINES);
+  const ours = joinCategories(oursResource.text, oursError.text);
   const picked = opts.vendorRoot
     ? pickVendorFiles(opts.vendorRoot, opts.resource, opts.singular)
     : { errorFile: "", resourceFile: "", resourceFallback: true, resourceCandidates: [] };
   const errorText = picked.errorFile && existsSync(picked.errorFile)
-    ? firstExportWindow(readFileSync(picked.errorFile, "utf8"), 30)
+    ? firstExportWindow(readFileSync(picked.errorFile, "utf8"), K14_ERROR_LINES)
     : "";
   const chosenResource = picked.resourceFile;
   const resourceText = chosenResource && existsSync(chosenResource)
-    ? firstExportWindow(readFileSync(chosenResource, "utf8"), 40, opts.resource, opts.singular)
+    ? firstExportWindow(readFileSync(chosenResource, "utf8"), K14_RESOURCE_LINES, opts.resource, opts.singular)
     : "";
-  const theirsRaw = anonymizeK14([errorText, resourceText].filter(Boolean).join("\n\n") || "missing vendor excerpt");
-  const oursLines = oursRaw.split("\n").slice(0, K14_LINE_CAP);
-  const theirsLines = theirsRaw.split("\n").slice(0, K14_LINE_CAP);
-  const lineCount = theirsRaw === "missing vendor excerpt"
-    ? Math.min(oursLines.length, K14_LINE_CAP)
-    : Math.min(oursLines.length, theirsLines.length, K14_LINE_CAP);
+  const theirsResource = takeCategory(anonymizeK14(resourceText), K14_RESOURCE_LINES);
+  const theirsError = takeCategory(anonymizeK14(errorText), K14_ERROR_LINES);
+  const theirsJoined = joinCategories(theirsResource.text, theirsError.text);
+  const theirs = theirsJoined || "missing vendor excerpt";
+  const categoryLines: K14CategoryLines = {
+    oursResource: oursResource.lines,
+    oursError: oursError.lines,
+    theirsResource: theirsResource.lines,
+    theirsError: theirsError.lines,
+  };
+  const shortfall: K14CategoryLines = {
+    oursResource: oursResource.shortfall,
+    oursError: oursError.shortfall,
+    theirsResource: theirsResource.shortfall,
+    theirsError: theirsError.shortfall,
+  };
   return {
-    ours: takeLines(oursRaw, lineCount),
-    theirs: takeLines(theirsRaw, lineCount),
-    lineCount,
+    ours,
+    theirs,
+    lineCount: lineCount(ours),
+    theirsLineCount: lineCount(theirs),
+    categoryLines,
+    shortfall,
     selection: {
       theirsErrorFile: picked.errorFile,
       theirsResourceFile: chosenResource,
@@ -496,7 +584,7 @@ export function formatK14Report(input: { pairs: K14Selection[]; panel: K14PanelS
   const lines = [
     "# K14 fifteen-pair blind panel",
     "",
-    `Generated by ${K14_VERSION}. Excerpt rule was fixed before any score: first IR resource in alphabetical order plus the error type, both sides truncated to the same line count, cap ${K14_LINE_CAP}.`,
+    `Generated by ${K14_VERSION}. Excerpt rule (changed once): up to ${K14_RESOURCE_LINES} lines of the first alphabetical resource and up to ${K14_ERROR_LINES} lines of the error type, both sides, no category backfill. A missing category is a shortfall in results.json. The prior 60-line shared cap is void because errors crowded out the resource.`,
     "A/B assignment is sha1(id)[0] % 2. Reviewers were not told which sample is generated.",
     "K10 five-pair excerpts were left untouched.",
     "",
@@ -511,12 +599,15 @@ export function formatK14Report(input: { pairs: K14Selection[]; panel: K14PanelS
     "",
     "## Selection rule output",
     "",
-    "| Pair | First resource | Ours first | Lines | Vendor error file | Vendor resource file | Fallback |",
-    "| --- | --- | --- | ---: | --- | --- | --- |",
+    "| Pair | First resource | Ours first | Ours res/err | Theirs res/err | Shortfall | Vendor error file | Vendor resource file | Fallback |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   );
   for (const row of kept) {
+    const oursCat = `${row.categoryLines.oursResource}/${row.categoryLines.oursError}`;
+    const theirsCat = `${row.categoryLines.theirsResource}/${row.categoryLines.theirsError}`;
+    const short = `${row.shortfall.oursResource}+${row.shortfall.oursError}/${row.shortfall.theirsResource}+${row.shortfall.theirsError}`;
     lines.push(
-      `| ${row.id} | ${row.firstResource} | ${row.oursFirst ? "A" : "B"} | ${row.lineCount} | ${row.theirsErrorFile || "missing"} | ${row.theirsResourceFile || "missing"} | ${row.resourceFallback ? "yes" : "no"} |`,
+      `| ${row.id} | ${row.firstResource} | ${row.oursFirst ? "A" : "B"} | ${oursCat} | ${theirsCat} | ${short} | ${row.theirsErrorFile || "missing"} | ${row.theirsResourceFile || "missing"} | ${row.resourceFallback ? "yes" : "no"} |`,
     );
   }
   lines.push(
@@ -587,7 +678,7 @@ export function writeK14Artifacts(
   const resultsPath = join(dir, "results.json");
   writeFileSync(panelPath, `${writeK14Prompt(excerpts)}\n`);
   writeFileSync(reportPath, formatK14Report({ pairs, panel }));
-  writeFileSync(resultsPath, `${JSON.stringify({ version: K14_VERSION, lineCap: K14_LINE_CAP, drops: K14_DROPS, pairs, excerpts: excerpts.map((row) => ({ id: row.id, oursFirst: row.oursFirst, lineCount: row.ours.split("\n").length })), panel }, null, 2)}\n`);
+  writeFileSync(resultsPath, `${JSON.stringify({ version: K14_VERSION, resourceLines: K14_RESOURCE_LINES, errorLines: K14_ERROR_LINES, lineCap: K14_LINE_CAP, drops: K14_DROPS, pairs, excerpts: excerpts.map((row) => ({ id: row.id, oursFirst: row.oursFirst, lineCount: row.ours.split("\n").length })), panel }, null, 2)}\n`);
   return { panelPath, reportPath, resultsPath };
 }
 
@@ -635,38 +726,12 @@ export async function runK14Prepare(opts?: { root?: string; dir?: string }): Pro
   for (const id of K14_FROZEN) {
     const drop = K14_DROPS[id];
     if (drop) {
-      pairs.push({
-        id,
-        kept: false,
-        dropReason: drop,
-        specOps: 0,
-        firstResource: "",
-        oursFirst: k14OursFirst(id),
-        lineCount: 0,
-        oursFile: "",
-        theirsErrorFile: "",
-        theirsResourceFile: "",
-        resourceFallback: false,
-        specSource: "",
-      });
+      pairs.push(emptySelection(id, drop));
       continue;
     }
     const config = K14_PAIRS.find((item) => item.id === id);
     if (!config) {
-      pairs.push({
-        id,
-        kept: false,
-        dropReason: "no pair config",
-        specOps: 0,
-        firstResource: "",
-        oursFirst: k14OursFirst(id),
-        lineCount: 0,
-        oursFile: "",
-        theirsErrorFile: "",
-        theirsResourceFile: "",
-        resourceFallback: false,
-        specSource: "",
-      });
+      pairs.push(emptySelection(id, "no pair config"));
       continue;
     }
     try {
@@ -695,6 +760,9 @@ export async function runK14Prepare(opts?: { root?: string; dir?: string }): Pro
         firstResource: first,
         oursFirst: k14OursFirst(id),
         lineCount: prepared.lineCount,
+        theirsLineCount: prepared.theirsLineCount,
+        categoryLines: prepared.categoryLines,
+        shortfall: prepared.shortfall,
         oursFile: `${outDir}/out/${id}/sdk.ts`,
         theirsErrorFile: relPath(repo, prepared.selection.theirsErrorFile),
         theirsResourceFile: relPath(repo, prepared.selection.theirsResourceFile),
@@ -703,20 +771,7 @@ export async function runK14Prepare(opts?: { root?: string; dir?: string }): Pro
       });
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      pairs.push({
-        id,
-        kept: false,
-        dropReason: detail,
-        specOps: 0,
-        firstResource: "",
-        oursFirst: k14OursFirst(id),
-        lineCount: 0,
-        oursFile: "",
-        theirsErrorFile: "",
-        theirsResourceFile: "",
-        resourceFallback: false,
-        specSource: "",
-      });
+      pairs.push(emptySelection(id, detail));
     }
   }
   const written = writeK14Artifacts(repo, excerpts, pairs, [], outDir);

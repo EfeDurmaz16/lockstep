@@ -1,24 +1,3 @@
-export interface Error_ {
-    /**
-     * The high-level category for the error.
-     * See [ErrorCategory](#type-errorcategory) for possible values
-     */
-    category: Vendor.ErrorCategory;
-    /**
-     * The specific code of the error.
-     * See [ErrorCode](#type-errorcode) for possible values
-     */
-    code: Vendor.ErrorCode;
-    /** A human-readable description of the error for debugging purposes. */
-    detail?: string;
-    /**
-     * The name of the field provided in the original request (if any) that
-     * the error pertains to.
-     */
-    field?: string;
-}
-
-
 export declare namespace ApplePayClient {
     type Options = BaseClientOptions;
     interface RequestOptions extends BaseRequestOptions {
@@ -42,3 +21,30 @@ export declare class ApplePayClient {
      * long-lived caches that might not keep in sync with the correct file version.
      *
      * To learn more about the Web Payments SDK and how to add Apple Pay, see [Take an Apple Pay Payment](https://api.example.com
+     *
+     * @param {Vendor.RegisterDomainRequest} request
+     * @param {ApplePayClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @example
+     *     await client.applePay.registerDomain({
+     *         domainName: "example.com"
+
+export interface Error_ {
+    /**
+     * The high-level category for the error.
+     * See [ErrorCategory](#type-errorcategory) for possible values
+     */
+    category: Vendor.ErrorCategory;
+    /**
+     * The specific code of the error.
+     * See [ErrorCode](#type-errorcode) for possible values
+     */
+    code: Vendor.ErrorCode;
+    /** A human-readable description of the error for debugging purposes. */
+    detail?: string;
+    /**
+     * The name of the field provided in the original request (if any) that
+     * the error pertains to.
+     */
+    field?: string;
+}

@@ -1,1 +1,147 @@
-{"scores":[{"pair":1,"readabilityA":5,"readabilityB":8,"ergonomicsA":6,"ergonomicsB":8,"ship":"b","handwritten":"a","note":"B's catchable subclasses are easier to live with than A's packed optional field bag and broken comments.","handwrittenWhy":"A's field notes and resource docs look accumulated by people; B is a generic skeleton."},{"pair":2,"readabilityA":6,"readabilityB":8,"ergonomicsA":8,"ergonomicsB":7,"ship":"a","handwritten":"unsure","note":"A gives a real resource plus abort and connection errors; B is cleaner to read but thinner.","handwrittenWhy":"Both look systematic; A's examples and generics could come from a person or a generator."},{"pair":3,"readabilityA":8,"readabilityB":6,"ergonomicsA":7,"ergonomicsB":7,"ship":"a","handwritten":"unsure","note":"A is the clearer error surface; B's generics and empty slots add weight without a call API in the excerpt.","handwrittenWhy":"A is a tight hierarchy; B looks like a generated factory, but I would not bet on either."},{"pair":4,"readabilityA":6,"readabilityB":8,"ergonomicsA":4,"ergonomicsB":7,"ship":"b","handwritten":"a","note":"I would not ship callback each() and untyped done when B offers a clear catchable error model.","handwrittenWhy":"The each, callback, and limit options look like a long-lived hand-grown client."},{"pair":5,"readabilityA":3,"readabilityB":8,"ergonomicsA":3,"ergonomicsB":8,"ship":"b","handwritten":"b","note":"A is a noisy model dump with empty comments; B is a small usable error API.","handwrittenWhy":"A is full of member tags and blank JSDoc; B reads like someone designed the classes."},{"pair":6,"readabilityA":8,"readabilityB":5,"ergonomicsA":8,"ergonomicsB":5,"ship":"a","handwritten":"a","note":"A is a complete catchable error set; B shows empty subclasses and data namespaces.","handwrittenWhy":"A's hierarchy looks designed; B's empty stub classes look emitted."},{"pair":7,"readabilityA":5,"readabilityB":8,"ergonomicsA":6,"ergonomicsB":8,"ship":"b","handwritten":"a","note":"Error_ and a truncated essay method are harder to use than B's status subclasses.","handwrittenWhy":"The long setup notes read like an engineer wrote them, even with the awkward error type name."},{"pair":8,"readabilityA":4,"readabilityB":7,"ergonomicsA":3,"ergonomicsB":8,"ship":"b","handwritten":"unsure","note":"A's error is a plain interface and the model is map metadata; B throws real errors and has a typed create.","handwrittenWhy":"A is classic schema class output; B still has an operation id comment, so I am not sure."},{"pair":9,"readabilityA":6,"readabilityB":8,"ergonomicsA":7,"ergonomicsB":8,"ship":"b","handwritten":"unsure","note":"B is simpler to ship; A's inbound schema and data$ belong behind the public API.","handwrittenWhy":"A has schema-export tells; B is generic enough that it could be either."},{"pair":10,"readabilityA":7,"readabilityB":6,"ergonomicsA":7,"ergonomicsB":3,"ship":"a","handwritten":"b","note":"B's any and object returns are not a typed client I would ship.","handwrittenWhy":"Loose JSDoc and any look hand-maintained; A is a tight repeated error pattern."},{"pair":11,"readabilityA":8,"readabilityB":7,"ergonomicsA":8,"ergonomicsB":5,"ship":"a","handwritten":"b","note":"A gives a working error API; B is only snake_case models with region markers.","handwrittenWhy":"The region-split interfaces look like a hand-organized types file."},{"pair":12,"readabilityA":6,"readabilityB":8,"ergonomicsA":7,"ergonomicsB":8,"ship":"a","handwritten":"a","note":"A gives a constructable model and specific failure reasons; B is only a generic HTTP error tree.","handwrittenWhy":"The reason and action tables look written for support, not emitted from a spec."},{"pair":13,"readabilityA":5,"readabilityB":7,"ergonomicsA":4,"ergonomicsB":6,"ship":"b","handwritten":"a","note":"A's untyped constructor is not a TypeScript client I would ship.","handwrittenWhy":"Untyped params and an eslint ignore are human leftovers."}]}
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A's create takes one documented params object; B's accept is usable but the filler example and inline types feel thin.",
+      "handwrittenWhy": "The account-link field comments read like a person described the model; B's operation id and placeholder string do not."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 9,
+      "readabilityB": 6,
+      "ergonomicsA": 9,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Nested admin resources and real examples make A easy to call; B flattens the same ops and fills them with dummy strings.",
+      "handwrittenWhy": "The worked examples and retrieve versus list split look curated, not dumped from an operation list."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 3,
+      "readabilityB": 7,
+      "ergonomicsA": 2,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A's method name is unreadable and the header bag is a primitive union; B only shows errors, so there is no client surface to ship.",
+      "handwrittenWhy": "B's abort and connection split looks designed; A's name looks copied from a path."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 6,
+      "readabilityB": 3,
+      "ergonomicsA": 7,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is wordy but the option types are usable; B names create after the resource and returns raw page URIs.",
+      "handwrittenWhy": "Status unions and each-options look like an SDK author; B's method-name collision does not."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 5,
+      "readabilityB": 4,
+      "ergonomicsA": 5,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "unsure",
+      "note": "A is a field dump with empty docs; B hides one call behind a name that is the operation id.",
+      "handwrittenWhy": "Both look produced: leftover member tags on A, a placeholder body and cloned errors on B."
+    },
+    {
+      "pair": 6,
+      "readabilityA": 3,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A concatenates the path into one name and returns numbered types; B's policy and mechanism shapes are actually readable.",
+      "handwrittenWhy": "Nested mechanism types look written; A's three identical string placeholders look emitted."
+    },
+    {
+      "pair": 7,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A tells you what registerDomain does and uses camelCase; B is a thin create with a filler example.",
+      "handwrittenWhy": "The domain-verification note is written for a person; B's operation-id block is not."
+    },
+    {
+      "pair": 8,
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B's donations.create is the call I would write; A's quoted keys and attribute map get in the way of reading the model.",
+      "handwrittenWhy": "A carries codegen metadata; B repeats the same error block seen elsewhere. Neither is a clear hand write."
+    },
+    {
+      "pair": 9,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A uses Date fields and a real domain error; B's listAll is useful but unknown on every query field undoes the types.",
+      "handwrittenWhy": "The subscription error class and inbound schema look authored; B's query bag looks widened by a tool."
+    },
+    {
+      "pair": 10,
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 3,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A invents listAll on a single settings object; B uses show and update but returns untyped objects.",
+      "handwrittenWhy": "B's example payload looks copied from docs by a person; A's pager on a singleton looks automatic."
+    },
+    {
+      "pair": 11,
+      "readabilityA": 7,
+      "readabilityB": 8,
+      "ergonomicsA": 7,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "b",
+      "note": "A gives list, create, and delete with real response types; B is only structs, so there is no client to call.",
+      "handwrittenWhy": "B is a small interface file with no operation comments; A matches the repeated method-and-error layout."
+    },
+    {
+      "pair": 12,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A's token class and verification reasons are something you can branch on; B returns unknown for both calls.",
+      "handwrittenWhy": "fromJSON plus the reason and action lists look maintained; B's placeholder body and unknown results do not."
+    },
+    {
+      "pair": 13,
+      "readabilityA": 6,
+      "readabilityB": 2,
+      "ergonomicsA": 4,
+      "ergonomicsB": 2,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is a small auth helper you can follow; B's resource name is not something I would put in a public client.",
+      "handwrittenWhy": "The null check and header writes look written by a person; the other name looks like a sanitized identifier."
+    }
+  ]
+}

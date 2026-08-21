@@ -18,13 +18,3 @@ interface AttachmentData {
 }
 //#endregion
 //#region src/common/interfaces/delete-option.interface.d.ts
-interface DeleteOptions {
-  headers?: HeadersInit;
-}
-//#endregion
-//#region src/domains/interfaces/domain.d.ts
-type DomainRegion = 'us-east-1' | 'eu-west-1' | 'sa-east-1' | 'ap-northeast-1';
-type DomainCapabilityStatus = 'enabled' | 'disabled';
-interface DomainCapabilities {
-  sending: DomainCapabilityStatus;
-  receiving: DomainCapabilityStatus;

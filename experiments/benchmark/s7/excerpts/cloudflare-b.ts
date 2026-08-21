@@ -1,3 +1,30 @@
+export declare class Policies extends BasePolicies {
+}
+export type PoliciesSinglePage = SinglePage<Policy>;
+export interface Mechanism {
+    email?: Array<Mechanism.Email>;
+    pagerduty?: Array<Mechanism.Pagerduty>;
+    webhooks?: Array<Mechanism.Webhook>;
+}
+export declare namespace Mechanism {
+    interface Email {
+        /**
+         * The email address
+         */
+        id?: string;
+    }
+    interface Pagerduty {
+        /**
+         * UUID
+         */
+        id?: string;
+    }
+    interface Webhook {
+        /**
+         * UUID
+         */
+        id?: string;
+
 export declare class VendorError extends Error {
 }
 export declare class APIError<TStatus extends number | undefined = number | undefined, THeaders extends Headers | undefined = Headers | undefined, TError extends Object | undefined = Object | undefined> extends VendorError {
@@ -28,17 +55,3 @@ export declare class APIConnectionTimeoutError extends APIConnectionError {
         message?: string;
     });
 }
-
-export declare class Policies extends BasePolicies {
-}
-export type PoliciesSinglePage = SinglePage<Policy>;
-export interface Mechanism {
-    email?: Array<Mechanism.Email>;
-    pagerduty?: Array<Mechanism.Pagerduty>;
-    webhooks?: Array<Mechanism.Webhook>;
-}
-export declare namespace Mechanism {
-    interface Email {
-        /**
-         * The email address
-         */

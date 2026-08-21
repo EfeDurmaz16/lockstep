@@ -36,7 +36,6 @@ experiments/benchmark/out/
 experiments/benchmark/k14/out/
 experiments/benchmark/k15/out/
 experiments/benchmark/s7/out/
-experiments/benchmark/s7/out/
 **/.sdk.js
 .venv/
 .tmp/

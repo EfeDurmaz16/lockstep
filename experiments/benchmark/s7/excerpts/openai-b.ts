@@ -1,3 +1,34 @@
+organizationAdminApiKeys: {
+    /**
+     * List organization API keys
+     * @param query Query parameters.
+     * operationId: admin-api-keys-list
+     * @example
+     * await client.organizationAdminApiKeys.list()
+     */
+    list: (query?: { after?: string | null; order?: "asc" | "desc"; limit?: number }, opts?: RequestOptions) => Promise<ApiKeyList>;
+    /**
+     * Create an organization admin API key
+     * @param body Request body.
+     * operationId: admin-api-keys-create
+     * @example
+     * await client.organizationAdminApiKeys.create({"name":"name_1","expires_in_seconds":1})
+     */
+    create: (body: {
+  name: string;
+  expires_in_seconds?: number;
+}, opts?: RequestOptions) => Promise<AdminApiKeyCreateResponse>;
+    /**
+     * Retrieve a single organization API key
+     * @param key_id Path parameter.
+     * operationId: admin-api-keys-get
+     * @example
+     * await client.organizationAdminApiKeys.get("admin-api-key_1")
+     */
+    get: (key_id: string, opts?: RequestOptions) => Promise<AdminApiKey>;
+    /**
+     * Delete an organization admin API key
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -28,17 +59,3 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}

@@ -25,13 +25,3 @@ export interface AccountListInstanceEachOptions {
     /** Only return Account resources with the given status. Can be `closed`, `suspended` or `active`. */
     status?: AccountStatus;
     /** How many resources to return in each list page. The default is 50, and the maximum is 1000. */
-    pageSize?: number;
-    /** Function to process each record. If this and a positional callback are passed, this one will be used */
-    callback?: (item: AccountInstance, done: (err?: Error) => void) => void;
-    /** Function to be called upon completion of streaming */
-    done?: Function;
-    /** Upper limit for the number of records to return. each() guarantees never to return more than limit. Default is no limit */
-    limit?: number;
-}
-/**
- * Options to pass to list

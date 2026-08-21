@@ -1,3 +1,18 @@
+donations: {
+    /**
+     * Make a donation
+     * @param body Request body.
+     * operationId: post-donations
+     * @example
+     * await client.donations.create({ /* body */ })
+     */
+    create: (body: DonationPaymentRequest, headers?: { "Idempotency-Key"?: string | number | boolean }, opts?: RequestOptions) => Promise<DonationPaymentResponse>;
+  };
+
+    this.donations = {
+    create: (body, headers, opts) => createFn_2(body, headers, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -28,28 +43,3 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
-
-  donations: {
-    /**
-     * Make a donation
-     * @param body Request body.
-     * operationId: post-donations
-     * @example
-     * await client.donations.create({ /* body */ })
-     */
-    create: (body: DonationPaymentRequest, headers?: { "Idempotency-Key"?: string | number | boolean }, opts?: RequestOptions) => Promise<DonationPaymentResponse>;
-  };

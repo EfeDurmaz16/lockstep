@@ -1,3 +1,34 @@
+accountEmailSettings: {
+    /**
+     * Show Email Settings
+     * operationId: GetAccountEmailSettings
+     * @example
+     * await client.accountEmailSettings.list()
+     */
+    list: (opts?: RequestOptions) => Promise<EmailSettingsResponse>;
+    /**
+     * Update Email Settings
+     * @param body Request body.
+     * operationId: UpdateAccountEmailSettings
+     * @example
+     * await client.accountEmailSettings.update({ /* body */ })
+     */
+    update: (body: UpdateEmailSettingsRequest, opts?: RequestOptions) => Promise<EmailSettingsResponse>;
+    /**
+     * Show Email Settings (all pages)
+     * operationId: GetAccountEmailSettings
+     * @example
+     * for await (const row of client.accountEmailSettings.listAll()) {}
+     */
+    listAll: () => AsyncGenerator<unknown>;
+  };
+
+    this.accountEmailSettings = {
+    list: (opts) => listFn(opts),
+    update: (body, opts) => updateFn(body, opts),
+    listAll: () => listAllGetAccountEmailSettingsFn(),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -26,3 +57,5 @@ export class BadRequestError extends ApiError {
 }
 
 export class TimeoutError extends ApiError {
+  readonly type = "timeout";
+  aborted: boolean;

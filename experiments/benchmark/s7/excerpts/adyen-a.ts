@@ -1,18 +1,3 @@
-export interface ApiError {
-    status?: number;
-    errorCode?: string;
-    message?: string;
-    errorType?: string;
-    pspReference?: string;
-    detail?: string;
-    instance?: string;
-    invalidFields?: Array<string>;
-    requestId?: string;
-    title?: string;
-    type?: string;
-}
-
-
 export declare class Donation {
     /**
     * The three-character [ISO currency code](https://api.example.com
@@ -43,13 +28,17 @@ export declare class Donation {
     } | undefined;
     static readonly attributeTypeMap: Array<{
         name: string;
-        baseName: string;
-        type: string;
-        format: string;
-    }>;
-    static getAttributeTypeMap(): {
-        name: string;
-        baseName: string;
-        type: string;
-        format: string;
-    }[];
+
+export interface ApiError {
+    status?: number;
+    errorCode?: string;
+    message?: string;
+    errorType?: string;
+    pspReference?: string;
+    detail?: string;
+    instance?: string;
+    invalidFields?: Array<string>;
+    requestId?: string;
+    title?: string;
+    type?: string;
+}

@@ -1,3 +1,18 @@
+applePayDomains: {
+    /**
+     * RegisterDomain
+     * @param body Request body.
+     * operationId: RegisterDomain
+     * @example
+     * await client.applePayDomains.create({"domain_name":"domain_name_1"})
+     */
+    create: (body: RegisterDomainRequest, opts?: RequestOptions) => Promise<RegisterDomainResponse>;
+  };
+
+    this.applePayDomains = {
+    create: (body, opts) => createFn(body, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -28,17 +43,3 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}

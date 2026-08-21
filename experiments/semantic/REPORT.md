@@ -41,8 +41,8 @@ Every method doc carries `operationId` and an `@example`. Claim 4 still runs tho
 
 ## S7
 
-The frozen K14 panel was re-run under `experiments/benchmark/s7/`. Same excerpt rule, same prompt, three reviewers. MB 2/13 → 11/13. Losses: openai, clerk.
+The frozen K14 panel was re-run under `experiments/benchmark/s7/`. The first score, 11/13, is void: the shared 60-line cap showed our error tree and almost none of the resource. The excerpt rule was changed once to 30 resource + 30 error on both sides, then every pair was re-scored, including the ones we had won. Honest MB is 2/13 (K14 3/13, K15 2/13, voided 11/13). Wins: adyen, resend.
 
-The four K14 causes: (1) raw operation ids as names is closed for the unique CRUD and action-from-path case; fallback still uses the sanitized id on collision. (2) missing docs/examples is closed. (3) generic errors is partly closed (404/409 now named; card and domain bodies are not). This is what the panel measured. (4) uniform machine template is still open.
+The four K14 causes: (1) raw operation ids as names is closed for unique CRUD and path-verb actions; the first alphabetical leftover still leaks (`ack-beta-true`, `1-click-applications`). (2) missing docs/examples is closed in the product and now visible; reviewers still reject placeholder examples. (3) generic errors is partly closed (404/409 named; domain bodies are not). (4) uniform machine template is still open and is now what the panel measures.
 
-Do not read 11/13 as beating handwritten SDKs. After S4 the error block fills most of the 60-line cap, so reviewers mostly saw our error hierarchy. Handwritten votes: 11 ours / 22 vendor / 6 unsure. See `experiments/benchmark/s7/TAXONOMY.md`.
+Do not read 2/13, or the voided 11/13, as beating handwritten SDKs. Handwritten votes after the rebalance: 1 ours / 30 vendor / 8 unsure. See `experiments/benchmark/s7/TAXONOMY.md`. The voided run is in `experiments/benchmark/s7/void-11-13/`.

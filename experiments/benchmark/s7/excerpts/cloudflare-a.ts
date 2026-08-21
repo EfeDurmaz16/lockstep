@@ -1,3 +1,34 @@
+accountsAccessAppsPolicies: {
+    /**
+     * List Access application policies
+     * @param app_id Path parameter.
+     * @param account_id Path parameter.
+     * @param query Query parameters.
+     * operationId: access-policies-list-access-app-policies
+     * @example
+     * await client.accountsAccessAppsPolicies.list("access-application-scoped-policy_1", "access-application-scoped-policy_1")
+     */
+    list: (app_id: string, account_id: string, query?: { page?: number; per_page?: number }, opts?: RequestOptions) => Promise<access_response_collection_8>;
+    /**
+     * Get an Access application policy
+     * @param app_id Path parameter.
+     * @param policy_id Path parameter.
+     * @param account_id Path parameter.
+     * operationId: access-policies-get-an-access-policy
+     * @example
+     * await client.accountsAccessAppsPolicies.get("access-application-scoped-policy_1", "access-application-scoped-policy_1", "access-application-scoped-policy_1")
+     */
+    get: (app_id: string, policy_id: string, account_id: string, opts?: RequestOptions) => Promise<access_single_response_9>;
+    /**
+     * Update an Access application policy
+     * @param app_id Path parameter.
+     * @param policy_id Path parameter.
+     * @param account_id Path parameter.
+     * @param body Request body.
+     * operationId: access-policies-update-an-access-policy
+     * @example
+     * await client.accountsAccessAppsPolicies.update("access-application-scoped-policy_1", "access-application-scoped-policy_1", "access-application-scoped-policy_1", { /* body */ })
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -28,17 +59,3 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}

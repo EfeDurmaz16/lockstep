@@ -1,3 +1,27 @@
+benefitGrants: {
+    /**
+     * List Benefit Grants
+     * @param query Query parameters.
+     * operationId: benefit-grants:list
+     * @example
+     * await client.benefitGrants.list()
+     */
+    list: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }, opts?: RequestOptions) => Promise<ListResource_BenefitGrant>;
+    /**
+     * List Benefit Grants (all pages)
+     * @param query Query parameters.
+     * operationId: benefit-grants:list
+     * @example
+     * for await (const row of client.benefitGrants.listAll()) {}
+     */
+    listAll: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }) => AsyncGenerator<BenefitGrant>;
+  };
+
+    this.benefitGrants = {
+    list: (query, opts) => listFn(query, opts),
+    listAll: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }) => listAllBenefit_grants_listFn(query),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -28,17 +52,3 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}

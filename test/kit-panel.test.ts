@@ -7,12 +7,12 @@ import { generateSurfaces } from "../src/generate.js";
 import {
   K14_DROPS,
   K14_FROZEN,
-  K14_LINE_CAP,
   anonymizeK14,
   decodeK14Ship,
   firstResourceName,
   formatK14Report,
   k14OursFirst,
+  excerptGeneratedResource,
   pickVendorFiles,
   prepareK14Excerpt,
   sliceFirstResource,
@@ -27,6 +27,33 @@ describe("K14 excerpt rule", () => {
     const sliced = sliceFirstResource(harbor);
     expect(sliced.resources.map((resource) => resource.name)).toEqual(["customers"]);
     expect(sliced.resources[0]?.operations.some((op) => op.kind === "get" || op.kind === "list")).toBe(true);
+  });
+
+  it("takes the sliced client field when the IR name is not the surface namespace", () => {
+    const sdk = `
+export class ApiError extends Error {}
+export class Client {
+  lastRequest?: { method: string };
+  quotes: {
+    /**
+     * Accept a quote
+     * @example
+     * await client.quotes.accept("q_1")
+     */
+    accept: (quote: string) => Promise<unknown>;
+  };
+  constructor() {
+    this.quotes = {
+    accept: (quote) => this.accept(quote),
+    };
+  }
+}
+`;
+    const excerpt = excerptGeneratedResource(sdk, "accept");
+    expect(excerpt).toContain("quotes:");
+    expect(excerpt).toContain("accept:");
+    expect(excerpt).toContain("@example");
+    expect(excerpt).not.toContain("export class ApiError");
   });
 
   it("builds a generated excerpt from the error types plus that resource only", () => {
@@ -45,10 +72,14 @@ describe("K14 excerpt rule", () => {
     expect(prepared.ours).not.toContain("shipments");
     expect(prepared.ours).not.toContain("Harbor");
     expect(prepared.ours).not.toContain("Lockstep");
-    expect(prepared.lineCount).toBeLessThanOrEqual(K14_LINE_CAP);
+    expect(prepared.categoryLines.oursResource).toBeGreaterThan(0);
+    expect(prepared.categoryLines.oursResource).toBeLessThanOrEqual(30);
+    expect(prepared.categoryLines.oursError).toBeGreaterThan(0);
+    expect(prepared.categoryLines.oursError).toBeLessThanOrEqual(30);
+    expect(prepared.lineCount).toBeGreaterThan(prepared.categoryLines.oursResource);
   });
 
-  it("truncates both sides to the same line count", () => {
+  it("keeps a 30-line resource budget even when errors are long and the vendor side is short", () => {
     const sliced = sliceFirstResource(harbor);
     const sdk = generateSurfaces(sliced).files["sdk.ts"] ?? "";
     const vendor = mkdtempSync(join(tmpdir(), "k14-vendor-"));
@@ -65,11 +96,35 @@ describe("K14 excerpt rule", () => {
       resource: "customers",
       singular: "customer",
     });
-    expect(prepared.ours.split("\n").length).toBe(prepared.theirs.split("\n").length);
-    expect(prepared.ours.split("\n").length).toBe(prepared.lineCount);
+    expect(prepared.ours).toContain("customers");
+    expect(prepared.ours).toContain("export class ApiError");
+    expect(prepared.categoryLines.oursResource).toBeGreaterThan(0);
+    expect(prepared.categoryLines.oursError).toBeLessThanOrEqual(30);
+    expect(prepared.theirsLineCount).toBeLessThan(prepared.lineCount);
+    expect(prepared.shortfall.theirsError).toBeGreaterThan(0);
     expect(prepared.selection.theirsErrorFile).toContain("error.ts");
     expect(prepared.selection.theirsResourceFile).toContain("customers.ts");
     expect(prepared.selection.resourceFallback).toBe(false);
+  });
+
+  it("records a shortfall instead of backfilling when a category is missing", () => {
+    const sliced = sliceFirstResource(harbor);
+    const sdk = generateSurfaces(sliced).files["sdk.ts"] ?? "";
+    const vendor = mkdtempSync(join(tmpdir(), "k14-noerr-"));
+    mkdirSync(join(vendor, "src", "resources"), { recursive: true });
+    writeFileSync(join(vendor, "src", "resources", "customers.ts"), "export class Customers {\n  async list() { return []; }\n}\n");
+    const prepared = prepareK14Excerpt({
+      id: "harbor",
+      sdk,
+      vendorRoot: vendor,
+      resource: "customers",
+      singular: "customer",
+    });
+    expect(prepared.categoryLines.theirsError).toBe(0);
+    expect(prepared.shortfall.theirsError).toBe(30);
+    expect(prepared.categoryLines.theirsResource).toBeGreaterThan(0);
+    expect(prepared.theirs).toContain("Customers");
+    expect(prepared.theirs).not.toContain("export class ApiError");
   });
 
   it("picks vendor files mechanically and records a fallback", () => {
@@ -172,6 +227,9 @@ export class DigitalOcean {}
           firstResource: "account",
           oursFirst: false,
           lineCount: 40,
+          theirsLineCount: 40,
+          categoryLines: { oursResource: 20, oursError: 20, theirsResource: 20, theirsError: 20 },
+          shortfall: { oursResource: 10, oursError: 10, theirsResource: 10, theirsError: 10 },
           oursFile: "sdk.ts",
           theirsErrorFile: "esm/Error.js",
           theirsResourceFile: "esm/resources/Accounts.js",

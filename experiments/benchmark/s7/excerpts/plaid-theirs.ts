@@ -28,13 +28,3 @@ export interface AAMVAAnalysis {
      * @type {AAMVADetailedMatchResult}
      * @memberof AAMVAAnalysis
      */
-    street: AAMVADetailedMatchResult;
-    /**
-     * 
-     * @type {AAMVAMatchResult}
-     * @memberof AAMVAAnalysis
-     */
-    city: AAMVAMatchResult;
-    /**
-     * 
-     * @type {AAMVADetailedMatchResult}

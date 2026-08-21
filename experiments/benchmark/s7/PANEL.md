@@ -11,6 +11,37 @@ Reply with JSON only: {"scores":[{"pair":1,"readabilityA":n,"readabilityB":n,"er
 ### Sample A
 
 ```ts
+export declare class AccountLinkResource extends VendorResource {
+    /**
+     * Creates an AccountLink object that includes a single-use Vendor URL that the platform can redirect their user to in order to take them through the Connect Onboarding flow.
+     */
+    create(params: AccountLinkCreateParams, options?: RequestOptions): Promise<Response<AccountLink>>;
+}
+export interface AccountLink {
+    /**
+     * String representing the object's type. Objects of the same type share the same value.
+     */
+    object: 'account_link';
+    /**
+     * Time at which the object was created. Measured in seconds since the Unix epoch.
+     */
+    created: number;
+    /**
+     * The timestamp at which this account link will expire.
+     */
+    expires_at: number;
+    /**
+     * The URL for the account link.
+     */
+    url: string;
+}
+export interface AccountLinkCreateParams {
+    /**
+     * The identifier of the account to create an account link for.
+     */
+    account: string;
+    /**
+
 export declare const generateV1Error: (rawVendorError: VendorRawError) => VendorError;
 export declare const generateOAuthError: (rawVendorError: VendorRawError) => VendorError;
 export declare const generateV2Error: (rawVendorError: VendorRawError) => VendorError;
@@ -37,29 +68,29 @@ export declare class VendorError extends Error {
     /**
      * For some errors that could be handled programmatically, a short string indicating the [error code](https://api.example.com reported.
      */
-
-export declare class AccountLinkResource extends VendorResource {
-    /**
-     * Creates an AccountLink object that includes a single-use Vendor URL that the platform can redirect their user to in order to take them through the Connect Onboarding flow.
-     */
-    create(params: AccountLinkCreateParams, options?: RequestOptions): Promise<Response<AccountLink>>;
-}
-export interface AccountLink {
-    /**
-     * String representing the object's type. Objects of the same type share the same value.
-     */
-    object: 'account_link';
-    /**
-     * Time at which the object was created. Measured in seconds since the Unix epoch.
-     */
-    created: number;
-    /**
-     * The timestamp at which this account link will expire.
 ```
 
 ### Sample B
 
 ```ts
+quotes: {
+    /**
+     * Accept a quote
+     * @param quote Path parameter.
+     * @param body Request body.
+     * operationId: PostQuotesQuoteAccept
+     * @example
+     * await client.quotes.accept("accept_1", {"expand":["expand_1"]})
+     */
+    accept: (quote: string, body: {
+  expand?: Array<string>;
+}, opts?: RequestOptions) => Promise<quote>;
+  };
+
+    this.quotes = {
+    accept: (quote, body, opts) => acceptFn(quote, body, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -90,20 +121,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
 ```
 
 ## Pair 2
@@ -111,6 +128,37 @@ export class ConflictError extends ApiError {
 ### Sample A
 
 ```ts
+export declare class AdminAPIKeys extends APIResource {
+    /**
+     * Create an organization admin API key
+     *
+     * @example
+     * ```ts
+     * const adminAPIKey =
+     *   await client.admin.organization.adminAPIKeys.create({
+     *     name: 'New Admin Key',
+     *   });
+     * ```
+     */
+    create(body: AdminAPIKeyCreateParams, options?: RequestOptions): APIPromise<AdminAPIKeyCreateResponse>;
+    /**
+     * Retrieve a single organization API key
+     *
+     * @example
+     * ```ts
+     * const adminAPIKey =
+     *   await client.admin.organization.adminAPIKeys.retrieve(
+     *     'key_id',
+     *   );
+     * ```
+     */
+    retrieve(keyID: string, options?: RequestOptions): APIPromise<AdminAPIKey>;
+    /**
+     * List organization API keys
+     *
+     * @example
+     * ```ts
+
 export declare class VendorError extends Error {
 }
 export declare class APIError<TStatus extends number | undefined = number | undefined, THeaders extends Headers | undefined = Headers | undefined, TError extends Object | undefined = Object | undefined> extends VendorError {
@@ -141,25 +189,42 @@ export declare class APIConnectionError extends APIError<undefined, undefined, u
 }
 export declare class APIConnectionTimeoutError extends APIConnectionError {
     constructor({ message }?: {
-
-export declare class AdminAPIKeys extends APIResource {
-    /**
-     * Create an organization admin API key
-     *
-     * @example
-     * ```ts
-     * const adminAPIKey =
-     *   await client.admin.organization.adminAPIKeys.create({
-     *     name: 'New Admin Key',
-     *   });
-     * ```
-     */
-    create(body: AdminAPIKeyCreateParams, options?: RequestOptions): APIPromise<AdminAPIKeyCreateResponse>;
 ```
 
 ### Sample B
 
 ```ts
+organizationAdminApiKeys: {
+    /**
+     * List organization API keys
+     * @param query Query parameters.
+     * operationId: admin-api-keys-list
+     * @example
+     * await client.organizationAdminApiKeys.list()
+     */
+    list: (query?: { after?: string | null; order?: "asc" | "desc"; limit?: number }, opts?: RequestOptions) => Promise<ApiKeyList>;
+    /**
+     * Create an organization admin API key
+     * @param body Request body.
+     * operationId: admin-api-keys-create
+     * @example
+     * await client.organizationAdminApiKeys.create({"name":"name_1","expires_in_seconds":1})
+     */
+    create: (body: {
+  name: string;
+  expires_in_seconds?: number;
+}, opts?: RequestOptions) => Promise<AdminApiKeyCreateResponse>;
+    /**
+     * Retrieve a single organization API key
+     * @param key_id Path parameter.
+     * operationId: admin-api-keys-get
+     * @example
+     * await client.organizationAdminApiKeys.get("admin-api-key_1")
+     */
+    get: (key_id: string, opts?: RequestOptions) => Promise<AdminApiKey>;
+    /**
+     * Delete an organization admin API key
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -190,20 +255,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
 ```
 
 ## Pair 3
@@ -211,6 +262,22 @@ export class ConflictError extends ApiError {
 ### Sample A
 
 ```ts
+environmentsWork: {
+    /**
+     * Acknowledge Work
+     * @param environment_id Path parameter.
+     * @param work_id Path parameter.
+     * operationId: beta_acknowledge_work_v1_environments__environment_id__work__work_id__ack_post
+     * @example
+     * await client.environmentsWork.ackBetaTrue("ack-beta-true_1", "ack-beta-true_1")
+     */
+    ackBetaTrue: (environment_id: string, work_id: string, headers?: { "Vendor-beta"?: string | number | boolean; "Vendor-version"?: string | number | boolean; "authorization"?: string | number | boolean }, opts?: RequestOptions) => Promise<BetaSelfHostedWork>;
+  };
+
+    this.environmentsWork = {
+    ackBetaTrue: (environment_id, work_id, headers, opts) => ackBetaTrueFn(environment_id, work_id, headers, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -241,13 +308,13 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
 ```
 
 ### Sample B
 
 ```ts
+export * from "./beta/index.mjs";
+
 export declare class VendorError extends Error {
 }
 export declare class APIError<TStatus extends number | undefined = number | undefined, THeaders extends Headers | undefined = Headers | undefined, TError extends Object | undefined = Object | undefined> extends VendorError {
@@ -278,8 +345,6 @@ export declare class APIConnectionError extends APIError<undefined, undefined, u
 }
 export declare class APIConnectionTimeoutError extends APIConnectionError {
     constructor({ message }?: {
-
-export * from "./beta/index.mjs";
 ```
 
 ## Pair 4
@@ -314,21 +379,42 @@ export interface AccountListInstanceEachOptions {
     /** Only return Account resources with the given status. Can be `closed`, `suspended` or `active`. */
     status?: AccountStatus;
     /** How many resources to return in each list page. The default is 50, and the maximum is 1000. */
-    pageSize?: number;
-    /** Function to process each record. If this and a positional callback are passed, this one will be used */
-    callback?: (item: AccountInstance, done: (err?: Error) => void) => void;
-    /** Function to be called upon completion of streaming */
-    done?: Function;
-    /** Upper limit for the number of records to return. each() guarantees never to return more than limit. Default is no limit */
-    limit?: number;
-}
-/**
- * Options to pass to list
 ```
 
 ### Sample B
 
 ```ts
+accounts: {
+    /**
+     * Retrieves a collection of Accounts belonging to the account used to make the request
+     * @param query Query parameters.
+     * operationId: ListAccount
+     * @example
+     * await client.accounts.get()
+     */
+    get: (query?: { FriendlyName?: string; Status?: "active" | "suspended" | "closed"; PageSize?: number; Page?: number; PageToken?: string }, opts?: RequestOptions) => Promise<{
+  end?: number;
+  first_page_uri?: string;
+  next_page_uri?: string | null;
+  page?: number;
+  page_size?: number;
+  previous_page_uri?: string | null;
+  start?: number;
+  uri?: string;
+  accounts?: Array<api_v2010_account>;
+}>;
+    /**
+     * Create a new Vendor Subaccount from the account making the request
+     * @param body Request body.
+     * operationId: CreateAccount
+     * @example
+     * await client.accounts.accounts({"FriendlyName":"FriendlyName_1"})
+     */
+    accounts: (body: {
+  FriendlyName?: string;
+}, opts?: RequestOptions) => Promise<api_v2010_account>;
+    /**
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -359,13 +445,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
 ```
 
 ## Pair 5
@@ -403,21 +482,26 @@ export interface AAMVAAnalysis {
      * @type {AAMVADetailedMatchResult}
      * @memberof AAMVAAnalysis
      */
-    street: AAMVADetailedMatchResult;
-    /**
-     * 
-     * @type {AAMVAMatchResult}
-     * @memberof AAMVAAnalysis
-     */
-    city: AAMVAMatchResult;
-    /**
-     * 
-     * @type {AAMVADetailedMatchResult}
 ```
 
 ### Sample B
 
 ```ts
+sandboxTransferTestClockAdvance: {
+    /**
+     * Advance a test clock
+     * @param body Request body.
+     * operationId: sandboxTransferTestClockAdvance
+     * @example
+     * await client.sandboxTransferTestClockAdvance.create({ /* body */ })
+     */
+    create: (body: SandboxTransferTestClockAdvanceRequest, opts?: RequestOptions) => Promise<SandboxTransferTestClockAdvanceResponse>;
+  };
+
+    this.sandboxTransferTestClockAdvance = {
+    create: (body, opts) => createFn(body, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -448,16 +532,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
 ```
 
 ## Pair 6
@@ -465,6 +539,37 @@ export class NotFoundError extends ApiError {
 ### Sample A
 
 ```ts
+accountsAccessAppsPolicies: {
+    /**
+     * List Access application policies
+     * @param app_id Path parameter.
+     * @param account_id Path parameter.
+     * @param query Query parameters.
+     * operationId: access-policies-list-access-app-policies
+     * @example
+     * await client.accountsAccessAppsPolicies.list("access-application-scoped-policy_1", "access-application-scoped-policy_1")
+     */
+    list: (app_id: string, account_id: string, query?: { page?: number; per_page?: number }, opts?: RequestOptions) => Promise<access_response_collection_8>;
+    /**
+     * Get an Access application policy
+     * @param app_id Path parameter.
+     * @param policy_id Path parameter.
+     * @param account_id Path parameter.
+     * operationId: access-policies-get-an-access-policy
+     * @example
+     * await client.accountsAccessAppsPolicies.get("access-application-scoped-policy_1", "access-application-scoped-policy_1", "access-application-scoped-policy_1")
+     */
+    get: (app_id: string, policy_id: string, account_id: string, opts?: RequestOptions) => Promise<access_single_response_9>;
+    /**
+     * Update an Access application policy
+     * @param app_id Path parameter.
+     * @param policy_id Path parameter.
+     * @param account_id Path parameter.
+     * @param body Request body.
+     * operationId: access-policies-update-an-access-policy
+     * @example
+     * await client.accountsAccessAppsPolicies.update("access-application-scoped-policy_1", "access-application-scoped-policy_1", "access-application-scoped-policy_1", { /* body */ })
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -495,25 +600,38 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
 ```
 
 ### Sample B
 
 ```ts
+export declare class Policies extends BasePolicies {
+}
+export type PoliciesSinglePage = SinglePage<Policy>;
+export interface Mechanism {
+    email?: Array<Mechanism.Email>;
+    pagerduty?: Array<Mechanism.Pagerduty>;
+    webhooks?: Array<Mechanism.Webhook>;
+}
+export declare namespace Mechanism {
+    interface Email {
+        /**
+         * The email address
+         */
+        id?: string;
+    }
+    interface Pagerduty {
+        /**
+         * UUID
+         */
+        id?: string;
+    }
+    interface Webhook {
+        /**
+         * UUID
+         */
+        id?: string;
+
 export declare class VendorError extends Error {
 }
 export declare class APIError<TStatus extends number | undefined = number | undefined, THeaders extends Headers | undefined = Headers | undefined, TError extends Object | undefined = Object | undefined> extends VendorError {
@@ -544,20 +662,6 @@ export declare class APIConnectionTimeoutError extends APIConnectionError {
         message?: string;
     });
 }
-
-export declare class Policies extends BasePolicies {
-}
-export type PoliciesSinglePage = SinglePage<Policy>;
-export interface Mechanism {
-    email?: Array<Mechanism.Email>;
-    pagerduty?: Array<Mechanism.Pagerduty>;
-    webhooks?: Array<Mechanism.Webhook>;
-}
-export declare namespace Mechanism {
-    interface Email {
-        /**
-         * The email address
-         */
 ```
 
 ## Pair 7
@@ -565,27 +669,6 @@ export declare namespace Mechanism {
 ### Sample A
 
 ```ts
-export interface Error_ {
-    /**
-     * The high-level category for the error.
-     * See [ErrorCategory](#type-errorcategory) for possible values
-     */
-    category: Vendor.ErrorCategory;
-    /**
-     * The specific code of the error.
-     * See [ErrorCode](#type-errorcode) for possible values
-     */
-    code: Vendor.ErrorCode;
-    /** A human-readable description of the error for debugging purposes. */
-    detail?: string;
-    /**
-     * The name of the field provided in the original request (if any) that
-     * the error pertains to.
-     */
-    field?: string;
-}
-
-
 export declare namespace ApplePayClient {
     type Options = BaseClientOptions;
     interface RequestOptions extends BaseRequestOptions {
@@ -609,11 +692,53 @@ export declare class ApplePayClient {
      * long-lived caches that might not keep in sync with the correct file version.
      *
      * To learn more about the Web Payments SDK and how to add Apple Pay, see [Take an Apple Pay Payment](https://api.example.com
+     *
+     * @param {Vendor.RegisterDomainRequest} request
+     * @param {ApplePayClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @example
+     *     await client.applePay.registerDomain({
+     *         domainName: "example.com"
+
+export interface Error_ {
+    /**
+     * The high-level category for the error.
+     * See [ErrorCategory](#type-errorcategory) for possible values
+     */
+    category: Vendor.ErrorCategory;
+    /**
+     * The specific code of the error.
+     * See [ErrorCode](#type-errorcode) for possible values
+     */
+    code: Vendor.ErrorCode;
+    /** A human-readable description of the error for debugging purposes. */
+    detail?: string;
+    /**
+     * The name of the field provided in the original request (if any) that
+     * the error pertains to.
+     */
+    field?: string;
+}
 ```
 
 ### Sample B
 
 ```ts
+applePayDomains: {
+    /**
+     * RegisterDomain
+     * @param body Request body.
+     * operationId: RegisterDomain
+     * @example
+     * await client.applePayDomains.create({"domain_name":"domain_name_1"})
+     */
+    create: (body: RegisterDomainRequest, opts?: RequestOptions) => Promise<RegisterDomainResponse>;
+  };
+
+    this.applePayDomains = {
+    create: (body, opts) => createFn(body, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -644,20 +769,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
 ```
 
 ## Pair 8
@@ -665,21 +776,6 @@ export class ConflictError extends ApiError {
 ### Sample A
 
 ```ts
-export interface ApiError {
-    status?: number;
-    errorCode?: string;
-    message?: string;
-    errorType?: string;
-    pspReference?: string;
-    detail?: string;
-    instance?: string;
-    invalidFields?: Array<string>;
-    requestId?: string;
-    title?: string;
-    type?: string;
-}
-
-
 export declare class Donation {
     /**
     * The three-character [ISO currency code](https://api.example.com
@@ -710,21 +806,40 @@ export declare class Donation {
     } | undefined;
     static readonly attributeTypeMap: Array<{
         name: string;
-        baseName: string;
-        type: string;
-        format: string;
-    }>;
-    static getAttributeTypeMap(): {
-        name: string;
-        baseName: string;
-        type: string;
-        format: string;
-    }[];
+
+export interface ApiError {
+    status?: number;
+    errorCode?: string;
+    message?: string;
+    errorType?: string;
+    pspReference?: string;
+    detail?: string;
+    instance?: string;
+    invalidFields?: Array<string>;
+    requestId?: string;
+    title?: string;
+    type?: string;
+}
 ```
 
 ### Sample B
 
 ```ts
+donations: {
+    /**
+     * Make a donation
+     * @param body Request body.
+     * operationId: post-donations
+     * @example
+     * await client.donations.create({ /* body */ })
+     */
+    create: (body: DonationPaymentRequest, headers?: { "Idempotency-Key"?: string | number | boolean }, opts?: RequestOptions) => Promise<DonationPaymentResponse>;
+  };
+
+    this.donations = {
+    create: (body, headers, opts) => createFn_2(body, headers, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -755,31 +870,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
-
-  donations: {
-    /**
-     * Make a donation
-     * @param body Request body.
-     * operationId: post-donations
-     * @example
-     * await client.donations.create({ /* body */ })
-     */
-    create: (body: DonationPaymentRequest, headers?: { "Idempotency-Key"?: string | number | boolean }, opts?: RequestOptions) => Promise<DonationPaymentResponse>;
-  };
 ```
 
 ## Pair 9
@@ -787,24 +877,6 @@ export class ConflictError extends ApiError {
 ### Sample A
 
 ```ts
-export type AlreadyActiveSubscriptionErrorData = {
-    error: "AlreadyActiveSubscriptionError";
-    detail: string;
-};
-export declare class AlreadyActiveSubscriptionError extends VendorError {
-    error: "AlreadyActiveSubscriptionError";
-    detail: string;
-    /** The original data that was passed to this error instance. */
-    data$: AlreadyActiveSubscriptionErrorData;
-    constructor(err: AlreadyActiveSubscriptionErrorData, httpMeta: {
-        response: Response;
-        request: Request;
-        body: string;
-    });
-}
-export declare const AlreadyActiveSubscriptionError$inboundSchema: z.ZodMiniType<AlreadyActiveSubscriptionError, unknown>;
-
-
 export type BenefitGrant = {
     /**
      * Creation timestamp of the object.
@@ -831,11 +903,56 @@ export type BenefitGrant = {
      */
     revokedAt?: Date | null | undefined;
     /**
+     * Whether the benefit is revoked.
+     */
+    isRevoked: boolean;
+    /**
+
+export type AlreadyActiveSubscriptionErrorData = {
+    error: "AlreadyActiveSubscriptionError";
+    detail: string;
+};
+export declare class AlreadyActiveSubscriptionError extends VendorError {
+    error: "AlreadyActiveSubscriptionError";
+    detail: string;
+    /** The original data that was passed to this error instance. */
+    data$: AlreadyActiveSubscriptionErrorData;
+    constructor(err: AlreadyActiveSubscriptionErrorData, httpMeta: {
+        response: Response;
+        request: Request;
+        body: string;
+    });
+}
+export declare const AlreadyActiveSubscriptionError$inboundSchema: z.ZodMiniType<AlreadyActiveSubscriptionError, unknown>;
 ```
 
 ### Sample B
 
 ```ts
+benefitGrants: {
+    /**
+     * List Benefit Grants
+     * @param query Query parameters.
+     * operationId: benefit-grants:list
+     * @example
+     * await client.benefitGrants.list()
+     */
+    list: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }, opts?: RequestOptions) => Promise<ListResource_BenefitGrant>;
+    /**
+     * List Benefit Grants (all pages)
+     * @param query Query parameters.
+     * operationId: benefit-grants:list
+     * @example
+     * for await (const row of client.benefitGrants.listAll()) {}
+     */
+    listAll: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }) => AsyncGenerator<BenefitGrant>;
+  };
+
+    this.benefitGrants = {
+    list: (query, opts) => listFn(query, opts),
+    listAll: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }) => listAllBenefit_grants_listFn(query),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -866,20 +983,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
-}
 ```
 
 ## Pair 10
@@ -887,6 +990,37 @@ export class ConflictError extends ApiError {
 ### Sample A
 
 ```ts
+accountEmailSettings: {
+    /**
+     * Show Email Settings
+     * operationId: GetAccountEmailSettings
+     * @example
+     * await client.accountEmailSettings.list()
+     */
+    list: (opts?: RequestOptions) => Promise<EmailSettingsResponse>;
+    /**
+     * Update Email Settings
+     * @param body Request body.
+     * operationId: UpdateAccountEmailSettings
+     * @example
+     * await client.accountEmailSettings.update({ /* body */ })
+     */
+    update: (body: UpdateEmailSettingsRequest, opts?: RequestOptions) => Promise<EmailSettingsResponse>;
+    /**
+     * Show Email Settings (all pages)
+     * operationId: GetAccountEmailSettings
+     * @example
+     * for await (const row of client.accountEmailSettings.listAll()) {}
+     */
+    listAll: () => AsyncGenerator<unknown>;
+  };
+
+    this.accountEmailSettings = {
+    list: (opts) => listFn(opts),
+    update: (body, opts) => updateFn(body, opts),
+    listAll: () => listAllGetAccountEmailSettingsFn(),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -915,6 +1049,8 @@ export class BadRequestError extends ApiError {
 }
 
 export class TimeoutError extends ApiError {
+  readonly type = "timeout";
+  aborted: boolean;
 ```
 
 ### Sample B
@@ -955,6 +1091,37 @@ import { Client } from "../client";
 ### Sample A
 
 ```ts
+apiKeys: {
+    /**
+     * Retrieve a list of API keys
+     * @param query Query parameters.
+     * operationId: api-keys/list
+     * @example
+     * await client.apiKeys.list()
+     */
+    list: (query?: { limit?: number; after?: string; before?: string }, opts?: RequestOptions) => Promise<ListApiKeysResponse>;
+    /**
+     * Create a new API key
+     * @param body Request body.
+     * operationId: api-keys/create
+     * @example
+     * await client.apiKeys.create({"name":"name_1","permission":"sending_access","domain_id":"domain_id_1"})
+     */
+    create: (body: CreateApiKeyRequest, opts?: RequestOptions) => Promise<CreateApiKeyResponse>;
+    /**
+     * Remove an existing API key
+     * @param api_key_id Path parameter.
+     * operationId: api-keys/remove
+     * @example
+     * await client.apiKeys.delete("api-key_1")
+     */
+    delete: (api_key_id: string, opts?: RequestOptions) => Promise<DeleteApiKeyResponse>;
+    /**
+     * Retrieve a list of API keys (all pages)
+     * @param query Query parameters.
+     * operationId: api-keys/list
+     * @example
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -1010,16 +1177,6 @@ interface AttachmentData {
 }
 //#endregion
 //#region src/common/interfaces/delete-option.interface.d.ts
-interface DeleteOptions {
-  headers?: HeadersInit;
-}
-//#endregion
-//#region src/domains/interfaces/domain.d.ts
-type DomainRegion = 'us-east-1' | 'eu-west-1' | 'sa-east-1' | 'ap-northeast-1';
-type DomainCapabilityStatus = 'enabled' | 'disabled';
-interface DomainCapabilities {
-  sending: DomainCapabilityStatus;
-  receiving: DomainCapabilityStatus;
 ```
 
 ## Pair 12
@@ -1027,6 +1184,19 @@ interface DomainCapabilities {
 ### Sample A
 
 ```ts
+export declare class ActorToken {
+    readonly id: string;
+    readonly status: ActorTokenStatus;
+    readonly userId: string;
+    readonly actor: Record<string, unknown> | null;
+    readonly token: string | null | undefined;
+    readonly url: string | null | undefined;
+    readonly createdAt: number;
+    readonly updatedAt: number;
+    constructor(id: string, status: ActorTokenStatus, userId: string, actor: Record<string, unknown> | null, token: string | null | undefined, url: string | null | undefined, createdAt: number, updatedAt: number);
+    static fromJSON(data: ActorTokenJSON): ActorToken;
+}
+
 export { VendorAPIResponseError, isVendorAPIResponseError } from '@Vendor/shared/error';
 export type TokenCarrier = 'header' | 'cookie';
 export declare const TokenVerificationErrorCode: {
@@ -1057,24 +1227,42 @@ export declare const TokenVerificationErrorAction: {
     SetVendorJWTKey: string;
     SetVendorSecretKey: string;
     EnsureClockSync: string;
-
-export declare class ActorToken {
-    readonly id: string;
-    readonly status: ActorTokenStatus;
-    readonly userId: string;
-    readonly actor: Record<string, unknown> | null;
-    readonly token: string | null | undefined;
-    readonly url: string | null | undefined;
-    readonly createdAt: number;
-    readonly updatedAt: number;
-    constructor(id: string, status: ActorTokenStatus, userId: string, actor: Record<string, unknown> | null, token: string | null | undefined, url: string | null | undefined, createdAt: number, updatedAt: number);
-    static fromJSON(data: ActorTokenJSON): ActorToken;
-}
 ```
 
 ### Sample B
 
 ```ts
+actorTokens: {
+    /**
+     * Create actor token
+     * @param body Request body.
+     * operationId: CreateActorToken
+     * @example
+     * await client.actorTokens.create({ /* body */ })
+     */
+    create: (body: {
+  user_id: string;
+  actor: {
+  sub: string;
+};
+  expires_in_seconds?: number;
+  session_max_duration_in_seconds?: number;
+}, opts?: RequestOptions) => Promise<unknown>;
+    /**
+     * Revoke actor token
+     * @param actor_token_id Path parameter.
+     * operationId: RevokeActorToken
+     * @example
+     * await client.actorTokens.revoke("actor-token_1")
+     */
+    revoke: (actor_token_id: string, opts?: RequestOptions) => Promise<unknown>;
+  };
+
+    this.actorTokens = {
+    create: (body, opts) => createFn(body, opts),
+    revoke: (actor_token_id, opts) => revokeFn(actor_token_id, opts),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -1105,19 +1293,6 @@ export class BadRequestError extends ApiError {
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
   aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
-    this.name = "TimeoutError";
-    this.aborted = aborted;
-  }
-}
-
-export class NotFoundError extends ApiError {
-  readonly type = "not_found";
-}
-
-export class ConflictError extends ApiError {
-  readonly type = "conflict";
 ```
 
 ## Pair 13
@@ -1149,6 +1324,30 @@ export class VendorApiKeyAuthenticationProvider {
 ### Sample B
 
 ```ts
+op_1Clicks: {
+    /**
+     * List 1-Click Applications
+     * @param query Query parameters.
+     * operationId: oneClicks_list
+     * @example
+     * await client.op_1Clicks.list()
+     */
+    list: (query?: { type?: "droplet" | "kubernetes" }, opts?: RequestOptions) => Promise<unknown>;
+    /**
+     * List 1-Click Applications (all pages)
+     * @param query Query parameters.
+     * operationId: oneClicks_list
+     * @example
+     * for await (const row of client.op_1Clicks.listAll()) {}
+     */
+    listAll: (query?: { type?: "droplet" | "kubernetes" }) => AsyncGenerator<unknown>;
+  };
+
+    this.op_1Clicks = {
+    list: (query, opts) => listFn(query, opts),
+    listAll: (query?: { type?: "droplet" | "kubernetes" }) => listAllOneClicks_listFn(query),
+    };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -1168,5 +1367,16 @@ export class AuthenticationError extends ApiError {
 
 export class RateLimitError extends ApiError {
   readonly type = "rate_limit_error";
+  retryAfter?: number;
+}
+
+export class BadRequestError extends ApiError {
+  readonly type = "invalid_request";
+  param?: string;
+}
+
+export class TimeoutError extends ApiError {
+  readonly type = "timeout";
+  aborted: boolean;
 ```
 

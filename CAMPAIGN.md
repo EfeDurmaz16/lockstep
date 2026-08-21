@@ -199,7 +199,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| MB | blind-panel pairs that ship ours | 1/5 (Stripe split) | 2/13 | every pair |
+| MB | blind-panel pairs that ship ours | 1/5 (Stripe split) | 2/13 (S7 rebalance; 11/13 void) | every pair |
 | M3C | four-claim `lockstep check` by size band | unset | 22/24 on ≤30 ops; 18/23 on 31–100 ops; 7/10 on first 10 specs over 100 | curve; 41 specs over 100 not in the sample |
 | M4 | `pnpm check` | green (181) | green (287) | green |
 
@@ -227,16 +227,11 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
-- MB 11/13 IS AN ARTIFACT, NOT A RESULT. Credit for catching and reporting it instead of celebrating it. The frozen excerpt rule orders error types first and caps at 60 lines; after S4 our error block grew to about 44 lines, so most pairs now show reviewers our error hierarchy and almost none of our resource module, while the vendor side still shows a resource. The panel stopped comparing like with like, and the jump measures our error tree rather than the naming and examples the campaign was about.
-  This meets the one condition under which the frozen rule may change: it is genuinely wrong, the reason is stated in the open, so change it ONCE and re-run every pair including the ones we won. Do not treat 11/13 as the campaign result until then; record it as void with the reason.
-  The replacement rule must be symmetric and content-balanced, decided now, before any re-run:
-  1. Take a fixed budget from each of two categories on BOTH sides: up to 30 lines of the first alphabetical resource module, and up to 30 lines of the error type. If one side lacks a category, take what exists and record the shortfall in results.json rather than silently backfilling from the other category.
-  2. Never let one category crowd out the other on either side.
-  3. Everything else stays frozen: vendor list, three reviewers of different models, the handwritten question, per-reviewer spread, no tuning after seeing results.
-  Report the new MB next to K14 3/13 and the voided 11/13, and re-taxonomise the losses. If the honest number lands well below 11, that is the finding and it goes in the report and the public copy in the same sentence as the old one.
+- MB 11/13 WAS AN ARTIFACT AND IS VOID. The shared 60-line cap put errors first; after S4 our error block grew to about 44 lines, so reviewers saw the error tree and almost none of the resource. The rule was changed once to 30 resource + 30 error on both sides, shortfalls recorded, no backfill. Every pair was re-run, including the ones we had won. Honest MB is 2/13 (K14 3/13, K15 2/13, voided 11/13). Wins: adyen, resend. Handwritten votes: 1 ours / 30 vendor / 8 unsure. Do not change the excerpt rule or the prompt again after seeing 2/13. The voided run is in `experiments/benchmark/s7/void-11-13/`.
+  The honest number landed well below 11. That is the finding. Say 2/13 in the same sentence as the voided 11/13. Cause 4 (the uniform template reads as machine output) is still open.
 - MN HEADLINE IS THE WRONG NUMBER (fix before S7 closes). Held-out MN is reported as 123/2451 = 5.0 percent, but that denominator is dominated by OpenAI and Cloudflare, which are Stainless output. S3 deliberately excluded Cloudflare's `post`/`put` leaves from training because we do not want to imitate another generator, so scoring ourselves against those same names is inconsistent: we are penalised for not matching conventions we chose not to learn.
   The meaningful number is already measured and buried in the log: Stripe, handwritten, held-out, 107/549 = 19.5 percent. Report MN as three numbers with the handwritten one first: handwritten 107/549, generated families separately, blended last with a note that the blend mostly measures resemblance to other generators. Update the metric table, `docs/semantic-spec.md`, and any public copy the same way. Do not delete the blended number; demote it.
-- S7 IS THE PAYOFF GATE, run it. Regenerate the excerpts from the new names, docs, and error types, then score with three reviewers of different models under the frozen K14 rules: mechanical excerpt selection, the handwritten question, per-reviewer spread, no tuning after seeing results. Report MB next to the K14 baseline and re-taxonomise every remaining loss. Cause 4 (the uniform template reads as machine output) is still open and the panel is the only instrument that measures it, so a re-run that only confirms causes 1 and 2 closed has not finished the job.
+- S7 IS CLOSED. Honest MB is 2/13 after the one-time 30+30 excerpt rebalance. The voided 11/13 measured the error tree. Cause 4 is still open. Do not retune the panel.
 - S1 STOP REVIEWED AND ACCEPTED. Stopping was correct: the paired corpus has no handwritten and no Stainless family, so deriving naming rules from it would have learned Kiota and Speakeasy conventions. Reporting 0/1398 instead of shipping a rule is exactly the discipline this campaign asked for.
   The blocker is diagnosed and the fix is in hand. `adapt` introspects the RUNTIME export tree, which is blind to lazy resource getters, plugin registries, and proxies. That is precisely how the handwritten family is built, which is why stripe mapped 0/621, twilio 0/197, slack 0/174, zendesk 0/629 and github 1/1221 while flat generated clients mapped fine (plaid 351/351, polar 186/186, asana 247/249).
   The names are not missing, they are in the type declarations. Verified by the reviewer: `stripe/esm/resources/Customers.d.ts` declares `retrieve`, `create`, `list`, `update`, `del`, and the package ships 482 `.d.ts` files. We already have a declaration parser from the types-only work (`parsePublishedTypes` in `src/types-only.ts`).
@@ -390,7 +385,7 @@ Law: `docs/semantic-campaign-prompt.md`. Kit and report campaigns stay paused. R
 | MN generated | held-out vs other generators | remine (buried) | stainless 16/288 (5.6%); speakeasy 0/19; other 0/1595 | do not imitate Cloudflare `post`/`put` |
 | MN blended | all held-out names | 39/2451 (1.6%) after remine | 123/2451 (5.0%) | demoted; mostly other-generator resemblance |
 | MNR | held-out role agreement | 1392/2451 (56.8%) after remine | 1468/2451 (59.9%) | measured |
-| MB | blind-panel pairs that ship ours | 2/13 | 11/13 | majority ship-ours on the frozen excerpts |
+| MB | blind-panel pairs that ship ours | 2/13 | 2/13 (11/13 void) | every pair |
 | MD | DX rubric on our output | 86.9 | 86.9 | no regress |
 | M3C | four-claim check by size band | 22/24 ≤30; 18/23 31–100; 7/10 first 10 over 100 | same | no regress |
 | DET | generate twice, identical bytes | unset | pass | pass |
@@ -406,7 +401,7 @@ Law: `docs/semantic-campaign-prompt.md`. Kit and report campaigns stay paused. R
 | S4 domain error types | closed | NotFoundError 404, ConflictError 409, live HTTP tests |
 | S5 per-method docs | closed | operationId plus @example on every method |
 | S6 human overlay | closed | lockstep.yaml naming; DET pass |
-| S7 re-measure | closed | MB 2/13 → 11/13; see s7/TAXONOMY.md; do not read as beating handwritten SDKs |
+| S7 re-measure | closed | honest MB 2/13 after 30+30 rebalance; 11/13 void; see s7/TAXONOMY.md |
 
 ### Declared vendor list (frozen before pairing)
 
@@ -481,4 +476,4 @@ DONE. S1 remine through S7 are closed. Do not pad.
 - S4: NotFoundError and ConflictError from 404/409 against a real server.
 - S5: every method doc has operationId and an example. Claim 4 still owns example execution.
 - S6: `naming` in lockstep.yaml. DET generate twice, identical bytes.
-- S7: regenerated `experiments/benchmark/s7` from current names, docs, and error types. Same excerpt rule and prompt as K14. Three reviewers (opus, sol, grok). MB 2/13 → 11/13. Handwritten votes: 11 ours / 22 vendor / 6 unsure. Losses: openai, clerk. The frozen cap now shows our error hierarchy and little of the resource module, so most ship-ours votes are catchable subclasses, not a claim we beat handwritten SDKs. Causes 1 and 2 closed in the product. Cause 3 partial. Cause 4 open. `pnpm check` 312.
+- S7: first score 11/13 is void (errors crowded out the resource). Excerpt rule changed once to 30+30, every pair re-run. Honest MB 2/13 (K14 3/13, K15 2/13). Wins: adyen, resend. Handwritten votes: 1 ours / 30 vendor / 8 unsure. Causes 1 and 2 closed in the product; leftover IR names still lose. Cause 3 partial. Cause 4 open. `pnpm check` 312.

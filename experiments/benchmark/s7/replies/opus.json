@@ -1,1 +1,147 @@
-{"scores":[{"pair":1,"readabilityA":5,"readabilityB":8,"ergonomicsA":5,"ergonomicsB":7,"ship":"b","handwritten":"a","note":"A mixes snake_case and camelCase on one class, has broken doc links, and gives one flat error type you cannot catch by class; B gives a small catchable hierarchy, though its six positional constructor args and bare status message are weak.","handwrittenWhy":"A has three separate per-version error mapper functions and prose that reads accreted over time rather than templated."},{"pair":2,"readabilityA":6,"readabilityB":8,"ergonomicsA":8,"ergonomicsB":7,"ship":"both","handwritten":"a","note":"A is dense with generics but carries per-field docs and a runnable call example, which is real ergonomic value; B is far easier to skim and lets you catch by class, so each wins a different axis.","handwrittenWhy":"The generic error base with a private message builder and a static factory is a considered design choice, not something a template usually invents."},{"pair":3,"readabilityA":8,"readabilityB":6,"ergonomicsA":7,"ergonomicsB":7,"ship":"a","handwritten":"b","note":"A reads in one pass and subclasses let callers branch on catch; B is more capable through typed status and headers but three stacked generic parameters cost more than they return here.","handwrittenWhy":"B's narrowed error type field with an inline example value looks like a maintainer explaining their own choice."},{"pair":4,"readabilityA":6,"readabilityB":8,"ergonomicsA":5,"ergonomicsB":7,"ship":"b","handwritten":"b","note":"A documents every option well but leans on callbacks and a bare Function type, and repeats near identical option shapes per method; B is tighter and typed even if its constructor is clumsy.","handwrittenWhy":"B's terse assignment shortcut and defaulted parameters look like one person's habit rather than emitted output."},{"pair":5,"readabilityA":4,"readabilityB":8,"ergonomicsA":5,"ergonomicsB":7,"ship":"b","handwritten":"b","note":"A pads almost every field with an empty comment block that adds nothing, which buries the actual shape; B says the same amount in a quarter of the lines.","handwrittenWhy":"A's uniform empty doc scaffolding with owner annotations is mechanical, so B is the more likely human artifact."},{"pair":6,"readabilityA":8,"readabilityB":6,"ergonomicsA":7,"ergonomicsB":6,"ship":"a","handwritten":"b","note":"A is compact and the error subclasses are directly usable; B buries a decent typed error list under heavy generics and nested namespace declarations.","handwrittenWhy":"B mixes a deliberate generic error base with a typed detail array, which reads like a maintained core surfaced as declarations."},{"pair":7,"readabilityA":6,"readabilityB":8,"ergonomicsA":6,"ergonomicsB":7,"ship":"b","handwritten":"unsure","note":"A's long setup guidance is genuinely useful to a first time caller, but a type named with a trailing underscore and a namespace shadowing its class add friction; B is plainer and immediately usable.","handwrittenWhy":"A has human sounding guidance but also a name collision workaround typical of emitted code, so I cannot separate the two."},{"pair":8,"readabilityA":4,"readabilityB":8,"ergonomicsA":4,"ergonomicsB":8,"ship":"b","handwritten":"unsure","note":"A ships runtime attribute maps and quoted property names that callers never need to see, while B pairs a clear error set with a grouped method that types the idempotency header and shows a call.","handwrittenWhy":"A carries obvious machine scaffolding, but B leaves an operation identifier in a comment, which is also a machine trace."},{"pair":9,"readabilityA":6,"readabilityB":8,"ergonomicsA":6,"ergonomicsB":7,"ship":"b","handwritten":"b","note":"A's one class per named API failure is a nice idea, but the sigil suffixed schema and payload fields leak internals into the public surface; B keeps the surface small.","handwrittenWhy":"A's repeated dollar sign naming convention is a toolchain signature, so B is more plausibly hand shaped."},{"pair":10,"readabilityA":8,"readabilityB":7,"ergonomicsA":7,"ergonomicsB":3,"ship":"a","handwritten":"b","note":"B has friendly examples but returns an untyped object for every call, which throws away the whole point of typing the client; A at least gives callers something to hold.","handwrittenWhy":"B's loose object return types, ad hoc name list field, and chatty examples are what a person writes when types came later."},{"pair":11,"readabilityA":8,"readabilityB":6,"ergonomicsA":7,"ergonomicsB":6,"ship":"a","handwritten":"b","note":"B's plain interfaces are fine to read but arrive with no docs and bundler region markers left in; A is the more finished surface even though it only covers errors.","handwrittenWhy":"B's undocumented tight interfaces with mixed optionality look like source someone typed and bundled, not generated."},{"pair":12,"readabilityA":5,"readabilityB":8,"ergonomicsA":4,"ergonomicsB":7,"ship":"b","handwritten":"a","note":"A's eight positional constructor arguments of mostly nullable strings are easy to pass in the wrong order, and its constant maps type every member as a bare string; B is safer to call.","handwrittenWhy":"A's hand curated reason and action constant lists and a manual JSON factory read like curated human maintenance."},{"pair":13,"readabilityA":7,"readabilityB":8,"ergonomicsA":5,"ergonomicsB":7,"ship":"b","handwritten":"a","note":"A is short but untyped, hardcodes the scheme and a user agent, and takes an unused parameter it has to silence; B does more with clearer types.","handwrittenWhy":"A has an inline lint suppression and a doc comment naming a different class than the one declared, which is human drift."}]}
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A reads like a real reference: one method per resource, prose that explains intent, and an error type carrying the fields a caller actually branches on; B buries argument shapes in unindented inline object literals and re-declares the same method twice.",
+      "handwrittenWhy": "A's error class carries hand-curated domain fields and advice text that no schema would produce on its own."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A gives each call a named param and response type with a runnable snippet; B inlines the request body as a raw object literal that breaks indentation and makes the signature hard to scan.",
+      "handwrittenWhy": "Both look machine-shaped; A's generics are too uniform to be hand-typed, but its examples read as authored."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 5,
+      "readabilityB": 8,
+      "ergonomicsA": 5,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A leaks a mangled method name and models headers as a loose value bag, so nothing guides the caller; B is a small, well-typed error hierarchy that would be pleasant to catch on.",
+      "handwrittenWhy": "B's comments explain what each field means to a human rather than restating the type."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A names its option shapes and reuses a status union across them; B returns a sprawling anonymous page object and gives the create call a method name that repeats its own namespace.",
+      "handwrittenWhy": "A's per-field comments are written in a consistent editorial voice, including a default-value note nobody derives automatically."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 5,
+      "readabilityB": 5,
+      "ergonomicsA": 4,
+      "ergonomicsB": 6,
+      "ship": "neither",
+      "handwritten": "unsure",
+      "note": "A is padded with empty descriptions and redundant type-and-owner annotations; B is tidier but its example comment closes early on an inline block comment, which is a real defect.",
+      "handwrittenWhy": "Neither shows authorial judgement: one is annotation boilerplate, the other is a single templated method."
+    },
+    {
+      "pair": 6,
+      "readabilityA": 5,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A takes three bare strings in an order that shifts between methods and returns numbered opaque types, which invites silent argument swaps; B nests related shapes under a namespace and keeps names meaningful.",
+      "handwrittenWhy": "B's grouping of related sub-interfaces and its short field notes suggest deliberate structuring rather than flattening."
+    },
+    {
+      "pair": 7,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A explains the operational prerequisites a caller cannot guess and names both the request type and the options type; B is a bare one-method map with no context.",
+      "handwrittenWhy": "A's doc includes practical warnings about hosting and caching that only an author who supported the endpoint would write."
+    },
+    {
+      "pair": 8,
+      "readabilityA": 6,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "a",
+      "note": "A has richer prose but quotes every property name and drags along runtime metadata tables, and its error shape is a plain bag rather than a throwable; B is thinner yet models errors as catchable classes.",
+      "handwrittenWhy": "A's deprecation note pointing callers at the replacement field reads like a maintainer's hand edit."
+    },
+    {
+      "pair": 9,
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A documents each timestamp field and models the null cases explicitly; B repeats one enormous inline query type three times and unions several params with an open type that erases the constraint.",
+      "handwrittenWhy": "A pairs typed errors with schema plumbing in a way that reads generated, but the field prose is clearly authored."
+    },
+    {
+      "pair": 10,
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A bolts a paging iterator onto a single-object settings endpoint and yields an untyped stream, which is nonsense; B reads cleanly but types its constructor loosely and returns bare objects, so callers get no shape at all.",
+      "handwrittenWhy": "B's loose constructor type, ad hoc name list, and prose examples are the fingerprints of a long-lived hand-maintained wrapper."
+    },
+    {
+      "pair": 11,
+      "readabilityA": 7,
+      "readabilityB": 6,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A actually exposes the operations with named request and response types and a paging variant; B is only a few flat data interfaces surrounded by bundler markers, so there is no surface to use.",
+      "handwrittenWhy": "B's leftover region markers point at a bundler, and A's uniform doc template points at a template, so neither reads authored."
+    },
+    {
+      "pair": 12,
+      "readabilityA": 7,
+      "readabilityB": 5,
+      "ergonomicsA": 5,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "a",
+      "note": "A is legible but forces an eight-argument positional constructor that is easy to misorder; B keeps arity low yet nests the body inline and throws away the response type entirely.",
+      "handwrittenWhy": "A's frozen constant maps of failure reasons and remedial actions are curated vocabulary, not something derived from a schema."
+    },
+    {
+      "pair": 13,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is a small focused helper that validates its input and fails loudly; B exposes a mangled property name and returns an untyped promise, so the caller learns nothing from the signature.",
+      "handwrittenWhy": "A carries a targeted lint suppression on an unused parameter, which is the kind of local fix a person makes."
+    }
+  ]
+}

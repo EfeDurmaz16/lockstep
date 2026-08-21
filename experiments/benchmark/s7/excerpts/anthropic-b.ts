@@ -1,3 +1,5 @@
+export * from "./beta/index.mjs";
+
 export declare class VendorError extends Error {
 }
 export declare class APIError<TStatus extends number | undefined = number | undefined, THeaders extends Headers | undefined = Headers | undefined, TError extends Object | undefined = Object | undefined> extends VendorError {
@@ -28,5 +30,3 @@ export declare class APIConnectionError extends APIError<undefined, undefined, u
 }
 export declare class APIConnectionTimeoutError extends APIConnectionError {
     constructor({ message }?: {
-
-export * from "./beta/index.mjs";
