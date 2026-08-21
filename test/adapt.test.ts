@@ -156,8 +156,8 @@ describe("adapt draft", () => {
 
   it("reads Slack-style nested method aliases from a Methods interface", () => {
     const paths = declarationPathsFromText(
-      readFileSync(resolve("test/fixtures/adapt/decl-slack/dist/methods.d.ts"), "utf8"),
-      "dist/methods.d.ts",
+      readFileSync(resolve("test/fixtures/adapt/decl-slack/methods.d.ts"), "utf8"),
+      "methods.d.ts",
     );
     expect(paths).toEqual(expect.arrayContaining(["chat.postMessage", "chat.delete", "users.info", "users.list"]));
   });
