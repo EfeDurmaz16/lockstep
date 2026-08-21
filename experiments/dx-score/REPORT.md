@@ -2,28 +2,28 @@
 
 Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **85.8** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
-ME (exemplar packages, standard, auto): **81** over 5 of 5 vendors.
+MD (Lockstep kits, standard plus house, auto): **86.9** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+ME (exemplar packages, standard, auto): **82.2** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 87.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 87.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 87.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 87 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 80.4 | TS-07 PY-03 PY-05 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 88.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| widget | 88.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| polar-slice | 88.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| pokeapi-slice | 88 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| sse | 82 | TS-07 PY-03 PY-05 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
 
 ## Exemplars
 
 | Vendor | Score | Fail |
 | --- | ---: | --- |
-| stripe 22.5.0 | 82.6 | TS-03 DOC-05 PKG-03 PKG-08 |
-| polar 0.49.0 | 78.3 | TS-01 TS-05 TS-10 DOC-05 PKG-04 |
-| cloudflare 7.1.0 | 91.3 | TS-01 PKG-04 |
-| square 45.1.0 | 79.2 | TS-01 TS-05 DOC-05 PKG-07 PKG-08 |
-| adyen 32.0.0 | 73.7 | TS-02 TS-10 PKG-01 PKG-03 PKG-08 |
+| stripe 22.5.0 | 84.6 | TS-03 DOC-05 PKG-03 PKG-08 |
+| polar 0.49.0 | 80.8 | TS-01 TS-05 TS-10 DOC-05 PKG-04 |
+| cloudflare 7.1.0 | 88.5 | TS-01 TS-17 PKG-04 |
+| square 45.1.0 | 80.8 | TS-01 TS-05 DOC-05 PKG-07 PKG-08 |
+| adyen 32.0.0 | 76.2 | TS-02 TS-10 PKG-01 PKG-03 PKG-08 |
 
 ## Work order (K4 to K8)
 
@@ -55,6 +55,10 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | TS-12 | na | na | pass | na | pass | na |
 | TS-13 | pass | pass | pass | pass | pass | pass |
 | TS-14 | pass | pass | pass | pass | pass | pass |
+| TS-15 | pass | pass | pass | pass | pass | pass |
+| TS-16 | pass | na | na | na | na | na |
+| TS-17 | pass | pass | pass | fail | pass | pass |
+| TS-18 | pass | pass | pass | pass | na | na |
 | PY-01 | pass | na | na | na | na | na |
 | PY-02 | pass | na | na | na | na | na |
 | PY-03 | pass | na | na | na | na | na |
@@ -99,7 +103,7 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 ## Notes
 
 Human rules CLI-06, DOC-04, DOC-06 are listed as human and are not in the totals.
-House rules MCP-04 and DOC-08 count in MD only.
+House rules TS-16, MCP-04, and DOC-08 count in MD only.
 A TypeScript-only package is not failed for missing CLI, MCP, or Python.
 A migrate-only package bin is not a product CLI.
 DOC-02 allows named placeholders such as YOUR_API_KEY. It fails YOUR_VALUE_HERE and JSON "string" sentinels.

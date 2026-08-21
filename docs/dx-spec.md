@@ -183,6 +183,38 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Kind.** standard
 **Check.** auto: exported operations have JSDoc (or a matching `.d.ts` comment) with a summary. human: a param that the spec describes still has that sentence on the method.
 
+### TS-15 Visible signatures, not operation-id passthrough
+
+**Statement.** Public resource methods declare their own parameter list and return type. They do not type the method as `Parameters<Client["operationId"]>` or `ReturnType<Client["operationId"]>`.
+**Why.** A signature that only names an internal operation id is not a signature callers can read or hover.
+**Exemplar.** OpenAI `create(body: AdminAPIKeyCreateParams, options?: RequestOptions): APIPromise<...>`. Square `CustomersClient.create`. Stripe `customers.create` with named params, not a passthrough of the OpenAPI operation id.
+**Kind.** standard
+**Check.** auto: fail if a public method is typed as `Parameters<Client["..."]>` (or the same shape with another client class name).
+
+### TS-16 Per-method examples
+
+**Statement.** Public resource methods include a JSDoc `@example` that shows the call.
+**Why.** Hover text without an example is how generated SDKs look unfinished. OpenAI and Square document the call next to the method.
+**Exemplar.** OpenAI `@example` on `adminAPIKeys.create` / `retrieve`. Square `CustomersClient.list` `@example`.
+**Kind.** house
+**Check.** auto: the TypeScript surface contains `@example` on public methods.
+
+### TS-17 Branchable error fields
+
+**Statement.** Typed errors expose fields callers can branch on: a `code`, `type`, or `param`, plus the response `body`, `headers`, or `error` object.
+**Why.** Status plus a message is not enough to handle auth, invalid request, and rate limit without string matching.
+**Exemplar.** OpenAI `APIError` has `status`, `headers`, `error`, `code`, `param`, `type`, `requestID`. Stripe `StripeError` has `type`, `code`, `param`, `statusCode`. Anthropic typed errors keep response fields.
+**Kind.** standard
+**Check.** auto: exported error types declare `code`, `type`, or `param`, and also `body`, `headers`, or `error`.
+
+### TS-18 Distinct error subclasses
+
+**Statement.** Named error subclasses are not identical stubs. Each documents or carries a distinguishing field, or a mapper chooses the class from status.
+**Why.** Four empty subclasses that only set `this.name` are recognizable as generated output and give callers nothing to branch on.
+**Exemplar.** OpenAI `APIUserAbortError` / `APIConnectionTimeoutError` / `APIError.generate`. Stripe subclasses carry `type` / `code` / `param` beyond the name.
+**Kind.** standard
+**Check.** auto: N/A when fewer than two exported error subclasses exist. Fail when two or more subclasses are constructor-only `this.name` stubs.
+
 ---
 
 ## Python SDK
@@ -554,17 +586,17 @@ OP-04 is the important one: requiring runtime response validation would fail Clo
 
 ## Automatable versus human
 
-Counted from the `Check` lines on TS/PY/CLI/MCP/DOC/PKG (54 rules). A rule with both auto and human counts as auto if the auto predicate can fail the score; the human line is extra review.
+Counted from the `Check` lines on TS/PY/CLI/MCP/DOC/PKG (58 rules). A rule with both auto and human counts as auto if the auto predicate can fail the score; the human line is extra review.
 
 | Surface | Rules | Auto | Human-only |
 | --- | ---: | ---: | ---: |
-| TS SDK | 14 | 14 | 0 |
+| TS SDK | 18 | 18 | 0 |
 | Python SDK | 8 | 8 | 0 |
 | CLI | 8 | 7 | 1 (CLI-06 help voice) |
 | MCP and agent | 8 | 8 | 0 |
 | Docs | 8 | 6 | 2 (DOC-04 request-id page, DOC-06 errors page) |
 | Packaging | 8 | 8 | 0 |
-| **Total** | **54** | **51** | **3** |
+| **Total** | **58** | **55** | **3** |
 
 Plus 7 opinion rows, all human, not in MD/ME.
 

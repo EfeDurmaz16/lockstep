@@ -134,6 +134,40 @@ describe("generated TypeScript client behavior", () => {
     }
   });
 
+  it("exposes branchable fields on typed errors from live HTTP (TS-17 TS-18)", async () => {
+    const { Client, AuthenticationError, RateLimitError } = await loadHarborClient();
+    const auth = await serveStatus(401);
+    const limited = await serve429(20);
+    try {
+      const denied = new Client({ baseUrl: auth.url, token: "t", maxRetries: 0 });
+      await denied.customers.get("c1").then(
+        () => {
+          throw new Error("expected 401");
+        },
+        (err: { type?: string; headers?: Record<string, string>; body?: unknown }) => {
+          expect(err).toBeInstanceOf(AuthenticationError);
+          expect(err.type).toBe("authentication_error");
+          expect(err.headers?.["content-type"]).toMatch(/json/);
+          expect(err.body).toEqual({ error: "no" });
+        },
+      );
+      const client = new Client({ baseUrl: limited.url, token: "t", maxRetries: 0 });
+      await client.customers.get("c1").then(
+        () => {
+          throw new Error("expected 429");
+        },
+        (err: { type?: string; retryAfter?: number }) => {
+          expect(err).toBeInstanceOf(RateLimitError);
+          expect(err.type).toBe("rate_limit_error");
+          expect(err.retryAfter).toBe(20);
+        },
+      );
+    } finally {
+      await auth.close();
+      await limited.close();
+    }
+  });
+
   it("keeps one Idempotency-Key per call and does not overwrite a caller key (TS-05)", async () => {
     const { Client } = await loadHarborClient();
     const keys: string[] = [];
@@ -204,11 +238,22 @@ describe("generated TypeScript client behavior", () => {
     expect((source.match(/^  \/\*\*/gm) ?? []).length).toBeGreaterThanOrEqual(summaries.length);
   });
 
-  it("scores Harbor TS-02 through TS-06, TS-10, and TS-14 pass", () => {
+  it("declares resource method signatures and examples instead of operation-id passthrough", () => {
+    const source = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    expect(source).not.toMatch(/Parameters</);
+    expect(source).not.toMatch(/ReturnType</);
+    expect(source).toMatch(/get: \(id: string, opts\?: RequestOptions\) => Promise</);
+    expect(source).toContain("@example");
+    expect(source).toContain("await client.customers.get(");
+    expect(source).toContain('readonly type = "authentication_error"');
+    expect(source).toContain("retryAfter?: number");
+  });
+
+  it("scores Harbor TS-02 through TS-06, TS-10, and TS-14 through TS-18 pass", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-dx-"));
     writeGenerated(dir, generateSurfaces(ir).files);
     const report = scoreDirectory(dir);
-    for (const id of ["TS-02", "TS-03", "TS-04", "TS-05", "TS-06", "TS-10", "TS-14"]) {
+    for (const id of ["TS-02", "TS-03", "TS-04", "TS-05", "TS-06", "TS-10", "TS-14", "TS-15", "TS-16", "TS-17", "TS-18"]) {
       expect(report.results.find((row) => row.id === id)?.status, id).toBe("pass");
     }
   });

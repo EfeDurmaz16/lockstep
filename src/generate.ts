@@ -3,7 +3,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
-import { referenceExample, seedId } from "./serve.js";
+import { exampleValue, referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
@@ -585,9 +585,84 @@ function pyDoc(summary: string): string {
   return `        """${line}"""\n`;
 }
 
-function tsDoc(summary: string): string {
-  const line = summary.replace(/\s+/g, " ").replace(/\*\//g, "* /").trim() || "Generated operation.";
-  return `  /**\n   * ${line}\n   */\n`;
+function tsProp(name: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name);
+}
+
+function tsOpContract(
+  op: Operation,
+  sanitize: boolean,
+  typeAliases: Map<string, string>,
+): { params: string; names: string[]; pathNames: string[]; pathNameMap: Map<string, string>; ret: string } {
+  const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((param) => param.name);
+  const pathNameMap = new Map(op.pathParams.map((param, i) => [param.name, pathNames[i] ?? param.name]));
+  const pathArgs = op.pathParams.map((param, i) => `${pathNames[i] ?? param.name}: ${tsType(param.schema, typeAliases)}`).join(", ");
+  const extra: string[] = [];
+  const names = [...pathNames];
+  if (op.body) {
+    extra.push(`body${op.method === "get" ? "?" : ""}: ${tsType(op.body, typeAliases)}`);
+    names.push("body");
+  }
+  if (op.queryParams.length) {
+    extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
+    names.push("query");
+  }
+  if (op.headerParams.length) {
+    extra.push(`headers?: ${tsHeadersType(op.headerParams)}`);
+    names.push("headers");
+  }
+  if (op.cookieParams.length) {
+    extra.push(`cookies?: ${tsHeadersType(op.cookieParams)}`);
+    names.push("cookies");
+  }
+  extra.push("opts?: RequestOptions");
+  names.push("opts");
+  return {
+    params: [pathArgs, ...extra].filter(Boolean).join(", "),
+    names,
+    pathNames,
+    pathNameMap,
+    ret: tsType(op.success, typeAliases),
+  };
+}
+
+function tsExampleArgs(api: ApiIR, resource: Resource, op: Operation): string {
+  const parts = op.pathParams.map(() => JSON.stringify(seedId(resource, 1, api.schemas)));
+  if (op.body && op.method !== "get") {
+    try {
+      const json = JSON.stringify(exampleValue(op.body, "body", 1, api.schemas));
+      parts.push(json && json.length <= 80 ? json : "{ /* body */ }");
+    } catch {
+      parts.push("{ /* body */ }");
+    }
+  }
+  return parts.join(", ");
+}
+
+function tsMember(resource: string, alias: string): string {
+  const ns = jsIdent(resource);
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(alias) ? `${ns}.${alias}` : `${ns}[${JSON.stringify(alias)}]`;
+}
+
+function tsSurfaceDoc(api: ApiIR, resource: Resource, alias: string, op: Operation, indent: string): string {
+  const summary = (op.summary ?? op.name).replace(/\s+/g, " ").replace(/\*\//g, "* /").trim() || "Generated operation.";
+  const lines = [`${indent}/**`, `${indent} * ${summary}`];
+  for (const param of op.pathParams) {
+    lines.push(`${indent} * @param ${jsIdent(param.name)} Path parameter.`);
+  }
+  if (op.body && op.method !== "get") lines.push(`${indent} * @param body Request body.`);
+  if (op.queryParams.length) lines.push(`${indent} * @param query Query parameters.`);
+  const example = alias === "listAll"
+    ? `for await (const row of client.${tsMember(resource.name, "listAll")}()) {}`
+    : `await client.${tsMember(resource.name, alias)}(${tsExampleArgs(api, resource, op)})`;
+  lines.push(`${indent} * @example`, `${indent} * ${example}`);
+  lines.push(`${indent} */`);
+  return `${lines.join("\n")}\n`;
+}
+
+function tsListAllDoc(api: ApiIR, resourceName: string, op: Operation): string {
+  const summary = op.summary ? `${op.summary} (all pages)` : "List all pages";
+  return tsSurfaceDoc(api, { name: resourceName, singular: resourceName, operations: [op] }, "listAll", { ...op, summary }, "  ");
 }
 
 function tsListAll(
@@ -607,10 +682,11 @@ function tsListAll(
   const item = tsListItemType(op, api, aliases);
   const queryType = op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined;
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
+  const doc = tsListAllDoc(api, resourceName, op);
   if (!op.pagination) {
     const call = queryType ? `this.${list}(query)` : `this.${list}()`;
     const args = queryType ? `query: ${queryType} = {}` : "";
-    return `${tsDoc(op.summary ? `${op.summary} (all pages)` : "List all pages")}  async *${id}(${args}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(${args}): AsyncGenerator<${item}> {
     const page = await ${call};
     const rows = ${rows};
     for (const row of rows) yield row;
@@ -618,7 +694,7 @@ function tsListAll(
   }
   const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next";
   if (style === "page") {
-    return `${tsDoc(op.summary ? `${op.summary} (all pages)` : "List all pages")}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
@@ -630,7 +706,7 @@ function tsListAll(
     }
   }`;
   }
-  return `${tsDoc(op.summary ? `${op.summary} (all pages)` : "List all pages")}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
+  return `${doc}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
@@ -726,26 +802,17 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const id = methodId(op, "js", sanitize, ids, resource.name);
-      const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((p) => p.name);
-      const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
-      const pathArgs = op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${tsType(p.schema, typeAliases)}`).join(", ");
-      const extra: string[] = [];
-      if (op.body) extra.push(`body${op.method === "get" ? "?" : ""}: ${tsType(op.body, typeAliases)}`);
-      if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
-      if (op.headerParams.length) extra.push(`headers?: ${tsHeadersType(op.headerParams)}`);
-      if (op.cookieParams.length) extra.push(`cookies?: ${tsHeadersType(op.cookieParams)}`);
-      extra.push("opts?: RequestOptions");
-      const args = [pathArgs, ...extra].filter(Boolean).join(", ");
-      const pathExpr = interpolatePath(op.path, pathNameMap, sanitize);
+      const alias = aliasName(aliasesMap, resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases);
+      const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      const paramFields = pathNames.join(", ");
-      const ret = tsType(op.success, typeAliases);
-      return `${tsDoc(op.summary ?? op.name)}  async ${id}(${args}): Promise<${ret}> {
+      const paramFields = contract.pathNames.join(", ");
+      return `${tsSurfaceDoc(api, resource, alias, op, "  ")}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
+    return this.request<${contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
   }`;
     }),
   );
@@ -758,31 +825,34 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const resourceFields = api.resources.map((resource) => {
     const fields = resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
-      const id = methodId(op, "js", sanitize, ids, resource.name);
-      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => ReturnType<${className}["${id}"]>;`;
+      const contract = tsOpContract(op, sanitize, typeAliases);
+      return `${tsSurfaceDoc(api, resource, alias, op, "    ")}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
       const item = tsListItemType(lists[0], api, typeAliases);
       const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
       fields.push(
-        queryType
-          ? `    listAll: (query?: ${queryType}) => AsyncGenerator<${item}>;`
-          : `    listAll: () => AsyncGenerator<${item}>;`,
+        `${tsListAllDoc(api, resource.name, lists[0]).replace(/^  /gm, "    ")}${
+          queryType
+            ? `    listAll: (query?: ${queryType}) => AsyncGenerator<${item}>;`
+            : `    listAll: () => AsyncGenerator<${item}>;`
+        }`,
       );
     }
     return `  ${jsIdent(resource.name)}: {\n${fields.join("\n")}\n  };`;
   }).join("\n");
 
+  const used = new Set<string>();
   const aliases = api.resources.map((resource) => {
-    const used = new Set<string>();
     const binds: string[] = [];
     const fields = resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
       const id = methodId(op, "js", sanitize, ids, resource.name);
-      const local = uniqueIdent(`${id}Fn`, used);
+      const contract = tsOpContract(op, sanitize, typeAliases);
+      const local = uniqueIdent(`${jsIdent(alias)}Fn`, used);
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
-      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => ${local}(...args),`;
+      return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
@@ -792,8 +862,8 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       binds.push(`    const ${local} = ${className}.prototype.${listId}.bind(this);`);
       fields.push(
         queryType
-          ? `    "listAll": (query?: ${queryType}) => ${local}(query),`
-          : `    "listAll": () => ${local}(),`,
+          ? `    listAll: (query?: ${queryType}) => ${local}(query),`
+          : `    listAll: () => ${local}(),`,
       );
     }
     return `${binds.join("\n")}\n    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
@@ -831,52 +901,89 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
 
   return `${emitTsTypes(api, typeAliases)}${sseHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
 
+function errorCode(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const rec = body as Record<string, unknown>;
+  const nested = rec.error && typeof rec.error === "object" ? rec.error as Record<string, unknown> : rec;
+  const value = nested.code ?? rec.code;
+  return typeof value === "string" ? value : undefined;
+}
+
+function errorParam(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const rec = body as Record<string, unknown>;
+  const nested = rec.error && typeof rec.error === "object" ? rec.error as Record<string, unknown> : rec;
+  const value = nested.param ?? rec.param;
+  return typeof value === "string" ? value : undefined;
+}
+
+function parseRetryAfter(headers: Record<string, string>): number | undefined {
+  const ms = Number(headers["retry-after-ms"] ?? headers["Retry-After-Ms"]);
+  if (Number.isFinite(ms) && ms >= 0) return ms;
+  const raw = headers["retry-after"] ?? headers["Retry-After"];
+  if (!raw) return undefined;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds)) return seconds * 1000;
+  const when = Date.parse(raw);
+  return Number.isFinite(when) ? Math.max(0, when - Date.now()) : undefined;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
+  readonly headers: Record<string, string>;
+  readonly code?: string;
+  readonly type?: string;
   readonly requestId?: string;
-  constructor(status: number, body: unknown, requestId?: string) {
+  constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string, code?: string, type?: string) {
     super(requestId ? \`\${status} \${requestId}\` : String(status));
-    this.name = "ApiError";
-    this.status = status;
-    this.body = body;
-    this.requestId = requestId;
+    Object.assign(this, { name: "ApiError", status, body, headers, requestId, code: code ?? errorCode(body), type });
   }
 }
 
 export class AuthenticationError extends ApiError {
-  constructor(status: number, body: unknown, requestId?: string) {
-    super(status, body, requestId);
-    this.name = "AuthenticationError";
-  }
+  readonly type = "authentication_error";
 }
 
 export class RateLimitError extends ApiError {
-  constructor(status: number, body: unknown, requestId?: string) {
-    super(status, body, requestId);
-    this.name = "RateLimitError";
-  }
+  readonly type = "rate_limit_error";
+  retryAfter?: number;
 }
 
 export class BadRequestError extends ApiError {
-  constructor(status: number, body: unknown, requestId?: string) {
-    super(status, body, requestId);
-    this.name = "BadRequestError";
-  }
+  readonly type = "invalid_request";
+  param?: string;
 }
 
 export class TimeoutError extends ApiError {
-  constructor(status: number, body: unknown, requestId?: string) {
-    super(status, body, requestId);
+  readonly type = "timeout";
+  aborted: boolean;
+  constructor(aborted = false) {
+    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
     this.name = "TimeoutError";
+    this.aborted = aborted;
   }
 }
 
-function errorFromStatus(status: number, body: unknown, requestId?: string): ApiError {
-  if (status === 401 || status === 403) return new AuthenticationError(status, body, requestId);
-  if (status === 429) return new RateLimitError(status, body, requestId);
-  if (status === 400 || status === 422) return new BadRequestError(status, body, requestId);
-  return new ApiError(status, body, requestId);
+function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
+  if (status === 401 || status === 403) {
+    const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
+    err.name = "AuthenticationError";
+    return err;
+  }
+  if (status === 429) {
+    const err = new RateLimitError(status, body, headers, requestId, errorCode(body), "rate_limit_error");
+    err.name = "RateLimitError";
+    err.retryAfter = parseRetryAfter(headers);
+    return err;
+  }
+  if (status === 400 || status === 422) {
+    const err = new BadRequestError(status, body, headers, requestId, errorCode(body), "invalid_request");
+    err.name = "BadRequestError";
+    err.param = errorParam(body);
+    return err;
+  }
+  return new ApiError(status, body, headers, requestId);
 }
 
 export class ${className} {
@@ -922,7 +1029,7 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
       if (opts?.signal) {
         if (opts.signal.aborted) {
           clearTimeout(timer);
-          throw new TimeoutError(0, { error: "aborted" });
+          throw new TimeoutError(true);
         }
         opts.signal.addEventListener("abort", onAbort, { once: true });
       }
@@ -938,7 +1045,7 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
         if (err instanceof Error && err.name === "AbortError") {
-          throw new TimeoutError(0, { error: "timeout" });
+          throw new TimeoutError(false);
         }
         throw err;
       }
@@ -952,7 +1059,7 @@ ${okBody}
       let parsed: unknown = undefined;
       const requestId = response.headers.get("x-request-id") ?? undefined;
       try { parsed = await response.json(); } catch { parsed = await response.text(); }
-      last = errorFromStatus(response.status, parsed, requestId);
+      last = errorFromStatus(response.status, parsed, requestId, Object.fromEntries(response.headers.entries()));
       const retryable = retry || unsafe;
       if (!retryable || (response.status !== 429 && response.status < 500) || attempt >= maxRetries) break;
       const retryAfterMs = Number(response.headers.get("retry-after-ms"));
@@ -1116,38 +1223,84 @@ ${types}${stream
     : ""}_BuiltinTimeoutError = TimeoutError
 
 
+def _error_code(body: object) -> ${opt("str")}:
+    if not isinstance(body, dict):
+        return None
+    nested = body.get("error") if isinstance(body.get("error"), dict) else body
+    value = nested.get("code") if isinstance(nested, dict) else None
+    return value if isinstance(value, str) else None
+
+
+def _error_param(body: object) -> ${opt("str")}:
+    if not isinstance(body, dict):
+        return None
+    nested = body.get("error") if isinstance(body.get("error"), dict) else body
+    value = nested.get("param") if isinstance(nested, dict) else None
+    return value if isinstance(value, str) else None
+
+
+def _retry_after_ms(headers: object) -> ${opt("float")}:
+    get = getattr(headers, "get", None)
+    if not callable(get):
+        return None
+    raw_ms = get("Retry-After-Ms") or get("retry-after-ms")
+    if raw_ms is not None:
+        try:
+            return float(raw_ms)
+        except (TypeError, ValueError):
+            return None
+    raw = get("Retry-After") or get("retry-after")
+    if raw is None:
+        return None
+    try:
+        return float(raw) * 1000.0
+    except (TypeError, ValueError):
+        return None
+
+
 class ApiError(RuntimeError):
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None) -> None:
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None) -> None:
         self.status = status
         self.body = body
         self.request_id = request_id
+        self.headers = headers or {}
+        self.code = code if code is not None else _error_code(body)
+        self.type = type
         super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
 
 
 class AuthenticationError(ApiError):
-    pass
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "authentication_error")
 
 
 class RateLimitError(ApiError):
-    pass
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, retry_after: ${opt("float")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error")
+        self.retry_after = retry_after if retry_after is not None else _retry_after_ms(headers or {})
 
 
 class BadRequestError(ApiError):
-    pass
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "invalid_request")
+        self.param = _error_param(body)
 
 
 class TimeoutError(ApiError):
-    pass
+    def __init__(self, status: int = 0, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, aborted: bool = False) -> None:
+        super().__init__(status, body, request_id, headers, None, "timeout")
+        self.aborted = aborted
 
 
-def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None) -> ApiError:
+def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
+    hdrs = dict(headers.items()) if headers is not None and hasattr(headers, "items") else {}
     if status in (401, 403):
-        return AuthenticationError(status, body, request_id)
+        return AuthenticationError(status, body, request_id, hdrs)
     if status == 429:
-        return RateLimitError(status, body, request_id)
+        return RateLimitError(status, body, request_id, hdrs)
     if status in (400, 422):
-        return BadRequestError(status, body, request_id)
-    return ApiError(status, body, request_id)
+        return BadRequestError(status, body, request_id, hdrs)
+    return ApiError(status, body, request_id, hdrs)
 
 
 def _retry_delay(attempt: int, headers: object) -> float:
@@ -1234,7 +1387,7 @@ ${pyApplyAuth(api)}
                 except Exception:
                     parsed = raw_error.decode() if raw_error else None
                 request_id = error.headers.get("X-Request-Id") if error.headers else None
-                last = _error_from_status(error.code, parsed, request_id)
+                last = _error_from_status(error.code, parsed, request_id, error.headers)
                 retryable = retry or unsafe
                 if not retryable or (error.code != 429 and error.code < 500) or attempt >= retries:
                     raise last from error
@@ -1322,7 +1475,7 @@ ${pyApplyAuth(api)}
                             parsed = json.loads(raw_error.decode()) if raw_error else None
                         except Exception:
                             parsed = raw_error.decode() if raw_error else None
-                        last = _error_from_status(response.status_code, parsed, request_id)
+                        last = _error_from_status(response.status_code, parsed, request_id, response.headers)
                         retryable = retry or unsafe
                         if not retryable or (response.status_code != 429 and response.status_code < 500) or attempt >= retries:
                             raise last

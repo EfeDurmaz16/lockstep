@@ -317,6 +317,25 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         : ok("no ByXByY or postV1 names");
     case "TS-14":
       return has(ctx.ts, /\/\*\*/) ? ok("JSDoc present") : bad("no JSDoc on public surface");
+    case "TS-15":
+      return /Parameters<\s*\w+\s*\[\s*["']/.test(ctx.ts)
+        ? bad("resource methods use Parameters<> passthrough")
+        : ok("visible method signatures");
+    case "TS-16":
+      return has(ctx.ts, /@example\b/) ? ok("per-method examples") : bad("no @example on public methods");
+    case "TS-17":
+      return /(?:readonly\s+)?(?:code|type|param)\??\s*[:=]/.test(ctx.ts) &&
+        /(?:readonly\s+)?(?:headers|body|error)\??\s*[:=]/.test(ctx.ts)
+        ? ok("branchable error fields")
+        : bad("errors lack code/type/param or body/headers");
+    case "TS-18": {
+      const named = ctx.ts.match(/export class \w+(Error|Exception)\b/g) ?? [];
+      if (named.length < 2) return na("no error subclasses");
+      const stubs = ctx.ts.match(
+        /export class \w+ extends \w+ \{\s*constructor\([^)]*\) \{\s*super\([^;]*\);\s*this\.name = "[^"]+";\s*\}\s*\}/g,
+      ) ?? [];
+      return stubs.length >= 2 ? bad("identical error stubs") : ok("error subclasses are distinct");
+    }
     case "PY-01":
       return has(ctx.py, /request_id/) && has(ctx.py, /status/)
         ? ok("request_id and status")
@@ -641,7 +660,7 @@ export function formatDxBaseline(md: { id: string; report: DxReport }[], me: { i
     "## Notes",
     "",
     "Human rules CLI-06, DOC-04, DOC-06 are listed as human and are not in the totals.",
-    "House rules MCP-04 and DOC-08 count in MD only.",
+    "House rules TS-16, MCP-04, and DOC-08 count in MD only.",
     "A TypeScript-only package is not failed for missing CLI, MCP, or Python.",
     "A migrate-only package bin is not a product CLI.",
     "DOC-02 allows named placeholders such as YOUR_API_KEY. It fails YOUR_VALUE_HERE and JSON \"string\" sentinels.",

@@ -72,8 +72,8 @@ describe("kit deliverable", () => {
     expect(limits).toContain("7/10");
     expect(limits).toContain("31 to 100");
     expect(limits).toContain("blind panel still ships the vendor");
-    expect(limits).toContain("3/13");
-    expect(readme).toContain("3/13");
+    expect(limits).toContain("2/13");
+    expect(readme).toContain("2/13");
     expect(site).toContain("M3C");
     expect(site).toContain("18/23");
     expect(site).toContain("7/10");

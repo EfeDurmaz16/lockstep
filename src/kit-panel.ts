@@ -11,6 +11,7 @@ import { packageRoot } from "./project.js";
 export const K14_VERSION = "k14-panel-0.1";
 export const K14_LINE_CAP = 60;
 export const K14_DIR = "experiments/benchmark/k14";
+export const K15_DIR = "experiments/benchmark/k15";
 
 export const K14_FROZEN = [
   "stripe",
@@ -568,8 +569,9 @@ export function writeK14Artifacts(
   excerpts: { id: string; oursFirst: boolean; ours: string; theirs: string }[],
   pairs: K14Selection[],
   panel: K14PanelScore[] = [],
+  outDir = K14_DIR,
 ): { panelPath: string; reportPath: string; resultsPath: string } {
-  const dir = resolve(repo, K14_DIR);
+  const dir = resolve(repo, outDir);
   const excerptDir = join(dir, "excerpts");
   mkdirSync(excerptDir, { recursive: true });
   for (const pair of excerpts) {
@@ -619,12 +621,13 @@ function relPath(repo: string, path: string): string {
   return relative(repo, path).replaceAll("\\", "/");
 }
 
-export async function runK14Prepare(opts?: { root?: string }): Promise<{
+export async function runK14Prepare(opts?: { root?: string; dir?: string }): Promise<{
   pairs: K14Selection[];
   excerpts: { id: string; oursFirst: boolean; ours: string; theirs: string }[];
   panelPath: string;
 }> {
   const repo = opts?.root ?? packageRoot();
+  const outDir = opts?.dir ?? K14_DIR;
   const pairs: K14Selection[] = [];
   const excerpts: { id: string; oursFirst: boolean; ours: string; theirs: string }[] = [];
   for (const id of K14_FROZEN) {
@@ -671,7 +674,7 @@ export async function runK14Prepare(opts?: { root?: string }): Promise<{
       const resource: Resource | undefined = full.resources.find((item) => item.name === first);
       const sliced = sliceFirstResource(full);
       const files = generateSurfaces(sliced, { sanitizeIds: true }).files;
-      const out = resolve(repo, K14_DIR, "out", id);
+      const out = resolve(repo, outDir, "out", id);
       mkdirSync(out, { recursive: true });
       writeGenerated(out, files);
       const prepared = prepareK14Excerpt({
@@ -690,7 +693,7 @@ export async function runK14Prepare(opts?: { root?: string }): Promise<{
         firstResource: first,
         oursFirst: k14OursFirst(id),
         lineCount: prepared.lineCount,
-        oursFile: `${K14_DIR}/out/${id}/sdk.ts`,
+        oursFile: `${outDir}/out/${id}/sdk.ts`,
         theirsErrorFile: relPath(repo, prepared.selection.theirsErrorFile),
         theirsResourceFile: relPath(repo, prepared.selection.theirsResourceFile),
         resourceFallback: prepared.selection.resourceFallback,
@@ -714,7 +717,7 @@ export async function runK14Prepare(opts?: { root?: string }): Promise<{
       });
     }
   }
-  const written = writeK14Artifacts(repo, excerpts, pairs);
+  const written = writeK14Artifacts(repo, excerpts, pairs, [], outDir);
   return { pairs, excerpts, panelPath: written.panelPath };
 }
 
@@ -754,8 +757,8 @@ export function parseK14Reply(raw: string, pairIds: string[], reviewer: string):
   });
 }
 
-export function mergeK14Panel(repo: string, panel: K14PanelScore[]): string {
-  const resultsPath = join(repo, K14_DIR, "results.json");
+export function mergeK14Panel(repo: string, panel: K14PanelScore[], outDir = K14_DIR): string {
+  const resultsPath = join(repo, outDir, "results.json");
   const prior = JSON.parse(readFileSync(resultsPath, "utf8")) as {
     pairs: K14Selection[];
     excerpts: { id: string; oursFirst: boolean; lineCount: number }[];
@@ -763,6 +766,6 @@ export function mergeK14Panel(repo: string, panel: K14PanelScore[]): string {
   };
   prior.panel = panel;
   writeFileSync(resultsPath, `${JSON.stringify({ version: K14_VERSION, lineCap: K14_LINE_CAP, drops: K14_DROPS, ...prior }, null, 2)}\n`);
-  writeFileSync(join(repo, K14_DIR, "REPORT.md"), formatK14Report({ pairs: prior.pairs, panel }));
-  return join(repo, K14_DIR, "REPORT.md");
+  writeFileSync(join(repo, outDir, "REPORT.md"), formatK14Report({ pairs: prior.pairs, panel }));
+  return join(repo, outDir, "REPORT.md");
 }

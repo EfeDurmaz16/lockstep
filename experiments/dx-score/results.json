@@ -3,8 +3,8 @@
   "md": [
     {
       "id": "harbor",
-      "score": 87.2,
-      "standard": 86.7,
+      "score": 88.2,
+      "standard": 87.5,
       "fail": [
         "PKG-01",
         "PKG-02",
@@ -16,8 +16,8 @@
     },
     {
       "id": "widget",
-      "score": 87.2,
-      "standard": 86.7,
+      "score": 88.2,
+      "standard": 87.5,
       "fail": [
         "PKG-01",
         "PKG-02",
@@ -29,8 +29,8 @@
     },
     {
       "id": "polar-slice",
-      "score": 87.2,
-      "standard": 86.7,
+      "score": 88.2,
+      "standard": 87.5,
       "fail": [
         "PKG-01",
         "PKG-02",
@@ -42,8 +42,8 @@
     },
     {
       "id": "pokeapi-slice",
-      "score": 87,
-      "standard": 86.4,
+      "score": 88,
+      "standard": 87.2,
       "fail": [
         "PKG-01",
         "PKG-02",
@@ -55,8 +55,8 @@
     },
     {
       "id": "sse",
-      "score": 80.4,
-      "standard": 79.5,
+      "score": 82,
+      "standard": 80.9,
       "fail": [
         "TS-07",
         "PY-03",
@@ -75,7 +75,7 @@
       "id": "stripe",
       "npm": "stripe",
       "version": "22.5.0",
-      "score": 82.6,
+      "score": 84.6,
       "fail": [
         "TS-03",
         "DOC-05",
@@ -88,7 +88,7 @@
       "id": "polar",
       "npm": "@polar-sh/sdk",
       "version": "0.49.0",
-      "score": 78.3,
+      "score": 80.8,
       "fail": [
         "TS-01",
         "TS-05",
@@ -102,9 +102,10 @@
       "id": "cloudflare",
       "npm": "cloudflare",
       "version": "7.1.0",
-      "score": 91.3,
+      "score": 88.5,
       "fail": [
         "TS-01",
+        "TS-17",
         "PKG-04"
       ],
       "missing": false
@@ -113,7 +114,7 @@
       "id": "square",
       "npm": "square",
       "version": "45.1.0",
-      "score": 79.2,
+      "score": 80.8,
       "fail": [
         "TS-01",
         "TS-05",
@@ -127,7 +128,7 @@
       "id": "adyen",
       "npm": "@adyen/api-library",
       "version": "32.0.0",
-      "score": 73.7,
+      "score": 76.2,
       "fail": [
         "TS-02",
         "TS-10",

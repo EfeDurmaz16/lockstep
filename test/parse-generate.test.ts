@@ -244,8 +244,8 @@ paths:
     expect(py).toContain("get=self.getPool");
     expect(py).toContain("getPoolHealth=self.getPoolHealth");
     expect(py).not.toMatch(/SimpleNamespace\(\s*get=self\.getPool,\s*get=self\.getPoolHealth/);
-    expect(ts).toContain('"get":');
-    expect(ts).toContain('"getPoolHealth":');
+    expect(ts).toMatch(/get: \(id:/);
+    expect(ts).toMatch(/getPoolHealth: \(id:/);
   });
 
   it("keeps header and cookie parameters in IR and generated clients", () => {

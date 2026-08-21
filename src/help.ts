@@ -193,12 +193,12 @@ Adyen public specs against the installed packages. Runs the four claims
 on a 16-operation slice. Writes experiments/benchmark/REPORT.md.
 Lab command.
 `,
-  "kit-panel": `lockstep kit-panel
+  "kit-panel": `lockstep kit-panel [--dir experiments/benchmark/k14]
 
-Prepare the K14 fifteen-pair blind panel. Mechanical excerpt: first IR
+Prepare the frozen fifteen-pair blind panel. Mechanical excerpt: first IR
 resource in alphabetical order plus the error type, same line count.
-Writes experiments/benchmark/k14/. Does not rewrite the K10 excerpts.
-Lab command.
+Default writes experiments/benchmark/k14/. --dir writes a rerun folder.
+Does not rewrite the K10 excerpts. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

@@ -97,20 +97,20 @@ try:
     client.customers.get("c1")
     raise SystemExit("expected auth error")
 except sdk.AuthenticationError as err:
-    print(json.dumps({"ok": True, "status": err.status}))
+    print(json.dumps({"ok": True, "status": err.status, "type": err.type}))
 `);
       expect(denied.stderr, denied.stderr).toBe("");
-      expect(JSON.parse(denied.stdout)).toEqual({ ok: true, status: 401 });
+      expect(JSON.parse(denied.stdout)).toEqual({ ok: true, status: 401, type: "authentication_error" });
       const rate = await runPy(dir, `
 client = Client(${JSON.stringify(limited.url)}, "t", max_retries=0)
 try:
     client.customers.get("c1")
     raise SystemExit("expected rate limit")
 except sdk.RateLimitError as err:
-    print(json.dumps({"ok": True, "status": err.status}))
+    print(json.dumps({"ok": True, "status": err.status, "type": err.type, "retry_after": err.retry_after}))
 `);
       expect(rate.stderr, rate.stderr).toBe("");
-      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429 });
+      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429, type: "rate_limit_error", retry_after: 20 });
       expect(hits).toBe(1);
     } finally {
       await auth.close();

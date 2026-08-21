@@ -19,10 +19,10 @@ function writeTree(root: string, files: Record<string, string>): void {
 }
 
 describe("dx spec catalog", () => {
-  it("loads 54 rules with kinds and checks from dx-spec.md", () => {
+  it("loads 58 rules with kinds and checks from dx-spec.md", () => {
     const rules = parseDxSpec(readFileSync(SPEC, "utf8"));
-    expect(rules).toHaveLength(54);
-    expect(rules.filter((rule) => rule.surface === "TS")).toHaveLength(14);
+    expect(rules).toHaveLength(58);
+    expect(rules.filter((rule) => rule.surface === "TS")).toHaveLength(18);
     expect(rules.filter((rule) => rule.surface === "PY")).toHaveLength(8);
     expect(rules.filter((rule) => rule.surface === "CLI")).toHaveLength(8);
     expect(rules.filter((rule) => rule.surface === "MCP")).toHaveLength(8);
@@ -30,7 +30,7 @@ describe("dx spec catalog", () => {
     expect(rules.filter((rule) => rule.surface === "PKG")).toHaveLength(8);
     expect(rules.every((rule) => rule.kind === "standard" || rule.kind === "house")).toBe(true);
     expect(rules.filter((rule) => rule.checkKind === "human").map((rule) => rule.id)).toEqual(["CLI-06", "DOC-04", "DOC-06"]);
-    expect(rules.filter((rule) => rule.kind === "house").map((rule) => rule.id)).toEqual(["MCP-04", "DOC-08"]);
+    expect(rules.filter((rule) => rule.kind === "house").map((rule) => rule.id)).toEqual(["TS-16", "MCP-04", "DOC-08"]);
   });
 });
 
@@ -143,5 +143,82 @@ export class Client {}
     if (report.failing.length) expect(text).toContain(report.failing[0]);
     expect(report.results.find((item) => item.id === "TS-01")?.status).toBe("pass");
     expect(report.results.find((item) => item.id === "CLI-06")?.status).toBe("human");
+  });
+
+  it("fails TS-15 on Parameters passthrough and passes a named signature", () => {
+    const bad = mkdtempSync(join(tmpdir(), "dx-ts15-bad-"));
+    writeTree(bad, {
+      "package.json": JSON.stringify({ name: "passthrough", types: "index.d.ts", main: "index.js" }),
+      "index.d.ts": `export class Client {
+  accept: { create: (...args: Parameters<Client["PostQuotesQuoteAccept"]>) => ReturnType<Client["PostQuotesQuoteAccept"]> };
+}
+export class ApiError { status: number; requestId?: string; }
+`,
+      "README.md": "# passthrough\n",
+    });
+    expect(scoreDirectory(bad, { specPath: SPEC, house: false }).results.find((item) => item.id === "TS-15")?.status).toBe("fail");
+
+    const good = mkdtempSync(join(tmpdir(), "dx-ts15-good-"));
+    writeTree(good, {
+      "package.json": JSON.stringify({ name: "named", types: "index.d.ts", main: "index.js" }),
+      "index.d.ts": `export class Client {
+  customers: { create: (body: { email: string }, opts?: object) => Promise<{ id: string }> };
+}
+export class ApiError { status: number; requestId?: string; }
+`,
+      "README.md": "# named\n",
+    });
+    expect(scoreDirectory(good, { specPath: SPEC, house: false }).results.find((item) => item.id === "TS-15")?.status).toBe("pass");
+  });
+
+  it("fails TS-18 on identical name-only error stubs and passes distinct subclasses", () => {
+    const bad = mkdtempSync(join(tmpdir(), "dx-ts18-bad-"));
+    writeTree(bad, {
+      "package.json": JSON.stringify({ name: "stubs", types: "sdk.ts", main: "sdk.js" }),
+      "sdk.ts": `export class ApiError extends Error {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(String(status));
+    this.name = "ApiError";
+  }
+}
+export class AuthenticationError extends ApiError {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(status, body, requestId);
+    this.name = "AuthenticationError";
+  }
+}
+export class RateLimitError extends ApiError {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(status, body, requestId);
+    this.name = "RateLimitError";
+  }
+}
+`,
+      "README.md": "# stubs\n",
+    });
+    expect(scoreDirectory(bad, { specPath: SPEC, house: false }).results.find((item) => item.id === "TS-18")?.status).toBe("fail");
+
+    const good = mkdtempSync(join(tmpdir(), "dx-ts18-good-"));
+    writeTree(good, {
+      "package.json": JSON.stringify({ name: "distinct", types: "sdk.ts", main: "sdk.js" }),
+      "sdk.ts": `export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly type?: string;
+  readonly headers: Record<string, string>;
+}
+export class AuthenticationError extends ApiError {
+  readonly type = "authentication_error";
+}
+export class RateLimitError extends ApiError {
+  readonly type = "rate_limit_error";
+  readonly retryAfter?: number;
+}
+`,
+      "README.md": "# distinct\n",
+    });
+    const report = scoreDirectory(good, { specPath: SPEC, house: false });
+    expect(report.results.find((item) => item.id === "TS-18")?.status).toBe("pass");
+    expect(report.results.find((item) => item.id === "TS-17")?.status).toBe("pass");
   });
 });

@@ -97,6 +97,7 @@ const VALUE_FLAGS = new Set([
   "--from-dir",
   "--sandbox",
   "--date",
+  "--dir",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -419,7 +420,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "kit-panel") {
-    const result = await runK14Prepare();
+    const result = await runK14Prepare({ dir: arg("--dir", argv) });
     process.stdout.write(formatK14Report({ pairs: result.pairs, panel: [] }));
     process.stdout.write(`${result.panelPath}\n`);
     return;
