@@ -54,7 +54,10 @@ METRICS
 ════════════════════════════════════════════════════════
   MN   held-out naming agreement: share of operations where our generated method
        name equals the human SDK's method name for the same HTTP method and path.
-       Baseline measured in S1, before any change. Expect it to be low.
+       Baseline measured in S1, before any change. Expect it to be low. Report it
+       split by provenance family as well as overall: agreement against
+       handwritten SDKs is the number that matters, agreement against generated
+       SDKs mostly measures whether we resemble another generator.
   MNR  held-out role agreement: share of operations whose assigned role matches
        the role implied by the human method name (create/retrieve/list/action).
   MB   blind panel, re-run at the end on the frozen fifteen-pair list under the
@@ -68,8 +71,26 @@ METRICS
 GATES
 ════════════════════════════════════════════════════════
 
-S1. MINE THE CORPUS AND MEASURE THE BASELINE
-    Run `adapt` across every installed vendor package. For each matched pair
+S1. BUILD A STRATIFIED CORPUS, THEN MEASURE THE BASELINE
+    Thirteen vendors is enough pairs but not enough diversity. Most modern SDKs
+    are themselves generated, so training on them and testing on them would learn
+    a competitor's conventions rather than human craft. Before mining, expand and
+    stratify.
+
+    Target around thirty vendors with both a public spec and a published
+    TypeScript or Python SDK, labeled by PROVENANCE and DOMAIN:
+      provenance: handwritten, stainless-generated, speakeasy-generated, other.
+        Determine it from evidence (repo README, generator banner in the source,
+        .stats.yml or similar), never by guessing, and record the evidence.
+      domain: payments, communications, infrastructure, data, devtools, commerce,
+        AI, other.
+    The handwritten family must be well represented; candidates include Stripe,
+    Twilio, Slack, GitHub, Shopify, SendGrid, Mailgun, Dropbox, Box, Asana.
+    Train and test splits must each contain every provenance family. A split that
+    trains on generated SDKs and tests on generated SDKs proves nothing; say so
+    in the report if the data forces it.
+
+    Then run `adapt` across every installed vendor package. For each matched pair
     record: HTTP method, path, spec operationId, the human method path
     (namespace plus method), the vendor, and the match confidence. Write the
     dataset to `experiments/semantic/pairs.json` with a row count per vendor.
@@ -77,9 +98,17 @@ S1. MINE THE CORPUS AND MEASURE THE BASELINE
     (for example alphabetical, first eight train, rest test), never by which
     vendors look favourable.
     Then measure MN and MNR with today's generator. No changes yet.
-    Exit: the dataset exists, the split is declared, and the baseline numbers are
-    in CAMPAIGN.md. If fewer than a few hundred pairs can be extracted, say so
-    and treat the shortfall as the finding.
+    Report pair counts three ways: per vendor, per provenance family, and per
+    role class once S2 defines them. A role class with fewer than about thirty
+    training examples is too thin to derive a rule from; mark it thin and leave
+    its behaviour unchanged rather than inventing a rule on five samples.
+
+    Exit: the dataset exists, the split is declared with both families present on
+    each side, the per-family and per-vendor counts are published, and the
+    baseline MN and MNR are in CAMPAIGN.md. If a vendor cannot be paired (no
+    installable SDK, no mappable methods), record why and move on. If the whole
+    corpus lands under a few hundred pairs, that shortfall is the finding and the
+    campaign stops at S1 rather than deriving rules from thin data.
 
 S2. THE ROLE PASS
     Derive a closed role list from the train split, not from imagination. For
