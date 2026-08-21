@@ -44,7 +44,7 @@ The same scenario through live HTTP and the clients we execute. Published first.
 
 An IR: resources, operations, schemas, auth, nullability, enums, required fields, pagination query names, error statuses, deprecation.
 
-It does not understand streaming, webhooks, or undocumented paths.
+It understands reference-server SSE. It does not understand live third-party streams, webhooks, or undocumented paths.
 
 ## What happens when an API changes
 

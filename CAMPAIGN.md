@@ -125,7 +125,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 | D5 pagination walk | closed | wd-050 yes with HTTP repro; Harbor listAll and PokeAPI 2-page walk stay green |
 | D6 streaming | closed | wd-011, wd-039, wd-067 yes on reference SSE; wd-063 stays no (Realtime socket) |
 | D7 integrator command | closed | `lockstep trust` writes PokeAPI and Polar slice folders; help/README tell both sides |
-| D8 sweep | open | docs and final report match post-depth truth |
+| D8 sweep | closed | docs and this report match 43 / 30 / 27 on 70; tarball check stays green |
 
 ### BLOCKED
 
@@ -133,7 +133,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 
 ### Attempt
 
-D8: docs, help, website, limitations, and this file's final report match post-depth truth. Tarball install still reaches lockstep check green.
+DONE. Depth gates D1-D8 are closed. Do not pad.
 
 ### Work log
 
@@ -144,7 +144,38 @@ D8: docs, help, website, limitations, and this file's final report match post-de
 - D4: query explode versus comma-join, plus recorded response content-type/pagination/rate-limit headers. wd-054 and wd-065 no→yes (`test/wire-equality.test.ts`). Harbor/Polar check green. M1 34/30→37/30 (26 yes / 21 partial / 23 no). 167 tests. `3a20820`.
 - D5: bounded GET page walk in the harness. wd-050 no→yes (`test/paginate.test.ts`): last-id-as-after duplicates on a descending list vs HTTP `next_cursor`. Harbor listAll 5 items matches HTTP. PokeAPI 2 pages, 4 unique names. Polar slice check stayed 0 findings. M1 37/30→39/30 (27 yes / 21 partial / 22 no). 172 tests. `3815b0d`.
 - D6: reference SSE + event-sequence compare. Generated TS/PY stay green on the same stream. wd-011 and wd-039 no→yes (required logprobs / name omitted on the wire). wd-067 no→yes (audio transcript type remap). wd-063 stays no: Realtime websocket models, not reference SSE. Live streaming out of scope. M1 39/30→43/30 (30 yes / 21 partial / 19 no). 178 tests. M3 not rerun: stream helpers emit only when `op.stream`; no corpus spec has `text/event-stream`. `c3e517b`.
-- D7: `lockstep trust` writes VERDICT.md, spec-wire.md, surface-lag.md. Polar slice vs reference HTTP: 0 spec findings, Polar registry lag named. PokeAPI live GET 2/2 200, required fields held. Token never written. README/help name provider loop and integrator command. 181 tests.
+- D7: `lockstep trust` writes VERDICT.md, spec-wire.md, surface-lag.md. Polar slice vs reference HTTP: 0 spec findings, Polar registry lag named. PokeAPI live GET 2/2 200, required fields held. Token never written. README/help name provider loop and integrator command. 181 tests. `40324ac`.
+- D8: public copy now says 43% / 30% / 27% on the unfiltered 70. `lockstep trust` is in help, README, cli.md, verification.md, getting-started. Website home and misses.html match. Limitations name what stays out. Tarball install still reaches `lockstep check` green.
+
+### Report
+
+Before depth: M1 20/31 (14 yes / 22 partial / 34 no). M3 98/98/98. M4 146 tests claimed.
+
+After depth: M1 43/30 (30 yes / 21 partial / 19 no). M3 98/98/98 (stream helpers gated on `op.stream`; no corpus spec has event-stream). M4 green, 181 tests.
+
+| Taxonomy | yes | partial | no |
+| --- | ---: | ---: | ---: |
+| schema | 13 | 5 | 7 |
+| generated_code | 4 | 5 | 3 |
+| deserialization | 4 | 2 | 1 |
+| serialization | 3 | 4 | 0 |
+| transport | 3 | 1 | 0 |
+| version | 1 | 3 | 4 |
+| pagination | 1 | 0 | 1 |
+| docs | 1 | 0 | 2 |
+| behavior | 0 | 1 | 0 |
+| semantic | 0 | 0 | 1 |
+| **70** | **30** | **21** | **19** |
+
+Target was 40 full. Landed 43. Every new yes has an HTTP repro.
+
+What stays out: languages we do not execute, webhooks, live third-party streaming (reference SSE only), undocumented paths that never enter the IR, optional-vs-required when the field is present (wd-055), named optional keys that are not extras (wd-066).
+
+Honest leftover no rows that a later machine pass could still try: wd-001 (missing paths), wd-008 (dropped Promise generics), wd-019 (advertised format vs bytes), wd-032 (swagger int64 format), wd-044 (client list pagination properties), wd-058 (removed spec field still read). The rest are language, webhook, or process locked.
+
+### Next thing only a human can do
+
+Get one real sandbox (Polar first) or decide the package stays private. `lockstep trust` is ready for a stranger spec. Sending Polar outreach is still a human send.
 
 ### STEERING
 

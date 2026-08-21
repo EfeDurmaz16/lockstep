@@ -50,10 +50,13 @@ pnpm lockstep propose
 pnpm lockstep check
 pnpm lockstep serve
 LOCKSTEP_TOKEN=... pnpm lockstep audit --out lockstep-audit
+pnpm lockstep trust --out lockstep-trust
 pnpm lockstep diff --observe
 ```
 
 `check` generates SDKs, starts a local reference server from the model, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
+
+`trust` is the integrator command. It GETs the live base URL, judges the spec against the wire, and names published-SDK lag from the adapter registry. No accounts.
 
 `diff` is predicted impact. Exit 0. `diff --observe` starts the v2 reference server and marks which predicted breaks also fail at runtime. `diff --observe --base-url` GETs a live host. It does not POST. It exits 1 only when a predicted removal is gone.
 
@@ -63,4 +66,4 @@ See `docs/config.md`, `docs/cli.md`, `docs/generate.md`, `docs/verification.md`,
 
 ## What this is not
 
-A Speakeasy replacement. A hosted control plane. A claim that we catch most public SDK incidents. On 70 unfiltered cases we catch 20%, partial 31%, miss 49%. See `/misses.html` and `experiments/research/taxonomy.md`.
+A Speakeasy replacement. A hosted control plane. A claim that we catch most public SDK incidents. On 70 unfiltered cases we catch 43%, partial 30%, miss 27%. See `/misses.html` and `experiments/research/taxonomy.md`.

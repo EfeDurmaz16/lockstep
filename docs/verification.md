@@ -2,14 +2,17 @@
 
 HTTP is the oracle. Compile success is not conformance.
 
-## Two commands
+## Three commands
 
 | Command | What it compares | Server |
 | --- | --- | --- |
 | `lockstep check` | Generated TypeScript and Python | Local reference server from the spec |
 | `lockstep audit` | Published clients you already ship | Live `api.baseUrl` |
+| `lockstep trust` | Spec vs live GET, plus registry surface lag | Live `--base-url` or the spec server |
 
 `check` is a generator smoke test. It is not a published-client audit.
+
+`trust` is for the integrator who does not own the API. GET only. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
 
 `audit` needs adapters. `lockstep adapt` can draft one from a throwaway npm or PyPI install. It does not install into the project. Review the draft, then point `clients[].path` at that file. The file does not have to be named `sdk.py`.
 

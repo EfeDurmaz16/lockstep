@@ -7,9 +7,9 @@ Scoring is against the harness in `src/harness.ts` today: same scenario through 
 
 ## Headline number (keep this)
 
-**wd-001..070, unfiltered: Yes 14 (20%). Partial 22 (31%). No 34 (49%).**
+**wd-001..070, unfiltered (depth 2026-08-21): Yes 30 (43%). Partial 21 (30%). No 19 (27%).**
 
-The website and sales copy use this set. Pass 3 searched for throw and serialize tickets and skipped streams, webhooks, types-only, Go/Java/.NET, and missing-from-spec paths. Blending that batch into 29% yes would wash the miss rate.
+Campaign G9 closed at 14 / 22 / 34. Depth D1-D6 flipped spec-vs-wire, surface lag, types-only debt, query/header equality, pagination walks, and reference SSE. Every new yes cites a repro. Do not blend pass 3 (wd-071..100) into this headline.
 
 ## Counts by taxonomy (all 100)
 

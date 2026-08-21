@@ -4,9 +4,9 @@ Lockstep is not ready as a company product. The engine is usable on Harbor and o
 
 ## What we miss
 
-Of 70 public SDK incidents, today's harness would catch 20%. 31% are partial. 49% are misses. That is 14 yes, 22 partial, 34 no. The list is public: `apps/web/misses.html` and `experiments/research/taxonomy.md`.
+Of 70 public SDK incidents, today's harness would catch 43%. 30% are partial. 27% are misses. That is 30 yes, 21 partial, 19 no. The list is public: `apps/web/misses.html` and `experiments/research/taxonomy.md`.
 
-We miss undocumented paths, streaming, package skew we do not execute, webhooks, and languages we do not run. Types-only lies are caught only when `lockstep types` has a published `.d.ts` / `.pyi` and a GET URL. The client is not executed in that mode.
+We still miss undocumented paths that never enter the IR, languages we do not execute, webhooks, live third-party streaming, and package clocks we do not run. Reference-server SSE is in. Live OpenAI or Realtime sockets are not. Types-only lies are caught only when `lockstep types` has a published `.d.ts` / `.pyi` and a GET URL. The client is not executed in that mode.
 
 ## What the numbers are not
 
@@ -30,3 +30,4 @@ Harbor code-mode MCP completed 20/20 bakeoff tasks. That is not a paid-LLM sessi
 - Whop official TS/Python vs `GET /users/j` is external validation. Not a customer. The published docs OpenAPI is a plant-store stub
 - `includeGenerated` defaults false. Customer audits compare published clients to HTTP
 - Live third-party hosts are GET only. POST only against our own reference servers
+- `lockstep trust` is GET only. Token from `LOCKSTEP_TOKEN`, never written
