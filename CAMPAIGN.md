@@ -197,7 +197,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (181) | green (231) | green |
+| M4 | `pnpm check` | green (181) | green (236) | green |
 
 ### Gates
 
@@ -212,12 +212,14 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K7 agent surface | closed | claim 3 executable; Harbor 20/20 + polar-slice 10/10; tools/list 277 tokens on Harbor and 275 on a 2000-op spec |
 | K8 executable docs | closed | claim 4 executable; Harbor + polar-slice + pokeapi-slice; a broken example and an unlabeled Go fence fail |
 | K9 one conformance command | closed | `lockstep check` proves all four claims; Harbor + polar-slice + pokeapi-slice + Jikan; leftover `ci/lockstep.yml` uses it; seeded CLI and docs breaks name the claim |
-| K10 benchmark | open | three-column report for five pairs; remaining gap recorded here |
+| K10 benchmark | closed | three-column report for Stripe, Polar, Cloudflare, Square, Adyen; gap recorded here |
 | K11 kit deliverable | open | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | open | public copy matches kit truth; tarball still green |
 
 ### STEERING (reviewer, read every cycle)
 
+- K13 consequence (do not forget at close): the async Python client did not exist during K10, so the benchmark's Python column covers sync only. After K13 lands, re-run the K10 scoring and the four claims for the Python surface and update `experiments/benchmark/REPORT.md`. Do not let the final report imply async was benchmarked when it was not.
+- K10 read by the reviewer: the honest result is that we win the regex rubric on all five and LOSE the blind panel on four of five, and claim 1 fails on every real pair. That is the finding, not a footnote. K11 and K12 must not describe the kit as beating hand-written SDKs. The defensible sentence is that the kit ships proof no generator ships, and that on real specs the proof currently fails, with a named list of why. Fix what is fixable in K11; write the rest into limitations.
 - K10 blind panel integrity: stripping vendor names is not anonymization. Machine-generated code announces itself through uniform comment style, identical method shapes across every resource, and a generated-by banner. Before sending an excerpt: remove banners and file headers, pick excerpts of comparable length from a comparable part of the surface (one resource module plus the error type, not our whole client against their fragment), normalize brand identifiers on BOTH sides, and never tell the reviewer that one sample is generated. Ask the reviewer to state which sample they believe is hand written and why; if reviewers identify ours at well above chance, report that as the finding rather than burying it. Also report the per-reviewer spread, not just the mean, and keep the raw prompts and replies as artifacts.
 - HUMAN DECISION on async Python (supersedes the K5 sync-only line, now written in DECISIONS.md): the kit ships BOTH sync and async Python clients, both proven with the same wire tests. Do not reopen this mid-K10. Add it as gate K13 after K12: async client generated from the same IR, retries/idempotency/timeout/last_response proven against a real server exactly as the sync client is, PY rubric scored for both, and `lockstep check` covering the async surface too. Sync stays as the default import.
 - K5 hold: sync-first is fine to build now (it is a prerequisite either way), but do NOT write "sync only, permanently" into DECISIONS.md as a settled product decision. Async Python is a gestalt API-shape call for the human, not the agent: the product sentence is agent readiness, and Python agent runtimes are mostly async. Record it in DECISIONS.md as "sync shipped first, async pending a human decision" and put the async question in BLOCKED. Build sync, prove sync, move to K6.
@@ -235,7 +237,7 @@ Async Python: sync is shipped and proven. Whether to add a second async client i
 
 ### Attempt
 
-K10: generate from the five public specs, score us versus the installed packages, run the four claims on a slice, and send anonymized excerpts to three reviewers. Record the gap even when we lose.
+K10 closed. Next: K11 kit deliverable. One command writes the customer folder from a cold spec. SOW matches. A stranger can follow the README to regenerate.
 
 ### Work log
 
@@ -250,3 +252,4 @@ K10: generate from the five public specs, score us versus the installed packages
 - K7: kit root `AGENTS.md` names `lockstep check` and `lockstep generate`. `callTool` returns `isError: true` on a Harbor 404 and throws for unknown tool or missing code. Execute JSON equals the SDK for customer get and list (claim 3). Search for a missing operation id returns empty. Harbor bakeoff 20/20. Polar-slice bakeoff 10/10 on the reference server. Resource namespaces bind methods from the prototype so a Polar `health` resource cannot shadow `health()`. MCP-02 now counts the `tools` array, not every `"name"` in `mcp.ts`, and fails only when tools grow on a spec larger than 15 operations (pokeapi and sse were false fails). MCP-08 requires `isError: true`. Token budget: Harbor 277, fat-2000 275. Harbor MCP 8/8. MD 76.1 → 81.3. ME 81.4 unchanged. M4 220. `dff8aec`.
 - K8: generated README uses a seed get (`customer_1` / `user_1`), documents the JSON the reference server returns, and labels Go unrunnable. `docs-run` compiles TypeScript and Python, hits HTTP, and compares printed JSON to that block. Harbor 2/0, polar-slice 2/0, pokeapi-slice 2/0. A lied `customer_missing` example fails. An unlabeled Go fence fails as a skipped example. DOC-05 now reads the first snippet constructor (`new ClassName`), not the first `export class` in the file (that was ApiError and a false fail). DOC-08 requires an `unrunnable` label and a JSON block on live TypeScript fences. The checker cannot run HTTP; the suite does. exampleValue caps recursion so a Node-to-child schema cannot blow the stack. MD 81.3 → 85.8. ME 81.4 → 81 (82.6 / 78.3 / 91.3 / 79.2 / 73.7). Every exemplar still >= 70. Harbor remaining fails are PKG-*. MC 3 of 4. M4 226. `2086ed4`.
 - K9: `lockstep check` now proves all four claims on one reference server and names which claim failed. Harbor, polar-slice, pokeapi-slice, and Jikan are green. A CLI print lie fails claim 2. A `customer_missing` README fails claim 4. Leftover `ci/lockstep.yml` (and `examples/github/lockstep.yml`) keep `pnpm lockstep check`. wrapList now uses the spec collection key (`$.results` for PokeAPI), and seed ids follow the get schema type (integer 1, not `pokemon_1`). The 98-spec generation lab still runs claim 1 only. MC 4 of 4. M4 231. `9be405e`.
+- K10: generated from the five public specs (Stripe 621, Polar 186, Cloudflare 3334, Square 334, Adyen 28 ops), scored a 16-op slice against the installed packages, ran the four claims on the reference server, and sent anonymized excerpts to opus, sol, and grok. Rubric: we win all five (100 / 84.8 / 91.7 / 87 / 86 vs 82.6 / 78.3 / 91.3 / 79.2 / 73.7). That column is regex. Proof: claim 1 fails every pair (Python TypedDict `|`, Polar `BenefitCustom` undefined, Square/Adyen envelope drift). Blind panel: Polar, Cloudflare, Square, Adyen ship the vendor; Stripe is split. MD 85.8 is above the exemplar median 79.2 and is not a taste win. Report in `experiments/benchmark/REPORT.md`. M4 236.
