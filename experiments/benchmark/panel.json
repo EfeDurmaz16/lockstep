@@ -1,0 +1,20 @@
+{
+  "reviewers": ["opus", "sol", "grok"],
+  "scores": [
+    {"reviewer":"opus","pair":"stripe","readabilityA":4,"readabilityB":5,"ergonomicsA":6,"ergonomicsB":5,"ship":"neither","note":"A has a broken string literal and a duplicated condition, B leaks raw operation ids like GetCustomers next to friendly aliases."},
+    {"reviewer":"opus","pair":"polar","readabilityA":8,"readabilityB":4,"ergonomicsA":8,"ergonomicsB":4,"ship":"a","note":"A documents scopes and options and returns a real page iterator, B repeats huge inline query unions and bind boilerplate with inconsistent method names."},
+    {"reviewer":"opus","pair":"cloudflare","readabilityA":3,"readabilityB":6,"ergonomicsA":3,"ergonomicsB":7,"ship":"b","note":"A exposes forty-character method keys and maps list to a device settings getter, B is only imports but shows a tidy resource tree and typed pagination shapes."},
+    {"reviewer":"opus","pair":"square","readabilityA":7,"readabilityB":4,"ergonomicsA":8,"ergonomicsB":4,"ship":"a","note":"A gives nested sub-clients with doc examples and typed pages, B mixes get/list with CreateCustomer and returns AsyncGenerator<unknown>."},
+    {"reviewer":"opus","pair":"adyen","readabilityA":7,"readabilityB":4,"ergonomicsA":4,"ergonomicsB":5,"ship":"neither","note":"A is readable but only exposes endpoint constants and a timeout setter, B groups resources yet names methods post_payments_paymentPspReference_captures."},
+    {"reviewer":"sol","pair":"stripe","readabilityA":4,"readabilityB":6,"ergonomicsA":4,"ergonomicsB":6,"ship":"b","note":"B is clearer despite bulky generated resource types."},
+    {"reviewer":"sol","pair":"polar","readabilityA":9,"readabilityB":5,"ergonomicsA":9,"ergonomicsB":5,"ship":"a","note":"A offers clear methods, useful docs, and focused types."},
+    {"reviewer":"sol","pair":"cloudflare","readabilityA":4,"readabilityB":7,"ergonomicsA":5,"ergonomicsB":8,"ship":"b","note":"B has a cleaner modular resource structure."},
+    {"reviewer":"sol","pair":"square","readabilityA":9,"readabilityB":5,"ergonomicsA":9,"ergonomicsB":6,"ship":"a","note":"A provides consistent resources, strong documentation, and natural calls."},
+    {"reviewer":"sol","pair":"adyen","readabilityA":8,"readabilityB":4,"ergonomicsA":6,"ergonomicsB":4,"ship":"a","note":"A is limited but coherent while B exposes awkward operation names."},
+    {"reviewer":"grok","pair":"stripe","readabilityA":4,"readabilityB":6,"ergonomicsA":6,"ergonomicsB":4,"ship":"a","note":"A has domain errors and a real client, despite messy init; B groups resources but mixes unguessable operation names."},
+    {"reviewer":"grok","pair":"polar","readabilityA":8,"readabilityB":5,"ergonomicsA":8,"ergonomicsB":5,"ship":"a","note":"A is a typed resource client with pagination and per-call options; B leaks prefixed names and weakens types with unknown."},
+    {"reviewer":"grok","pair":"cloudflare","readabilityA":3,"readabilityB":5,"ergonomicsA":3,"ergonomicsB":6,"ship":"b","note":"B is a modular resource barrel with real pagination types; A's method names are unusable operation-id dumps."},
+    {"reviewer":"grok","pair":"square","readabilityA":9,"readabilityB":4,"ergonomicsA":9,"ergonomicsB":4,"ship":"a","note":"A has nested typed clients, pages, and documented examples; B mixes casings and maps list to the wrong call."},
+    {"reviewer":"grok","pair":"adyen","readabilityA":8,"readabilityB":3,"ergonomicsA":5,"ergonomicsB":2,"ship":"a","note":"A is a small documented config client; B dumps HTTP paths as method names and misgroups operations."}
+  ]
+}

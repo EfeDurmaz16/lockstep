@@ -1,0 +1,402 @@
+{
+  "version": "kit-benchmark-0.1",
+  "pairs": [
+    {
+      "id": "stripe",
+      "specOps": 621,
+      "sliceOps": 16,
+      "oursStandard": 100,
+      "oursTotal": 100,
+      "theirsStandard": 82.6,
+      "theirsFail": [
+        "TS-03",
+        "DOC-05",
+        "PKG-03",
+        "PKG-08"
+      ],
+      "oursFail": [],
+      "claims": [
+        {
+          "id": "1",
+          "title": "SDK equals HTTP",
+          "ok": false,
+          "detail": "223 findings\n  unauthorized-list / generated Python / list without token: published client did not execute: TypeError: unsupported operand type(s) for |: '_TypedDictMeta' and '_TypedDictMeta'\n  product-lifecycle / generated TypeScript / get created product: generated TypeScript failed while HTTP succeeded: get created product.current_prices_per_metric_ton: missing required field\n  product-lifecycle / generated Python / create product: published client did not execute: TypeError: unsupported operand type(s) for |: '_TypedDictMeta' and '_TypedDictMeta'\n  product-lifecycle / generated Python / get created product: published client did not execute: TypeError: unsupported operand type(s) for |: '_TypedDictMeta' and '_TypedDictMeta'\n  product-lifecycle / spec / get created product: spec: $.current_prices_per_metric_ton: missing required field\n  product-lifecycle / spec / get created product: spec: $.metric_tons_available: missing required field\n  product-lifecycle / spec / get created product: spec: $.suppliers: missing required field\n  product-lifecycle / spec / get created product: spec: $.object: expected one of climate.product"
+        },
+        {
+          "id": "2",
+          "title": "CLI equals SDK",
+          "ok": false,
+          "detail": "no comparable GET or list"
+        },
+        {
+          "id": "3",
+          "title": "MCP execute equals SDK",
+          "ok": false,
+          "detail": "no comparable GET or list"
+        },
+        {
+          "id": "4",
+          "title": "documented examples run",
+          "ok": false,
+          "detail": "documented examples did not run"
+        }
+      ],
+      "claimsOk": false,
+      "oursFirst": false,
+      "note": "parsed 621 operations from experiments/benchmark/specs/stripe.spec; slice 16 operations on customers, charges, products, accept, account, account-links; vendor standard 82.6; check fail 1:fail 2:fail 3:fail 4:fail"
+    },
+    {
+      "id": "polar",
+      "specOps": 186,
+      "sliceOps": 16,
+      "oursStandard": 84.8,
+      "oursTotal": 85.4,
+      "theirsStandard": 78.3,
+      "theirsFail": [
+        "TS-01",
+        "TS-05",
+        "TS-10",
+        "DOC-05",
+        "PKG-04"
+      ],
+      "oursFail": [
+        "CLI-07",
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ],
+      "claims": [
+        {
+          "id": "1",
+          "title": "SDK equals HTTP",
+          "ok": false,
+          "detail": "219 findings\n  list-orders-page-2 / generated Python / list orders page 1: generated Python failed while HTTP succeeded: NameError: name 'BenefitCustom' is not defined\n  list-orders-page-2 / generated Python / list orders page 2: generated Python failed while HTTP succeeded: NameError: name 'BenefitCustom' is not defined\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].modified_at: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].billing_name: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].billing_address: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].invoice_number: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].receipt_number: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].seats: expected union, observed null"
+        },
+        {
+          "id": "2",
+          "title": "CLI equals SDK",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "title": "MCP execute equals SDK",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "title": "documented examples run",
+          "ok": false,
+          "detail": "python: Traceback (most recent call last):\n  File \"/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-h1KQcR/example.py\", line 2, in <module>\n    from sdk import PolarClient\n  File \"/private/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-h1KQcR/sdk.py\", line 347, in <module>\n    Benefit = BenefitCustom | BenefitDiscord | BenefitGitHubRepository | BenefitDownloadables | BenefitLicenseKeys | BenefitMeterCredit | BenefitFeatureFlag | BenefitSlackSharedChannel\nNameError: name 'BenefitCustom' is not defined"
+        }
+      ],
+      "claimsOk": false,
+      "oursFirst": false,
+      "note": "parsed 186 operations from experiments/benchmark/specs/polar.spec; slice 16 operations on customers, products, orders, checkouts; vendor standard 78.3; check fail 1:fail 2:ok 3:ok 4:fail"
+    },
+    {
+      "id": "cloudflare",
+      "specOps": 3334,
+      "sliceOps": 16,
+      "oursStandard": 91.7,
+      "oursTotal": 92.9,
+      "theirsStandard": 91.3,
+      "theirsFail": [
+        "TS-01",
+        "PKG-04"
+      ],
+      "oursFail": [
+        "DOC-05"
+      ],
+      "claims": [
+        {
+          "id": "1",
+          "title": "SDK equals HTTP",
+          "ok": false,
+          "detail": "16 findings\n  unauthorized-list / generated Python / list without token: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'\n  list-accounts-page-2 / generated TypeScript / list accounts page 1: generated TypeScript failed while HTTP succeeded: list accounts page 1: expected object\n  list-accounts-page-2 / generated TypeScript / list accounts page 2: generated TypeScript failed while HTTP succeeded: list accounts page 2: expected object\n  list-accounts-page-2 / generated Python / list accounts page 1: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'\n  list-accounts-page-2 / generated Python / list accounts page 2: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'\n  list-accounts-page-2 / spec / list accounts page 1: spec: $: expected object, observed array\n  list-accounts-page-2 / spec / list accounts page 2: spec: $: expected object, observed array\n  account-lifecycle / generated Python / create account: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'"
+        },
+        {
+          "id": "2",
+          "title": "CLI equals SDK",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "title": "MCP execute equals SDK",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "title": "documented examples run",
+          "ok": false,
+          "detail": "python: Traceback (most recent call last):\n  File \"/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-HK4qnE/example.py\", line 2, in <module>\n    from sdk import CloudflareClient\n  File \"/private/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-HK4qnE/sdk.py\", line 182, in <module>\n    aaa_audit_logs_response_collection_schema = dict[str, object] | aaa_api_response_common\nTypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'"
+        }
+      ],
+      "claimsOk": false,
+      "oursFirst": true,
+      "note": "parsed 3334 operations from experiments/benchmark/specs/cloudflare.spec; slice 16 operations on accounts, zero-trust-accounts, account-user-group-members, account-user-groups; vendor standard 91.3; check fail 1:fail 2:ok 3:ok 4:fail"
+    },
+    {
+      "id": "square",
+      "specOps": 334,
+      "sliceOps": 16,
+      "oursStandard": 87,
+      "oursTotal": 87.5,
+      "theirsStandard": 79.2,
+      "theirsFail": [
+        "TS-01",
+        "TS-05",
+        "DOC-05",
+        "PKG-07",
+        "PKG-08"
+      ],
+      "oursFail": [
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ],
+      "claims": [
+        {
+          "id": "1",
+          "title": "SDK equals HTTP",
+          "ok": false,
+          "detail": "461 findings\n  payment-lifecycle / generated TypeScript / create payment: generated TypeScript failed while HTTP succeeded: create payment.payment.risk_evaluation.status: missing required field\n  payment-lifecycle / generated TypeScript / get created payment: generated TypeScript failed while HTTP succeeded: get created payment.payment.risk_evaluation.status: missing required field\n  payment-lifecycle / spec / create payment: spec: $.payment.risk_evaluation.status: missing required field\n  payment-lifecycle / spec / get created payment: spec: $.payment.risk_evaluation.status: missing required field\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.custom_unit: expected object, observed null\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.area_unit: expected string, observed null\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.length_unit: expected string, observed null\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.volume_unit: expected string, observed null"
+        },
+        {
+          "id": "2",
+          "title": "CLI equals SDK",
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "title": "MCP execute equals SDK",
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
+        },
+        {
+          "id": "4",
+          "title": "documented examples run",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ],
+      "claimsOk": false,
+      "oursFirst": false,
+      "note": "parsed 334 operations from experiments/benchmark/specs/square.spec; slice 16 operations on customers, customersegments, payments, orders, catalog; vendor standard 79.2; check fail 1:fail 2:ok 3:ok 4:ok"
+    },
+    {
+      "id": "adyen",
+      "specOps": 28,
+      "sliceOps": 16,
+      "oursStandard": 86,
+      "oursTotal": 86.7,
+      "theirsStandard": 73.7,
+      "theirsFail": [
+        "TS-02",
+        "TS-10",
+        "PKG-01",
+        "PKG-03",
+        "PKG-08"
+      ],
+      "oursFail": [
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ],
+      "claims": [
+        {
+          "id": "1",
+          "title": "SDK equals HTTP",
+          "ok": false,
+          "detail": "16 findings\n  payment-link-lifecycle / generated TypeScript / create payment-link: generated TypeScript failed while HTTP succeeded: create payment-link.amount: expected object\n  payment-link-lifecycle / generated TypeScript / get created payment-link: generated TypeScript failed while HTTP succeeded: get created payment-link.amount: expected object\n  payment-link-lifecycle / generated TypeScript / get updated payment-link: generated TypeScript failed while HTTP succeeded: get updated payment-link.amount: expected object\n  payment-link-lifecycle / spec / create payment-link: spec: $.amount: expected object, observed string\n  payment-link-lifecycle / spec / get created payment-link: spec: $.amount: expected object, observed string\n  payment-link-lifecycle / spec / get updated payment-link: spec: $.amount: expected object, observed string\n  payment-lifecycle / spec / create payment: spec: $.id: extra field not in spec\n  payment-lifecycle / spec / get created payment: spec: $.brands: extra field not in spec"
+        },
+        {
+          "id": "2",
+          "title": "CLI equals SDK",
+          "ok": true,
+          "detail": "1 CLI --json call matched JSON.stringify of the SDK"
+        },
+        {
+          "id": "3",
+          "title": "MCP execute equals SDK",
+          "ok": true,
+          "detail": "1 execute call matched the SDK"
+        },
+        {
+          "id": "4",
+          "title": "documented examples run",
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
+        }
+      ],
+      "claimsOk": false,
+      "oursFirst": false,
+      "note": "parsed 28 operations from corpus/raw/adyen-checkout.json; slice 16 operations on payments, donations, modifications, orders, payment-links; vendor standard 73.7; check fail 1:fail 2:ok 3:ok 4:ok"
+    }
+  ],
+  "panel": [
+    {
+      "reviewer": "opus",
+      "pair": "stripe",
+      "readabilityA": 4,
+      "readabilityB": 5,
+      "ergonomicsA": 6,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "note": "A has a broken string literal and a duplicated condition, B leaks raw operation ids like GetCustomers next to friendly aliases."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "note": "A documents scopes and options and returns a real page iterator, B repeats huge inline query unions and bind boilerplate with inconsistent method names."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "cloudflare",
+      "readabilityA": 3,
+      "readabilityB": 6,
+      "ergonomicsA": 3,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "note": "A exposes forty-character method keys and maps list to a device settings getter, B is only imports but shows a tidy resource tree and typed pagination shapes."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "square",
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "note": "A gives nested sub-clients with doc examples and typed pages, B mixes get/list with CreateCustomer and returns AsyncGenerator<unknown>."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "adyen",
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "note": "A is readable but only exposes endpoint constants and a timeout setter, B groups resources yet names methods post_payments_paymentPspReference_captures."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "stripe",
+      "readabilityA": 4,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "note": "B is clearer despite bulky generated resource types."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "polar",
+      "readabilityA": 9,
+      "readabilityB": 5,
+      "ergonomicsA": 9,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "note": "A offers clear methods, useful docs, and focused types."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "cloudflare",
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "note": "B has a cleaner modular resource structure."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "square",
+      "readabilityA": 9,
+      "readabilityB": 5,
+      "ergonomicsA": 9,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "note": "A provides consistent resources, strong documentation, and natural calls."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "adyen",
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 6,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "note": "A is limited but coherent while B exposes awkward operation names."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "stripe",
+      "readabilityA": 4,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "note": "A has domain errors and a real client, despite messy init; B groups resources but mixes unguessable operation names."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "note": "A is a typed resource client with pagination and per-call options; B leaks prefixed names and weakens types with unknown."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "cloudflare",
+      "readabilityA": 3,
+      "readabilityB": 5,
+      "ergonomicsA": 3,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "note": "B is a modular resource barrel with real pagination types; A's method names are unusable operation-id dumps."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "square",
+      "readabilityA": 9,
+      "readabilityB": 4,
+      "ergonomicsA": 9,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "note": "A has nested typed clients, pages, and documented examples; B mixes casings and maps list to the wrong call."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "adyen",
+      "readabilityA": 8,
+      "readabilityB": 3,
+      "ergonomicsA": 5,
+      "ergonomicsB": 2,
+      "ship": "a",
+      "note": "A is a small documented config client; B dumps HTTP paths as method names and misgroups operations."
+    }
+  ]
+}

@@ -215,6 +215,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K10 benchmark | closed | three-column report for Stripe, Polar, Cloudflare, Square, Adyen; gap recorded here |
 | K11 kit deliverable | open | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | open | public copy matches kit truth; tarball still green |
+| K13 async Python | open | both sync and async clients, same wire tests, check covers async, PY rubric for both |
 
 ### STEERING (reviewer, read every cycle)
 
@@ -233,7 +234,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### BLOCKED
 
-Async Python: sync is shipped and proven. Whether to add a second async client is a human product call (agent runtimes are mostly async). Do not emit AsyncClient until that call is written here.
+None. Async Python is decided (K13 after K12): both clients, both proven. Do not emit AsyncClient before that gate.
 
 ### Attempt
 

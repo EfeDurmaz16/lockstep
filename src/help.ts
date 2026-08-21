@@ -49,6 +49,7 @@ Lab
   ci-proof
   mcp-bakeoff
   docs-run
+  kit-benchmark
   dx-score <dir> [--json]
   dx-score --baseline [--out dir]
   incident-rules [--out dir]
@@ -180,6 +181,13 @@ polar-slice-session.json. Lab command.
 Compile and run generated README examples against the reference server.
 Compares printed JSON to the documented output. A mismatch exits 1.
 Writes experiments/docs/REPORT.md. Lab command.
+`,
+  "kit-benchmark": `lockstep kit-benchmark
+
+Score generated kits from the Stripe, Polar, Cloudflare, Square, and
+Adyen public specs against the installed packages. Runs the four claims
+on a 16-operation slice. Writes experiments/benchmark/REPORT.md.
+Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

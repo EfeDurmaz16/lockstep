@@ -31,6 +31,8 @@ __pycache__/
 .pytest_cache/
 experiments/dx-score/vendor/
 experiments/dx-score/generated/
+experiments/benchmark/specs/
+experiments/benchmark/out/
 **/.sdk.js
 .venv/
 .tmp/
