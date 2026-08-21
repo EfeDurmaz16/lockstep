@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
-import { clientClassName, generateSurfaces, kitCalls } from "./generate.js";
+import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
@@ -149,6 +149,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       className: clientClassName(ir),
       kind: "generated",
     },
+    {
+      id: "generated-py-async",
+      label: "generated Python async",
+      language: "py",
+      path: join(dir, "sdk.py"),
+      className: asyncClientClassName(ir),
+      kind: "generated",
+    },
   ];
 
   let findings = 0;
@@ -168,8 +176,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       ok: findings === 0,
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
-        : scenarios.length
-          ? `${scenarios.length} scenarios, TypeScript and Python matched HTTP`
+          : scenarios.length
+          ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
           : "no runnable scenarios",
     });
 
@@ -291,5 +299,6 @@ export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string)
   const http = await runHttp(ir, steps, { baseUrl, token });
   const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl, token });
   const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, { baseUrl, token });
-  return compare(http, [...ts, ...py], ir.schemas).mismatches.length;
+  const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, { baseUrl, token });
+  return compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches.length;
 }

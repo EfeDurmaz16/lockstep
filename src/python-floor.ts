@@ -44,7 +44,7 @@ export function pythonArgv(floor: PythonFloor | string = DEFAULT_PYTHON_FLOOR): 
   const parsed = typeof floor === "string" ? parsePythonFloor(floor) : floor;
   return {
     command: "uv",
-    args: ["run", "--python", parsed.text, "--with", "typing-extensions", "python"],
+    args: ["run", "--python", parsed.text, "--with", "typing-extensions", "--with", "httpx", "python"],
   };
 }
 

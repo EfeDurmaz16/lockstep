@@ -304,6 +304,7 @@ export function formatBenchmark(pairs: PairResult[], panel: PanelScore[]): strin
     theirsWins.length ? `Rubric: they score higher on ${theirsWins.join(", ")}.` : "Rubric: no pair outscores us on the standard column.",
     proofGap(pairs),
     "Proof is only against the reference server built from the spec. It does not say their published client matches live HTTP.",
+    "Python: lockstep check now runs the async client as well as sync. The rubric PY rules are regex over the same sdk.py. The blind panel was TypeScript excerpts and was not re-run for async.",
     "Blind panel: Polar, Cloudflare, Square, and Adyen ship votes go to the vendor. Stripe is split (neither / ours / theirs). The rubric said we won all five. The panel did not.",
     "The panel was not asked which sample they believed was handwritten. STEERING asked for that. Treat this as a weaker taste check, not a finished integrity test.",
     "",

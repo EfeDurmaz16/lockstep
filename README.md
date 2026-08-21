@@ -61,7 +61,7 @@ pnpm lockstep trust
 
 M3C is 15/24 on the 24 corpus specs with 30 or fewer operations, and 7/23 on the 23 specs with 31 to 100 operations. 51 specs over 100 operations are not yet run. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass those claims on a 16-operation slice. A blind panel still ships the vendor on four of five pairs. Stripe is split.
 
-Generated Python targets `python.floor` (default `3.9`). Go is generated only and is not executed.
+Generated Python targets `python.floor` (default `3.9`). Sync is the default import. The async client uses httpx and is covered by `lockstep check`. Go is generated only and is not executed.
 
 `lockstep trust` is the integrator command. It GETs the live API, judges the spec against the wire, and names published-SDK surface lag from the adapter registry. It writes a folder a stranger can read. No accounts.
 

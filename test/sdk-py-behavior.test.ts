@@ -68,11 +68,14 @@ function listen(handler: (req: import("node:http").IncomingMessage, res: import(
 }
 
 describe("generated Python client behavior", () => {
-  it("states that the client is sync (PY-02)", () => {
+  it("ships sync as the default import and an async client that shares types (PY-02)", () => {
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py).toContain("This client is sync and async is not generated");
-    expect(py).not.toMatch(/class Async[A-Z]/);
-    expect(py).not.toMatch(/async def /);
+    expect(py).toContain(`class ${className}`);
+    expect(py).toContain(`class Async${className}`);
+    expect(py).toMatch(/async def /);
+    expect(py).toContain("Sync is the default import");
+    expect(py.indexOf(`class ${className}`)).toBeLessThan(py.indexOf(`class Async${className}`));
+    expect(generateSurfaces(ir).files["pyproject.toml"]).toContain("httpx");
   });
 
   it("throws AuthenticationError on 401 and RateLimitError on 429 (PY-02 errors)", async () => {
@@ -251,6 +254,262 @@ try:
 except Exception:
     pass
 print(json.dumps(client.last_request["url"]))
+`,
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toMatch(/\/customers\/%24pokemon_id/);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("throws the same named errors from the async client (PY-02 errors)", async () => {
+    const dir = writeHarborPy();
+    const auth = await listen((_req, res) => {
+      res.writeHead(401, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "no" }));
+    });
+    let hits = 0;
+    const limited = await listen((_req, res) => {
+      hits += 1;
+      res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "slow" }));
+    });
+    try {
+      const denied = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(auth.url)}, "t", max_retries=0)
+    try:
+        await client.customers.get("c1")
+        raise SystemExit("expected auth error")
+    except sdk.AuthenticationError as err:
+        print(json.dumps({"ok": True, "status": err.status}))
+asyncio.run(_main())
+`,
+      );
+      expect(denied.stderr, denied.stderr).toBe("");
+      expect(JSON.parse(denied.stdout)).toEqual({ ok: true, status: 401 });
+      const rate = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(limited.url)}, "t", max_retries=0)
+    try:
+        await client.customers.get("c1")
+        raise SystemExit("expected rate limit")
+    except sdk.RateLimitError as err:
+        print(json.dumps({"ok": True, "status": err.status}))
+asyncio.run(_main())
+`,
+      );
+      expect(rate.stderr, rate.stderr).toBe("");
+      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429 });
+      expect(hits).toBe(1);
+    } finally {
+      await auth.close();
+      await limited.close();
+    }
+  });
+
+  it("sleeps for Retry-After on the async client before the second GET (PY-04)", async () => {
+    const dir = writeHarborPy();
+    let hits = 0;
+    const server = await listen((_req, res) => {
+      hits += 1;
+      if (hits === 1) {
+        res.writeHead(429, { "retry-after-ms": "80", "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "slow" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A", created_at: "t", phone: null }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)}, "t")
+    started = time.time()
+    row = await client.customers.get("c1")
+    print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.get("phone")}))
+asyncio.run(_main())
+`,
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      const body = JSON.parse(result.stdout) as { elapsed_ms: number; phone: null };
+      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
+      expect(body.phone).toBe(null);
+      expect(hits).toBe(2);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("keeps one Idempotency-Key per async POST and honors a caller key", async () => {
+    const dir = writeHarborPy();
+    const keys: string[] = [];
+    const server = await listen((req, res) => {
+      keys.push(String(req.headers["idempotency-key"] ?? ""));
+      if (keys.length === 1 || keys.length === 3) {
+        res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "slow" }));
+        return;
+      }
+      res.writeHead(201, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: `c${keys.length}`, email: "a@b.c", name: "A", created_at: "t", phone: null }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)}, "t")
+    await client.customers.create({"email": "a@b.c", "name": "A"})
+    await client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+    print(json.dumps({"ok": True}))
+asyncio.run(_main())
+`,
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      expect(keys).toEqual([keys[0], keys[0], "evt-9", "evt-9"]);
+      expect(keys[0]).toMatch(/[0-9a-f-]{8,}/i);
+      expect(keys[0]).not.toBe("evt-9");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("aborts a hung async GET when timeout elapses and when the task is cancelled", async () => {
+    const dir = writeHarborPy();
+    const server = await listen(() => undefined);
+    try {
+      const timed = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)}, "t", timeout=0.08)
+    started = time.time()
+    try:
+        await client.customers.get("c1")
+        raise SystemExit("expected timeout")
+    except sdk.TimeoutError as err:
+        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "status": err.status}))
+asyncio.run(_main())
+`,
+      );
+      expect(timed.stderr, timed.stderr).toBe("");
+      const body = JSON.parse(timed.stdout) as { elapsed_ms: number; status: number };
+      expect(body.status).toBe(0);
+      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
+      expect(body.elapsed_ms).toBeLessThan(2000);
+      const cancelled = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)}, "t", timeout=5)
+    started = time.time()
+    try:
+        await asyncio.wait_for(client.customers.get("c1"), 0.08)
+        raise SystemExit("expected cancel")
+    except (asyncio.TimeoutError, asyncio.CancelledError):
+        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "cancelled": True}))
+asyncio.run(_main())
+`,
+      );
+      expect(cancelled.stderr, cancelled.stderr).toBe("");
+      const cancelBody = JSON.parse(cancelled.stdout) as { elapsed_ms: number; cancelled: boolean };
+      expect(cancelBody.cancelled).toBe(true);
+      expect(cancelBody.elapsed_ms).toBeGreaterThanOrEqual(80);
+      expect(cancelBody.elapsed_ms).toBeLessThan(2000);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("exposes last_response after an async Harbor GET (PY-07)", async () => {
+    const dir = writeHarborPy();
+    const server = await startReferenceServer(ir);
+    try {
+      const result = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)}, ${JSON.stringify(server.token)})
+    await client.customers.get("customer_1")
+    print(json.dumps(client.last_response))
+asyncio.run(_main())
+`,
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      const body = JSON.parse(result.stdout) as { status: number; headers: Record<string, string> };
+      expect(body.status).toBe(200);
+      expect(JSON.stringify(body.headers).toLowerCase()).toMatch(/json/);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("reads LOCKSTEP_TOKEN on the async constructor (PY-08)", async () => {
+    const dir = writeHarborPy();
+    const server = await startReferenceServer(ir);
+    try {
+      const result = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)})
+    row = await client.customers.get("customer_1")
+    print(json.dumps({"id": row.get("id")}))
+asyncio.run(_main())
+`,
+        { LOCKSTEP_TOKEN: server.token },
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout).id).toBe("customer_1");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("encodes async path params the same way TypeScript does", async () => {
+    const dir = writeHarborPy();
+    const server = await listen((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "ok" }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `
+import asyncio
+AsyncClient = sdk.Async${className}
+async def _main():
+    client = AsyncClient(${JSON.stringify(server.url)}, "t", max_retries=0)
+    try:
+        await client.customers.get("$pokemon_id")
+    except Exception:
+        pass
+    print(json.dumps(client.last_request["url"]))
+asyncio.run(_main())
 `,
       );
       expect(result.stderr, result.stderr).toBe("");

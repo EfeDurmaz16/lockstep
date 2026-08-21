@@ -159,11 +159,9 @@ Still refused: hosted control plane, accounts, billing, dashboards, new executio
 
 ## Generated Python is sync first (2026-08-21, kit K5)
 
-Generated Python is a synchronous `urllib` client. Sync is shipped and proven. Async is pending a human decision. The kit does not emit `AsyncClient` until that call is written here.
+Generated Python ships both a sync `urllib` client and an async `httpx` client from the same IR. Sync is the default import. Both share types and both execute against HTTP. A second Python client we do not run is PY-02's type-only lie.
 
-TypeScript is already async (`fetch`). Python is the second language the harness already executes. A second Python client we do not run is PY-02's type-only lie. If both exist, both must share types and both must execute against HTTP.
-
-Callers who need async today use the TypeScript client or run sync in a worker.
+TypeScript is already async (`fetch`). Python is the second language the harness already executes.
 
 ## Python floor is 3.9 (2026-08-21, kit K10.5)
 

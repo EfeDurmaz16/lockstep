@@ -53,7 +53,8 @@ for name in dir(mod):
     obj = getattr(mod, name)
     if isinstance(obj, type) and getattr(obj, "__annotations__", None):
         typing.get_type_hints(obj)
-print("ok", mod.Benefit)
+async_name = next(name for name in dir(mod) if name.startswith("Async") and isinstance(getattr(mod, name), type))
+print("ok", mod.Benefit, async_name)
 `;
 
 describe("python floor", () => {

@@ -22,7 +22,7 @@ describe("local check", () => {
     expect(report.ok).toBe(true);
     expect(report.findings).toBe(0);
     expect(report.claims.map((row) => `${row.id}:${row.ok}`)).toEqual(["1:true", "2:true", "3:true", "4:true"]);
-  });
+  }, 40_000);
 
   it("generates surfaces and matches HTTP on the Polar slice reference server", async () => {
     const ir = loadSpec("polar-slice", "test/fixtures/polar-slice.yaml");
@@ -103,6 +103,17 @@ describe("local check", () => {
     expect(report.ok).toBe(false);
     const docs = report.claims.find((row) => row.id === "4");
     expect(docs?.ok).toBe(false);
+  });
+
+  it("fails claim 1 when the async Python client is removed", async () => {
+    const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
+    const files = generateSurfaces(ir).files;
+    const py = files["sdk.py"] ?? "";
+    const cut = py.search(/^class Async/m);
+    expect(cut).toBeGreaterThan(0);
+    files["sdk.py"] = py.slice(0, cut);
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    expect(report.claims.find((row) => row.id === "1")?.ok).toBe(false);
   });
 
   it("keeps leftover CI on lockstep check", () => {

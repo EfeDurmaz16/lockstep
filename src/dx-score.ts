@@ -322,6 +322,7 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? ok("request_id and status")
         : bad("error missing request_id or status");
     case "PY-02":
+      if (has(ctx.py, /class Async[A-Z]/) && !has(ctx.py, /async def /)) return bad("async class without async methods");
       return has(ctx.py, /Async[A-Z]|async def |sync and async|PolarAsync|AsyncOpenAI|AsyncAnthropic/) || has(ctx.docs, /sync|async/i)
         ? ok("sync/async stated or both shipped")
         : bad("sync vs async not stated");

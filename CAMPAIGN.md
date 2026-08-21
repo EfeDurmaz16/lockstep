@@ -199,7 +199,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
 | MB | blind-panel pairs that ship ours | 1/5 (Stripe split) | 1/5 | every pair |
 | M3C | four-claim `lockstep check` by size band | unset | 15/24 on ≤30 ops; 7/23 on 31–100 ops | curve, not one point; 51 specs over 100 not run |
-| M4 | `pnpm check` | green (181) | green (253) | green |
+| M4 | `pnpm check` | green (181) | green (261) | green |
 
 ### Gates
 
@@ -218,7 +218,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K10.5 claim-1 repair | closed | five vendor slices pass claims 1-4; floor interpreter imports the module; M3C 15/24 |
 | K11 kit deliverable | closed | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | closed | public copy matches kit truth; tarball still green |
-| K13 async Python | open | both sync and async clients, same wire tests, check covers async, PY rubric for both |
+| K13 async Python | closed | both sync and async clients, same wire tests, check covers async, PY rubric for both |
 
 ### STEERING (reviewer, read every cycle)
 
@@ -269,11 +269,11 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### BLOCKED
 
-None. Async Python is decided (K13 after K12): both clients, both proven. Do not emit AsyncClient before that gate.
+None.
 
 ### Attempt
 
-K13: both sync and async Python clients, same wire tests, check covers async, PY rubric for both. Do not emit AsyncClient until those proofs exist.
+K14: run the frozen fifteen-vendor blind panel under the STEERING integrity rules. This should move MB from 1/5 toward all pairs, or name why each loss is not ours to fix.
 
 ### Work log
 
@@ -292,4 +292,5 @@ K13: both sync and async Python clients, same wire tests, check covers async, PY
 - K10.5: claim 1 through claim 4 pass on all five vendor slices against the reference server (stripe 16, polar 16, cloudflare 16, square 16, adyen 12). Floor is `python.floor` default 3.9: emit `Optional`/`Union` at aliases and functional TypedDict, pin via `uv run --python`, import the module and run `get_type_hints` on every TypedDict. Objects emit before aliases so Polar `BenefitCustom` exists. Named inlines are topo-sorted. Self-referential aliases quote the name. Path segments use `_urlquote` so Stripe's `quote` TypedDict cannot shadow urllib. GET/HEAD never send a body. Reference examples: expandable unions prefer the scalar id; required keys missing from `properties` still get a string; discriminator tags stamp only the picked variant; `listItemsPath: $` on an object singleton does not stuff rows into `errors`. IR-05 accepts `JSON.stringify(payload)`. Rubric ours 91.7 / 84.8 / 91.7 / 87 / 86.7 vs theirs 82.6 / 78.3 / 91.3 / 79.2 / 73.7 (Stripe 100 → 91.7 after GET-body/slice). Panel not re-run. M3C 15/24 on every scored-corpus spec with ≤30 ops (24 of 98). Failures: petstore-expanded, met-norway, nasa-apod, apis-guru, onepassword-connect, paypal, petstore3, petstore, assemblyai. 74 larger specs not sampled. MD 85.8 unchanged. M4 248. Report in `experiments/benchmark/REPORT.md`. Sample in `experiments/generation/results.partial.json`.
 - K11: `lockstep generate` writes the customer folder from a cold spec: surfaces, `openapi.yaml`, `lockstep.yaml`, `ci/lockstep.yml`, README ownership/regenerate/maintenance/limits, AGENTS commands. A stranger can `lockstep generate` again from that folder. Cold Notes fixture (never configured) passes all four claims. Harbor stays green. `docs/gtm/sow.md` is the kit SOW: generate plus check plus drift, customer owns the code, no hosted plane, no taste win. Quotes M3C 15/24 and the four panel losses. M4 251.
 - K12: README, limitations, MANUAL, install, getting-started, generate help, `docs/gtm/sow.md`, `docs/why-these-decisions.md`, and `apps/web/index.html` now say the kit is a folder they own plus four-claim proof. They quote M3C 15/24 and the panel losses. They do not say we beat a hand-written SDK. `python.floor` default 3.9 is in `docs/config.md`. Tarball path unchanged. M4 252.
-- K12-band: M3C on every scored-corpus spec with 31 to 100 operations is 7/23. Pass: typesense, braze, youtube, google-drive, spotify, pokeapi, resend. Fail: coingecko, discourse, n8n, noaa-weather, wikipedia-rest, algolia-search (py import), webflow, postmark, tvmaze, deepgram, httpbin, notion, replicate, beehiiv, attio, kit. Easy band stays 15/24 on the 24 specs with 30 or fewer operations. 51 specs over 100 operations not run. Mid band is worse (7/23 vs 15/24). Public copy now states both bands in one sentence. Sample in `experiments/generation/results.m3c-31-100.json`. M4 253.
+- K12-band: M3C on every scored-corpus spec with 31 to 100 operations is 7/23. Pass: typesense, braze, youtube, google-drive, spotify, pokeapi, resend. Fail: coingecko, discourse, n8n, noaa-weather, wikipedia-rest, algolia-search (py import), webflow, postmark, tvmaze, deepgram, httpbin, notion, replicate, beehiiv, attio, kit. Easy band stays 15/24 on the 24 specs with 30 or fewer operations. 51 specs over 100 operations not run. Mid band is worse (7/23 vs 15/24). Public copy now states both bands in one sentence. Sample in `experiments/generation/results.m3c-31-100.json`. M4 253. `8b2594d`.
+- K13: both Python clients from the same IR. Sync stays urllib and the default import. Async is `Async*` plus httpx. Same wire tests: named 401/429, Retry-After, one Idempotency-Key per call, timeout, cancellation, last_response, LOCKSTEP_TOKEN, path encoding. `lockstep check` runs async next to sync; removing the async class fails claim 1. Harbor PY 7/7 applicable (PY-05 N/A). Five vendor slices still pass claims 1-4 with async in the loop. Rubric Python column unchanged (91.7 / 84.8 / 91.7 / 87 / 86.7). Panel not re-run; REPORT says so. M4 261.

@@ -184,9 +184,9 @@ Bir müşteri “şu Go paketini HTTP’ye vur” der ve öder. O zaman Go execu
 
 ### 5.4 Neden Python sync önce
 
-K5: üretilen Python `urllib` ile senkron. Sync kanıtlandı. Async bir insan kararı, ajan kararı değil. `AsyncClient` o karar yazılana kadar yok.
+K5 sync önce geldi. K13 her iki istemciyi de yazdı: sync `urllib` varsayılan import, async `httpx`. İkisi aynı tipleri paylaşır. `lockstep check` ikisini de HTTP’ye vurur.
 
-Gerekçe: harness bugün sync çalıştırıyor. İkinci istemciyi çalıştırmadan üretmek PY-02 yalanıdır. Agent runtime’lar çoğunlukla async; o yüzden kapatmak da acele olur.
+Gerekçe: ikinci istemciyi çalıştırmadan üretmek PY-02 yalanıdır. Agent runtime’lar çoğunlukla async.
 
 ## 6. Sınır haritası
 

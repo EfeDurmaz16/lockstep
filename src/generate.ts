@@ -434,6 +434,10 @@ function asciiName(name: string): string {
   return name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, " ").trim();
 }
 
+export function asyncClientClassName(api: ApiIR): string {
+  return `Async${clientClassName(api)}`;
+}
+
 export function clientClassName(api: ApiIR): string {
   const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " ")).split(" ").filter(Boolean);
   if (parts.at(-1)?.toLowerCase() === "api") parts.pop();
@@ -640,7 +644,7 @@ function tsListAll(
   }`;
 }
 
-function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean): string {
+function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean, asyncMode = false): string {
   const id = listAllId(op, "py", sanitize, ids, resourceName);
   const list = methodId(op, "py", sanitize, ids, resourceName);
   const items = op.pagination?.itemsPath ?? "$";
@@ -652,39 +656,45 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
     ? "page if isinstance(page, list) else []"
     : `page.get(${JSON.stringify(itemKey)}, []) if isinstance(page, dict) else []`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
+  const def = asyncMode ? "async def" : "def";
+  const awaitList = asyncMode ? "await " : "";
+  const yieldRows = (indent: number) => {
+    const pad = " ".repeat(indent);
+    return asyncMode ? `${pad}for row in rows:\n${pad}    yield row` : `${pad}yield from rows`;
+  };
   if (!op.pagination) {
     if (!op.queryParams.length) {
-      return `    def ${id}(self):
-        page = self.${list}()
+      return `    ${def} ${id}(self):
+        page = ${awaitList}self.${list}()
         rows = ${rows}
-        yield from rows`;
+${yieldRows(8)}`;
     }
-    return `    def ${id}(self, ${queryArg}):
-        page = self.${list}(query)
+    return `    ${def} ${id}(self, ${queryArg}):
+        page = ${awaitList}self.${list}(query)
         rows = ${rows}
-        yield from rows`;
+${yieldRows(8)}`;
   }
   if (style === "page") {
-    return `    def ${id}(self, ${queryArg}):
+    return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         page_no = 1
         limit = q.get(${JSON.stringify(limitKey)}, 100)
         while True:
-            page = self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no, ${JSON.stringify(limitKey)}: limit})
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no, ${JSON.stringify(limitKey)}: limit})
             rows = ${rows}
-            yield from rows
+${yieldRows(12)}
             if len(rows) < int(limit):
                 break
             page_no += 1`;
   }
-  return `    def ${id}(self, ${queryArg}):
+  return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         limit = q.get(${JSON.stringify(limitKey)}, 100)
         while True:
-            page = self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
             rows = ${rows}
-            yield from rows
+${yieldRows(12)}
             nxt = (page.get("next_cursor") or page.get("cursor")) if isinstance(page, dict) else None
             if not nxt or not rows:
                 break
@@ -982,40 +992,50 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const ids = methodIds(api, "py", sanitize);
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids);
   const stream = hasStreamOps(api);
-  const methods = api.resources.flatMap((resource) =>
-    resource.operations.map((op) => {
-      const id = methodId(op, "py", sanitize, ids, resource.name);
-      const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((p) => p.name);
-      const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
-      const args = [
-        "self",
-        ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
-        ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
-        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
-        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
-      ];
-      const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
-      const lie = buggyEmail && op.kind === "get"
-        ? `
+  const emitOps = (asyncMode: boolean) =>
+    api.resources.flatMap((resource) =>
+      resource.operations.map((op) => {
+        const id = methodId(op, "py", sanitize, ids, resource.name);
+        const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((p) => p.name);
+        const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
+        const args = [
+          "self",
+          ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
+          ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+          ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+          ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
+        ];
+        const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
+        const lie = buggyEmail && op.kind === "get"
+          ? `
         if isinstance(data, dict) and "email" in data:
             data = dict(data)
             data["email"] = None
 `
-        : "";
-      const bodyArg = op.body ? "body" : "None";
-      const queryArg = op.queryParams.length ? "query" : "None";
-      args.push(`max_retries: ${opt("int")} = None`, `timeout: ${opt("float")} = None`, `idempotency_key: ${opt("str")} = None`);
-      const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key`;
-      return `    def ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
-${pyDoc(op.summary ?? op.name)}        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
+          : "";
+        const bodyArg = op.body ? "body" : "None";
+        const queryArg = op.queryParams.length ? "query" : "None";
+        args.push(`max_retries: ${opt("int")} = None`, `timeout: ${opt("float")} = None`, `idempotency_key: ${opt("str")} = None`);
+        const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key`;
+        const def = asyncMode ? "async def" : "def";
+        const call = asyncMode ? "await self._arequest" : "self._request";
+        return `    ${def} ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
+${pyDoc(op.summary ?? op.name)}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
-    }),
-  );
+      }),
+    );
+  const methods = emitOps(false);
+  const asyncMethods = emitOps(true);
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
-      .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604)),
+      .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, false)),
+  );
+  const asyncListAll = api.resources.flatMap((resource) =>
+    resource.operations
+      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
 
   const pyAliases = api.resources.map((resource) => {
@@ -1043,9 +1063,11 @@ try:
 except ImportError:
     from typing_extensions import NotRequired`
     : `from typing import ${extras.join(", ")}`;
+  const asyncClassName = `Async${className}`;
   return `from __future__ import annotations
 
-# This client is sync and async is not generated.
+# This package ships a sync client and an async client. Sync is the default import.
+import asyncio
 import json
 import os
 import random
@@ -1058,7 +1080,7 @@ from types import SimpleNamespace
 from urllib.parse import quote as _urlquote, urlencode
 ${typing}
 
-__doc__ = "Generated HTTP client. This client is sync and async is not generated."
+__doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()/")
@@ -1126,6 +1148,29 @@ def _error_from_status(status: int, body: object = None, request_id: ${opt("str"
     if status in (400, 422):
         return BadRequestError(status, body, request_id)
     return ApiError(status, body, request_id)
+
+
+def _retry_delay(attempt: int, headers: object) -> float:
+    get = getattr(headers, "get", None)
+    retry_after_ms = get("Retry-After-Ms") if callable(get) else None
+    if retry_after_ms is None and callable(get):
+        retry_after_ms = get("retry-after-ms")
+    retry_after = get("Retry-After") if callable(get) else None
+    if retry_after is None and callable(get):
+        retry_after = get("retry-after")
+    if retry_after_ms is not None:
+        try:
+            return min(60.0, float(retry_after_ms) / 1000.0)
+        except ValueError:
+            return 0.0
+    if retry_after:
+        try:
+            return min(60.0, float(retry_after))
+        except ValueError:
+            return 0.0
+    base = min(1.0 * (2 ** attempt), 8.0)
+    jitter = random.random() * 0.2 * base
+    return max(0.0, base - jitter)
 
 
 class ${className}:
@@ -1223,6 +1268,83 @@ ${pyApplyAuth(api)}
 ${methods.join("\n\n")}
 
 ${pyListAll.join("\n\n")}
+
+
+class ${asyncClassName}:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token if token is not None else os.environ.get("LOCKSTEP_TOKEN")
+        self.max_retries = max_retries
+        self.timeout = 80.0 if timeout is None else timeout
+        self.last_request = None
+        self.last_response = None
+${pyAliases.join("\n")}
+
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+        import httpx
+        url = self.base_url + path
+        if query:
+            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            if encoded:
+                url = url + ("&" if "?" in url else "?") + encoded
+        headers = {"accept": "application/json", "user-agent": "lockstep-generated/0.1"}
+${pyApplyAuth(api)}
+        data = None
+        if method not in ("GET", "HEAD") and body is not None:
+            headers["content-type"] = "application/json"
+            data = json.dumps(body).encode()
+        if extra_headers:
+            for key, value in extra_headers.items():
+                if value is not None:
+                    headers[str(key)] = str(value)
+        if extra_cookies:
+            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
+            if cookie:
+                headers["cookie"] = cookie
+        unsafe = method != "GET"
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
+        if unsafe and (retries > 0 or idempotency_key):
+            headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
+        self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        timeout_s = self.timeout if timeout is None else timeout
+        last: ${opt("ApiError")} = None
+        timeout_cfg = httpx.Timeout(timeout_s)
+        async with httpx.AsyncClient(timeout=timeout_cfg, follow_redirects=True) as session:
+            for attempt in range(retries + 1):
+                try:
+                    response = await session.request(method, url, content=data, headers=headers)
+                    request_id = response.headers.get("X-Request-Id") or response.headers.get("x-request-id")
+                    self.last_response = {"status": int(response.status_code), "headers": dict(response.headers.items()), "request_id": request_id}
+                    if response.status_code >= 400:
+                        raw_error = response.content
+                        parsed: object
+                        try:
+                            parsed = json.loads(raw_error.decode()) if raw_error else None
+                        except Exception:
+                            parsed = raw_error.decode() if raw_error else None
+                        last = _error_from_status(response.status_code, parsed, request_id)
+                        retryable = retry or unsafe
+                        if not retryable or (response.status_code != 429 and response.status_code < 500) or attempt >= retries:
+                            raise last
+                        await asyncio.sleep(_retry_delay(attempt, response.headers))
+                        continue
+                    raw = response.content
+                    if not raw:
+                        return {}
+                    ${stream
+                      ? `text = raw.decode()
+                    ctype = response.headers.get("Content-Type") or ""
+                    if "text/event-stream" in ctype:
+                        return _parse_sse(text)
+                    return json.loads(text)`
+                      : `return json.loads(raw.decode())`}
+                except httpx.TimeoutException as error:
+                    raise TimeoutError(0, {"error": "timeout"}) from error
+        raise last if last else ApiError(0)
+
+${asyncMethods.join("\n\n")}
+
+${asyncListAll.join("\n\n")}
 `;
 }
 
@@ -1646,7 +1768,7 @@ function generateAgentsMd(api: ApiIR): string {
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK, the CLI, or MCP \`search\` then \`execute\`. Do not invent operations. The catalog lives in process, not in the model context. Cap is 15 tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or MCP \`search\` then \`execute\`. Do not invent operations. The catalog lives in process, not in the model context. Cap is 15 tools.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -1830,6 +1952,8 @@ function generateDocs(api: ApiIR): string {
         example.py,
         "```",
         "",
+        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and both pass \`lockstep check\`.`,
+        "",
         "Expected output:",
         "",
         "```json",
@@ -2006,6 +2130,7 @@ name = ${JSON.stringify(slug)}
 version = "0.0.0"
 requires-python = ${JSON.stringify(pythonRequires(parsed))}
 dependencies = [
+  "httpx>=0.27.0",
   "typing-extensions>=4.1.0; python_version < '3.11'",
 ]
 `;

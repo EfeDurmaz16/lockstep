@@ -395,7 +395,7 @@ export async function runPython(
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
   const script = `
-import importlib.util, json, os, sys
+import asyncio, importlib.util, inspect, json, os, sys
 ${PYTHON_WIRE_PRELUDE}
 sys.path.insert(0, ${JSON.stringify(dirname(sdkPath))})
 _spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
@@ -405,11 +405,16 @@ _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
 Client = getattr(_mod, ${JSON.stringify(className)}, None)
 if Client is None:
+    if ${JSON.stringify(className)}.startswith("Async"):
+        raise AttributeError("adapter does not define class ${className}")
     _cands = [v for k, v in vars(_mod).items() if isinstance(v, type) and getattr(v, "__module__", "") == _mod.__name__ and not hasattr(v, "__required_keys__")]
     _client_like = [v for v in _cands if v.__name__.endswith("Client") or v.__name__.endswith("Published")]
     if _client_like:
         _cands = _client_like
-    if len(_cands) == 1:
+    _sync = [v for v in _cands if not v.__name__.startswith("Async")]
+    if len(_sync) == 1:
+        Client = _sync[0]
+    elif len(_cands) == 1:
         Client = _cands[0]
     else:
         raise AttributeError("adapter does not define class ${className}; found: " + (", ".join(c.__name__ for c in _cands) or "no classes") + ". Set clients[].className in lockstep.yaml.")
@@ -473,6 +478,8 @@ for step in steps:
             if route.get("hasCookies"):
                 kwargs["cookies"] = step.get("cookies") or {}
             value = fn(*positional, **kwargs)
+        if inspect.iscoroutine(value):
+            value = asyncio.run(value)
         traces = list(WIRE)
         WIRE.clear()
         out.append({"surface": "py", "step": step["name"], "ok": True, "value": as_jsonable(value), "request": recorded_request(traces), "wire": traces})
