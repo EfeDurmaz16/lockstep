@@ -227,6 +227,9 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- MN HEADLINE IS THE WRONG NUMBER (fix before S7 closes). Held-out MN is reported as 123/2451 = 5.0 percent, but that denominator is dominated by OpenAI and Cloudflare, which are Stainless output. S3 deliberately excluded Cloudflare's `post`/`put` leaves from training because we do not want to imitate another generator, so scoring ourselves against those same names is inconsistent: we are penalised for not matching conventions we chose not to learn.
+  The meaningful number is already measured and buried in the log: Stripe, handwritten, held-out, 107/549 = 19.5 percent. Report MN as three numbers with the handwritten one first: handwritten 107/549, generated families separately, blended last with a note that the blend mostly measures resemblance to other generators. Update the metric table, `docs/semantic-spec.md`, and any public copy the same way. Do not delete the blended number; demote it.
+- S7 IS THE PAYOFF GATE, run it. Regenerate the excerpts from the new names, docs, and error types, then score with three reviewers of different models under the frozen K14 rules: mechanical excerpt selection, the handwritten question, per-reviewer spread, no tuning after seeing results. Report MB next to the K14 baseline and re-taxonomise every remaining loss. Cause 4 (the uniform template reads as machine output) is still open and the panel is the only instrument that measures it, so a re-run that only confirms causes 1 and 2 closed has not finished the job.
 - S1 STOP REVIEWED AND ACCEPTED. Stopping was correct: the paired corpus has no handwritten and no Stainless family, so deriving naming rules from it would have learned Kiota and Speakeasy conventions. Reporting 0/1398 instead of shipping a rule is exactly the discipline this campaign asked for.
   The blocker is diagnosed and the fix is in hand. `adapt` introspects the RUNTIME export tree, which is blind to lazy resource getters, plugin registries, and proxies. That is precisely how the handwritten family is built, which is why stripe mapped 0/621, twilio 0/197, slack 0/174, zendesk 0/629 and github 1/1221 while flat generated clients mapped fine (plaid 351/351, polar 186/186, asana 247/249).
   The names are not missing, they are in the type declarations. Verified by the reviewer: `stripe/esm/resources/Customers.d.ts` declares `retrieve`, `create`, `list`, `update`, `del`, and the package ships 482 `.d.ts` files. We already have a declaration parser from the types-only work (`parsePublishedTypes` in `src/types-only.ts`).
@@ -376,25 +379,25 @@ Law: `docs/semantic-campaign-prompt.md`. Kit and report campaigns stay paused. R
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MN | held-out naming agreement | unset (S1) | 0/1398 (0%) | improve on held-out after S3 |
-| MNR | held-out role agreement | unset (S1) | 98/1398 (7.0%) | measured |
+| MN | held-out naming agreement | 39/2451 (1.6%) after remine | 123/2451 (5.0%) | improve on held-out after S3 |
+| MNR | held-out role agreement | 1392/2451 (56.8%) after remine | 1468/2451 (59.9%) | measured |
 | MB | blind-panel pairs that ship ours | 2/13 | 2/13 | re-measure at S7 |
 | MD | DX rubric on our output | 86.9 | 86.9 | no regress |
 | M3C | four-claim check by size band | 22/24 ≤30; 18/23 31–100; 7/10 first 10 over 100 | same | no regress |
-| DET | generate twice, identical bytes | unset | unset | pass |
+| DET | generate twice, identical bytes | unset | pass | pass |
 | M4 | `pnpm check` | green (291) | green | green |
 
 ### Gates
 
 | Gate | Status | Exit |
 | --- | --- | --- |
-| S1 stratified corpus + baseline | closed (stopped) | pairs.json written; split declared; MN/MNR measured; corpus not learnable |
-| S2 role pass | not started | stopped after S1 |
-| S3 naming policy | not started | stopped after S1 |
-| S4 domain error types | not started | stopped after S1 |
-| S5 per-method docs | not started | stopped after S1 |
-| S6 human overlay | not started | stopped after S1 |
-| S7 re-measure | not started | stopped after S1 |
+| S1 stratified corpus + baseline | closed | remine: 9801 pairs; handwritten and Stainless on both sides; split rule unchanged |
+| S2 role pass | closed | six train-derived roles; residual is action; MNR 1468/2451 |
+| S3 naming policy | closed | held-out MN 39/2451 → 123/2451 |
+| S4 domain error types | closed | NotFoundError 404, ConflictError 409, live HTTP tests |
+| S5 per-method docs | closed | operationId plus @example on every method |
+| S6 human overlay | closed | lockstep.yaml naming; DET pass |
+| S7 re-measure | open | MB still 2/13; panel excerpts not re-scored |
 
 ### Declared vendor list (frozen before pairing)
 
@@ -452,7 +455,7 @@ Skipped a priori: linear (GraphQL only), shopify (no official REST OpenAPI).
 - Any change to what DECISIONS.md calls law.
 - Introducing a model into the generation path, even behind a flag.
 - Publishing, opening the repository, or adding an execution language.
-- S2 through S7. The paired corpus has no handwritten family and no Stainless family. Stripe, Twilio, Slack, GitHub, OpenAI, Cloudflare, and Zendesk installed and parsed but adapt mapped 0 methods. The only MN signal is Polar (Speakeasy) in train, 50 of 186. Held-out MN is 0/1398. Deriving a naming policy from Polar plus GitLab/Plaid/DigitalOcean (Kiota) would learn other generators. Unblocks: adapt must walk the real method trees of Stripe, Twilio, Slack, and Octokit (lazy resources and plugins), remine, and put handwritten plus Stainless on both sides of the split.
+- S7 blind-panel re-score. Excerpts must be regenerated from the new names, docs, and error types, then scored by three reviewers of different models under the frozen K14 rules. Unblocks: run `lockstep kit-panel --dir experiments/benchmark/s7` and the three reviewers. Do not tune the panel after seeing results.
 
 ### Attempt
 
@@ -464,3 +467,10 @@ S1: resolve each declared vendor's public spec, install its npm package in `/tmp
 - S1: thirty vendor jobs in `/tmp`/`$TMPDIR` with `--ignore-scripts`. Dataset `experiments/semantic/pairs.json` (2399 pairs). Split: within each family, alphabetical, first ceil(n/2) train. Families present: other (18 vendors), speakeasy-generated (polar train, vercel test). Handwritten 0. Stainless 0. DigitalOcean `@digitalocean/dots` is Kiota, not handwritten. Anthropic has no public OpenAPI. Mailchimp parsed to 0 ops. Linear and Shopify remain a-priori skips.
   Per-vendor mapped/ops: adyen 7/28, asana 247/249, assemblyai 10/10, auth0 4/469, box 3/294, clerk 5/212, digitalocean 446/659, elevenlabs 92/387, github 1/1221, gitlab 919/1749, intercom 1/231, notion 2/61, pagerduty 13/465, paypal 3/9, plaid 351/351, polar 186/186, resend 77/101, square 1/334, vercel 18/396, workos 13/217. Zero mapped after install: cloudflare 0/3334, openai 0/288, replicate 0/36, sendgrid 0/3, slack 0/174, stripe 0/621, twilio 0/197, zendesk 0/629.
   Baseline MN overall 50/2399 (2.1%), all 50 on Polar. Held-out MN 0/1398 (0%). Held-out MNR 98/1398 (7.0%). MN vs handwritten is undefined (no pairs). Campaign stops here. S2-S7 not started. Four K14 causes still open.
+- S1 remine: declaration extractor in adapt. Stripe 549/621 handwritten, Slack 173/174 handwritten, OpenAI 288/288 Stainless, Cloudflare 3334/3334 Stainless. Split unchanged (slack/cloudflare/polar train; stripe/openai/vercel test). 9801 pairs. Remine held-out MN 39/2451, MNR 1392/2451. Corpus learnable. S2 opened.
+- S2: closed roles list/get/create/update/delete/action from train counts. Residual is action. `docs/semantic-spec.md`. Held-out MNR 1468/2451.
+- S3: role leaves from handwritten and Polar, not Cloudflare `post`/`put`. Nested join plus trailing-verb actions. Held-out MN 123/2451 (was 39). Stripe test 107/549. Slack train 124/173.
+- S4: NotFoundError and ConflictError from 404/409 against a real server.
+- S5: every method doc has operationId and an example. Claim 4 still owns example execution.
+- S6: `naming` in lockstep.yaml. DET generate twice, identical bytes.
+- S7 open: MB 2/13 until the frozen panel is re-run. Causes 1 and 2 closed for the common case. Cause 3 partial. Cause 4 open.
