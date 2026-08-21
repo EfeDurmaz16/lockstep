@@ -227,7 +227,7 @@ K1 closed. Next: K2, turn `docs/dx-spec.md` into `dx-score` and measure MD/ME wi
 ### Work log
 
 - kit-start: appended this section. MD/ME/MC/MI unset. M1 43/30. M3 98/98/98. M4 181. K1 open.
-- K1: `docs/dx-spec.md` written before any Lockstep output was scored. 54 rules, 6 surfaces (TS 14, PY 8, CLI 8, MCP 8, DOC 8, PKG 8). 51 automatable, 3 human-only. 7 opinion rows (Zod-on-response, Resend `{data,error}`, Polar import-path version, gh field lists, etc.) stay out of the 70 floor. Applicability: score only surfaces that exist, so Adyen is not failed for missing CLI. Evidence from sandbox installs of Stripe, Square, Adyen, Polar, Cloudflare, Vercel, OpenAI, Anthropic, Plaid, Twilio, Resend, Clerk, Linear, Shopify plus published DX writing. MD/ME still unset. M1 43/30. M3 98/98/98. M4 181 green.
+- K1: `docs/dx-spec.md` written before any Lockstep output was scored. 54 rules, 6 surfaces (TS 14, PY 8, CLI 8, MCP 8, DOC 8, PKG 8). 51 automatable, 3 human-only. 7 opinion rows (Zod-on-response, Resend `{data,error}`, Polar import-path version, gh field lists, etc.) stay out of the 70 floor. Applicability: score only surfaces that exist, so Adyen is not failed for missing CLI. Evidence from sandbox installs of Stripe, Square, Adyen, Polar, Cloudflare, Vercel, OpenAI, Anthropic, Plaid, Twilio, Resend, Clerk, Linear, Shopify plus published DX writing. MD/ME still unset. M1 43/30. M3 98/98/98. M4 181 green. `23b0b28`.
 
 ### STEERING
 
