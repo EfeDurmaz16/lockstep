@@ -182,3 +182,56 @@ Get one real sandbox (Polar first) or decide the package stays private. `lockste
 - Read this section every cycle. Prior campaign STEERING still binds (adapt sandbox, no trailer rewrite mid-run).
 - A flip without a runnable HTTP repro is fraud.
 - ~9 of 34 misses are language/webhook-locked. 40% means about 14 of ~25 addressable rows. If the ceiling is lower, prove it row by row here.
+
+## Kit campaign
+
+Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generation plus proof is in. Generation alone is still out. Rubric is written in K1 before any Lockstep output is scored.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| MD | DX rubric on our generated output (avg) | unset (K2) | unset | at or above exemplar median by K10 |
+| ME | same rubric on Stripe, Polar, Cloudflare, Square, Adyen | unset (K2) | unset | every exemplar >= 70 or rubric is wrong |
+| MC | four claims executable, Harbor + 3 real specs | unset | unset | green on all four |
+| MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | unset | measured |
+| M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
+| M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
+| M4 | `pnpm check` | green (181) | green (181) | green |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| K1 DX specification | closed | `docs/dx-spec.md`: 54 rules (14/8/8/8/8/8), every rule has a check; 51 auto / 3 human-only; 7 opinion rows out of the 70 floor |
+| K2 rubric harness | open | `dx-score` runs; MD and ME recorded; gap list is the K4-K8 work order |
+| K3 incident rules | open | MI defined and measured; generator tested against incident-cited rules |
+| K4 TypeScript SDK | open | TS rubric at or above exemplar median; Harbor e2e compiled and executed |
+| K5 Python SDK | open | DECISIONS.md names sync vs async first; then mirrors K4 |
+| K6 CLI | open | CLI rubric at target; claim 2 executable on Harbor |
+| K7 agent surface | open | claim 3 executable; Harbor 20 + second spec 10; token budget for ~2000 ops reported |
+| K8 executable docs | open | claim 4 executable; Harbor + 2 real specs; a broken example fails the suite |
+| K9 one conformance command | open | one command, Harbor + 3 real specs, leftover CI uses it, seeded break turns red |
+| K10 benchmark | open | three-column report for five pairs; remaining gap recorded here |
+| K11 kit deliverable | open | one command writes the folder from a cold spec; SOW matches |
+| K12 sweep and close | open | public copy matches kit truth; tarball still green |
+
+### BLOCKED
+
+(none yet)
+
+### Attempt
+
+K1 closed. Next: K2, turn `docs/dx-spec.md` into `dx-score` and measure MD/ME with the same code path. Do not retune rules after seeing Lockstep fail them.
+
+### Work log
+
+- kit-start: appended this section. MD/ME/MC/MI unset. M1 43/30. M3 98/98/98. M4 181. K1 open.
+- K1: `docs/dx-spec.md` written before any Lockstep output was scored. 54 rules, 6 surfaces (TS 14, PY 8, CLI 8, MCP 8, DOC 8, PKG 8). 51 automatable, 3 human-only. 7 opinion rows (Zod-on-response, Resend `{data,error}`, Polar import-path version, gh field lists, etc.) stay out of the 70 floor. Applicability: score only surfaces that exist, so Adyen is not failed for missing CLI. Evidence from sandbox installs of Stripe, Square, Adyen, Polar, Cloudflare, Vercel, OpenAI, Anthropic, Plaid, Twilio, Resend, Clerk, Linear, Shopify plus published DX writing. MD/ME still unset. M1 43/30. M3 98/98/98. M4 181 green.
+
+### STEERING
+
+- Read this section every cycle. Prior campaign STEERING still binds (adapt sandbox, no trailer rewrite mid-run).
+- Rubric first, then scores. Do not tune a rule after seeing Lockstep fail it.
+- A rule no shipping SDK follows is opinion and must be marked as such.
+- Same scoring path for us and the five exemplars. No special cases.
