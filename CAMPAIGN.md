@@ -446,7 +446,7 @@ Skipped a priori: linear (GraphQL only), shopify (no official REST OpenAPI).
 
 ### STEERING
 
-- Read kit STEERING. S7 is closed. Kit ranking and report R2+ may resume.
+- Read kit STEERING. S7 is closed. Compare campaign is next. Kit ranking and report R2+ stay paused until C7.
 - DETERMINISM IS A PRODUCT REQUIREMENT. No model in the generation path.
 - Learn patterns, never copy vendor source or docs into emitted code.
 - Train and test vendors are declared here. Do not re-split after seeing MN.
@@ -477,3 +477,56 @@ DONE. S1 remine through S7 are closed. Do not pad.
 - S5: every method doc has operationId and an example. Claim 4 still owns example execution.
 - S6: `naming` in lockstep.yaml. DET generate twice, identical bytes.
 - S7: first score 11/13 is void (errors crowded out the resource). Excerpt rule changed once to 30+30, every pair re-run. Honest MB 2/13 (K14 3/13, K15 2/13). Wins: adyen, resend. Handwritten votes: 1 ours / 30 vendor / 8 unsure. Causes 1 and 2 closed in the product; leftover IR names still lose. Cause 3 partial. Cause 4 open. `pnpm check` 312.
+
+## Compare campaign
+
+Law: `docs/compare-campaign-prompt.md`. Semantic S7 is closed. Kit ranking and report R2+ stay paused until this scorecard exists.
+
+The previous campaigns measured one axis against one opponent: a 30-line excerpt against handwritten SDKs. That panel stayed at 2 or 3 of 13 (11/13 void). This campaign freezes several opponents and several instruments before any new score.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
+| MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
+| M4 | `pnpm check` | green (312) | green (318) | green |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| C1 opponent matrix | closed | `docs/compare-spec.md` lists 18 opponents; parser rejects a drop, an add, and an unpinned version |
+| C2 instrument list | open | ten instruments with expected losers, written before any run |
+| C3 task head to head | open | instrument B on every family, at least three specs |
+| C4 mechanical axes | open | D, F, G, H, I automated |
+| C5 freshness | open | dated lag table, including vendors with no number |
+| C6 panel per family | open | MB per family 1, 2, 3, 4 |
+| C7 scorecard | open | one page, every cell linked, limitations match |
+
+### STEERING
+
+- Read kit STEERING. The 11/13 panel is void. Honest MB is 2/13.
+- Opponent list and instrument list freeze in C1 and C2. Do not add or drop after a result.
+- Include axes we expect to lose. A scorecard of only wins is marketing.
+- Mechanical selection. Record the rule. Do not curate after a look.
+- GET only on live third-party hosts. Writes against a reference server, labeled.
+- Do not edit an opponent artifact to make it lose. Documented defaults only.
+- Instruments wait for C2. Do not score C1.
+
+### BLOCKED
+
+- Any change to DECISIONS law.
+- A model in the generation path.
+- Publishing, opening the repository, or adding an execution language.
+- Stopping an axis because we do badly on it.
+
+### Attempt
+
+C1: freeze eighteen opponents in `docs/compare-spec.md` with artifact, version, and obtain command, before any axis is scored.
+
+### Work log
+
+- compare-start: appended this section. CF unset. C1 open.
+- C1: `docs/compare-spec.md` freezes 18 opponents across six families. Versions pinned from already-installed kit/semantic copies where they exist; OpenAPI Generator 7.19.0 documented defaults; raw rule version raw-0.1. Parser rejects a drop, an add, and an unpinned version. Instruments wait for C2. CF 18/18. M4 318.
+
