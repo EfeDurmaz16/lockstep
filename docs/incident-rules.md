@@ -2,7 +2,7 @@
 
 Written 2026-08-21 for Kit gate K3. Source of truth for checks is `src/incident-rules.ts`. This file is the human list.
 
-MI incidents is the share of `experiments/research/incidents.json` rows whose class is a code-generation defect and that are blocked by a passing rule. MI rules is pass count over the ten rules. Spec-vs-live, Go, Java, webhooks, Realtime sockets, and binary-format lies are out of the denominator. Harbor today: incidents 54/60 = 90, rules 8/10 = 80.
+MI incidents is the share of `experiments/research/incidents.json` rows whose class is a code-generation defect and that are blocked by a passing rule. MI rules is pass count over the ten rules. Spec-vs-live, Go, Java, webhooks, Realtime sockets, and binary-format lies are out of the denominator. Harbor today: incidents 60/60 = 100, rules 10/10 = 100 after K4 slice 1 (nullable types and Retry-After).
 
 Each rule has a checker. A poisoned snippet fails the checker. A generated Harbor kit is scored with the same functions.
 
@@ -23,4 +23,4 @@ Each rule has a checker. A poisoned snippet fails the checker. A generated Harbo
 
 ## How MI is counted
 
-A codegen row is blocked when the rule it cites is pass on the generated kit. A fail on that rule means the incident is still open. Harbor today fails IR-01 (no `Retry-After`) and IR-08 (nullable `Customer.phone` is not `| null`). Those are K4 work.
+A codegen row is blocked when the rule it cites is pass on the generated kit. A fail on that rule means the incident is still open. Harbor today passes all ten rules. K4 still has TS-02, TS-05, TS-06, TS-10, and TS-14 open.

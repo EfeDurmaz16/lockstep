@@ -46,14 +46,14 @@ describe("incident rules on generated output", () => {
 
   it("fails a poisoned snippet for each rule", () => {
     const bad: Record<string, GeneratedKit> = {
-      "IR-01": poison(kit, { ts: kit.ts.replace(/429/g, "418").replace(/retry \? 2/g, "retry ? 99") }),
+      "IR-01": poison(kit, { ts: kit.ts.replace(/retry-after/gi, "x-ignore").replace(/Retry-After/g, "X-Ignore") }),
       "IR-02": poison(kit, { ts: `${kit.ts}\nconst after = last_id;\n` }),
       "IR-03": poison(kit, { py: `${kit.py}\nclass Color(Enum):\n    Red = "red",\n` }),
       "IR-04": poison(kit, { ts: `${kit.ts}\n// first-match Multiple matches\n` }),
       "IR-05": poison(kit, { py: kit.py.replace("json.dumps(body)", "model_dump(exclude_unset=True)") }),
       "IR-06": poison(kit, { py: `${kit.py}\nraise ApiAttributeError(from_dict())\n` }),
       "IR-07": poison(kit, { ts: `${kit.ts}\nJSON.stringify(new Set(items))\n` }),
-      "IR-08": poison(kit, { ts: kit.ts.replace(/export type /g, "export type Unused") + "\nupdate(data: never)\n" }),
+      "IR-08": poison(kit, { ts: kit.ts.replace(/\|\s*null/g, "") + "\nupdate(data: never)\n" }),
       "IR-09": poison(kit, { mcp: kit.mcp.replace(/"path":/g, '"route":') }),
       "IR-10": poison(kit, { py: `${kit.py}\nPoolManager(ca_cert_data=1)\n` }),
     };
@@ -72,15 +72,12 @@ describe("incident rules on generated output", () => {
     expect(verdicts.find((row) => row.id === "IR-02")?.ok).toBe(true);
     expect(verdicts.find((row) => row.id === "IR-05")?.ok).toBe(true);
     expect(verdicts.find((row) => row.id === "IR-09")?.ok).toBe(true);
-    expect(verdicts.filter((row) => !row.ok).map((row) => `${row.id}:${row.detail}`)).toEqual([
-      "IR-01:retries do not read Retry-After",
-      "IR-08:Customer.phone missing null",
-    ]);
-    expect(mi.blocked).toBe(mi.expressible - 6);
-    expect(mi.rulesPass).toBe(8);
+    expect(verdicts.filter((row) => !row.ok)).toEqual([]);
+    expect(mi.blocked).toBe(mi.expressible);
+    expect(mi.rulesPass).toBe(10);
     expect(mi.rules).toBe(10);
-    expect(mi.mi).toBe(90);
-    expect(mi.rulePct).toBe(80);
+    expect(mi.mi).toBe(100);
+    expect(mi.rulePct).toBe(100);
   });
 
   it("keeps an explicit null on the wire against the reference server (wd-034)", async () => {

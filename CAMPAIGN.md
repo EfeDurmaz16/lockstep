@@ -191,13 +191,13 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MD | DX rubric on our generated output (avg) | unset (K2) | 53 | at or above exemplar median by K10 |
+| MD | DX rubric on our generated output (avg) | unset (K2) | 57.4 | at or above exemplar median by K10 |
 | ME | same rubric on Stripe, Polar, Cloudflare, Square, Adyen | unset (K2) | 81.4 (72.2 / 78.3 / 82.6 / 87 / 87) | every exemplar >= 70 or rubric is wrong |
 | MC | four claims executable, Harbor + 3 real specs | unset | unset | green on all four |
-| MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 90 (54/60), rules 80 (8/10) | measured |
+| MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (181) | green (193) | green |
+| M4 | `pnpm check` | green (181) | green (198) | green |
 
 ### Gates
 
@@ -206,7 +206,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K1 DX specification | closed | `docs/dx-spec.md`: 54 rules (14/8/8/8/8/8), every rule has a check; 51 auto / 3 human-only; 7 opinion rows out of the 70 floor |
 | K2 rubric harness | closed | `dx-score` lab command; MD 53; ME 81.4; every exemplar >= 70; gap list in `experiments/dx-score/REPORT.md` |
 | K3 incident rules | closed | MI incidents 90 (54/60), rules 80 (8/10); 10 rules in `docs/incident-rules.md`; 40 rows excluded |
-| K4 TypeScript SDK | open | TS rubric at or above exemplar median; Harbor e2e compiled and executed |
+| K4 TypeScript SDK | open | slice 1: TS-03/TS-04 and IR-01/IR-08 closed with wire tests; TS-02/05/06/10/14 remain |
 | K5 Python SDK | open | DECISIONS.md names sync vs async first; then mirrors K4 |
 | K6 CLI | open | CLI rubric at target; claim 2 executable on Harbor |
 | K7 agent surface | open | claim 3 executable; Harbor 20 + second spec 10; token budget for ~2000 ops reported |
@@ -231,7 +231,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### Attempt
 
-K3 closed. Next: K4, close the TypeScript DX gap and the two failing incident rules (IR-01 Retry-After, IR-08 nullable types) without regressing the lab or conformance.
+K4 slice 1 in progress. Next slice: TS-02 subclasses, TS-05 idempotency on retry, TS-06 timeout/abort, TS-10 lastResponse, TS-14 JSDoc. Each with a behavioral test.
 
 ### Work log
 
@@ -239,3 +239,4 @@ K3 closed. Next: K4, close the TypeScript DX gap and the two failing incident ru
 - K1: `docs/dx-spec.md` written before any Lockstep output was scored. 54 rules, 6 surfaces (TS 14, PY 8, CLI 8, MCP 8, DOC 8, PKG 8). 51 automatable, 3 human-only. 7 opinion rows (Zod-on-response, Resend `{data,error}`, Polar import-path version, gh field lists, etc.) stay out of the 70 floor. Applicability: score only surfaces that exist, so Adyen is not failed for missing CLI. Evidence from sandbox installs of Stripe, Square, Adyen, Polar, Cloudflare, Vercel, OpenAI, Anthropic, Plaid, Twilio, Resend, Clerk, Linear, Shopify plus published DX writing. MD/ME still unset. M1 43/30. M3 98/98/98. M4 181 green. `23b0b28`.
 - K2: `dx-score` scores a directory rule by rule. Same path for kits and exemplars. Scoring set is five local specs (harbor, widget, polar-slice, pokeapi-slice, sse), not the 98-spec compile lab. MD 53. ME 81.4 on stripe@22.5.0 87, @polar-sh/sdk@0.49.0 78.3, cloudflare@7.1.0 87, square@45.1.0 82.6, @adyen/api-library@32.0.0 72.2. First pass had Polar/Square/Adyen under 70 because `client.ts` counted as a CLI and README `YOUR_API_KEY` failed DOC-02. Those were harness and check-line bugs, not Lockstep retunes. Clarified in `docs/dx-spec.md`: migrate-only bins are not a CLI; TS-03/TS-04 N/A with no retries; DOC-02 allows named placeholders; DOC-07 N/A when the page does not claim output. Harbor fail list is the K4-K8 work order. M1 43/30. M3 98/98/98. M4 188. `c124895`.
 - K3: 60 of 100 incidents are codegen-expressible. 40 excluded (spec-vs-live, Go/Java, webhooks, Realtime, binary format). 10 rules, each with a poison test. Harbor passes 8. Fails IR-01 (no Retry-After) and IR-08 (nullable phone not `| null`). MI incidents 54/60 = 90. MI rules 8/10 = 80. Null-clear PATCH keeps `rating: null` on the reference server. M1 43/30. M3 98/98/98. M4 193. `522a2ce`.
+- K4.1: nullable IR fields emit `| null` / `| None`. Generated TS retries honor `retry-after-ms` and `Retry-After`, apply jitter when those are absent, and take `maxRetries` on the client and on one call. Wire tests: second GET after 80ms, `maxRetries: 0` stays at one hit, per-request 0 overrides client 3. IR-08 checker now requires the field type line to contain `| null`. MD 53 → 57.4. ME 81.4 unchanged. MI incidents 60/60 = 100, rules 10/10 = 100. Harbor still fails TS-02 TS-05 TS-06 TS-10 TS-14. M1 43/30. M3 98/98/98. M4 198.

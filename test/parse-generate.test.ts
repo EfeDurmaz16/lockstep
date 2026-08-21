@@ -67,7 +67,8 @@ describe("generate", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
     expect(files["sdk.ts"]).toContain("async *listAllUsers");
-    expect(files["sdk.ts"]).toContain("retry ? 2 : 1");
+    expect(files["sdk.ts"]).toContain("maxRetries");
+    expect(files["sdk.ts"]).toContain("retry-after");
     expect(files["sdk.ts"]).toContain("class ApiError");
     expect(files["sdk.ts"]).toContain("this.users =");
     expect(files["sdk.ts"]).toContain("lastRequest");
@@ -262,8 +263,8 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("export interface User");
     expect(files["sdk.ts"]).toContain("export interface NewUser");
-    expect(files["sdk.ts"]).toContain("async getUser(id: string): Promise<User>");
-    expect(files["sdk.ts"]).toContain("async createUser(body: NewUser): Promise<User>");
+    expect(files["sdk.ts"]).toContain("async getUser(id: string, opts?: { maxRetries?: number }): Promise<User>");
+    expect(files["sdk.ts"]).toContain("async createUser(body: NewUser, opts?: { maxRetries?: number }): Promise<User>");
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
     expect(files["sdk.py"]).toContain("class User(TypedDict)");
     expect(files["sdk.py"]).toContain("class NewUser(TypedDict)");
@@ -302,7 +303,7 @@ paths:
     const ts = generateSurfaces(tree).files["sdk.ts"] ?? "";
     expect(ts).toContain("export interface Node");
     expect(ts).toContain("child?: Node");
-    expect(ts).toContain("async getNode(id: string): Promise<Node>");
+    expect(ts).toContain("async getNode(id: string, opts?: { maxRetries?: number }): Promise<Node>");
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
     expect(py).toContain("class Node(TypedDict)");
     expect(py).toMatch(/child: NotRequired\[Node\]/);

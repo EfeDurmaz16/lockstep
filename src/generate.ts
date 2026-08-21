@@ -117,39 +117,56 @@ function namedType(schema: Schema, aliases: Map<string, string>): string | undef
   return undefined;
 }
 
+function withTsNull(schema: Schema, inner: string): string {
+  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable || /\| null\b/.test(inner)) return inner;
+  return `${inner} | null`;
+}
+
 function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand = false): string {
   if (!expand) {
     const named = namedType(schema, aliases);
-    if (named) return named;
+    if (named) return withTsNull(schema, named);
   }
-  if (depth > 8) return "unknown";
+  if (depth > 8) return withTsNull(schema, "unknown");
+  let inner = "unknown";
   switch (schema.kind) {
     case "string":
-      return schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
+      inner = schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
+      break;
     case "number":
-      return "number";
     case "integer":
-      return "number";
+      inner = "number";
+      break;
     case "boolean":
-      return "boolean";
+      inner = "boolean";
+      break;
     case "array":
-      return `Array<${tsType(schema.items, aliases, depth + 1)}>`;
+      inner = `Array<${tsType(schema.items, aliases, depth + 1)}>`;
+      break;
     case "object": {
       const entries = Object.entries(schema.properties);
-      if (entries.length > 48) return "Record<string, unknown>";
+      if (entries.length > 48) {
+        inner = "Record<string, unknown>";
+        break;
+      }
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
         return `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, depth + 1)};`;
       });
-      return fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
+      inner = fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
+      break;
     }
     case "union":
-      return schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
+      inner = schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
+      break;
     case "ref":
-      return aliases.get(schema.name) ?? schemaTypeName(schema.name);
+      inner = aliases.get(schema.name) ?? schemaTypeName(schema.name);
+      break;
     case "any":
-      return "unknown";
+      inner = "unknown";
+      break;
   }
+  return withTsNull(schema, inner);
 }
 
 function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
@@ -197,33 +214,49 @@ function pyNamedType(schema: Schema, aliases: Map<string, string>): string | und
   return undefined;
 }
 
+function withPyNone(schema: Schema, inner: string): string {
+  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable || inner.includes("| None")) return inner;
+  return `${inner} | None`;
+}
+
 function pyType(schema: Schema, aliases: Map<string, string> = new Map(), expand = false): string {
   if (!expand) {
     const named = pyNamedType(schema, aliases);
-    if (named) return named;
+    if (named) return withPyNone(schema, named);
   }
+  let inner = "object";
   switch (schema.kind) {
     case "string":
-      return schema.enum?.length
+      inner = schema.enum?.length
         ? `Literal[${schema.enum.map((value) => JSON.stringify(value)).join(", ")}]`
         : "str";
+      break;
     case "number":
-      return "float";
+      inner = "float";
+      break;
     case "integer":
-      return "int";
+      inner = "int";
+      break;
     case "boolean":
-      return "bool";
+      inner = "bool";
+      break;
     case "array":
-      return `list[${pyType(schema.items, aliases)}]`;
+      inner = `list[${pyType(schema.items, aliases)}]`;
+      break;
     case "object":
-      return "dict[str, object]";
+      inner = "dict[str, object]";
+      break;
     case "union":
-      return schema.variants.map((variant) => pyType(variant, aliases)).join(" | ") || "object";
+      inner = schema.variants.map((variant) => pyType(variant, aliases)).join(" | ") || "object";
+      break;
     case "ref":
-      return aliases.get(schema.name) ?? "dict[str, object]";
+      inner = aliases.get(schema.name) ?? "dict[str, object]";
+      break;
     case "any":
-      return "object";
+      inner = "object";
+      break;
   }
+  return withPyNone(schema, inner);
 }
 
 function emitPyTypes(api: ApiIR, aliases: Map<string, string>): string {
@@ -608,18 +641,18 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
       if (op.headerParams.length) extra.push(`headers?: ${tsHeadersType(op.headerParams)}`);
       if (op.cookieParams.length) extra.push(`cookies?: ${tsHeadersType(op.cookieParams)}`);
+      extra.push("opts?: { maxRetries?: number }");
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
       const pathExpr = interpolatePath(op.path, pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      const extraArgs = op.headerParams.length || op.cookieParams.length ? `, ${headerArg}, ${cookieArg}` : "";
       const paramFields = pathNames.join(", ");
       const ret = tsType(op.success, typeAliases);
       return `  async ${id}(${args}): Promise<${ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}${extraArgs});
+    return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
   }`;
     }),
   );
@@ -712,11 +745,11 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
 export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
 ${resourceFields}
-  constructor(private readonly options: { baseUrl: string; token?: string }) {
+  constructor(private readonly options: { baseUrl: string; token?: string; maxRetries?: number }) {
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: { maxRetries?: number }): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -736,8 +769,9 @@ ${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "applic
       if (parts.length) headers.cookie = parts.join("; ");
     }
     this.lastRequest = { method, url: url.toString(), headers, body };
+    const maxRetries = retry ? (opts?.maxRetries ?? this.options.maxRetries ?? 2) : 0;
     let last: ApiError | undefined;
-    for (let attempt = 0; attempt < (retry ? 2 : 1); attempt += 1) {
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       const response = await fetch(url, {
         method,
         headers,
@@ -750,7 +784,24 @@ ${okBody}
       const requestId = response.headers.get("x-request-id") ?? undefined;
       try { parsed = await response.json(); } catch { parsed = await response.text(); }
       last = new ApiError(response.status, parsed, requestId);
-      if (!retry || (response.status !== 429 && response.status < 500)) break;
+      if (!retry || (response.status !== 429 && response.status < 500) || attempt >= maxRetries) break;
+      const retryAfterMs = Number(response.headers.get("retry-after-ms"));
+      const retryAfter = response.headers.get("retry-after") ?? response.headers.get("Retry-After");
+      let delay = 0;
+      if (Number.isFinite(retryAfterMs) && retryAfterMs >= 0) delay = Math.min(60_000, retryAfterMs);
+      else if (retryAfter) {
+        const seconds = Number(retryAfter);
+        if (Number.isFinite(seconds)) delay = Math.min(60_000, seconds * 1000);
+        else {
+          const when = Date.parse(retryAfter);
+          if (Number.isFinite(when)) delay = Math.min(60_000, Math.max(0, when - Date.now()));
+        }
+      } else {
+        const base = Math.min(1000 * 2 ** attempt, 8000);
+        const jitter = Math.random() * 0.2 * base;
+        delay = Math.max(0, base - jitter);
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
     throw last ?? new ApiError(0, undefined);
   }

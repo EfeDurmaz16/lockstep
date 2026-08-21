@@ -212,7 +212,9 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
         if (!kit.ts.includes(name) && !kit.py.toLowerCase().includes(name.toLowerCase())) continue;
         for (const [field, fieldSchema] of Object.entries(schema.properties)) {
           if (fieldSchema.kind !== "any" && fieldSchema.kind !== "ref" && fieldSchema.nullable) {
-            if (!kit.ts.includes(`${field}`) || (!kit.ts.includes("| null") && !kit.ts.includes("|null"))) {
+            const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const match = kit.ts.match(new RegExp(`${escaped}(\\?)?:\\s*([^;\\n]+)`));
+            if (!match || !/\| null\b/.test(match[2] ?? "")) {
               return { id: rule.id, ok: false, detail: `${name}.${field} missing null` };
             }
           }
