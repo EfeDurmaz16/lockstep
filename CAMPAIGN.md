@@ -218,6 +218,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- TS-05 (K4.2) money-path caution: the Idempotency-Key must be IDENTICAL across every retry attempt of the same logical call, and different between two distinct calls. A key regenerated per attempt is worse than no key: it converts a safe retry into a double execution. The test must assert the two attempts carry the same value, not merely that the header exists, and must assert two separate calls differ. Also let the caller supply their own key (derived from their event id) and never overwrite it.
 - K3 reviewed and accepted: poison test per rule, accounting test, and a real-HTTP null test. One reporting fix: MI is incident-weighted, so 54/60 = 90 while rule-level is 8/10 = 80. Report both numbers wherever MI appears, in CAMPAIGN.md and in any public copy. A single weighted number hides which capability is still missing.
 - K1/K2 reviewed and accepted. The kind taxonomy, the applicability rules, and scoring exemplars from really installed packages (stripe 22.5.0, polar 0.49.0, cloudflare 7.1.0, square 45.1.0, adyen 32.0.0) are the right shape. MD 53 vs ME 81.4 is a credible gap.
 - BINDING for K4 through K8: the rubric checks in `src/dx-score.ts` are regex predicates over source text. They can be satisfied by emitting an identifier that does nothing. Never close a rule that way. Every rule you close must land with a behavioral test that fails if the feature is removed: raw response actually reachable from a Harbor call (TS-10), a retry actually observed on the wire with a delay and a Retry-After honored (TS-03/TS-04), an idempotency key actually present on the second request (TS-05), a timeout actually aborting (TS-06). A rising dx-score with no behavioral test behind it is teaching to the test, and it is a campaign failure, not progress.
@@ -231,7 +232,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### Attempt
 
-K4 slice 1 in progress. Next slice: TS-02 subclasses, TS-05 idempotency on retry, TS-06 timeout/abort, TS-10 lastResponse, TS-14 JSDoc. Each with a behavioral test.
+K4 slice 2: error subclasses, Idempotency-Key on retried unsafe calls, timeout plus AbortSignal, lastResponse on success, JSDoc from spec summaries. Each closed only with a wire or runtime test.
 
 ### Work log
 
