@@ -79,7 +79,7 @@ const TASKS: BakeoffTask[] = [
     id: "t06",
     ask: "List orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders")`,
-    execute: `async () => client.orders.listOrders()`,
+    execute: `async () => client.orders.list()`,
     check: (value) => (value && typeof value === "object" && Array.isArray((value as { data?: unknown }).data) ? undefined : "expected order page"),
   },
   {
@@ -87,8 +87,8 @@ const TASKS: BakeoffTask[] = [
     ask: "Get the next page of orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders" && (op.pathParams ?? []).length === 0)`,
     execute: `async () => {
-      const first = await client.orders.listOrders({ limit: 1 });
-      return client.orders.listOrders({ limit: 1, cursor: first.next_cursor });
+      const first = await client.orders.list({ limit: 1 });
+      return client.orders.list({ limit: 1, cursor: first.next_cursor });
     }`,
     check: (value) => (value && typeof value === "object" && Array.isArray((value as { data?: unknown }).data) ? undefined : "next page failed"),
   },
@@ -96,7 +96,7 @@ const TASKS: BakeoffTask[] = [
     id: "t08",
     ask: "Filter paid orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders")`,
-    execute: `async () => client.orders.listOrders({ status: "paid" })`,
+    execute: `async () => client.orders.list({ status: "paid" })`,
     check: (value) => {
       const data = value && typeof value === "object" ? (value as { data?: { status?: string }[] }).data : undefined;
       if (!Array.isArray(data) || data.length === 0) return "no paid orders";
@@ -107,7 +107,7 @@ const TASKS: BakeoffTask[] = [
     id: "t09",
     ask: "Create an order",
     search: `async () => spec.filter((op) => op.operationId === "createOrder")`,
-    execute: `async () => client.orders.createOrder({ customer_id: "cus_1" })`,
+    execute: `async () => client.orders.create({ customer_id: "cus_1" })`,
     check: (value) => (value && typeof value === "object" && typeof (value as { id?: string }).id === "string" ? undefined : "create order failed"),
   },
   {
@@ -115,7 +115,7 @@ const TASKS: BakeoffTask[] = [
     ask: "Fetch an order",
     search: `async () => spec.filter((op) => op.operationId === "getOrder")`,
     execute: `async () => {
-      const page = await client.orders.listOrders({ limit: 1 });
+      const page = await client.orders.list({ limit: 1 });
       return client.orders.get(page.data[0].id);
     }`,
     check: (value) => (value && typeof value === "object" && typeof (value as { id?: string }).id === "string" ? undefined : "fetch order failed"),
@@ -125,8 +125,8 @@ const TASKS: BakeoffTask[] = [
     ask: "Add a line item",
     search: `async () => spec.filter((op) => op.operationId === "addOrderItem")`,
     execute: `async () => {
-      const page = await client.orders.listOrders({ limit: 1 });
-      return client.orders.addOrderItem(page.data[0].id, { sku: "SKU-1", quantity: 2 });
+      const page = await client.orders.list({ limit: 1 });
+      return client.orders.items(page.data[0].id, { sku: "SKU-1", quantity: 2 });
     }`,
     check: (value) => (value && typeof value === "object" && (value as { sku?: string }).sku === "SKU-1" ? undefined : "add item failed"),
   },
@@ -135,8 +135,8 @@ const TASKS: BakeoffTask[] = [
     ask: "List line items",
     search: `async () => spec.filter((op) => op.operationId === "listOrderItems")`,
     execute: `async () => {
-      const page = await client.orders.listOrders({ limit: 1 });
-      return client.orders.listOrderItems(page.data[0].id);
+      const page = await client.orders.list({ limit: 1 });
+      return client.ordersItems.list(page.data[0].id);
     }`,
     check: (value) => (Array.isArray(value) ? undefined : "expected item list"),
   },
@@ -145,7 +145,7 @@ const TASKS: BakeoffTask[] = [
     ask: "Create a shipment",
     search: `async () => spec.filter((op) => op.operationId === "createShipment")`,
     execute: `async () => {
-      const page = await client.orders.listOrders({ status: "paid", limit: 1 });
+      const page = await client.orders.list({ status: "paid", limit: 1 });
       return client.shipments.create({ order_id: page.data[0].id, carrier: "usps" });
     }`,
     check: (value) => (value && typeof value === "object" && (value as { carrier?: string }).carrier === "usps" ? undefined : "create shipment failed"),
@@ -155,7 +155,7 @@ const TASKS: BakeoffTask[] = [
     ask: "Fetch a shipment",
     search: `async () => spec.filter((op) => op.operationId === "getShipment")`,
     execute: `async () => {
-      const page = await client.orders.listOrders({ status: "paid", limit: 1 });
+      const page = await client.orders.list({ status: "paid", limit: 1 });
       const created = await client.shipments.create({ order_id: page.data[0].id, carrier: "dhl" });
       return client.shipments.get(created.id);
     }`,
@@ -201,9 +201,9 @@ const TASKS: BakeoffTask[] = [
   {
     id: "t18",
     ask: "List orders then fetch the first id",
-    search: `async () => spec.filter((op) => op.resource === "orders" && (op.verb === "listOrders" || op.verb === "get"))`,
+      search: `async () => spec.filter((op) => op.resource === "orders" && (op.verb === "list" || op.verb === "get"))`,
     execute: `async () => {
-      const page = await client.orders.listOrders({ limit: 1 });
+      const page = await client.orders.list({ limit: 1 });
       return client.orders.get(page.data[0].id);
     }`,
     check: (value) => (value && typeof value === "object" && typeof (value as { id?: string }).id === "string" ? undefined : "list-then-get failed"),
@@ -213,7 +213,7 @@ const TASKS: BakeoffTask[] = [
     ask: "Ship a paid order",
     search: `async () => spec.filter((op) => op.operationId === "createShipment" || op.operationId === "listOrders")`,
     execute: `async () => {
-      const order = await client.orders.createOrder({ customer_id: "cus_1", status: "paid" });
+      const order = await client.orders.create({ customer_id: "cus_1", status: "paid" });
       return client.shipments.create({ order_id: order.id, carrier: "ups" });
     }`,
     check: (value) => (value && typeof value === "object" && (value as { carrier?: string }).carrier === "ups" ? undefined : "ship paid failed"),
@@ -222,7 +222,7 @@ const TASKS: BakeoffTask[] = [
     id: "t20",
     ask: "List cancelled orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders")`,
-    execute: `async () => client.orders.listOrders({ status: "cancelled" })`,
+    execute: `async () => client.orders.list({ status: "cancelled" })`,
     check: (value) => {
       const data = value && typeof value === "object" ? (value as { data?: { status?: string }[] }).data : undefined;
       if (!Array.isArray(data) || data.length === 0) return "no cancelled orders";
@@ -430,7 +430,7 @@ export async function runMcpBakeoff(opts?: { root?: string; out?: string; keepSe
     outMd: "mcp-session.md",
     title: "Harbor code-mode MCP session",
     notes: [
-      "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `listOrders` / `createOrder`, not `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
+      "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
       "Tool count unchanged: search + execute.",
     ],
     out: opts?.out,
@@ -462,7 +462,7 @@ export async function runPolarSliceBakeoff(opts?: { root?: string; out?: string;
 
 export function formatMcpSession(report: McpSessionReport, title = "Harbor code-mode MCP session", notes?: string[]): string {
   const extra = notes ?? [
-    "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `listOrders` / `createOrder`, not `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
+    "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
     "Tool count unchanged: search + execute.",
   ];
   return [

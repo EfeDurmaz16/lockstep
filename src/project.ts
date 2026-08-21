@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
+import type { NamingOverlay } from "./semantic-name.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 
 export interface ProjectEvolve {
@@ -22,6 +23,7 @@ export interface ProjectConfig {
   scenarios?: string;
   evolve?: ProjectEvolve;
   overlay?: SpecOverlay;
+  naming?: NamingOverlay;
 }
 
 type RawProject = {
@@ -35,6 +37,7 @@ type RawProject = {
   python?: { floor?: string };
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
+  naming?: NamingOverlay;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -85,7 +88,15 @@ export function loadProjectFile(path: string): ProjectConfig {
         }
       : undefined,
     overlay: overlayFromUnknown(raw.overlay),
+    naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
   };
+}
+
+function isNamingOverlay(value: unknown): value is NamingOverlay {
+  if (typeof value !== "object" || value === null) return false;
+  const raw = value as NamingOverlay;
+  const ok = (field: unknown) => field === undefined || (typeof field === "object" && field !== null && !Array.isArray(field));
+  return ok(raw.resources) && ok(raw.methods) && ok(raw.errors);
 }
 
 export function customerTemplateDir(): string {

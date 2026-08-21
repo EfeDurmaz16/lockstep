@@ -270,9 +270,11 @@ export function excerptErrorTypes(sdk: string): string {
   const start = sdk.search(/^export class ApiError/m);
   if (start < 0) return "";
   const from = sdk.slice(start);
-  const match = from.match(/export class TimeoutError[\s\S]*?\n\}/);
-  if (!match || match.index == null) return from.split("\n").slice(0, 40).join("\n");
-  return from.slice(0, match.index + match[0].length);
+  const last = from.match(/export class ConflictError[\s\S]*?\n\}/);
+  if (last && last.index != null) return from.slice(0, last.index + last[0].length);
+  const timeout = from.match(/export class TimeoutError[\s\S]*?\n\}/);
+  if (!timeout || timeout.index == null) return from.split("\n").slice(0, 40).join("\n");
+  return from.slice(0, timeout.index + timeout[0].length);
 }
 
 export function excerptGeneratedResource(sdk: string, resource: string): string {

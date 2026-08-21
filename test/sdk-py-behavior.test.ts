@@ -78,6 +78,28 @@ describe("generated Python client behavior", () => {
     expect(generateSurfaces(ir).files["pyproject.toml"]).toContain("httpx");
   });
 
+  it("throws NotFoundError on 404 against a real HTTP status", async () => {
+    const dir = writeHarborPy();
+    const missing = await listen((_req, res) => {
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "gone" }));
+    });
+    try {
+      const result = await runPy(dir, `
+client = Client(${JSON.stringify(missing.url)}, "t", max_retries=0)
+try:
+    client.customers.get("c1")
+    raise SystemExit("expected not found")
+except sdk.NotFoundError as err:
+    print(json.dumps({"ok": True, "status": err.status, "type": err.type}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({ ok: true, status: 404, type: "not_found" });
+    } finally {
+      await missing.close();
+    }
+  });
+
   it("throws AuthenticationError on 401 and RateLimitError on 429 (PY-02 errors)", async () => {
     const dir = writeHarborPy();
     const auth = await listen((_req, res) => {

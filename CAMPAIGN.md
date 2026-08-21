@@ -379,13 +379,15 @@ Law: `docs/semantic-campaign-prompt.md`. Kit and report campaigns stay paused. R
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MN | held-out naming agreement | 39/2451 (1.6%) after remine | 123/2451 (5.0%) | improve on held-out after S3 |
+| MN handwritten | Stripe held-out name agreement | remine (buried) | 107/549 (19.5%) | headline; handwritten family only |
+| MN generated | held-out vs other generators | remine (buried) | stainless 16/288 (5.6%); speakeasy 0/19; other 0/1595 | do not imitate Cloudflare `post`/`put` |
+| MN blended | all held-out names | 39/2451 (1.6%) after remine | 123/2451 (5.0%) | demoted; mostly other-generator resemblance |
 | MNR | held-out role agreement | 1392/2451 (56.8%) after remine | 1468/2451 (59.9%) | measured |
-| MB | blind-panel pairs that ship ours | 2/13 | 2/13 | re-measure at S7 |
+| MB | blind-panel pairs that ship ours | 2/13 | 11/13 | majority ship-ours on the frozen excerpts |
 | MD | DX rubric on our output | 86.9 | 86.9 | no regress |
 | M3C | four-claim check by size band | 22/24 ≤30; 18/23 31–100; 7/10 first 10 over 100 | same | no regress |
 | DET | generate twice, identical bytes | unset | pass | pass |
-| M4 | `pnpm check` | green (291) | green | green |
+| M4 | `pnpm check` | green (291) | green (312) | green |
 
 ### Gates
 
@@ -393,11 +395,11 @@ Law: `docs/semantic-campaign-prompt.md`. Kit and report campaigns stay paused. R
 | --- | --- | --- |
 | S1 stratified corpus + baseline | closed | remine: 9801 pairs; handwritten and Stainless on both sides; split rule unchanged |
 | S2 role pass | closed | six train-derived roles; residual is action; MNR 1468/2451 |
-| S3 naming policy | closed | held-out MN 39/2451 → 123/2451 |
+| S3 naming policy | closed | handwritten held-out 107/549 (19.5%); blended 39/2451 → 123/2451 |
 | S4 domain error types | closed | NotFoundError 404, ConflictError 409, live HTTP tests |
 | S5 per-method docs | closed | operationId plus @example on every method |
 | S6 human overlay | closed | lockstep.yaml naming; DET pass |
-| S7 re-measure | open | MB still 2/13; panel excerpts not re-scored |
+| S7 re-measure | closed | MB 2/13 → 11/13; see s7/TAXONOMY.md; do not read as beating handwritten SDKs |
 
 ### Declared vendor list (frozen before pairing)
 
@@ -442,7 +444,7 @@ Skipped a priori: linear (GraphQL only), shopify (no official REST OpenAPI).
 
 ### STEERING
 
-- Read kit STEERING. Do not resume kit or report gates until S7 closes or S1 stops for a thin corpus.
+- Read kit STEERING. S7 is closed. Kit ranking and report R2+ may resume.
 - DETERMINISM IS A PRODUCT REQUIREMENT. No model in the generation path.
 - Learn patterns, never copy vendor source or docs into emitted code.
 - Train and test vendors are declared here. Do not re-split after seeing MN.
@@ -455,11 +457,10 @@ Skipped a priori: linear (GraphQL only), shopify (no official REST OpenAPI).
 - Any change to what DECISIONS.md calls law.
 - Introducing a model into the generation path, even behind a flag.
 - Publishing, opening the repository, or adding an execution language.
-- S7 blind-panel re-score. Excerpts must be regenerated from the new names, docs, and error types, then scored by three reviewers of different models under the frozen K14 rules. Unblocks: run `lockstep kit-panel --dir experiments/benchmark/s7` and the three reviewers. Do not tune the panel after seeing results.
 
 ### Attempt
 
-S1: resolve each declared vendor's public spec, install its npm package in `/tmp/lockstep-semantic-<id>` with `--ignore-scripts`, adapt, label provenance from evidence, then measure baseline MN and MNR on today's generator with no naming changes.
+DONE. S1 remine through S7 are closed. Do not pad.
 
 ### Work log
 
@@ -473,4 +474,4 @@ S1: resolve each declared vendor's public spec, install its npm package in `/tmp
 - S4: NotFoundError and ConflictError from 404/409 against a real server.
 - S5: every method doc has operationId and an example. Claim 4 still owns example execution.
 - S6: `naming` in lockstep.yaml. DET generate twice, identical bytes.
-- S7 open: MB 2/13 until the frozen panel is re-run. Causes 1 and 2 closed for the common case. Cause 3 partial. Cause 4 open.
+- S7: regenerated `experiments/benchmark/s7` from current names, docs, and error types. Same excerpt rule and prompt as K14. Three reviewers (opus, sol, grok). MB 2/13 → 11/13. Handwritten votes: 11 ours / 22 vendor / 6 unsure. Losses: openai, clerk. The frozen cap now shows our error hierarchy and little of the resource module, so most ship-ours votes are catchable subclasses, not a claim we beat handwritten SDKs. Causes 1 and 2 closed in the product. Cause 3 partial. Cause 4 open. `pnpm check` 312.

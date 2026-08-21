@@ -242,10 +242,10 @@ paths:
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
     const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
     expect(py).toContain("get=self.getPool");
-    expect(py).toContain("getPoolHealth=self.getPoolHealth");
+    expect(py).toContain("health=self.getPoolHealth");
     expect(py).not.toMatch(/SimpleNamespace\(\s*get=self\.getPool,\s*get=self\.getPoolHealth/);
     expect(ts).toMatch(/get: \(id:/);
-    expect(ts).toMatch(/getPoolHealth: \(id:/);
+    expect(ts).toMatch(/health: \(id:/);
   });
 
   it("keeps header and cookie parameters in IR and generated clients", () => {
@@ -328,6 +328,9 @@ paths:
     const files = generateSurfaces(harbor).files;
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
     expect(files["cli.ts"]).toContain("health get --json");
+    expect(files["sdk.ts"]).toContain("ordersItems:");
+    expect(files["mcp.ts"]).toContain('"resource": "ordersItems"');
+    expect(files["mcp.ts"]).toContain('"verb": "list"');
     expect(files["cli.ts"]).toContain('verb === "get"');
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');

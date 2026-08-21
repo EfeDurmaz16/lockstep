@@ -21,6 +21,7 @@ import {
 import { POLAR_OFFICIAL_ROUTES } from "../src/polar-official.js";
 import { POLAR_OFFICIAL_PY_ROUTES } from "../src/polar-python.js";
 import { parseOpenApi } from "../src/parse.js";
+import { declarationPathsFromPackage, declarationPathsFromText, fileNamespace } from "../src/adapt-declarations.js";
 
 const JIKAN_SPEC = readFileSync(resolve("examples/jikan/openapi.yaml"), "utf8");
 const TOY_SPEC = readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8");
@@ -134,6 +135,31 @@ describe("adapt draft", () => {
     ]);
     expect(text).toContain("published client covers 1 of 2 operations");
     expect(text).toContain("uncovered GET /health health");
+  });
+
+  it("reads Stripe-style class methods from declarations when the runtime tree is empty", () => {
+    expect(fileNamespace("esm/resources/Customers.d.ts")).toBe("customers");
+    expect(fileNamespace("esm/resources/Checkout/Sessions.d.ts")).toBe("checkout.sessions");
+    const paths = declarationPathsFromPackage(resolve("test/fixtures/adapt/decl-stripe"));
+    expect(paths).toEqual(expect.arrayContaining([
+      "customers.retrieve",
+      "customers.create",
+      "customers.list",
+      "paymentIntents.capture",
+    ]));
+    const ir = parseOpenApi("toy", TOY_SPEC);
+    const mappings = mapOpsToExports(ir, {
+      customers: { retrieve: "fn", list: "fn", create: "fn" },
+    }, "ts");
+    expect(mappings.find((row) => row.operationId === "widgets:get")).toBeTruthy();
+  });
+
+  it("reads Slack-style nested method aliases from a Methods interface", () => {
+    const paths = declarationPathsFromText(
+      readFileSync(resolve("test/fixtures/adapt/decl-slack/dist/methods.d.ts"), "utf8"),
+      "dist/methods.d.ts",
+    );
+    expect(paths).toEqual(expect.arrayContaining(["chat.postMessage", "chat.delete", "users.info", "users.list"]));
   });
 
   it("scores Polar slice coverage from the adapt registry", () => {

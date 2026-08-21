@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { declarationPathsForPackage } from "./adapt-declarations.js";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -362,13 +363,31 @@ walk(mod, "", 0);
 console.log(JSON.stringify([...seen]));
 `;
 
-export function introspectNpm(sandbox: string, pkg: string): ExportTree {
+function runtimeNpmTree(sandbox: string, pkg: string): ExportTree {
   const result = spawnSync(process.execPath, ["-e", NPM_WALK_SCRIPT, sandbox, pkg], {
     encoding: "utf8",
     env: scrubbedEnv(),
   });
   if (result.status !== 0) throw new Error(result.stderr || "npm introspect failed");
   return treeFromPaths(JSON.parse(result.stdout) as string[]);
+}
+
+export function flattenExportTree(tree: ExportTree): string[] {
+  return flattenTree(tree);
+}
+
+export function introspectNpm(sandbox: string, pkg: string): ExportTree {
+  const pkgDir = join(sandbox, "node_modules", ...pkg.split("/"));
+  const declared = existsSync(pkgDir) ? treeFromPaths(declarationPathsForPackage(pkgDir, sandbox)) : {};
+  const declaredCount = flattenTree(declared).length;
+  if (declaredCount >= 8) return declared;
+  try {
+    const runtime = runtimeNpmTree(sandbox, pkg);
+    return flattenTree(runtime).length > declaredCount ? runtime : declared;
+  } catch (error) {
+    if (declaredCount > 0) return declared;
+    throw error;
+  }
 }
 
 export function introspectPython(sandbox: string, moduleName: string): ExportTree {

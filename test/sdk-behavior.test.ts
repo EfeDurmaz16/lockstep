@@ -41,6 +41,8 @@ async function loadHarborClient() {
     AuthenticationError: mod.AuthenticationError as typeof Error,
     RateLimitError: mod.RateLimitError as typeof Error,
     TimeoutError: mod.TimeoutError as typeof Error,
+    NotFoundError: mod.NotFoundError as typeof Error,
+    ConflictError: mod.ConflictError as typeof Error,
     Client: mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) => HarborClient,
   };
 }
@@ -116,6 +118,21 @@ describe("generated TypeScript client behavior", () => {
       expect(server.hits()).toBe(1);
     } finally {
       await server.close();
+    }
+  });
+
+  it("throws NotFoundError on 404 and ConflictError on 409 against a reference server", async () => {
+    const { Client, NotFoundError, ConflictError } = await loadHarborClient();
+    const missing = await serveStatus(404);
+    const clash = await serveStatus(409);
+    try {
+      const gone = new Client({ baseUrl: missing.url, token: "t", maxRetries: 0 });
+      await expect(gone.customers.get("c1")).rejects.toBeInstanceOf(NotFoundError);
+      const client = new Client({ baseUrl: clash.url, token: "t", maxRetries: 0 });
+      await expect(client.customers.get("c1")).rejects.toBeInstanceOf(ConflictError);
+    } finally {
+      await missing.close();
+      await clash.close();
     }
   });
 

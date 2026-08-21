@@ -1,0 +1,750 @@
+{
+  "version": "semantic-s1-0.1",
+  "splitRule": "Within each provenance family, sort vendor ids alphabetically; first ceil(n/2) train, rest test. Declared before MN is measured. Skipped vendors are not split.",
+  "vendors": [
+    {
+      "id": "linear",
+      "npm": "@linear/sdk",
+      "domain": "devtools",
+      "provenance": "other",
+      "evidence": [
+        "no public REST OpenAPI; Linear is GraphQL-only"
+      ],
+      "split": "skipped",
+      "mapped": 0,
+      "ops": 0,
+      "skipReason": "no public REST OpenAPI; Linear is GraphQL-only"
+    },
+    {
+      "id": "shopify",
+      "npm": "@shopify/admin-api-client",
+      "domain": "commerce",
+      "provenance": "other",
+      "evidence": [
+        "no official bundled OpenAPI; REST Admin is deprecated toward GraphQL"
+      ],
+      "split": "skipped",
+      "mapped": 0,
+      "ops": 0,
+      "skipReason": "no official bundled OpenAPI; REST Admin is deprecated toward GraphQL"
+    },
+    {
+      "id": "adyen",
+      "npm": "@adyen/api-library",
+      "domain": "payments",
+      "provenance": "other",
+      "evidence": [
+        "generator banner names OpenAPI Generator or Fern"
+      ],
+      "split": "train",
+      "mapped": 21,
+      "ops": 28,
+      "skipReason": null
+    },
+    {
+      "id": "anthropic",
+      "npm": "@anthropic-ai/sdk",
+      "domain": "AI",
+      "provenance": "other",
+      "evidence": [],
+      "split": "skipped",
+      "mapped": 0,
+      "ops": 0,
+      "skipReason": "spec URL is an SDK stats file, not OpenAPI"
+    },
+    {
+      "id": "asana",
+      "npm": "asana",
+      "domain": "other",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "train",
+      "mapped": 247,
+      "ops": 249,
+      "skipReason": null
+    },
+    {
+      "id": "assemblyai",
+      "npm": "assemblyai",
+      "domain": "AI",
+      "provenance": "other",
+      "evidence": [],
+      "split": "skipped",
+      "mapped": 0,
+      "ops": 0,
+      "skipReason": "spec fetch failed: fetch failed"
+    },
+    {
+      "id": "auth0",
+      "npm": "auth0",
+      "domain": "other",
+      "provenance": "other",
+      "evidence": [
+        "generator banner names OpenAPI Generator or Fern"
+      ],
+      "split": "train",
+      "mapped": 355,
+      "ops": 469,
+      "skipReason": null
+    },
+    {
+      "id": "box",
+      "npm": "box-typescript-sdk-gen",
+      "domain": "data",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "train",
+      "mapped": 81,
+      "ops": 294,
+      "skipReason": null
+    },
+    {
+      "id": "clerk",
+      "npm": "@clerk/backend",
+      "domain": "other",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "train",
+      "mapped": 174,
+      "ops": 212,
+      "skipReason": null
+    },
+    {
+      "id": "cloudflare",
+      "npm": "cloudflare",
+      "domain": "infrastructure",
+      "provenance": "stainless-generated",
+      "evidence": [
+        "README, headers, or .stats.yml name Stainless"
+      ],
+      "split": "train",
+      "mapped": 3334,
+      "ops": 3334,
+      "skipReason": null
+    },
+    {
+      "id": "digitalocean",
+      "npm": "@digitalocean/dots",
+      "domain": "infrastructure",
+      "provenance": "other",
+      "evidence": [
+        "Microsoft Kiota generator banner or workflow"
+      ],
+      "split": "train",
+      "mapped": 446,
+      "ops": 659,
+      "skipReason": null
+    },
+    {
+      "id": "elevenlabs",
+      "npm": "@elevenlabs/elevenlabs-js",
+      "domain": "AI",
+      "provenance": "other",
+      "evidence": [
+        "generator banner names OpenAPI Generator or Fern"
+      ],
+      "split": "train",
+      "mapped": 263,
+      "ops": 387,
+      "skipReason": null
+    },
+    {
+      "id": "github",
+      "npm": "@octokit/rest",
+      "domain": "devtools",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "train",
+      "mapped": 1150,
+      "ops": 1221,
+      "skipReason": null
+    },
+    {
+      "id": "gitlab",
+      "npm": "@gitbeaker/rest",
+      "domain": "devtools",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "train",
+      "mapped": 919,
+      "ops": 1749,
+      "skipReason": null
+    },
+    {
+      "id": "intercom",
+      "npm": "intercom-client",
+      "domain": "communications",
+      "provenance": "other",
+      "evidence": [
+        "generator banner names OpenAPI Generator or Fern"
+      ],
+      "split": "train",
+      "mapped": 1,
+      "ops": 231,
+      "skipReason": null
+    },
+    {
+      "id": "mailchimp",
+      "npm": "@mailchimp/mailchimp_marketing",
+      "domain": "communications",
+      "provenance": "other",
+      "evidence": [],
+      "split": "skipped",
+      "mapped": 0,
+      "ops": 0,
+      "skipReason": "parsed spec has 0 operations"
+    },
+    {
+      "id": "notion",
+      "npm": "@notionhq/client",
+      "domain": "data",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 31,
+      "ops": 61,
+      "skipReason": null
+    },
+    {
+      "id": "openai",
+      "npm": "openai",
+      "domain": "AI",
+      "provenance": "stainless-generated",
+      "evidence": [
+        "README, headers, or .stats.yml name Stainless"
+      ],
+      "split": "test",
+      "mapped": 288,
+      "ops": 288,
+      "skipReason": null
+    },
+    {
+      "id": "pagerduty",
+      "npm": "@pagerduty/pdjs",
+      "domain": "other",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 13,
+      "ops": 465,
+      "skipReason": null
+    },
+    {
+      "id": "paypal",
+      "npm": "@paypal/paypal-server-sdk",
+      "domain": "payments",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 1,
+      "ops": 9,
+      "skipReason": null
+    },
+    {
+      "id": "plaid",
+      "npm": "plaid",
+      "domain": "data",
+      "provenance": "other",
+      "evidence": [
+        "generator banner names OpenAPI Generator or Fern"
+      ],
+      "split": "test",
+      "mapped": 351,
+      "ops": 351,
+      "skipReason": null
+    },
+    {
+      "id": "polar",
+      "npm": "@polar-sh/sdk",
+      "domain": "payments",
+      "provenance": "speakeasy-generated",
+      "evidence": [
+        "source or README names Speakeasy"
+      ],
+      "split": "train",
+      "mapped": 186,
+      "ops": 186,
+      "skipReason": null
+    },
+    {
+      "id": "replicate",
+      "npm": "replicate",
+      "domain": "AI",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 36,
+      "ops": 36,
+      "skipReason": null
+    },
+    {
+      "id": "resend",
+      "npm": "resend",
+      "domain": "communications",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 77,
+      "ops": 101,
+      "skipReason": null
+    },
+    {
+      "id": "sendgrid",
+      "npm": "@sendgrid/client",
+      "domain": "communications",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "skipped",
+      "mapped": 0,
+      "ops": 3,
+      "skipReason": "adapt mapped 0 methods"
+    },
+    {
+      "id": "slack",
+      "npm": "@slack/web-api",
+      "domain": "communications",
+      "provenance": "handwritten",
+      "evidence": [
+        "Slack Web API method aliases declared in Methods"
+      ],
+      "split": "train",
+      "mapped": 173,
+      "ops": 174,
+      "skipReason": null
+    },
+    {
+      "id": "square",
+      "npm": "square",
+      "domain": "payments",
+      "provenance": "other",
+      "evidence": [
+        "generator banner names OpenAPI Generator or Fern"
+      ],
+      "split": "test",
+      "mapped": 247,
+      "ops": 334,
+      "skipReason": null
+    },
+    {
+      "id": "stripe",
+      "npm": "stripe",
+      "domain": "payments",
+      "provenance": "handwritten",
+      "evidence": [
+        "StripeResource class layout (official Stripe Node resources)"
+      ],
+      "split": "test",
+      "mapped": 549,
+      "ops": 621,
+      "skipReason": null
+    },
+    {
+      "id": "twilio",
+      "npm": "twilio",
+      "domain": "communications",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 197,
+      "ops": 197,
+      "skipReason": null
+    },
+    {
+      "id": "vercel",
+      "npm": "@vercel/sdk",
+      "domain": "infrastructure",
+      "provenance": "speakeasy-generated",
+      "evidence": [
+        "source or README names Speakeasy"
+      ],
+      "split": "test",
+      "mapped": 19,
+      "ops": 396,
+      "skipReason": null
+    },
+    {
+      "id": "workos",
+      "npm": "@workos-inc/node",
+      "domain": "other",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 13,
+      "ops": 217,
+      "skipReason": null
+    },
+    {
+      "id": "zendesk",
+      "npm": "node-zendesk",
+      "domain": "other",
+      "provenance": "other",
+      "evidence": [
+        "no generator banner in README, package.json, or scanned source headers"
+      ],
+      "split": "test",
+      "mapped": 629,
+      "ops": 629,
+      "skipReason": null
+    }
+  ],
+  "baseline": {
+    "mn": {
+      "overall": {
+        "agree": 342,
+        "total": 9801,
+        "rate": 3.5
+      },
+      "byProvenance": {
+        "other": {
+          "agree": 17,
+          "total": 5252,
+          "rate": 0.3
+        },
+        "stainless-generated": {
+          "agree": 23,
+          "total": 3622,
+          "rate": 0.6
+        },
+        "speakeasy-generated": {
+          "agree": 71,
+          "total": 205,
+          "rate": 34.6
+        },
+        "handwritten": {
+          "agree": 231,
+          "total": 722,
+          "rate": 32
+        }
+      },
+      "byVendor": {
+        "adyen": {
+          "agree": 0,
+          "total": 21,
+          "rate": 0
+        },
+        "asana": {
+          "agree": 0,
+          "total": 247,
+          "rate": 0
+        },
+        "auth0": {
+          "agree": 0,
+          "total": 355,
+          "rate": 0
+        },
+        "box": {
+          "agree": 0,
+          "total": 81,
+          "rate": 0
+        },
+        "clerk": {
+          "agree": 0,
+          "total": 174,
+          "rate": 0
+        },
+        "cloudflare": {
+          "agree": 7,
+          "total": 3334,
+          "rate": 0.2
+        },
+        "digitalocean": {
+          "agree": 0,
+          "total": 446,
+          "rate": 0
+        },
+        "elevenlabs": {
+          "agree": 0,
+          "total": 263,
+          "rate": 0
+        },
+        "github": {
+          "agree": 17,
+          "total": 1150,
+          "rate": 1.5
+        },
+        "gitlab": {
+          "agree": 0,
+          "total": 919,
+          "rate": 0
+        },
+        "intercom": {
+          "agree": 0,
+          "total": 1,
+          "rate": 0
+        },
+        "notion": {
+          "agree": 0,
+          "total": 31,
+          "rate": 0
+        },
+        "openai": {
+          "agree": 16,
+          "total": 288,
+          "rate": 5.6
+        },
+        "pagerduty": {
+          "agree": 0,
+          "total": 13,
+          "rate": 0
+        },
+        "paypal": {
+          "agree": 0,
+          "total": 1,
+          "rate": 0
+        },
+        "plaid": {
+          "agree": 0,
+          "total": 351,
+          "rate": 0
+        },
+        "polar": {
+          "agree": 71,
+          "total": 186,
+          "rate": 38.2
+        },
+        "replicate": {
+          "agree": 0,
+          "total": 36,
+          "rate": 0
+        },
+        "resend": {
+          "agree": 0,
+          "total": 77,
+          "rate": 0
+        },
+        "slack": {
+          "agree": 124,
+          "total": 173,
+          "rate": 71.7
+        },
+        "square": {
+          "agree": 0,
+          "total": 247,
+          "rate": 0
+        },
+        "stripe": {
+          "agree": 107,
+          "total": 549,
+          "rate": 19.5
+        },
+        "twilio": {
+          "agree": 0,
+          "total": 197,
+          "rate": 0
+        },
+        "vercel": {
+          "agree": 0,
+          "total": 19,
+          "rate": 0
+        },
+        "workos": {
+          "agree": 0,
+          "total": 13,
+          "rate": 0
+        },
+        "zendesk": {
+          "agree": 0,
+          "total": 629,
+          "rate": 0
+        }
+      },
+      "heldOut": {
+        "agree": 123,
+        "total": 2451,
+        "rate": 5
+      }
+    },
+    "mnr": {
+      "overall": {
+        "agree": 5969,
+        "total": 9801,
+        "rate": 60.9
+      },
+      "byProvenance": {
+        "other": {
+          "agree": 2709,
+          "total": 5252,
+          "rate": 51.6
+        },
+        "stainless-generated": {
+          "agree": 2630,
+          "total": 3622,
+          "rate": 72.6
+        },
+        "speakeasy-generated": {
+          "agree": 100,
+          "total": 205,
+          "rate": 48.8
+        },
+        "handwritten": {
+          "agree": 530,
+          "total": 722,
+          "rate": 73.4
+        }
+      },
+      "byVendor": {
+        "adyen": {
+          "agree": 0,
+          "total": 21,
+          "rate": 0
+        },
+        "asana": {
+          "agree": 142,
+          "total": 247,
+          "rate": 57.5
+        },
+        "auth0": {
+          "agree": 278,
+          "total": 355,
+          "rate": 78.3
+        },
+        "box": {
+          "agree": 48,
+          "total": 81,
+          "rate": 59.3
+        },
+        "clerk": {
+          "agree": 149,
+          "total": 174,
+          "rate": 85.6
+        },
+        "cloudflare": {
+          "agree": 2426,
+          "total": 3334,
+          "rate": 72.8
+        },
+        "digitalocean": {
+          "agree": 54,
+          "total": 446,
+          "rate": 12.1
+        },
+        "elevenlabs": {
+          "agree": 220,
+          "total": 263,
+          "rate": 83.7
+        },
+        "github": {
+          "agree": 772,
+          "total": 1150,
+          "rate": 67.1
+        },
+        "gitlab": {
+          "agree": 156,
+          "total": 919,
+          "rate": 17
+        },
+        "intercom": {
+          "agree": 0,
+          "total": 1,
+          "rate": 0
+        },
+        "notion": {
+          "agree": 20,
+          "total": 31,
+          "rate": 64.5
+        },
+        "openai": {
+          "agree": 204,
+          "total": 288,
+          "rate": 70.8
+        },
+        "pagerduty": {
+          "agree": 2,
+          "total": 13,
+          "rate": 15.4
+        },
+        "paypal": {
+          "agree": 1,
+          "total": 1,
+          "rate": 100
+        },
+        "plaid": {
+          "agree": 2,
+          "total": 351,
+          "rate": 0.6
+        },
+        "polar": {
+          "agree": 99,
+          "total": 186,
+          "rate": 53.2
+        },
+        "replicate": {
+          "agree": 29,
+          "total": 36,
+          "rate": 80.6
+        },
+        "resend": {
+          "agree": 66,
+          "total": 77,
+          "rate": 85.7
+        },
+        "slack": {
+          "agree": 157,
+          "total": 173,
+          "rate": 90.8
+        },
+        "square": {
+          "agree": 192,
+          "total": 247,
+          "rate": 77.7
+        },
+        "stripe": {
+          "agree": 373,
+          "total": 549,
+          "rate": 67.9
+        },
+        "twilio": {
+          "agree": 114,
+          "total": 197,
+          "rate": 57.9
+        },
+        "vercel": {
+          "agree": 1,
+          "total": 19,
+          "rate": 5.3
+        },
+        "workos": {
+          "agree": 3,
+          "total": 13,
+          "rate": 23.1
+        },
+        "zendesk": {
+          "agree": 461,
+          "total": 629,
+          "rate": 73.3
+        }
+      },
+      "heldOut": {
+        "agree": 1468,
+        "total": 2451,
+        "rate": 59.9
+      }
+    }
+  }
+}

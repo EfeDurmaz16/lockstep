@@ -5,6 +5,7 @@ import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } fro
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
 import { exampleValue, referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
+import { nameOperation, type NamingOverlay } from "./semantic-name.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -87,6 +88,7 @@ export interface GenerateOptions {
   sanitizeIds?: boolean;
   pythonFloor?: string;
   specText?: string;
+  naming?: NamingOverlay;
 }
 
 function schemaTypeName(name: string): string {
@@ -459,14 +461,11 @@ function resourceAlias(
   lang: "js" | "py",
   sanitize: boolean,
   ids?: Map<string, string>,
+  naming?: NamingOverlay,
 ): string {
-  const same = resource.operations.filter((item) => item.kind === op.kind);
-  if (same.length === 1 && op.kind !== "action") return op.kind;
-  if (same.length === 1 && op.kind === "action") {
-    if (op.method === "get") return "get";
-    if (op.method === "delete") return "delete";
-    return "run";
-  }
+  const named = nameOperation(op, naming);
+  const same = resource.operations.filter((item) => nameOperation(item, naming).method === named.method && nameOperation(item, naming).resource === named.resource);
+  if (same.length === 1) return lang === "py" ? pyIdent(named.method) : named.method;
   return methodId(op, lang, sanitize, ids, resource.name);
 }
 
@@ -516,24 +515,56 @@ function resourceAliasMaps(
   lang: "js" | "py",
   sanitize: boolean,
   ids: Map<string, string>,
+  naming?: NamingOverlay,
 ): Map<string, string> {
   const out = new Map<string, string>();
+  const usedByNs = new Map<string, Set<string>>();
+  const rows: Array<{ resource: Resource; op: Operation; ns: string }> = [];
   for (const resource of api.resources) {
-    const used = new Set<string>();
-    if (resource.operations.some((op) => op.kind === "list" && op.pathParams.length === 0)) {
-      used.add(lang === "py" ? "list_all" : "listAll");
-    }
     for (const op of resource.operations) {
-      let base = resourceAlias(resource, op, lang, sanitize, ids);
-      if (lang === "py") base = pyIdent(base);
-      if (used.has(base)) {
-        const fallback = methodId(op, lang, sanitize, ids, resource.name);
-        base = lang === "py" ? pyIdent(fallback) : fallback;
-      }
-      out.set(opKey(resource, op), uniqueIdent(base, used));
+      const ns = surfaceNs(op, lang, naming);
+      rows.push({ resource, op, ns });
+      if (!usedByNs.has(ns)) usedByNs.set(ns, new Set());
     }
   }
+  for (const row of rows) {
+    if (row.op.kind === "list" && row.op.pathParams.length === 0) {
+      usedByNs.get(row.ns)?.add(lang === "py" ? "list_all" : "listAll");
+    }
+  }
+  for (const { resource, op, ns } of rows) {
+    const used = usedByNs.get(ns) ?? new Set<string>();
+    let base = resourceAlias(resource, op, lang, sanitize, ids, naming);
+    if (lang === "py") base = pyIdent(base);
+    if (used.has(base)) {
+      const fallback = methodId(op, lang, sanitize, ids, resource.name);
+      base = lang === "py" ? pyIdent(fallback) : fallback;
+    }
+    out.set(opKey(resource, op), uniqueIdent(base, used));
+  }
   return out;
+}
+
+function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay): string {
+  const named = nameOperation(op, naming);
+  return lang === "py" ? pyIdent(named.resource) : jsIdent(named.resource);
+}
+
+function groupSurfaceEntries(
+  api: ApiIR,
+  lang: "js" | "py",
+  naming?: NamingOverlay,
+): Array<[string, Array<{ resource: Resource; op: Operation }>]> {
+  const groups = new Map<string, Array<{ resource: Resource; op: Operation }>>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      const ns = surfaceNs(op, lang, naming);
+      const rows = groups.get(ns) ?? [];
+      rows.push({ resource, op });
+      groups.set(ns, rows);
+    }
+  }
+  return [...groups.entries()];
 }
 
 function aliasName(maps: Map<string, string>, resource: Resource, op: Operation): string {
@@ -580,9 +611,10 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
 }
 
-function pyDoc(summary: string): string {
+function pyDoc(summary: string, operationId?: string): string {
   const line = summary.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim() || "Generated operation.";
-  return `        """${line}"""\n`;
+  const extra = operationId ? `\n\n        operationId: ${operationId}` : "";
+  return `        """${line}${extra}"""\n`;
 }
 
 function tsProp(name: string): string {
@@ -652,9 +684,11 @@ function tsSurfaceDoc(api: ApiIR, resource: Resource, alias: string, op: Operati
   }
   if (op.body && op.method !== "get") lines.push(`${indent} * @param body Request body.`);
   if (op.queryParams.length) lines.push(`${indent} * @param query Query parameters.`);
+  const ns = alias === "listAll" ? resource.name : surfaceNs(op, "js");
   const example = alias === "listAll"
-    ? `for await (const row of client.${tsMember(resource.name, "listAll")}()) {}`
-    : `await client.${tsMember(resource.name, alias)}(${tsExampleArgs(api, resource, op)})`;
+    ? `for await (const row of client.${tsMember(ns, "listAll")}()) {}`
+    : `await client.${tsMember(ns, alias)}(${tsExampleArgs(api, resource, op)})`;
+  lines.push(`${indent} * operationId: ${op.id}`);
   lines.push(`${indent} * @example`, `${indent} * ${example}`);
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
@@ -793,11 +827,11 @@ function hasStreamOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.stream));
 }
 
-function generateTsSdk(api: ApiIR, sanitize: boolean): string {
+function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
   const typeAliases = schemaAliases(api);
   const ids = methodIds(api, "js", sanitize);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const stream = hasStreamOps(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
@@ -822,31 +856,33 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       .map((op) => tsListAll(op, api, sanitize, typeAliases, ids, resource.name)),
   );
 
-  const resourceFields = api.resources.map((resource) => {
-    const fields = resource.operations.map((op) => {
-      const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases);
-      return `${tsSurfaceDoc(api, resource, alias, op, "    ")}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
-    });
-    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
-    if (lists.length === 1 && lists[0]) {
-      const item = tsListItemType(lists[0], api, typeAliases);
-      const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
-      fields.push(
-        `${tsListAllDoc(api, resource.name, lists[0]).replace(/^  /gm, "    ")}${
-          queryType
-            ? `    listAll: (query?: ${queryType}) => AsyncGenerator<${item}>;`
-            : `    listAll: () => AsyncGenerator<${item}>;`
-        }`,
-      );
-    }
-    return `  ${jsIdent(resource.name)}: {\n${fields.join("\n")}\n  };`;
-  }).join("\n");
+  const resourceFields = groupSurfaceEntries(api, "js", naming)
+    .map(([ns, rows]) => {
+      const fields = rows.map(({ resource, op }) => {
+        const alias = aliasName(aliasesMap, resource, op);
+        const contract = tsOpContract(op, sanitize, typeAliases);
+        return `${tsSurfaceDoc(api, resource, alias, op, "    ")}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+      });
+      const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+      if (lists.length === 1 && lists[0]) {
+        const item = tsListItemType(lists[0].op, api, typeAliases);
+        const queryType = lists[0].op.queryParams.length ? tsQueryType(lists[0].op.queryParams, sanitize, typeAliases) : undefined;
+        fields.push(
+          `${tsListAllDoc(api, ns, lists[0].op).replace(/^  /gm, "    ")}${
+            queryType
+              ? `    listAll: (query?: ${queryType}) => AsyncGenerator<${item}>;`
+              : `    listAll: () => AsyncGenerator<${item}>;`
+          }`,
+        );
+      }
+      return `  ${jsIdent(ns)}: {\n${fields.join("\n")}\n  };`;
+    })
+    .join("\n");
 
   const used = new Set<string>();
-  const aliases = api.resources.map((resource) => {
+  const aliases = groupSurfaceEntries(api, "js", naming).map(([ns, rows]) => {
     const binds: string[] = [];
-    const fields = resource.operations.map((op) => {
+    const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const id = methodId(op, "js", sanitize, ids, resource.name);
       const contract = tsOpContract(op, sanitize, typeAliases);
@@ -854,10 +890,10 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
-    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
-      const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
-      const listId = listAllId(lists[0], "js", sanitize, ids, resource.name);
+      const queryType = lists[0].op.queryParams.length ? tsQueryType(lists[0].op.queryParams, sanitize, typeAliases) : undefined;
+      const listId = listAllId(lists[0].op, "js", sanitize, ids, lists[0].resource.name);
       const local = uniqueIdent(`${listId}Fn`, used);
       binds.push(`    const ${local} = ${className}.prototype.${listId}.bind(this);`);
       fields.push(
@@ -866,7 +902,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
           : `    listAll: () => ${local}(),`,
       );
     }
-    return `${binds.join("\n")}\n    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
+    return `${binds.join("\n")}\n    this.${jsIdent(ns)} = {\n${fields.join("\n")}\n    };`;
   });
 
   const sseHelper = stream
@@ -965,6 +1001,14 @@ export class TimeoutError extends ApiError {
   }
 }
 
+export class NotFoundError extends ApiError {
+  readonly type = "not_found";
+}
+
+export class ConflictError extends ApiError {
+  readonly type = "conflict";
+}
+
 function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
   if (status === 401 || status === 403) {
     const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
@@ -981,6 +1025,16 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
     const err = new BadRequestError(status, body, headers, requestId, errorCode(body), "invalid_request");
     err.name = "BadRequestError";
     err.param = errorParam(body);
+    return err;
+  }
+  if (status === 404) {
+    const err = new NotFoundError(status, body, headers, requestId, errorCode(body), "not_found");
+    err.name = "NotFoundError";
+    return err;
+  }
+  if (status === 409) {
+    const err = new ConflictError(status, body, headers, requestId, errorCode(body), "conflict");
+    err.name = "ConflictError";
     return err;
   }
   return new ApiError(status, body, headers, requestId);
@@ -1090,14 +1144,14 @@ ${listAll.join("\n\n")}
 `;
 }
 
-function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9"): string {
+function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay): string {
   const floor = parsePythonFloor(pythonFloor);
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize);
-  const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids);
+  const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
   const stream = hasStreamOps(api);
   const emitOps = (asyncMode: boolean) =>
     api.resources.flatMap((resource) =>
@@ -1128,7 +1182,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
-${pyDoc(op.summary ?? op.name)}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
+${pyDoc(op.summary ?? op.name, op.id)}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
       }),
     );
@@ -1145,16 +1199,16 @@ ${lie}        return data`;
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
 
-  const pyAliases = api.resources.map((resource) => {
-    const fields = resource.operations.map((op) => {
+  const pyAliases = groupSurfaceEntries(api, "py", naming).map(([ns, rows]) => {
+    const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
-    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
-      fields.push(`            list_all=self.${listAllId(lists[0], "py", sanitize, ids, resource.name)}`);
+      fields.push(`            list_all=self.${listAllId(lists[0].op, "py", sanitize, ids, lists[0].resource.name)}`);
     }
-    return `        self.${pyIdent(resource.name)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
+    return `        self.${pyIdent(ns)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
 
   const types = emitPyTypes(api, typeAliases, pep604);
@@ -1292,6 +1346,16 @@ class TimeoutError(ApiError):
         self.aborted = aborted
 
 
+class NotFoundError(ApiError):
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "not_found")
+
+
+class ConflictError(ApiError):
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "conflict")
+
+
 def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
     hdrs = dict(headers.items()) if headers is not None and hasattr(headers, "items") else {}
     if status in (401, 403):
@@ -1300,6 +1364,10 @@ def _error_from_status(status: int, body: object = None, request_id: ${opt("str"
         return RateLimitError(status, body, request_id, hdrs)
     if status in (400, 422):
         return BadRequestError(status, body, request_id, hdrs)
+    if status == 404:
+        return NotFoundError(status, body, request_id, hdrs)
+    if status == 409:
+        return ConflictError(status, body, request_id, hdrs)
     return ApiError(status, body, request_id, hdrs)
 
 
@@ -1512,7 +1580,8 @@ function cliFlags(op: Operation): string {
 }
 
 function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>): string {
-  const lines = [resource.name, ""];
+  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name;
+  const lines = [ns, ""];
   for (const op of resource.operations) {
     const verb = aliasName(aliasesMap, resource, op);
     const flags = cliFlags(op);
@@ -1521,12 +1590,12 @@ function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>): s
   const list = resource.operations.find((op) => op.kind === "list");
   const get = resource.operations.find((op) => op.kind === "get" && op.pathParams[0]);
   lines.push("", "Examples");
-  if (list) lines.push(`  ${resource.name} ${aliasName(aliasesMap, resource, list)} --json`);
+  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, resource, list)} --json`);
   if (get && get.pathParams[0]) {
-    lines.push(`  ${resource.name} ${aliasName(aliasesMap, resource, get)} --${get.pathParams[0].name} ID --json`);
+    lines.push(`  ${ns} ${aliasName(aliasesMap, resource, get)} --${get.pathParams[0].name} ID --json`);
   }
   if (!list && !get && resource.operations[0]) {
-    lines.push(`  ${resource.name} ${aliasName(aliasesMap, resource, resource.operations[0])} --json`);
+    lines.push(`  ${ns} ${aliasName(aliasesMap, resource, resource.operations[0])} --json`);
   }
   return lines.join("\n");
 }
@@ -1552,7 +1621,8 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
   ];
   for (const resource of api.resources) {
     const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op)).join(", ");
-    lines.push(`  ${resource.name.padEnd(16)} ${verbs}`);
+    const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name;
+    lines.push(`  ${ns.padEnd(16)} ${verbs}`);
   }
   return lines.join("\n");
 }
@@ -1565,7 +1635,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     resource.operations.map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
       return {
-        resource: resource.name,
+        resource: surfaceNs(op, "js"),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
         pathParams: op.pathParams.map((p) => p.name),
@@ -1849,7 +1919,7 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
-      resource: resource.name,
+      resource: surfaceNs(op, "js"),
       verb: aliasName(aliasesMap, resource, op),
       operation: methodId(op, "js", sanitize, ids, resource.name),
       operationId: op.id,
@@ -1971,8 +2041,8 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const resource = picked?.resource;
   const op = picked?.op;
   if (!resource || !op) return undefined;
-  const ns = jsIdent(resource.name);
-  const pyNs = pyIdent(resource.name);
+  const ns = surfaceNs(op, "js");
+  const pyNs = surfaceNs(op, "py");
   const jsIds = methodIds(api, "js", true);
   const pyIds = methodIds(api, "py", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
@@ -2004,20 +2074,20 @@ export interface KitCall {
   cliArgs: string[];
 }
 
-function toKitCall(api: ApiIR, resource: Resource, op: Operation): KitCall {
-  const ns = jsIdent(resource.name);
+function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): KitCall {
+  const ns = surfaceNs(op, "js", naming);
   const jsIds = methodIds(api, "js", true);
-  const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
+  const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
   const args = op.pathParams.map(() => JSON.stringify(seedId(resource, 1, api.schemas))).join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, seed]);
   return {
-    resource: resource.name,
+    resource: ns,
     verb,
     seed,
     pathCount: op.pathParams.length,
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [resource.name, verb, ...flags, "--json"],
+    cliArgs: [ns, verb, ...flags, "--json"],
   };
 }
 
@@ -2257,6 +2327,15 @@ export interface GenerateResult {
   files: Record<string, string>;
 }
 
+function applyErrorNames(source: string, errors: Record<string, string>): string {
+  let out = source;
+  for (const [from, to] of Object.entries(errors)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(from) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(to)) continue;
+    out = out.split(from).join(to);
+  }
+  return out;
+}
+
 function generateKitProject(api: ApiIR, floor: string): string {
   return `# ${api.name} kit. You own this folder.
 # Token comes from the environment named in api.tokenEnv. Do not commit it.
@@ -2272,6 +2351,15 @@ generate:
 
 python:
   floor: ${JSON.stringify(floor)}
+
+# Names are yours. The generator reads only this file.
+# naming:
+#   resources:
+#     customers: customers
+#   methods:
+#     "GET /v1/customers/{id}": retrieve
+#   errors:
+#     NotFoundError: ResourceNotFound
 `;
 }
 
@@ -2293,8 +2381,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
   const files: Record<string, string> = {
-    "sdk.ts": generateTsSdk(api, sanitize),
-    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor),
+    "sdk.ts": generateTsSdk(api, sanitize, options?.naming),
+    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, options?.naming),
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
@@ -2308,6 +2396,12 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   if (options?.specText !== undefined) {
     files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor);
+  }
+  if (options?.naming?.errors) {
+    for (const key of ["sdk.ts", "sdk.py"] as const) {
+      const src = files[key];
+      if (src) files[key] = applyErrorNames(src, options.naming.errors);
+    }
   }
   try {
     const irJson = JSON.stringify(api, null, 2);
@@ -2330,4 +2424,29 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
 
 export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {
   return resource.operations.find((op) => op.kind === kind);
+}
+
+export interface GeneratedMethodPath {
+  operationId: string;
+  method: string;
+  path: string;
+  resource: string;
+  name: string;
+  kind: Operation["kind"];
+}
+
+export function generatedMethodPaths(api: ApiIR, lang: "js" | "py" = "js", naming?: NamingOverlay): GeneratedMethodPath[] {
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const named = nameOperation(op, naming);
+      return {
+        operationId: op.id,
+        method: op.method.toUpperCase(),
+        path: op.path,
+        resource: lang === "py" ? pyIdent(named.resource) : jsIdent(named.resource),
+        name: lang === "py" ? pyIdent(named.method) : named.method,
+        kind: named.role,
+      };
+    }),
+  );
 }

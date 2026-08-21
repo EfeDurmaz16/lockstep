@@ -182,6 +182,7 @@ async function generate(argv: string[]): Promise<void> {
     sanitizeIds: !argv.includes("--no-sanitize"),
     pythonFloor: project?.pythonFloor,
     specText,
+    naming: project?.naming,
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -375,9 +376,11 @@ async function main(): Promise<void> {
   if (command === "generate") return generate(argv);
   if (command === "check") {
     if (arg("--ir", argv)) return check(argv);
+    const project = projectOf(argv);
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
-    const report = await runLocalCheck(ir, limitRaw ? Number(limitRaw) : 20);
+    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming }).files;
+    const report = await runLocalCheck(ir, { limit: limitRaw ? Number(limitRaw) : 20, files });
     process.stdout.write(formatCheck(report));
     process.exit(report.ok ? 0 : 1);
   }
