@@ -165,6 +165,12 @@ TypeScript is already async (`fetch`). Python is the second language the harness
 
 Callers who need async today use the TypeScript client or run sync in a worker.
 
+## Python async (2026-08-21, human decision)
+
+Efe decided: the kit ships both a sync and an async Python client, and both are proven against live HTTP. The product sentence is agent readiness, and Python agent runtimes (FastAPI, MCP servers, orchestration frameworks) are predominantly async. A kit that cannot be awaited is not agent ready in Python.
+
+This supersedes the K5 "sync only" line. Sync shipped first and stays. Async is a gate, not an option: no async surface ships without the same wire tests the sync surface passes. The language freeze is untouched; this is one language, two call styles.
+
 ## Pricing (from sourced analogues, 2026-08-20)
 
 - Audit: $5k

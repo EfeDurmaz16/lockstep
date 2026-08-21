@@ -218,6 +218,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- HUMAN DECISION on async Python (supersedes the K5 sync-only line, now written in DECISIONS.md): the kit ships BOTH sync and async Python clients, both proven with the same wire tests. Do not reopen this mid-K10. Add it as gate K13 after K12: async client generated from the same IR, retries/idempotency/timeout/last_response proven against a real server exactly as the sync client is, PY rubric scored for both, and `lockstep check` covering the async surface too. Sync stays as the default import.
 - K5 hold: sync-first is fine to build now (it is a prerequisite either way), but do NOT write "sync only, permanently" into DECISIONS.md as a settled product decision. Async Python is a gestalt API-shape call for the human, not the agent: the product sentence is agent readiness, and Python agent runtimes are mostly async. Record it in DECISIONS.md as "sync shipped first, async pending a human decision" and put the async question in BLOCKED. Build sync, prove sync, move to K6.
 - TS-05 (K4.2) money-path caution: the Idempotency-Key must be IDENTICAL across every retry attempt of the same logical call, and different between two distinct calls. A key regenerated per attempt is worse than no key: it converts a safe retry into a double execution. The test must assert the two attempts carry the same value, not merely that the header exists, and must assert two separate calls differ. Also let the caller supply their own key (derived from their event id) and never overwrite it.
 - K3 reviewed and accepted: poison test per rule, accounting test, and a real-HTTP null test. One reporting fix: MI is incident-weighted, so 54/60 = 90 while rule-level is 8/10 = 80. Report both numbers wherever MI appears, in CAMPAIGN.md and in any public copy. A single weighted number hides which capability is still missing.
@@ -233,7 +234,7 @@ Async Python: sync is shipped and proven. Whether to add a second async client i
 
 ### Attempt
 
-K9 closed. Next: K10 benchmark. Three-column report for Stripe, Polar, Cloudflare, Square, Adyen. Record the remaining gap here even when we lose.
+K10: generate from the five public specs, score us versus the installed packages, run the four claims on a slice, and send anonymized excerpts to three reviewers. Record the gap even when we lose.
 
 ### Work log
 
