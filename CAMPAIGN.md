@@ -185,6 +185,8 @@ Get one real sandbox (Polar first) or decide the package stays private. `lockste
 
 ## Kit campaign
 
+Paused 2026-08-21 for the report campaign. The ranked gate list at the bottom of this section is unchanged and resumes after R6.
+
 Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generation plus proof is in. Generation alone is still out. Rubric is written in K1 before any Lockstep output is scored.
 
 ### Metrics
@@ -311,3 +313,49 @@ Ranked by (points the number moves) / (cycles it costs). The K15 MB cycle moved 
 1. M3C remaining generator-attributed failures (nasa-apod, assemblyai, deepgram, beehiiv, notion, noaa-weather, attio, DigitalOcean path encoding, Gitea Python syntax). Harness-only leftovers stay labeled as harness. Highest value while four-claim green on real specs is still short of a sellable kit.
 2. PKG-01 through PKG-05 and PKG-08, which fail on every scored kit.
 3. MB leftovers from the K15 taxonomy (domain verb vs CRUD collapse, seeded examples, numbered types, unknown unions) only after M3C and PKG, or if a paying customer names taste as the block.
+
+## Report campaign
+
+Law: `docs/report-campaign-prompt.md`. Kit campaign law still binds. Kit gates stay paused.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| RS | report-spec sections with claim, measure, source, non-claim, reproduce | unset | 5/5 | 5/5 |
+| RF | complete report folders on real targets | 0 | 0 | 3 |
+| M4 | `pnpm check` | green (287) | green (291) | green |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| R1 report contract | closed | `docs/report-spec.md`: five sections, each with claim, measure, public source, non-claim, reproduce |
+| R2 one command | open | `lockstep report` writes a complete folder from a cold public API |
+| R3 IR-derived tasks | open | task scoring on three specs, no hand-written tasks, rule in report-spec.md |
+| R4 the page | open | standalone page, every number sourced, seeded fake finding caught |
+| R5 three real targets | open | three folders from the frozen panel list, skips recorded |
+| R6 limits and pitch | open | limitations and gtm copy match the folder |
+
+### STEERING
+
+- Read this section every cycle. Kit STEERING still binds. Do not resume kit gates until R6 closes.
+- Public data only. GET only against live third-party hosts. Agent tasks run on a reference server, never on their production API.
+- Do not send anything. Do not draft outreach.
+- A number may be missing. Print why. Do not invent it.
+- Never tune a measurement after seeing a target's result.
+
+### BLOCKED
+
+- Free versus paid. Options: (1) the page is always free and public-data-only; (2) the page is free and a paid follow-up covers authenticated GET or a larger probe budget; (3) the page itself is paid. Unblocks: the founder picks one. This campaign does not price.
+- Whether any report is ever sent, and to whom. Unblocks: the founder decides. This campaign does not draft outreach.
+- Opening the repository or publishing to npm. Already blocked on the first campaign. Unblocks: a human decides.
+
+### Attempt
+
+R1: write `docs/report-spec.md` before any report command, with five sections that each name the claim, the measurement, the public source, the non-claim, and how to reproduce it. A parser test must reject a section that drops a field or depends on login.
+
+### Work log
+
+- report-start: appended this section. Kit campaign paused. RS unset. RF 0. R1 open.
+- R1: `docs/report-spec.md` written before any report command. Five sections (surface, catalog, tasks, spec-wire, coverage). Each names claim, measure, public source, non-claim, reproduce. No public spec is a finding and stops. Tasks are a reference server, not their production API. Spec truth is GET only, cap 8, no credentials. Coverage runs only with `--sdk`. No composite score. Parser rejects a dropped field and a login-dependent source. Four-claim tests that flake at 20s under load now share Harbor's 40s budget. RS 5/5. RF 0. M4 291.

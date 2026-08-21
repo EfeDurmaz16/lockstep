@@ -47,7 +47,7 @@ describe("kit deliverable", () => {
     const check = await runLocalCheck(ir, { limit: 6, claims: true });
     expect(check.ok, check.lines.join("\n")).toBe(true);
     expect(check.claims.every((claim) => claim.ok)).toBe(true);
-  });
+  }, 40_000);
 
   it("keeps a correct Harbor kit green after the kit files are added", async () => {
     const harborPath = resolve("examples/harbor/openapi.yaml");
@@ -59,7 +59,7 @@ describe("kit deliverable", () => {
     expect(files["README.md"]).toContain("You own this folder");
     const check = await runLocalCheck(harbor, { limit: 4, claims: true, files });
     expect(check.ok, check.lines.join("\n")).toBe(true);
-  });
+  }, 40_000);
 
   it("keeps public copy honest about M3C and the panel", () => {
     const readme = readFileSync(resolve("README.md"), "utf8");

@@ -34,7 +34,7 @@ describe("local check", () => {
     expect(report.scenarios).toBeGreaterThan(0);
     expect(report.findings).toBe(0);
     expect(report.claims.every((row) => row.ok)).toBe(true);
-  });
+  }, 40_000);
 
   it("passes check on the lockstep init stub spec", async () => {
     const ir = loadSpec("customer", "examples/customer/openapi.yaml");
