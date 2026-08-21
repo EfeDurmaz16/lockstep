@@ -489,15 +489,16 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
+| CI | frozen instruments with measure, computation, expected losers | unset | 10/10 | C2 list; at least three expected losses |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
-| M4 | `pnpm check` | green (312) | green (318) | green |
+| M4 | `pnpm check` | green (312) | green (321) | green |
 
 ### Gates
 
 | Gate | Status | Exit |
 | --- | --- | --- |
 | C1 opponent matrix | closed | `docs/compare-spec.md` lists 18 opponents; parser rejects a drop, an add, and an unpinned version |
-| C2 instrument list | open | ten instruments with expected losers, written before any run |
+| C2 instrument list | closed | ten instruments in `docs/compare-spec.md`; A must expect to lose to handwritten-mature; a all-win list is rejected |
 | C3 task head to head | open | instrument B on every family, at least three specs |
 | C4 mechanical axes | open | D, F, G, H, I automated |
 | C5 freshness | open | dated lag table, including vendors with no number |
@@ -512,7 +513,8 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 - Mechanical selection. Record the rule. Do not curate after a look.
 - GET only on live third-party hosts. Writes against a reference server, labeled.
 - Do not edit an opponent artifact to make it lose. Documented defaults only.
-- Instruments wait for C2. Do not score C1.
+- C1 and C2 are frozen. Do not add or drop an opponent or an instrument after a result. Do not rewrite an expected loser after a score.
+- Expected losses already on the record: A, B, C, G, H to handwritten-mature; C and J to commercial-generator; I to no-sdk and free-generator. D, E, F we expect to win or to mark present/absent.
 
 ### BLOCKED
 
@@ -523,10 +525,11 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C1: freeze eighteen opponents in `docs/compare-spec.md` with artifact, version, and obtain command, before any axis is scored.
+C2: freeze the ten instruments with a measure, a computation, and who we expect to beat us, before any run.
 
 ### Work log
 
 - compare-start: appended this section. CF unset. C1 open.
 - C1: `docs/compare-spec.md` freezes 18 opponents across six families. Versions pinned from already-installed kit/semantic copies where they exist; OpenAPI Generator 7.19.0 documented defaults; raw rule version raw-0.1. Parser rejects a drop, an add, and an unpinned version. Instruments wait for C2. CF 18/18. M4 318.
+- C2: ten instruments A-J frozen with measure, computation, and expected losers. A must lose to handwritten-mature. A list that expects to win every axis is rejected. Harbor is the 12-op spec for J; Cloudflare is the large spec. CI 10/10. M4 321.
 

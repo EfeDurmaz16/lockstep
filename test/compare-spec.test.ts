@@ -3,8 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COMPARE_FAMILIES,
+  COMPARE_INSTRUMENTS,
   COMPARE_OPPONENTS,
   compareSpecIssues,
+  parseCompareInstruments,
   parseCompareSpec,
 } from "../src/compare-spec.js";
 
@@ -21,6 +23,30 @@ function stub(): string {
 `,
   );
   return `# Compare specification\n\nInstruments wait for C2.\n\n${rows.join("\n")}`;
+}
+
+function instrumentBlock(
+  losers: Record<string, string> = {
+    A: "handwritten-mature",
+    B: "handwritten-mature",
+    C: "handwritten-mature",
+    D: "none",
+    E: "none",
+    F: "none",
+    G: "handwritten-mature",
+    H: "handwritten-mature",
+    I: "no-sdk",
+    J: "commercial-generator",
+  },
+): string {
+  return COMPARE_INSTRUMENTS.map(
+    (id) => `### INS-${id}
+
+**Measures.** What instrument ${id} records for every frozen opponent family.
+**Computed.** A mechanical rule of at least twenty characters for ${id}.
+**Expect to lose.** ${losers[id]}
+`,
+  ).join("\n");
 }
 
 describe("compare opponent matrix", () => {
@@ -79,3 +105,31 @@ describe("compare opponent matrix", () => {
     expect(compareSpecIssues(extra)).toContain("undeclared opponent square");
   });
 });
+
+describe("compare instrument list", () => {
+  it("loads ten instruments with a measure, a computation, and expected losers", () => {
+    const markdown = readFileSync(SPEC, "utf8");
+    const rows = parseCompareInstruments(markdown);
+    expect(rows.map((row) => row.id)).toEqual([...COMPARE_INSTRUMENTS]);
+    for (const row of rows) {
+      expect(row.measures.length).toBeGreaterThan(20);
+      expect(row.computed.length).toBeGreaterThan(20);
+      expect(row.expectToLose.length).toBeGreaterThan(0);
+    }
+    expect(rows.find((row) => row.id === "A")?.expectToLose).toContain("handwritten-mature");
+    expect(compareSpecIssues(markdown)).toEqual([]);
+  });
+
+  it("rejects a missing instrument and a panel that does not expect to lose to handwritten-mature", () => {
+    const missing = `${stub()}\n${instrumentBlock()}`.replace(/### INS-B[\s\S]*?(?=### INS-C)/, "");
+    expect(compareSpecIssues(missing)).toContain("missing instrument B");
+    const panel = `${stub()}\n${instrumentBlock({ ...Object.fromEntries(COMPARE_INSTRUMENTS.map((id) => [id, "none"])), A: "none", I: "no-sdk", H: "handwritten-mature", C: "handwritten-mature" })}`;
+    expect(compareSpecIssues(panel)).toContain("A: must expect to lose to handwritten-mature");
+  });
+
+  it("rejects a list that expects to win every axis", () => {
+    const allWin = `${stub()}\n${instrumentBlock(Object.fromEntries(COMPARE_INSTRUMENTS.map((id) => [id, "none"])))}`;
+    expect(compareSpecIssues(allWin)).toContain("instrument list must expect to lose on at least three axes");
+  });
+});
+
