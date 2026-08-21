@@ -9,7 +9,7 @@
     "taxonomy": "docs",
     "what": "First-party audit of @directus/specs against @directus/api. Whole path families missing (/dashboards, /panels, /notifications, /shares, /deployments). Methods missing on documented paths. Status codes wrong: /auth/logout documented as 200, live 204. Related #20972: roles schema in the spec did not match database fields.",
     "detect_today": "no",
-    "detect_reason": "Missing paths never enter the IR. 204 vs 200 are both ok. Empty bodies become {}. Compare passes.",
+    "detect_reason": "Missing paths still never enter the IR. Spec-vs-wire now flags missing required and extra fields on documented GETs (test/spec-wire.test.ts). Directus path families are not GET-reachable here. 204 vs 200 stays uncompared.",
     "leverage": "Spec-vs-live path discovery. Status-code compare that treats 200 and 204 as different."
   },
   {
@@ -203,8 +203,8 @@
     "api": "industry",
     "taxonomy": "docs",
     "what": "APIContext hit hundreds of production APIs against published descriptions. Almost 30% did not match operational use. 75% had at least one nonconformant endpoint. 89% of descriptions were stale 6+ months. Spec vs HTTP, not SDK vs SDK.",
-    "detect_today": "no",
-    "detect_reason": "Extra live fields stay in both HTTP and thin clients. Missing-from-spec endpoints are never called. This is a class, not one body bug.",
+    "detect_today": "yes",
+    "detect_reason": "Spec-vs-wire compare names extra live fields on GET JSON. Repro test/spec-wire.test.ts (wd-016) against a local HTTP server.",
     "leverage": "Spec-vs-live traffic audit. Not Lockstep's current compare."
   },
   {
@@ -619,8 +619,8 @@
     "api": "github",
     "taxonomy": "schema",
     "what": "GitHub OpenAPI audit log field definitions did not match live audit log payloads. Schema inaccuracy ticket.",
-    "detect_today": "no",
-    "detect_reason": "Extra or missing spec fields do not fail JSON-body compare when HTTP is the oracle and clients are thin.",
+    "detect_today": "yes",
+    "detect_reason": "Spec-vs-wire compare flags a typed audit field that is the wrong kind on GET JSON. Repro test/spec-wire.test.ts (wd-048) against a local HTTP server.",
     "leverage": "Spec-vs-live schema audit."
   },
   {
@@ -854,7 +854,7 @@
     "taxonomy": "schema",
     "what": "OpenAPI git-tree schema listed no required properties. Live trees always have sha, url, tree, truncated. Spec too loose for generated clients.",
     "detect_today": "no",
-    "detect_reason": "Missing required in the spec does not fail JSON compare. Extra live fields stay in both HTTP and thin clients.",
+    "detect_reason": "The git-tree schema names sha, url, tree, truncated and lists no required keys. Spec-vs-wire does not invent required fields. Extra-field findings only fire for keys the spec does not name. Honest miss.",
     "leverage": "Spec tightness vs live required keys."
   },
   {

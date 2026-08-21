@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: Polar Organization 2026-04
+  version: 2026-04
+  description: The 28 Organization properties Polar OpenAPI 2026-04 names. Sandbox extras stay unnamed.
+servers:
+  - url: https://sandbox-api.polar.sh
+paths:
+  /v1/organizations/:
+    get:
+      operationId: organizations:list
+      tags: [organizations]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizations"
+components:
+  schemas:
+    Organization:
+      type: object
+      additionalProperties: false
+      required: [id, slug, name]
+      properties:
+        created_at: { type: string }
+        modified_at: { type: string, nullable: true }
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        avatar_url: { type: string, nullable: true }
+        proration_behavior: { type: string }
+        allow_customer_updates: { type: boolean }
+        email: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        socials:
+          type: array
+          items: { type: object, additionalProperties: true }
+        status: { type: string }
+        details_submitted_at: { type: string, nullable: true }
+        onboarding_resubmission_requested_at: { type: string, nullable: true }
+        sso_enforced: { type: boolean }
+        default_presentment_currency: { type: string }
+        default_tax_behavior: { type: string }
+        feature_settings: { type: object, nullable: true, additionalProperties: true }
+        subscription_settings: { type: object, additionalProperties: true }
+        customer_email_settings: { type: object, additionalProperties: true }
+        customer_portal_settings: { type: object, additionalProperties: true }
+        dispute_settings: { type: object, additionalProperties: true }
+        embed_hosts:
+          type: array
+          items: { type: string }
+        embed_hosts_enforced: { type: boolean }
+        country: { type: string, nullable: true }
+        account_id: { type: string, nullable: true }
+        payout_account_id: { type: string, nullable: true }
+        capabilities: { type: object, additionalProperties: true }
+    ListOrganizations:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Organization"
+        pagination: { type: object, additionalProperties: true }

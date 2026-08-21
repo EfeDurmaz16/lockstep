@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
+import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
@@ -58,6 +59,7 @@ export interface Observation {
   clientId?: string;
   wire?: WireTrace[];
   expectStatus?: number;
+  schema?: Schema;
 }
 
 export interface Mismatch {
@@ -185,6 +187,7 @@ export async function runHttp(
         request,
         response: { status: response.status, headers: headerMap(response.headers), body: value },
         expectStatus: step.expectStatus,
+        schema: op.success,
       });
     } catch (error) {
       out.push({
@@ -558,7 +561,28 @@ export function compare(
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
   }
-  void schemas;
+  for (const http of oracle) {
+    if (!http.ok || http.value === undefined || !http.schema) continue;
+    for (const finding of specWireFindings(http.schema, http.value, schemas)) {
+      mismatches.push({
+        step: http.step,
+        surface: "http",
+        expected: finding.kind === "extra_field" ? "unnamed in spec" : finding.detail,
+        observed: http.value,
+        cause: formatSpecWireCause(finding),
+        severity: classifySeverity({
+          httpOk: true,
+          clientOk: true,
+          cause: formatSpecWireCause(finding),
+          expected: finding.detail,
+          observed: http.value,
+        }),
+        expectedStatus: http.status,
+        observedStatus: http.status,
+        label: "spec",
+      });
+    }
+  }
   return {
     ok: mismatches.length === 0,
     oracle: "http",

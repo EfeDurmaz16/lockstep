@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { officialPolarRoutes } from "./adapt.js";
 import { jsonEqual } from "./normalize.js";
 import { polarToken } from "./env.js";
 import { firstId, firstSlug, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
+import { parseOpenApi } from "./parse.js";
+import type { Schema } from "./ir.js";
+import { specWireFindings, type SpecWireFinding } from "./spec-wire.js";
 
 export const POLAR_OFFICIAL_PY = {
   package: "polar-sdk",
@@ -44,6 +47,7 @@ export interface PolarPythonCompareResult {
   rows: PolarPythonCompareRow[];
   matched: number;
   compared: number;
+  specLagFields?: string[];
 }
 
 interface PyStep {
@@ -64,6 +68,24 @@ interface PyRow {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function polarOrganizationSchema(cwd = process.cwd()): Schema {
+  const path = resolve(cwd, "test/fixtures/polar-organization.yaml");
+  const ir = parseOpenApi(path, readFileSync(path, "utf8"));
+  const schema = ir.schemas.Organization;
+  if (!schema) throw new Error("Polar Organization schema missing from test/fixtures/polar-organization.yaml");
+  return schema;
+}
+
+export function specLagFields(findings: SpecWireFinding[]): string[] {
+  return [...new Set(findings.filter((item) => item.kind === "extra_field").map((item) => item.path.split(".").at(-1) ?? item.path))];
+}
+
+function firstOrganization(body: unknown): unknown {
+  if (isRecord(body) && Array.isArray(body.items)) return body.items[0];
+  if (isRecord(body) && typeof body.id === "string") return body;
+  return undefined;
 }
 
 function keyDiff(expected: unknown, observed: unknown, path = "$"): { dropped: string[]; extra: string[] } {
@@ -90,27 +112,16 @@ function keyDiff(expected: unknown, observed: unknown, path = "$"): { dropped: s
   return { dropped, extra };
 }
 
-/** Organization fields present on sandbox HTTP and absent from Polar OpenAPI 2026-04. Checked 2026-08-20. */
-const POLAR_ORG_UNDOCUMENTED = [
-  "bio",
-  "company",
-  "blog",
-  "location",
-  "twitter_username",
-  "pledge_minimum_amount",
-  "pledge_badge_show_amount",
-  "default_upfront_split_to_contributors",
-  "notification_settings",
-  "unit_based_pricing_enabled",
-];
-
 function leafName(path: string): string {
   return path.split(".").at(-1) ?? path;
 }
 
-function classifyPythonDiff(dropped: string[], extra: string[]): PolarPythonCompareRow["class"] {
-  const undocumented = dropped.filter((path) => POLAR_ORG_UNDOCUMENTED.includes(leafName(path)));
-  if (undocumented.length && undocumented.length === dropped.length) return "spec-lag";
+function classifyPythonDiff(
+  dropped: string[],
+  extra: string[],
+  specExtras: Set<string>,
+): PolarPythonCompareRow["class"] {
+  const undocumented = dropped.filter((path) => specExtras.has(leafName(path)));
   if (undocumented.length) return "spec-lag";
   if (extra.length && !dropped.length) return "sdk-defaults";
   if (dropped.length) return "sdk-bug";
@@ -238,6 +249,11 @@ export async function comparePolarPython(limit = 5, cwd = process.cwd()): Promis
       body: retrieve.body,
     });
   }
+  const orgWire =
+    firstOrganization(httpById.get("organizations:list")?.body) ??
+    firstOrganization(httpById.get("organizations:get")?.body);
+  const namedLag = orgWire ? specLagFields(specWireFindings(polarOrganizationSchema(cwd), orgWire)) : [];
+  const specExtras = new Set(namedLag);
   const steps = stepsForPolarPython(targets, captured);
   const runner = resolve(cwd, "experiments/polar/preview_runner.py");
   const py = await runPreviewPython(python, runner, steps, token);
@@ -259,7 +275,7 @@ export async function comparePolarPython(limit = 5, cwd = process.cwd()): Promis
     } else if (!match) {
       layer = "value";
       cause = fieldDiff(http.body, sdk.value);
-      classified = classifyPythonDiff(keys.dropped, keys.extra);
+      classified = classifyPythonDiff(keys.dropped, keys.extra, specExtras);
     }
     const wire = sdk.wire?.[0];
     rows.push({
@@ -343,7 +359,7 @@ export async function comparePolarPython(limit = 5, cwd = process.cwd()): Promis
       dropped: keys.dropped.slice(0, 12),
       extra: keys.extra.slice(0, 12),
       wireHasPolarVersion: Boolean(sdk.wire?.[0]?.requestHeaders?.["polar-version"]),
-      class: match ? "match" : classifyPythonDiff(keys.dropped, keys.extra),
+      class: match ? "match" : classifyPythonDiff(keys.dropped, keys.extra, specExtras),
     });
   }
 
@@ -353,6 +369,7 @@ export async function comparePolarPython(limit = 5, cwd = process.cwd()): Promis
     rows,
     matched: rows.filter((row) => row.match).length,
     compared: rows.length,
+    specLagFields: namedLag,
   };
 }
 
@@ -378,9 +395,10 @@ export function formatPolarPythonCompare(result: PolarPythonCompareResult): stri
   }
   lines.push("", `${result.matched}/${result.compared} official Python values matched HTTP.`);
   const specLag = result.rows.filter((row) => row.class === "spec-lag").length;
-  if (specLag) {
+  const named = result.specLagFields ?? [];
+  if (specLag || named.length) {
     lines.push(
-      `${specLag} rows dropped Organization fields that sandbox HTTP returns and Polar OpenAPI 2026-04 does not name. Official TypeScript keeps those keys because it returns JSON. Python follows the typed spec model. Do not call this a current Polar SDK bug.`,
+      `${specLag} rows dropped Organization fields the spec-vs-wire engine names on sandbox HTTP and Polar OpenAPI 2026-04 does not: ${named.join(", ") || "none"}. Official TypeScript keeps those keys because it returns JSON. Python follows the typed spec model. Do not call this a current Polar SDK bug.`,
     );
   }
   lines.push("");

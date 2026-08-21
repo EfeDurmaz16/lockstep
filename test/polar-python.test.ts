@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { POLAR_SAFE_LISTS_EXPANDED } from "../src/polar-live.js";
-import { POLAR_OFFICIAL_PY, POLAR_OFFICIAL_PY_ROUTES, stepsForPolarPython } from "../src/polar-python.js";
+import {
+  formatPolarPythonCompare,
+  POLAR_OFFICIAL_PY,
+  POLAR_OFFICIAL_PY_ROUTES,
+  stepsForPolarPython,
+} from "../src/polar-python.js";
 
 describe("polar official python adapter map", () => {
   it("covers every safe list and retrieve without inventing methods", () => {
@@ -25,5 +30,26 @@ describe("polar official python adapter map", () => {
     expect(withId[1]?.positional).toEqual(["org_example"]);
     const listOnly = stepsForPolarPython(POLAR_SAFE_LISTS_EXPANDED.slice(0, 1), {});
     expect(listOnly.map((step) => step.id)).toEqual(["organizations:list"]);
+  });
+
+  it("prints Organization extras named by spec-vs-wire, not a hardcoded sentence", () => {
+    const text = formatPolarPythonCompare({
+      package: POLAR_OFFICIAL_PY,
+      rows: [
+        {
+          id: "organizations:list",
+          http: { id: "organizations:list", host: "sandbox-api.polar.sh", path: "/v1/organizations/", status: 200, ok: true, keys: [] },
+          sdkOk: true,
+          match: false,
+          class: "spec-lag",
+          cause: "$.items[0].bio: missing on official Python",
+        },
+      ],
+      matched: 0,
+      compared: 1,
+      specLagFields: ["bio", "company", "twitter_username"],
+    });
+    expect(text).toContain("bio, company, twitter_username");
+    expect(text).toContain("spec-vs-wire engine");
   });
 });

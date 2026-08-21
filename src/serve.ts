@@ -175,14 +175,52 @@ function seedRecord(resource: Resource, index: number, schemas: Record<string, S
   return { id };
 }
 
-function wrapList(op: Operation, rows: Record<string, unknown>[], next: string | null): unknown {
+function hasProp(schema: Schema | undefined, key: string, schemas: Record<string, Schema>): boolean {
+  return Boolean(schema && asObject(schema, schemas)?.properties[key]);
+}
+
+function pickKnown(
+  record: Record<string, unknown>,
+  schema: Schema | undefined,
+  schemas: Record<string, Schema>,
+): Record<string, unknown> {
+  const object = schema ? asObject(schema, schemas) : undefined;
+  if (!object) return record;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(object.properties)) {
+    if (key in record) out[key] = record[key];
+  }
+  return out;
+}
+
+function wrapList(
+  op: Operation,
+  rows: Record<string, unknown>[],
+  next: string | null,
+  schemas: Record<string, Schema>,
+): unknown {
   const itemsPath = op.pagination?.itemsPath ?? "$";
   if (itemsPath === "$") return rows;
-  if (itemsPath === "$.data") return { data: rows, next_cursor: next };
-  if (itemsPath === "$.items") {
-    return { items: rows, pagination: { total_count: rows.length, max_page: next ? 2 : 1 } };
+  if (itemsPath === "$.data") {
+    const page: Record<string, unknown> = { data: rows };
+    if (hasProp(op.success, "next_cursor", schemas)) page.next_cursor = next;
+    return page;
   }
-  return { data: rows, next_cursor: next };
+  if (itemsPath === "$.items") {
+    const page: Record<string, unknown> = { items: rows };
+    if (hasProp(op.success, "pagination", schemas)) {
+      const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
+      const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;
+      const pagination: Record<string, unknown> = {};
+      if (paginationShape?.properties.total_count) pagination.total_count = rows.length;
+      if (paginationShape?.properties.max_page) pagination.max_page = next ? 2 : 1;
+      page.pagination = pagination;
+    }
+    return page;
+  }
+  const page: Record<string, unknown> = { data: rows };
+  if (hasProp(op.success, "next_cursor", schemas)) page.next_cursor = next;
+  return page;
 }
 
 function matchOp(
@@ -267,7 +305,7 @@ export async function startReferenceServer(
         const slice = rows.slice(start, start + pageSize);
         const hasMore = start + pageSize < rows.length;
         const next = hasMore ? String(style === "page" ? rawPage + 1 : start + pageSize) : null;
-        return send(op.successStatus || 200, wrapList(op, slice, next));
+        return send(op.successStatus || 200, wrapList(op, slice, next, ir.schemas));
       }
 
       if (op.kind === "create") {
@@ -277,15 +315,17 @@ export async function startReferenceServer(
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const n = (counters.get(resource.name) ?? 0) + 1;
         counters.set(resource.name, n);
-        const record = {
+        const record: Record<string, unknown> = {
           ...stableDefaults(op.success, ir.schemas),
           ...stableDefaults(op.body ?? { kind: "any" }, ir.schemas),
           ...body,
           id: `${resource.singular}_${n}`,
-          created_at: CLOCK,
         };
-        store.set(String(record.id), record);
-        return send(op.successStatus || 201, record);
+        if (hasProp(op.success, "created_at", ir.schemas)) record.created_at = CLOCK;
+        const stored = pickKnown(record, op.success, ir.schemas);
+        if (record.id !== undefined) stored.id = record.id;
+        store.set(String(stored.id), stored);
+        return send(op.successStatus || 201, stored);
       }
 
       if (op.kind === "get") {
@@ -300,7 +340,8 @@ export async function startReferenceServer(
         const body = JSON.parse(raw) as Record<string, unknown>;
         const invalid = bodyError(body, op.body, ir.schemas, false);
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
-        const next = { ...record, ...body, id: record.id };
+        const next = pickKnown({ ...record, ...body, id: record.id }, op.success, ir.schemas);
+        if (record.id !== undefined) next.id = record.id;
         store.set(String(next.id), next);
         return send(op.successStatus || 200, next);
       }

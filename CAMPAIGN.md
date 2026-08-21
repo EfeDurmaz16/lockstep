@@ -101,3 +101,47 @@ The 20-scenario folder was written on every run, including the failing ones. The
 
 - AGENTS.md rule: no Cursor co-author trailers. `4091227`, `7acd2f2`, and `7241c0b` carry `Co-authored-by: Cursor`. The wrapper re-injects the trailer on amend. Do not keep rewriting hashes mid-run; history cleanup happens once at campaign end.
 - G1 review: passed. wd-069 repro verified as a real compare failure against the reference server. 115 tests re-run green by the reviewer.
+
+## Depth campaign
+
+Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a claim under test. HTTP stays the oracle.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| M1 | detection full% / partial% on first 70 | 20 / 31 | 23 / 31 | 40 full |
+| M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
+| M4 | `pnpm check` | green (146 tests claimed) | green (153 after D1) | green |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| D1 spec-vs-wire | closed | wd-016 and wd-048 full with HTTP repros; Polar Organization extras named by the engine; wd-001 and wd-066 stay no |
+| D2 surface-lag | open | adapt unmapped-ops becomes an audit section; version-class flips where constructible |
+| D3 types-only debt | open | remaining types-only rows flip or get an honest sentence |
+| D4 wire equality | open | wd-054 and wd-065 flip; Harbor/Polar/Jikan stay green |
+| D5 pagination walk | open | wd-050 flips; Harbor and PokeAPI lists stay green |
+| D6 streaming | open | at least 2 of wd-011/039/063/067 flip on a reference SSE server |
+| D7 integrator command | open | `lockstep trust` writes a stranger-readable folder for PokeAPI and Polar slice |
+| D8 sweep | open | docs and final report match post-depth truth |
+
+### BLOCKED
+
+(none yet)
+
+### Attempt
+
+D2: adapt unmapped-operations table becomes an audit section. Flip version-class incidents only where a corpus repro is constructible.
+
+### Work log
+
+- depth-start: appended this section. M1 20/31. M3 98/98/98. D1 open.
+- D1: spec-vs-wire in `compare()`. wd-016 and wd-048 no→yes (`test/spec-wire.test.ts` against a local HTTP server). wd-001 stays no (missing paths never enter the IR). wd-066 stays no (named optional keys are not extras). Live Polar GET named 9 Organization extras the 2026-04 spec omits: bio, blog, company, location, twitter_username, pledge_minimum_amount, pledge_badge_show_amount, default_upfront_split_to_contributors, notification_settings. M1 20/31→23/31 (16 yes / 22 partial / 32 no). M3 unchanged. 153 tests.
+
+### STEERING
+
+- Read this section every cycle. Prior campaign STEERING still binds (adapt sandbox, no trailer rewrite mid-run).
+- A flip without a runnable HTTP repro is fraud.
+- ~9 of 34 misses are language/webhook-locked. 40% means about 14 of ~25 addressable rows. If the ceiling is lower, prove it row by row here.

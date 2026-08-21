@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info:
+  title: Spec Wire
+  version: 0.1.0
+  description: Thin-client fixture. Spec is a claim. Not a customer.
+servers:
+  - url: http://127.0.0.1
+paths:
+  /account:
+    get:
+      operationId: getAccount
+      tags: [account]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, email]
+                additionalProperties: false
+                properties:
+                  id: { type: string }
+                  email: { type: string }
+  /audit:
+    get:
+      operationId: getAudit
+      tags: [audit]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actor_id, created_at]
+                additionalProperties: false
+                properties:
+                  actor_id: { type: string }
+                  created_at: { type: string }
+  /roles:
+    get:
+      operationId: getRoles
+      tags: [roles]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                additionalProperties: false
+                properties:
+                  id: { type: string }
+                  name: { type: string }

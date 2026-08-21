@@ -64,6 +64,8 @@ Rejected: OpenAPI as the execution model. OpenAPI is input. The IR is ours.
 
 Relative `$ref` files next to the entry spec are inlined. `#/` refs stay in-document. Remote `$ref` URLs are not fetched. A `$ref` that leaves the spec directory is refused.
 
+HTTP responses are judged against the IR success schema. Missing required fields and type or nullability lies are findings. Extra fields are informational when the object forbids additional properties. Extra keys on `additional: true` objects are allowed.
+
 Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
 
 Request differences are reported before response or ok-mismatch. A published client that hits `/v3` and 410s while HTTP is `/v4` 200 is a path finding. Python adapters load from the configured file path. They do not have to be named `sdk.py`. Published Python returns that are Pydantic models are dumped before compare. `lockstep init` writes adapters, a stub OpenAPI if missing, and a scenario file. It does not overwrite an existing OpenAPI file.

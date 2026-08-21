@@ -604,7 +604,7 @@ async function main(): Promise<void> {
       const result = await comparePolarPython(Number.isFinite(limit) ? limit : 5);
       process.stdout.write(
         asJson
-          ? `${JSON.stringify({ package: result.package, python: result.python, matched: result.matched, compared: result.compared, rows: result.rows })}\n`
+          ? `${JSON.stringify({ package: result.package, python: result.python, matched: result.matched, compared: result.compared, specLagFields: result.specLagFields, rows: result.rows })}\n`
           : formatPolarPythonCompare(result),
       );
       process.exit(result.compared > 0 && result.matched === result.compared ? 0 : 1);
