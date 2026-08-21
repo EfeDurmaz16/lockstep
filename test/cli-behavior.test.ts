@@ -1,0 +1,129 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import { parseOpenApi } from "../src/parse.js";
+import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { writeGenerated } from "../src/write.js";
+import { scoreDirectory } from "../src/dx-score.js";
+import { startReferenceServer } from "../src/serve.js";
+
+const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+const ir = parseOpenApi("harbor", spec);
+
+function writeHarborCli(): string {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-cli-"));
+  writeGenerated(dir, generateSurfaces(ir).files);
+  for (const name of ["sdk.ts", "cli.ts"] as const) {
+    const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: name,
+    }).outputText;
+    writeFileSync(join(dir, name.replace(".ts", ".js")), js);
+  }
+  return dir;
+}
+
+function runCli(dir: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [join(dir, "cli.js"), ...args], {
+      env: { ...process.env, ...env },
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error("cli timed out"));
+    }, 15_000);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+describe("generated CLI behavior", () => {
+  it("emits a real completion script per shell (CLI-05)", async () => {
+    const dir = writeHarborCli();
+    const bash = await runCli(dir, ["completion", "bash"]);
+    expect(bash.status).toBe(0);
+    expect(bash.stderr).toBe("");
+    expect(bash.stdout).toContain("complete -F");
+    expect(bash.stdout).toContain("customers");
+    const zsh = await runCli(dir, ["completion", "zsh"]);
+    expect(zsh.status).toBe(0);
+    expect(zsh.stdout).toContain("#compdef");
+    expect(zsh.stdout).toContain("customers");
+    const fish = await runCli(dir, ["completion", "fish"]);
+    expect(fish.status).toBe(0);
+    expect(fish.stdout).toContain("__fish_use_subcommand");
+    const pwsh = await runCli(dir, ["completion", "powershell"]);
+    expect(pwsh.status).toBe(0);
+    expect(pwsh.stdout).toContain("Register-ArgumentCompleter");
+    const bad = await runCli(dir, ["completion", "cmd"]);
+    expect(bad.status).toBe(2);
+    expect(bad.stdout).toBe("");
+  });
+
+  it("writes CLI --json equal to JSON.stringify of the SDK result (claim 2)", async () => {
+    const dir = writeHarborCli();
+    const server = await startReferenceServer(ir);
+    try {
+      const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
+      const Client = mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => {
+        customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
+      };
+      const client = new Client({ baseUrl: server.url, token: server.token });
+      const env = { LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+      const got = await client.customers.get("customer_1");
+      const listed = await client.customers.list();
+      const cliGet = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], env);
+      const cliList = await runCli(dir, ["customers", "list", "--json"], env);
+      const again = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], env);
+      expect(cliGet.status).toBe(0);
+      expect(cliGet.stderr).toBe("");
+      expect(cliGet.stdout).toBe(`${JSON.stringify(got)}\n`);
+      expect(cliList.status).toBe(0);
+      expect(cliList.stdout).toBe(`${JSON.stringify(listed)}\n`);
+      expect(again.stdout).toBe(cliGet.stdout);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("exits 1 when the API rejects the call (CLI-03)", async () => {
+    const dir = writeHarborCli();
+    const server = await startReferenceServer(ir);
+    try {
+      const result = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], {
+        LOCKSTEP_BASE_URL: server.url,
+        LOCKSTEP_TOKEN: "wrong",
+      });
+      expect(result.status).toBe(1);
+      expect(JSON.parse(result.stderr)).toMatchObject({ status: 401 });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("scores Harbor CLI-05 pass", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-clidex-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const report = scoreDirectory(dir);
+    expect(report.results.find((row) => row.id === "CLI-05")?.status).toBe("pass");
+    expect(report.surfaces.CLI?.fail).toEqual([]);
+  });
+});

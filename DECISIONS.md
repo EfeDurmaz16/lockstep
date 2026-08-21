@@ -157,15 +157,13 @@ The verification work built to date is not discarded. `audit` and `diff --observ
 
 Still refused: hosted control plane, accounts, billing, dashboards, new execution languages, cloning a customer style, selling a kit whose conformance suite does not run.
 
-## Generated Python is sync (2026-08-21, kit K5)
+## Generated Python is sync first (2026-08-21, kit K5)
 
-Generated Python is a synchronous `urllib` client. The kit does not emit `AsyncClient`.
+Generated Python is a synchronous `urllib` client. Sync is shipped and proven. Async is pending a human decision. The kit does not emit `AsyncClient` until that call is written here.
 
-TypeScript is already async (`fetch`). Python is the second language the harness already executes. Stripe Python is sync. Polar and OpenAI ship both, and they prove both. A second Python client we do not run is PY-02's type-only lie.
+TypeScript is already async (`fetch`). Python is the second language the harness already executes. A second Python client we do not run is PY-02's type-only lie. If both exist, both must share types and both must execute against HTTP.
 
-If both exist, both must share types and both must execute against HTTP. That doubles the matrix. Refuse async Python until a paying customer requires it and the harness runs both.
-
-The generated module states the choice. Callers who need async use the TypeScript client or run sync in a worker.
+Callers who need async today use the TypeScript client or run sync in a worker.
 
 ## Pricing (from sourced analogues, 2026-08-20)
 

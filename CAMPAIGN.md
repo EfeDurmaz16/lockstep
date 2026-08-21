@@ -191,13 +191,13 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MD | DX rubric on our generated output (avg) | unset (K2) | 73.9 | at or above exemplar median by K10 |
+| MD | DX rubric on our generated output (avg) | unset (K2) | 76.1 | at or above exemplar median by K10 |
 | ME | same rubric on Stripe, Polar, Cloudflare, Square, Adyen | unset (K2) | 81.4 (72.2 / 78.3 / 82.6 / 87 / 87) | every exemplar >= 70 or rubric is wrong |
 | MC | four claims executable, Harbor + 3 real specs | unset | unset | green on all four |
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (181) | green (211) | green |
+| M4 | `pnpm check` | green (181) | green (215) | green |
 
 ### Gates
 
@@ -208,7 +208,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K3 incident rules | closed | MI incidents 90 (54/60), rules 80 (8/10); 10 rules in `docs/incident-rules.md`; 40 rows excluded |
 | K4 TypeScript SDK | closed | Harbor TS 11/11 = 100 above exemplar TS median 84.6; wire tests for TS-02/03/04/05/06/10/14; Harbor e2e green |
 | K5 Python SDK | closed | DECISIONS.md: generated Python is sync, no AsyncClient; Harbor PY 7/7 = 100; wire tests for PY-02/04/07/08 |
-| K6 CLI | open | CLI rubric at target; claim 2 executable on Harbor |
+| K6 CLI | closed | Harbor CLI 7/7 = 100; claim 2 executable (CLI --json equals SDK JSON); completion scripts for bash zsh fish powershell |
 | K7 agent surface | open | claim 3 executable; Harbor 20 + second spec 10; token budget for ~2000 ops reported |
 | K8 executable docs | open | claim 4 executable; Harbor + 2 real specs; a broken example fails the suite |
 | K9 one conformance command | open | one command, Harbor + 3 real specs, leftover CI uses it, seeded break turns red |
@@ -229,11 +229,11 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### BLOCKED
 
-(none yet)
+Async Python: sync is shipped and proven. Whether to add a second async client is a human product call (agent runtimes are mostly async). Do not emit AsyncClient until that call is written here.
 
 ### Attempt
 
-K5 closed. Next: K6 CLI rubric and claim 2 (CLI JSON equals SDK) on Harbor.
+K6 closed. Next: K7 agent surface. Claim 3 executable. Do not start MCP work by emitting unused tool names.
 
 ### Work log
 
@@ -244,3 +244,4 @@ K5 closed. Next: K6 CLI rubric and claim 2 (CLI JSON equals SDK) on Harbor.
 - K4.1: nullable IR fields emit `| null` / `| None`. Generated TS retries honor `retry-after-ms` and `Retry-After`, apply jitter when those are absent, and take `maxRetries` on the client and on one call. Wire tests: second GET after 80ms, `maxRetries: 0` stays at one hit, per-request 0 overrides client 3. IR-08 checker now requires the field type line to contain `| null`. MD 53 → 57.4. ME 81.4 unchanged. MI incidents 60/60 = 100, rules 10/10 = 100. Harbor still fails TS-02 TS-05 TS-06 TS-10 TS-14. M1 43/30. M3 98/98/98. M4 198. `6e8974b`.
 - K4.2: named `AuthenticationError` / `RateLimitError` / `BadRequestError` / `TimeoutError` from live 401/429; unsafe calls retry with one `Idempotency-Key` per call (caller key wins, two calls differ); `timeout` plus `AbortSignal` abort a hung GET; `lastResponse` after a Harbor GET; JSDoc from every spec summary. IR-01 now requires `headers.get("retry-after")` so `RateLimitError` cannot fake the header. IR-06 ignores `randomUUID`. MD 57.4 → 67.4. ME 81.4 unchanged. Harbor TS 100 vs exemplar TS median 84.6 (75 / 75 / 84.6 / 91.7 / 91.7). sse still fails TS-07. Harbor e2e compiled and executed. K4 closed. M1 43/30. M3 98/98/98. M4 203. `2b2c647`.
 - K5: DECISIONS.md first: generated Python is sync urllib. No AsyncClient until a customer pays and the harness runs both. Then the generator got Retry-After plus jitter, `max_retries`, env `LOCKSTEP_TOKEN`, `last_response`, named errors, one Idempotency-Key per unsafe call, and a timeout that raises `TimeoutError` (including Python 3.9 `socket.timeout`). PY-04 checker now requires Retry-After and jitter and a retry cap, not one of the three. Harbor PY 7/7 = 100. sse still fails PY-03 and PY-05. MD 67.4 → 73.9. ME 81.4 unchanged. MI incidents 100 (60/60), rules 100 (10/10). M1 43/30. M3 98/98/98. M4 211. `6a951a6`.
+- K6: generated CLI emits bash/zsh/fish/powershell completion that names Harbor resources. `completion bash` exits 0 with only the script on stdout. `--json` is compact and equals `JSON.stringify` of the same SDK call on the Harbor reference server (get and list). Two identical CLI gets match. A 401 exits 1 with a JSON error on stderr. CLI-05 checker now requires `complete -F` / `compdef` / fish / PowerShell, not the word completion. DECISIONS.md K5 wording corrected: sync shipped first, async pending a human decision (BLOCKED). Harbor CLI 7/7 = 100. MD 73.9 → 76.1. ME 81.4 unchanged. M1 43/30. M3 98/98/98. M4 215.

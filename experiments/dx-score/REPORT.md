@@ -2,18 +2,18 @@
 
 Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **73.9** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+MD (Lockstep kits, standard plus house, auto): **76.1** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
 ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 76.1 | CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 76.1 | CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 76.1 | CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 73.3 | CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 68.1 | TS-07 PY-03 PY-05 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 78.3 | MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| widget | 78.3 | MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| polar-slice | 78.3 | MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| pokeapi-slice | 75.6 | MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| sse | 70.2 | TS-07 PY-03 PY-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
 
 ## Exemplars
 
@@ -29,7 +29,6 @@ ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 Rules Lockstep fails on Harbor, in surface order. This is the close list, not a suggestion to change the rubric.
 
-- CLI-05
 - MCP-06
 - MCP-08
 - DOC-05
@@ -72,7 +71,7 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | CLI-02 | pass | na | na | na | na | na |
 | CLI-03 | pass | na | na | na | na | na |
 | CLI-04 | pass | na | na | na | na | na |
-| CLI-05 | fail | na | na | na | na | na |
+| CLI-05 | pass | na | na | na | na | na |
 | CLI-06 | human | na | na | na | na | na |
 | CLI-07 | pass | na | na | na | na | na |
 | CLI-08 | pass | na | na | na | na | na |

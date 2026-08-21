@@ -182,13 +182,11 @@ Java / Ruby / Kotlin / Swift, bir ödeyen takım o resmi istemciyi doğrulatana 
 
 Bir müşteri “şu Go paketini HTTP’ye vur” der ve öder. O zaman Go execution yazılır. Lab Go’yu skorlamaya başlar. Üçüncü dil yok.
 
-### 5.4 Neden Python sync, async yok
+### 5.4 Neden Python sync önce
 
-K5 kararı: üretilen Python `urllib` ile senkron. `AsyncClient` yok.
+K5: üretilen Python `urllib` ile senkron. Sync kanıtlandı. Async bir insan kararı, ajan kararı değil. `AsyncClient` o karar yazılana kadar yok.
 
-Gerekçe: harness bugün sync çalıştırıyor. Stripe Python sync. OpenAI / Polar her iki istemciyi de HTTP’ye vuruyor. Biz ikinci istemciyi çalıştırmadan üretsek PY-02 yalanı olur. İkisini de kanıtlamak matrisi ikiye katlar.
-
-Ne zaman açılır: ödeyen bir müşteri async ister ve harness her iki istemciyi de HTTP’ye vurur. O zamana kadar TypeScript async, Python sync.
+Gerekçe: harness bugün sync çalıştırıyor. İkinci istemciyi çalıştırmadan üretmek PY-02 yalanıdır. Agent runtime’lar çoğunlukla async; o yüzden kapatmak da acele olur.
 
 ## 6. Sınır haritası
 

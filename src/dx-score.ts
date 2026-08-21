@@ -365,7 +365,9 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? ok("env or profile")
         : bad("no profile/env override");
     case "CLI-05":
-      return has(ctx.cli, /completion/) ? ok("completion command") : bad("no completion");
+      return has(ctx.cli, /complete -F|compdef|Register-ArgumentCompleter|__fish_use_subcommand/)
+        ? ok("completion command")
+        : bad("no completion");
     case "CLI-07": {
       if (!ctx.ir) return has(ctx.cli, /resource/) ? ok("resource verbs") : bad("cannot prove resource=sdk names");
       const missing = ctx.ir.resources.filter((resource) => !ctx.cli.includes(resource.name)).slice(0, 3);

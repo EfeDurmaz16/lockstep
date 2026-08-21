@@ -1175,6 +1175,7 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
     "Usage",
     "  <resource> <command> [flags] [--json|--jsonl]",
     "  <resource> --help",
+    "  completion <bash|zsh|fish|powershell>",
     "",
     "Env",
     "  LOCKSTEP_BASE_URL  LOCKSTEP_TOKEN",
@@ -1229,7 +1230,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
       : "";
     return `    if (resource === ${JSON.stringify(cmd.resource)} && verb === ${JSON.stringify(cmd.verb)}) {
       const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
-      print(result, jsonl);
+      print(result, jsonl, json);
       return;
     }`;
   });
@@ -1237,7 +1238,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   return `#!/usr/bin/env node
 import { ${className} } from "./sdk.js";
 
-function print(value: unknown, jsonl: boolean) {
+function print(value: unknown, jsonl: boolean, compact: boolean) {
   if (jsonl) {
     const rows = Array.isArray(value) ? value : value && typeof value === "object" ? (value as { data?: unknown[]; items?: unknown[] }).data ?? (value as { items?: unknown[] }).items : undefined;
     if (Array.isArray(rows)) {
@@ -1245,7 +1246,7 @@ function print(value: unknown, jsonl: boolean) {
       return;
     }
   }
-  process.stdout.write(JSON.stringify(value, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n");
 }
 
 function parseArgs(argv: string[]) {
@@ -1261,15 +1262,78 @@ function parseArgs(argv: string[]) {
     }
     if (arg) rest.push(arg);
   }
-  return { flags, rest, jsonl: argv.includes("--jsonl"), help: argv.includes("--help") || argv.includes("-h") };
+  return { flags, rest, json: argv.includes("--json"), jsonl: argv.includes("--jsonl"), help: argv.includes("--help") || argv.includes("-h") };
 }
 
 const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
 const ROOT_HELP = ${JSON.stringify(rootHelp)};
+const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(api.resources.map((resource) => [resource.name, resource.operations.map((op) => aliasName(aliasesMap, resource, op))])))};
+const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
+
+function writeCompletion(shell: string) {
+  const resources = Object.keys(COMPLETION);
+  const resourceWords = resources.join(" ");
+  if (shell === "bash") {
+    const cases = resources.map((name) => \`      \${name}) COMPREPLY=($(compgen -W "\${(COMPLETION[name] ?? []).join(" ")}" -- "$cur"));;\`).join("\\n");
+    process.stdout.write(\`_\${BIN}() {
+  local cur prev
+  cur=\\\${COMP_WORDS[COMP_CWORD]}
+  prev=\\\${COMP_WORDS[COMP_CWORD-1]}
+  if [ \\\$COMP_CWORD -eq 1 ]; then
+    COMPREPLY=($(compgen -W "\${resourceWords} completion" -- "$cur"))
+  elif [ \\\$COMP_CWORD -eq 2 ]; then
+    case "$prev" in
+\${cases}
+    esac
+  fi
+}
+complete -F _\${BIN} \${BIN}
+\`);
+    return;
+  }
+  if (shell === "zsh") {
+    const cases = resources.map((name) => \`        \${name}) _values verb \${(COMPLETION[name] ?? []).join(" ")} ;;\`).join("\\n");
+    process.stdout.write(\`#compdef \${BIN}
+_\${BIN}() {
+  _arguments '1:resource:(\${resourceWords})' '2:verb:->verbs'
+  case \$state in
+    verbs)
+      case \$words[2] in
+\${cases}
+      esac
+      ;;
+  esac
+}
+\`);
+    return;
+  }
+  if (shell === "fish") {
+    const lines = [\`complete -c \${BIN} -n "__fish_use_subcommand" -a "\${resourceWords}"\`];
+    for (const name of resources) {
+      lines.push(\`complete -c \${BIN} -n "__fish_seen_subcommand_from \${name}" -a "\${(COMPLETION[name] ?? []).join(" ")}"\`);
+    }
+    process.stdout.write(lines.join("\\n") + "\\n");
+    return;
+  }
+  if (shell === "powershell") {
+    process.stdout.write(\`Register-ArgumentCompleter -Native -CommandName \${BIN} -ScriptBlock {
+  param(\$wordToComplete, \$commandAst, \$cursorPosition)
+  @('\${resources.join("', '")}') | Where-Object { \$_ -like "\$wordToComplete*" }
+}
+\`);
+    return;
+  }
+  process.stderr.write("usage: completion <bash|zsh|fish|powershell>\\n");
+  process.exit(2);
+}
 
 async function main() {
-  const { flags, rest, jsonl, help } = parseArgs(process.argv.slice(2));
+  const { flags, rest, json, jsonl, help } = parseArgs(process.argv.slice(2));
   const [resource, verb] = rest;
+  if (resource === "completion") {
+    writeCompletion(verb ?? "");
+    return;
+  }
   if (help && resource && RESOURCE_HELP[resource]) {
     process.stdout.write(RESOURCE_HELP[resource] + "\\n");
     process.exit(0);
@@ -1284,7 +1348,7 @@ async function main() {
   }
   const client = new ${className}({
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-    token: process.env.LOCKSTEP_TOKEN,
+    token: flags.token || process.env.LOCKSTEP_TOKEN,
   });
 ${switchCases.join("\n")}
   process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
