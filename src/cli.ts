@@ -33,6 +33,7 @@ import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
 import { formatMcpSession, runMcpBakeoff } from "./mcp-bakeoff.js";
+import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import {
   adaptPublished,
@@ -403,6 +404,18 @@ async function main(): Promise<void> {
     const report = await runMcpBakeoff({ out: arg("--out", argv) });
     process.stdout.write(formatMcpSession(report));
     process.exit(report.completed === report.tasks ? 0 : 1);
+  }
+  if (command === "dx-score") {
+    if (argv.includes("--baseline")) {
+      const result = writeDxBaseline(process.cwd());
+      process.stdout.write(`dx-score baseline md=${result.md} me=${result.me}\n${result.path}\n`);
+      return;
+    }
+    const dir = positionals(argv)[0];
+    if (!dir) usage("dx-score");
+    const report = scoreDirectory(resolve(dir), { house: argv.includes("--house") ? true : argv.includes("--no-house") ? false : undefined });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatDxScore(report));
+    return;
   }
   if (command === "ci-proof") {
     const result = await runCiProof(resolve(arg("--out", argv) ?? "experiments/ci"));

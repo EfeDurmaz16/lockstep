@@ -25,6 +25,7 @@ describe("cli help", () => {
     expect(help).toContain("patrol [--date");
     expect(help).toContain("ci-proof");
     expect(help).toContain("mcp-bakeoff");
+    expect(help).toContain("dx-score");
   });
 
   it("explains a single command", () => {

@@ -29,6 +29,8 @@ apps/web/dist/
 __pycache__/
 *.pyc
 .pytest_cache/
+experiments/dx-score/vendor/
+experiments/dx-score/generated/
 **/.sdk.js
 .venv/
 .tmp/

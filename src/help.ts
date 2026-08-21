@@ -48,6 +48,8 @@ Lab
   patrol [--date YYYY-MM-DD] [--out dir]
   ci-proof
   mcp-bakeoff
+  dx-score <dir> [--json]
+  dx-score --baseline [--out dir]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -167,6 +169,15 @@ fixed Python passes. Writes experiments/ci/. Lab command.
 
 Run the 20 Harbor tasks through generated search and execute.
 Writes experiments/agents/mcp-session.json. Lab command.
+`,
+  "dx-score": `lockstep dx-score <dir> [--json]
+lockstep dx-score --baseline [--out dir]
+
+Score a generated kit or an installed SDK against docs/dx-spec.md.
+Prints per-surface and total scores plus failing rule ids.
+--baseline generates the local scoring set, scores the five exemplar
+packages if present under experiments/dx-score/vendor, and writes
+experiments/dx-score/REPORT.md. Lab command.
 `,
 };
 

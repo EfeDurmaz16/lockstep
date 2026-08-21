@@ -1,0 +1,215 @@
+{
+  "version": "dx-score-0.1",
+  "md": [
+    {
+      "id": "harbor",
+      "score": 54.3,
+      "standard": 54.5,
+      "fail": [
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-10",
+        "TS-14",
+        "PY-02",
+        "PY-04",
+        "PY-08",
+        "CLI-05",
+        "MCP-06",
+        "MCP-08",
+        "DOC-05",
+        "DOC-08",
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ]
+    },
+    {
+      "id": "widget",
+      "score": 54.3,
+      "standard": 54.5,
+      "fail": [
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-10",
+        "TS-14",
+        "PY-02",
+        "PY-04",
+        "PY-08",
+        "CLI-05",
+        "MCP-06",
+        "MCP-08",
+        "DOC-05",
+        "DOC-08",
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ]
+    },
+    {
+      "id": "polar-slice",
+      "score": 54.3,
+      "standard": 54.5,
+      "fail": [
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-10",
+        "TS-14",
+        "PY-02",
+        "PY-04",
+        "PY-08",
+        "CLI-05",
+        "MCP-06",
+        "MCP-08",
+        "DOC-05",
+        "DOC-08",
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ]
+    },
+    {
+      "id": "pokeapi-slice",
+      "score": 53.3,
+      "standard": 53.5,
+      "fail": [
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-06",
+        "TS-10",
+        "TS-14",
+        "PY-02",
+        "PY-04",
+        "PY-08",
+        "CLI-05",
+        "MCP-02",
+        "MCP-06",
+        "MCP-08",
+        "DOC-05",
+        "DOC-08",
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ]
+    },
+    {
+      "id": "sse",
+      "score": 48.9,
+      "standard": 48.9,
+      "fail": [
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-06",
+        "TS-07",
+        "TS-10",
+        "TS-14",
+        "PY-02",
+        "PY-03",
+        "PY-04",
+        "PY-05",
+        "PY-08",
+        "CLI-05",
+        "MCP-02",
+        "MCP-06",
+        "MCP-08",
+        "DOC-05",
+        "DOC-08",
+        "PKG-01",
+        "PKG-02",
+        "PKG-03",
+        "PKG-04",
+        "PKG-05",
+        "PKG-08"
+      ]
+    }
+  ],
+  "me": [
+    {
+      "id": "stripe",
+      "npm": "stripe",
+      "version": "22.5.0",
+      "score": 87,
+      "fail": [
+        "TS-03",
+        "PKG-03",
+        "PKG-08"
+      ],
+      "missing": false
+    },
+    {
+      "id": "polar",
+      "npm": "@polar-sh/sdk",
+      "version": "0.49.0",
+      "score": 78.3,
+      "fail": [
+        "TS-01",
+        "TS-05",
+        "TS-10",
+        "DOC-05",
+        "PKG-04"
+      ],
+      "missing": false
+    },
+    {
+      "id": "cloudflare",
+      "npm": "cloudflare",
+      "version": "7.1.0",
+      "score": 87,
+      "fail": [
+        "TS-01",
+        "DOC-05",
+        "PKG-04"
+      ],
+      "missing": false
+    },
+    {
+      "id": "square",
+      "npm": "square",
+      "version": "45.1.0",
+      "score": 82.6,
+      "fail": [
+        "TS-01",
+        "TS-05",
+        "PKG-07",
+        "PKG-08"
+      ],
+      "missing": false
+    },
+    {
+      "id": "adyen",
+      "npm": "@adyen/api-library",
+      "version": "32.0.0",
+      "score": 72.2,
+      "fail": [
+        "TS-02",
+        "TS-10",
+        "PKG-01",
+        "PKG-03",
+        "PKG-08"
+      ],
+      "missing": false
+    }
+  ]
+}

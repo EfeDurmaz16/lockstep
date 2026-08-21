@@ -32,6 +32,9 @@ Score a rule only when the surface exists in the directory under test.
 - A TypeScript-only npm package is not failed for missing CLI, MCP, or Python.
 - A generated Lockstep kit is expected to contain all six surfaces.
 - `when applicable` means the OpenAPI/IR has that capability (list pages, `text/event-stream`, file bodies, refreshable tokens). Absence of the capability is not a fail.
+- A migrate-only `package.json` bin is not a product CLI.
+- TS-03 and TS-04 are N/A when the client has no retry implementation.
+- DOC-07 is N/A when the page does not claim example output.
 
 ME (K2) is the share of **applicable standard** rules the exemplar passes. If any of Stripe, Polar, Cloudflare, Square, or Adyen scores below 70 on that number, the rubric is wrong. Fix this file in the open and say why in `CAMPAIGN.md`.
 
@@ -99,7 +102,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** Hidden defaults are how storms start. Most users never configure retries.
 **Exemplar.** Stripe `maxNetworkRetries` default 1, per-request override ([Passing Options](https://github.com/stripe/stripe-node/wiki/Passing-Options)). Square `maxRetries` default 2. Cloudflare / OpenAI / Metronome `maxRetries` default 2. Polar / Vercel `retryConfig` on client and call.
 **Kind.** standard
-**Check.** auto: client option and per-request option for max retries exist, or retries are documented as off with a way to turn them on (Twilio `autoRetry`, Shopify `retries`).
+**Check.** auto: client option and per-request option for max retries exist, or retries are documented as off with a way to turn them on (Twilio `autoRetry`, Shopify `retries`). N/A when the client has no retry implementation.
 
 ### TS-05 Idempotency keys on unsafe methods
 
@@ -397,7 +400,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** Agents send the placeholder literally.
 **Exemplar.** Vercel [agent-friendly docs](https://vercel.com/academy/agent-friendly-apis/agent-friendly-docs) and [writing-guidelines](https://github.com/vercel-labs/writing-guidelines).
 **Kind.** standard
-**Check.** auto: examples contain no `YOUR_*` or JSON `"string"` sentinels in request bodies.
+**Check.** auto: examples contain no `YOUR_VALUE_HERE` or JSON `"string"` sentinels in request bodies. Named placeholders such as `YOUR_API_KEY` stay allowed.
 
 ### DOC-03 Auth in examples is an env name
 
@@ -436,7 +439,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** "Returns the customer" is not an oracle.
 **Exemplar.** Vercel agent-friendly docs: complete request and complete response. Stripe API reference shows response bodies. Speakeasy calls consumer tests "executable documentation" ([testing](https://speakeasy.com/api-design/testing)); that phrase is a vendor claim, not an industry standard. The nearest published "examples run" line is Vercel's component-docs rule ([docs.mdx](https://github.com/vercel/components.build/blob/main/skills/building-components/references/docs.mdx)).
 **Kind.** standard
-**Check.** auto: every fenced example that is not labeled unrunnable has an expected-output block or a following response fence.
+**Check.** auto: if the page claims example output (` ```json ` or an expected-output block), that block exists. N/A when the page does not claim output.
 
 ### DOC-08 Unrunnable examples are labeled and counted as page failures
 
