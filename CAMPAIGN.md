@@ -227,6 +227,13 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- THE B WALKER IS PROBABLY MEASURING ITSELF ON VENDOR CLIENTS. Polar published scores 2/5 with 24 wrong guesses, and the two it finished are the error-path tasks, not real calls. But `adapt` maps Polar 186/186 after the declaration extractor, so those methods are findable. A driver that cannot reach methods adapt can reach is a broken driver, and every vendor cell it produces understates the vendor and flatters us. Publishing that as a comparison would be unfair in our own favour, which is the one direction this campaign cannot afford.
+  Before running B on the five K10 slices:
+  1. Make the B driver resolve methods through the same path adapt uses, declarations first with the runtime walk as fallback. If a vendor's methods are reachable by adapt, B must reach them too.
+  2. Add a guard to the harness: for each vendor cell, compare the method count the B driver can see against what adapt mapped. If B sees materially fewer, fail the cell as a harness defect rather than recording a low score for the vendor.
+  3. Re-run the Polar cell after the fix and report both numbers, the old 2/5 and the new one, with the reason for the change. Do not quietly replace it.
+  4. Only then extend to the five slices and add B-model on the Stripe subset.
+  A vendor cell that loses because our driver is weak is worse than no cell.
 - B WITH A WALKER DOES NOT ANSWER B'S QUESTION. Good disclosure that the walker is not a model, but the consequence has to be drawn: a walker traverses the object tree and finds the method regardless of what it is called, so it measures discoverability, not usability. Naming intuition, the thing two campaigns just worked on, is exactly what a walker cannot test. Do not let the C7 scorecard present walker numbers as the usability answer.
   Fix it proportionately, do not run a model over every cell:
   1. Keep the walker results, rename that row B-walker, and label it discoverability in the scorecard.
