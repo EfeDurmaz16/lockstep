@@ -35,6 +35,7 @@ import { runCiProof } from "./ci-proof.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDocsRun, runDocsSuite } from "./docs-run.js";
 import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
+import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
@@ -415,6 +416,12 @@ async function main(): Promise<void> {
     const result = await runKitBenchmark();
     process.stdout.write(formatBenchmark(result.pairs, result.panel));
     process.stdout.write(`${result.path}\n`);
+    return;
+  }
+  if (command === "kit-panel") {
+    const result = await runK14Prepare();
+    process.stdout.write(formatK14Report({ pairs: result.pairs, panel: [] }));
+    process.stdout.write(`${result.panelPath}\n`);
     return;
   }
   if (command === "docs-run") {

@@ -12,7 +12,7 @@ Tek cümle: **sadakat**. Üretilen her yüzey canlı HTTP ile ve birbirleriyle a
 
 Satılan kapı: senin yayınladığın istemciyi senin HTTP’ine karşı çalıştıran **$5k audit**.
 
-Kit komutu var. `lockstep generate` soğuk bir spec’ten sahip olunan klasörü yazar. Dört iddia referans sunucuda koşar. Bu, el yazması bir satıcı SDK’sını yendiğimiz anlamına gelmez. Kör panel beş çiftin dördünde satıcıyı seçer. M3C 22/24 (30 operasyon veya daha küçük 24 spec), 18/23 (31–100 operasyon, 23 spec) ve 7/10 (100’ün üstü ilk 10 spec, deterministik örnek). Örnekte olmayan 41 spec var. $22k SOW bu klasörü ve bakım döngüsünü vaat eder, zevk zaferi vaat etmez.
+Kit komutu var. `lockstep generate` soğuk bir spec’ten sahip olunan klasörü yazar. Dört iddia referans sunucuda koşar. Bu, el yazması bir satıcı SDK’sını yendiğimiz anlamına gelmez. Kör panel 13 çiftin 10’unda satıcıyı seçer (MB 3/13). Linear ve Shopify resmi REST OpenAPI olmadığı için düştü. M3C 22/24 (30 operasyon veya daha küçük 24 spec), 18/23 (31–100 operasyon, 23 spec) ve 7/10 (100’ün üstü ilk 10 spec, deterministik örnek). Örnekte olmayan 41 spec var. $22k SOW bu klasörü ve bakım döngüsünü vaat eder, zevk zaferi vaat etmez.
 
 Reddedilen bu evre: hosted control plane, hesap, fatura, dashboard, iniş sayfası için yeni dil, Harbor’ı müşteri logosu yapmak.
 
@@ -54,7 +54,7 @@ Kaynak: `docs/research/pain.md`, `experiments/generation/REPORT.md`.
 
 70 kamuya açık SDK olayında bugünkü harness **%14 evet, %54 hayır**. Streaming, webhook, belgesiz path, çalıştırmadığımız dil, sadece tip yalanı görünmez.
 
-Beş satıcı dilimi (Stripe, Polar, Cloudflare, Square, Adyen) referans sunucuda claim 1–4 geçer. M3C 22/24 (≤30 ops), 18/23 (31–100 ops) ve 7/10 (100-plus örnek). Orta bant hâlâ daha kötü. Kör panel hâlâ Polar, Cloudflare, Square, Adyen’de satıcıyı yollar. Stripe bölünür. “El yazması SDK’yı yendik” demek yalan olur. Satış cümlesi hâlâ kanıt. Yabancı bir müşteri sandbox’ında yayınlanmış istemci yeşili ayrı kapıdır.
+Beş satıcı dilimi (Stripe, Polar, Cloudflare, Square, Adyen) referans sunucuda claim 1–4 geçer. M3C 22/24 (≤30 ops), 18/23 (31–100 ops) ve 7/10 (100-plus örnek). Orta bant hâlâ daha kötü. Kör panel hâlâ çoğu çiftte satıcıyı yollar (MB 3/13). “El yazması SDK’yı yendik” demek yalan olur. Satış cümlesi hâlâ kanıt. Yabancı bir müşteri sandbox’ında yayınlanmış istemci yeşili ayrı kapıdır.
 
 Sıra duruyor: önce audit, yayınlanmış istemci dürüst kırmızı veya yeşil, sonra kit klasörü. Kit önce, audit sonra değil.
 

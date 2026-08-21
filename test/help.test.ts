@@ -27,6 +27,7 @@ describe("cli help", () => {
     expect(help).toContain("mcp-bakeoff");
     expect(help).toContain("docs-run");
     expect(help).toContain("kit-benchmark");
+    expect(help).toContain("kit-panel");
     expect(help).toContain("dx-score");
     expect(help).toContain("incident-rules");
   });

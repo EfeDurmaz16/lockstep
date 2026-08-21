@@ -197,9 +197,9 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| MB | blind-panel pairs that ship ours | 1/5 (Stripe split) | 1/5 | every pair |
+| MB | blind-panel pairs that ship ours | 1/5 (Stripe split) | 3/13 | every pair |
 | M3C | four-claim `lockstep check` by size band | unset | 22/24 on ≤30 ops; 18/23 on 31–100 ops; 7/10 on first 10 specs over 100 | curve; 41 specs over 100 not in the sample |
-| M4 | `pnpm check` | green (181) | green (273) | green |
+| M4 | `pnpm check` | green (181) | green (283) | green |
 
 ### Gates
 
@@ -220,6 +220,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K12 sweep and close | closed | public copy matches kit truth; tarball still green |
 | K12.5 conformance failure clustering | closed | 25 failures clustered before the fix; both bands moved (15/24→22/24, 7/23→18/23); 100-plus sample 7/10; remaining named |
 | K13 async Python | closed | both sync and async clients, same wire tests, check covers async, PY rubric for both |
+| K14 fifteen-pair panel | closed | MB 3/13; Linear and Shopify dropped for no official REST OpenAPI; every loss has reviewer words in `experiments/benchmark/k14/TAXONOMY.md` |
 
 ### STEERING (reviewer, read every cycle)
 
@@ -298,4 +299,13 @@ K14: run the frozen fifteen-vendor blind panel under the STEERING integrity rule
 - K12: README, limitations, MANUAL, install, getting-started, generate help, `docs/gtm/sow.md`, `docs/why-these-decisions.md`, and `apps/web/index.html` now say the kit is a folder they own plus four-claim proof. They quote M3C 15/24 and the panel losses. They do not say we beat a hand-written SDK. `python.floor` default 3.9 is in `docs/config.md`. Tarball path unchanged. M4 252.
 - K12-band: M3C on every scored-corpus spec with 31 to 100 operations is 7/23. Pass: typesense, braze, youtube, google-drive, spotify, pokeapi, resend. Fail: coingecko, discourse, n8n, noaa-weather, wikipedia-rest, algolia-search (py import), webflow, postmark, tvmaze, deepgram, httpbin, notion, replicate, beehiiv, attio, kit. Easy band stays 15/24 on the 24 specs with 30 or fewer operations. 51 specs over 100 operations not run. Mid band is worse (7/23 vs 15/24). Public copy now states both bands in one sentence. Sample in `experiments/generation/results.m3c-31-100.json`. M4 253. `8b2594d`.
 - K13: both Python clients from the same IR. Sync stays urllib and the default import. Async is `Async*` plus httpx. Same wire tests: named 401/429, Retry-After, one Idempotency-Key per call, timeout, cancellation, last_response, LOCKSTEP_TOKEN, path encoding. `lockstep check` runs async next to sync; removing the async class fails claim 1. Harbor PY 7/7 applicable (PY-05 N/A). Five vendor slices still pass claims 1-4 with async in the loop. Rubric Python column unchanged (91.7 / 84.8 / 91.7 / 87 / 86.7). Panel not re-run; REPORT says so. M4 261. `32cd521`.
-- K12.5: clustered the 25 named misses before any fix (`experiments/generation/CLUSTERS.md`). A: list-to-get capture and incomplete path args. B+C: missing record is 404 when 404 is listed. D: Python pick skips a resource namespace. E: alias refs are quoted so cyclic unions import. F: list items keep their schema type. G: claim 4 reads a JSON string. M3C 15/24→22/24 on ≤30 ops, 7/23→18/23 on 31–100 ops. First 10 corpus specs over 100 ops: 7/10 (cloudflare, klaviyo, kubernetes, harbor-cncf, sentry, snyk, grafana pass). Remaining: nasa-apod, assemblyai, deepgram, beehiiv, notion, noaa-weather, attio, plus digitalocean path encoding and gitea Python syntax in the sample. Public copy states all three points in one sentence. M4 273. `363dc9c`.
+- K12.5: clustered the 25 named misses before any fix (`experiments/generation/CLUSTERS.md`). A: list-to-get capture and incomplete path args. B+C: missing record is 404 when 404 is listed. D: Python pick skips a resource namespace. E: alias refs are quoted so cyclic unions import. F: list items keep their schema type. G: claim 4 reads a JSON string. M3C 15/24→22/24 on ≤30 ops, 7/23→18/23 on 31–100 ops. First 10 corpus specs over 100 ops: 7/10 (cloudflare, klaviyo, kubernetes, harbor-cncf, sentry, snyk, grafana pass). Remaining: nasa-apod, assemblyai, deepgram, beehiiv, notion, noaa-weather, attio, plus digitalocean path encoding and gitea Python syntax in the sample. Public copy states all three points in one sentence. The jump was mostly harness and reference-server measurement (A, B, C = 20 of 25). Only D, E, F, G were generator defects. M4 273. `363dc9c`.
+- K14: frozen fifteen-vendor panel. Linear and Shopify dropped (no official REST OpenAPI). Anthropic kept via the official SDK `.stats.yml` spec URL. Excerpt rule: first IR resource alphabetically plus the error type, same line count, cap 60. One pre-score finder fix: skip package index and docs/tests, match trailing resource names, prefer `/errors/` files. Prompt asks which sample is handwritten. Reviewers: opus, sol, grok. MB 1/5 → 3/13 (plaid, zendesk, digitalocean). Handwritten: 4 of 39 votes named ours, 23 named the vendor, 12 unsure. Losses: named methods vs operation-id wrappers, per-method docs, domain error fields, the uniform generated stub. Taxonomy in `experiments/benchmark/k14/TAXONOMY.md`. K10 excerpts left untouched. M4 283.
+
+### Next gate ranking (after K14)
+
+Ranked by (points the number moves) / (cycles it costs). Not started.
+
+1. MB losses. Turn taxonomy items 1-4 into dx-spec rules with checks, then re-run every kept pair with the same excerpt rule and prompt. Highest value while MB is 3/13.
+2. M3C remaining generator-attributed failures (nasa-apod, assemblyai, deepgram, beehiiv, notion, noaa-weather, attio, DigitalOcean path encoding, Gitea Python syntax). Harness-only leftovers stay labeled as harness.
+3. PKG-01 through PKG-05 and PKG-08, which fail on every scored kit.

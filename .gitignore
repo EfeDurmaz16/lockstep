@@ -33,6 +33,7 @@ experiments/dx-score/vendor/
 experiments/dx-score/generated/
 experiments/benchmark/specs/
 experiments/benchmark/out/
+experiments/benchmark/k14/out/
 **/.sdk.js
 .venv/
 .tmp/

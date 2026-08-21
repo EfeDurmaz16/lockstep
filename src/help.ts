@@ -50,6 +50,7 @@ Lab
   mcp-bakeoff
   docs-run
   kit-benchmark
+  kit-panel
   dx-score <dir> [--json]
   dx-score --baseline [--out dir]
   incident-rules [--out dir]
@@ -190,6 +191,13 @@ Writes experiments/docs/REPORT.md. Lab command.
 Score generated kits from the Stripe, Polar, Cloudflare, Square, and
 Adyen public specs against the installed packages. Runs the four claims
 on a 16-operation slice. Writes experiments/benchmark/REPORT.md.
+Lab command.
+`,
+  "kit-panel": `lockstep kit-panel
+
+Prepare the K14 fifteen-pair blind panel. Mechanical excerpt: first IR
+resource in alphabetical order plus the error type, same line count.
+Writes experiments/benchmark/k14/. Does not rewrite the K10 excerpts.
 Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
