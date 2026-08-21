@@ -227,6 +227,14 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- S1 STOP REVIEWED AND ACCEPTED. Stopping was correct: the paired corpus has no handwritten and no Stainless family, so deriving naming rules from it would have learned Kiota and Speakeasy conventions. Reporting 0/1398 instead of shipping a rule is exactly the discipline this campaign asked for.
+  The blocker is diagnosed and the fix is in hand. `adapt` introspects the RUNTIME export tree, which is blind to lazy resource getters, plugin registries, and proxies. That is precisely how the handwritten family is built, which is why stripe mapped 0/621, twilio 0/197, slack 0/174, zendesk 0/629 and github 1/1221 while flat generated clients mapped fine (plaid 351/351, polar 186/186, asana 247/249).
+  The names are not missing, they are in the type declarations. Verified by the reviewer: `stripe/esm/resources/Customers.d.ts` declares `retrieve`, `create`, `list`, `update`, `del`, and the package ships 482 `.d.ts` files. We already have a declaration parser from the types-only work (`parsePublishedTypes` in `src/types-only.ts`).
+  UNBLOCK S1 this way, then resume the campaign:
+  1. Add a declaration-based extractor to adapt: when the runtime walk yields zero or few methods, parse the package's `.d.ts` tree for interface and class members, and build the namespace path from the file and interface structure. Reading declarations executes no package code, so it is also the safer path; prefer it generally and keep the runtime walk as a fallback.
+  2. Re-pair the eight zero-mapped vendors. Report mapped-over-ops per vendor again so the gain is visible.
+  3. Only if the handwritten family then has real pairs on both sides of the split, continue to S2. If it still does not, stop again and say so; do not lower the bar to proceed.
+  4. Do not re-declare the split to fit the new pairs. The split rule is frozen; apply the same rule to whatever pairs exist.
 - K12.5 reviewed and accepted, with one attribution correction that must reach the report and the public copy. The cluster table is honest and was published before the fixes, and the fixes are real (reference server `notFoundStatus` prefers 404 when the spec lists it; `captureValue` finds an id inside a list envelope). But look at what the clusters were: A (11), B (6) and C (3) are OUR scenario generator and OUR reference server being wrong, not the generated client drifting. Only D, E, F and G (5 of 25) were generator defects. So the jump from 15/24 to 22/24 and 7/23 to 18/23 is mostly us fixing our own measurement, and it means the kit was already better than the earlier number implied. Say exactly that. Do not let any copy read as "the kit improved by 30 points this cycle".
   Consequence for the metric: M3C conflates two things, whether the kit is correct and whether our harness can drive that API. Split the reporting from now on: for each failure state whether the cause was in the generated surfaces or in the harness. A harness bug is worth fixing and worth counting, but it is not evidence about the product a customer receives.
 - K12.5 SKIPPED TWICE. It is not in the gate table and no cluster analysis exists. K13 ran instead, and K14 is being planned. STOP. Do K12.5 NEXT, before K14. It is the highest-value work left: the kit fails claim 1 on 9 of 24 small specs and 16 of 23 mid specs, and nobody has looked at WHY as a group. Add the row "K12.5 conformance failure clustering | open" to the gate table now so it cannot fall out again, then work it: first failing claim and exact error for each of the 25 named specs, cluster by root cause, publish the counts BEFORE fixing, fix in descending count order with a regression test per cluster, re-run both bands after each cluster, then sample the 100-plus band. K14 waits. Reordering instructions from STEERING are as binding as in-gate ones.
@@ -359,3 +367,100 @@ R1: write `docs/report-spec.md` before any report command, with five sections th
 
 - report-start: appended this section. Kit campaign paused. RS unset. RF 0. R1 open.
 - R1: `docs/report-spec.md` written before any report command. Five sections (surface, catalog, tasks, spec-wire, coverage). Each names claim, measure, public source, non-claim, reproduce. No public spec is a finding and stops. Tasks are a reference server, not their production API. Spec truth is GET only, cap 8, no credentials. Coverage runs only with `--sdk`. No composite score. Parser rejects a dropped field and a login-dependent source. Four-claim tests that flake at 20s under load now share Harbor's 40s budget. RS 5/5. RF 0. M4 291. `bba034f`.
+
+## Semantic campaign
+
+Law: `docs/semantic-campaign-prompt.md`. Kit and report campaigns stay paused. Report R2+ and kit ranking resume after S7.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| MN | held-out naming agreement | unset (S1) | 0/1398 (0%) | improve on held-out after S3 |
+| MNR | held-out role agreement | unset (S1) | 98/1398 (7.0%) | measured |
+| MB | blind-panel pairs that ship ours | 2/13 | 2/13 | re-measure at S7 |
+| MD | DX rubric on our output | 86.9 | 86.9 | no regress |
+| M3C | four-claim check by size band | 22/24 ≤30; 18/23 31–100; 7/10 first 10 over 100 | same | no regress |
+| DET | generate twice, identical bytes | unset | unset | pass |
+| M4 | `pnpm check` | green (291) | green | green |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| S1 stratified corpus + baseline | closed (stopped) | pairs.json written; split declared; MN/MNR measured; corpus not learnable |
+| S2 role pass | not started | stopped after S1 |
+| S3 naming policy | not started | stopped after S1 |
+| S4 domain error types | not started | stopped after S1 |
+| S5 per-method docs | not started | stopped after S1 |
+| S6 human overlay | not started | stopped after S1 |
+| S7 re-measure | not started | stopped after S1 |
+
+### Declared vendor list (frozen before pairing)
+
+Thirty candidates with a public spec URL and a published npm package. Shopify and Linear are recorded skips from K14. Split rule, frozen now: within each provenance family, sort vendor ids alphabetically; first ceil(n/2) train, rest test. Provenance is labeled from package evidence after install, then the split is applied. The split is not chosen by MN.
+
+Train and test must each contain every provenance family when that family has two or more paired vendors. A family of one cannot sit on both sides; that is reported, not papered over.
+
+| id | npm | domain |
+| --- | --- | --- |
+| adyen | @adyen/api-library | payments |
+| anthropic | @anthropic-ai/sdk | AI |
+| asana | asana | other |
+| assemblyai | assemblyai | AI |
+| auth0 | auth0 | other |
+| box | box-typescript-sdk-gen | data |
+| clerk | @clerk/backend | other |
+| cloudflare | cloudflare | infrastructure |
+| digitalocean | @digitalocean/dots | infrastructure |
+| elevenlabs | @elevenlabs/elevenlabs-js | AI |
+| github | @octokit/rest | devtools |
+| gitlab | @gitbeaker/rest | devtools |
+| intercom | intercom-client | communications |
+| mailchimp | @mailchimp/mailchimp_marketing | communications |
+| notion | @notionhq/client | data |
+| openai | openai | AI |
+| pagerduty | @pagerduty/pdjs | other |
+| paypal | @paypal/paypal-server-sdk | payments |
+| plaid | plaid | data |
+| polar | @polar-sh/sdk | payments |
+| replicate | replicate | AI |
+| resend | resend | communications |
+| sendgrid | @sendgrid/client | communications |
+| slack | @slack/web-api | communications |
+| square | square | payments |
+| stripe | stripe | payments |
+| twilio | twilio | communications |
+| vercel | @vercel/sdk | infrastructure |
+| workos | @workos-inc/node | other |
+| zendesk | node-zendesk | other |
+
+Skipped a priori: linear (GraphQL only), shopify (no official REST OpenAPI).
+
+### STEERING
+
+- Read kit STEERING. Do not resume kit or report gates until S7 closes or S1 stops for a thin corpus.
+- DETERMINISM IS A PRODUCT REQUIREMENT. No model in the generation path.
+- Learn patterns, never copy vendor source or docs into emitted code.
+- Train and test vendors are declared here. Do not re-split after seeing MN.
+- Sandbox installs live under `/tmp/lockstep-semantic-<id>` with `--ignore-scripts`. Installing inside the repo is a defect.
+- GET only against live hosts. No secrets on disk.
+- If the paired corpus is under a few hundred rows, stop at S1.
+
+### BLOCKED
+
+- Any change to what DECISIONS.md calls law.
+- Introducing a model into the generation path, even behind a flag.
+- Publishing, opening the repository, or adding an execution language.
+- S2 through S7. The paired corpus has no handwritten family and no Stainless family. Stripe, Twilio, Slack, GitHub, OpenAI, Cloudflare, and Zendesk installed and parsed but adapt mapped 0 methods. The only MN signal is Polar (Speakeasy) in train, 50 of 186. Held-out MN is 0/1398. Deriving a naming policy from Polar plus GitLab/Plaid/DigitalOcean (Kiota) would learn other generators. Unblocks: adapt must walk the real method trees of Stripe, Twilio, Slack, and Octokit (lazy resources and plugins), remine, and put handwritten plus Stainless on both sides of the split.
+
+### Attempt
+
+S1: resolve each declared vendor's public spec, install its npm package in `/tmp/lockstep-semantic-<id>` with `--ignore-scripts`, adapt, label provenance from evidence, then measure baseline MN and MNR on today's generator with no naming changes.
+
+### Work log
+
+- semantic-start: appended this section. Thirty vendors declared. Split rule declared. MN/MNR unset. S1 open.
+- S1: thirty vendor jobs in `/tmp`/`$TMPDIR` with `--ignore-scripts`. Dataset `experiments/semantic/pairs.json` (2399 pairs). Split: within each family, alphabetical, first ceil(n/2) train. Families present: other (18 vendors), speakeasy-generated (polar train, vercel test). Handwritten 0. Stainless 0. DigitalOcean `@digitalocean/dots` is Kiota, not handwritten. Anthropic has no public OpenAPI. Mailchimp parsed to 0 ops. Linear and Shopify remain a-priori skips.
+  Per-vendor mapped/ops: adyen 7/28, asana 247/249, assemblyai 10/10, auth0 4/469, box 3/294, clerk 5/212, digitalocean 446/659, elevenlabs 92/387, github 1/1221, gitlab 919/1749, intercom 1/231, notion 2/61, pagerduty 13/465, paypal 3/9, plaid 351/351, polar 186/186, resend 77/101, square 1/334, vercel 18/396, workos 13/217. Zero mapped after install: cloudflare 0/3334, openai 0/288, replicate 0/36, sendgrid 0/3, slack 0/174, stripe 0/621, twilio 0/197, zendesk 0/629.
+  Baseline MN overall 50/2399 (2.1%), all 50 on Polar. Held-out MN 0/1398 (0%). Held-out MNR 98/1398 (7.0%). MN vs handwritten is undefined (no pairs). Campaign stops here. S2-S7 not started. Four K14 causes still open.
