@@ -7,6 +7,8 @@ describe("cli help", () => {
     expect(help).toContain("inspect [openapi]");
     expect(help).toContain("generate [openapi]");
     expect(help).toContain("audit [--config lockstep.yaml]");
+    expect(help).toContain("trust [openapi]");
+    expect(help).toContain("Integrator");
     expect(help).toContain("adapt <package>");
     expect(help).toContain("lockstep.yaml is the project file");
     expect(help).not.toContain("polar-read");
@@ -26,6 +28,7 @@ describe("cli help", () => {
   });
 
   it("explains a single command", () => {
+    expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");
     expect(formatHelp("nope")).toContain("unknown command nope");
   });

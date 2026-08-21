@@ -33,6 +33,7 @@ import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
 import { formatMcpSession, runMcpBakeoff } from "./mcp-bakeoff.js";
+import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -612,6 +613,22 @@ async function main(): Promise<void> {
     const result = await comparePolarOfficial(Number.isFinite(limit) ? limit : 5);
     process.stdout.write(asJson ? `${JSON.stringify({ package: result.package, matched: result.matched, compared: result.compared, rows: result.rows })}\n` : formatPolarOfficialCompare(result));
     process.exit(result.matched === result.compared ? 0 : 1);
+  }
+  if (command === "trust") {
+    const ir = loadProjectApi(argv);
+    const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
+    const out = resolve(arg("--out", argv) ?? "lockstep-trust");
+    const limitRaw = arg("--limit", argv);
+    const token = process.env.LOCKSTEP_TOKEN;
+    const report = await runTrust(ir, {
+      baseUrl,
+      token,
+      limit: limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined,
+    });
+    writeTrustFolder(out, report, token);
+    process.stdout.write(formatTrust(report));
+    process.stdout.write(`Wrote ${out}\n`);
+    process.exit(report.findings.some((item) => item.severity !== "informational") ? 1 : 0);
   }
   if (command === "run") {
     if (!argv[0]) usage();

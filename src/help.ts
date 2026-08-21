@@ -1,10 +1,11 @@
 const PRODUCT = `lockstep <command>
 
-Understand an API, generate surfaces, verify clients against HTTP, then name what a spec change breaks.
+Two sides, one machine. Providers check their spec and shipped clients against HTTP.
+Integrators ask whether the spec and a published SDK are safe to trust.
 
 lockstep.yaml is the project file. After lockstep init, most commands can omit the spec path.
 
-Loop
+Provider loop
   inspect [openapi]                         read the model
   generate [openapi] [--out dir]            SDK, CLI, code-mode MCP, docs, skills
   check [openapi]                           generated clients vs local HTTP
@@ -15,6 +16,9 @@ Loop
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
   adapt <package> [--spec file]             draft a published-SDK adapter for review
   run <openapi-or-url>                      generate into lockstep-out
+
+Integrator
+  trust [openapi] [--base-url url]          spec vs live GET, plus published-SDK lag
 
 Also
   analyze [openapi] [--out ir.json]
@@ -93,6 +97,14 @@ Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omi
 
 Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
+`,
+  trust: `lockstep trust [openapi] [--base-url url] [--out dir] [--limit N]
+
+Integrator report. GET only against the live base URL (or the spec server).
+Writes a folder with VERDICT.md, spec-vs-wire findings, and published-client
+surface lag from the adapter registry. No accounts. Token from LOCKSTEP_TOKEN
+only, never written to disk.
+Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
 lockstep audit --demo [--out dir]
