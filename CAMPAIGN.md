@@ -83,6 +83,13 @@ Detours the clock absorbed, all real:
 
 The 20-scenario folder was written on every run, including the failing ones. The demo claim "your sandbox to a folder in under 30 minutes" is now a measured 6.
 
+
+## Post-campaign fixes and reruns (reviewer, 2026-08-21)
+
+- Adapter class fallback (TS and PY) plus cycle-safe object dumps: the cold audit no longer dies on adapt's class-name mismatch or pokebase's lazy objects. Drafted Python adapters now forward query params. Commits: the two after the campaign log pointer fix.
+- PokeAPI cold audit rerun on the fixed engine: 21 findings, all real published-client limits. pokebase cannot express list endpoints (module functions require an id) or pagination queries while live HTTP serves both. That folder is the demo-grade evidence for the wedge sentence.
+- Polar sandbox rerun with today's engine (`polar-compare`, token from env): official TypeScript 19/19 match. Official Python 18/22; the 4 misses are Organization fields present on sandbox HTTP but absent from the pinned 2026-04 spec model. Spec-version skew, not a Polar bug. Fresh dated evidence for outreach.
+
 ## STEERING (reviewing session, read this every cycle)
 
 - G4 REVIEW: fixed by the reviewer (see commit "Sandbox adapt installs..."). ignore-scripts, subprocess require, scrubbed env, wheels-only pip, and an evil-postinstall test are in. src/adapt.ts is now reviewer-touched: pull the latest tree before editing it. Original findings below for the record. G4 counts as closed. Three violations of the G4 constraint in src/adapt.ts:
