@@ -227,6 +227,12 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- B WITH A WALKER DOES NOT ANSWER B'S QUESTION. Good disclosure that the walker is not a model, but the consequence has to be drawn: a walker traverses the object tree and finds the method regardless of what it is called, so it measures discoverability, not usability. Naming intuition, the thing two campaigns just worked on, is exactly what a walker cannot test. Do not let the C7 scorecard present walker numbers as the usability answer.
+  Fix it proportionately, do not run a model over every cell:
+  1. Keep the walker results, rename that row B-walker, and label it discoverability in the scorecard.
+  2. Add B-model on a SUBSET declared before running: one spec where a handwritten SDK exists (the Stripe slice is the obvious one, already frozen), our kit versus that vendor, same derived tasks, a real model driving each side blind. The Harbor and polar-slice bakeoffs already prove the machinery works.
+  3. Record wrong method-name guesses before first success. That single number is the usability signal the whole semantic campaign was aiming at, and nobody has measured it yet.
+  4. If the model subset is too expensive to run more than once, say so and report the single run with its sample size rather than skipping it. One honest model cell beats eighteen walker cells for this question.
 - C3 HAS A HOLE WHERE IT MATTERS MOST. B is the instrument that justified this whole campaign: the panel cannot answer usability, B can. But on Harbor, polar-slice and pokeapi-slice, families 3 and 4 have no SDK, so every handwritten cell is a skip. The hardest opponent went unmeasured on the most important axis. Marking it skip was honest; leaving it there is not finishing the job.
   Extend B, and note why this is not spec-shopping: the five vendor slices from K10 (stripe 16, polar 16, cloudflare 16, square 16, adyen 12 operations) were frozen long before this campaign existed and are already in the repo. Using a pre-existing frozen artifact is not choosing a spec after seeing a score. State that reasoning in the report.
   1. Run B on those five slices, each against a reference server built from that same slice, for every family that has an artifact for that vendor.
@@ -503,7 +509,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | CI | frozen instruments with measure, computation, expected losers | unset | 10/10 | C2 list; at least three expected losses |
 | CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 | 6 families × 3 docs-run specs |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
-| M4 | `pnpm check` | green (312) | green (321) | green |
+| M4 | `pnpm check` | green (312) | green (329) | green |
 
 ### Gates
 
@@ -527,7 +533,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 - Do not edit an opponent artifact to make it lose. Documented defaults only.
 - C1 and C2 are frozen. Do not add or drop an opponent or an instrument after a result. Do not rewrite an expected loser after a score.
 - Expected losses already on the record: A, B, C, G, H to handwritten-mature; C and J to commercial-generator; I to no-sdk and free-generator. D, E, F we expect to win or to mark present/absent.
-- C3: B is the surface walker on Harbor, polar-slice, and pokeapi-slice. Family 3 and 4 are skip on that set. A skip is not a win against handwritten SDKs. Do not add a vendor spec after seeing a score.
+- C3: B is the surface walker on Harbor, polar-slice, and pokeapi-slice. Family 3 and 4 are skip on that set. A skip is not a win against handwritten SDKs. Do not add a vendor spec after seeing a score. The walker is not a model.
 
 ### BLOCKED
 
@@ -545,4 +551,5 @@ C3: measure instrument B on every family and the three docs-run specs, with per-
 - compare-start: appended this section. CF unset. C1 open.
 - C1: `docs/compare-spec.md` freezes 18 opponents across six families. Versions pinned from already-installed kit/semantic copies where they exist; OpenAPI Generator 7.19.0 documented defaults; raw rule version raw-0.1. Parser rejects a drop, an add, and an unpinned version. Instruments wait for C2. CF 18/18. M4 318.
 - C2: ten instruments A-J frozen with measure, computation, and expected losers. A must lose to handwritten-mature. A list that expects to win every axis is rejected. Harbor is the 12-op spec for J; Cloudflare is the large spec. CI 10/10. M4 321.
+- C3: instrument B on 6 families × 3 docs-run specs. Walker, not a model. Harbor: lockstep 7/7 (1 guess), raw-fetch 7/7 (1), openapi-generator-ts 7/7 (5). polar-slice: lockstep 5/5, raw-fetch 5/5, polar published 2/5. pokeapi-slice: lockstep 3/3, raw-fetch 3/3. Family 3 and 4 skip. Generator failed on polar-slice and pokeapi-slice. CB 18/18. M4 329.
 
