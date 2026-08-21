@@ -97,6 +97,6 @@ describe("detection headline", () => {
     }>;
     expect(incidents.find((row) => row.id === "wd-054")?.detect_today).toBe("yes");
     expect(incidents.find((row) => row.id === "wd-065")?.detect_today).toBe("yes");
-    expect(detectionRates(incidents, 70)).toMatchObject({ n: 70, full: 27, partial: 21, miss: 22, fullPct: 39, partialPct: 30 });
+    expect(detectionRates(incidents, 70)).toMatchObject({ n: 70, full: 30, partial: 21, miss: 19, fullPct: 43, partialPct: 30 });
   });
 });

@@ -138,8 +138,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "SDK types marked logprobs required. Streaming events from LiteLLM / non-OpenAI providers omitted it. Pydantic raised Field required. HTTP still had a usable delta. Same class in openai-agents-python #1227 and #1276. Later PR #2914 made the field optional.",
-    "detect_today": "no",
-    "detect_reason": "Streaming SSE is not run. A required-field lie on a single JSON object would be partial.",
+    "detect_today": "yes",
+    "detect_reason": "SSE compare: stream omitted required logprobs; strict client failed while HTTP kept the delta. Repro test/sse.test.ts (wd-011).",
     "leverage": "Stream event compare. Optional/required validation against live events."
   },
   {
@@ -502,8 +502,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Responses streaming events of type response.function_call_arguments.done lacked name. Strict event-union validation failed. Same field gap as openai-java #683 against the OpenAPI spec.",
-    "detect_today": "no",
-    "detect_reason": "Streaming SSE. We do not run stream compare.",
+    "detect_today": "yes",
+    "detect_reason": "SSE compare: function_call_arguments.done omitted required name; strict client failed while HTTP kept the event. Repro test/sse.test.ts (wd-039).",
     "leverage": "Stream event schema validation."
   },
   {
@@ -815,7 +815,7 @@
     "taxonomy": "schema",
     "what": "Realtime API Pydantic models for RealtimeResponseStatus were incomplete vs live events.",
     "detect_today": "no",
-    "detect_reason": "Realtime streaming. Types-only unless parse threw on a non-stream JSON object.",
+    "detect_reason": "Realtime websocket status models. The reference SSE server is not the Realtime socket, so this row stays out.",
     "leverage": "Stream/realtime event models vs live events."
   },
   {
@@ -866,8 +866,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Realtime audio transcript event type in the SDK did not match the live event type string.",
-    "detect_today": "no",
-    "detect_reason": "Realtime streaming. Types-only.",
+    "detect_today": "yes",
+    "detect_reason": "SSE compare: live event type response.audio_transcript.delta vs client type response.audio.delta. Repro test/sse.test.ts (wd-067).",
     "leverage": "Stream event type literals vs live type strings."
   },
   {

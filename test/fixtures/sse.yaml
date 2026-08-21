@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Stream Slice
+  version: "1"
+servers:
+  - url: http://127.0.0.1
+paths:
+  /v1/events:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                type: object
+                additionalProperties: true

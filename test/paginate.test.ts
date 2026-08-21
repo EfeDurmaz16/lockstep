@@ -139,10 +139,10 @@ describe("detection headline", () => {
     expect(incidents.find((row) => row.id === "wd-050")?.detect_today).toBe("yes");
     expect(detectionRates(incidents, 70)).toMatchObject({
       n: 70,
-      full: 27,
+      full: 30,
       partial: 21,
-      miss: 22,
-      fullPct: 39,
+      miss: 19,
+      fullPct: 43,
       partialPct: 30,
     });
   });

@@ -174,6 +174,6 @@ describe("detection headline", () => {
       detect_today: string;
     }>;
     const rates = detectionRates(incidents, 70);
-    expect(rates).toMatchObject({ n: 70, full: 27, partial: 21, miss: 22, fullPct: 39, partialPct: 30 });
+    expect(rates).toMatchObject({ n: 70, full: 30, partial: 21, miss: 19, fullPct: 43, partialPct: 30 });
   });
 });

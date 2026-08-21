@@ -14,6 +14,7 @@ import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
 import { withFetchTrace, type WireTrace } from "./wire.js";
 import { compareWalks, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
+import { compareEvents, parseSseEvents } from "./sse.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -63,6 +64,7 @@ export interface Observation {
   expectStatus?: number;
   schema?: Schema;
   walk?: PageWalk;
+  stream?: boolean;
 }
 
 export interface Mismatch {
@@ -210,7 +212,8 @@ export async function runHttp(
         body: step.body === undefined ? undefined : JSON.stringify(step.body),
       });
       const text = await response.text();
-      const value = text ? JSON.parse(text) : {};
+      const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
+      const value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
       const walk =
         response.ok && shouldWalk(op, step)
           ? await walkPagesFrom(url.toString(), value, {
@@ -231,6 +234,7 @@ export async function runHttp(
         expectStatus: step.expectStatus,
         schema: op.success,
         walk,
+        stream: sse || undefined,
       });
     } catch (error) {
       out.push({
@@ -329,7 +333,7 @@ export async function runTs(
           ],
         );
       });
-      validateValue(op.success, value, step.name);
+      if (!op.stream) validateValue(op.success, value, step.name);
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
       let walk: PageWalk | undefined;
@@ -614,7 +618,10 @@ export function compare(
       mismatches.push(makeMismatch(expected, observed, responseHeaderCause));
       continue;
     }
-    if (!jsonEqual(expected.value, observed.value, ignore)) {
+    if (expected.stream && Array.isArray(expected.value) && Array.isArray(observed.value)) {
+      const streamCause = compareEvents(expected.value, observed.value);
+      if (streamCause) mismatches.push(makeMismatch(expected, observed, streamCause));
+    } else if (!jsonEqual(expected.value, observed.value, ignore)) {
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
     if (expected.walk && observed.walk) {
@@ -623,7 +630,7 @@ export function compare(
     }
   }
   for (const http of oracle) {
-    if (!http.ok || http.value === undefined || !http.schema) continue;
+    if (!http.ok || http.value === undefined || !http.schema || http.stream) continue;
     for (const finding of specWireFindings(http.schema, http.value, schemas)) {
       mismatches.push({
         step: http.step,

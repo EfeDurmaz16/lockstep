@@ -260,11 +260,24 @@ function successFromResponses(doc: Json, responses: unknown): { schema: Schema; 
     if (isRecord(json) && json.schema) {
       return { schema: schemaFromOpenApi(doc, json.schema), status };
     }
+    const sse = content["text/event-stream"];
+    if (isRecord(sse) && sse.schema) {
+      return { schema: schemaFromOpenApi(doc, sse.schema), status };
+    }
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status };
     }
   }
   return { schema: { kind: "any" }, status: 200 };
+}
+
+function responsesHaveSse(responses: unknown): boolean {
+  if (!isRecord(responses)) return false;
+  for (const entry of Object.values(responses)) {
+    if (!isRecord(entry) || !isRecord(entry.content)) continue;
+    if (entry.content["text/event-stream"]) return true;
+  }
+  return false;
 }
 
 function errorStatusesFrom(responses: unknown): number[] {
@@ -372,6 +385,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
     success: Schema;
     successStatus: number;
     errorStatuses: number[];
+    stream: boolean;
   }> = [];
 
   for (const [path, rawItem] of Object.entries(paths)) {
@@ -421,6 +435,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
         success: success.schema,
         successStatus: success.status,
         errorStatuses: errorStatusesFrom(op.responses),
+        stream: responsesHaveSse(op.responses),
       });
     }
   }
@@ -453,6 +468,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
       summary: asString(item.op.summary) || undefined,
       deprecated: item.op.deprecated === true,
       errorStatuses: item.errorStatuses,
+      stream: item.stream || undefined,
     });
     grouped.set(resName, resource);
   });

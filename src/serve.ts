@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { asObject, resolveSchema } from "./schema.js";
+import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
@@ -290,6 +291,16 @@ export async function startReferenceServer(
 
       const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();
       const id = args.id ?? args[op.pathParams[0]?.name ?? "id"];
+
+      if (op.stream) {
+        res.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+          connection: "keep-alive",
+        });
+        res.end(encodeSse(REFERENCE_STREAM_EVENTS));
+        return;
+      }
 
       if (op.kind === "list") {
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));

@@ -587,11 +587,16 @@ function tsQueryType(
   return `{ ${fields.join("; ")} }`;
 }
 
+function hasStreamOps(api: ApiIR): boolean {
+  return api.resources.some((resource) => resource.operations.some((op) => op.stream));
+}
+
 function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const typeAliases = schemaAliases(api);
   const ids = methodIds(api, "js", sanitize);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+  const stream = hasStreamOps(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const id = methodId(op, "js", sanitize, ids, resource.name);
@@ -620,7 +625,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0)
+      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
       .map((op) => tsListAll(op, api, sanitize, typeAliases, ids, resource.name)),
   );
 
@@ -630,7 +635,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const id = methodId(op, "js", sanitize, ids, resource.name);
       return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => ReturnType<${className}["${id}"]>;`;
     });
-    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
+    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
       const item = tsListItemType(lists[0], api, typeAliases);
       const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
@@ -649,7 +654,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const id = methodId(op, "js", sanitize, ids, resource.name);
       return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => this.${id}(...args),`;
     });
-    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
+    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
       const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
       fields.push(
@@ -661,7 +666,37 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
     return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
   });
 
-  return `${emitTsTypes(api, typeAliases)}export class ApiError extends Error {
+  const sseHelper = stream
+    ? `function parseSseEvents(text: string): unknown[] {
+  const events: unknown[] = [];
+  let buf: string[] = [];
+  const flush = () => {
+    if (!buf.length) return;
+    const raw = buf.join("\\n");
+    buf = [];
+    if (!raw || raw === "[DONE]") return;
+    try { events.push(JSON.parse(raw)); } catch { events.push(raw); }
+  };
+  for (const line of text.split(/\\r?\\n/)) {
+    if (line.startsWith("data:")) buf.push(line.slice(5).replace(/^ /, ""));
+    else if (line === "") flush();
+    if (events.length >= 32) return events;
+  }
+  flush();
+  return events.slice(0, 32);
+}
+
+`
+    : "";
+  const okBody = stream
+    ? `        if (response.status === 204) return {} as T;
+        const ctype = response.headers.get("content-type") ?? "";
+        if (ctype.includes("text/event-stream")) return parseSseEvents(await response.text()) as T;
+        return await response.json() as T;`
+    : `        if (response.status === 204) return {} as T;
+        return await response.json() as T;`;
+
+  return `${emitTsTypes(api, typeAliases)}${sseHelper}export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
   readonly requestId?: string;
@@ -709,8 +744,7 @@ ${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "applic
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (response.ok) {
-        if (response.status === 204) return {} as T;
-        return await response.json() as T;
+${okBody}
       }
       let parsed: unknown = undefined;
       const requestId = response.headers.get("x-request-id") ?? undefined;
@@ -733,6 +767,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize);
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids);
+  const stream = hasStreamOps(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const id = methodId(op, "py", sanitize, ids, resource.name);
@@ -766,7 +801,7 @@ ${lie}        return data`;
   );
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0)
+      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name)),
   );
 
@@ -775,7 +810,7 @@ ${lie}        return data`;
       const alias = aliasName(aliasesMap, resource, op);
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
-    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0);
+    const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
       fields.push(`            list_all=self.${listAllId(lists[0], "py", sanitize, ids, resource.name)}`);
     }
@@ -802,7 +837,35 @@ import urllib.request
 from types import SimpleNamespace
 ${typing}
 
-${types}class ApiError(RuntimeError):
+${types}${stream
+    ? `def _parse_sse(text: str) -> list[object]:
+    events: list[object] = []
+    buf: list[str] = []
+    def flush() -> None:
+        nonlocal buf
+        if not buf:
+            return
+        raw = "\\n".join(buf)
+        buf = []
+        if not raw or raw == "[DONE]":
+            return
+        try:
+            events.append(json.loads(raw))
+        except Exception:
+            events.append(raw)
+    for line in text.splitlines():
+        if line.startswith("data:"):
+            buf.append(line[5:].lstrip())
+        elif line == "":
+            flush()
+        if len(events) >= 32:
+            return events
+    flush()
+    return events[:32]
+
+
+`
+    : ""}class ApiError(RuntimeError):
     def __init__(self, status: int, body: object = None, request_id: str | None = None) -> None:
         self.status = status
         self.body = body
@@ -848,7 +911,13 @@ ${pyApplyAuth(api)}
                     raw = response.read()
                     if not raw:
                         return {}
-                    return json.loads(raw.decode())
+                    ${stream
+                      ? `text = raw.decode()
+                    ctype = response.headers.get("Content-Type") or ""
+                    if "text/event-stream" in ctype:
+                        return _parse_sse(text)
+                    return json.loads(text)`
+                      : `return json.loads(raw.decode())`}
             except urllib.error.HTTPError as error:
                 raw_error = error.read()
                 parsed: object

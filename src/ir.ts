@@ -77,6 +77,7 @@ export interface Operation {
   deprecated?: boolean;
   errorStatuses: number[];
   pagination?: Pagination;
+  stream?: boolean;
 }
 
 export interface Resource {
