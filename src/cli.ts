@@ -33,6 +33,7 @@ import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
+import { formatDocsRun, runDocsSuite } from "./docs-run.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
@@ -400,6 +401,12 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatLabSummary(summary));
     return;
+  }
+  if (command === "docs-run") {
+    const result = await runDocsSuite();
+    for (const report of result.reports) process.stdout.write(formatDocsRun(report));
+    process.stdout.write(`${result.path}\n`);
+    process.exit(result.ok ? 0 : 1);
   }
   if (command === "mcp-bakeoff") {
     const harbor = await runMcpBakeoff({ out: arg("--out", argv) });

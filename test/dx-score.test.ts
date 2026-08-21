@@ -62,6 +62,16 @@ export class Client {
     expect(report.results.find((item) => item.id === "CLI-01")?.status).toBe("na");
   });
 
+  it("scores DOC-05 from the docs constructor, not the first exported class", () => {
+    const root = mkdtempSync(join(tmpdir(), "dx-ctor-"));
+    writeTree(root, {
+      "sdk.ts": "export class ApiError {}\nexport class HarborClient {}\n",
+      "README.md": "```ts\nconst client = new HarborClient({ token: process.env.LOCKSTEP_TOKEN });\n```\n",
+    });
+    const report = scoreDirectory(root, { specPath: SPEC, house: true });
+    expect(report.results.find((item) => item.id === "DOC-05")?.status).toBe("pass");
+  });
+
   it("allows named YOUR_API_KEY placeholders in docs", () => {
     const root = mkdtempSync(join(tmpdir(), "dx-docs-"));
     writeTree(root, {

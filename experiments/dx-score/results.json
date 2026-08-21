@@ -3,11 +3,9 @@
   "md": [
     {
       "id": "harbor",
-      "score": 82.6,
-      "standard": 84.1,
+      "score": 87.2,
+      "standard": 86.7,
       "fail": [
-        "DOC-05",
-        "DOC-08",
         "PKG-01",
         "PKG-02",
         "PKG-03",
@@ -18,11 +16,9 @@
     },
     {
       "id": "widget",
-      "score": 82.6,
-      "standard": 84.1,
+      "score": 87.2,
+      "standard": 86.7,
       "fail": [
-        "DOC-05",
-        "DOC-08",
         "PKG-01",
         "PKG-02",
         "PKG-03",
@@ -33,11 +29,9 @@
     },
     {
       "id": "polar-slice",
-      "score": 82.6,
-      "standard": 84.1,
+      "score": 87.2,
+      "standard": 86.7,
       "fail": [
-        "DOC-05",
-        "DOC-08",
         "PKG-01",
         "PKG-02",
         "PKG-03",
@@ -48,11 +42,9 @@
     },
     {
       "id": "pokeapi-slice",
-      "score": 82.2,
-      "standard": 83.7,
+      "score": 87,
+      "standard": 86.4,
       "fail": [
-        "DOC-05",
-        "DOC-08",
         "PKG-01",
         "PKG-02",
         "PKG-03",
@@ -63,14 +55,12 @@
     },
     {
       "id": "sse",
-      "score": 76.6,
-      "standard": 77.8,
+      "score": 80.4,
+      "standard": 79.5,
       "fail": [
         "TS-07",
         "PY-03",
         "PY-05",
-        "DOC-05",
-        "DOC-08",
         "PKG-01",
         "PKG-02",
         "PKG-03",
@@ -85,9 +75,10 @@
       "id": "stripe",
       "npm": "stripe",
       "version": "22.5.0",
-      "score": 87,
+      "score": 82.6,
       "fail": [
         "TS-03",
+        "DOC-05",
         "PKG-03",
         "PKG-08"
       ],
@@ -111,10 +102,9 @@
       "id": "cloudflare",
       "npm": "cloudflare",
       "version": "7.1.0",
-      "score": 87,
+      "score": 91.3,
       "fail": [
         "TS-01",
-        "DOC-05",
         "PKG-04"
       ],
       "missing": false
@@ -123,10 +113,11 @@
       "id": "square",
       "npm": "square",
       "version": "45.1.0",
-      "score": 82.6,
+      "score": 79.2,
       "fail": [
         "TS-01",
         "TS-05",
+        "DOC-05",
         "PKG-07",
         "PKG-08"
       ],
@@ -136,7 +127,7 @@
       "id": "adyen",
       "npm": "@adyen/api-library",
       "version": "32.0.0",
-      "score": 72.2,
+      "score": 73.7,
       "fail": [
         "TS-02",
         "TS-10",

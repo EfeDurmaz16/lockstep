@@ -89,7 +89,8 @@ function firstError(op: Operation, fallback: number): number {
   return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
 }
 
-function exampleValue(schema: Schema, key: string, index: number, schemas: Record<string, Schema> = {}): unknown {
+function exampleValue(schema: Schema, key: string, index: number, schemas: Record<string, Schema> = {}, depth = 0): unknown {
+  if (depth > 6) return null;
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "string") {
     if (resolved.enum?.length) return resolved.enum[index % resolved.enum.length];
@@ -100,7 +101,7 @@ function exampleValue(schema: Schema, key: string, index: number, schemas: Recor
   if (resolved.kind === "integer" || resolved.kind === "number") return index;
   if (resolved.kind === "boolean") return true;
   if (resolved.kind === "array") {
-    return resolved.items ? [exampleValue(resolved.items, key, index, schemas)] : [];
+    return resolved.items ? [exampleValue(resolved.items, key, index, schemas, depth + 1)] : [];
   }
   if (resolved.kind === "union") {
     const disc = resolved.discriminator;
@@ -114,7 +115,7 @@ function exampleValue(schema: Schema, key: string, index: number, schemas: Recor
       (mapped ? schemas[mapped] : undefined) ??
       resolved.variants[index % Math.max(resolved.variants.length, 1)];
     if (!variant) return null;
-    const inner = exampleValue(variant, key, index, schemas);
+    const inner = exampleValue(variant, key, index, schemas, depth + 1);
     if (disc && tag && typeof inner === "object" && inner !== null && !Array.isArray(inner)) {
       return { ...inner, [disc.property]: tag };
     }
@@ -123,7 +124,7 @@ function exampleValue(schema: Schema, key: string, index: number, schemas: Recor
   if (resolved.kind === "object") {
     const record: Record<string, unknown> = {};
     for (const [field, fieldSchema] of Object.entries(resolved.properties)) {
-      record[field] = exampleValue(fieldSchema, field, index, schemas);
+      record[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1);
     }
     return record;
   }
@@ -157,7 +158,7 @@ function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>)
   return resolved;
 }
 
-function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
+export function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
   const sample = resource.operations.find((op) => op.kind === "get" || op.kind === "create" || op.kind === "list")?.success;
   const item = itemSchema(sample, schemas);
   const id = `${resource.singular}_${index}`;
@@ -192,6 +193,18 @@ function pickKnown(
     if (key in record) out[key] = record[key];
   }
   return out;
+}
+
+export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
+  if (op.stream) return undefined;
+  if (op.kind === "get") return seedRecord(resource, 1, ir.schemas);
+  if (op.kind === "list") {
+    const rows = [1, 2, 3, 4, 5]
+      .map((index) => seedRecord(resource, index, ir.schemas))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return wrapList(op, rows, null, ir.schemas);
+  }
+  return undefined;
 }
 
 function wrapList(

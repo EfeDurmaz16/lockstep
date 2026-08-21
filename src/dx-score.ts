@@ -423,9 +423,16 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
     case "DOC-03":
       return has(ctx.docs, /sk_live|rk_live/) ? bad("live key in docs") : ok("no live keys");
     case "DOC-05": {
-      const ctor = ctx.ts.match(/export class (\w+)/);
-      if (!ctor) return na("no exported class");
-      return ctx.docs.includes(ctor[1]!) ? ok("docs constructor exists") : bad("docs constructor missing from package");
+      const fence = ctx.docs.match(/```\s*(?:ts|typescript|js|javascript)\n([\s\S]*?)```/);
+      if (!fence) return na("no ts snippet");
+      if (/unrunnable/i.test(fence[1] ?? "")) return na("first snippet unrunnable");
+      const name = fence[1]?.match(/new\s+([A-Z][A-Za-z0-9_]*)/)?.[1];
+      if (!name) return bad("first snippet has no constructor");
+      const exported =
+        new RegExp(`\\b(export |declare )?(default )?class ${name}\\b`).test(ctx.ts) ||
+        new RegExp(`export \\{[^}]*\\b${name}\\b`).test(ctx.ts) ||
+        new RegExp(`export \\{ default as ${name}\\b`).test(ctx.ts);
+      return exported ? ok("docs constructor exists") : bad("docs constructor missing from package");
     }
     case "DOC-07":
       if (!has(ctx.docs, /```/)) return na("no fenced examples");
@@ -433,7 +440,11 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       return ok("example output is documented");
     case "DOC-08":
       if (!has(ctx.docs, /```/)) return na("no examples");
-      return has(ctx.docs, /unrunnable/) ? ok("unrunnable labeled") : bad("examples not executed or labeled");
+      if (!has(ctx.docs, /unrunnable/)) return bad("unrunnable examples not labeled");
+      if (has(ctx.docs, /```ts\n(?!\/\/ unrunnable)/) && !has(ctx.docs, /```json/)) {
+        return bad("runnable examples have no documented output");
+      }
+      return ok("examples labeled or documented");
     case "PKG-01":
       return ctx.pkg && isRecord(ctx.pkg.exports) ? ok("exports map") : bad("no exports map");
     case "PKG-02":

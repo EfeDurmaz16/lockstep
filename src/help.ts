@@ -48,6 +48,7 @@ Lab
   patrol [--date YYYY-MM-DD] [--out dir]
   ci-proof
   mcp-bakeoff
+  docs-run
   dx-score <dir> [--json]
   dx-score --baseline [--out dir]
   incident-rules [--out dir]
@@ -171,6 +172,12 @@ fixed Python passes. Writes experiments/ci/. Lab command.
 Run the 20 Harbor tasks and 10 polar-slice tasks through generated
 search and execute. Writes experiments/agents/mcp-session.json and
 polar-slice-session.json. Lab command.
+`,
+  "docs-run": `lockstep docs-run
+
+Compile and run generated README examples against the reference server.
+Compares printed JSON to the documented output. A mismatch exits 1.
+Writes experiments/docs/REPORT.md. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

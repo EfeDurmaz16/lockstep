@@ -1,0 +1,76 @@
+{
+  "reports": [
+    {
+      "spec": "harbor",
+      "ok": true,
+      "runnable": 2,
+      "unrunnable": 1,
+      "failed": 0,
+      "examples": [
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "go",
+          "status": "unrunnable",
+          "detail": "labeled unrunnable"
+        }
+      ]
+    },
+    {
+      "spec": "polar-slice",
+      "ok": true,
+      "runnable": 2,
+      "unrunnable": 1,
+      "failed": 0,
+      "examples": [
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "go",
+          "status": "unrunnable",
+          "detail": "labeled unrunnable"
+        }
+      ]
+    },
+    {
+      "spec": "pokeapi-slice",
+      "ok": true,
+      "runnable": 2,
+      "unrunnable": 1,
+      "failed": 0,
+      "examples": [
+        {
+          "lang": "ts",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "python",
+          "status": "pass",
+          "detail": "ok"
+        },
+        {
+          "lang": "go",
+          "status": "unrunnable",
+          "detail": "labeled unrunnable"
+        }
+      ]
+    }
+  ]
+}

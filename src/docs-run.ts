@@ -1,0 +1,245 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import ts from "typescript";
+import type { ApiIR } from "./ir.js";
+import { generateSurfaces } from "./generate.js";
+import { parseOpenApi } from "./parse.js";
+import { startReferenceServer } from "./serve.js";
+import { packageRoot } from "./project.js";
+
+export interface DocFence {
+  lang: string;
+  body: string;
+}
+
+export interface DocExampleResult {
+  lang: string;
+  status: "pass" | "fail" | "unrunnable";
+  detail: string;
+}
+
+export interface DocsRunReport {
+  spec: string;
+  ok: boolean;
+  runnable: number;
+  unrunnable: number;
+  failed: number;
+  examples: DocExampleResult[];
+}
+
+export function parseDocFences(markdown: string): DocFence[] {
+  return [...markdown.matchAll(/```([a-zA-Z0-9]+)\n([\s\S]*?)```/g)].map((row) => ({
+    lang: (row[1] ?? "").toLowerCase(),
+    body: row[2] ?? "",
+  }));
+}
+
+function labeledUnrunnable(fence: DocFence): boolean {
+  return /(^|\n)\s*(\/\/|#)\s*unrunnable\b/i.test(fence.body);
+}
+
+function runnableLang(lang: string): boolean {
+  return lang === "ts" || lang === "typescript" || lang === "js" || lang === "javascript" || lang === "python";
+}
+
+function expectedAfter(fences: DocFence[], index: number): unknown | undefined {
+  for (let i = index + 1; i < fences.length; i += 1) {
+    const next = fences[i];
+    if (!next) break;
+    if (next.lang === "json") {
+      try {
+        return JSON.parse(next.body);
+      } catch {
+        return undefined;
+      }
+    }
+    if (runnableLang(next.lang) || next.lang === "go") break;
+  }
+  return undefined;
+}
+
+function runProcess(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { cwd, env });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`${command} timed out`));
+    }, 20_000);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+function lastJson(text: string): unknown {
+  const trimmed = text.trim();
+  const brace = trimmed.indexOf("{");
+  const bracket = trimmed.indexOf("[");
+  const start = brace === -1 ? bracket : bracket === -1 ? brace : Math.min(brace, bracket);
+  if (start < 0) throw new Error("example printed no JSON");
+  return JSON.parse(trimmed.slice(start));
+}
+
+async function runTsFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  writeFileSync(join(cwd, "sdk.ts"), sdk);
+  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\nconsole.log(JSON.stringify(row));\n`);
+  writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  for (const name of ["sdk.ts", "example.ts"] as const) {
+    const js = ts.transpileModule(readFileSync(join(cwd, name), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: name,
+    }).outputText;
+    writeFileSync(join(cwd, name.replace(".ts", ".js")), js);
+  }
+  const result = await runProcess(process.execPath, [join(cwd, "example.js")], cwd, env);
+  if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "typescript example failed");
+  return lastJson(result.stdout);
+}
+
+async function runPyFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  writeFileSync(join(cwd, "sdk.py"), sdk);
+  writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\nprint(json.dumps(row))\n`);
+  const result = await runProcess("python3", [join(cwd, "example.py")], cwd, env);
+  if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
+  return lastJson(result.stdout);
+}
+
+export async function runDocsExamples(opts: {
+  ir: ApiIR;
+  spec: string;
+  readme: string;
+  files: Record<string, string>;
+  baseUrl: string;
+  token?: string;
+}): Promise<DocsRunReport> {
+  const fences = parseDocFences(opts.readme);
+  const examples: DocExampleResult[] = [];
+  const env = {
+    ...process.env,
+    LOCKSTEP_BASE_URL: opts.baseUrl,
+    LOCKSTEP_TOKEN: opts.token ?? "",
+  };
+  for (const [index, fence] of fences.entries()) {
+    if (fence.lang === "json" || fence.lang === "bash") continue;
+    if (labeledUnrunnable(fence)) {
+      examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
+      continue;
+    }
+    if (!runnableLang(fence.lang)) {
+      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
+      continue;
+    }
+    const expected = expectedAfter(fences, index);
+    if (expected === undefined) {
+      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
+      continue;
+    }
+    const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
+    try {
+      const got =
+        fence.lang === "python"
+          ? await runPyFence(fence.body, opts.files["sdk.py"] ?? "", cwd, env)
+          : await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", cwd, env);
+      if (JSON.stringify(got) === JSON.stringify(expected)) {
+        examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
+      } else {
+        examples.push({ lang: fence.lang, status: "fail", detail: "output did not match documented JSON" });
+      }
+    } catch (error) {
+      examples.push({
+        lang: fence.lang,
+        status: "fail",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  const runnable = examples.filter((row) => row.status === "pass").length;
+  const unrunnable = examples.filter((row) => row.status === "unrunnable").length;
+  const failed = examples.filter((row) => row.status === "fail").length;
+  return {
+    spec: opts.spec,
+    ok: failed === 0 && runnable > 0,
+    runnable,
+    unrunnable,
+    failed,
+    examples,
+  };
+}
+
+export function formatDocsRun(report: DocsRunReport): string {
+  return [
+    `# ${report.spec} executable docs`,
+    "",
+    `Runnable ${report.runnable}. Unrunnable ${report.unrunnable}. Failed ${report.failed}. ${report.ok ? "ok" : "fail"}.`,
+    "",
+    "| Example | Result |",
+    "| --- | --- |",
+    ...report.examples.map((row) => `| ${row.lang} | ${row.status === "pass" ? "ok" : row.detail} |`),
+    "",
+  ].join("\n");
+}
+
+export async function runDocsSuite(opts?: { root?: string; specs?: { id: string; spec: string }[] }): Promise<{
+  ok: boolean;
+  reports: DocsRunReport[];
+  path: string;
+}> {
+  const root = opts?.root ?? packageRoot();
+  const specs = opts?.specs ?? [
+    { id: "harbor", spec: "examples/harbor/openapi.yaml" },
+    { id: "polar-slice", spec: "test/fixtures/polar-slice.yaml" },
+    { id: "pokeapi-slice", spec: "test/fixtures/pokeapi-slice.yaml" },
+  ];
+  const reports: DocsRunReport[] = [];
+  for (const entry of specs) {
+    const specPath = resolve(root, entry.spec);
+    const ir = parseOpenApi(entry.id, readFileSync(specPath, "utf8"));
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const server = await startReferenceServer(ir);
+    try {
+      reports.push(
+        await runDocsExamples({
+          ir,
+          spec: entry.id,
+          readme: files["README.md"] ?? "",
+          files,
+          baseUrl: server.url,
+          token: server.token,
+        }),
+      );
+    } finally {
+      await server.close();
+    }
+  }
+  const dir = resolve(root, "experiments/docs");
+  mkdirSync(dir, { recursive: true });
+  const body = [
+    "# Executable docs",
+    "",
+    "Claim 4. Generated README examples compile, run against the reference server, and match the documented JSON.",
+    "",
+    "| Spec | runnable | unrunnable | failed |",
+    "| --- | ---: | ---: | ---: |",
+    ...reports.map((row) => `| ${row.spec} | ${row.runnable} | ${row.unrunnable} | ${row.failed} |`),
+    "",
+    ...reports.map((row) => formatDocsRun(row)),
+  ].join("\n");
+  writeFileSync(join(dir, "REPORT.md"), `${body}\n`);
+  writeFileSync(join(dir, "results.json"), `${JSON.stringify({ reports }, null, 2)}\n`);
+  return { ok: reports.every((row) => row.ok), reports, path: join(dir, "REPORT.md") };
+}

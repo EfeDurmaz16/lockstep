@@ -423,7 +423,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Statement.** The documented package name, version tag, and constructor match what `npm install` / `pip install` of the documented tag actually exports.
 **Why.** Polar docs advertise `@polar-sh/sdk@next` and `createPolar` from `@polar-sh/sdk/2026-04` while npm latest 0.49 is `new Polar()` (Speakeasy). Checkout pages still show the old constructor. That is a docs bug, not a user bug.
 **Kind.** standard
-**Check.** human: does the snippet install and construct against the published tag? auto: constructor symbol in the first snippet exists in the package exports.
+**Check.** human: does the snippet install and construct against the published tag? auto: the first TypeScript snippet's `new ClassName` exists as a class or named export in the package. The first exported class in the file is not the oracle.
 
 ### DOC-06 Errors page with instanceof
 
@@ -447,7 +447,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** Silent skips make green docs that lie.
 **Exemplar.** No Stripe / Polar / Vercel standard is titled "every example runs." Closest: Vercel component-docs "runnable and tested"; Stripe Workbench Run. This rule is a Lockstep proof claim.
 **Kind.** house
-**Check.** auto: unlabeled examples compile, run against the reference server, and match the documented output. auto: a seeded broken example fails the suite. auto: labeled-unrunnable examples are counted on the page.
+**Check.** auto: unlabeled examples compile, run against the reference server, and match the documented output. auto: a seeded broken example fails the suite. auto: labeled-unrunnable examples are counted on the page. auto: Go or stream examples must contain `unrunnable`; a runnable TypeScript fence without a following JSON block fails.
 
 ---
 

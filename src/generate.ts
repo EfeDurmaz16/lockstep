@@ -2,6 +2,7 @@ import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
+import { referenceExample } from "./serve.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -1579,15 +1580,19 @@ Token is \`LOCKSTEP_TOKEN\`. Never write it into this folder, reports, or traces
 
 function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
   for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body);
-    if (list) return { resource, op: list };
-  }
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && !op.body);
+    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.body && !op.stream);
     if (get) return { resource, op: get };
   }
   for (const resource of api.resources) {
-    const op = resource.operations.find((item) => !item.body);
+    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body && !op.stream);
+    if (list) return { resource, op: list };
+  }
+  for (const resource of api.resources) {
+    const get = resource.operations.find((op) => op.kind === "get" && !op.body && !op.stream);
+    if (get) return { resource, op: get };
+  }
+  for (const resource of api.resources) {
+    const op = resource.operations.find((item) => !item.body && !item.stream);
     if (op) return { resource, op };
   }
   const resource = api.resources[0];
@@ -1596,7 +1601,11 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
   return { resource, op };
 }
 
-function exampleCall(api: ApiIR): { ts: string; py: string } | undefined {
+function exampleArg(resource: Resource): string {
+  return JSON.stringify(`${resource.singular}_1`);
+}
+
+function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);
   const resource = picked?.resource;
   const op = picked?.op;
@@ -1608,16 +1617,19 @@ function exampleCall(api: ApiIR): { ts: string; py: string } | undefined {
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const tsArgs = [
-    ...op.pathParams.map((param) => JSON.stringify(param.name)),
+    ...op.pathParams.map(() => exampleArg(resource)),
     ...(op.body ? ["{ /* body */ }"] : []),
   ].join(", ");
   const pyArgs = [
-    ...op.pathParams.map((param) => JSON.stringify(param.name)),
+    ...op.pathParams.map(() => exampleArg(resource)),
     ...(op.body ? ["{}"] : []),
   ].join(", ");
+  const expected = referenceExample(api, resource, op);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
+    expected,
+    runnable: expected !== undefined && !op.body && !op.stream,
   };
 }
 
@@ -1638,31 +1650,85 @@ function generateDocs(api: ApiIR): string {
     "",
   ];
   if (example) {
+    const fallback = `process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)}`;
     lines.push(
       "## Use",
       "",
-      "Token comes from `LOCKSTEP_TOKEN`. Do not put it in this file.",
+      "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file.",
       "",
-      "### TypeScript",
-      "",
-      "```ts",
-      `import { ${className} } from "./sdk.js";`,
-      "",
-      `const client = new ${className}({`,
-      `  baseUrl: ${JSON.stringify(api.baseUrl)},`,
-      "  token: process.env.LOCKSTEP_TOKEN,",
-      "});",
-      example.ts,
+      "```bash",
+      "pnpm add ./",
       "```",
       "",
-      "### Python",
+    );
+    if (example.runnable && example.expected !== undefined) {
+      const json = JSON.stringify(example.expected, null, 2);
+      lines.push(
+        "### TypeScript",
+        "",
+        "```ts",
+        `import { ${className} } from "./sdk.js";`,
+        "",
+        `const client = new ${className}({`,
+        `  baseUrl: ${fallback},`,
+        "  token: process.env.LOCKSTEP_TOKEN,",
+        "});",
+        example.ts,
+        "```",
+        "",
+        "Expected output:",
+        "",
+        "```json",
+        json,
+        "```",
+        "",
+        "### Python",
+        "",
+        "```python",
+        "import os",
+        `from sdk import ${className}`,
+        "",
+        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}, token=os.environ.get("LOCKSTEP_TOKEN"))`,
+        example.py,
+        "```",
+        "",
+        "Expected output:",
+        "",
+        "```json",
+        json,
+        "```",
+        "",
+      );
+    } else {
+      lines.push(
+        "### TypeScript (unrunnable)",
+        "",
+        "```ts",
+        "// unrunnable",
+        `import { ${className} } from "./sdk.js";`,
+        example.ts,
+        "```",
+        "",
+        "### Python (unrunnable)",
+        "",
+        "```python",
+        "# unrunnable",
+        "import os",
+        `from sdk import ${className}`,
+        example.py,
+        "```",
+        "",
+      );
+    }
+    lines.push(
+      "### Go (unrunnable)",
       "",
-      "```python",
-      "import os",
-      `from sdk import ${className}`,
+      "Generated Go is outside the conformance guarantee.",
       "",
-      `client = ${className}(${JSON.stringify(api.baseUrl)}, token=os.environ.get("LOCKSTEP_TOKEN"))`,
-      example.py,
+      "```go",
+      "// unrunnable",
+      `package main`,
+      `// ${className} is generated in sdk.go. This example is not executed.`,
       "```",
       "",
     );

@@ -2,35 +2,33 @@
 
 Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **81.3** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
-ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
+MD (Lockstep kits, standard plus house, auto): **85.8** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+ME (exemplar packages, standard, auto): **81** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 82.6 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 82.6 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 82.6 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 82.2 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 76.6 | TS-07 PY-03 PY-05 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 87.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| widget | 87.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| polar-slice | 87.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| pokeapi-slice | 87 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| sse | 80.4 | TS-07 PY-03 PY-05 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
 
 ## Exemplars
 
 | Vendor | Score | Fail |
 | --- | ---: | --- |
-| stripe 22.5.0 | 87 | TS-03 PKG-03 PKG-08 |
+| stripe 22.5.0 | 82.6 | TS-03 DOC-05 PKG-03 PKG-08 |
 | polar 0.49.0 | 78.3 | TS-01 TS-05 TS-10 DOC-05 PKG-04 |
-| cloudflare 7.1.0 | 87 | TS-01 DOC-05 PKG-04 |
-| square 45.1.0 | 82.6 | TS-01 TS-05 PKG-07 PKG-08 |
-| adyen 32.0.0 | 72.2 | TS-02 TS-10 PKG-01 PKG-03 PKG-08 |
+| cloudflare 7.1.0 | 91.3 | TS-01 PKG-04 |
+| square 45.1.0 | 79.2 | TS-01 TS-05 DOC-05 PKG-07 PKG-08 |
+| adyen 32.0.0 | 73.7 | TS-02 TS-10 PKG-01 PKG-03 PKG-08 |
 
 ## Work order (K4 to K8)
 
 Rules Lockstep fails on Harbor, in surface order. This is the close list, not a suggestion to change the rubric.
 
-- DOC-05
-- DOC-08
 - PKG-01
 - PKG-02
 - PKG-03
@@ -85,10 +83,10 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | DOC-02 | pass | pass | pass | pass | pass | pass |
 | DOC-03 | pass | pass | pass | pass | pass | pass |
 | DOC-04 | human | human | human | human | human | human |
-| DOC-05 | fail | pass | fail | fail | na | na |
+| DOC-05 | pass | fail | fail | pass | fail | pass |
 | DOC-06 | human | human | human | human | human | human |
-| DOC-07 | na | na | na | na | na | na |
-| DOC-08 | fail | na | na | na | na | na |
+| DOC-07 | pass | na | na | na | na | na |
+| DOC-08 | pass | na | na | na | na | na |
 | PKG-01 | fail | pass | pass | pass | pass | fail |
 | PKG-02 | fail | pass | pass | pass | pass | pass |
 | PKG-03 | fail | fail | pass | pass | pass | fail |
