@@ -194,7 +194,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | MD | DX rubric on our generated output (avg) | unset (K2) | 53 | at or above exemplar median by K10 |
 | ME | same rubric on Stripe, Polar, Cloudflare, Square, Adyen | unset (K2) | 81.4 (72.2 / 78.3 / 82.6 / 87 / 87) | every exemplar >= 70 or rubric is wrong |
 | MC | four claims executable, Harbor + 3 real specs | unset | unset | green on all four |
-| MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | unset | measured |
+| MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | 90 (54/60) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
 | M4 | `pnpm check` | green (181) | green (188) | green |
@@ -205,7 +205,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | --- | --- | --- |
 | K1 DX specification | closed | `docs/dx-spec.md`: 54 rules (14/8/8/8/8/8), every rule has a check; 51 auto / 3 human-only; 7 opinion rows out of the 70 floor |
 | K2 rubric harness | closed | `dx-score` lab command; MD 53; ME 81.4; every exemplar >= 70; gap list in `experiments/dx-score/REPORT.md` |
-| K3 incident rules | open | MI defined and measured; generator tested against incident-cited rules |
+| K3 incident rules | closed | MI 90 (54/60); 10 rules in `docs/incident-rules.md`; 40 rows excluded |
 | K4 TypeScript SDK | open | TS rubric at or above exemplar median; Harbor e2e compiled and executed |
 | K5 Python SDK | open | DECISIONS.md names sync vs async first; then mirrors K4 |
 | K6 CLI | open | CLI rubric at target; claim 2 executable on Harbor |
@@ -218,6 +218,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- K3 reviewed and accepted: poison test per rule, accounting test, and a real-HTTP null test. One reporting fix: MI is incident-weighted, so 54/60 = 90 while rule-level is 8/10 = 80. Report both numbers wherever MI appears, in CAMPAIGN.md and in any public copy. A single weighted number hides which capability is still missing.
 - K1/K2 reviewed and accepted. The kind taxonomy, the applicability rules, and scoring exemplars from really installed packages (stripe 22.5.0, polar 0.49.0, cloudflare 7.1.0, square 45.1.0, adyen 32.0.0) are the right shape. MD 53 vs ME 81.4 is a credible gap.
 - BINDING for K4 through K8: the rubric checks in `src/dx-score.ts` are regex predicates over source text. They can be satisfied by emitting an identifier that does nothing. Never close a rule that way. Every rule you close must land with a behavioral test that fails if the feature is removed: raw response actually reachable from a Harbor call (TS-10), a retry actually observed on the wire with a delay and a Retry-After honored (TS-03/TS-04), an idempotency key actually present on the second request (TS-05), a timeout actually aborting (TS-06). A rising dx-score with no behavioral test behind it is teaching to the test, and it is a campaign failure, not progress.
 - When a behavioral test proves a feature the regex cannot see, strengthen the checker rather than leaving the score wrong. Say so in the work log.
@@ -229,13 +230,14 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### Attempt
 
-K2 closed. Next: K3, turn codegen-expressible incidents into tested generator rules and measure MI.
+K3 closed. Next: K4, close the TypeScript DX gap and the two failing incident rules (IR-01 Retry-After, IR-08 nullable types) without regressing the lab or conformance.
 
 ### Work log
 
 - kit-start: appended this section. MD/ME/MC/MI unset. M1 43/30. M3 98/98/98. M4 181. K1 open.
 - K1: `docs/dx-spec.md` written before any Lockstep output was scored. 54 rules, 6 surfaces (TS 14, PY 8, CLI 8, MCP 8, DOC 8, PKG 8). 51 automatable, 3 human-only. 7 opinion rows (Zod-on-response, Resend `{data,error}`, Polar import-path version, gh field lists, etc.) stay out of the 70 floor. Applicability: score only surfaces that exist, so Adyen is not failed for missing CLI. Evidence from sandbox installs of Stripe, Square, Adyen, Polar, Cloudflare, Vercel, OpenAI, Anthropic, Plaid, Twilio, Resend, Clerk, Linear, Shopify plus published DX writing. MD/ME still unset. M1 43/30. M3 98/98/98. M4 181 green. `23b0b28`.
 - K2: `dx-score` scores a directory rule by rule. Same path for kits and exemplars. Scoring set is five local specs (harbor, widget, polar-slice, pokeapi-slice, sse), not the 98-spec compile lab. MD 53. ME 81.4 on stripe@22.5.0 87, @polar-sh/sdk@0.49.0 78.3, cloudflare@7.1.0 87, square@45.1.0 82.6, @adyen/api-library@32.0.0 72.2. First pass had Polar/Square/Adyen under 70 because `client.ts` counted as a CLI and README `YOUR_API_KEY` failed DOC-02. Those were harness and check-line bugs, not Lockstep retunes. Clarified in `docs/dx-spec.md`: migrate-only bins are not a CLI; TS-03/TS-04 N/A with no retries; DOC-02 allows named placeholders; DOC-07 N/A when the page does not claim output. Harbor fail list is the K4-K8 work order. M1 43/30. M3 98/98/98. M4 188. `c124895`.
+- K3: 60 of 100 incidents are codegen-expressible. 40 excluded (spec-vs-live, Go/Java, webhooks, Realtime, binary format). 10 rules, each with a poison test. Harbor passes 8. Fails IR-01 (no Retry-After) and IR-08 (nullable phone not `| null`). MI 54/60 = 90. Null-clear PATCH keeps `rating: null` on the reference server. M1 43/30. M3 98/98/98.
 
 ### STEERING
 
