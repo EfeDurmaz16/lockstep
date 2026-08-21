@@ -3,12 +3,9 @@
   "md": [
     {
       "id": "harbor",
-      "score": 69.6,
-      "standard": 70.5,
+      "score": 76.1,
+      "standard": 77.3,
       "fail": [
-        "PY-02",
-        "PY-04",
-        "PY-08",
         "CLI-05",
         "MCP-06",
         "MCP-08",
@@ -24,12 +21,9 @@
     },
     {
       "id": "widget",
-      "score": 69.6,
-      "standard": 70.5,
+      "score": 76.1,
+      "standard": 77.3,
       "fail": [
-        "PY-02",
-        "PY-04",
-        "PY-08",
         "CLI-05",
         "MCP-06",
         "MCP-08",
@@ -45,12 +39,9 @@
     },
     {
       "id": "polar-slice",
-      "score": 69.6,
-      "standard": 70.5,
+      "score": 76.1,
+      "standard": 77.3,
       "fail": [
-        "PY-02",
-        "PY-04",
-        "PY-08",
         "CLI-05",
         "MCP-06",
         "MCP-08",
@@ -66,12 +57,9 @@
     },
     {
       "id": "pokeapi-slice",
-      "score": 66.7,
-      "standard": 67.4,
+      "score": 73.3,
+      "standard": 74.4,
       "fail": [
-        "PY-02",
-        "PY-04",
-        "PY-08",
         "CLI-05",
         "MCP-02",
         "MCP-06",
@@ -88,15 +76,12 @@
     },
     {
       "id": "sse",
-      "score": 61.7,
-      "standard": 62.2,
+      "score": 68.1,
+      "standard": 68.9,
       "fail": [
         "TS-07",
-        "PY-02",
         "PY-03",
-        "PY-04",
         "PY-05",
-        "PY-08",
         "CLI-05",
         "MCP-02",
         "MCP-06",

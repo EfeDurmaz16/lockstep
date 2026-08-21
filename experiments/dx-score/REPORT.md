@@ -2,18 +2,18 @@
 
 Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **67.4** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+MD (Lockstep kits, standard plus house, auto): **73.9** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
 ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 69.6 | PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 69.6 | PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 69.6 | PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 66.7 | PY-02 PY-04 PY-08 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 61.7 | TS-07 PY-02 PY-03 PY-04 PY-05 PY-08 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 76.1 | CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| widget | 76.1 | CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| polar-slice | 76.1 | CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| pokeapi-slice | 73.3 | CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| sse | 68.1 | TS-07 PY-03 PY-05 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
 
 ## Exemplars
 
@@ -29,9 +29,6 @@ ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 Rules Lockstep fails on Harbor, in surface order. This is the close list, not a suggestion to change the rubric.
 
-- PY-02
-- PY-04
-- PY-08
 - CLI-05
 - MCP-06
 - MCP-08
@@ -64,13 +61,13 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | TS-13 | pass | pass | pass | pass | pass | pass |
 | TS-14 | pass | pass | pass | pass | pass | pass |
 | PY-01 | pass | na | na | na | na | na |
-| PY-02 | fail | na | na | na | na | na |
+| PY-02 | pass | na | na | na | na | na |
 | PY-03 | pass | na | na | na | na | na |
-| PY-04 | fail | na | na | na | na | na |
+| PY-04 | pass | na | na | na | na | na |
 | PY-05 | na | na | na | na | na | na |
 | PY-06 | pass | na | na | na | na | na |
 | PY-07 | pass | na | na | na | na | na |
-| PY-08 | fail | na | na | na | na | na |
+| PY-08 | pass | na | na | na | na | na |
 | CLI-01 | pass | na | na | na | na | na |
 | CLI-02 | pass | na | na | na | na | na |
 | CLI-03 | pass | na | na | na | na | na |

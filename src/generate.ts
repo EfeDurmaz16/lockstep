@@ -503,6 +503,11 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
 }
 
+function pyDoc(summary: string): string {
+  const line = summary.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim() || "Generated operation.";
+  return `        """${line}"""\n`;
+}
+
 function tsDoc(summary: string): string {
   const line = summary.replace(/\s+/g, " ").replace(/\*\//g, "* /").trim() || "Generated operation.";
   return `  /**\n   * ${line}\n   */\n`;
@@ -916,11 +921,10 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
         : "";
       const bodyArg = op.body ? "body" : "None";
       const queryArg = op.queryParams.length ? "query" : "None";
-      const extraArgs = op.headerParams.length || op.cookieParams.length
-        ? `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}`
-        : "";
+      args.push("max_retries: int | None = None", "timeout: float | None = None", "idempotency_key: str | None = None");
+      const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key`;
       return `    def ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases)}:
-        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
+${pyDoc(op.summary ?? op.name)}        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
     }),
   );
@@ -956,11 +960,19 @@ except ImportError:
     : `from typing import ${extras.join(", ")}`;
   return `from __future__ import annotations
 
+# This client is sync and async is not generated.
 import json
+import os
+import random
+import socket
+import time
+import uuid
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
 ${typing}
+
+__doc__ = "Generated HTTP client. This client is sync and async is not generated."
 
 ${types}${stream
     ? `def _parse_sse(text: str) -> list[object]:
@@ -990,7 +1002,10 @@ ${types}${stream
 
 
 `
-    : ""}class ApiError(RuntimeError):
+    : ""}_BuiltinTimeoutError = TimeoutError
+
+
+class ApiError(RuntimeError):
     def __init__(self, status: int, body: object = None, request_id: str | None = None) -> None:
         self.status = status
         self.body = body
@@ -998,14 +1013,43 @@ ${types}${stream
         super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
 
 
+class AuthenticationError(ApiError):
+    pass
+
+
+class RateLimitError(ApiError):
+    pass
+
+
+class BadRequestError(ApiError):
+    pass
+
+
+class TimeoutError(ApiError):
+    pass
+
+
+def _error_from_status(status: int, body: object = None, request_id: str | None = None) -> ApiError:
+    if status in (401, 403):
+        return AuthenticationError(status, body, request_id)
+    if status == 429:
+        return RateLimitError(status, body, request_id)
+    if status in (400, 422):
+        return BadRequestError(status, body, request_id)
+    return ApiError(status, body, request_id)
+
+
 class ${className}:
-    def __init__(self, base_url: str, token: str | None = None) -> None:
+    def __init__(self, base_url: str, token: str | None = None, max_retries: int | None = None, timeout: float | None = None) -> None:
         self.base_url = base_url.rstrip("/")
-        self.token = token
+        self.token = token if token is not None else os.environ.get("LOCKSTEP_TOKEN")
+        self.max_retries = max_retries
+        self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
+        self.last_response = None
 ${pyAliases.join("\n")}
 
-    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, retry: bool = False, extra_headers: dict[str, object] | None = None, extra_cookies: dict[str, object] | None = None) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, retry: bool = False, extra_headers: dict[str, object] | None = None, extra_cookies: dict[str, object] | None = None, max_retries: int | None = None, timeout: float | None = None, idempotency_key: str | None = None) -> Any:
         url = self.base_url + path
         if query:
             from urllib.parse import urlencode
@@ -1026,14 +1070,20 @@ ${pyApplyAuth(api)}
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
                 headers["cookie"] = cookie
+        unsafe = method != "GET"
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
+        if unsafe and (retries > 0 or idempotency_key):
+            headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        timeout_s = self.timeout if timeout is None else timeout
         last: ApiError | None = None
-        attempts = 2 if retry else 1
-        for attempt in range(attempts):
+        for attempt in range(retries + 1):
             request = urllib.request.Request(url, data=data, headers=headers, method=method)
             try:
-                with urllib.request.urlopen(request) as response:
+                with urllib.request.urlopen(request, timeout=timeout_s) as response:
                     raw = response.read()
+                    request_id = response.headers.get("X-Request-Id") if response.headers else None
+                    self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": request_id}
                     if not raw:
                         return {}
                     ${stream
@@ -1051,9 +1101,35 @@ ${pyApplyAuth(api)}
                 except Exception:
                     parsed = raw_error.decode() if raw_error else None
                 request_id = error.headers.get("X-Request-Id") if error.headers else None
-                last = ApiError(error.code, parsed, request_id)
-                if not retry or (error.code != 429 and error.code < 500) or attempt == attempts - 1:
+                last = _error_from_status(error.code, parsed, request_id)
+                retryable = retry or unsafe
+                if not retryable or (error.code != 429 and error.code < 500) or attempt >= retries:
                     raise last from error
+                retry_after_ms = error.headers.get("Retry-After-Ms") if error.headers else None
+                retry_after = error.headers.get("Retry-After") if error.headers else None
+                delay = 0.0
+                if retry_after_ms is not None:
+                    try:
+                        delay = min(60.0, float(retry_after_ms) / 1000.0)
+                    except ValueError:
+                        delay = 0.0
+                elif retry_after:
+                    try:
+                        delay = min(60.0, float(retry_after))
+                    except ValueError:
+                        delay = 0.0
+                else:
+                    base = min(1.0 * (2 ** attempt), 8.0)
+                    jitter = random.random() * 0.2 * base
+                    delay = max(0.0, base - jitter)
+                time.sleep(delay)
+            except (socket.timeout, _BuiltinTimeoutError) as error:
+                raise TimeoutError(0, {"error": "timeout"}) from error
+            except urllib.error.URLError as error:
+                reason = getattr(error, "reason", error)
+                if isinstance(reason, (socket.timeout, _BuiltinTimeoutError)) or "timed out" in str(error).lower():
+                    raise TimeoutError(0, {"error": "timeout"}) from error
+                raise
         raise last if last else ApiError(0)
 
 ${methods.join("\n\n")}

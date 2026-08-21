@@ -1,10 +1,10 @@
 # Agent notes
 
-Lockstep is a compiler plus a conformance harness.
+Lockstep is a compiler plus a conformance harness. The product is an opinionated agent-readiness kit: MCP, typed SDKs, CLI, docs, and a skills pack from one model, owned by the customer. Generation alone is not for sale. Surfaces must prove four claims: SDK equals HTTP, CLI equals SDK JSON, MCP execute agrees with the SDK, and documented examples run.
 
 - OpenAPI is input. `src/ir.ts` is the source of truth. Resource names come from a compiler shape pass, not the first path segment. Version prefixes and noise tags are skipped.
-- Do not collapse Lockstep into an SDK generator, an audit consultancy, or a hosted control plane. Understand, generate, verify, and evolve are one loop.
-- Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go is generated output only. No new language until a customer requires one.
+- Do not collapse Lockstep into an SDK generator, an audit consultancy, or a hosted control plane. Understand, generate, verify, and evolve are one loop. One house style, configurable at the edges. Do not clone a customer's chosen SDK style.
+- Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go is generated output only and sits outside the conformance guarantee. No new language until a customer requires one.
 - MCP is code mode: `search` plus `execute` over the generated SDK. Cap remains 15. Do not emit one tool per endpoint.
 - Harbor is a reference environment, not a customer. Polar, Jikan, and Whop are external validation, not customers.
 - Never write tokens into reports, traces, logs, or screenshots. Use `LOCKSTEP_TOKEN`.
@@ -15,4 +15,4 @@ Lockstep is a compiler plus a conformance harness.
 - `lockstep.yaml` is the project file. After `lockstep init`, inspect, generate, check, propose, serve, diff, regenerate, and audit can omit paths that the file already names.
 - Product command is `pnpm lockstep` after `pnpm build`. Do not tell a stranger to run `node dist/src/cli.js`. Default `lockstep` and `lockstep help` show the product loop. Lab commands stay behind `help --all`. `generation-lab` is a loop: a full run writes `results.json`, `results.prev.json`, and `delta.json`. `--only` and `--limit` write `results.partial.json` and must not clobber the scored corpus.
 - `lockstep adapt <package>` drafts a published-SDK adapter from a throwaway sandbox install. Remote URLs are refused. Review the draft before audit. Mappings accumulate in `experiments/adapt/registry.json`.
-- Local loop: `inspect`, `generate`, `check`, `propose`, `serve`, `diff --observe`, `regenerate`, `adapt`. `diff` is predicted and exits 0. `patrol` is a lab command. GET only. Dated folders under `experiments/patrol/`. `diff --observe` is executed against the after-spec reference server. `diff --observe --base-url` probes live GET field removals and removed GETs (404 vs 200) and exits 1 only when a predicted removal is gone. `--scenarios` fills path params. It does not POST.
+- Local loop: `inspect`, `generate`, `check`, `propose`, `serve`, `diff --observe`, `regenerate`, `adapt`. `audit` and `diff --observe` are the maintenance package. `trust` and `patrol` stay lab. `diff` is predicted and exits 0. `patrol` is GET only. Dated folders under `experiments/patrol/`. `diff --observe` is executed against the after-spec reference server. `diff --observe --base-url` probes live GET field removals and removed GETs (404 vs 200) and exits 1 only when a predicted removal is gone. `--scenarios` fills path params. It does not POST.

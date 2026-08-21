@@ -332,7 +332,7 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         : bad("no python iterator");
     case "PY-04":
       if (!ctx.caps.retries) return na("no retry implementation");
-      return has(ctx.py, /Retry-After|retry-after|jitter|max_network_retries|max_retries/)
+      return has(ctx.py, /Retry-After|retry-after/) && has(ctx.py, /jitter|random\.random/) && has(ctx.py, /max_retries|max_network_retries/)
         ? ok("python retry policy")
         : bad("python retries missing jitter or cap");
     case "PY-05":
