@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Floor API
+  version: "1"
+servers:
+  - url: http://127.0.0.1
+paths:
+  /benefits/{id}:
+    get:
+      operationId: getBenefit
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Benefit"
+  /benefits:
+    get:
+      operationId: listBenefits
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Benefit"
+components:
+  schemas:
+    Benefit:
+      oneOf:
+        - $ref: "#/components/schemas/BenefitCustom"
+        - $ref: "#/components/schemas/BenefitDiscord"
+    BenefitCustom:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [custom]
+        note: { type: string }
+    EventPayload:
+      type: object
+      properties:
+        x-llm:
+          $ref: "#/components/schemas/LLMMetadata"
+    JsonValue:
+      oneOf:
+        - type: string
+        - type: array
+          items:
+            $ref: "#/components/schemas/JsonValue"
+    LLMMetadata:
+      type: object
+      required: [model]
+      properties:
+        model: { type: string }
+    BenefitDiscord:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [discord]
+        guild:
+          type: object
+          additionalProperties: true
+          properties:
+            x-id: { type: string }

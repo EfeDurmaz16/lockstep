@@ -5,8 +5,8 @@
       "id": "stripe",
       "specOps": 621,
       "sliceOps": 16,
-      "oursStandard": 100,
-      "oursTotal": 100,
+      "oursStandard": 91.7,
+      "oursTotal": 92.9,
       "theirsStandard": 82.6,
       "theirsFail": [
         "TS-03",
@@ -14,36 +14,38 @@
         "PKG-03",
         "PKG-08"
       ],
-      "oursFail": [],
+      "oursFail": [
+        "DOC-05"
+      ],
       "claims": [
         {
           "id": "1",
           "title": "SDK equals HTTP",
-          "ok": false,
-          "detail": "223 findings\n  unauthorized-list / generated Python / list without token: published client did not execute: TypeError: unsupported operand type(s) for |: '_TypedDictMeta' and '_TypedDictMeta'\n  product-lifecycle / generated TypeScript / get created product: generated TypeScript failed while HTTP succeeded: get created product.current_prices_per_metric_ton: missing required field\n  product-lifecycle / generated Python / create product: published client did not execute: TypeError: unsupported operand type(s) for |: '_TypedDictMeta' and '_TypedDictMeta'\n  product-lifecycle / generated Python / get created product: published client did not execute: TypeError: unsupported operand type(s) for |: '_TypedDictMeta' and '_TypedDictMeta'\n  product-lifecycle / spec / get created product: spec: $.current_prices_per_metric_ton: missing required field\n  product-lifecycle / spec / get created product: spec: $.metric_tons_available: missing required field\n  product-lifecycle / spec / get created product: spec: $.suppliers: missing required field\n  product-lifecycle / spec / get created product: spec: $.object: expected one of climate.product"
+          "ok": true,
+          "detail": "9 scenarios, TypeScript and Python matched HTTP"
         },
         {
           "id": "2",
           "title": "CLI equals SDK",
-          "ok": false,
-          "detail": "no comparable GET or list"
+          "ok": true,
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
         },
         {
           "id": "3",
           "title": "MCP execute equals SDK",
-          "ok": false,
-          "detail": "no comparable GET or list"
+          "ok": true,
+          "detail": "2 execute calls matched the SDK"
         },
         {
           "id": "4",
           "title": "documented examples run",
-          "ok": false,
-          "detail": "documented examples did not run"
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
         }
       ],
-      "claimsOk": false,
+      "claimsOk": true,
       "oursFirst": false,
-      "note": "parsed 621 operations from experiments/benchmark/specs/stripe.spec; slice 16 operations on customers, charges, products, accept, account, account-links; vendor standard 82.6; check fail 1:fail 2:fail 3:fail 4:fail"
+      "note": "parsed 621 operations from experiments/benchmark/specs/stripe.spec; slice 16 operations on customers, charges, products, accept, account, account-links, account-sessions; vendor standard 82.6; check pass"
     },
     {
       "id": "polar",
@@ -72,8 +74,8 @@
         {
           "id": "1",
           "title": "SDK equals HTTP",
-          "ok": false,
-          "detail": "219 findings\n  list-orders-page-2 / generated Python / list orders page 1: generated Python failed while HTTP succeeded: NameError: name 'BenefitCustom' is not defined\n  list-orders-page-2 / generated Python / list orders page 2: generated Python failed while HTTP succeeded: NameError: name 'BenefitCustom' is not defined\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].modified_at: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].billing_name: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].billing_address: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].invoice_number: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].receipt_number: expected union, observed null\n  list-orders-page-2 / spec / list orders page 1: spec: $.items[0].seats: expected union, observed null"
+          "ok": true,
+          "detail": "12 scenarios, TypeScript and Python matched HTTP"
         },
         {
           "id": "2",
@@ -90,13 +92,13 @@
         {
           "id": "4",
           "title": "documented examples run",
-          "ok": false,
-          "detail": "python: Traceback (most recent call last):\n  File \"/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-h1KQcR/example.py\", line 2, in <module>\n    from sdk import PolarClient\n  File \"/private/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-h1KQcR/sdk.py\", line 347, in <module>\n    Benefit = BenefitCustom | BenefitDiscord | BenefitGitHubRepository | BenefitDownloadables | BenefitLicenseKeys | BenefitMeterCredit | BenefitFeatureFlag | BenefitSlackSharedChannel\nNameError: name 'BenefitCustom' is not defined"
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
         }
       ],
-      "claimsOk": false,
+      "claimsOk": true,
       "oursFirst": false,
-      "note": "parsed 186 operations from experiments/benchmark/specs/polar.spec; slice 16 operations on customers, products, orders, checkouts; vendor standard 78.3; check fail 1:fail 2:ok 3:ok 4:fail"
+      "note": "parsed 186 operations from experiments/benchmark/specs/polar.spec; slice 16 operations on customers, products, orders, checkouts; vendor standard 78.3; check pass"
     },
     {
       "id": "cloudflare",
@@ -116,8 +118,8 @@
         {
           "id": "1",
           "title": "SDK equals HTTP",
-          "ok": false,
-          "detail": "16 findings\n  unauthorized-list / generated Python / list without token: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'\n  list-accounts-page-2 / generated TypeScript / list accounts page 1: generated TypeScript failed while HTTP succeeded: list accounts page 1: expected object\n  list-accounts-page-2 / generated TypeScript / list accounts page 2: generated TypeScript failed while HTTP succeeded: list accounts page 2: expected object\n  list-accounts-page-2 / generated Python / list accounts page 1: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'\n  list-accounts-page-2 / generated Python / list accounts page 2: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'\n  list-accounts-page-2 / spec / list accounts page 1: spec: $: expected object, observed array\n  list-accounts-page-2 / spec / list accounts page 2: spec: $: expected object, observed array\n  account-lifecycle / generated Python / create account: published client did not execute: TypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'"
+          "ok": true,
+          "detail": "7 scenarios, TypeScript and Python matched HTTP"
         },
         {
           "id": "2",
@@ -134,13 +136,13 @@
         {
           "id": "4",
           "title": "documented examples run",
-          "ok": false,
-          "detail": "python: Traceback (most recent call last):\n  File \"/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-HK4qnE/example.py\", line 2, in <module>\n    from sdk import CloudflareClient\n  File \"/private/var/folders/7x/672w195d6vqbvcnwq1hm7tkc0000gn/T/lockstep-docs-HK4qnE/sdk.py\", line 182, in <module>\n    aaa_audit_logs_response_collection_schema = dict[str, object] | aaa_api_response_common\nTypeError: unsupported operand type(s) for |: 'types.GenericAlias' and '_TypedDictMeta'"
+          "ok": true,
+          "detail": "2 examples matched documented JSON"
         }
       ],
-      "claimsOk": false,
+      "claimsOk": true,
       "oursFirst": true,
-      "note": "parsed 3334 operations from experiments/benchmark/specs/cloudflare.spec; slice 16 operations on accounts, zero-trust-accounts, account-user-group-members, account-user-groups; vendor standard 91.3; check fail 1:fail 2:ok 3:ok 4:fail"
+      "note": "parsed 3334 operations from experiments/benchmark/specs/cloudflare.spec; slice 16 operations on accounts, user, zero-trust-accounts, account-user-group-members, account-user-groups; vendor standard 91.3; check pass"
     },
     {
       "id": "square",
@@ -168,8 +170,8 @@
         {
           "id": "1",
           "title": "SDK equals HTTP",
-          "ok": false,
-          "detail": "461 findings\n  payment-lifecycle / generated TypeScript / create payment: generated TypeScript failed while HTTP succeeded: create payment.payment.risk_evaluation.status: missing required field\n  payment-lifecycle / generated TypeScript / get created payment: generated TypeScript failed while HTTP succeeded: get created payment.payment.risk_evaluation.status: missing required field\n  payment-lifecycle / spec / create payment: spec: $.payment.risk_evaluation.status: missing required field\n  payment-lifecycle / spec / get created payment: spec: $.payment.risk_evaluation.status: missing required field\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.custom_unit: expected object, observed null\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.area_unit: expected string, observed null\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.length_unit: expected string, observed null\n  order-lifecycle / spec / create order: spec: $.order.returns[0].return_line_items[0].quantity_unit.measurement_unit.volume_unit: expected string, observed null"
+          "ok": true,
+          "detail": "10 scenarios, TypeScript and Python matched HTTP"
         },
         {
           "id": "2",
@@ -190,16 +192,16 @@
           "detail": "2 examples matched documented JSON"
         }
       ],
-      "claimsOk": false,
+      "claimsOk": true,
       "oursFirst": false,
-      "note": "parsed 334 operations from experiments/benchmark/specs/square.spec; slice 16 operations on customers, customersegments, payments, orders, catalog; vendor standard 79.2; check fail 1:fail 2:ok 3:ok 4:ok"
+      "note": "parsed 334 operations from experiments/benchmark/specs/square.spec; slice 16 operations on customers, payments, orders, catalog, customersegments; vendor standard 79.2; check pass"
     },
     {
       "id": "adyen",
       "specOps": 28,
-      "sliceOps": 16,
-      "oursStandard": 86,
-      "oursTotal": 86.7,
+      "sliceOps": 12,
+      "oursStandard": 86.7,
+      "oursTotal": 87.2,
       "theirsStandard": 73.7,
       "theirsFail": [
         "TS-02",
@@ -220,20 +222,20 @@
         {
           "id": "1",
           "title": "SDK equals HTTP",
-          "ok": false,
-          "detail": "16 findings\n  payment-link-lifecycle / generated TypeScript / create payment-link: generated TypeScript failed while HTTP succeeded: create payment-link.amount: expected object\n  payment-link-lifecycle / generated TypeScript / get created payment-link: generated TypeScript failed while HTTP succeeded: get created payment-link.amount: expected object\n  payment-link-lifecycle / generated TypeScript / get updated payment-link: generated TypeScript failed while HTTP succeeded: get updated payment-link.amount: expected object\n  payment-link-lifecycle / spec / create payment-link: spec: $.amount: expected object, observed string\n  payment-link-lifecycle / spec / get created payment-link: spec: $.amount: expected object, observed string\n  payment-link-lifecycle / spec / get updated payment-link: spec: $.amount: expected object, observed string\n  payment-lifecycle / spec / create payment: spec: $.id: extra field not in spec\n  payment-lifecycle / spec / get created payment: spec: $.brands: extra field not in spec"
+          "ok": true,
+          "detail": "9 scenarios, TypeScript and Python matched HTTP"
         },
         {
           "id": "2",
           "title": "CLI equals SDK",
           "ok": true,
-          "detail": "1 CLI --json call matched JSON.stringify of the SDK"
+          "detail": "2 CLI --json calls matched JSON.stringify of the SDK"
         },
         {
           "id": "3",
           "title": "MCP execute equals SDK",
           "ok": true,
-          "detail": "1 execute call matched the SDK"
+          "detail": "2 execute calls matched the SDK"
         },
         {
           "id": "4",
@@ -242,9 +244,9 @@
           "detail": "2 examples matched documented JSON"
         }
       ],
-      "claimsOk": false,
+      "claimsOk": true,
       "oursFirst": false,
-      "note": "parsed 28 operations from corpus/raw/adyen-checkout.json; slice 16 operations on payments, donations, modifications, orders, payment-links; vendor standard 73.7; check fail 1:fail 2:ok 3:ok 4:ok"
+      "note": "parsed 28 operations from corpus/raw/adyen-checkout.json; slice 12 operations on payments, donations, modifications, orders, payment-links, recurring, utility; vendor standard 73.7; check pass"
     }
   ],
   "panel": [

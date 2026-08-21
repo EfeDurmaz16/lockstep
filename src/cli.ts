@@ -170,10 +170,16 @@ async function generate(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
-  const ir = loadOpenApi(file, project?.overlay);
+  if (!existsSync(file)) {
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+  }
+  const specText = readFileSync(file, "utf8");
+  const ir = parseOpenApi(file, specText, project?.overlay);
   const files = generateSurfaces(ir, {
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),
+    pythonFloor: project?.pythonFloor,
+    specText,
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -394,11 +400,13 @@ async function main(): Promise<void> {
   }
   if (command === "generation-lab") {
     const limitRaw = arg("--limit", argv);
+    const claimsMaxRaw = arg("--claims-max-ops", argv);
     const summary = await runGenerationLab({
       root: process.cwd(),
       limit: limitRaw ? Number(limitRaw) : undefined,
       only: argsAll("--only", argv),
       skipRuntime: argv.includes("--skip-runtime"),
+      claimsMaxOps: claimsMaxRaw ? Number(claimsMaxRaw) : undefined,
     });
     process.stdout.write(formatLabSummary(summary));
     return;
@@ -697,7 +705,7 @@ async function runSpec(target: string): Promise<void> {
     source = resolve(target);
   }
   const ir = parseOpenApi(source, text);
-  const files = generateSurfaces(ir, { sanitizeIds: true });
+  const files = generateSurfaces(ir, { sanitizeIds: true, specText: text });
   const out = resolve("lockstep-out");
   writeGenerated(out, files.files);
   process.stdout.write(`Lockstep\n`);

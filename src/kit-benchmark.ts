@@ -86,19 +86,43 @@ export interface PanelScore {
   note: string;
 }
 
+function pathFamily(path: string): string {
+  return path.replace(/\/\{[^}]+\}/g, "").replace(/\/+$/, "");
+}
+
+function familyOps(resource: Resource): Operation[] {
+  const groups = new Map<string, Operation[]>();
+  for (const op of resource.operations) {
+    const key = pathFamily(op.path);
+    const bucket = groups.get(key) ?? [];
+    bucket.push(op);
+    groups.set(key, bucket);
+  }
+  const score = (ops: Operation[]): number => {
+    const get = ops.some((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
+    const list = ops.some((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const create = ops.some((op) => op.kind === "create");
+    return (get ? 4 : 0) + (list ? 2 : 0) + (create ? 1 : 0) + ops.length / 100;
+  };
+  return [...groups.values()].sort((a, b) => score(b) - score(a))[0] ?? resource.operations;
+}
+
 export function sliceIr(ir: ApiIR, prefer: string[] = [], maxOps = SLICE_MAX_OPS): ApiIR {
   const rank = (resource: Resource): number => {
+    const exact = prefer.findIndex((name) => resource.name === name || resource.singular === name);
+    if (exact !== -1) return exact;
     const i = prefer.findIndex((name) => resource.name.includes(name) || resource.singular.includes(name));
-    return i === -1 ? 500 + ir.resources.indexOf(resource) : i;
+    return i === -1 ? 500 + ir.resources.indexOf(resource) : 100 + i;
   };
   const ranked = [...ir.resources].sort((a, b) => rank(a) - rank(b));
   const picked: Resource[] = [];
   let ops = 0;
   for (const resource of ranked) {
     if (ops >= maxOps) break;
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.body && !op.stream);
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body && !op.stream);
-    const rest = resource.operations.filter((op) => op !== get && op !== list && !op.stream);
+    const cluster = familyOps(resource);
+    const get = cluster.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
+    const list = cluster.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const rest = cluster.filter((op) => op !== get && op !== list && !op.stream);
     const keep = [get, list, ...rest].filter((op): op is Operation => Boolean(op)).slice(0, Math.min(4, maxOps - ops));
     if (!keep.length) continue;
     picked.push({ ...resource, operations: keep });
@@ -186,6 +210,36 @@ function claimLine(claims: ClaimResult[]): string {
   return claims.map((claim) => `${claim.id}:${claim.ok ? "ok" : "fail"}`).join(" ");
 }
 
+function firstBreak(row: PairResult): string {
+  return row.claims.find((claim) => !claim.ok)?.detail.split("\n")[1]?.trim() ?? claimLine(row.claims);
+}
+
+function proofGap(pairs: PairResult[]): string {
+  const failed = pairs.filter((row) => !row.claimsOk);
+  if (!pairs.length) return "Proof: no pairs ran.";
+  if (!failed.length) {
+    return "Proof: claim 1 through claim 4 pass on all five vendor slices against the reference server.";
+  }
+  return `Proof: ${failed.length} of ${pairs.length} pairs fail lockstep check. ${failed
+    .map((row) => `${row.id}: ${firstBreak(row).slice(0, 80)}`)
+    .join("; ")}.`;
+}
+
+function loadPriorPanel(repo: string): PanelScore[] {
+  for (const rel of ["experiments/benchmark/results.json", "experiments/benchmark/panel.json"]) {
+    const path = join(repo, rel);
+    if (!existsSync(path)) continue;
+    try {
+      const raw = JSON.parse(readFileSync(path, "utf8")) as { panel?: PanelScore[]; scores?: PanelScore[] };
+      const rows = raw.panel ?? raw.scores;
+      if (Array.isArray(rows) && rows.length && "pair" in rows[0]!) return rows;
+    } catch {
+      continue;
+    }
+  }
+  return [];
+}
+
 export function formatBenchmark(pairs: PairResult[], panel: PanelScore[]): string {
   const lines = [
     "# Kit benchmark",
@@ -214,7 +268,7 @@ export function formatBenchmark(pairs: PairResult[], panel: PanelScore[]): strin
     "| --- | ---: | ---: | --- | --- |",
   );
   for (const row of pairs) {
-    const first = row.claims.find((claim) => !claim.ok)?.detail.split("\n")[1]?.trim() ?? claimLine(row.claims);
+    const first = row.claimsOk ? claimLine(row.claims) : firstBreak(row);
     lines.push(`| ${row.id} | ${row.specOps} | ${row.sliceOps} | ${row.claimsOk ? "pass" : "fail"} | ${first.slice(0, 140)} |`);
   }
   lines.push(
@@ -248,7 +302,7 @@ export function formatBenchmark(pairs: PairResult[], panel: PanelScore[]): strin
     "",
     oursWins.length ? `Rubric: we score higher on ${oursWins.join(", ")}. That column is a regex over source text. It is not a ship vote.` : "Rubric: we do not outscore any pair on the standard column.",
     theirsWins.length ? `Rubric: they score higher on ${theirsWins.join(", ")}.` : "Rubric: no pair outscores us on the standard column.",
-    "Proof: claim 1 (SDK equals HTTP) fails on every pair. Polar, Cloudflare, Stripe Python dies on TypedDict unions (`A | B` against TypedDict). Polar also emits `BenefitCustom` before it is defined. Square and Adyen TypeScript disagree with the reference envelope. Stripe slice has no simple GET/list for claims 2-4.",
+    proofGap(pairs),
     "Proof is only against the reference server built from the spec. It does not say their published client matches live HTTP.",
     "Blind panel: Polar, Cloudflare, Square, and Adyen ship votes go to the vendor. Stripe is split (neither / ours / theirs). The rubric said we won all five. The panel did not.",
     "The panel was not asked which sample they believed was handwritten. STEERING asked for that. Treat this as a weaker taste check, not a finished integrity test.",
@@ -376,10 +430,11 @@ export async function runKitBenchmark(opts?: { root?: string; pairs?: BenchmarkP
   writeFileSync(resolve(repo, "experiments/benchmark/PANEL.md"), `${writePanelPrompt(excerpts)}\n`);
   const dir = resolve(repo, "experiments/benchmark");
   mkdirSync(dir, { recursive: true });
-  const report = formatBenchmark(pairs, []);
+  const panel = loadPriorPanel(repo);
+  const report = formatBenchmark(pairs, panel);
   writeFileSync(join(dir, "REPORT.md"), report);
-  writeFileSync(join(dir, "results.json"), `${JSON.stringify({ version: BENCHMARK_VERSION, pairs, panel: [] }, null, 2)}\n`);
-  return { path: join(dir, "REPORT.md"), pairs, panel: [] };
+  writeFileSync(join(dir, "results.json"), `${JSON.stringify({ version: BENCHMARK_VERSION, pairs, panel }, null, 2)}\n`);
+  return { path: join(dir, "REPORT.md"), pairs, panel };
 }
 
 export function refreshExcerpts(repo: string, pairs: PairResult[]): void {

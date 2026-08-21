@@ -8,7 +8,8 @@ Same machine. Two readers.
 
 Lockstep runs the same scenarios through live HTTP and the clients you already ship. If the published Python SDK returns `email: null` while HTTP returns a string, the suite fails with a cause, a trace, and a leftover CI workflow.
 
-Generation is machinery. Verification is the proof. Change impact is the evolve step.
+Generation writes a folder they own. Verification is the proof. Change impact is the evolve step.
+That folder is not a taste win against a hand-written SDK.
 
 ```text
 UNDERSTAND → GENERATE → VERIFY → EVOLVE
@@ -54,7 +55,13 @@ pnpm lockstep trust
 
 `lockstep.yaml` is the project file. After init, most commands can omit the spec path. Tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
 
-`lockstep check` generates surfaces, starts a reference server from the IR, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
+`lockstep generate` writes the kit: TypeScript, Python, CLI, code-mode MCP, docs, skills, `ci/lockstep.yml`, and (when you pass a spec) `openapi.yaml` plus `lockstep.yaml`. A stranger can run `lockstep generate` again from that folder.
+
+`lockstep check` proves four claims against a reference server built from the spec: SDK equals HTTP, CLI `--json` equals the SDK, MCP execute equals the SDK, and documented examples match that JSON. That is not a published-client audit.
+
+M3C is 15/24 on the 24 corpus specs with 30 or fewer operations, and 7/23 on the 23 specs with 31 to 100 operations. 51 specs over 100 operations are not yet run. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass those claims on a 16-operation slice. A blind panel still ships the vendor on four of five pairs. Stripe is split.
+
+Generated Python targets `python.floor` (default `3.9`). Go is generated only and is not executed.
 
 `lockstep trust` is the integrator command. It GETs the live API, judges the spec against the wire, and names published-SDK surface lag from the adapter registry. It writes a folder a stranger can read. No accounts.
 
@@ -66,7 +73,7 @@ Measured evidence lives in `experiments/`. Compile success is not API compatibil
 
 ## What we do not do
 
-We do not invent testimonials. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
+We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). We do not hide M3C 15/24 on the easy band or 7/23 on the 31 to 100 band. We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
 
 ## License
 

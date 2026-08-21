@@ -46,7 +46,7 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
         method,
         altMethods: alts,
         pathParams: op.pathParams.map((param) => param.name),
-        hasBody: Boolean(op.body),
+        hasBody: Boolean(op.body) && op.method !== "get",
         hasQuery: op.queryParams.length > 0,
         hasHeaders: op.headerParams.length > 0,
         hasCookies: op.cookieParams.length > 0,

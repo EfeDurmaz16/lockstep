@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: Cold Notes
+  version: "1"
+  description: Unconfigured kit-campaign fixture. Not Harbor.
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Note"
+    post:
+      operationId: createNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteIn"
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+  /notes/{id}:
+    get:
+      operationId: getNote
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+components:
+  schemas:
+    NoteIn:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+    Note:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string }

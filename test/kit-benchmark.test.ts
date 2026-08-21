@@ -69,6 +69,39 @@ export class PolarClient {}
     expect(body).toContain("Column 3. Blind panel");
     expect(body).toContain("adyen");
     expect(body).not.toContain("—");
+    expect(body).toContain("claim 1 through claim 4 pass on all five vendor slices");
+    expect(body).not.toContain("claim 1 (SDK equals HTTP) fails on every pair");
+  });
+
+  it("names the first proof break when a pair fails check", () => {
+    const body = formatBenchmark(
+      [
+        {
+          id: "stripe",
+          specOps: 621,
+          sliceOps: 16,
+          oursStandard: 100,
+          oursTotal: 100,
+          theirsStandard: 82.6,
+          theirsFail: [],
+          oursFail: [],
+          claims: [
+            {
+              id: "1",
+              title: "SDK equals HTTP",
+              ok: false,
+              detail: "1 findings\n  unauthorized-list / generated Python / list: TypeError: unsupported operand type(s) for |",
+            },
+          ],
+          claimsOk: false,
+          oursFirst: false,
+          note: "broken",
+        },
+      ],
+      [],
+    );
+    expect(body).toContain("1 of 1 pairs fail lockstep check");
+    expect(body).toContain("unauthorized-list");
   });
 
   it("runs the four claims on a Polar slice generated from the public-shaped fixture", async () => {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
-import { seedRecord, startReferenceServer } from "../src/serve.js";
+import { exampleValue, seedRecord, startReferenceServer } from "../src/serve.js";
 
 describe("reference server", () => {
   it("serves Harbor list, create, get, and 401 without a token", async () => {
@@ -67,6 +67,37 @@ describe("reference server", () => {
     } finally {
       await server.close();
     }
+  });
+
+  it("fills required fields the spec names but does not define", () => {
+    const value = exampleValue(
+      {
+        kind: "object",
+        name: "Risk",
+        properties: {
+          risk_level: { kind: "string", enum: ["HIGH"], nullable: false },
+        },
+        required: ["status", "risk_level"],
+        additional: true,
+        nullable: false,
+      },
+      "risk",
+      1,
+      {},
+    );
+    expect(value).toEqual(expect.objectContaining({ status: expect.any(String), risk_level: "HIGH" }));
+  });
+
+  it("uses the id side of expandable string|object unions", () => {
+    const ir = parseOpenApi("expandable", readFileSync(resolve("test/fixtures/expandable.yaml"), "utf8"));
+    const customer = ir.schemas.Customer;
+    expect(customer).toBeTruthy();
+    const value = exampleValue(customer!, "customer", 1, ir.schemas);
+    expect(value).toEqual(expect.objectContaining({ id: expect.any(String) }));
+    expect(typeof (value as { default_source?: unknown }).default_source).toBe("string");
+    const json = JSON.stringify(value);
+    expect(json.length).toBeLessThan(400);
+    expect(json).not.toMatch(/"customer":\{/);
   });
 
   it("seeds PokeAPI pokemon ids as integers", () => {

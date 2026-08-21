@@ -78,6 +78,8 @@ describe("generate", () => {
     expect(files["sdk.ts"]).not.toContain("replace(//$");
     expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
+    expect(files["sdk.py"]).toContain("def _path_seg");
+    expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()/\")");
     expect(files["sdk.py"]).toContain("def getUser");
     expect(files["sdk.py"]).toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
@@ -257,8 +259,8 @@ paths:
     expect(ts).toContain('"X-Version"');
     expect(ts).toContain("extraHeaders");
     expect(ts).toContain("extraCookies");
-    expect(py).toContain("headers: dict[str, object] | None = None");
-    expect(py).toContain("cookies: dict[str, object] | None = None");
+    expect(py).toMatch(/headers: (Optional\[dict\[str, object\]\]|dict\[str, object\] \| None) = None/);
+    expect(py).toMatch(/cookies: (Optional\[dict\[str, object\]\]|dict\[str, object\] \| None) = None/);
     expect(py).not.toMatch(/None = None, headers: dict\[str, object\]\)/);
     expect(py).toContain("extra_headers");
   });
@@ -272,8 +274,8 @@ paths:
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
     expect(files["sdk.py"]).toContain("class User(TypedDict)");
     expect(files["sdk.py"]).toContain("class NewUser(TypedDict)");
-    expect(files["sdk.py"]).toContain("def getUser(self, id: str, max_retries: int | None = None");
-    expect(files["sdk.py"]).toContain("def createUser(self, body: NewUser, max_retries: int | None = None");
+    expect(files["sdk.py"]).toMatch(/def getUser\(self, id: str, max_retries: (Optional\[int\]|int \| None) = None/);
+    expect(files["sdk.py"]).toMatch(/def createUser\(self, body: NewUser, max_retries: (Optional\[int\]|int \| None) = None/);
   });
 
   it("keeps recursive schema names instead of inlining forever", () => {
@@ -311,7 +313,7 @@ paths:
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
     expect(py).toContain("class Node(TypedDict)");
     expect(py).toMatch(/child: NotRequired\[Node\]/);
-    expect(py).toContain("def getNode(self, id: str, max_retries: int | None = None");
+    expect(py).toMatch(/def getNode\(self, id: str, max_retries: (Optional\[int\]|int \| None) = None/);
     expect(tree.schemas.Node?.kind).toBe("object");
     if (tree.schemas.Node?.kind === "object") {
       expect(tree.schemas.Node.name).toBe("Node");
@@ -350,7 +352,7 @@ paths:
     expect(op?.pathParams.map((p) => p.name)).toEqual(["project_gid"]);
     expect(op?.queryParams.map((p) => p.name)).toEqual(["limit"]);
     const py = generateSurfaces(dup).files["sdk.py"] ?? "";
-    expect(py).toContain("def getProjectStatusesForProject(self, project_gid: str, query: dict[str, object] | None = None, max_retries: int | None = None");
+    expect(py).toMatch(/def getProjectStatusesForProject\(self, project_gid: str, query: (Optional\[dict\[str, object\]\]|dict\[str, object\] \| None) = None, max_retries: (Optional\[int\]|int \| None) = None/);
     expect(py).not.toContain("project_gid: str, project_gid: str");
   });
 

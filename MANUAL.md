@@ -22,6 +22,8 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Write the executive story | human | automate later | Folder is generated. Tone still needs a pass. |
 | Customer review of findings | human | keep human | Record scores in `experiments/sales/finding-quality.md`. |
 | Leave `ci/lockstep.yml` | machine | automate immediately | They opt in. We do not require CI adoption. |
+| Write the kit folder from a cold spec | machine | automate immediately | `lockstep generate`. Surfaces, project file, leftover CI, README that says how to regenerate. |
+| Follow the README to regenerate | machine | automate immediately | Same command from the kit folder. Human still reviews the diff. |
 | Harbor screen-share HTML | machine | automate immediately | `lockstep audit --demo`. Harbor is not a customer. |
 | Publish a case study | human | keep human | Only with permission. |
 
@@ -44,7 +46,8 @@ Record what a human still does. Classify each step. Do not guess the future prod
 - Permission to use the sandbox
 - Fixture ids and business workflows
 - Severity that a buyer will act on
-- Whether they would pay $5k
+- Whether they would pay $5k or $22k
+- Whether a panel loss or an M3C miss is acceptable for their API
 - Case study permission
 
 ## Time to finding

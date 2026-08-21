@@ -190,7 +190,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       return { id: rule.id, ok: true, detail: "thin JSON keeps variants" };
     case "IR-05":
       if (has(src, /exclude_unset|stripEmptySlots|__SPEAKEASY_UNSET__/)) return { id: rule.id, ok: false, detail: "omit/null rewriter" };
-      if (!has(kit.ts, /JSON\.stringify\(body\)/) || !has(kit.py, /json\.dumps\(body\)/)) {
+      if (!has(kit.ts, /JSON\.stringify\((?:body|payload)\)/) || !has(kit.py, /json\.dumps\(body\)/)) {
         return { id: rule.id, ok: false, detail: "body not dumped as JSON" };
       }
       return { id: rule.id, ok: true, detail: "dumps keep null and []" };

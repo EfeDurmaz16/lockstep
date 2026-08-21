@@ -11,6 +11,9 @@ api:
 generate:
   out: generated/harbor
 
+python:
+  floor: "3.9"
+
 evolve:
   before: examples/harbor/openapi.yaml
   after: examples/harbor/openapi-v2.yaml

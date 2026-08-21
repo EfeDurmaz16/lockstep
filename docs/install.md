@@ -31,7 +31,9 @@ pnpm exec lockstep generate
 pnpm exec lockstep check
 ```
 
-`pnpm exec lockstep check` is green on the stub spec `init` writes. That is generated clients vs a local reference server, not a published-client audit.
+`pnpm exec lockstep generate` writes the kit folder they own, including `ci/lockstep.yml`. When you pass a spec file it also writes `openapi.yaml` and `lockstep.yaml` so a stranger can generate again from that folder.
+
+`pnpm exec lockstep check` is green on the stub spec `init` writes. That is four claims vs a local reference server, not a published-client audit. Generated Python targets `python.floor` (default `3.9`).
 
 `pnpm exec lockstep audit --demo` runs the Harbor reference before/after from the installed package and writes `harbor-demo.html`. Harbor is not a customer. It does not need Harbor files in your repo.
 

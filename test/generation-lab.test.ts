@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareLab, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../src/generation-lab.js";
+import { claimsEligible, compareLab, formatLabSummary, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../src/generation-lab.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { groupingKind } from "../src/shape.js";
@@ -83,6 +83,28 @@ describe("generation fixtures", () => {
     const delta = compareLab(empty, next);
     expect(delta.totals.grouping_good).toEqual({ before: 10, after: 80 });
     expect(delta.from).toBe("generation-lab-0.3");
+  });
+
+  it("treats 31 to 100 operations as a separate claims band, not as the easy set", () => {
+    expect(claimsEligible(30)).toBe(true);
+    expect(claimsEligible(31)).toBe(false);
+    expect(claimsEligible(31, 100)).toBe(true);
+    expect(claimsEligible(100, 100)).toBe(true);
+    expect(claimsEligible(101, 100)).toBe(false);
+    expect(claimsEligible(0, 100)).toBe(false);
+  });
+
+  it("prints M3C from claims_ok over claims_sampled", () => {
+    const summary = {
+      version: "generation-lab-0.6",
+      benchmark_version: "2026-08-21",
+      started: "",
+      finished: "",
+      apis: [],
+      totals: { apis: 24, parsed: 24, generated: 24, ts_compile: 24, py_compile: 24, ts_usable: 24, py_usable: 24, cli_usable: 24, mcp_usable: 24, docs_usable: 24, skills_usable: 24, grouping_good: 20, grouping_dump: 2, grouping_version: 2, parser_good: 20, runtime: 8, claims_ok: 8, claims_sampled: 24 },
+      rates: { parse: 100, generate: 100, ts_compile: 100, ts_usable: 100, py_compile: 100, py_usable: 100 },
+    } as unknown as LabSummary;
+    expect(formatLabSummary(summary)).toContain("M3C claims: 8/24");
   });
 
   it("does not clobber the scored corpus when a full run parses fewer APIs", () => {

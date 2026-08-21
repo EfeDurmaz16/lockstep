@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnPython } from "./python-floor.js";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -488,7 +488,7 @@ print(json.dumps(out, default=as_jsonable))
   const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);
   writeFileSync(file, script);
   return new Promise((resolve) => {
-    const child = spawn("python3", [file], {
+    const child = spawnPython([file], {
       stdio: ["pipe", "pipe", "pipe"],
       env: {
         ...process.env,
@@ -514,10 +514,10 @@ print(json.dumps(out, default=as_jsonable))
         })),
       );
     }, 30_000);
-    child.stdout.on("data", (chunk) => {
+    child.stdout?.on("data", (chunk) => {
       stdout += String(chunk);
     });
-    child.stderr.on("data", (chunk) => {
+    child.stderr?.on("data", (chunk) => {
       stderr += String(chunk);
     });
     const cleanup = (): void => {
@@ -555,8 +555,8 @@ print(json.dumps(out, default=as_jsonable))
         }),
       );
     });
-    child.stdin.write(JSON.stringify(steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) }))));
-    child.stdin.end();
+    child.stdin?.write(JSON.stringify(steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) }))));
+    child.stdin?.end();
   });
 }
 

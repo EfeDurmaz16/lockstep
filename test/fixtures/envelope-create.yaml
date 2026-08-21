@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: Envelope API
+  version: "1"
+servers:
+  - url: http://127.0.0.1
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    RiskEvaluation:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [APPROVED, PENDING]
+        created_at: { type: string }
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer }
+        currency: { type: string }
+    Payment:
+      type: object
+      required: [id, amount_money]
+      properties:
+        id: { type: string }
+        amount_money:
+          $ref: "#/components/schemas/Money"
+        risk_evaluation:
+          $ref: "#/components/schemas/RiskEvaluation"
+    PaymentWrapper:
+      type: object
+      required: [payment]
+      additionalProperties: false
+      properties:
+        payment:
+          $ref: "#/components/schemas/Payment"
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    NewPayment:
+      type: object
+      required: [source_id]
+      properties:
+        source_id: { type: string }
+        amount_money:
+          $ref: "#/components/schemas/Money"
+    Amount:
+      type: object
+      required: [currency, value]
+      properties:
+        currency: { type: string }
+        value: { type: integer }
+    PaymentLink:
+      type: object
+      required: [id, amount]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        amount:
+          $ref: "#/components/schemas/Amount"
+        status: { type: string }
+    NewPaymentLink:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/Amount"
+    Account:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    AccountPage:
+      type: object
+      required: [result, success, errors, messages]
+      additionalProperties: false
+      properties:
+        result:
+          type: array
+          items:
+            $ref: "#/components/schemas/Account"
+        success: { type: boolean }
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        messages:
+          type: array
+          items: { type: string }
+        result_info:
+          type: object
+          additionalProperties: true
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id: { type: string }
+        email: { type: string }
+    UserEnvelope:
+      type: object
+      required: [success, errors, messages, result]
+      properties:
+        success: { type: boolean }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: integer }
+              message: { type: string }
+        messages:
+          type: array
+          items: { type: string }
+        result:
+          $ref: "#/components/schemas/User"
+security:
+  - bearer: []
+paths:
+  /v1/payments:
+    post:
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPayment"
+      responses:
+        "200":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentWrapper"
+  /v1/payments/{id}:
+    get:
+      operationId: getPayment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentWrapper"
+  /v1/payment-links:
+    post:
+      operationId: createPaymentLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPaymentLink"
+      responses:
+        "200":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentLink"
+  /v1/payment-links/{id}:
+    get:
+      operationId: getPaymentLink
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentLink"
+  /accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountPage"
+  /user:
+    get:
+      operationId: getUser
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"

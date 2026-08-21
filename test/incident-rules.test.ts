@@ -86,7 +86,7 @@ describe("incident rules on generated output", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-null-"));
     writeGenerated(dir, generateSurfaces(clear).files);
     const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-    expect(source).toContain("JSON.stringify(body)");
+    expect(source).toContain("JSON.stringify(payload)");
     expect(source).not.toContain("exclude_unset");
     const js = ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

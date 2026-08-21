@@ -54,7 +54,9 @@ pnpm lockstep trust --out lockstep-trust
 pnpm lockstep diff --observe
 ```
 
-`check` generates SDKs, starts a local reference server from the model, and compares generated TypeScript and Python to HTTP. That is not a published-client audit.
+`generate` writes the kit folder: SDKs, CLI, MCP, docs, CI, and a README that says how to regenerate. That folder is theirs. It does not claim to beat a hand-written SDK.
+
+`check` starts a local reference server from the model and proves four claims. That is not a published-client audit. M3C is 15/24 on the 24 corpus specs with 30 or fewer operations, and 7/23 on the 23 specs with 31 to 100 operations. 51 specs over 100 operations are not yet run. Five vendor slices pass. A blind panel still ships the vendor on four of five pairs.
 
 `trust` is the integrator command. It GETs the live base URL, judges the spec against the wire, and names published-SDK lag from the adapter registry. No accounts.
 

@@ -110,20 +110,59 @@ export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema 
   };
 }
 
-const ITEM_KEYS = ["items", "data", "results"];
+export const LIST_ITEM_KEYS = ["items", "data", "results", "result", "objects"];
+export const ENVELOPE_SKIP = new Set([
+  "errors",
+  "error",
+  "warnings",
+  "messages",
+  "pagination",
+  "meta",
+  "metadata",
+  "links",
+  "cursors",
+  "cursor",
+  "next_cursor",
+  "success",
+  "has_more",
+  "result_info",
+]);
+
+function firstArrayKey(object: Extract<Schema, { kind: "object" }>, schemas: Record<string, Schema>): string | undefined {
+  for (const key of LIST_ITEM_KEYS) {
+    const field = object.properties[key];
+    if (!field) continue;
+    if (resolveSchema(field, schemas).kind === "array") return key;
+  }
+  for (const [key, field] of Object.entries(object.properties)) {
+    if (ENVELOPE_SKIP.has(key)) continue;
+    if (resolveSchema(field, schemas).kind === "array") return key;
+  }
+  return undefined;
+}
 
 export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): string {
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return "$";
   const object = asObject(resolved, schemas);
   if (!object) return "$";
-  for (const key of ITEM_KEYS) {
+  const key = firstArrayKey(object, schemas);
+  return key ? `$.${key}` : "$";
+}
+
+export function envelopeItemKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
+  const object = asObject(schema, schemas);
+  if (!object) return undefined;
+  if (object.properties.id) return undefined;
+  for (const key of ["data", "payment", "customer", "order", "object"]) {
     const field = object.properties[key];
-    if (!field) continue;
-    const inner = resolveSchema(field, schemas);
-    if (inner.kind === "array") return `$.${key}`;
+    if (field && asObject(field, schemas)) return key;
   }
-  return "$";
+  for (const [key, field] of Object.entries(object.properties)) {
+    if (ENVELOPE_SKIP.has(key)) continue;
+    if (asObject(field, schemas)) return key;
+  }
+  return undefined;
 }
 
 export function createdIdPath(schema: Schema, schemas: Record<string, Schema>): string {
@@ -134,6 +173,11 @@ export function createdIdPath(schema: Schema, schemas: Record<string, Schema>): 
   if (data) {
     const inner = asObject(data, schemas);
     if (inner?.properties.id) return "$.data.id";
+  }
+  const wrap = envelopeItemKey(schema, schemas);
+  if (wrap) {
+    const inner = asObject(object.properties[wrap] ?? { kind: "any" }, schemas);
+    if (inner?.properties.id) return `$.${wrap}.id`;
   }
   return "$.id";
 }

@@ -1,20 +1,24 @@
 # Sample statement of work
 
-**Project.** Lockstep conformance audit for [Company] `[API name]`.
+**Project.** Lockstep agent-readiness kit for [Company] `[API name]`.
 
-**Scope.** One OpenAPI document. One published client family compared to sandbox HTTP. Deliverable is the folder `lockstep audit` writes today: `EXECUTIVE.md`, `FINDINGS.md`, `findings/`, `matrix.md`, `traces/`, `reproduce.sh`, `ci/lockstep.yml`, and `report.html`.
+**Scope.** One OpenAPI document. One command writes the folder they own: TypeScript SDK, Python SDK, CLI, code-mode MCP, docs, skills, `openapi.yaml`, `lockstep.yaml`, leftover `ci/lockstep.yml`, and a README that says how to regenerate. The four claims run against a reference server built from that spec. The customer owns the code. Nothing in the folder requires calling us.
 
-**Out of scope.** Hosting their API. Rewriting the service. A public docs portal. Generated replacement clients unless they set `includeGenerated`. MCP as a sold surface. Extra execution languages. A $22k kit.
+**Out of scope.** Hosting their API. Rewriting the service. A public docs portal. A hosted control plane. Accounts. Dashboards. Extra execution languages. Cloning their existing SDK style. A claim that the kit beats a hand-written vendor SDK.
 
-**Time.** 1 week.
+**Time.** Starter: about two weeks after the spec is in hand. Growth: say two months in the SOW. First Growth does not fit one calendar month.
 
-**Price.** $5,000.
+**Price.** Starter $22,000. Growth $42,000.
 
 **Acceptance.**
 
-1. `lockstep audit` writes the folder above from their spec, adapters, and sandbox HTTP.
-2. An injected client lie fails the suite with a field-level cause.
-3. The leftover `ci/lockstep.yml` is red when the lie is present and green when repaired.
-4. `lockstep audit --demo` regenerates the Harbor before/after folders and `harbor-demo.html` from a live reference run. The HTML finding counts are that run's counts. Harbor is not their API.
+1. `lockstep generate <their spec> --out kit` writes the folder from a cold spec. No prior `lockstep.yaml` is required.
+2. A stranger can follow the README and run `lockstep generate` again from that folder.
+3. `lockstep check` proves the four claims on the reference server, or names which claim failed. That is not a published-client audit.
+4. On every spec change the leftover `ci/lockstep.yml` runs generate, check, and `diff --observe`. `lockstep audit` compares published clients to live HTTP after they wire adapters.
 
-**Not promised.** A hosted control plane. Accounts. Dashboards. A green suite on a foreign customer API. A retainer. Numbers that are not in the audit folder.
+**Maintenance.** Regenerate plus conformance plus drift on every spec change.
+
+**Not promised.** A green suite on every public spec. M3C is 15/24 on the 24 corpus specs with 30 or fewer operations, and 7/23 on the 23 specs with 31 to 100 operations. 51 specs over 100 operations are not yet run. A blind-panel win against Stripe, Polar, Cloudflare, Square, or Adyen (reviewers ship the vendor on four of five pairs; Stripe is split). Async Python. Executed Go.
+
+**Also available.** A $5,000 audit of published clients vs sandbox HTTP. Credit 100% if they buy a kit within 60 days. That SOW is not this one.

@@ -8,6 +8,7 @@ import { generateSurfaces } from "./generate.js";
 import { parseOpenApi } from "./parse.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
+import { pythonArgv } from "./python-floor.js";
 
 export interface DocFence {
   lang: string;
@@ -114,7 +115,8 @@ async function runTsFence(body: string, sdk: string, cwd: string, env: NodeJS.Pr
 async function runPyFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
   writeFileSync(join(cwd, "sdk.py"), sdk);
   writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\nprint(json.dumps(row))\n`);
-  const result = await runProcess("python3", [join(cwd, "example.py")], cwd, env);
+  const py = pythonArgv();
+  const result = await runProcess(py.command, [...py.args, join(cwd, "example.py")], cwd, env);
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
   return lastJson(result.stdout);
 }

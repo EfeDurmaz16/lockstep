@@ -31,3 +31,8 @@ Harbor code-mode MCP completed 20/20 bakeoff tasks. That is not a paid-LLM sessi
 - `includeGenerated` defaults false. Customer audits compare published clients to HTTP
 - Live third-party hosts are GET only. POST only against our own reference servers
 - `lockstep trust` is GET only. Token from `LOCKSTEP_TOKEN`, never written
+- Generated Python targets `python.floor` (default `3.9`). Async Python is not shipped
+- `lockstep check` is four claims vs a reference server. It is not a published-client audit
+- M3C is 15/24 on the 24 corpus specs with 30 or fewer operations, and 7/23 on the 23 specs with 31 to 100 operations. 51 specs over 100 operations are not yet run. The mid band is worse. Failures in both bands are listed in `CAMPAIGN.md`
+- Five vendor slices pass those four claims on the reference server. A blind panel still ships the vendor on Polar, Cloudflare, Square, and Adyen. Stripe is split. The rubric win is not a ship vote
+- The kit folder is theirs. Nothing in it calls a Lockstep server. Go is generated only

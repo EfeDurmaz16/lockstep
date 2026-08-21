@@ -8,6 +8,7 @@ import { generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { needsSanitizing } from "./ident.js";
 import type { ApiIR } from "./ir.js";
+import { pythonArgv, pythonImportArgs } from "./python-floor.js";
 
 export type StageStatus = "pass" | "fail" | "skip" | "partial";
 
@@ -317,7 +318,8 @@ export async function processApi(
   stages.mcp = stage(mcp.ok ? "pass" : "fail", 0, mcp.detail);
 
   const pyFile = join(generation, "sdk.py");
-  const py = await runCommand("python3", ["-B", "-m", "py_compile", pyFile]);
+  const pyCmd = pythonArgv();
+  const py = await runCommand(pyCmd.command, [...pyCmd.args, ...pythonImportArgs(pyFile)]);
   stages.py_sdk = stage(py.ok ? "pass" : "fail", 0, py.detail);
 
   const goFile = join(generation, "sdk.go");

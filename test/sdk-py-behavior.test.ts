@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
+import { spawnPython } from "../src/python-floor.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -24,7 +24,7 @@ function runPy(dir: string, code: string, env: NodeJS.ProcessEnv = {}): Promise<
   const script = join(dir, "_probe.py");
   writeFileSync(script, `import json, os, sys, time\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nClient = sdk.${className}\n${code}\n`);
   return new Promise((resolvePromise, reject) => {
-    const child = spawn("python3", [script], {
+    const child = spawnPython([script], {
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...env },
     });
     let stdout = "";
@@ -33,10 +33,10 @@ function runPy(dir: string, code: string, env: NodeJS.ProcessEnv = {}): Promise<
       child.kill("SIGKILL");
       reject(new Error("python timed out"));
     }, 15_000);
-    child.stdout.on("data", (chunk) => {
+    child.stdout?.on("data", (chunk) => {
       stdout += chunk;
     });
-    child.stderr.on("data", (chunk) => {
+    child.stderr?.on("data", (chunk) => {
       stderr += chunk;
     });
     child.on("error", (error) => {
@@ -230,6 +230,31 @@ print(json.dumps({"id": row.get("id")}))
       );
       expect(result.stderr, result.stderr).toBe("");
       expect(JSON.parse(result.stdout).id).toBe("customer_1");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("encodes path params the same way TypeScript does", async () => {
+    const dir = writeHarborPy();
+    const server = await listen((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "ok" }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `
+client = Client(${JSON.stringify(server.url)}, "t", max_retries=0)
+try:
+    client.customers.get("$pokemon_id")
+except Exception:
+    pass
+print(json.dumps(client.last_request["url"]))
+`,
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toMatch(/\/customers\/%24pokemon_id/);
     } finally {
       await server.close();
     }

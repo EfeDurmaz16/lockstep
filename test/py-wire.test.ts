@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
+import { spawnPython } from "../src/python-floor.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { PYTHON_WIRE_PRELUDE } from "../src/py-wire.js";
 
 function runPython(script: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn("python3", [script], {
+    const child = spawnPython([script], {
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
     });
     let stdout = "";
@@ -17,10 +17,10 @@ function runPython(script: string): Promise<{ status: number | null; stdout: str
       child.kill("SIGKILL");
       reject(new Error("python timed out"));
     }, 15_000);
-    child.stdout.on("data", (chunk) => {
+    child.stdout?.on("data", (chunk) => {
       stdout += chunk;
     });
-    child.stderr.on("data", (chunk) => {
+    child.stderr?.on("data", (chunk) => {
       stderr += chunk;
     });
     child.on("error", (error) => {

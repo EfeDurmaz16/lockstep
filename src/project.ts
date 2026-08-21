@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
+import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -17,6 +18,7 @@ export interface ProjectConfig {
   baseUrl?: string;
   tokenEnv: string;
   generateOut: string;
+  pythonFloor: string;
   scenarios?: string;
   evolve?: ProjectEvolve;
   overlay?: SpecOverlay;
@@ -30,6 +32,7 @@ type RawProject = {
   scenarios?: string;
   api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
   generate?: { out?: string };
+  python?: { floor?: string };
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
 };
@@ -72,6 +75,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     tokenEnv: raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN",
     generateOut: resolve(root, raw.generate?.out ?? "generated"),
+    pythonFloor: parsePythonFloor(raw.python?.floor ?? DEFAULT_PYTHON_FLOOR).text,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
     evolve: raw.evolve || scenariosRel
       ? {

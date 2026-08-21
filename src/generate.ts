@@ -1,8 +1,10 @@
 import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
+import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
-import { referenceExample, seedRecord } from "./serve.js";
+import { referenceExample, seedId } from "./serve.js";
+import { renderCi } from "./ci-workflow.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -83,6 +85,8 @@ function goApplyAuth(api: ApiIR): string {
 export interface GenerateOptions {
   pythonLie?: boolean;
   sanitizeIds?: boolean;
+  pythonFloor?: string;
+  specText?: string;
 }
 
 function schemaTypeName(name: string): string {
@@ -205,25 +209,47 @@ function pySchemaAliases(api: ApiIR): Map<string, string> {
   return aliases;
 }
 
-function pyNamedType(schema: Schema, aliases: Map<string, string>): string | undefined {
-  if (schema.kind === "ref") return aliases.get(schema.name) ?? pyIdent(schema.name.replace(/\.(ya?ml|json)$/i, ""));
+function quoteIdent(ident: string, quote: boolean): string {
+  return quote ? JSON.stringify(ident) : ident;
+}
+
+function pyNamedType(
+  schema: Schema,
+  aliases: Map<string, string>,
+  pep604: boolean,
+  quoteRefs = false,
+  defining?: string,
+): string | undefined {
+  if (schema.kind === "ref") {
+    const ident = aliases.get(schema.name) ?? pyIdent(schema.name.replace(/\.(ya?ml|json)$/i, ""));
+    return quoteIdent(ident, quoteRefs || ident === defining);
+  }
   if (schema.kind === "object" && schema.name && aliases.has(schema.name)) {
     const ident = aliases.get(schema.name);
     if (!ident) return undefined;
-    return schema.nullable ? `${ident} | None` : ident;
+    const named = quoteIdent(ident, quoteRefs || ident === defining);
+    return schema.nullable ? pyOptional(named, pep604) : named;
   }
   return undefined;
 }
 
-function withPyNone(schema: Schema, inner: string): string {
-  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable || inner.includes("| None")) return inner;
-  return `${inner} | None`;
+function withPyNone(schema: Schema, inner: string, pep604: boolean): string {
+  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable) return inner;
+  if (inner.includes("| None") || inner.startsWith("Optional[")) return inner;
+  return pyOptional(inner, pep604);
 }
 
-function pyType(schema: Schema, aliases: Map<string, string> = new Map(), expand = false): string {
+function pyType(
+  schema: Schema,
+  aliases: Map<string, string> = new Map(),
+  expand = false,
+  pep604 = false,
+  quoteRefs = false,
+  defining?: string,
+): string {
   if (!expand) {
-    const named = pyNamedType(schema, aliases);
-    if (named) return withPyNone(schema, named);
+    const named = pyNamedType(schema, aliases, pep604, quoteRefs, defining);
+    if (named) return withPyNone(schema, named, pep604);
   }
   let inner = "object";
   switch (schema.kind) {
@@ -242,27 +268,73 @@ function pyType(schema: Schema, aliases: Map<string, string> = new Map(), expand
       inner = "bool";
       break;
     case "array":
-      inner = `list[${pyType(schema.items, aliases)}]`;
+      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining)}]`;
       break;
     case "object":
       inner = "dict[str, object]";
       break;
     case "union":
-      inner = schema.variants.map((variant) => pyType(variant, aliases)).join(" | ") || "object";
+      inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining)), pep604);
       break;
-    case "ref":
-      inner = aliases.get(schema.name) ?? "dict[str, object]";
+    case "ref": {
+      const ident = aliases.get(schema.name) ?? "dict[str, object]";
+      inner = quoteIdent(ident, (quoteRefs || ident === defining) && ident !== "dict[str, object]");
       break;
+    }
     case "any":
       inner = "object";
       break;
   }
-  return withPyNone(schema, inner);
+  return withPyNone(schema, inner, pep604);
 }
 
-function emitPyTypes(api: ApiIR, aliases: Map<string, string>): string {
+function collectSchemaRefs(schema: Schema | undefined, into: Set<string>, root?: string): void {
+  if (!schema) return;
+  if (schema.kind === "ref") {
+    into.add(schema.name);
+    return;
+  }
+  if (schema.kind === "array") collectSchemaRefs(schema.items, into, root);
+  if (schema.kind === "object") {
+    if (schema.name && schema.name !== root) into.add(schema.name);
+    for (const field of Object.values(schema.properties)) collectSchemaRefs(field, into, root);
+  }
+  if (schema.kind === "union") {
+    for (const variant of schema.variants) collectSchemaRefs(variant, into, root);
+  }
+}
+
+function orderSchemaNames(api: ApiIR): string[] {
+  const names = Object.keys(api.schemas);
+  const known = new Set(names);
+  const deps = new Map<string, Set<string>>();
+  for (const name of names) {
+    const refs = new Set<string>();
+    collectSchemaRefs(api.schemas[name], refs, name);
+    refs.delete(name);
+    for (const ref of [...refs]) {
+      if (!known.has(ref)) refs.delete(ref);
+    }
+    deps.set(name, refs);
+  }
+  const remaining = new Set(names);
+  const ordered: string[] = [];
+  const rank = (name: string): number => (api.schemas[name]?.kind === "object" ? 0 : 1);
+  const byKindThenName = (a: string, b: string): number => rank(a) - rank(b) || a.localeCompare(b);
+  while (remaining.size) {
+    const ready = [...remaining].filter((name) => [...(deps.get(name) ?? [])].every((dep) => !remaining.has(dep)));
+    const batch = (ready.length ? ready : [...remaining]).sort(byKindThenName).slice(0, ready.length || 1);
+    for (const name of batch) {
+      remaining.delete(name);
+      ordered.push(name);
+    }
+  }
+  return ordered;
+}
+
+function emitPyTypes(api: ApiIR, aliases: Map<string, string>, pep604: boolean): string {
   const parts: string[] = [];
-  for (const name of Object.keys(api.schemas).sort()) {
+  for (const name of orderSchemaNames(api)) {
     const schema = api.schemas[name];
     if (!schema) continue;
     const ident = aliases.get(name) ?? pyIdent(name);
@@ -274,7 +346,7 @@ function emitPyTypes(api: ApiIR, aliases: Map<string, string>): string {
       }
       const classOk = entries.every(([key]) => pyIdent(key) === key);
       const fields = entries.map(([key, value]) => {
-        const ty = pyType(value, aliases);
+        const ty = pyType(value, aliases, false, pep604, !classOk);
         const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
         return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
       });
@@ -284,7 +356,7 @@ function emitPyTypes(api: ApiIR, aliases: Map<string, string>): string {
           : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`,
       );
     } else {
-      parts.push(`${ident} = ${pyType(schema, aliases, true)}`);
+      parts.push(`${ident} = ${pyType(schema, aliases, true, pep604, false, ident)}`);
     }
   }
   return parts.length ? `${parts.join("\n\n")}\n\n` : "";
@@ -568,18 +640,18 @@ function tsListAll(
   }`;
 }
 
-function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string): string {
+function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean): string {
   const id = listAllId(op, "py", sanitize, ids, resourceName);
   const list = methodId(op, "py", sanitize, ids, resourceName);
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam ?? "limit";
+  const itemKey = items.replace(/^\$\./, "");
   const rows = items === "$"
     ? "page if isinstance(page, list) else []"
-    : items === "$.items"
-      ? "page.get(\"items\", []) if isinstance(page, dict) else []"
-      : "page.get(\"data\", []) if isinstance(page, dict) else []";
+    : `page.get(${JSON.stringify(itemKey)}, []) if isinstance(page, dict) else []`;
+  const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   if (!op.pagination) {
     if (!op.queryParams.length) {
       return `    def ${id}(self):
@@ -587,13 +659,13 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
         rows = ${rows}
         yield from rows`;
     }
-    return `    def ${id}(self, query: dict[str, object] | None = None):
+    return `    def ${id}(self, ${queryArg}):
         page = self.${list}(query)
         rows = ${rows}
         yield from rows`;
   }
   if (style === "page") {
-    return `    def ${id}(self, query: dict[str, object] | None = None):
+    return `    def ${id}(self, ${queryArg}):
         q = dict(query or {})
         page_no = 1
         limit = q.get(${JSON.stringify(limitKey)}, 100)
@@ -605,7 +677,7 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
                 break
             page_no += 1`;
   }
-  return `    def ${id}(self, query: dict[str, object] | None = None):
+  return `    def ${id}(self, ${queryArg}):
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         limit = q.get(${JSON.stringify(limitKey)}, 100)
@@ -648,7 +720,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
       const pathArgs = op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${tsType(p.schema, typeAliases)}`).join(", ");
       const extra: string[] = [];
-      if (op.body) extra.push(`body: ${tsType(op.body, typeAliases)}`);
+      if (op.body) extra.push(`body${op.method === "get" ? "?" : ""}: ${tsType(op.body, typeAliases)}`);
       if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
       if (op.headerParams.length) extra.push(`headers?: ${tsHeadersType(op.headerParams)}`);
       if (op.cookieParams.length) extra.push(`cookies?: ${tsHeadersType(op.cookieParams)}`);
@@ -814,7 +886,8 @@ ${aliases.join("\n")}
       }
     }
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
-${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "application/json";
+    const payload = method === "GET" || method === "HEAD" ? undefined : body;
+${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         if (value !== undefined) headers[key] = String(value);
@@ -829,7 +902,7 @@ ${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "applic
     if (unsafe && (maxRetries > 0 || opts?.idempotencyKey)) {
       headers["idempotency-key"] = opts?.idempotencyKey ?? headers["idempotency-key"] ?? globalThis.crypto.randomUUID();
     }
-    this.lastRequest = { method, url: url.toString(), headers, body };
+    this.lastRequest = { method, url: url.toString(), headers, body: payload };
     const timeoutMs = opts?.timeout ?? this.options.timeout ?? 80_000;
     let last: ApiError | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
@@ -848,7 +921,7 @@ ${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "applic
         response = await fetch(url, {
           method,
           headers,
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: payload === undefined ? undefined : JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (err) {
@@ -900,7 +973,10 @@ ${listAll.join("\n\n")}
 `;
 }
 
-function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string {
+function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9"): string {
+  const floor = parsePythonFloor(pythonFloor);
+  const pep604 = usesPep604(floor);
+  const opt = (inner: string) => pyOptional(inner, pep604);
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize);
@@ -913,13 +989,13 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
       const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
       const args = [
         "self",
-        ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases)}`),
-        ...(op.body ? [`body: ${pyType(op.body, typeAliases)}`] : []),
-        ...(op.queryParams.length ? ["query: dict[str, object] | None = None"] : []),
-        ...(op.headerParams.length ? ["headers: dict[str, object] | None = None"] : []),
-        ...(op.cookieParams.length ? ["cookies: dict[str, object] | None = None"] : []),
+        ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
+        ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
+        ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
       ];
-      const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{str(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
       const lie = buggyEmail && op.kind === "get"
         ? `
         if isinstance(data, dict) and "email" in data:
@@ -929,9 +1005,9 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false): string
         : "";
       const bodyArg = op.body ? "body" : "None";
       const queryArg = op.queryParams.length ? "query" : "None";
-      args.push("max_retries: int | None = None", "timeout: float | None = None", "idempotency_key: str | None = None");
+      args.push(`max_retries: ${opt("int")} = None`, `timeout: ${opt("float")} = None`, `idempotency_key: ${opt("str")} = None`);
       const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key`;
-      return `    def ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases)}:
+      return `    def ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
 ${pyDoc(op.summary ?? op.name)}        data = self._request(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
     }),
@@ -939,7 +1015,7 @@ ${lie}        return data`;
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
-      .map((op) => pyListAllFn(op, sanitize, ids, resource.name)),
+      .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604)),
   );
 
   const pyAliases = api.resources.map((resource) => {
@@ -954,8 +1030,9 @@ ${lie}        return data`;
     return `        self.${pyIdent(resource.name)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
 
-  const types = emitPyTypes(api, typeAliases);
+  const types = emitPyTypes(api, typeAliases, pep604);
   const extras = ["Any"];
+  if (!pep604) extras.push("Optional", "Union");
   if (types.includes("Literal[")) extras.push("Literal");
   if (types.includes("TypedDict")) extras.push("TypedDict");
   const typing = types.includes("TypedDict")
@@ -978,9 +1055,13 @@ import uuid
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
+from urllib.parse import quote as _urlquote, urlencode
 ${typing}
 
 __doc__ = "Generated HTTP client. This client is sync and async is not generated."
+
+def _path_seg(value: object) -> str:
+    return _urlquote(str(value), safe="-_.!~*'()/")
 
 ${types}${stream
     ? `def _parse_sse(text: str) -> list[object]:
@@ -1014,7 +1095,7 @@ ${types}${stream
 
 
 class ApiError(RuntimeError):
-    def __init__(self, status: int, body: object = None, request_id: str | None = None) -> None:
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None) -> None:
         self.status = status
         self.body = body
         self.request_id = request_id
@@ -1037,7 +1118,7 @@ class TimeoutError(ApiError):
     pass
 
 
-def _error_from_status(status: int, body: object = None, request_id: str | None = None) -> ApiError:
+def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None) -> ApiError:
     if status in (401, 403):
         return AuthenticationError(status, body, request_id)
     if status == 429:
@@ -1048,7 +1129,7 @@ def _error_from_status(status: int, body: object = None, request_id: str | None 
 
 
 class ${className}:
-    def __init__(self, base_url: str, token: str | None = None, max_retries: int | None = None, timeout: float | None = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token if token is not None else os.environ.get("LOCKSTEP_TOKEN")
         self.max_retries = max_retries
@@ -1057,17 +1138,16 @@ class ${className}:
         self.last_response = None
 ${pyAliases.join("\n")}
 
-    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, retry: bool = False, extra_headers: dict[str, object] | None = None, extra_cookies: dict[str, object] | None = None, max_retries: int | None = None, timeout: float | None = None, idempotency_key: str | None = None) -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
         url = self.base_url + path
         if query:
-            from urllib.parse import urlencode
             encoded = urlencode({key: value for key, value in query.items() if value is not None})
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": "application/json", "user-agent": "lockstep-generated/0.1"}
 ${pyApplyAuth(api)}
         data = None
-        if body is not None:
+        if method not in ("GET", "HEAD") and body is not None:
             headers["content-type"] = "application/json"
             data = json.dumps(body).encode()
         if extra_headers:
@@ -1084,7 +1164,7 @@ ${pyApplyAuth(api)}
             headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
         timeout_s = self.timeout if timeout is None else timeout
-        last: ApiError | None = None
+        last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
             request = urllib.request.Request(url, data=data, headers=headers, method=method)
             try:
@@ -1217,7 +1297,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
-        hasBody: Boolean(op.body),
+        hasBody: Boolean(op.body) && op.method !== "get",
       };
     }),
   );
@@ -1568,11 +1648,17 @@ This folder is a generated Lockstep kit for ${api.name}.
 
 Use the TypeScript SDK, the Python SDK, the CLI, or MCP \`search\` then \`execute\`. Do not invent operations. The catalog lives in process, not in the model context. Cap is 15 tools.
 
+The customer owns this folder. Nothing here calls a Lockstep server.
+
 ## Commands
 
 - Test: \`lockstep check\`
 - Regenerate: \`lockstep generate\`
 - Inspect: \`lockstep inspect\`
+- Drift: \`lockstep diff --observe\`
+- Published clients: \`lockstep audit\`
+
+On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
 
 Token is \`LOCKSTEP_TOKEN\`. Never write it into this folder, reports, or traces.
 `;
@@ -1580,15 +1666,15 @@ Token is \`LOCKSTEP_TOKEN\`. Never write it into this folder, reports, or traces
 
 function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
   for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.body && !op.stream);
+    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
     if (get) return { resource, op: get };
   }
   for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body && !op.stream);
+    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) return { resource, op: list };
   }
   for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && !op.body && !op.stream);
+    const get = resource.operations.find((op) => op.kind === "get" && !op.stream);
     if (get) return { resource, op: get };
   }
   for (const resource of api.resources) {
@@ -1602,7 +1688,7 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
 }
 
 function exampleArg(api: ApiIR, resource: Resource): string {
-  return JSON.stringify(seedRecord(resource, 1, api.schemas).id);
+  return JSON.stringify(seedId(resource, 1, api.schemas));
 }
 
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
@@ -1616,20 +1702,21 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const pyIds = methodIds(api, "py", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
+  const passBody = Boolean(op.body) && op.method !== "get";
   const tsArgs = [
     ...op.pathParams.map(() => exampleArg(api, resource)),
-    ...(op.body ? ["{ /* body */ }"] : []),
+    ...(passBody ? ["{ /* body */ }"] : []),
   ].join(", ");
   const pyArgs = [
     ...op.pathParams.map(() => exampleArg(api, resource)),
-    ...(op.body ? ["{}"] : []),
+    ...(passBody ? ["{}"] : []),
   ].join(", ");
   const expected = referenceExample(api, resource, op);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && !op.body && !op.stream,
+    runnable: expected !== undefined && (!op.body || op.method === "get") && !op.stream,
   };
 }
 
@@ -1646,8 +1733,8 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation): KitCall {
   const ns = jsIdent(resource.name);
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
-  const seed = String(seedRecord(resource, 1, api.schemas).id);
-  const args = op.pathParams.map(() => JSON.stringify(seedRecord(resource, 1, api.schemas).id)).join(", ");
+  const seed = String(seedId(resource, 1, api.schemas));
+  const args = op.pathParams.map(() => JSON.stringify(seedId(resource, 1, api.schemas))).join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, seed]);
   return {
     resource: resource.name,
@@ -1662,14 +1749,14 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation): KitCall {
 export function kitCalls(api: ApiIR): KitCall[] {
   const calls: KitCall[] = [];
   for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.body && !op.stream);
+    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
     if (get) {
       calls.push(toKitCall(api, resource, get));
       break;
     }
   }
   for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body && !op.stream);
+    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) {
       calls.push(toKitCall(api, resource, list));
       break;
@@ -1677,7 +1764,9 @@ export function kitCalls(api: ApiIR): KitCall[] {
   }
   if (!calls.length) {
     const picked = pickExample(api);
-    if (picked && !picked.op.stream && !picked.op.body) calls.push(toKitCall(api, picked.resource, picked.op));
+    if (picked && !picked.op.stream && (!picked.op.body || picked.op.method === "get")) {
+      calls.push(toKitCall(api, picked.resource, picked.op));
+    }
   }
   return calls;
 }
@@ -1782,6 +1871,38 @@ function generateDocs(api: ApiIR): string {
       "",
     );
   }
+  lines.push(
+    "## Ownership",
+    "",
+    "You own this folder. Nothing here requires calling Lockstep. Token is `LOCKSTEP_TOKEN`. Do not commit it.",
+    "",
+    "## Regenerate",
+    "",
+    "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
+    "",
+    "```bash",
+    "lockstep generate",
+    "```",
+    "",
+    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
+    "",
+    "## Maintenance",
+    "",
+    "On every spec change:",
+    "",
+    "1. Update `openapi.yaml`.",
+    "2. `lockstep generate`",
+    "3. `lockstep check` proves the four claims against a reference server built from that spec.",
+    "4. `lockstep diff --observe` records predicted drift.",
+    "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
+    "",
+    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
+    "",
+    "## Limits",
+    "",
+    "This kit ships proof. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the claim.",
+    "",
+  );
   lines.push("## Resources", "");
   const compact = api.source.operationCount > COMPACT_DOCS_OPS;
   for (const resource of api.resources) {
@@ -1859,11 +1980,44 @@ export interface GenerateResult {
   files: Record<string, string>;
 }
 
+function generateKitProject(api: ApiIR, floor: string): string {
+  return `# ${api.name} kit. You own this folder.
+# Token comes from the environment named in api.tokenEnv. Do not commit it.
+
+name: ${JSON.stringify(api.name)}
+
+api:
+  spec: ./openapi.yaml
+  tokenEnv: LOCKSTEP_TOKEN
+
+generate:
+  out: .
+
+python:
+  floor: ${JSON.stringify(floor)}
+`;
+}
+
+function generatePyProject(api: ApiIR, floor: string): string {
+  const parsed = parsePythonFloor(floor);
+  const slug = api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
+  return `[project]
+name = ${JSON.stringify(slug)}
+version = "0.0.0"
+requires-python = ${JSON.stringify(pythonRequires(parsed))}
+dependencies = [
+  "typing-extensions>=4.1.0; python_version < '3.11'",
+]
+`;
+}
+
 export function generateSurfaces(api: ApiIR, options?: GenerateOptions): GenerateResult {
   const sanitize = options?.sanitizeIds !== false;
+  const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize),
-    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize),
+    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor),
+    "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
     "mcp.ts": generateMcp(api, sanitize),
@@ -1871,7 +2025,12 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "adapter.py": generateAdapterPy(api),
     "README.md": generateDocs(api),
     "AGENTS.md": generateAgentsMd(api),
+    "ci/lockstep.yml": renderCi(),
   };
+  if (options?.specText !== undefined) {
+    files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
+    files["lockstep.yaml"] = generateKitProject(api, pythonFloor);
+  }
   try {
     const irJson = JSON.stringify(api, null, 2);
     if (irJson.length < 1_500_000) files["ir.json"] = irJson;

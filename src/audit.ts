@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { spawn } from "node:child_process";
 import ts from "typescript";
 import { parse as parseYaml } from "yaml";
 import type { ApiIR } from "./ir.js";
@@ -10,6 +9,7 @@ import { parseOpenApi } from "./parse.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
+import { pythonImportArgs, spawnPython } from "./python-floor.js";
 import { formatFailures } from "./format.js";
 import type { Mismatch } from "./harness.js";
 import { executeScenario, parseScenarioDoc, type ClientTarget, type Scenario, type ScenarioDoc, type ScenarioRun } from "./scenario.js";
@@ -25,6 +25,9 @@ import {
   surfaceLag,
   type SurfaceLag,
 } from "./adapt.js";
+import { renderCi } from "./ci-workflow.js";
+
+export { renderCi };
 
 export type AuditMode = "static" | "replay" | "live";
 
@@ -139,7 +142,7 @@ function compileTs(source: string): boolean {
 
 function compilePy(file: string): Promise<boolean> {
   return new Promise((resolvePromise) => {
-    const child = spawn("python3", ["-m", "py_compile", file], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawnPython(pythonImportArgs(file), { stdio: ["ignore", "ignore", "pipe"] });
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       resolvePromise(false);
@@ -657,33 +660,6 @@ set -eu
 BASE="\${1:?base url}"
 : "\${${envName}:?set ${envName}}"
 pnpm lockstep audit --config ${JSON.stringify(hint)} --base-url "$BASE" --out ./lockstep-audit
-`;
-}
-
-export function renderCi(): string {
-  return `name: lockstep
-on:
-  push:
-  pull_request:
-jobs:
-  api:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm lockstep inspect
-      - run: pnpm lockstep generate
-      # Four claims: SDK=HTTP, CLI=SDK, MCP execute=SDK, docs run.
-      - run: pnpm lockstep check
-      - run: pnpm lockstep diff --observe
-      - run: pnpm lockstep audit --out lockstep-audit
-        env:
-          LOCKSTEP_TOKEN: \${{ secrets.LOCKSTEP_TOKEN }}
 `;
 }
 

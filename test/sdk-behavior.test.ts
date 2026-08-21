@@ -77,7 +77,7 @@ describe("generated TypeScript client behavior", () => {
     expect(() => validateValue({ kind: "string", nullable: false }, null)).toThrow(/expected string/);
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toMatch(/phone\??: string \| null/);
-    expect(files["sdk.py"]).toMatch(/phone: str \| None|phone: NotRequired\[str \| None\]/);
+    expect(files["sdk.py"]).toMatch(/phone: Optional\[str\]|phone: NotRequired\[Optional\[str\]\]|phone: str \| None|phone: NotRequired\[str \| None\]/);
   });
 
   it("sleeps for Retry-After before the second GET (TS-03, IR-01)", async () => {

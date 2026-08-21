@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
-import { asObject, resolveSchema } from "./schema.js";
+import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, schemaName } from "./schema.js";
+import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
@@ -89,9 +90,65 @@ function firstError(op: Operation, fallback: number): number {
   return op.errorStatuses.find((status) => status >= 400 && status < 500) ?? fallback;
 }
 
-function exampleValue(schema: Schema, key: string, index: number, schemas: Record<string, Schema> = {}, depth = 0): unknown {
-  if (depth > 6) return null;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const EXAMPLE_DEPTH = 10;
+
+function pickUnionExample(
+  schema: Extract<Schema, { kind: "union" }>,
+  index: number,
+  schemas: Record<string, Schema>,
+): { variant: Schema; tag?: string } | undefined {
+  const disc = schema.discriminator;
+  const tags = disc ? Object.keys(disc.mapping) : [];
+  const tag = tags[index % Math.max(tags.length, 1)];
+  const mapped = tag && disc ? disc.mapping[tag] : undefined;
+  if (mapped) {
+    const variant =
+      schema.variants.find((item) => (item.kind === "object" || item.kind === "ref") && item.name === mapped) ??
+      schemas[mapped] ??
+      schema.variants.find((item) => schemaName(item) === mapped);
+    if (variant) return { variant, tag };
+  }
+  const objects = schema.variants.filter((variant) => resolveSchema(variant, schemas).kind === "object");
+  const scalars = schema.variants.filter((variant) => {
+    const kind = resolveSchema(variant, schemas).kind;
+    return kind === "string" || kind === "integer" || kind === "number" || kind === "boolean";
+  });
+  // Expandable fields are string | Object. Prefer the id, not the expanded object.
+  if (scalars.length && objects.length) return { variant: scalars[index % scalars.length]! };
+  if (objects.length) return { variant: objects[index % objects.length]! };
+  const fallback = schema.variants[index % Math.max(schema.variants.length, 1)];
+  return fallback ? { variant: fallback } : undefined;
+}
+
+export function exampleValue(
+  schema: Schema,
+  key: string,
+  index: number,
+  schemas: Record<string, Schema> = {},
+  depth = 0,
+  seen: Set<string> = new Set(),
+): unknown {
   const resolved = resolveSchema(schema, schemas);
+  if (depth > EXAMPLE_DEPTH) {
+    if (resolved.kind === "array") return [];
+    if (resolved.kind === "object") {
+      const stub: Record<string, unknown> = {};
+      for (const field of resolved.required) {
+        const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
+        const fieldKind = resolveSchema(fieldSchema, schemas).kind;
+        if (fieldKind === "object" || fieldKind === "array" || fieldKind === "union") continue;
+        stub[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, seen);
+      }
+      return stub;
+    }
+    if (resolved.kind === "union" || resolved.kind === "any" || resolved.kind === "ref") {
+      return "nullable" in resolved && resolved.nullable ? null : {};
+    }
+  }
   if (resolved.kind === "string") {
     if (resolved.enum?.length) return resolved.enum[index % resolved.enum.length];
     if (resolved.format === "email" || key === "email") return `user${index}@example.com`;
@@ -101,45 +158,122 @@ function exampleValue(schema: Schema, key: string, index: number, schemas: Recor
   if (resolved.kind === "integer" || resolved.kind === "number") return index;
   if (resolved.kind === "boolean") return true;
   if (resolved.kind === "array") {
-    return resolved.items ? [exampleValue(resolved.items, key, index, schemas, depth + 1)] : [];
+    return resolved.items ? [exampleValue(resolved.items, key, index, schemas, depth + 1, seen)] : [];
   }
   if (resolved.kind === "union") {
     const disc = resolved.discriminator;
-    const tags = disc ? Object.keys(disc.mapping) : [];
-    const tag = tags[index % Math.max(tags.length, 1)];
-    const mapped = tag && disc ? disc.mapping[tag] : undefined;
-    const variant =
-      (mapped
-        ? resolved.variants.find((item) => (item.kind === "object" || item.kind === "ref") && item.name === mapped)
-        : undefined) ??
-      (mapped ? schemas[mapped] : undefined) ??
-      resolved.variants[index % Math.max(resolved.variants.length, 1)];
-    if (!variant) return null;
-    const inner = exampleValue(variant, key, index, schemas, depth + 1);
-    if (disc && tag && typeof inner === "object" && inner !== null && !Array.isArray(inner)) {
-      return { ...inner, [disc.property]: tag };
-    }
+    const picked = pickUnionExample(resolved, index, schemas);
+    if (!picked) return resolved.nullable ? null : {};
+    const inner = exampleValue(picked.variant, key, index, schemas, depth + 1, seen);
+    if (disc && picked.tag && isRecord(inner)) return { ...inner, [disc.property]: picked.tag };
     return inner;
   }
   if (resolved.kind === "object") {
+    const name = resolved.name ?? `anon:${key}`;
+    if (seen.has(name) && depth > 0) {
+      const stub: Record<string, unknown> = {};
+      for (const field of resolved.required) {
+        const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
+        const fieldKind = resolveSchema(fieldSchema, schemas).kind;
+        if (fieldKind === "object" || fieldKind === "array" || fieldKind === "union") continue;
+        stub[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, seen);
+      }
+      return stub;
+    }
+    const next = new Set(seen);
+    next.add(name);
     const record: Record<string, unknown> = {};
     for (const [field, fieldSchema] of Object.entries(resolved.properties)) {
-      record[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1);
+      const fieldKind = resolveSchema(fieldSchema, schemas).kind;
+      if (ENVELOPE_SKIP.has(field) && fieldKind === "array") {
+        record[field] = [];
+        continue;
+      }
+      record[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, next);
+    }
+    for (const field of resolved.required) {
+      if (field in record) continue;
+      const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
+      record[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, next);
     }
     return record;
   }
-  return null;
+  return {};
 }
 
-function stableDefaults(schema: Schema, schemas: Record<string, Schema>): Record<string, unknown> {
-  const object = asObject(schema, schemas);
-  const record: Record<string, unknown> = {};
-  if (!object) return record;
-  for (const [key, field] of Object.entries(object.properties)) {
-    if (key === "id" || key === "created_at") continue;
-    record[key] = exampleValue(field, key, 0, schemas);
+function mergeCompatible(
+  schema: Schema,
+  base: unknown,
+  overlay: unknown,
+  schemas: Record<string, Schema>,
+): unknown {
+  const resolved = resolveSchema(schema, schemas);
+  if (overlay === undefined) return base;
+  if (!isRecord(overlay)) {
+    return specWireFindings(resolved, overlay, schemas).some((finding) => finding.kind === "type") ? base : overlay;
   }
-  return record;
+  if (resolved.kind !== "object") return base;
+  const out = isRecord(base) ? { ...base } : {};
+  for (const [key, value] of Object.entries(overlay)) {
+    const field = resolved.properties[key];
+    if (!field) continue;
+    const fieldResolved = resolveSchema(field, schemas);
+    if (fieldResolved.kind === "object" && isRecord(value) && isRecord(out[key])) {
+      out[key] = mergeCompatible(fieldResolved, out[key], value, schemas);
+      continue;
+    }
+    const bad = specWireFindings(fieldResolved, value, schemas).some(
+      (finding) => finding.kind === "type" || finding.kind === "missing_required",
+    );
+    if (!bad) out[key] = value;
+  }
+  return out;
+}
+
+function setItems(page: unknown, itemsPath: string, rows: unknown[]): unknown {
+  if (itemsPath === "$") {
+    if (!isRecord(page)) return rows;
+    for (const key of LIST_ITEM_KEYS) {
+      if (Array.isArray(page[key])) {
+        page[key] = rows;
+        return page;
+      }
+    }
+    for (const [key, value] of Object.entries(page)) {
+      if (ENVELOPE_SKIP.has(key)) continue;
+      if (Array.isArray(value)) {
+        page[key] = rows;
+        return page;
+      }
+    }
+    return page;
+  }
+  if (!isRecord(page)) return { [itemsPath.replace(/^\$\./, "")]: rows };
+  const key = itemsPath.replace(/^\$\./, "").split(".")[0] || "data";
+  page[key] = rows;
+  return page;
+}
+
+export function shapeSuccess(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+  options?: { index?: number; overlay?: unknown; itemsPath?: string; items?: unknown[] },
+): unknown {
+  const index = options?.index ?? 1;
+  const itemsPath = options?.itemsPath ?? listItemsPath(schema, schemas);
+  const resolved = resolveSchema(schema, schemas);
+  if (itemsPath === "$" && options?.items && resolved.kind === "array") return options.items;
+  const shaped = exampleValue(schema, "value", index, schemas);
+  const withItems = options?.items ? setItems(shaped, itemsPath, options.items) : shaped;
+  const wrapKey = envelopeItemKey(schema, schemas);
+  if (options?.overlay !== undefined && wrapKey && isRecord(withItems)) {
+    const field = asObject(schema, schemas)?.properties[wrapKey];
+    if (field) {
+      withItems[wrapKey] = mergeCompatible(field, withItems[wrapKey], options.overlay, schemas);
+      return withItems;
+    }
+  }
+  return options?.overlay !== undefined ? mergeCompatible(schema, withItems, options.overlay, schemas) : withItems;
 }
 
 function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
@@ -148,9 +282,19 @@ function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>)
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
   const object = asObject(resolved, schemas);
   if (object) {
-    for (const key of ["items", "data", "results", "objects"]) {
+    for (const key of LIST_ITEM_KEYS) {
       const field = object.properties[key];
       if (!field) continue;
+      const inner = resolveSchema(field, schemas);
+      if (inner.kind === "array") return resolveSchema(inner.items, schemas);
+    }
+    const wrap = envelopeItemKey(object, schemas);
+    if (wrap) {
+      const field = object.properties[wrap];
+      if (field) return asObject(field, schemas) ?? resolveSchema(field, schemas);
+    }
+    for (const [key, field] of Object.entries(object.properties)) {
+      if (ENVELOPE_SKIP.has(key)) continue;
       const inner = resolveSchema(field, schemas);
       if (inner.kind === "array") return resolveSchema(inner.items, schemas);
     }
@@ -167,6 +311,17 @@ function typedSeedId(item: Schema | undefined, resource: Resource, index: number
   return `${resource.singular}_${index}`;
 }
 
+export function seedId(resource: Resource, index: number, schemas: Record<string, Schema>): string | number {
+  const record = seedRecord(resource, index, schemas);
+  if (record.id !== undefined && (typeof record.id === "string" || typeof record.id === "number")) {
+    return record.id;
+  }
+  const get = resource.operations.find((op) => op.kind === "get");
+  const idField = get ? asObject(get.success, schemas)?.properties.id : undefined;
+  const item = itemSchema(get?.success, schemas);
+  return typedSeedId(item ?? (idField ? get!.success : undefined), resource, index, schemas);
+}
+
 export function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
   const getItem = itemSchema(resource.operations.find((op) => op.kind === "get")?.success, schemas);
   const listItem = itemSchema(
@@ -181,8 +336,8 @@ export function seedRecord(resource: Resource, index: number, schemas: Record<st
     const value = exampleValue(schema, resource.singular, index, schemas);
     if (typeof value === "object" && value !== null && !Array.isArray(value)) Object.assign(record, value);
   }
-  record.id = id;
   const object = item ? asObject(item, schemas, record) : undefined;
+  record.id = id;
   if (object?.properties.created_at && record.created_at === undefined) {
     record.created_at = CLOCK;
   }
@@ -195,23 +350,11 @@ function hasProp(schema: Schema | undefined, key: string, schemas: Record<string
   return Boolean(schema && asObject(schema, schemas)?.properties[key]);
 }
 
-function pickKnown(
-  record: Record<string, unknown>,
-  schema: Schema | undefined,
-  schemas: Record<string, Schema>,
-): Record<string, unknown> {
-  const object = schema ? asObject(schema, schemas) : undefined;
-  if (!object) return record;
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(object.properties)) {
-    if (key in record) out[key] = record[key];
-  }
-  return out;
-}
-
 export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
   if (op.stream) return undefined;
-  if (op.kind === "get") return seedRecord(resource, 1, ir.schemas);
+  if (op.kind === "get") {
+    return shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) });
+  }
   if (op.kind === "list") {
     const rows = [1, 2, 3, 4, 5]
       .map((index) => seedRecord(resource, index, ir.schemas))
@@ -227,31 +370,26 @@ function wrapList(
   next: string | null,
   schemas: Record<string, Schema>,
 ): unknown {
-  const itemsPath = op.pagination?.itemsPath ?? "$";
-  if (itemsPath === "$") return rows;
-  if (itemsPath === "$.data") {
-    const page: Record<string, unknown> = { data: rows };
-    if (hasProp(op.success, "next_cursor", schemas)) page.next_cursor = next;
-    return page;
-  }
-  if (itemsPath === "$.items") {
-    const page: Record<string, unknown> = { items: rows };
-    if (hasProp(op.success, "pagination", schemas)) {
-      const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
-      const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;
-      const pagination: Record<string, unknown> = {};
-      if (paginationShape?.properties.total_count) pagination.total_count = rows.length;
-      if (paginationShape?.properties.max_page) pagination.max_page = next ? 2 : 1;
-      page.pagination = pagination;
-    }
-    return page;
-  }
-  const key = itemsPath.replace(/^\$\./, "").split(".")[0] || "data";
-  const page: Record<string, unknown> = { [key]: rows };
+  const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
+  const itemType = itemSchema(op.success, schemas);
+  const items = itemType
+    ? rows.map((row, index) => {
+        const shaped = shapeSuccess(itemType, schemas, { index: index + 1, overlay: row });
+        return isRecord(shaped) ? shaped : row;
+      })
+    : rows;
+  const page = shapeSuccess(op.success, schemas, { index: 0, itemsPath, items });
+  if (!isRecord(page)) return page;
   if (hasProp(op.success, "next_cursor", schemas)) page.next_cursor = next;
   if (hasProp(op.success, "count", schemas)) page.count = rows.length;
   if (hasProp(op.success, "next", schemas)) page.next = next;
   if (hasProp(op.success, "previous", schemas)) page.previous = null;
+  if (hasProp(op.success, "pagination", schemas) && isRecord(page.pagination)) {
+    const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
+    const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;
+    if (paginationShape?.properties.total_count) page.pagination.total_count = rows.length;
+    if (paginationShape?.properties.max_page) page.pagination.max_page = next ? 2 : 1;
+  }
   return page;
 }
 
@@ -357,22 +495,21 @@ export async function startReferenceServer(
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const n = (counters.get(resource.name) ?? 0) + 1;
         counters.set(resource.name, n);
-        const record: Record<string, unknown> = {
-          ...stableDefaults(op.success, ir.schemas),
-          ...stableDefaults(op.body ?? { kind: "any" }, ir.schemas),
-          ...body,
-          id: `${resource.singular}_${n}`,
-        };
-        if (hasProp(op.success, "created_at", ir.schemas)) record.created_at = CLOCK;
-        const stored = pickKnown(record, op.success, ir.schemas);
-        if (record.id !== undefined) stored.id = record.id;
-        store.set(String(stored.id), stored);
-        return send(op.successStatus || 201, stored);
+        const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
+        const idValue = typedSeedId(itemType, resource, n, ir.schemas);
+        const item = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...body, id: idValue } });
+        const stored = isRecord(item) ? item : { id: idValue };
+        if (asObject(itemType, ir.schemas)?.properties.id) stored.id = idValue;
+        if (hasProp(itemType, "created_at", ir.schemas)) stored.created_at = CLOCK;
+        store.set(String(stored.id ?? idValue), stored);
+        return send(op.successStatus || 201, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: stored }));
       }
 
       if (op.kind === "get") {
         const record = id ? store.get(id) : undefined;
-        return record ? send(op.successStatus || 200, record) : send(firstError(op, 404), { error: "not_found" });
+        return record
+          ? send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: record }))
+          : send(firstError(op, 404), { error: "not_found" });
       }
 
       if (op.kind === "update") {
@@ -382,10 +519,12 @@ export async function startReferenceServer(
         const body = JSON.parse(raw) as Record<string, unknown>;
         const invalid = bodyError(body, op.body, ir.schemas, false);
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
-        const next = pickKnown({ ...record, ...body, id: record.id }, op.success, ir.schemas);
+        const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
+        const nextRaw = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...record, ...body, id: record.id } });
+        const next = isRecord(nextRaw) ? nextRaw : { ...record, ...body };
         if (record.id !== undefined) next.id = record.id;
-        store.set(String(next.id), next);
-        return send(op.successStatus || 200, next);
+        store.set(String(next.id ?? id), next);
+        return send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: next }));
       }
 
       if (op.kind === "delete") {

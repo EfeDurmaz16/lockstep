@@ -1,6 +1,6 @@
 # Generation
 
-`lockstep generate` writes developer and agent surfaces from the IR.
+`lockstep generate` writes the kit folder from the IR. The customer owns that folder.
 
 ```bash
 pnpm lockstep generate
@@ -18,7 +18,11 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 
 `lockstep adapt` writes a draft that calls the official package. Review it before audit. That is not this generate output.
-| `README.md` | Human docs for the generated kit |
+| `README.md` | Ownership, regenerate, maintenance, and human docs |
+| `AGENTS.md` | Agent commands: check, generate, diff, audit |
+| `ci/lockstep.yml` | Leftover workflow: inspect, generate, check, diff --observe, audit |
+| `openapi.yaml` | Copy of the input spec when generate is given a file |
+| `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
 | `skills/` | Agent skills that match CLI `resource verb` names |
 
 Sanitize operation ids by default. Pass `--no-sanitize` only when you need the raw OpenAPI ids.

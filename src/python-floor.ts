@@ -1,0 +1,80 @@
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+
+export const DEFAULT_PYTHON_FLOOR = "3.9";
+export const PYTHON_CEILING = "3.13";
+
+export interface PythonFloor {
+  text: string;
+  minor: number;
+}
+
+export function parsePythonFloor(raw?: string | number): PythonFloor {
+  const text = raw === undefined || raw === "" ? DEFAULT_PYTHON_FLOOR : String(raw).trim();
+  const match = /^3(?:\.(1[0-4]|[0-9]))?$/.exec(text);
+  if (!match) throw new Error(`python.floor must be 3.9-3.14, got ${JSON.stringify(text)}`);
+  const minor = text === "3" ? 9 : Number(text.slice(2));
+  if (minor < 9) throw new Error(`python.floor must be at least 3.9, got ${text}`);
+  return { text: `3.${minor}`, minor };
+}
+
+export function usesPep604(floor: PythonFloor): boolean {
+  return floor.minor >= 10;
+}
+
+export function pyOptional(inner: string, pep604: boolean): string {
+  if (inner.startsWith("Optional[") && inner.endsWith("]")) return inner;
+  if (inner.endsWith(" | None")) {
+    return pep604 ? inner : `Optional[${inner.slice(0, -7)}]`;
+  }
+  return pep604 ? `${inner} | None` : `Optional[${inner}]`;
+}
+
+export function pyUnion(parts: string[], pep604: boolean): string {
+  const clean = parts.filter(Boolean);
+  if (!clean.length) return "object";
+  if (clean.length === 1) return clean[0] ?? "object";
+  return pep604 ? clean.join(" | ") : `Union[${clean.join(", ")}]`;
+}
+
+export function pythonRequires(floor: PythonFloor): string {
+  return `>=${floor.text}`;
+}
+
+export function pythonArgv(floor: PythonFloor | string = DEFAULT_PYTHON_FLOOR): { command: string; args: string[] } {
+  const parsed = typeof floor === "string" ? parsePythonFloor(floor) : floor;
+  return {
+    command: "uv",
+    args: ["run", "--python", parsed.text, "--with", "typing-extensions", "python"],
+  };
+}
+
+export const PYTHON_IMPORT_PROBE = [
+  "import importlib.util, sys, typing",
+  "path = sys.argv[1]",
+  "spec = importlib.util.spec_from_file_location('lockstep_generated_sdk', path)",
+  "if spec is None or spec.loader is None:",
+  "    raise SystemExit('cannot load')",
+  "mod = importlib.util.module_from_spec(spec)",
+  "sys.modules['lockstep_generated_sdk'] = mod",
+  "spec.loader.exec_module(mod)",
+  "for name in dir(mod):",
+  "    if name.startswith('_'):",
+  "        continue",
+  "    obj = getattr(mod, name)",
+  "    if isinstance(obj, type) and getattr(obj, '__annotations__', None):",
+  "        typing.get_type_hints(obj)",
+  "print('ok')",
+].join("\n");
+
+export function pythonImportArgs(sdkPath: string): string[] {
+  return ["-c", PYTHON_IMPORT_PROBE, sdkPath];
+}
+
+export function spawnPython(
+  scriptArgs: string[],
+  options: SpawnOptions & { floor?: PythonFloor | string } = {},
+): ChildProcess {
+  const { floor, ...spawnOpts } = options;
+  const { command, args } = pythonArgv(floor);
+  return spawn(command, [...args, ...scriptArgs], { stdio: ["pipe", "pipe", "pipe"], ...spawnOpts });
+}

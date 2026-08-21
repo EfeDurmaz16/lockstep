@@ -1,0 +1,91 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces } from "../src/generate.js";
+import { writeGenerated } from "../src/write.js";
+import { runLocalCheck } from "../src/check.js";
+import { loadProjectFile } from "../src/project.js";
+import { renderCi } from "../src/ci-workflow.js";
+
+const specPath = resolve("test/fixtures/kit-cold.yaml");
+const specText = readFileSync(specPath, "utf8");
+const sow = readFileSync(resolve("docs/gtm/sow.md"), "utf8");
+
+describe("kit deliverable", () => {
+  it("writes a self-owned folder from a cold spec and a stranger can regenerate", async () => {
+    const ir = parseOpenApi(specPath, specText);
+    const first = generateSurfaces(ir, { specText }).files;
+    expect(first["openapi.yaml"]).toContain("Cold Notes");
+    expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
+    expect(first["lockstep.yaml"]).toContain("out: .");
+    expect(first["ci/lockstep.yml"]).toBe(renderCi());
+    expect(first["README.md"]).toContain("## Ownership");
+    expect(first["README.md"]).toContain("You own this folder");
+    expect(first["README.md"]).toContain("lockstep generate");
+    expect(first["README.md"]).toContain("lockstep check");
+    expect(first["README.md"]).toContain("lockstep diff --observe");
+    expect(first["README.md"]).toContain("lockstep audit");
+    expect(first["README.md"]).toContain("does not claim to beat a hand-written SDK");
+    expect(first["README.md"]).not.toMatch(/beats the (vendor|hand-written)/i);
+    expect(first["AGENTS.md"]).toContain("lockstep diff --observe");
+    expect(first["sdk.ts"]).toContain("listNotes");
+    expect(first["sdk.py"]).toContain("listNotes");
+
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-kit-"));
+    writeGenerated(dir, first);
+    const project = loadProjectFile(join(dir, "lockstep.yaml"));
+    expect(project.spec).toBe(join(dir, "openapi.yaml"));
+    expect(project.generateOut).toBe(dir);
+
+    const copied = readFileSync(join(dir, "openapi.yaml"), "utf8");
+    const again = generateSurfaces(parseOpenApi(join(dir, "openapi.yaml"), copied), { specText: copied }).files;
+    expect(again["sdk.ts"]).toContain("getNote");
+    expect(again["ci/lockstep.yml"]).toBe(first["ci/lockstep.yml"]);
+
+    const check = await runLocalCheck(ir, { limit: 6, claims: true });
+    expect(check.ok, check.lines.join("\n")).toBe(true);
+    expect(check.claims.every((claim) => claim.ok)).toBe(true);
+  });
+
+  it("keeps a correct Harbor kit green after the kit files are added", async () => {
+    const harborPath = resolve("examples/harbor/openapi.yaml");
+    const harborText = readFileSync(harborPath, "utf8");
+    const harbor = parseOpenApi(harborPath, harborText);
+    const files = generateSurfaces(harbor).files;
+    expect(files["ci/lockstep.yml"]).toBe(renderCi());
+    expect(files["openapi.yaml"]).toBeUndefined();
+    expect(files["README.md"]).toContain("You own this folder");
+    const check = await runLocalCheck(harbor, { limit: 4, claims: true, files });
+    expect(check.ok, check.lines.join("\n")).toBe(true);
+  });
+
+  it("keeps public copy honest about M3C and the panel", () => {
+    const readme = readFileSync(resolve("README.md"), "utf8");
+    const limits = readFileSync(resolve("docs/limitations.md"), "utf8");
+    const site = readFileSync(resolve("apps/web/index.html"), "utf8");
+    expect(readme).toContain("M3C");
+    expect(readme).toContain("We do not claim we beat a hand-written vendor SDK");
+    expect(limits).toContain("15/24");
+    expect(limits).toContain("7/23");
+    expect(limits).toContain("31 to 100");
+    expect(limits).toContain("blind panel still ships the vendor");
+    expect(site).toContain("M3C");
+    expect(site).toContain("7/23");
+    expect(site).toContain("does not claim to beat a hand-written SDK");
+  });
+
+  it("promises the kit and maintenance loop in the SOW, not a taste win", () => {
+    expect(sow).toContain("lockstep generate");
+    expect(sow).toContain("lockstep check");
+    expect(sow).toContain("diff --observe");
+    expect(sow).toContain("Regenerate plus conformance plus drift");
+    expect(sow).toContain("15/24");
+    expect(sow).toContain("7/23");
+    expect(sow).toContain("Nothing in the folder requires calling us");
+    expect(sow).toContain("A hosted control plane");
+    expect(sow).toMatch(/Out of scope[\s\S]*A claim that the kit beats a hand-written vendor SDK/);
+    expect(sow).not.toMatch(/we beat|beats Stripe|better than the vendor/i);
+  });
+});

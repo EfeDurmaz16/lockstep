@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: Expandable
+  version: "1"
+paths:
+  /customers/{id}:
+    get:
+      operationId: getCustomer
+      tags: [customers]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+components:
+  schemas:
+    Customer:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        default_source:
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/Card"
+    Card:
+      type: object
+      required: [id, customer]
+      properties:
+        id: { type: string }
+        customer:
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/Customer"

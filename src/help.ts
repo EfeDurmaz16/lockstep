@@ -7,7 +7,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 
 Provider loop
   inspect [openapi]                         read the model
-  generate [openapi] [--out dir]            SDK, CLI, code-mode MCP, docs, skills
+  generate [openapi] [--out dir]            kit: SDKs, CLI, MCP, docs, CI, project file
   check [openapi]                           four claims vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
   serve [openapi] [--port N]                reference server from the model
@@ -36,7 +36,7 @@ Lab
   ingest <openapi> --out ir.json
   stats <openapi-or-ir>
   campaign [--sanitize] [--limit N]
-  generation-lab [--limit N] [--only id] [--skip-runtime]
+  generation-lab [--limit N] [--only id] [--skip-runtime] [--claims-max-ops N]
   drift
   live
   bakeoff
@@ -63,10 +63,12 @@ Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   generate: `lockstep generate [openapi] [--out dir] [--python-lie] [--no-sanitize]
 
-Write TypeScript, Python, Go, CLI, MCP, docs, and skills.
+Write the kit folder: TypeScript, Python, Go, CLI, MCP, docs, skills,
+ci/lockstep.yml, and when the spec is passed, openapi.yaml plus lockstep.yaml.
 Sanitize operation ids by default.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
+A stranger can run lockstep generate again from that folder.
 `,
   check: `lockstep check [openapi] [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
@@ -134,7 +136,8 @@ Uses api.spec in lockstep.yaml when --spec is omitted.
 `,
   run: `lockstep run <openapi-or-url>
 
-Fetch or read a spec and write generated surfaces to lockstep-out.
+Fetch or read a spec and write the kit folder to lockstep-out.
+Same surfaces as lockstep generate, including CI and lockstep.yaml.
 `,
   analyze: `lockstep analyze [openapi] [--out ir.json]
 

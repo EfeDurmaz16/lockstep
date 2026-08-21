@@ -76,7 +76,8 @@
         <p class="eyebrow">API clients can lie. Specs change.</p>
         <h1>Understand an API. Verify every surface. See what a change breaks.</h1>
         <p class="lede">
-          Lockstep models an API, generates optional clients, runs published SDKs against live HTTP, and maps a spec change onto SDK methods, CLI commands, MCP tools, and scenarios.
+          Lockstep models an API, writes a kit folder they own, proves four claims against a reference server, runs published SDKs against live HTTP, and maps a spec change onto SDK methods, CLI commands, MCP tools, and scenarios.
+          The kit is proof. It is not a claim that we beat a hand-written vendor SDK.
         </p>
       </section>
 
@@ -84,7 +85,7 @@
         <h2>The system</h2>
         <ol class="steps">
           <li><strong>Understand.</strong> OpenAPI becomes an IR: resources, schemas, auth, nullability, enums.</li>
-          <li><strong>Generate.</strong> TypeScript, Python, Go, CLI, MCP, docs, skills. Thin on purpose.</li>
+          <li><strong>Generate.</strong> A kit folder they own: TypeScript, Python, Go, CLI, MCP, docs, CI, project file. Thin on purpose.</li>
           <li><strong>Verify.</strong> Same scenario through HTTP and the clients you already ship.</li>
           <li><strong>Evolve.</strong> Diff two specs. Name the surfaces that break.</li>
         </ol>
@@ -218,6 +219,7 @@ pnpm lockstep trust</pre>
         <h2>What we do not claim</h2>
         <p>
           Lockstep does not prevent all SDK drift. Of 70 public incidents, the current harness would catch 43% today.
+          Four-claim check (M3C) is 15/24 on specs with 30 or fewer operations, and 7/23 on specs with 31 to 100 operations. 51 larger specs are not yet run. A blind panel ships the vendor on four of five pairs.
           We miss undocumented paths, languages we do not run, webhooks, live streaming, and package skew we do not execute. Types-only lies need a published type file and a GET URL.
           <a href="/misses.html">The full miss list is public.</a>
         </p>
@@ -249,7 +251,7 @@ pnpm lockstep trust</pre>
           </tbody>
         </table>
         <p class="fine">
-          First audit can be cheaper if that is what gets us sandbox access. Implementation across SDKs is a later conversation, after a live suite is green.
+          First audit can be cheaper if that is what gets us sandbox access. The kit folder is a later conversation, after a live suite is green. It ships proof. It does not claim to beat a hand-written SDK.
         </p>
       </section>
     </main>

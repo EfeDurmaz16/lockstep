@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
 import { clientClassName, generateSurfaces, kitCalls } from "./generate.js";
+import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
 import { coverageOf, proposeScenarios, type ProposedScenario } from "./propose.js";
@@ -106,7 +107,7 @@ function runProcess(command: string, args: string[], env: NodeJS.ProcessEnv): Pr
 type SdkClient = Record<string, Record<string, (...args: string[]) => Promise<unknown>>>;
 
 async function sdkValue(client: SdkClient, call: ReturnType<typeof kitCalls>[number]): Promise<unknown> {
-  const ns = client[call.resource];
+  const ns = client[call.resource] ?? client[jsIdent(call.resource)];
   const fn = ns?.[call.verb];
   if (!fn) throw new Error(`SDK missing ${call.resource}.${call.verb}`);
   return fn(...Array.from({ length: call.pathCount }, () => call.seed));

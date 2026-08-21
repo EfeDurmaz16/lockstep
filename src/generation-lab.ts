@@ -13,6 +13,7 @@ import { groupingKind, largestResource } from "./shape.js";
 import { countIrDiscriminators } from "./schema.js";
 import type { ApiIR } from "./ir.js";
 import type { SpecOverlay } from "./overlay.js";
+import { pythonArgv, pythonImportArgs } from "./python-floor.js";
 
 export const LAB_VERSION = "generation-lab-0.6";
 export const BENCHMARK_VERSION = "2026-08-21";
@@ -92,6 +93,7 @@ export interface LabApiResult {
   docs_status: string;
   skills_status: string;
   runtime_status: string;
+  claims_status: string;
   scores: {
     parser_ir: SurfaceScore;
     typescript: SurfaceScore;
@@ -551,9 +553,13 @@ async function loadSpec(
   }
 }
 
+export function claimsEligible(operationCount: number, maxOps = 30): boolean {
+  return operationCount > 0 && operationCount <= maxOps;
+}
+
 export async function processLabApi(
   entry: CorpusEntry,
-  opts: { root: string; skipRuntime?: boolean },
+  opts: { root: string; skipRuntime?: boolean; claimsMaxOps?: number },
 ): Promise<LabApiResult> {
   const timestamp = new Date().toISOString();
   const result: LabApiResult = {
@@ -579,6 +585,7 @@ export async function processLabApi(
     docs_status: "skip",
     skills_status: "skip",
     runtime_status: "skip",
+    claims_status: "skip",
     scores: {
       parser_ir: scoreOf(0, ["not run"]),
       typescript: scoreOf(0, ["not run"]),
@@ -693,12 +700,8 @@ export async function processLabApi(
   const ts = compileTs(files["sdk.ts"] ?? "", "sdk.ts");
   const cli = compileTs(files["cli.ts"] ?? "", "cli.ts");
   const mcp = compileTs(files["mcp.ts"] ?? "", "mcp.ts");
-  const py = await runCommand("python3", [
-    "-B",
-    "-c",
-    "import ast,sys; ast.parse(open(sys.argv[1],encoding='utf-8').read())",
-    join(outDir, "sdk.py"),
-  ]);
+  const pyCmd = pythonArgv();
+  const py = await runCommand(pyCmd.command, [...pyCmd.args, ...pythonImportArgs(join(outDir, "sdk.py"))]);
   result.ts_status = ts.ok ? "pass" : "fail";
   result.cli_status = cli.ok ? "pass" : "fail";
   result.mcp_status = mcp.ok ? "pass" : "fail";
@@ -707,15 +710,25 @@ export async function processLabApi(
   result.skills_status = Object.keys(files).some((key) => key.startsWith("skills/")) ? "pass" : "fail";
 
   let runtimeOk: boolean | undefined;
-  if (!opts.skipRuntime && ir.source.operationCount <= 30 && ts.ok && py.ok) {
-    try {
-      const check = await runLocalCheck(ir, { limit: 6, claims: false });
-      runtimeOk = check.ok;
-      result.runtime_status = check.ok ? "pass" : "fail";
-    } catch (error) {
+  if (!opts.skipRuntime && claimsEligible(ir.source.operationCount, opts.claimsMaxOps ?? 30)) {
+    if (!ts.ok || !py.ok) {
       result.runtime_status = "fail";
-      runtimeOk = false;
-      result.scores.typescript.evidence.push(error instanceof Error ? error.message : String(error));
+      result.claims_status = "fail";
+    } else {
+      try {
+        const check = await runLocalCheck(ir, { limit: 6, claims: true });
+        runtimeOk = check.ok;
+        result.runtime_status = check.ok ? "pass" : "fail";
+        result.claims_status = check.claims.every((claim) => claim.ok) ? "pass" : "fail";
+        result.scores.typescript.evidence.push(
+          `claims: ${check.claims.map((claim) => `${claim.id}:${claim.ok ? "ok" : "fail"}`).join(" ")}`,
+        );
+      } catch (error) {
+        result.runtime_status = "fail";
+        result.claims_status = "fail";
+        runtimeOk = false;
+        result.scores.typescript.evidence.push(error instanceof Error ? error.message : String(error));
+      }
     }
   }
 
@@ -818,6 +831,7 @@ export async function runGenerationLab(opts: {
   limit?: number;
   only?: string[];
   skipRuntime?: boolean;
+  claimsMaxOps?: number;
 }): Promise<LabSummary> {
   const started = new Date().toISOString();
   let entries = loadCorpus(opts.root);
@@ -826,7 +840,11 @@ export async function runGenerationLab(opts: {
   const apis: LabApiResult[] = [];
   for (const entry of entries) {
     process.stdout.write(`generation-lab ${entry.id}...\n`);
-    const row = await processLabApi(entry, { root: opts.root, skipRuntime: opts.skipRuntime });
+    const row = await processLabApi(entry, {
+      root: opts.root,
+      skipRuntime: opts.skipRuntime,
+      claimsMaxOps: opts.claimsMaxOps,
+    });
     apis.push(row);
     process.stdout.write(
       `  parse=${row.parse_status} gen=${row.generation_status} ts=${row.ts_status} py=${row.py_status} ir=${row.scores.parser_ir.score} tsScore=${row.scores.typescript.score}\n`,
@@ -859,6 +877,8 @@ export async function runGenerationLab(opts: {
     py_excellent: excellent("python"),
     cli_good: good("cli"),
     mcp_good: good("mcp"),
+    claims_ok: count((row) => row.claims_status === "pass"),
+    claims_sampled: count((row) => row.claims_status === "pass" || row.claims_status === "fail"),
     grouping_good: count((row) => row.parse_status === "pass" && row.grouping === "good"),
     grouping_dump: count((row) => row.parse_status === "pass" && row.grouping === "dump"),
     grouping_version: count((row) => row.parse_status === "pass" && row.grouping === "version"),
@@ -930,6 +950,7 @@ export function formatLabSummary(summary: LabSummary): string {
     `grouping good: ${t.grouping_good ?? 0} dump: ${t.grouping_dump ?? 0} version: ${t.grouping_version ?? 0}`,
     `parser good: ${t.parser_good ?? 0}`,
     `runtime checks passed: ${t.runtime}`,
+    `M3C claims: ${t.claims_ok ?? 0}/${t.claims_sampled ?? 0}`,
     "",
   ].join("\n");
 }

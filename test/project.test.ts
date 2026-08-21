@@ -10,6 +10,7 @@ describe("project config", () => {
     expect(project.name).toBe("Harbor");
     expect(project.spec).toBe(resolve("examples/harbor/openapi.yaml"));
     expect(project.generateOut).toBe(resolve("generated/harbor"));
+    expect(project.pythonFloor).toBe("3.9");
     expect(project.evolve?.before).toBe(resolve("examples/harbor/openapi.yaml"));
     expect(project.evolve?.after).toBe(resolve("examples/harbor/openapi-v2.yaml"));
     expect(project.evolve?.scenarios).toBe(resolve("examples/harbor/scenarios/harbor.yaml"));

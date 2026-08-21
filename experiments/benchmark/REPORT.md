@@ -11,21 +11,21 @@ The blind panel saw anonymized excerpts and was not told which side is generated
 
 | Pair | Ours (standard) | Ours (house) | Theirs (standard) | Gap |
 | --- | ---: | ---: | ---: | ---: |
-| stripe | 100 | 100 | 82.6 | 17.4 |
+| stripe | 91.7 | 92.9 | 82.6 | 9.1 |
 | polar | 84.8 | 85.4 | 78.3 | 6.5 |
 | cloudflare | 91.7 | 92.9 | 91.3 | 0.4 |
 | square | 87 | 87.5 | 79.2 | 7.8 |
-| adyen | 86 | 86.7 | 73.7 | 12.3 |
+| adyen | 86.7 | 87.2 | 73.7 | 13.0 |
 
 ## Column 2. Proof
 
 | Pair | Spec ops | Slice ops | Claims | First break |
 | --- | ---: | ---: | --- | --- |
-| stripe | 621 | 16 | fail | unauthorized-list / generated Python / list without token: published client did not execute: TypeError: unsupported operand type(s) for |: ' |
-| polar | 186 | 16 | fail | list-orders-page-2 / generated Python / list orders page 1: generated Python failed while HTTP succeeded: NameError: name 'BenefitCustom' is |
-| cloudflare | 3334 | 16 | fail | unauthorized-list / generated Python / list without token: published client did not execute: TypeError: unsupported operand type(s) for |: ' |
-| square | 334 | 16 | fail | payment-lifecycle / generated TypeScript / create payment: generated TypeScript failed while HTTP succeeded: create payment.payment.risk_eva |
-| adyen | 28 | 16 | fail | payment-link-lifecycle / generated TypeScript / create payment-link: generated TypeScript failed while HTTP succeeded: create payment-link.a |
+| stripe | 621 | 16 | pass | 1:ok 2:ok 3:ok 4:ok |
+| polar | 186 | 16 | pass | 1:ok 2:ok 3:ok 4:ok |
+| cloudflare | 3334 | 16 | pass | 1:ok 2:ok 3:ok 4:ok |
+| square | 334 | 16 | pass | 1:ok 2:ok 3:ok 4:ok |
+| adyen | 28 | 12 | pass | 1:ok 2:ok 3:ok 4:ok |
 
 ## Column 3. Blind panel
 
@@ -63,13 +63,13 @@ Decoded ship (A/B flipped per pair; oursFirst is in results.json):
 
 Rubric: we score higher on stripe, polar, cloudflare, square, adyen. That column is a regex over source text. It is not a ship vote.
 Rubric: no pair outscores us on the standard column.
-Proof: claim 1 (SDK equals HTTP) fails on every pair. Polar, Cloudflare, Stripe Python dies on TypedDict unions (`A | B` against TypedDict). Polar also emits `BenefitCustom` before it is defined. Square and Adyen TypeScript disagree with the reference envelope. Stripe slice has no simple GET/list for claims 2-4.
+Proof: claim 1 through claim 4 pass on all five vendor slices against the reference server.
 Proof is only against the reference server built from the spec. It does not say their published client matches live HTTP.
 Blind panel: Polar, Cloudflare, Square, and Adyen ship votes go to the vendor. Stripe is split (neither / ours / theirs). The rubric said we won all five. The panel did not.
 The panel was not asked which sample they believed was handwritten. STEERING asked for that. Treat this as a weaker taste check, not a finished integrity test.
 
-- stripe: parsed 621 operations from experiments/benchmark/specs/stripe.spec; slice 16 operations on customers, charges, products, accept, account, account-links; vendor standard 82.6; check fail 1:fail 2:fail 3:fail 4:fail
-- polar: parsed 186 operations from experiments/benchmark/specs/polar.spec; slice 16 operations on customers, products, orders, checkouts; vendor standard 78.3; check fail 1:fail 2:ok 3:ok 4:fail
-- cloudflare: parsed 3334 operations from experiments/benchmark/specs/cloudflare.spec; slice 16 operations on accounts, zero-trust-accounts, account-user-group-members, account-user-groups; vendor standard 91.3; check fail 1:fail 2:ok 3:ok 4:fail
-- square: parsed 334 operations from experiments/benchmark/specs/square.spec; slice 16 operations on customers, customersegments, payments, orders, catalog; vendor standard 79.2; check fail 1:fail 2:ok 3:ok 4:ok
-- adyen: parsed 28 operations from corpus/raw/adyen-checkout.json; slice 16 operations on payments, donations, modifications, orders, payment-links; vendor standard 73.7; check fail 1:fail 2:ok 3:ok 4:ok
+- stripe: parsed 621 operations from experiments/benchmark/specs/stripe.spec; slice 16 operations on customers, charges, products, accept, account, account-links, account-sessions; vendor standard 82.6; check pass
+- polar: parsed 186 operations from experiments/benchmark/specs/polar.spec; slice 16 operations on customers, products, orders, checkouts; vendor standard 78.3; check pass
+- cloudflare: parsed 3334 operations from experiments/benchmark/specs/cloudflare.spec; slice 16 operations on accounts, user, zero-trust-accounts, account-user-group-members, account-user-groups; vendor standard 91.3; check pass
+- square: parsed 334 operations from experiments/benchmark/specs/square.spec; slice 16 operations on customers, payments, orders, catalog, customersegments; vendor standard 79.2; check pass
+- adyen: parsed 28 operations from corpus/raw/adyen-checkout.json; slice 12 operations on payments, donations, modifications, orders, payment-links, recurring, utility; vendor standard 73.7; check pass

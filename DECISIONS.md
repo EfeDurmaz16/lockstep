@@ -165,6 +165,14 @@ TypeScript is already async (`fetch`). Python is the second language the harness
 
 Callers who need async today use the TypeScript client or run sync in a worker.
 
+## Python floor is 3.9 (2026-08-21, kit K10.5)
+
+Generated Python targets the floor in `python.floor` (default `3.9`). On 3.9 the generator emits `Optional[X]` and `Union[...]` at every evaluation site and every annotation. `from __future__ import annotations` is not enough: `typing.get_type_hints` re-evaluates those strings. Module-level aliases and functional `TypedDict(...)` are evaluated at import time and must not use PEP 604 `|`. Object TypedDicts are emitted before aliases so a name such as `BenefitCustom` exists before `Benefit = Union[...]`.
+
+On a 3.10+ floor the generator may emit `X | None`. The generated `pyproject.toml` sets `requires-python` to that floor.
+
+Verification never calls bare `python3`. It runs `uv run --python <floor>` (and the high end of the range when the lab asks for both). A parse-only check does not count as compile.
+
 ## Python async (2026-08-21, human decision)
 
 Efe decided: the kit ships both a sync and an async Python client, and both are proven against live HTTP. The product sentence is agent readiness, and Python agent runtimes (FastAPI, MCP servers, orchestration frameworks) are predominantly async. A kit that cannot be awaited is not agent ready in Python.
