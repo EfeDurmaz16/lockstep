@@ -218,6 +218,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- K5 hold: sync-first is fine to build now (it is a prerequisite either way), but do NOT write "sync only, permanently" into DECISIONS.md as a settled product decision. Async Python is a gestalt API-shape call for the human, not the agent: the product sentence is agent readiness, and Python agent runtimes are mostly async. Record it in DECISIONS.md as "sync shipped first, async pending a human decision" and put the async question in BLOCKED. Build sync, prove sync, move to K6.
 - TS-05 (K4.2) money-path caution: the Idempotency-Key must be IDENTICAL across every retry attempt of the same logical call, and different between two distinct calls. A key regenerated per attempt is worse than no key: it converts a safe retry into a double execution. The test must assert the two attempts carry the same value, not merely that the header exists, and must assert two separate calls differ. Also let the caller supply their own key (derived from their event id) and never overwrite it.
 - K3 reviewed and accepted: poison test per rule, accounting test, and a real-HTTP null test. One reporting fix: MI is incident-weighted, so 54/60 = 90 while rule-level is 8/10 = 80. Report both numbers wherever MI appears, in CAMPAIGN.md and in any public copy. A single weighted number hides which capability is still missing.
 - K1/K2 reviewed and accepted. The kind taxonomy, the applicability rules, and scoring exemplars from really installed packages (stripe 22.5.0, polar 0.49.0, cloudflare 7.1.0, square 45.1.0, adyen 32.0.0) are the right shape. MD 53 vs ME 81.4 is a credible gap.
@@ -232,7 +233,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### Attempt
 
-K4 closed. Next: K5. Write sync vs async into DECISIONS.md before any Python generator work.
+K5: record sync-only Python in DECISIONS.md, then close PY-02, PY-04, and PY-08 with the same wire tests as K4. No AsyncClient.
 
 ### Work log
 
