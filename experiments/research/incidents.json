@@ -697,8 +697,8 @@
     "api": "kiota",
     "taxonomy": "transport",
     "what": "Required array query parameters were comma-joined. Explicit style/explode in the OpenAPI doc was ignored. Servers that expect repeated keys rejected or misread the query.",
-    "detect_today": "no",
-    "detect_reason": "Query encoding. Harness does not compare encoded query strings. HTTP uses searchParams.set. We do not execute Kiota clients.",
+    "detect_today": "yes",
+    "detect_reason": "Encoded query compare treats repeated keys versus a comma-joined value as a lie. Repro test/wire-equality.test.ts (wd-054) against a local HTTP server.",
     "leverage": "Query-string compare. style/explode fidelity."
   },
   {
@@ -840,8 +840,8 @@
     "api": "vercel-ai",
     "taxonomy": "transport",
     "what": "SDK did not respect rate-limit headers from API providers. Closed after a fix.",
-    "detect_today": "no",
-    "detect_reason": "Headers. Harness does not compare headers.",
+    "detect_today": "yes",
+    "detect_reason": "Response header compare names rate-limit and retry-after when HTTP sent them and the client trace dropped them. Repro test/wire-equality.test.ts (wd-065).",
     "leverage": "Header compare. Retry/rate-limit behavior."
   },
   {

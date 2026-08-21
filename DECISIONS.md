@@ -68,7 +68,7 @@ HTTP responses are judged against the IR success schema. Missing required fields
 
 The adapt registry is the published-client surface. An audit names coverage as "published client covers N of M operations" and lists uncovered method+path pairs. That is surface lag, not a body mismatch.
 
-Request compare: raw path encoding is significant. Query order is not. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match.
+Request compare: raw path encoding is significant. Query order is not. Repeated query keys versus a comma-joined value is a lie. A JSON Content-Type with a form-urlencoded body is a lie even if the parsed keys match. Recorded response content-type, pagination, and rate-limit headers are compared when both traces have response headers.
 
 Request differences are reported before response or ok-mismatch. A published client that hits `/v3` and 410s while HTTP is `/v4` 200 is a path finding. Python adapters load from the configured file path. They do not have to be named `sdk.py`. Published Python returns that are Pydantic models are dumped before compare. `lockstep init` writes adapters, a stub OpenAPI if missing, and a scenario file. It does not overwrite an existing OpenAPI file.
 

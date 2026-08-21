@@ -75,8 +75,14 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
   {
     id: "url.query-keys",
     applies: "url",
-    action: "Compare query keys and values. Order does not matter.",
-    fail_when: "A query parameter is missing, extra, or has a different value.",
+    action: "Compare query keys and values. Order does not matter. Repeated keys versus a comma-joined value is a lie.",
+    fail_when: "A query parameter is missing, extra, has a different value, or uses a different explode encoding.",
+  },
+  {
+    id: "header.response-relevant",
+    applies: "header",
+    action: "Compare recorded response content-type, pagination, and rate-limit headers when both traces have response headers.",
+    fail_when: "Content-type families differ, or a pagination or rate-limit header HTTP sent is missing or different on the client.",
   },
   {
     id: "request.body-encoding",
@@ -248,9 +254,60 @@ export function meaningfulUrlDiff(expected?: string, observed?: string): string 
   if (missing.length) return `query: missing ${missing.join(", ")}`;
   if (extra.length) return `query: extra ${extra.join(", ")}`;
   for (const key of leftKeys) {
-    if (JSON.stringify(leftQuery[key]) !== JSON.stringify(rightQuery[key])) {
-      return `query ${key}: expected ${leftQuery[key]?.join(",")}, observed ${rightQuery[key]?.join(",")}`;
+    const leftValues = leftQuery[key] ?? [];
+    const rightValues = rightQuery[key] ?? [];
+    if (leftValues.length !== rightValues.length) {
+      return `query encoding: ${key} expected ${leftValues.length} values, observed ${rightValues.length}`;
     }
+    if (JSON.stringify(leftValues) !== JSON.stringify(rightValues)) {
+      return `query ${key}: expected ${leftValues.join(",")}, observed ${rightValues.join(",")}`;
+    }
+  }
+  return undefined;
+}
+
+const RESPONSE_HEADER_EXACT = new Set([
+  "content-type",
+  "link",
+  "x-next-cursor",
+  "next-cursor",
+  "x-cursor",
+  "x-page",
+  "x-total-count",
+  "x-total",
+  "retry-after",
+]);
+
+export function isResponseRelevantHeader(name: string): boolean {
+  const lower = name.toLowerCase();
+  return RESPONSE_HEADER_EXACT.has(lower) || /rate-?limit/.test(lower);
+}
+
+export function contentTypeFamily(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const media = value.toLowerCase().split(";")[0]?.trim() ?? "";
+  if (media === "application/json" || media.endsWith("+json")) return "json";
+  if (media.startsWith("text/event-stream")) return "sse";
+  return media || undefined;
+}
+
+export function meaningfulResponseHeaderDiff(
+  expected: Record<string, string> | undefined,
+  observed: Record<string, string> | undefined,
+): string | undefined {
+  if (!expected || !observed) return undefined;
+  if (!Object.keys(expected).length || !Object.keys(observed).length) return undefined;
+  const left = normalizeHeaders(expected);
+  const right = normalizeHeaders(observed);
+  const leftType = contentTypeFamily(left["content-type"]);
+  const rightType = contentTypeFamily(right["content-type"]);
+  if (leftType && rightType && leftType !== rightType) {
+    return `content-type: expected ${leftType}, observed ${rightType}`;
+  }
+  for (const name of Object.keys(left)) {
+    if (!isResponseRelevantHeader(name) || name === "content-type") continue;
+    if (!(name in right)) return `${name}: expected ${left[name]}, observed absent`;
+    if (left[name] !== right[name]) return `${name}: expected ${left[name]}, observed ${right[name]}`;
   }
   return undefined;
 }

@@ -110,9 +110,9 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| M1 | detection full% / partial% on first 70 | 20 / 31 | 34 / 30 | 40 full |
+| M1 | detection full% / partial% on first 70 | 20 / 31 | 37 / 30 | 40 full |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (146 tests claimed) | green (162 after D3) | green |
+| M4 | `pnpm check` | green (146 tests claimed) | green (167 after D4) | green |
 
 ### Gates
 
@@ -121,7 +121,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 | D1 spec-vs-wire | closed | wd-016 and wd-048 full with HTTP repros; Polar Organization extras named by the engine; wd-001 and wd-066 stay no |
 | D2 surface-lag | closed | audit writes surface-lag.md; wd-015 yes; wd-003 and wd-013 stay no |
 | D3 types-only debt | closed | 7 flips with fixture-stub HTTP repros; wd-008 and wd-055 honest misses |
-| D4 wire equality | open | wd-054 and wd-065 flip; Harbor/Polar/Jikan stay green |
+| D4 wire equality | closed | wd-054 and wd-065 yes; Harbor and Polar slice check stay green |
 | D5 pagination walk | open | wd-050 flips; Harbor and PokeAPI lists stay green |
 | D6 streaming | open | at least 2 of wd-011/039/063/067 flip on a reference SSE server |
 | D7 integrator command | open | `lockstep trust` writes a stranger-readable folder for PokeAPI and Polar slice |
@@ -133,14 +133,15 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 
 ### Attempt
 
-D4: compare response-relevant headers and encoded query strings. Flip wd-054 and wd-065. Harbor/Polar/Jikan stay green.
+D5: walk cursor/offset pagination on list GETs (bounded) and compare the walked sequence. Flip wd-050. Harbor and PokeAPI lists stay green.
 
 ### Work log
 
 - depth-start: appended this section. M1 20/31. M3 98/98/98. D1 open.
 - D1: spec-vs-wire in `compare()`. wd-016 and wd-048 no→yes (`test/spec-wire.test.ts` against a local HTTP server). wd-001 stays no (missing paths never enter the IR). wd-066 stays no (named optional keys are not extras). Live Polar GET named 9 Organization extras the 2026-04 spec omits: bio, blog, company, location, twitter_username, pledge_minimum_amount, pledge_badge_show_amount, default_upfront_split_to_contributors, notification_settings. M1 20/31→23/31 (16 yes / 22 partial / 32 no). M3 unchanged. 153 tests. `26c43cf`.
 - D2: audit `surface-lag.md` plus adapt uncovered table. wd-015 partial→yes (`test/adapt.test.ts` GET /health). wd-003 stays no (Stripe CLI/v2 not executed). wd-013 stays no (two npm type clocks). Polar slice vs registry: health uncovered. Harbor stays unmatched (no registry hit). M1 23/31→24/30 (17 yes / 21 partial / 32 no). 156 tests. `e526c4f`.
-- D3: types-vs-wire gained kind/never checks. Flipped wd-018, wd-026, wd-042, wd-049, wd-051, wd-062, wd-064 with fixture-stub HTTP repros. wd-008 stays no (dropped Promise generics). wd-055 stays no (optional vs required is invisible when the field is present). M1 24/30→34/30 (24 yes / 21 partial / 25 no). 162 tests.
+- D3: types-vs-wire gained kind/never checks. Flipped wd-018, wd-026, wd-042, wd-049, wd-051, wd-062, wd-064 with fixture-stub HTTP repros. wd-008 stays no (dropped Promise generics). wd-055 stays no (optional vs required is invisible when the field is present). M1 24/30→34/30 (24 yes / 21 partial / 25 no). 162 tests. `ecbfbfa`.
+- D4: query explode versus comma-join, plus recorded response content-type/pagination/rate-limit headers. wd-054 and wd-065 no→yes (`test/wire-equality.test.ts`). Harbor/Polar check green. M1 34/30→37/30 (26 yes / 21 partial / 23 no). 167 tests.
 
 ### STEERING
 

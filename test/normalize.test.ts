@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
+import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff, normalizeHeaders } from "../src/normalize.js";
 
 describe("normalize", () => {
   it("treats key order as irrelevant and keeps null", () => {
@@ -42,6 +42,28 @@ describe("normalize", () => {
         "https://api.example.com/v1/orders",
       ),
     ).toMatch(/query: missing cursor/);
+    expect(
+      meaningfulUrlDiff(
+        "https://api.example.com/v1/items?tag=a&tag=b",
+        "https://api.example.com/v1/items?tag=a,b",
+      ),
+    ).toMatch(/query encoding: tag expected 2 values, observed 1/);
+  });
+
+  it("compares recorded response content-type and rate-limit headers", () => {
+    expect(
+      meaningfulResponseHeaderDiff(
+        { "content-type": "application/json; charset=utf-8" },
+        { "Content-Type": "application/json" },
+      ),
+    ).toBeUndefined();
+    expect(
+      meaningfulResponseHeaderDiff(
+        { "content-type": "application/json", "x-ratelimit-remaining": "12" },
+        { "content-type": "application/json" },
+      ),
+    ).toMatch(/x-ratelimit-remaining: expected 12, observed absent/);
+    expect(meaningfulResponseHeaderDiff({ "content-type": "application/json" }, {})).toBeUndefined();
   });
 
   it("names an HTTP envelope when the client returns only the inner object", () => {

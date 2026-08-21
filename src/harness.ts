@@ -8,7 +8,7 @@ import type { ApiIR, Operation, Schema } from "./ir.js";
 import { validateValue } from "./generate.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { jsIdent, pyIdent } from "./ident.js";
-import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
+import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
@@ -555,6 +555,11 @@ export function compare(
     }
     if (expected.status !== undefined && observed.status !== undefined && expected.status !== observed.status) {
       mismatches.push(makeMismatch(expected, observed, `status: expected ${expected.status}, observed ${observed.status}`));
+      continue;
+    }
+    const responseHeaderCause = meaningfulResponseHeaderDiff(expected.response?.headers, observed.response?.headers);
+    if (responseHeaderCause) {
+      mismatches.push(makeMismatch(expected, observed, responseHeaderCause));
       continue;
     }
     if (!jsonEqual(expected.value, observed.value, ignore)) {
