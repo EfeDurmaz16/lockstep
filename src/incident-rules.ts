@@ -165,7 +165,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
   switch (rule.id) {
     case "IR-01":
       if (has(src, /for\s*\(\s*;\s*;\s*\)/) && !has(src, /attempt/)) return { id: rule.id, ok: false, detail: "unbounded retry" };
-      if (has(kit.ts, /retry/) && !has(kit.ts, /Retry-After|retry-after|x-ratelimit|ratelimit/i)) {
+      if (has(kit.ts, /retry/) && !has(kit.ts, /headers\.get\(["']retry-after/i) && !has(kit.ts, /["']Retry-After["']/)) {
         return { id: rule.id, ok: false, detail: "retries do not read Retry-After" };
       }
       return { id: rule.id, ok: true, detail: "bounded retry with header" };
@@ -195,7 +195,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       }
       return { id: rule.id, ok: true, detail: "dumps keep null and []" };
     case "IR-06":
-      if (has(src, /ApiAttributeError|from_dict\(|UUID\(|uuid\.UUID/)) return { id: rule.id, ok: false, detail: "strict deser throw" };
+      if (has(src, /ApiAttributeError|from_dict\(|uuid\.UUID|(?<!random)UUID\(/)) return { id: rule.id, ok: false, detail: "strict deser throw" };
       if (!has(kit.ts, /response\.json\(\)/) || !has(kit.py, /json\.loads/)) return { id: rule.id, ok: false, detail: "no JSON parse" };
       return { id: rule.id, ok: true, detail: "raw JSON parse" };
     case "IR-07":

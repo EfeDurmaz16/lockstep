@@ -191,13 +191,13 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MD | DX rubric on our generated output (avg) | unset (K2) | 57.4 | at or above exemplar median by K10 |
+| MD | DX rubric on our generated output (avg) | unset (K2) | 67.4 | at or above exemplar median by K10 |
 | ME | same rubric on Stripe, Polar, Cloudflare, Square, Adyen | unset (K2) | 81.4 (72.2 / 78.3 / 82.6 / 87 / 87) | every exemplar >= 70 or rubric is wrong |
 | MC | four claims executable, Harbor + 3 real specs | unset | unset | green on all four |
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (181) | green (198) | green |
+| M4 | `pnpm check` | green (181) | green (203) | green |
 
 ### Gates
 
@@ -206,7 +206,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K1 DX specification | closed | `docs/dx-spec.md`: 54 rules (14/8/8/8/8/8), every rule has a check; 51 auto / 3 human-only; 7 opinion rows out of the 70 floor |
 | K2 rubric harness | closed | `dx-score` lab command; MD 53; ME 81.4; every exemplar >= 70; gap list in `experiments/dx-score/REPORT.md` |
 | K3 incident rules | closed | MI incidents 90 (54/60), rules 80 (8/10); 10 rules in `docs/incident-rules.md`; 40 rows excluded |
-| K4 TypeScript SDK | open | slice 1: TS-03/TS-04 and IR-01/IR-08 closed with wire tests; TS-02/05/06/10/14 remain |
+| K4 TypeScript SDK | closed | Harbor TS 11/11 = 100 above exemplar TS median 84.6; wire tests for TS-02/03/04/05/06/10/14; Harbor e2e green |
 | K5 Python SDK | open | DECISIONS.md names sync vs async first; then mirrors K4 |
 | K6 CLI | open | CLI rubric at target; claim 2 executable on Harbor |
 | K7 agent surface | open | claim 3 executable; Harbor 20 + second spec 10; token budget for ~2000 ops reported |
@@ -232,7 +232,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### Attempt
 
-K4 slice 2: error subclasses, Idempotency-Key on retried unsafe calls, timeout plus AbortSignal, lastResponse on success, JSDoc from spec summaries. Each closed only with a wire or runtime test.
+K4 closed. Next: K5. Write sync vs async into DECISIONS.md before any Python generator work.
 
 ### Work log
 
@@ -241,3 +241,4 @@ K4 slice 2: error subclasses, Idempotency-Key on retried unsafe calls, timeout p
 - K2: `dx-score` scores a directory rule by rule. Same path for kits and exemplars. Scoring set is five local specs (harbor, widget, polar-slice, pokeapi-slice, sse), not the 98-spec compile lab. MD 53. ME 81.4 on stripe@22.5.0 87, @polar-sh/sdk@0.49.0 78.3, cloudflare@7.1.0 87, square@45.1.0 82.6, @adyen/api-library@32.0.0 72.2. First pass had Polar/Square/Adyen under 70 because `client.ts` counted as a CLI and README `YOUR_API_KEY` failed DOC-02. Those were harness and check-line bugs, not Lockstep retunes. Clarified in `docs/dx-spec.md`: migrate-only bins are not a CLI; TS-03/TS-04 N/A with no retries; DOC-02 allows named placeholders; DOC-07 N/A when the page does not claim output. Harbor fail list is the K4-K8 work order. M1 43/30. M3 98/98/98. M4 188. `c124895`.
 - K3: 60 of 100 incidents are codegen-expressible. 40 excluded (spec-vs-live, Go/Java, webhooks, Realtime, binary format). 10 rules, each with a poison test. Harbor passes 8. Fails IR-01 (no Retry-After) and IR-08 (nullable phone not `| null`). MI incidents 54/60 = 90. MI rules 8/10 = 80. Null-clear PATCH keeps `rating: null` on the reference server. M1 43/30. M3 98/98/98. M4 193. `522a2ce`.
 - K4.1: nullable IR fields emit `| null` / `| None`. Generated TS retries honor `retry-after-ms` and `Retry-After`, apply jitter when those are absent, and take `maxRetries` on the client and on one call. Wire tests: second GET after 80ms, `maxRetries: 0` stays at one hit, per-request 0 overrides client 3. IR-08 checker now requires the field type line to contain `| null`. MD 53 → 57.4. ME 81.4 unchanged. MI incidents 60/60 = 100, rules 10/10 = 100. Harbor still fails TS-02 TS-05 TS-06 TS-10 TS-14. M1 43/30. M3 98/98/98. M4 198. `6e8974b`.
+- K4.2: named `AuthenticationError` / `RateLimitError` / `BadRequestError` / `TimeoutError` from live 401/429; unsafe calls retry with one `Idempotency-Key` per call (caller key wins, two calls differ); `timeout` plus `AbortSignal` abort a hung GET; `lastResponse` after a Harbor GET; JSDoc from every spec summary. IR-01 now requires `headers.get("retry-after")` so `RateLimitError` cannot fake the header. IR-06 ignores `randomUUID`. MD 57.4 → 67.4. ME 81.4 unchanged. Harbor TS 100 vs exemplar TS median 84.6 (75 / 75 / 84.6 / 91.7 / 91.7). sse still fails TS-07. Harbor e2e compiled and executed. K4 closed. M1 43/30. M3 98/98/98. M4 203.

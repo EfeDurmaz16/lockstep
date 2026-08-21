@@ -9,9 +9,20 @@ import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../src/dx-score.js";
+import { startReferenceServer } from "../src/serve.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const ir = parseOpenApi("harbor", spec);
+
+type RequestOpts = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
+type HarborClient = {
+  lastResponse?: { status: number; headers: Record<string, string>; requestId?: string };
+  lastRequest?: { headers: Record<string, string> };
+  customers: {
+    get: (id: string, opts?: RequestOpts) => Promise<{ phone: string | null }>;
+    create: (body: { email: string; name: string }, opts?: RequestOpts) => Promise<unknown>;
+  };
+};
 
 async function loadHarborClient() {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-sdk-"));
@@ -24,9 +35,14 @@ async function loadHarborClient() {
   const out = join(dir, ".sdk.js");
   writeFileSync(out, js);
   const mod = await import(pathToFileURL(out).href);
-  return { dir, source, Client: mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; maxRetries?: number }) => {
-    customers: { get: (id: string, opts?: { maxRetries?: number }) => Promise<{ phone: string | null }> };
-  } };
+  return {
+    dir,
+    source,
+    AuthenticationError: mod.AuthenticationError as typeof Error,
+    RateLimitError: mod.RateLimitError as typeof Error,
+    TimeoutError: mod.TimeoutError as typeof Error,
+    Client: mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) => HarborClient,
+  };
 }
 
 async function serve429(afterMs: number): Promise<{ url: string; hits: () => number; close: () => Promise<void> }> {
@@ -103,11 +119,111 @@ describe("generated TypeScript client behavior", () => {
     }
   });
 
-  it("scores Harbor TS-03 and TS-04 pass after the retry work", () => {
+  it("throws AuthenticationError on 401 and RateLimitError on 429 (TS-02)", async () => {
+    const { Client, AuthenticationError, RateLimitError } = await loadHarborClient();
+    const auth = await serveStatus(401);
+    const limited = await serve429(20);
+    try {
+      const denied = new Client({ baseUrl: auth.url, token: "t", maxRetries: 0 });
+      await expect(denied.customers.get("c1")).rejects.toBeInstanceOf(AuthenticationError);
+      const client = new Client({ baseUrl: limited.url, token: "t", maxRetries: 0 });
+      await expect(client.customers.get("c1")).rejects.toBeInstanceOf(RateLimitError);
+    } finally {
+      await auth.close();
+      await limited.close();
+    }
+  });
+
+  it("keeps one Idempotency-Key per call and does not overwrite a caller key (TS-05)", async () => {
+    const { Client } = await loadHarborClient();
+    const keys: string[] = [];
+    const server = createServer((req, res) => {
+      keys.push(String(req.headers["idempotency-key"] ?? ""));
+      if (keys.length === 1 || keys.length === 3) {
+        res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "slow" }));
+        return;
+      }
+      res.writeHead(201, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: `c${keys.length}`, email: "a@b.c", name: "A", created_at: "t", phone: null }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("need a TCP port");
+    try {
+      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t" });
+      await client.customers.create({ email: "a@b.c", name: "A" });
+      await client.customers.create({ email: "b@c.d", name: "B" }, { idempotencyKey: "evt-9" });
+      expect(keys).toEqual([keys[0], keys[0], "evt-9", "evt-9"]);
+      expect(keys[0]).toMatch(/[0-9a-f-]{8,}/i);
+      expect(keys[0]).not.toBe("evt-9");
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+
+  it("aborts a hung GET when timeout elapses (TS-06)", async () => {
+    const { Client, TimeoutError } = await loadHarborClient();
+    const server = createServer(() => undefined);
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("need a TCP port");
+    try {
+      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t", timeout: 80 });
+      const started = Date.now();
+      await expect(client.customers.get("c1")).rejects.toBeInstanceOf(TimeoutError);
+      const elapsed = Date.now() - started;
+      expect(elapsed).toBeGreaterThanOrEqual(80);
+      expect(elapsed).toBeLessThan(2000);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+
+  it("exposes lastResponse after a Harbor GET (TS-10)", async () => {
+    const { Client } = await loadHarborClient();
+    const server = await startReferenceServer(ir);
+    try {
+      const client = new Client({ baseUrl: server.url, token: server.token });
+      await client.customers.get("customer_1");
+      expect(client.lastResponse?.status).toBe(200);
+      expect(client.lastResponse?.headers["content-type"]).toMatch(/json/);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("puts every spec summary on the generated method (TS-14)", () => {
+    const files = generateSurfaces(ir).files;
+    const source = files["sdk.ts"] ?? "";
+    const summaries = ir.resources.flatMap((resource) => resource.operations.map((op) => op.summary).filter((row): row is string => Boolean(row)));
+    expect(summaries.length).toBeGreaterThan(3);
+    for (const summary of summaries) {
+      expect(source).toContain(`* ${summary}`);
+    }
+    expect((source.match(/^  \/\*\*/gm) ?? []).length).toBeGreaterThanOrEqual(summaries.length);
+  });
+
+  it("scores Harbor TS-02 through TS-06, TS-10, and TS-14 pass", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-dx-"));
     writeGenerated(dir, generateSurfaces(ir).files);
     const report = scoreDirectory(dir);
-    expect(report.results.find((row) => row.id === "TS-03")?.status).toBe("pass");
-    expect(report.results.find((row) => row.id === "TS-04")?.status).toBe("pass");
+    for (const id of ["TS-02", "TS-03", "TS-04", "TS-05", "TS-06", "TS-10", "TS-14"]) {
+      expect(report.results.find((row) => row.id === id)?.status, id).toBe("pass");
+    }
   });
 });
+
+async function serveStatus(status: number): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = createServer((_req, res) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: "no" }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("need a TCP port");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise((done) => server.close(() => done())),
+  };
+}

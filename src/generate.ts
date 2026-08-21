@@ -503,6 +503,11 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
 }
 
+function tsDoc(summary: string): string {
+  const line = summary.replace(/\s+/g, " ").replace(/\*\//g, "* /").trim() || "Generated operation.";
+  return `  /**\n   * ${line}\n   */\n`;
+}
+
 function tsListAll(
   op: Operation,
   api: ApiIR,
@@ -523,7 +528,7 @@ function tsListAll(
   if (!op.pagination) {
     const call = queryType ? `this.${list}(query)` : `this.${list}()`;
     const args = queryType ? `query: ${queryType} = {}` : "";
-    return `  async *${id}(${args}): AsyncGenerator<${item}> {
+    return `${tsDoc(op.summary ? `${op.summary} (all pages)` : "List all pages")}  async *${id}(${args}): AsyncGenerator<${item}> {
     const page = await ${call};
     const rows = ${rows};
     for (const row of rows) yield row;
@@ -531,7 +536,7 @@ function tsListAll(
   }
   const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next";
   if (style === "page") {
-    return `  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
+    return `${tsDoc(op.summary ? `${op.summary} (all pages)` : "List all pages")}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
@@ -543,7 +548,7 @@ function tsListAll(
     }
   }`;
   }
-  return `  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
+  return `${tsDoc(op.summary ? `${op.summary} (all pages)` : "List all pages")}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
@@ -641,7 +646,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       if (op.queryParams.length) extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
       if (op.headerParams.length) extra.push(`headers?: ${tsHeadersType(op.headerParams)}`);
       if (op.cookieParams.length) extra.push(`cookies?: ${tsHeadersType(op.cookieParams)}`);
-      extra.push("opts?: { maxRetries?: number }");
+      extra.push("opts?: RequestOptions");
       const args = [pathArgs, ...extra].filter(Boolean).join(", ");
       const pathExpr = interpolatePath(op.path, pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
@@ -650,7 +655,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = pathNames.join(", ");
       const ret = tsType(op.success, typeAliases);
-      return `  async ${id}(${args}): Promise<${ret}> {
+      return `${tsDoc(op.summary ?? op.name)}  async ${id}(${args}): Promise<${ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
     return this.request<${ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
   }`;
@@ -729,7 +734,9 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
     : `        if (response.status === 204) return {} as T;
         return await response.json() as T;`;
 
-  return `${emitTsTypes(api, typeAliases)}${sseHelper}export class ApiError extends Error {
+  return `${emitTsTypes(api, typeAliases)}${sseHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
+
+export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
   readonly requestId?: string;
@@ -742,14 +749,50 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   }
 }
 
+export class AuthenticationError extends ApiError {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(status, body, requestId);
+    this.name = "AuthenticationError";
+  }
+}
+
+export class RateLimitError extends ApiError {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(status, body, requestId);
+    this.name = "RateLimitError";
+  }
+}
+
+export class BadRequestError extends ApiError {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(status, body, requestId);
+    this.name = "BadRequestError";
+  }
+}
+
+export class TimeoutError extends ApiError {
+  constructor(status: number, body: unknown, requestId?: string) {
+    super(status, body, requestId);
+    this.name = "TimeoutError";
+  }
+}
+
+function errorFromStatus(status: number, body: unknown, requestId?: string): ApiError {
+  if (status === 401 || status === 403) return new AuthenticationError(status, body, requestId);
+  if (status === 429) return new RateLimitError(status, body, requestId);
+  if (status === 400 || status === 422) return new BadRequestError(status, body, requestId);
+  return new ApiError(status, body, requestId);
+}
+
 export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
+  lastResponse?: { status: number; headers: Record<string, string>; requestId?: string };
 ${resourceFields}
-  constructor(private readonly options: { baseUrl: string; token?: string; maxRetries?: number }) {
+  constructor(private readonly options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: { maxRetries?: number }): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -768,23 +811,54 @@ ${tsApplyAuth(api)}    if (body !== undefined) headers["content-type"] = "applic
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
       if (parts.length) headers.cookie = parts.join("; ");
     }
+    const unsafe = method !== "GET";
+    const maxRetries = opts?.maxRetries ?? this.options.maxRetries ?? (retry || unsafe ? 2 : 0);
+    if (unsafe && (maxRetries > 0 || opts?.idempotencyKey)) {
+      headers["idempotency-key"] = opts?.idempotencyKey ?? headers["idempotency-key"] ?? globalThis.crypto.randomUUID();
+    }
     this.lastRequest = { method, url: url.toString(), headers, body };
-    const maxRetries = retry ? (opts?.maxRetries ?? this.options.maxRetries ?? 2) : 0;
+    const timeoutMs = opts?.timeout ?? this.options.timeout ?? 80_000;
     let last: ApiError | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-      const response = await fetch(url, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const onAbort = () => controller.abort();
+      if (opts?.signal) {
+        if (opts.signal.aborted) {
+          clearTimeout(timer);
+          throw new TimeoutError(0, { error: "aborted" });
+        }
+        opts.signal.addEventListener("abort", onAbort, { once: true });
+      }
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method,
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        clearTimeout(timer);
+        opts?.signal?.removeEventListener("abort", onAbort);
+        if (err instanceof Error && err.name === "AbortError") {
+          throw new TimeoutError(0, { error: "timeout" });
+        }
+        throw err;
+      }
+      clearTimeout(timer);
+      opts?.signal?.removeEventListener("abort", onAbort);
       if (response.ok) {
+        const requestId = response.headers.get("x-request-id") ?? undefined;
+        this.lastResponse = { status: response.status, headers: Object.fromEntries(response.headers.entries()), requestId };
 ${okBody}
       }
       let parsed: unknown = undefined;
       const requestId = response.headers.get("x-request-id") ?? undefined;
       try { parsed = await response.json(); } catch { parsed = await response.text(); }
-      last = new ApiError(response.status, parsed, requestId);
-      if (!retry || (response.status !== 429 && response.status < 500) || attempt >= maxRetries) break;
+      last = errorFromStatus(response.status, parsed, requestId);
+      const retryable = retry || unsafe;
+      if (!retryable || (response.status !== 429 && response.status < 500) || attempt >= maxRetries) break;
       const retryAfterMs = Number(response.headers.get("retry-after-ms"));
       const retryAfter = response.headers.get("retry-after") ?? response.headers.get("Retry-After");
       let delay = 0;

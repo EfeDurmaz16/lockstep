@@ -2,18 +2,18 @@
 
 Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **57.4** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+MD (Lockstep kits, standard plus house, auto): **67.4** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
 ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 58.7 | TS-02 TS-05 TS-06 TS-10 TS-14 PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 58.7 | TS-02 TS-05 TS-06 TS-10 TS-14 PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 58.7 | TS-02 TS-05 TS-06 TS-10 TS-14 PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 57.8 | TS-02 TS-06 TS-10 TS-14 PY-02 PY-04 PY-08 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 53.2 | TS-02 TS-06 TS-07 TS-10 TS-14 PY-02 PY-03 PY-04 PY-05 PY-08 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 69.6 | PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| widget | 69.6 | PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| polar-slice | 69.6 | PY-02 PY-04 PY-08 CLI-05 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| pokeapi-slice | 66.7 | PY-02 PY-04 PY-08 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| sse | 61.7 | TS-07 PY-02 PY-03 PY-04 PY-05 PY-08 CLI-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
 
 ## Exemplars
 
@@ -29,11 +29,6 @@ ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 Rules Lockstep fails on Harbor, in surface order. This is the close list, not a suggestion to change the rubric.
 
-- TS-02
-- TS-05
-- TS-06
-- TS-10
-- TS-14
 - PY-02
 - PY-04
 - PY-08
@@ -55,19 +50,19 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | Rule | Harbor | Stripe | Polar | Cloudflare | Square | Adyen |
 | --- | --- | --- | --- | --- | --- | --- |
 | TS-01 | pass | pass | fail | fail | fail | pass |
-| TS-02 | fail | pass | pass | pass | pass | fail |
+| TS-02 | pass | pass | pass | pass | pass | fail |
 | TS-03 | pass | fail | pass | pass | pass | na |
 | TS-04 | pass | pass | pass | pass | pass | na |
-| TS-05 | fail | pass | fail | pass | fail | pass |
-| TS-06 | fail | pass | pass | pass | pass | pass |
+| TS-05 | pass | pass | fail | pass | fail | pass |
+| TS-06 | pass | pass | pass | pass | pass | pass |
 | TS-07 | pass | pass | na | pass | pass | na |
 | TS-08 | pass | pass | pass | pass | pass | pass |
 | TS-09 | na | na | na | na | na | na |
-| TS-10 | fail | pass | fail | pass | pass | fail |
+| TS-10 | pass | pass | fail | pass | pass | fail |
 | TS-11 | na | pass | pass | pass | pass | na |
 | TS-12 | na | na | pass | na | pass | na |
 | TS-13 | pass | pass | pass | pass | pass | pass |
-| TS-14 | fail | pass | pass | pass | pass | pass |
+| TS-14 | pass | pass | pass | pass | pass | pass |
 | PY-01 | pass | na | na | na | na | na |
 | PY-02 | fail | na | na | na | na | na |
 | PY-03 | pass | na | na | na | na | na |
