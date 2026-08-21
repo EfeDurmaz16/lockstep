@@ -197,7 +197,8 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (181) | green (236) | green |
+| M3C | four-claim `lockstep check` on claim-eligible corpus specs | unset | 15/24 | first honest number; 24 of 98 have ≤30 ops |
+| M4 | `pnpm check` | green (181) | green (248) | green |
 
 ### Gates
 
@@ -213,12 +214,14 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K8 executable docs | closed | claim 4 executable; Harbor + polar-slice + pokeapi-slice; a broken example and an unlabeled Go fence fail |
 | K9 one conformance command | closed | `lockstep check` proves all four claims; Harbor + polar-slice + pokeapi-slice + Jikan; leftover `ci/lockstep.yml` uses it; seeded CLI and docs breaks name the claim |
 | K10 benchmark | closed | three-column report for Stripe, Polar, Cloudflare, Square, Adyen; gap recorded here |
+| K10.5 claim-1 repair | closed | five vendor slices pass claims 1-4; floor interpreter imports the module; M3C 15/24 |
 | K11 kit deliverable | open | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | open | public copy matches kit truth; tarball still green |
 | K13 async Python | open | both sync and async clients, same wire tests, check covers async, PY rubric for both |
 
 ### STEERING (reviewer, read every cycle)
 
+- M3C scope discipline (binding for K11, K12, and any public copy): 15/24 is the EASY end of the corpus, specs with 30 operations or fewer. The 74 larger specs, which is where the hard failures live, were not run. Never write "M3C 15/24" without the qualifier "on the 24 corpus specs with 30 or fewer operations; 74 larger specs not yet run". Before K12 closes, run at least one more size band (for example 31 to 100 operations) so the report shows the shape of the curve rather than only its easiest point. If the larger band is much worse, that is the finding and it goes in limitations, not in a footnote.
 - TARGET SET BY THE FOUNDER: win the blind panel on EVERY pair. Not a median, not a majority. Add metric MB = pairs where reviewers ship ours, over pairs tested. Today MB is 1/5 at best (Stripe split, four losses). Target MB = all pairs.
   Panel design, fixed BEFORE the next run so results cannot be shopped:
   1. The vendor list is frozen now and includes the hardest cases, not a friendly sample. Fifteen pairs: Stripe, OpenAI, Anthropic, Twilio, Plaid, Cloudflare, Square, Adyen, Polar, Shopify, Zendesk, Linear, Resend, Clerk, DigitalOcean. Any vendor dropped must be dropped for a stated mechanical reason (no public spec, or no published TS/Python SDK) and the reason recorded. Never drop a vendor because we lose to it.
@@ -262,7 +265,7 @@ None. Async Python is decided (K13 after K12): both clients, both proven. Do not
 
 ### Attempt
 
-K10 closed. Next: K11 kit deliverable. One command writes the customer folder from a cold spec. SOW matches. A stranger can follow the README to regenerate.
+K11: one command writes the kit folder from a cold spec; SOW matches. Do not claim the kit beats hand-written SDKs. Quote M3C 15/24 and the panel losses.
 
 ### Work log
 
@@ -278,3 +281,4 @@ K10 closed. Next: K11 kit deliverable. One command writes the customer folder fr
 - K8: generated README uses a seed get (`customer_1` / `user_1`), documents the JSON the reference server returns, and labels Go unrunnable. `docs-run` compiles TypeScript and Python, hits HTTP, and compares printed JSON to that block. Harbor 2/0, polar-slice 2/0, pokeapi-slice 2/0. A lied `customer_missing` example fails. An unlabeled Go fence fails as a skipped example. DOC-05 now reads the first snippet constructor (`new ClassName`), not the first `export class` in the file (that was ApiError and a false fail). DOC-08 requires an `unrunnable` label and a JSON block on live TypeScript fences. The checker cannot run HTTP; the suite does. exampleValue caps recursion so a Node-to-child schema cannot blow the stack. MD 81.3 → 85.8. ME 81.4 → 81 (82.6 / 78.3 / 91.3 / 79.2 / 73.7). Every exemplar still >= 70. Harbor remaining fails are PKG-*. MC 3 of 4. M4 226. `2086ed4`.
 - K9: `lockstep check` now proves all four claims on one reference server and names which claim failed. Harbor, polar-slice, pokeapi-slice, and Jikan are green. A CLI print lie fails claim 2. A `customer_missing` README fails claim 4. Leftover `ci/lockstep.yml` (and `examples/github/lockstep.yml`) keep `pnpm lockstep check`. wrapList now uses the spec collection key (`$.results` for PokeAPI), and seed ids follow the get schema type (integer 1, not `pokemon_1`). The 98-spec generation lab still runs claim 1 only. MC 4 of 4. M4 231. `9be405e`.
 - K10: generated from the five public specs (Stripe 621, Polar 186, Cloudflare 3334, Square 334, Adyen 28 ops), scored a 16-op slice against the installed packages, ran the four claims on the reference server, and sent anonymized excerpts to opus, sol, and grok. Rubric: we win all five (100 / 84.8 / 91.7 / 87 / 86 vs 82.6 / 78.3 / 91.3 / 79.2 / 73.7). That column is regex. Proof: claim 1 fails every pair (Python TypedDict `|`, Polar `BenefitCustom` undefined, Square/Adyen envelope drift). Blind panel: Polar, Cloudflare, Square, Adyen ship the vendor; Stripe is split. MD 85.8 is above the exemplar median 79.2 and is not a taste win. Report in `experiments/benchmark/REPORT.md`. M4 236. `65ca52a`.
+- K10.5: claim 1 through claim 4 pass on all five vendor slices against the reference server (stripe 16, polar 16, cloudflare 16, square 16, adyen 12). Floor is `python.floor` default 3.9: emit `Optional`/`Union` at aliases and functional TypedDict, pin via `uv run --python`, import the module and run `get_type_hints` on every TypedDict. Objects emit before aliases so Polar `BenefitCustom` exists. Named inlines are topo-sorted. Self-referential aliases quote the name. Path segments use `_urlquote` so Stripe's `quote` TypedDict cannot shadow urllib. GET/HEAD never send a body. Reference examples: expandable unions prefer the scalar id; required keys missing from `properties` still get a string; discriminator tags stamp only the picked variant; `listItemsPath: $` on an object singleton does not stuff rows into `errors`. IR-05 accepts `JSON.stringify(payload)`. Rubric ours 91.7 / 84.8 / 91.7 / 87 / 86.7 vs theirs 82.6 / 78.3 / 91.3 / 79.2 / 73.7 (Stripe 100 → 91.7 after GET-body/slice). Panel not re-run. M3C 15/24 on every scored-corpus spec with ≤30 ops (24 of 98). Failures: petstore-expanded, met-norway, nasa-apod, apis-guru, onepassword-connect, paypal, petstore3, petstore, assemblyai. 74 larger specs not sampled. MD 85.8 unchanged. M4 248. Report in `experiments/benchmark/REPORT.md`. Sample in `experiments/generation/results.partial.json`.
