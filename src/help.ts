@@ -168,8 +168,9 @@ fixed Python passes. Writes experiments/ci/. Lab command.
 `,
   "mcp-bakeoff": `lockstep mcp-bakeoff
 
-Run the 20 Harbor tasks through generated search and execute.
-Writes experiments/agents/mcp-session.json. Lab command.
+Run the 20 Harbor tasks and 10 polar-slice tasks through generated
+search and execute. Writes experiments/agents/mcp-session.json and
+polar-slice-session.json. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

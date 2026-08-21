@@ -2,18 +2,18 @@
 
 Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **76.1** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+MD (Lockstep kits, standard plus house, auto): **81.3** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
 ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 78.3 | MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 78.3 | MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 78.3 | MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 75.6 | MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 70.2 | TS-07 PY-03 PY-05 MCP-02 MCP-06 MCP-08 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 82.6 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| widget | 82.6 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| polar-slice | 82.6 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| pokeapi-slice | 82.2 | DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| sse | 76.6 | TS-07 PY-03 PY-05 DOC-05 DOC-08 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
 
 ## Exemplars
 
@@ -29,8 +29,6 @@ ME (exemplar packages, standard, auto): **81.4** over 5 of 5 vendors.
 
 Rules Lockstep fails on Harbor, in surface order. This is the close list, not a suggestion to change the rubric.
 
-- MCP-06
-- MCP-08
 - DOC-05
 - DOC-08
 - PKG-01
@@ -80,9 +78,9 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | MCP-03 | pass | na | na | na | na | na |
 | MCP-04 | pass | na | na | na | na | na |
 | MCP-05 | pass | na | na | na | na | na |
-| MCP-06 | fail | na | na | na | na | na |
+| MCP-06 | pass | na | na | na | na | na |
 | MCP-07 | pass | na | na | na | na | na |
-| MCP-08 | fail | na | na | na | na | na |
+| MCP-08 | pass | na | na | na | na | na |
 | DOC-01 | pass | pass | pass | pass | pass | pass |
 | DOC-02 | pass | pass | pass | pass | pass | pass |
 | DOC-03 | pass | pass | pass | pass | pass | pass |

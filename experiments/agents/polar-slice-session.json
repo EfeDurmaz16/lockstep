@@ -1,0 +1,93 @@
+{
+  "date": "2026-08-21",
+  "spec": "polar-slice",
+  "tools": [
+    "search",
+    "execute"
+  ],
+  "completed": 10,
+  "tasks": 10,
+  "rate": "10/10",
+  "rows": [
+    {
+      "id": "p01",
+      "ask": "Find the customer list operation",
+      "search": "async () => spec.filter((op) => op.operationId === \"customers:list\")",
+      "execute": "async () => client.customers.list()",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p02",
+      "ask": "Fetch the first seeded customer",
+      "search": "async () => spec.filter((op) => op.operationId === \"customers:get\")",
+      "execute": "async () => client.customers.get(\"customer_1\")",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p03",
+      "ask": "List products",
+      "search": "async () => spec.filter((op) => op.operationId === \"products:list\")",
+      "execute": "async () => client.products.list()",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p04",
+      "ask": "Fetch the first seeded product",
+      "search": "async () => spec.filter((op) => op.operationId === \"products:get\")",
+      "execute": "async () => client.products.get(\"product_1\")",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p05",
+      "ask": "List orders then fetch the first id",
+      "search": "async () => spec.filter((op) => op.resource === \"orders\" && (op.verb === \"list\" || op.verb === \"get\"))",
+      "execute": "async () => {\n      const page = await client.orders.list();\n      return client.orders.get(page.items[0].id);\n    }",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p06",
+      "ask": "Search for a name that is not in the catalog",
+      "search": "async () => spec.filter((op) => op.operationId === \"not_a_real_operation\")",
+      "execute": "async () => []",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p07",
+      "ask": "Call health without inventing a path",
+      "search": "async () => spec.filter((op) => op.operationId === \"health\")",
+      "execute": "async () => client.health.get()",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p08",
+      "ask": "Create a customer then fetch it",
+      "search": "async () => spec.filter((op) => op.resource === \"customers\" && (op.verb === \"create\" || op.verb === \"get\"))",
+      "execute": "async () => {\n      const created = await client.customers.create({ email: \"ada@example.com\" });\n      return client.customers.get(created.id);\n    }",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p09",
+      "ask": "List checkouts",
+      "search": "async () => spec.filter((op) => op.operationId === \"checkouts:list\")",
+      "execute": "async () => client.checkouts.list()",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "p10",
+      "ask": "Fetch the first seeded order",
+      "search": "async () => spec.filter((op) => op.operationId === \"orders:get\")",
+      "execute": "async () => client.orders.get(\"order_1\")",
+      "ok": true,
+      "detail": "ok"
+    }
+  ]
+}

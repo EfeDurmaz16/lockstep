@@ -692,21 +692,28 @@ function generateTsSdk(api: ApiIR, sanitize: boolean): string {
   }).join("\n");
 
   const aliases = api.resources.map((resource) => {
+    const used = new Set<string>();
+    const binds: string[] = [];
     const fields = resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
       const id = methodId(op, "js", sanitize, ids, resource.name);
-      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => this.${id}(...args),`;
+      const local = uniqueIdent(`${id}Fn`, used);
+      binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
+      return `    ${JSON.stringify(alias)}: (...args: Parameters<${className}["${id}"]>) => ${local}(...args),`;
     });
     const lists = resource.operations.filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
       const queryType = lists[0].queryParams.length ? tsQueryType(lists[0].queryParams, sanitize, typeAliases) : undefined;
+      const listId = listAllId(lists[0], "js", sanitize, ids, resource.name);
+      const local = uniqueIdent(`${listId}Fn`, used);
+      binds.push(`    const ${local} = ${className}.prototype.${listId}.bind(this);`);
       fields.push(
         queryType
-          ? `    "listAll": (query?: ${queryType}) => this.${listAllId(lists[0], "js", sanitize, ids, resource.name)}(query),`
-          : `    "listAll": () => this.${listAllId(lists[0], "js", sanitize, ids, resource.name)}(),`,
+          ? `    "listAll": (query?: ${queryType}) => ${local}(query),`
+          : `    "listAll": () => ${local}(),`,
       );
     }
-    return `    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
+    return `${binds.join("\n")}\n    this.${jsIdent(resource.name)} = {\n${fields.join("\n")}\n    };`;
   });
 
   const sseHelper = stream
@@ -1448,23 +1455,9 @@ ${methods.join("\n\n")}
 `;
 }
 
-function generateMcp(api: ApiIR, sanitize: boolean): string {
+function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSchema: object }[] {
   const className = clientClassName(api);
-  const ids = methodIds(api, "js", sanitize);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
-  const catalog = api.resources.flatMap((resource) =>
-    resource.operations.map((op) => ({
-      resource: resource.name,
-      verb: aliasName(aliasesMap, resource, op),
-      operation: methodId(op, "js", sanitize, ids, resource.name),
-      operationId: op.id,
-      method: op.method.toUpperCase(),
-      path: op.path,
-      summary: op.summary ?? `${resource.name} ${aliasName(aliasesMap, resource, op)}`,
-      pathParams: op.pathParams.map((param) => param.name),
-    })),
-  );
-  const tools = [
+  return [
     {
       name: "search",
       description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
@@ -1488,6 +1481,29 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
       },
     },
   ];
+}
+
+export function mcpToolsListJson(api: ApiIR): string {
+  return JSON.stringify(mcpMetaTools(api));
+}
+
+function generateMcp(api: ApiIR, sanitize: boolean): string {
+  const className = clientClassName(api);
+  const ids = methodIds(api, "js", sanitize);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+  const catalog = api.resources.flatMap((resource) =>
+    resource.operations.map((op) => ({
+      resource: resource.name,
+      verb: aliasName(aliasesMap, resource, op),
+      operation: methodId(op, "js", sanitize, ids, resource.name),
+      operationId: op.id,
+      method: op.method.toUpperCase(),
+      path: op.path,
+      summary: op.summary ?? `${resource.name} ${aliasName(aliasesMap, resource, op)}`,
+      pathParams: op.pathParams.map((param) => param.name),
+    })),
+  );
+  const tools = mcpMetaTools(api);
 
   return `import { runInNewContext } from "node:vm";
 import { ${className} } from "./sdk.js";
@@ -1522,6 +1538,42 @@ export async function execute(code: string): Promise<unknown> {
   const client = new ${className}(options);
   return runAgentCode(code, { client, spec: catalog, Client: ${className}, ${className}, options });
 }
+
+export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+export async function callTool(name: string, args: { code?: string }): Promise<ToolResult> {
+  if (name !== "search" && name !== "execute") {
+    throw new Error(\`unknown tool: \${name}\`);
+  }
+  if (typeof args?.code !== "string" || !args.code.trim()) {
+    throw new Error("code is required");
+  }
+  try {
+    const value = name === "search" ? await search(args.code) : await execute(args.code);
+    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+  } catch (error) {
+    const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
+    const message = error instanceof Error ? error.message : String(error);
+    return { content: [{ type: "text", text: JSON.stringify({ message, status }) }], isError: true };
+  }
+}
+`;
+}
+
+function generateAgentsMd(api: ApiIR): string {
+  return `# Agent notes
+
+This folder is a generated Lockstep kit for ${api.name}.
+
+Use the TypeScript SDK, the Python SDK, the CLI, or MCP \`search\` then \`execute\`. Do not invent operations. The catalog lives in process, not in the model context. Cap is 15 tools.
+
+## Commands
+
+- Test: \`lockstep check\`
+- Regenerate: \`lockstep generate\`
+- Inspect: \`lockstep inspect\`
+
+Token is \`LOCKSTEP_TOKEN\`. Never write it into this folder, reports, or traces.
 `;
 }
 
@@ -1703,6 +1755,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
     "README.md": generateDocs(api),
+    "AGENTS.md": generateAgentsMd(api),
   };
   try {
     const irJson = JSON.stringify(api, null, 2);

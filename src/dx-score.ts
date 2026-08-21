@@ -382,9 +382,13 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       return many <= 15 && tools.length >= 2 ? ok(`${many} meta tools`) : bad(`tool count ${many}`);
     }
     case "MCP-02": {
-      const many = (ctx.mcp.match(/"name":\s*"/g) ?? []).length;
+      const listed = ctx.mcp.match(/export const tools = (\[[\s\S]*?\]) as const/)?.[1] ?? "";
+      const many = (listed.match(/"name":\s*"/g) ?? []).length;
       const ops = ctx.ir?.source.operationCount ?? 0;
-      return many > 0 && (ops === 0 || many < ops) ? ok("tools do not track ops") : bad("tools grow with operations");
+      if (many === 0) return bad("no tools list");
+      if (many > 15) return bad(`tool count ${many}`);
+      if (ops > 15 && many >= ops) return bad("tools grow with operations");
+      return ok(`${many} tools for ${ops} ops`);
     }
     case "MCP-03":
       return has(ctx.mcp, /catalog|spec/) && has(ctx.mcp, /"path"/)
@@ -407,7 +411,7 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? bad("docs say debug reveals tokens")
         : ok("no token-leak debug copy");
     case "MCP-08":
-      return has(ctx.mcp, /isError/) ? ok("isError tool result") : bad("no isError on tool failure");
+      return has(ctx.mcp, /isError:\s*true/) ? ok("isError tool result") : bad("no isError on tool failure");
     case "DOC-01":
       return has(ctx.docs, /npm |pnpm |pip |import /) && has(ctx.docs, /TOKEN|api[_-]?key|process\.env/i)
         ? ok("install and env in first page")

@@ -41,3 +41,7 @@ Conclusion: CLI and MCP expose the same Harbor operations the IR already has.
 Skills mention paths. That is not evidence that a model does the task better.
 
 A later code-mode session ran the 20 tasks through generated `search` and `execute` against the Harbor reference server. Completion 20/20. Tools stayed at two. See `mcp-session.md`.
+
+Polar-slice (second real spec) ran 10 tasks the same way against the polar-slice reference server. Completion 10/10. Search for a missing operation id returned empty. See `polar-slice-session.md`.
+
+Claim 3: Harbor execute JSON equals the SDK for customer get and list. A 404 through `callTool` is `isError: true`. Unknown tool and missing code stay protocol errors.

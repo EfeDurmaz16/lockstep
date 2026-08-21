@@ -1,6 +1,6 @@
 # Harbor code-mode MCP session
 
-Date 2026-08-21. Agent used only generated `search` and `execute`. Tools: search, execute.
+Date 2026-08-21. Spec harbor. Agent used only generated `search` and `execute`. Tools: search, execute.
 
 Completion 20/20.
 

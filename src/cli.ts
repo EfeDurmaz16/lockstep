@@ -32,7 +32,7 @@ import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
-import { formatMcpSession, runMcpBakeoff } from "./mcp-bakeoff.js";
+import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
@@ -402,9 +402,11 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "mcp-bakeoff") {
-    const report = await runMcpBakeoff({ out: arg("--out", argv) });
-    process.stdout.write(formatMcpSession(report));
-    process.exit(report.completed === report.tasks ? 0 : 1);
+    const harbor = await runMcpBakeoff({ out: arg("--out", argv) });
+    const polar = await runPolarSliceBakeoff();
+    process.stdout.write(formatMcpSession(harbor));
+    process.stdout.write(formatMcpSession(polar, "Polar-slice code-mode MCP session"));
+    process.exit(harbor.completed === harbor.tasks && polar.completed === polar.tasks ? 0 : 1);
   }
   if (command === "incident-rules") {
     const spec = resolve("examples/harbor/openapi.yaml");

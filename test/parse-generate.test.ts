@@ -124,6 +124,7 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("list=self.customers_list");
     expect(files["sdk.py"]).not.toContain("organizations:list");
     expect(files["sdk.ts"]).toContain("async customers_list");
+    expect(files["sdk.ts"]).toContain(".prototype.health.bind(this)");
     expect(files["sdk.ts"]).not.toMatch(/async customers:list/);
     const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
     expect(raw["sdk.py"]).toContain("def customers:list");
@@ -325,9 +326,13 @@ paths:
     expect(files["cli.ts"]).toContain('verb === "get"');
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
+    expect(files["mcp.ts"]).toContain("isError: true");
+    expect(files["mcp.ts"]).toContain("export async function callTool");
     expect(files["mcp.ts"]).toContain('"operationId": "getCustomer"');
     expect(files["mcp.ts"]).not.toContain("list_resources");
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
+    expect(files["AGENTS.md"]).toContain("lockstep check");
+    expect(files["AGENTS.md"]).toContain("lockstep generate");
   });
 
   it("python lie nulls email on get", () => {

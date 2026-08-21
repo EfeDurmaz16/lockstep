@@ -7,6 +7,7 @@ import { parseOpenApi } from "./parse.js";
 import { generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { startHarborServer } from "../examples/harbor/server.js";
+import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { readFileSync } from "node:fs";
 
@@ -21,6 +22,7 @@ export interface McpSessionRow {
 
 export interface McpSessionReport {
   date: string;
+  spec: string;
   tools: string[];
   completed: number;
   tasks: number;
@@ -28,7 +30,16 @@ export interface McpSessionReport {
   rows: McpSessionRow[];
 }
 
-const TASKS: { id: string; ask: string; search: string; execute: string; check: (value: unknown) => string | undefined }[] = [
+type BakeoffTask = {
+  id: string;
+  ask: string;
+  search: string;
+  execute: string;
+  emptySearch?: boolean;
+  check: (value: unknown) => string | undefined;
+};
+
+const TASKS: BakeoffTask[] = [
   {
     id: "t01",
     ask: "Is the API up?",
@@ -237,25 +248,128 @@ function transpileGenerated(dir: string): void {
   }
 }
 
-export async function runMcpBakeoff(opts?: { root?: string; out?: string; keepServer?: boolean }): Promise<McpSessionReport> {
-  const root = opts?.root ?? packageRoot();
-  const specPath = resolve(root, "examples/harbor/openapi.yaml");
+const POLAR_TASKS: BakeoffTask[] = [
+  {
+    id: "p01",
+    ask: "Find the customer list operation",
+    search: `async () => spec.filter((op) => op.operationId === "customers:list")`,
+    execute: `async () => client.customers.list()`,
+    check: (value) => (Array.isArray((value as { items?: unknown[] } | undefined)?.items) ? undefined : "list customers failed"),
+  },
+  {
+    id: "p02",
+    ask: "Fetch the first seeded customer",
+    search: `async () => spec.filter((op) => op.operationId === "customers:get")`,
+    execute: `async () => client.customers.get("customer_1")`,
+    check: (value) => ((value as { id?: string } | undefined)?.id === "customer_1" ? undefined : "get customer failed"),
+  },
+  {
+    id: "p03",
+    ask: "List products",
+    search: `async () => spec.filter((op) => op.operationId === "products:list")`,
+    execute: `async () => client.products.list()`,
+    check: (value) => (Array.isArray((value as { items?: unknown[] } | undefined)?.items) ? undefined : "list products failed"),
+  },
+  {
+    id: "p04",
+    ask: "Fetch the first seeded product",
+    search: `async () => spec.filter((op) => op.operationId === "products:get")`,
+    execute: `async () => client.products.get("product_1")`,
+    check: (value) => ((value as { id?: string } | undefined)?.id === "product_1" ? undefined : "get product failed"),
+  },
+  {
+    id: "p05",
+    ask: "List orders then fetch the first id",
+    search: `async () => spec.filter((op) => op.resource === "orders" && (op.verb === "list" || op.verb === "get"))`,
+    execute: `async () => {
+      const page = await client.orders.list();
+      return client.orders.get(page.items[0].id);
+    }`,
+    check: (value) => (typeof (value as { id?: string } | undefined)?.id === "string" ? undefined : "list-then-get order failed"),
+  },
+  {
+    id: "p06",
+    ask: "Search for a name that is not in the catalog",
+    search: `async () => spec.filter((op) => op.operationId === "not_a_real_operation")`,
+    execute: `async () => []`,
+    emptySearch: true,
+    check: () => undefined,
+  },
+  {
+    id: "p07",
+    ask: "Call health without inventing a path",
+    search: `async () => spec.filter((op) => op.operationId === "health")`,
+    execute: `async () => client.health.get()`,
+    check: (value) => ((value as { ok?: boolean } | undefined)?.ok === true ? undefined : "health failed"),
+  },
+  {
+    id: "p08",
+    ask: "Create a customer then fetch it",
+    search: `async () => spec.filter((op) => op.resource === "customers" && (op.verb === "create" || op.verb === "get"))`,
+    execute: `async () => {
+      const created = await client.customers.create({ email: "ada@example.com" });
+      return client.customers.get(created.id);
+    }`,
+    check: (value) => ((value as { email?: string } | undefined)?.email === "ada@example.com" ? undefined : "create-then-get failed"),
+  },
+  {
+    id: "p09",
+    ask: "List checkouts",
+    search: `async () => spec.filter((op) => op.operationId === "checkouts:list")`,
+    execute: `async () => client.checkouts.list()`,
+    check: (value) => (Array.isArray((value as { items?: unknown[] } | undefined)?.items) ? undefined : "list checkouts failed"),
+  },
+  {
+    id: "p10",
+    ask: "Fetch the first seeded order",
+    search: `async () => spec.filter((op) => op.operationId === "orders:get")`,
+    execute: `async () => client.orders.get("order_1")`,
+    check: (value) => ((value as { id?: string } | undefined)?.id === "order_1" ? undefined : "get order failed"),
+  },
+];
+
+async function runGeneratedSession(opts: {
+  root: string;
+  specRel: string;
+  specId: string;
+  tasks: BakeoffTask[];
+  startServer: () => Promise<{ url: string; token: string; close: () => Promise<void> }>;
+  outJson: string;
+  outMd: string;
+  title: string;
+  notes: string[];
+  out?: string;
+  keepServer?: boolean;
+}): Promise<McpSessionReport> {
+  const specPath = resolve(opts.root, opts.specRel);
   const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
   const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-  const dir = resolve(opts?.out ?? join(tmpdir(), `lockstep-mcp-${Date.now()}`));
+  const dir = resolve(opts.out ?? join(tmpdir(), `lockstep-mcp-${Date.now()}`));
   writeGenerated(dir, { "sdk.ts": files["sdk.ts"] ?? "", "mcp.ts": files["mcp.ts"] ?? "" });
   transpileGenerated(dir);
   const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
-  const server = await startHarborServer(0);
+  const server = await opts.startServer();
   const previousUrl = process.env.LOCKSTEP_BASE_URL;
   const previousToken = process.env.LOCKSTEP_TOKEN;
   process.env.LOCKSTEP_BASE_URL = server.url;
   process.env.LOCKSTEP_TOKEN = server.token;
   const rows: McpSessionRow[] = [];
   try {
-    for (const task of TASKS) {
+    for (const task of opts.tasks) {
       try {
         const found = await mcp.search(task.search);
+        if (task.emptySearch) {
+          const ok = Array.isArray(found) && found.length === 0;
+          rows.push({
+            id: task.id,
+            ask: task.ask,
+            search: task.search,
+            execute: task.execute,
+            ok,
+            detail: ok ? "ok" : "search invented a row",
+          });
+          continue;
+        }
         if (!Array.isArray(found) || found.length === 0) {
           rows.push({ id: task.id, ask: task.ask, search: task.search, execute: task.execute, ok: false, detail: "search missed" });
           continue;
@@ -286,29 +400,75 @@ export async function runMcpBakeoff(opts?: { root?: string; out?: string; keepSe
     else process.env.LOCKSTEP_BASE_URL = previousUrl;
     if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
     else process.env.LOCKSTEP_TOKEN = previousToken;
-    if (!opts?.keepServer) await server.close();
+    if (!opts.keepServer) await server.close();
   }
   const completed = rows.filter((row) => row.ok).length;
   const report: McpSessionReport = {
     date: new Date().toLocaleDateString("en-CA"),
+    spec: opts.specId,
     tools: mcp.tools.map((tool) => tool.name),
     completed,
     tasks: rows.length,
     rate: `${completed}/${rows.length}`,
     rows,
   };
-  const outDir = resolve(root, "experiments/agents");
+  const outDir = resolve(opts.root, "experiments/agents");
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "mcp-session.json"), `${JSON.stringify(report, null, 2)}\n`);
-  writeFileSync(join(outDir, "mcp-session.md"), formatMcpSession(report));
+  writeFileSync(join(outDir, opts.outJson), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(join(outDir, opts.outMd), formatMcpSession(report, opts.title, opts.notes));
   return report;
 }
 
-export function formatMcpSession(report: McpSessionReport): string {
+export async function runMcpBakeoff(opts?: { root?: string; out?: string; keepServer?: boolean }): Promise<McpSessionReport> {
+  return runGeneratedSession({
+    root: opts?.root ?? packageRoot(),
+    specRel: "examples/harbor/openapi.yaml",
+    specId: "harbor",
+    tasks: TASKS,
+    startServer: () => startHarborServer(0),
+    outJson: "mcp-session.json",
+    outMd: "mcp-session.md",
+    title: "Harbor code-mode MCP session",
+    notes: [
+      "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `listOrders` / `createOrder`, not `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
+      "Tool count unchanged: search + execute.",
+    ],
+    out: opts?.out,
+    keepServer: opts?.keepServer,
+  });
+}
+
+export async function runPolarSliceBakeoff(opts?: { root?: string; out?: string; keepServer?: boolean }): Promise<McpSessionReport> {
+  const root = opts?.root ?? packageRoot();
+  const specPath = resolve(root, "test/fixtures/polar-slice.yaml");
+  const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
+  return runGeneratedSession({
+    root,
+    specRel: "test/fixtures/polar-slice.yaml",
+    specId: "polar-slice",
+    tasks: POLAR_TASKS,
+    startServer: () => startReferenceServer(ir),
+    outJson: "polar-slice-session.json",
+    outMd: "polar-slice-session.md",
+    title: "Polar-slice code-mode MCP session",
+    notes: [
+      "Second real spec. HTTP is the polar-slice reference server, not Polar sandbox.",
+      "Search for a missing operation id returns empty. Tool count unchanged: search + execute.",
+    ],
+    out: opts?.out,
+    keepServer: opts?.keepServer,
+  });
+}
+
+export function formatMcpSession(report: McpSessionReport, title = "Harbor code-mode MCP session", notes?: string[]): string {
+  const extra = notes ?? [
+    "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `listOrders` / `createOrder`, not `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
+    "Tool count unchanged: search + execute.",
+  ];
   return [
-    "# Harbor code-mode MCP session",
+    `# ${title}`,
     "",
-    `Date ${report.date}. Agent used only generated \`search\` and \`execute\`. Tools: ${report.tools.join(", ")}.`,
+    `Date ${report.date}. Spec ${report.spec ?? "harbor"}. Agent used only generated \`search\` and \`execute\`. Tools: ${report.tools.join(", ")}.`,
     "",
     `Completion ${report.rate}.`,
     "",
@@ -316,9 +476,6 @@ export function formatMcpSession(report: McpSessionReport): string {
     "| --- | --- | --- |",
     ...report.rows.map((row) => `| ${row.id} | ${row.ask} | ${row.ok ? "ok" : row.detail} |`),
     "",
-    "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `listOrders` / `createOrder`, not `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
-    "",
-    "Tool count unchanged: search + execute.",
-    "",
+    ...extra.flatMap((line) => [line, ""]),
   ].join("\n");
 }

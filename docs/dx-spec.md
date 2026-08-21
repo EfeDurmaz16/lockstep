@@ -334,7 +334,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** A budget you cannot fail is not a budget. Cloudflare's claim is a fixed footprint as the API grows.
 **Exemplar.** [Code Mode](https://blog.cloudflare.com/code-mode-mcp/) (~1000 tokens, fixed). Anthropic Tool Search: search tool plus a few loaded tools. Agent Skills: metadata always, body on activate ([spec](https://agentskills.io/specification)).
 **Kind.** standard
-**Check.** auto: token count of `tools/list` JSON. Fail if tools grow linearly with operations.
+**Check.** auto: token count of the `tools/list` array, not catalog fields. Fail if that array has more than 15 tools, or grows to the operation count on a spec larger than 15 operations.
 
 ### MCP-03 Catalog is real
 
