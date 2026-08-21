@@ -22,7 +22,7 @@ export function classifySeverity(input: SeverityInput): Severity {
   if (/spec:.*extra field not in spec/.test(input.cause)) return "informational";
   if (/envelope unwrap/.test(input.cause)) return "informational";
   if (/path encoding|path: expected|query: missing|query: extra|query encoding|query |body encoding/.test(input.cause)) return "high";
-  if (/content-type: expected|retry-after|rate-?limit|x-next-cursor|x-total/.test(input.cause)) return "high";
+  if (/content-type: expected|retry-after|rate-?limit|x-next-cursor|x-total|pagination:/.test(input.cause)) return "high";
   if (/status: expected/.test(input.cause)) return "medium";
   if (/extra field|missing field/i.test(input.cause)) return "high";
   if (input.httpOk !== input.clientOk) return "high";

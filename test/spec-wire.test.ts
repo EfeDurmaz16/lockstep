@@ -130,6 +130,6 @@ describe("detection headline", () => {
     expect(incidents.find((row) => row.id === "wd-001")?.detect_today).toBe("no");
     expect(incidents.find((row) => row.id === "wd-066")?.detect_today).toBe("no");
     const rates = detectionRates(incidents, 70);
-    expect(rates).toMatchObject({ n: 70, full: 26, partial: 21, miss: 23, fullPct: 37, partialPct: 30 });
+    expect(rates).toMatchObject({ n: 70, full: 27, partial: 21, miss: 22, fullPct: 39, partialPct: 30 });
   });
 });

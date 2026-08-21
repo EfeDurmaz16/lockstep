@@ -1,0 +1,198 @@
+import type { Pagination } from "./ir.js";
+
+export interface PageWalk {
+  ids: string[];
+  pages: number;
+}
+
+const MAX_PAGES = 5;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function itemsFromPage(value: unknown, itemsPath = "$"): unknown[] {
+  if (itemsPath === "$" && Array.isArray(value)) return value;
+  if (!isRecord(value)) return [];
+  if (itemsPath === "$.items" && Array.isArray(value.items)) return value.items;
+  if (itemsPath === "$.results" && Array.isArray(value.results)) return value.results;
+  if (itemsPath === "$.data" && Array.isArray(value.data)) return value.data;
+  if (Array.isArray(value.data)) return value.data;
+  if (Array.isArray(value.items)) return value.items;
+  if (Array.isArray(value.results)) return value.results;
+  return [];
+}
+
+export function itemId(item: unknown): string | undefined {
+  if (!isRecord(item)) return undefined;
+  if (typeof item.id === "string" || typeof item.id === "number") return String(item.id);
+  if (typeof item.name === "string") return item.name;
+  return undefined;
+}
+
+export function idsFromPages(pages: unknown[], itemsPath?: string): string[] {
+  return pages.flatMap((page) => itemsFromPage(page, itemsPath).map(itemId).filter((id): id is string => Boolean(id)));
+}
+
+export function duplicateIds(ids: string[]): string[] {
+  const seen = new Set<string>();
+  const dups: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id) && !dups.includes(id)) dups.push(id);
+    seen.add(id);
+  }
+  return dups;
+}
+
+function readPath(value: unknown, path: string): unknown {
+  let current: unknown = value;
+  for (const part of path.replace(/^\$\./, "").split(".").filter(Boolean)) {
+    if (!isRecord(current)) return undefined;
+    current = current[part];
+  }
+  return current;
+}
+
+function asCursor(value: unknown): string | undefined {
+  if (typeof value === "string" && value) return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
+export function cursorFromPage(body: unknown, cursorPath?: string): string | undefined {
+  if (cursorPath) {
+    const named = asCursor(readPath(body, cursorPath));
+    if (named) return named;
+  }
+  if (!isRecord(body)) return undefined;
+  return (
+    asCursor(body.next_cursor) ??
+    asCursor(body.cursor) ??
+    (isRecord(body.pagination) ? asCursor(body.pagination.next) : undefined)
+  );
+}
+
+function nextLink(body: unknown): string | undefined {
+  if (isRecord(body) && typeof body.next === "string" && body.next) return body.next;
+  return undefined;
+}
+
+function limitFromUrl(current?: URL, pagination?: Pagination): number | undefined {
+  if (!current) return undefined;
+  const raw = current.searchParams.get(pagination?.limitParam ?? "limit");
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, pagination?: Pagination): boolean {
+  const items = itemsFromPage(body, itemsPath);
+  if (items.length === 0) return true;
+  const limit = limitFromUrl(current, pagination);
+  if (limit !== undefined && items.length < limit) return true;
+  if (nextLink(body)) return false;
+  if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
+  return false;
+}
+
+export function nextPageUrl(body: unknown, pagination?: Pagination, current?: URL): string | undefined {
+  const link = nextLink(body);
+  if (link) return link;
+  const cursor = cursorFromPage(body, pagination?.cursorPath);
+  if (cursor && /^https?:\/\//.test(cursor)) return cursor;
+  if (cursor && current) {
+    const next = new URL(current.href);
+    next.searchParams.set(pagination?.param ?? "cursor", cursor);
+    return next.toString();
+  }
+  if (pagination?.style === "page" && current) {
+    const next = new URL(current.href);
+    const page = Number(next.searchParams.get(pagination.param) ?? "1") + 1;
+    next.searchParams.set(pagination.param, String(page));
+    return next.toString();
+  }
+  if (pagination?.style === "offset" && current) {
+    const next = new URL(current.href);
+    const limit = limitFromUrl(current, pagination) ?? 20;
+    const offset = Number(next.searchParams.get(pagination.param) ?? "0") + limit;
+    next.searchParams.set(pagination.param, String(offset));
+    return next.toString();
+  }
+  return undefined;
+}
+
+async function fetchPage(url: string, headers?: Record<string, string>): Promise<unknown | undefined> {
+  const response = await fetch(url, {
+    headers: { accept: "application/json", "user-agent": "lockstep/0.1", ...headers },
+  });
+  if (!response.ok) return undefined;
+  const text = await response.text();
+  return text ? JSON.parse(text) : {};
+}
+
+export async function walkPagesFrom(
+  firstUrl: string,
+  firstBody: unknown,
+  options?: { maxPages?: number; itemsPath?: string; pagination?: Pagination; headers?: Record<string, string> },
+): Promise<PageWalk> {
+  const maxPages = Math.min(options?.maxPages ?? 3, MAX_PAGES);
+  const pages: unknown[] = [firstBody];
+  let current = new URL(firstUrl);
+  while (pages.length < maxPages) {
+    const last = pages[pages.length - 1];
+    if (pageExhausted(last, options?.itemsPath, current, options?.pagination)) break;
+    const next = nextPageUrl(last, options?.pagination, current);
+    if (!next || next === current.href) break;
+    const body = await fetchPage(next, options?.headers);
+    if (body === undefined) break;
+    pages.push(body);
+    current = new URL(next);
+  }
+  return { ids: idsFromPages(pages, options?.itemsPath), pages: pages.length };
+}
+
+export async function walkGetPages(
+  startUrl: string,
+  options?: { maxPages?: number; itemsPath?: string; pagination?: Pagination; headers?: Record<string, string> },
+): Promise<PageWalk> {
+  const body = await fetchPage(startUrl, options?.headers);
+  if (body === undefined) return { ids: [], pages: 0 };
+  return walkPagesFrom(startUrl, body, options);
+}
+
+/** Letta-class client: next page uses last item id as after=, which duplicates on a descending list. */
+export function lastIdAfterUrl(page: unknown, current: URL, itemsPath?: string): string | undefined {
+  const items = itemsFromPage(page, itemsPath);
+  const last = itemId(items.at(-1));
+  if (!last) return undefined;
+  const next = new URL(current.href);
+  next.searchParams.set("after", last);
+  return next.toString();
+}
+
+export async function walkLastIdAfter(
+  startUrl: string,
+  options?: { maxPages?: number; itemsPath?: string; headers?: Record<string, string> },
+): Promise<PageWalk> {
+  const maxPages = Math.min(options?.maxPages ?? 3, MAX_PAGES);
+  const pages: unknown[] = [];
+  let url: string | undefined = startUrl;
+  for (let i = 0; i < maxPages && url; i += 1) {
+    const body = await fetchPage(url, options?.headers);
+    if (body === undefined) break;
+    pages.push(body);
+    const current: URL = new URL(url);
+    const next = lastIdAfterUrl(body, current, options?.itemsPath);
+    if (!next || next === current.href) break;
+    url = next;
+  }
+  return { ids: idsFromPages(pages, options?.itemsPath), pages: pages.length };
+}
+
+export function compareWalks(http: PageWalk, client: PageWalk): string | undefined {
+  const dups = duplicateIds(client.ids);
+  if (dups.length) return `pagination: duplicate ids ${dups.join(", ")}`;
+  if (http.ids.join("\0") !== client.ids.join("\0")) {
+    return `pagination: expected ${http.ids.length} items [${http.ids.slice(0, 6).join(",")}], observed ${client.ids.length} [${client.ids.slice(0, 6).join(",")}]`;
+  }
+  return undefined;
+}

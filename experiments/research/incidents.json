@@ -645,8 +645,8 @@
     "api": "letta",
     "taxonomy": "pagination",
     "what": "async for on client.agents.blocks.list() yielded 21 items for 6 blocks. SDK next_page_info used after=last_id assuming ascending order. Server defaulted to descending. order='asc' fixed it.",
-    "detect_today": "no",
-    "detect_reason": "Pagination helper. Harness does not walk next-page cursors. First-page JSON would match HTTP.",
+    "detect_today": "yes",
+    "detect_reason": "Pagination walk: last-id-as-after on a descending list duplicates ids vs HTTP next_cursor. Repro test/paginate.test.ts (wd-050).",
     "leverage": "Auto-page until exhausted. Compare unique ids vs HTTP page walk."
   },
   {

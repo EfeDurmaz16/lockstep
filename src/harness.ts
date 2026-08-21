@@ -13,6 +13,7 @@ import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
 import { withFetchTrace, type WireTrace } from "./wire.js";
+import { compareWalks, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -23,6 +24,7 @@ export interface Step {
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   expectStatus?: number;
+  walkPages?: number;
 }
 
 export interface RunOptions {
@@ -60,6 +62,7 @@ export interface Observation {
   wire?: WireTrace[];
   expectStatus?: number;
   schema?: Schema;
+  walk?: PageWalk;
 }
 
 export interface Mismatch {
@@ -84,6 +87,36 @@ export interface ConformanceReport {
 
 export function asRunOptions(baseUrlOrOptions: string | RunOptions): RunOptions {
   return typeof baseUrlOrOptions === "string" ? { baseUrl: baseUrlOrOptions } : baseUrlOrOptions;
+}
+
+function shouldWalk(op: Operation, step: Step): boolean {
+  return Boolean(step.walkPages && step.walkPages > 0 && op.method === "get" && (op.kind === "list" || op.pagination));
+}
+
+async function walkGeneratedListAll(
+  client: Record<string, unknown>,
+  api: ApiIR,
+  op: Operation,
+  step: Step,
+): Promise<PageWalk | undefined> {
+  const resource = api.resources.find((item) => item.operations.some((row) => row.id === op.id));
+  if (!resource) return undefined;
+  const handle = client[jsIdent(resource.name)];
+  if (!handle || typeof handle !== "object") return undefined;
+  const listAll = (handle as Record<string, unknown>).listAll;
+  if (typeof listAll !== "function") return undefined;
+  const limitRaw = step.query?.[op.pagination?.limitParam ?? "limit"];
+  const limit = typeof limitRaw === "number" ? limitRaw : Number(limitRaw ?? 20);
+  const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 20;
+  const cap = (step.walkPages ?? 3) * pageSize;
+  const ids: string[] = [];
+  const iterable = listAll.call(handle, step.query ?? {}) as AsyncIterable<unknown>;
+  for await (const row of iterable) {
+    const id = itemId(row);
+    if (id) ids.push(id);
+    if (ids.length >= cap) break;
+  }
+  return { ids, pages: Math.max(1, Math.ceil(ids.length / pageSize)) };
 }
 
 function findOp(api: ApiIR, id: string): Operation {
@@ -178,6 +211,15 @@ export async function runHttp(
       });
       const text = await response.text();
       const value = text ? JSON.parse(text) : {};
+      const walk =
+        response.ok && shouldWalk(op, step)
+          ? await walkPagesFrom(url.toString(), value, {
+              maxPages: step.walkPages,
+              itemsPath: op.pagination?.itemsPath,
+              pagination: op.pagination,
+              headers,
+            })
+          : undefined;
       out.push({
         surface: "http",
         step: step.name,
@@ -188,6 +230,7 @@ export async function runHttp(
         response: { status: response.status, headers: headerMap(response.headers), body: value },
         expectStatus: step.expectStatus,
         schema: op.success,
+        walk,
       });
     } catch (error) {
       out.push({
@@ -289,6 +332,14 @@ export async function runTs(
       validateValue(op.success, value, step.name);
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
+      let walk: PageWalk | undefined;
+      if (shouldWalk(op, step)) {
+        try {
+          walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, api, op, step);
+        } catch {
+          walk = undefined;
+        }
+      }
       out.push({
         surface: "ts",
         step: step.name,
@@ -307,6 +358,7 @@ export async function runTs(
         },
         wire: traces,
         expectStatus: step.expectStatus,
+        walk,
       });
     } catch (error) {
       const traces = error && typeof error === "object" && "traces" in error && Array.isArray(error.traces)
@@ -565,6 +617,10 @@ export function compare(
     if (!jsonEqual(expected.value, observed.value, ignore)) {
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
+    if (expected.walk && observed.walk) {
+      const walkCause = compareWalks(expected.walk, observed.walk);
+      if (walkCause) mismatches.push(makeMismatch(expected, observed, walkCause));
+    }
   }
   for (const http of oracle) {
     if (!http.ok || http.value === undefined || !http.schema) continue;
@@ -664,7 +720,9 @@ function requestFromWire(
 function makeMismatch(expected: Observation, observed: Observation, cause: string): Mismatch {
   const values = isRequestCause(cause)
     ? { expected: requestSummary(expected), observed: requestSummary(observed) }
-    : { expected: expected.value, observed: observed.value ?? observed.error };
+    : cause.startsWith("pagination:")
+      ? { expected: expected.walk?.ids, observed: observed.walk?.ids }
+      : { expected: expected.value, observed: observed.value ?? observed.error };
   return {
     step: observed.step,
     surface: observed.surface,

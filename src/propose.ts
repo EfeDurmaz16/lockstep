@@ -341,6 +341,7 @@ function paginationScenario(
           operation: list.id,
           name: `list ${resource.name} page 1`,
           query: { [limitKey]: 2, [paging.param]: 1 },
+          walkPages: 3,
         },
         {
           operation: list.id,
@@ -363,6 +364,7 @@ function paginationScenario(
         name: `list ${resource.name} page 1`,
         query: { [limitKey]: 2 },
         capture: paging.cursorPath ? { cursor: paging.cursorPath } : undefined,
+        walkPages: 3,
       },
       {
         operation: list.id,
