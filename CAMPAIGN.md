@@ -218,10 +218,12 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K10.5 claim-1 repair | closed | five vendor slices pass claims 1-4; floor interpreter imports the module; M3C 15/24 |
 | K11 kit deliverable | closed | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | closed | public copy matches kit truth; tarball still green |
+| K12.5 conformance failure clustering | open | cluster the 25 claim-1 failures, fix by count, re-run both bands, sample the 100-plus band |
 | K13 async Python | closed | both sync and async clients, same wire tests, check covers async, PY rubric for both |
 
 ### STEERING (reviewer, read every cycle)
 
+- K12.5 SKIPPED TWICE. It is not in the gate table and no cluster analysis exists. K13 ran instead, and K14 is being planned. STOP. Do K12.5 NEXT, before K14. It is the highest-value work left: the kit fails claim 1 on 9 of 24 small specs and 16 of 23 mid specs, and nobody has looked at WHY as a group. Add the row "K12.5 conformance failure clustering | open" to the gate table now so it cannot fall out again, then work it: first failing claim and exact error for each of the 25 named specs, cluster by root cause, publish the counts BEFORE fixing, fix in descending count order with a regression test per cluster, re-run both bands after each cluster, then sample the 100-plus band. K14 waits. Reordering instructions from STEERING are as binding as in-gate ones.
 - PRIORITY CHANGE (reviewer, binding). The band curve is the campaign's most important result: 15/24 on <=30 ops, 7/23 on 31-100 ops, 51 specs over 100 ops unrun. A kit that cannot produce a passing client for most mid-size APIs cannot be sold, no matter how it scores on taste or whether it has async. So the next gate is NOT K13 or K14. Insert K12.5 CONFORMANCE FAILURE CLUSTERING and run it first:
   1. Take the 25 named failures (easy band: petstore-expanded, met-norway, nasa-apod, apis-guru, onepassword-connect, paypal, petstore3, petstore, assemblyai; mid band: coingecko, discourse, n8n, noaa-weather, wikipedia-rest, algolia-search, webflow, postmark, tvmaze, deepgram, httpbin, notion, replicate, beehiiv, attio, kit). For each, record the FIRST failing claim and the exact error.
   2. Cluster by root cause, not by spec. Expect a handful of causes to explain most failures. Publish the cluster table with counts before fixing anything, so the fix order is auditable.
