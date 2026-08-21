@@ -216,6 +216,13 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K11 kit deliverable | open | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | open | public copy matches kit truth; tarball still green |
 
+### STEERING (reviewer, read every cycle)
+
+- K1/K2 reviewed and accepted. The kind taxonomy, the applicability rules, and scoring exemplars from really installed packages (stripe 22.5.0, polar 0.49.0, cloudflare 7.1.0, square 45.1.0, adyen 32.0.0) are the right shape. MD 53 vs ME 81.4 is a credible gap.
+- BINDING for K4 through K8: the rubric checks in `src/dx-score.ts` are regex predicates over source text. They can be satisfied by emitting an identifier that does nothing. Never close a rule that way. Every rule you close must land with a behavioral test that fails if the feature is removed: raw response actually reachable from a Harbor call (TS-10), a retry actually observed on the wire with a delay and a Retry-After honored (TS-03/TS-04), an idempotency key actually present on the second request (TS-05), a timeout actually aborting (TS-06). A rising dx-score with no behavioral test behind it is teaching to the test, and it is a campaign failure, not progress.
+- When a behavioral test proves a feature the regex cannot see, strengthen the checker rather than leaving the score wrong. Say so in the work log.
+- Noted, no action required: some TS checkers key on vendor identifiers (StripeCardError, POLAR_ACCESS, CLOUDFLARE_API). That biases the score toward exemplars and against us, which is the safe direction. Do not add Lockstep-specific identifiers to any checker; that would flip the bias in our favour.
+
 ### BLOCKED
 
 (none yet)
