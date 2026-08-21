@@ -1,0 +1,701 @@
+{
+  "date": "2026-08-22",
+  "rule": "docs-run specs; first C1 opponent per family; IR-derived tasks; surface walker; published clients skip without a same-shaped spec",
+  "cells": [
+    {
+      "spec": "harbor",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 7,
+      "attempted": 7,
+      "wrongGuesses": 5,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.listCustomers",
+            "customers.getCustomer"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List orders with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "orders.listOrders"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of orders.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "orders.listOrders"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested orders collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "orders.listOrderItems"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 2,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.listCustomers",
+            "customers.createCustomer",
+            "customers.listCustomers",
+            "customers.getCustomer"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.listCustomers",
+            "customers.getCustomer"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.listCustomers",
+            "customers.getCustomer"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "harbor",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: polar has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "harbor",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "harbor",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "harbor",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 7,
+      "attempted": 7,
+      "wrongGuesses": 1,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List orders with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Orders"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of orders.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Orders"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested orders collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1OrdersIdItems"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "postV1Customers",
+            "getV1Customers",
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "harbor",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 7,
+      "attempted": 7,
+      "wrongGuesses": 1,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List orders with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "orders.list"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of orders.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "orders.list"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested orders collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "orders.items",
+            "orders.get"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "polar-slice",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: \tat org.openapitools.codegen.OpenAPIGenerator.main(OpenAPIGenerator.java:66)"
+    },
+    {
+      "spec": "polar-slice",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 2,
+      "attempted": 5,
+      "wrongGuesses": 24,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "no method passed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get",
+            "customerPortal.customers.get",
+            "customers.members.get",
+            "customers.getExternal",
+            "customers.getState",
+            "customers.getStateExternal",
+            "customers.create",
+            "customers.delete"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "no method passed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.list",
+            "customers.listPaymentMethods",
+            "customers.listPaymentMethodsExternal",
+            "customerPortal.customers.listPaymentMethods",
+            "customers.create",
+            "customers.delete",
+            "customers.deleteExternal",
+            "customers.export"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.create",
+            "customers.members.create",
+            "customerPortal.customers.addPaymentMethod",
+            "customers.delete",
+            "customers.deleteExternal",
+            "customers.export",
+            "customers.get",
+            "customers.getExternal"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "polar-slice",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "polar-slice",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "polar-slice",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 2,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "deleteV1CustomersId",
+            "getV1Customers"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "postV1Customers",
+            "getV1Customers",
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "polar-slice",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_get"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_list"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_create",
+            "customers_get"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_get"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "pokeapi-slice",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: \tat org.openapitools.codegen.OpenAPIGenerator.main(OpenAPIGenerator.java:66)"
+    },
+    {
+      "spec": "pokeapi-slice",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: polar has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "pokeapi-slice",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "pokeapi-slice",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no same-shaped spec in the docs-run set"
+    },
+    {
+      "spec": "pokeapi-slice",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 3,
+      "attempted": 3,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one pokemon record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getPokemonId"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a pokemon id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getPokemonId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a pokemon read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getPokemonId"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "pokeapi-slice",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 3,
+      "attempted": 3,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one pokemon record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "pokemon.get"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a pokemon id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "pokemon.get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a pokemon read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "pokemon.get"
+          ]
+        }
+      ]
+    }
+  ]
+}

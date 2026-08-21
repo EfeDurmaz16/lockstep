@@ -54,6 +54,8 @@ Lab
   dx-score <dir> [--json]
   dx-score --baseline [--out dir]
   incident-rules [--out dir]
+  compare-raw --lang ts|py [--spec file] [--out dir]
+  compare-b [--out dir] [--no-docker]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -199,6 +201,19 @@ Prepare the frozen fifteen-pair blind panel. Mechanical excerpt: first IR
 resource in alphabetical order plus the error type, same line count.
 Default writes experiments/benchmark/k14/. --dir writes a rerun folder.
 Does not rewrite the K10 excerpts. Lab command.
+`,
+  "compare-raw": `lockstep compare-raw --lang ts|py [--spec file] [--out dir]
+
+Emit one raw function per operation. Name is HTTP method plus sanitized path.
+No resource object, no retries, no typed errors. Lab command. Emitter for
+instrument B family 5.
+`,
+  "compare-b": `lockstep compare-b [--out dir] [--no-docker]
+
+Run instrument B on the three docs-run specs. One opponent per family.
+Tasks come from the IR. The agent is a surface walker and records wrong
+method-name guesses. Published clients skip without a same-shaped spec.
+Writes experiments/compare/b/results.json. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

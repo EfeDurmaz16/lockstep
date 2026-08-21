@@ -42,6 +42,7 @@ export interface ServeHandle {
   url: string;
   token: string;
   close: () => Promise<void>;
+  armRateLimit: (method: string, path: string) => void;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -430,6 +431,7 @@ export async function startReferenceServer(
   const token = options?.token ?? REFERENCE_TOKEN;
   const stores = new Map<string, Map<string, Record<string, unknown>>>();
   const counters = new Map<string, number>();
+  let pending429: { method: string; path: string } | undefined;
 
   for (const resource of ir.resources) {
     const store = new Map<string, Record<string, unknown>>();
@@ -463,6 +465,16 @@ export async function startReferenceServer(
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
         return send(401, { error: "unauthorized" });
+      }
+      if (
+        pending429 &&
+        op.method === pending429.method &&
+        op.path === pending429.path
+      ) {
+        pending429 = undefined;
+        res.setHeader("retry-after", "0");
+        res.setHeader("x-request-id", "ref-429");
+        return send(429, { error: "rate_limited" });
       }
 
       const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();
@@ -564,6 +576,9 @@ export async function startReferenceServer(
   return {
     url: `http://127.0.0.1:${address.port}`,
     token,
+    armRateLimit: (method, path) => {
+      pending429 = { method, path };
+    },
     close: () =>
       new Promise((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

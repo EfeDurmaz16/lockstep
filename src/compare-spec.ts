@@ -32,7 +32,7 @@ export const COMPARE_OPPONENTS = [
 
 export type CompareOpponentId = (typeof COMPARE_OPPONENTS)[number]["id"];
 
-export const COMPARE_INSTRUMENTS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"] as const;
+export const COMPARE_INSTRUMENTS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"] as const;
 
 export type CompareInstrumentId = (typeof COMPARE_INSTRUMENTS)[number];
 
@@ -52,7 +52,7 @@ export interface CompareOpponentSpec {
 }
 
 const HEADING = /^CMP-([a-z0-9-]+)\s*$/;
-const INS_HEADING = /^INS-([A-J])\s*$/;
+const INS_HEADING = /^INS-([A-L])\s*$/;
 const FIELD = /\*\*(Family|Artifact|Version|Command)\.\*\*\s*([\s\S]*?)(?=\n\*\*|\n### |\n## |$)/gi;
 const INS_FIELD = /\*\*(Measures|Computed|Expect to lose)\.\*\*\s*([\s\S]*?)(?=\n\*\*|\n### |\n## |$)/gi;
 

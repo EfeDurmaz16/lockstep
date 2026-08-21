@@ -39,6 +39,8 @@ import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
+import { writeCompareRaw } from "./compare-raw.js";
+import { formatCompareB, runCompareB } from "./compare-b.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -98,6 +100,7 @@ const VALUE_FLAGS = new Set([
   "--sandbox",
   "--date",
   "--dir",
+  "--lang",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -433,6 +436,27 @@ async function main(): Promise<void> {
     for (const report of result.reports) process.stdout.write(formatDocsRun(report));
     process.stdout.write(`${result.path}\n`);
     process.exit(result.ok ? 0 : 1);
+  }
+  if (command === "compare-raw") {
+    const lang = (arg("--lang", argv) ?? "ts") as "ts" | "py";
+    if (lang !== "ts" && lang !== "py") usage("compare-raw");
+    const spec = specFrom(argv, projectOf(argv));
+    const ir = loadOpenApi(spec);
+    const out = resolve(arg("--out", argv) ?? `experiments/compare/raw-${lang}/${ir.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+    writeCompareRaw(out, ir, lang);
+    process.stdout.write(`${out}\n`);
+    return;
+  }
+  if (command === "compare-b") {
+    const out = resolve(arg("--out", argv) ?? "experiments/compare/b");
+    const report = await runCompareB({
+      root: process.cwd(),
+      out,
+      docker: !argv.includes("--no-docker"),
+    });
+    process.stdout.write(formatCompareB(report));
+    process.stdout.write(`${out}\n`);
+    return;
   }
   if (command === "mcp-bakeoff") {
     const harbor = await runMcpBakeoff({ out: arg("--out", argv) });

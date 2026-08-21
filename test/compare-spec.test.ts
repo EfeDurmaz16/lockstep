@@ -37,6 +37,8 @@ function instrumentBlock(
     H: "handwritten-mature",
     I: "no-sdk",
     J: "commercial-generator",
+    K: "free-generator",
+    L: "handwritten-mature",
   },
 ): string {
   return COMPARE_INSTRUMENTS.map(
@@ -107,7 +109,7 @@ describe("compare opponent matrix", () => {
 });
 
 describe("compare instrument list", () => {
-  it("loads ten instruments with a measure, a computation, and expected losers", () => {
+  it("loads twelve instruments with a measure, a computation, and expected losers", () => {
     const markdown = readFileSync(SPEC, "utf8");
     const rows = parseCompareInstruments(markdown);
     expect(rows.map((row) => row.id)).toEqual([...COMPARE_INSTRUMENTS]);

@@ -41,3 +41,8 @@ experiments/benchmark/s7/out/
 .tmp/
 .pydeps/
 experiments/whop/openapi.json
+experiments/compare/openapi-ts/
+experiments/compare/openapi-py/
+experiments/compare/lockstep/
+experiments/compare/raw-ts/
+experiments/compare/raw-py/

@@ -30,6 +30,8 @@ describe("cli help", () => {
     expect(help).toContain("kit-panel");
     expect(help).toContain("dx-score");
     expect(help).toContain("incident-rules");
+    expect(help).toContain("compare-raw");
+    expect(help).toContain("compare-b");
   });
 
   it("explains a single command", () => {

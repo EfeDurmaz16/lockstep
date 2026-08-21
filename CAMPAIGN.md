@@ -506,7 +506,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
-| CI | frozen instruments with measure, computation, expected losers | unset | 10/10 | C2 list; at least three expected losses |
+| CI | frozen instruments with measure, computation, expected losers | unset | 12/12 | C2 list plus K and L; at least three expected losses |
 | CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 | 6 families × 3 docs-run specs |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
 | M4 | `pnpm check` | green (312) | green (329) | green |
@@ -516,8 +516,8 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | Gate | Status | Exit |
 | --- | --- | --- |
 | C1 opponent matrix | closed | `docs/compare-spec.md` lists 18 opponents; parser rejects a drop, an add, and an unpinned version |
-| C2 instrument list | closed | ten instruments in `docs/compare-spec.md`; A must expect to lose to handwritten-mature; a all-win list is rejected |
-| C3 task head to head | closed | B on 6 families × 3 docs-run specs; per-task guess counts; published cells skip without a same-shaped spec |
+| C2 instrument list | closed | twelve instruments; A must expect to lose to handwritten-mature; K and L added the same day from STEERING, not from a score |
+| C3 task head to head | open | walker on 3 docs-run specs landed; handwritten K10 slices and B-model remain |
 | C4 mechanical axes | open | D, F, G, H, I automated |
 | C5 freshness | open | dated lag table, including vendors with no number |
 | C6 panel per family | open | MB per family 1, 2, 3, 4 |
@@ -544,12 +544,12 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C3: measure instrument B on every family and the three docs-run specs, with per-task wrong-guess counts.
+C3: land the walker on the three docs-run specs, freeze K and L, and leave handwritten slices plus B-model for the next cycle.
 
 ### Work log
 
 - compare-start: appended this section. CF unset. C1 open.
 - C1: `docs/compare-spec.md` freezes 18 opponents across six families. Versions pinned from already-installed kit/semantic copies where they exist; OpenAPI Generator 7.19.0 documented defaults; raw rule version raw-0.1. Parser rejects a drop, an add, and an unpinned version. Instruments wait for C2. CF 18/18. M4 318.
 - C2: ten instruments A-J frozen with measure, computation, and expected losers. A must lose to handwritten-mature. A list that expects to win every axis is rejected. Harbor is the 12-op spec for J; Cloudflare is the large spec. CI 10/10. M4 321.
-- C3: instrument B on 6 families × 3 docs-run specs. Walker, not a model. Harbor: lockstep 7/7 (1 guess), raw-fetch 7/7 (1), openapi-generator-ts 7/7 (5). polar-slice: lockstep 5/5, raw-fetch 5/5, polar published 2/5. pokeapi-slice: lockstep 3/3, raw-fetch 3/3. Family 3 and 4 skip. Generator failed on polar-slice and pokeapi-slice. CB 18/18. M4 329.
+- C3 walker: B-walker on 6 families × 3 docs-run specs. Harbor: lockstep 7/7 (1 guess), raw-fetch 7/7 (1), openapi-generator-ts 7/7 (5). polar-slice: lockstep 5/5, raw-fetch 5/5, polar published 2/5. pokeapi-slice: lockstep 3/3, raw-fetch 3/3. Family 3 and 4 skip. Generator failed on polar-slice and pokeapi-slice. C2 amended with K and L and the D caveat. C3 stays open for K10 slices and B-model. CB 18/18. M4 329.
 

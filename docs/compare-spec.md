@@ -2,6 +2,8 @@
 
 Written 2026-08-22 for Compare gates C1 and C2. This file freezes the opponent matrix and the instrument list before any axis is scored. Do not add or drop an opponent or an instrument after a result.
 
+Amended 2026-08-22, same day, before C7: D reports coverage as a fact, not a win; K (ecosystem) and L (interface stability) added. The amendment is from campaign STEERING, not from a score.
+
 The buyer is not choosing between Lockstep and Stripe's SDK. They are choosing between us, free generator output, and nothing. This list is the scorecard's columns. Nothing is added or dropped after a result to improve the picture.
 
 Installs of published packages use `--ignore-scripts` and a prefix under `/tmp/lockstep-compare-<id>`. Installing inside this repo is a defect. Already-present copies under `experiments/dx-score/vendor/node_modules` are the bytes we already scored in the kit campaign; the command below is the reproduction path at the pinned version.
@@ -174,7 +176,7 @@ Writes and agent tasks run against a reference server built from the same spec, 
 ### INS-D
 
 **Measures.** Operations the client exposes over operations in the spec.
-**Computed.** Existing adapt coverage: mapped published methods over IR `source.operationCount`. Lockstep coverage is generated methods over the same count. Report mapped/ops per opponent. A missing install is a skip, not a zero.
+**Computed.** Existing adapt coverage: mapped published methods over IR `source.operationCount`. Lockstep coverage is generated methods over the same count. Report mapped/ops per opponent as a fact. A lower vendor number can be curation of internal or deprecated operations, not a defect. Never phrase this cell as beating them. Where omitted ops look deliberate, say how many. A missing install is a skip, not a zero.
 **Expect to lose.** none
 
 ### INS-E
@@ -212,3 +214,27 @@ Writes and agent tasks run against a reference server built from the same spec, 
 **Measures.** Whether B and D rankings change between a small spec and a 3000-operation spec.
 **Computed.** Repeat B and D on Cloudflare's public OpenAPI (the C1 cloudflare spec, thousands of operations) and on Harbor `examples/harbor/openapi.yaml` (12 operations). Same task derivation rule as B. Report both rankings and whether the winner on B or D flips.
 **Expect to lose.** commercial-generator
+
+### INS-K
+
+**Measures.** Public ecosystem around the client: other people's code, answers, and tutorials.
+**Computed.** Countable public signals only, same query shape per opponent: GitHub code search hits for the import or package name, npm dependents if the package is published, and indexed docs or tutorial pages. Record the query and the date. Lockstep is 0 until a public kit exists. We expect to lose this to every other family, including the free generator.
+**Expect to lose.** free-generator, commercial-generator, handwritten-mature, handwritten-small, no-sdk
+
+### INS-L
+
+**Measures.** How often method names change across releases of the same API.
+**Computed.** Lockstep: generate twice from the same spec under two generator or naming-policy versions, then the share of `generatedMethodPaths` that differ. Vendor: export names across their last two pinned registry versions. Rate is renamed over total. Public data only. We expect handwritten-mature to keep names longer.
+**Expect to lose.** handwritten-mature
+
+## C3 run
+
+Instrument B uses the three specs already in docs-run: Harbor, polar-slice, pokeapi-slice. One opponent per family: the first C1 id in that family. Tasks come from `deriveCompareTasks`. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family.
+
+A published client runs only when the spec stem matches the opponent (`polar-slice` to polar). Every other published cell is a skip, not a zero. Family 3 and family 4 are skip on this spec set. That is not a win against handwritten SDKs.
+
+## C3 run
+
+Instrument B uses the three specs already in docs-run: Harbor, polar-slice, pokeapi-slice. One opponent per family: the first C1 id in that family. Tasks come from `deriveCompareTasks`. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family.
+
+A published client runs only when the spec stem matches the opponent (`polar-slice` to polar). Every other published cell is a skip, not a zero. Family 3 and family 4 are skip on this spec set. That is not a win against handwritten SDKs.
