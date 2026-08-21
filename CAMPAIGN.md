@@ -227,6 +227,12 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- C3 HAS A HOLE WHERE IT MATTERS MOST. B is the instrument that justified this whole campaign: the panel cannot answer usability, B can. But on Harbor, polar-slice and pokeapi-slice, families 3 and 4 have no SDK, so every handwritten cell is a skip. The hardest opponent went unmeasured on the most important axis. Marking it skip was honest; leaving it there is not finishing the job.
+  Extend B, and note why this is not spec-shopping: the five vendor slices from K10 (stripe 16, polar 16, cloudflare 16, square 16, adyen 12 operations) were frozen long before this campaign existed and are already in the repo. Using a pre-existing frozen artifact is not choosing a spec after seeing a score. State that reasoning in the report.
+  1. Run B on those five slices, each against a reference server built from that same slice, for every family that has an artifact for that vendor.
+  2. Where a family still has no artifact for a vendor, keep the skip and print the reason in the cell. Never let a skip read as a win or a tie.
+  3. Report the wrong-guess counts separately from completion. A client the agent drives to completion after six wrong method-name guesses is not equal to one it drives in one.
+  4. Do not add any spec beyond those five plus the three already used. If the coverage is still thin after this, that thinness is the finding.
 - C2 accepted with three corrections, all made NOW because nothing has been scored yet. Adding after a result would break the freeze; adding before the first run does not. Make these changes, re-freeze, and note the amendment date in `docs/compare-spec.md`.
   1. D (coverage) is not a fair win as defined. A handwritten SDK often omits internal or deprecated operations on purpose, so a lower vendor number can be curation, not a defect. Keep the measurement, but report it as a fact with that caveat in the cell, and never phrase it as beating them. Where the omitted operations are identifiable, say how many look deliberate.
   2. MISSING AXIS, ecosystem. Community answers, third-party examples, tutorials, and StackOverflow presence are a real part of choosing an SDK and we have none of it. We lose this to every family including the free generator. Add it as K, measured as something countable (public repos importing the package, issues answered, docs pages), and expect to lose to all six.
@@ -495,6 +501,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | --- | --- | --- | --- | --- |
 | CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
 | CI | frozen instruments with measure, computation, expected losers | unset | 10/10 | C2 list; at least three expected losses |
+| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 | 6 families × 3 docs-run specs |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
 | M4 | `pnpm check` | green (312) | green (321) | green |
 
@@ -504,7 +511,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | --- | --- | --- |
 | C1 opponent matrix | closed | `docs/compare-spec.md` lists 18 opponents; parser rejects a drop, an add, and an unpinned version |
 | C2 instrument list | closed | ten instruments in `docs/compare-spec.md`; A must expect to lose to handwritten-mature; a all-win list is rejected |
-| C3 task head to head | open | instrument B on every family, at least three specs |
+| C3 task head to head | closed | B on 6 families × 3 docs-run specs; per-task guess counts; published cells skip without a same-shaped spec |
 | C4 mechanical axes | open | D, F, G, H, I automated |
 | C5 freshness | open | dated lag table, including vendors with no number |
 | C6 panel per family | open | MB per family 1, 2, 3, 4 |
@@ -520,6 +527,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 - Do not edit an opponent artifact to make it lose. Documented defaults only.
 - C1 and C2 are frozen. Do not add or drop an opponent or an instrument after a result. Do not rewrite an expected loser after a score.
 - Expected losses already on the record: A, B, C, G, H to handwritten-mature; C and J to commercial-generator; I to no-sdk and free-generator. D, E, F we expect to win or to mark present/absent.
+- C3: B is the surface walker on Harbor, polar-slice, and pokeapi-slice. Family 3 and 4 are skip on that set. A skip is not a win against handwritten SDKs. Do not add a vendor spec after seeing a score.
 
 ### BLOCKED
 
@@ -530,7 +538,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C2: freeze the ten instruments with a measure, a computation, and who we expect to beat us, before any run.
+C3: measure instrument B on every family and the three docs-run specs, with per-task wrong-guess counts.
 
 ### Work log
 
