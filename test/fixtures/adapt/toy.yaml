@@ -28,3 +28,13 @@ paths:
             application/json:
               schema:
                 type: object
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object

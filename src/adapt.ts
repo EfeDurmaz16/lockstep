@@ -165,7 +165,7 @@ export function mapOpsToExports(ir: ApiIR, tree: ExportTree, language: "ts" | "p
         .sort((a, b) => b.score - a.score);
       const best = ranked[0];
       const synthesized = synthesizeColonTarget(op.id, language);
-      const target = best && best.score >= 3 ? best.target : synthesized;
+      const target = (best && best.score >= 3 ? best.target : synthesized) || "";
       const confidence = (best && best.score >= 6) || (Boolean(synthesized) && (!best || best.score < 3)) ? "high" : "medium";
       return {
         operationId: op.id,
@@ -441,6 +441,81 @@ export function formatAdapt(pkg: string, mappings: AdaptMapping[], out?: string)
   for (const row of mapped) {
     lines.push(`  ${row.method} ${row.path} → ${row.target} (${row.confidence})`);
   }
+  const lag = surfaceLagFromMappings(pkg, mappings);
+  if (lag.uncovered.length) {
+    lines.push(`published client covers ${lag.covered} of ${lag.total} operations`);
+    for (const row of lag.uncovered) {
+      lines.push(`  uncovered ${row.method} ${row.path} ${row.operationId}`);
+    }
+  }
   if (out) lines.push(`wrote ${out}`);
+  return `${lines.join("\n")}\n`;
+}
+
+export interface SurfaceLagOp {
+  operationId: string;
+  method: string;
+  path: string;
+}
+
+export interface SurfaceLag {
+  package: string;
+  language?: "ts" | "py";
+  covered: number;
+  total: number;
+  uncovered: SurfaceLagOp[];
+}
+
+export function opKey(method: string, path: string): string {
+  const trimmed = path.replace(/\/+$/, "") || "/";
+  return `${method.toUpperCase()} ${trimmed}`;
+}
+
+export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): SurfaceLag {
+  const uncovered = mappings.filter((row) => !row.target).map((row) => ({
+    operationId: row.operationId,
+    method: row.method.toUpperCase(),
+    path: row.path,
+  }));
+  return {
+    package: pkg,
+    covered: mappings.length - uncovered.length,
+    total: mappings.length,
+    uncovered,
+  };
+}
+
+export function surfaceLag(ir: ApiIR, mappings: AdaptMapping[], pkg = "published", language?: "ts" | "py"): SurfaceLag {
+  const covered = new Set(mappings.filter((row) => row.target).map((row) => opKey(row.method, row.path)));
+  const uncovered: SurfaceLagOp[] = [];
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (!covered.has(opKey(op.method, op.path))) {
+        uncovered.push({ operationId: op.id, method: op.method.toUpperCase(), path: op.path });
+      }
+    }
+  }
+  const total = ir.resources.reduce((n, resource) => n + resource.operations.length, 0);
+  return { package: pkg, language, covered: total - uncovered.length, total, uncovered };
+}
+
+export function matchingRegistryPackages(ir: ApiIR, registry: AdaptRegistry): AdaptPackageEntry[] {
+  const keys = new Set<string>();
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) keys.add(opKey(op.method, op.path));
+  }
+  return Object.values(registry.packages).filter((entry) =>
+    entry.mappings.some((row) => row.target && keys.has(opKey(row.method, row.path))),
+  );
+}
+
+export function formatSurfaceLag(lag: SurfaceLag): string {
+  const lines = [
+    `published client covers ${lag.covered} of ${lag.total} operations`,
+    lag.package ? `(${lag.package}${lag.language ? ` ${lag.language}` : ""})` : "",
+  ].filter(Boolean);
+  for (const row of lag.uncovered) {
+    lines.push(`- ${row.method} ${row.path} ${row.operationId}`);
+  }
   return `${lines.join("\n")}\n`;
 }

@@ -35,7 +35,7 @@
     "taxonomy": "version",
     "what": "After Stripe split v1 (OpenAPI) from v2 (protobuf), SDK and API Reference generators were duplicated. Preview support for v2 in the CLI was shut down. Stripe Shell did not support v2 at all.",
     "detect_today": "no",
-    "detect_reason": "CLI is not executed. Surface lag, not a JSON-body mismatch on generated TS/Python.",
+    "detect_reason": "Audit now reports published-client coverage of the current spec. This ticket is Stripe v2 CLI and protobuf generators, which we do not execute. Honest miss.",
     "leverage": "Execute CLI and other published developer products against the same scenarios."
   },
   {
@@ -165,7 +165,7 @@
     "taxonomy": "version",
     "what": "GitHub OpenAPI updates regenerate @octokit/types and plugin-rest-endpoint-methods on different clocks. Users got TS2339 on paths that existed in one package and not the other. Maintainer: packages need to be kept in sync.",
     "detect_today": "no",
-    "detect_reason": "Compile-time package skew. JSON compare never runs.",
+    "detect_reason": "Two npm type packages drifting on different clocks. Surface lag compares a published adapter to IR operations, not @octokit/types versus plugin-paginate-rest. Honest miss.",
     "leverage": "Version-lock published package sets and type-check them together."
   },
   {
@@ -190,8 +190,8 @@
     "api": "hopx",
     "taxonomy": "version",
     "what": "Maintainers claimed 95% Agent API OpenAPI spec compliance and later complete v2025-10-21 compliance. They added missing endpoints (DELETE /v1/templates/{id}, GET /health) and response fields. First-party admission the published SDK lagged the spec.",
-    "detect_today": "partial",
-    "detect_reason": "Old published SDK against an IR that included those ops: Python getattr fails, HTTP succeeds. Lockstep-generated clients from that same spec would emit the methods.",
+    "detect_today": "yes",
+    "detect_reason": "surfaceLag names uncovered spec operations the published client does not map. Repro test/adapt.test.ts (wd-015) GET /health against a fixture spec.",
     "leverage": "Published-package vs current-spec method presence."
   },
   {

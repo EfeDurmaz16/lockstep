@@ -110,16 +110,16 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| M1 | detection full% / partial% on first 70 | 20 / 31 | 23 / 31 | 40 full |
+| M1 | detection full% / partial% on first 70 | 20 / 31 | 24 / 30 | 40 full |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (146 tests claimed) | green (153 after D1) | green |
+| M4 | `pnpm check` | green (146 tests claimed) | green (156 after D2) | green |
 
 ### Gates
 
 | Gate | Status | Exit |
 | --- | --- | --- |
 | D1 spec-vs-wire | closed | wd-016 and wd-048 full with HTTP repros; Polar Organization extras named by the engine; wd-001 and wd-066 stay no |
-| D2 surface-lag | open | adapt unmapped-ops becomes an audit section; version-class flips where constructible |
+| D2 surface-lag | closed | audit writes surface-lag.md; wd-015 yes; wd-003 and wd-013 stay no |
 | D3 types-only debt | open | remaining types-only rows flip or get an honest sentence |
 | D4 wire equality | open | wd-054 and wd-065 flip; Harbor/Polar/Jikan stay green |
 | D5 pagination walk | open | wd-050 flips; Harbor and PokeAPI lists stay green |
@@ -133,12 +133,13 @@ Law: `AGENTS.md`, `DECISIONS.md` including Depth phase 2026-08-21. The spec is a
 
 ### Attempt
 
-D2: adapt unmapped-operations table becomes an audit section. Flip version-class incidents only where a corpus repro is constructible.
+D3: apply types-vs-wire to remaining types-only misses. Flip only with a fixture-stub repro like wd-012. Honest sentence otherwise.
 
 ### Work log
 
 - depth-start: appended this section. M1 20/31. M3 98/98/98. D1 open.
-- D1: spec-vs-wire in `compare()`. wd-016 and wd-048 no→yes (`test/spec-wire.test.ts` against a local HTTP server). wd-001 stays no (missing paths never enter the IR). wd-066 stays no (named optional keys are not extras). Live Polar GET named 9 Organization extras the 2026-04 spec omits: bio, blog, company, location, twitter_username, pledge_minimum_amount, pledge_badge_show_amount, default_upfront_split_to_contributors, notification_settings. M1 20/31→23/31 (16 yes / 22 partial / 32 no). M3 unchanged. 153 tests.
+- D1: spec-vs-wire in `compare()`. wd-016 and wd-048 no→yes (`test/spec-wire.test.ts` against a local HTTP server). wd-001 stays no (missing paths never enter the IR). wd-066 stays no (named optional keys are not extras). Live Polar GET named 9 Organization extras the 2026-04 spec omits: bio, blog, company, location, twitter_username, pledge_minimum_amount, pledge_badge_show_amount, default_upfront_split_to_contributors, notification_settings. M1 20/31→23/31 (16 yes / 22 partial / 32 no). M3 unchanged. 153 tests. `26c43cf`.
+- D2: audit `surface-lag.md` plus adapt uncovered table. wd-015 partial→yes (`test/adapt.test.ts` GET /health). wd-003 stays no (Stripe CLI/v2 not executed). wd-013 stays no (two npm type clocks). Polar slice vs registry: health uncovered. Harbor stays unmatched (no registry hit). M1 23/31→24/30 (17 yes / 21 partial / 32 no). 156 tests.
 
 ### STEERING
 

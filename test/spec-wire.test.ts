@@ -126,9 +126,10 @@ describe("detection headline", () => {
     }>;
     expect(incidents.find((row) => row.id === "wd-016")?.detect_today).toBe("yes");
     expect(incidents.find((row) => row.id === "wd-048")?.detect_today).toBe("yes");
+    expect(incidents.find((row) => row.id === "wd-015")?.detect_today).toBe("yes");
     expect(incidents.find((row) => row.id === "wd-001")?.detect_today).toBe("no");
     expect(incidents.find((row) => row.id === "wd-066")?.detect_today).toBe("no");
     const rates = detectionRates(incidents, 70);
-    expect(rates).toMatchObject({ n: 70, full: 16, partial: 22, miss: 32, fullPct: 23, partialPct: 31 });
+    expect(rates).toMatchObject({ n: 70, full: 17, partial: 21, miss: 32, fullPct: 24, partialPct: 30 });
   });
 });

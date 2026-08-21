@@ -9,10 +9,13 @@ import {
   introspectNpm,
   loadRegistry,
   mapOpsToExports,
+  formatAdapt,
+  matchingRegistryPackages,
   officialPolarRoutes,
   polarRouteFromOperationId,
   polarRoutesFromIds,
   refuseRemotePackage,
+  surfaceLag,
   upsertRegistry,
 } from "../src/adapt.js";
 import { POLAR_OFFICIAL_ROUTES } from "../src/polar-official.js";
@@ -113,5 +116,33 @@ describe("adapt draft", () => {
     expect(registry.packages.jikanpy?.mappings[0]?.target).toBe("Jikan.anime");
     expect(loadRegistry(defaultRegistryPath()).packages["@polar-sh/sdk"]?.mappings.length).toBeGreaterThan(30);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("names uncovered operations when the published client lags the spec (wd-015)", () => {
+    const ir = parseOpenApi("hopx-class", readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8"));
+    const lag = surfaceLag(
+      ir,
+      [{ operationId: "widgets:get", method: "GET", path: "/v1/widgets/{id}", target: "widgets.get", confidence: "high" }],
+      "hopx-sdk",
+    );
+    expect(lag.covered).toBe(1);
+    expect(lag.total).toBe(3);
+    expect(lag.uncovered.map((row) => `${row.method} ${row.path}`).sort()).toEqual(["GET /health", "GET /v1/widgets"]);
+    const text = formatAdapt("hopx-sdk", [
+      { operationId: "widgets:get", method: "GET", path: "/v1/widgets/{id}", target: "widgets.get", confidence: "high" },
+      { operationId: "health", method: "GET", path: "/health", target: "", confidence: "medium" },
+    ]);
+    expect(text).toContain("published client covers 1 of 2 operations");
+    expect(text).toContain("uncovered GET /health health");
+  });
+
+  it("scores Polar slice coverage from the adapt registry", () => {
+    const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+    const hits = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath()));
+    expect(hits.map((entry) => entry.package).sort()).toEqual(["@polar-sh/sdk", "polar-sdk"]);
+    const lag = surfaceLag(ir, hits[0]!.mappings, hits[0]!.package);
+    expect(lag.total).toBe(ir.source.operationCount);
+    expect(lag.covered).toBeLessThan(lag.total);
+    expect(lag.uncovered.some((row) => row.path === "/v1/health")).toBe(true);
   });
 });

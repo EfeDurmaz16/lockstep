@@ -17,6 +17,14 @@ import { lookupNpm, lookupPypi, type PackageVersion } from "./packages.js";
 import { buyerImpact, type Severity } from "./severity.js";
 import { NORMALIZE_RULES } from "./normalize.js";
 import { REDACTED, redactString, redactValue, secretsFrom } from "./redact.js";
+import {
+  defaultRegistryPath,
+  formatSurfaceLag,
+  loadRegistry,
+  matchingRegistryPackages,
+  surfaceLag,
+  type SurfaceLag,
+} from "./adapt.js";
 
 export type AuditMode = "static" | "replay" | "live";
 
@@ -71,6 +79,7 @@ export interface AuditResult {
   startedAt?: number;
   finishedAt?: number;
   timeToFirstFindingMs?: number;
+  surfaceLag?: SurfaceLag[];
 }
 
 function sha256(text: string): string {
@@ -230,6 +239,9 @@ export async function runAudit(config: AuditConfig, options?: { baseUrl?: string
 
   const findings = findingsFrom(runs);
   const finishedAt = Date.now();
+  const surfaceLags = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath())).map((entry) =>
+    surfaceLag(ir, entry.mappings, entry.package, entry.language),
+  );
   const result: AuditResult = {
     name: config.name,
     company: config.company,
@@ -248,6 +260,7 @@ export async function runAudit(config: AuditConfig, options?: { baseUrl?: string
     startedAt,
     finishedAt,
     timeToFirstFindingMs,
+    surfaceLag: surfaceLags,
   };
   if (options?.out) writeAuditFolder(options.out, result, specText, generated.files, config, token);
   return result;
@@ -279,6 +292,7 @@ export function writeAuditFolder(
   writeFileSync(join(out, "matrix.md"), renderMatrix(safe));
   writeFileSync(join(out, "inventory.md"), renderInventory(safe, specText));
   writeFileSync(join(out, "clients.md"), renderClients(safe, config));
+  writeFileSync(join(out, "surface-lag.md"), renderSurfaceLag(safe));
   writeFileSync(join(out, "report.html"), renderHtml(safe));
   writeFileSync(join(out, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
   writeFileSync(join(out, "ci", "lockstep.yml"), renderCi());
@@ -321,6 +335,13 @@ function toJson(result: AuditResult): unknown {
     before: result.before,
     after: result.after,
     timeToFirstFindingMs: result.timeToFirstFindingMs,
+    surfaceLag: result.surfaceLag?.map((lag) => ({
+      package: lag.package,
+      language: lag.language,
+      covered: lag.covered,
+      total: lag.total,
+      uncovered: lag.uncovered,
+    })),
     durationMs:
       result.startedAt !== undefined && result.finishedAt !== undefined
         ? result.finishedAt - result.startedAt
@@ -334,6 +355,32 @@ function redactScenarioSource(text: string, extras: string[]): string {
 
 function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scenario";
+}
+
+function surfaceLagBullets(result: AuditResult): string[] {
+  const lags = result.surfaceLag ?? [];
+  if (!lags.length) return ["- No published SDK in the adapt registry matches this spec"];
+  return lags.map((lag) => {
+    const uncovered = lag.uncovered.length ? `; uncovered ${lag.uncovered.map((row) => `${row.method} ${row.path}`).join(", ")}` : "";
+    return `- published client covers ${lag.covered} of ${lag.total} operations (${lag.package})${uncovered}`;
+  });
+}
+
+function renderSurfaceLag(result: AuditResult): string {
+  const lags = result.surfaceLag ?? [];
+  if (!lags.length) {
+    return [
+      "# Surface lag",
+      "",
+      "No published SDK in the adapt registry matches this spec.",
+      "",
+    ].join("\n");
+  }
+  const parts = ["# Surface lag", "", "Published clients versus the current spec. HTTP is still the oracle.", ""];
+  for (const lag of lags) {
+    parts.push(`## ${lag.package}`, "", formatSurfaceLag(lag).trimEnd(), "");
+  }
+  return `${parts.join("\n")}\n`;
 }
 
 function counts(findings: AuditFinding[]): Record<Severity, number> {
@@ -352,6 +399,7 @@ function renderReadme(result: AuditResult): string {
     "- `FINDINGS.md` is every mismatch, worst first.",
     "- `findings/` is one file per finding, with expected, observed, and impact.",
     "- `matrix.md` is scenario × surface.",
+    "- `surface-lag.md` is published-client coverage of the current spec.",
     "- `traces/` is the raw HTTP and client observations.",
     "- `reproduce.sh` reruns the suite.",
     "- `ci/lockstep.yml` is the leftover CI workflow.",
@@ -427,6 +475,7 @@ function renderExecutive(result: AuditResult): string {
     "",
     `- ${result.findings.length} client/API mismatches`,
     `- ${tally.critical} critical, ${tally.high} high, ${tally.medium} medium, ${tally.low} low, ${tally.informational} informational`,
+    ...surfaceLagBullets(result),
     "",
     top
       ? [
@@ -726,6 +775,21 @@ CLIENT ${escape(JSON.stringify(finding.observed))}</pre>
       <thead><tr><th>Scenario</th><th>Result</th><th>Difference</th></tr></thead>
       <tbody>${rows || "<tr><td colspan=3>Static mode. No scenarios executed.</td></tr>"}</tbody>
     </table>
+    <h2>Surface lag</h2>
+    ${
+      result.surfaceLag?.length
+        ? result.surfaceLag
+            .map(
+              (lag) =>
+                `<p>${escape(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`)}</p>${
+                  lag.uncovered.length
+                    ? `<ul>${lag.uncovered.map((row) => `<li>${escape(`${row.method} ${row.path} ${row.operationId}`)}</li>`).join("")}</ul>`
+                    : ""
+                }`,
+            )
+            .join("")
+        : "<p class='muted'>No published SDK in the adapt registry matches this spec.</p>"
+    }
     <h2>Findings</h2>
     ${findingBlocks || "<p class='muted'>None.</p>"}
     <h2>Recommended plan</h2>
