@@ -118,6 +118,18 @@ CLI is resource-oriented: `lockstep <resource> <verb>`. JSON and JSONL are first
 
 MCP is code mode: `search` and `execute` over the generated SDK. Not one tool per endpoint. Cap remains 15.
 
+## Depth phase (2026-08-21)
+
+The product is redefined as a two-sided truth engine. One machine answers both sides: the provider asks "do my spec and my shipped clients agree with my wire", the integrator or agent asks "can I trust this API's spec and which published client is safe". Same folder, two readers.
+
+The spec is no longer trusted input. It is a claim under test. HTTP stays the only oracle. Three comparison axes: published client vs wire (built), spec vs wire (build now; closes the thin-client blind spot), surface lag via adapt's unmapped operations (build now; catches SDK-behind-API).
+
+Order for the next weeks: technical depth first, adoption second, revenue third. Target: 40 percent full detection on the 70-incident corpus, every point with a runnable repro. Streaming is in scope this phase. Webhooks stay out until a decision revisits them.
+
+Distribution stays closed for now. Full OSS is not decided; the open question is core-OSS with the corpus and adapter registry kept private. Revisit when the depth phase ends. npm stays unpublished.
+
+The 15-conversation sales test is deferred by choice, not cancelled. It runs after depth. Founder is full-time on Lockstep for this phase.
+
 ## Pricing (from sourced analogues, 2026-08-20)
 
 - Audit: $5k
