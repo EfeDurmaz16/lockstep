@@ -5,7 +5,7 @@ export interface PublishedField {
   optional: boolean;
   nullable: boolean;
   literals?: string[];
-  kind: "string" | "number" | "boolean" | "object" | "array" | "any";
+  kind: "string" | "number" | "boolean" | "object" | "array" | "any" | "never";
 }
 
 export interface PublishedType {
@@ -13,7 +13,7 @@ export interface PublishedType {
   fields: PublishedField[];
 }
 
-export type TypeWireKind = "extra_field" | "null_forbidden" | "literal_miss" | "missing_required";
+export type TypeWireKind = "extra_field" | "null_forbidden" | "literal_miss" | "missing_required" | "kind_miss";
 
 export interface TypeWireFinding {
   kind: TypeWireKind;
@@ -43,6 +43,7 @@ function typeFromNode(node: ts.TypeNode | undefined): Pick<PublishedField, "null
     return { nullable: false, literals: [node.literal.text], kind: "string" };
   }
   if (node.kind === ts.SyntaxKind.NullKeyword) return { nullable: true, kind: "any" };
+  if (node.kind === ts.SyntaxKind.NeverKeyword) return { nullable: false, kind: "never" };
   if (node.kind === ts.SyntaxKind.StringKeyword) return { nullable: false, kind: "string" };
   if (node.kind === ts.SyntaxKind.NumberKeyword) return { nullable: false, kind: "number" };
   if (node.kind === ts.SyntaxKind.BooleanKeyword) return { nullable: false, kind: "boolean" };
@@ -142,12 +143,32 @@ export function compareTypeToWire(type: PublishedType, wire: unknown): TypeWireF
       if (value === null && !field.nullable && !field.optional) {
         add({ kind: "null_forbidden", field: field.name, detail: `wire ${field.name} is null; ${type.name} forbids null` });
       }
+      if (field.kind === "never") {
+        add({ kind: "kind_miss", field: field.name, detail: `wire has ${field.name}; ${type.name} types it as never` });
+      } else if (value !== null && field.kind !== "any" && !kindMatches(field.kind, value)) {
+        add({ kind: "kind_miss", field: field.name, detail: `wire ${field.name} is ${observedKind(value)}; ${type.name} declares ${field.kind}` });
+      }
       if (field.literals?.length && typeof value === "string" && !field.literals.includes(value)) {
         add({ kind: "literal_miss", field: field.name, detail: `wire ${field.name}=${value}; ${type.name} allows ${field.literals.join("|")}` });
       }
     }
   }
   return findings;
+}
+
+function observedKind(value: unknown): string {
+  if (Array.isArray(value)) return "array";
+  if (value === null) return "null";
+  return typeof value;
+}
+
+function kindMatches(kind: PublishedField["kind"], value: unknown): boolean {
+  if (kind === "string") return typeof value === "string";
+  if (kind === "number") return typeof value === "number";
+  if (kind === "boolean") return typeof value === "boolean";
+  if (kind === "array") return Array.isArray(value);
+  if (kind === "object") return isRecord(value);
+  return true;
 }
 
 export function formatTypeWire(type: PublishedType, findings: TypeWireFinding[]): string {

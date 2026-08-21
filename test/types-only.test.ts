@@ -34,6 +34,12 @@ describe("types-only compare", () => {
   const source = types.find((item) => item.name === "ActionSearchSource");
   const usage = types.find((item) => item.name === "UsageResponse");
   const discount = types.find((item) => item.name === "Discount");
+  const retention = types.find((item) => item.name === "PromptCacheRetention");
+  const functionOutput = types.find((item) => item.name === "FunctionCallOutput");
+  const mcpCall = types.find((item) => item.name === "McpCall");
+  const imageModel = types.find((item) => item.name === "ImageModel");
+  const pullsUpdate = types.find((item) => item.name === "PullsUpdate");
+  const label = types.find((item) => item.name === "PullRequestLabel");
 
   it("reads published interfaces from a .d.ts file", () => {
     expect(source?.fields.find((field) => field.name === "type")?.literals).toEqual(["url"]);
@@ -88,6 +94,78 @@ describe("types-only compare", () => {
     if (!discount) throw new Error("Discount missing");
     expect(compareTypeToWire(discount, { id: "di_1" })).toEqual([]);
   });
+
+  it("catches a hyphenated literal against live underscore (wd-018, wd-062)", async () => {
+    if (!retention) throw new Error("PromptCacheRetention missing");
+    const server = await serve({ "/retention": { prompt_cache_retention: "in_memory" } });
+    try {
+      const wire = await fetch(`${server.url}/retention`).then((res) => res.json());
+      const findings = compareTypeToWire(retention, wire);
+      expect(findings.some((item) => item.kind === "literal_miss" && item.field === "prompt_cache_retention")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("catches output typed as string when the wire is a list (wd-026)", async () => {
+    if (!functionOutput) throw new Error("FunctionCallOutput missing");
+    const server = await serve({ "/output": { output: [{ type: "text", text: "hi" }] } });
+    try {
+      const wire = await fetch(`${server.url}/output`).then((res) => res.json());
+      const findings = compareTypeToWire(functionOutput, wire);
+      expect(findings.some((item) => item.kind === "kind_miss" && item.field === "output")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("catches an mcp_call type that dropped live keys (wd-042)", async () => {
+    if (!mcpCall) throw new Error("McpCall missing");
+    const server = await serve({ "/mcp": { type: "mcp_call", id: "c1", server_label: "git", name: "list" } });
+    try {
+      const wire = await fetch(`${server.url}/mcp`).then((res) => res.json());
+      const findings = compareTypeToWire(mcpCall, wire);
+      expect(findings.some((item) => item.kind === "extra_field" && item.field === "server_label")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("catches a never-typed request body against a live object (wd-049)", async () => {
+    if (!pullsUpdate) throw new Error("PullsUpdate missing");
+    const server = await serve({ "/pulls": { data: { title: "fix" } } });
+    try {
+      const wire = await fetch(`${server.url}/pulls`).then((res) => res.json());
+      const findings = compareTypeToWire(pullsUpdate, wire);
+      expect(findings.some((item) => item.kind === "kind_miss" && item.field === "data")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("catches a model literal that omitted a live name (wd-051)", async () => {
+    if (!imageModel) throw new Error("ImageModel missing");
+    const server = await serve({ "/models": { model: "gpt-image-2" } });
+    try {
+      const wire = await fetch(`${server.url}/models`).then((res) => res.json());
+      const findings = compareTypeToWire(imageModel, wire);
+      expect(findings.some((item) => item.kind === "literal_miss" && item.field === "model")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("catches a string field that is null on the wire (wd-064)", async () => {
+    if (!label) throw new Error("PullRequestLabel missing");
+    const server = await serve({ "/labels": { description: null } });
+    try {
+      const wire = await fetch(`${server.url}/labels`).then((res) => res.json());
+      const findings = compareTypeToWire(label, wire);
+      expect(findings.some((item) => item.kind === "null_forbidden" && item.field === "description")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
 });
 
 describe("detection headline", () => {
@@ -96,6 +174,6 @@ describe("detection headline", () => {
       detect_today: string;
     }>;
     const rates = detectionRates(incidents, 70);
-    expect(rates).toMatchObject({ n: 70, full: 17, partial: 21, miss: 32, fullPct: 24, partialPct: 30 });
+    expect(rates).toMatchObject({ n: 70, full: 24, partial: 21, miss: 25, fullPct: 34, partialPct: 30 });
   });
 });

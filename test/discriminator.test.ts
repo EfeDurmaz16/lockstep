@@ -100,8 +100,8 @@ describe("detection rates", () => {
     ) as Array<{ id: string; detect_today: string }>;
     const rates = detectionRates(incidents, 70);
     expect(incidents.find((row) => row.id === "wd-069")?.detect_today).toBe("yes");
-    expect(rates.full).toBeGreaterThanOrEqual(17);
-    expect(rates.fullPct).toBeGreaterThanOrEqual(24);
+    expect(rates.full).toBeGreaterThanOrEqual(24);
+    expect(rates.fullPct).toBeGreaterThanOrEqual(34);
     expect(rates.partialPct).toBe(30);
   });
 });

@@ -100,7 +100,7 @@
     "taxonomy": "schema",
     "what": "Generator dropped generic arguments on Promise for list/search endpoints from a live Kaizen spec. Runtime could still fetch and parse JSON. Types lied.",
     "detect_today": "no",
-    "detect_reason": "Types are not compared. JSON bodies would match.",
+    "detect_reason": "Dropped Promise generic arguments are not a field or key compare. types-vs-wire cannot see Promise<T> versus Promise. Honest miss.",
     "leverage": "Type-check generated TS against observed JSON."
   },
   {
@@ -229,8 +229,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "SDK Literal was in-memory (hyphen). Live Responses and Chat Completions APIs reject that value with 400 and only accept in_memory (underscore). Reporter showed raw fetch: underscore 200, hyphen 400. Same typo in openai-node #1756.",
-    "detect_today": "no",
-    "detect_reason": "The lie is in types. Harness IR from OpenAPI would send whatever the spec says. If the spec already has the underscore, HTTP and Lockstep clients match. Types-only.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published Literal is in-memory; live JSON is in_memory. Repro test/types-only.test.ts (wd-018, wd-062).",
     "leverage": "Enum/literal values from types vs values the live API accepts."
   },
   {
@@ -333,8 +333,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Docs listed FunctionCallOutput.output as string or list of objects. Python model typed it as string only. Reporter filed openai-openapi #488. Later main accepted Union[str, ResponseFunctionCallOutputItemList].",
-    "detect_today": "no",
-    "detect_reason": "Types-only unless a list value caused a parse crash. Ticket did not show a runtime throw on live JSON.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published output is string; live JSON is a list. Repro test/types-only.test.ts (wd-026).",
     "leverage": "Type-check request builders against documented unions."
   },
   {
@@ -541,8 +541,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Node SDK types for mcp_call response output items did not match live Responses API objects. Closed after a types regen.",
-    "detect_today": "no",
-    "detect_reason": "Types-only unless parse threw. Ticket is a type definition miss.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published mcp_call omits live keys. Repro test/types-only.test.ts (wd-042).",
     "leverage": "Generated types vs live JSON."
   },
   {
@@ -632,8 +632,8 @@
     "api": "github",
     "taxonomy": "generated_code",
     "what": "TypeScript expected never for pulls.update data. The live endpoint takes an object. Compile error. OpenAPI-derived types.",
-    "detect_today": "no",
-    "detect_reason": "Types-only. transpileModule does not type-check. Runtime JSON would still work.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published data is never; live JSON is an object. Repro test/types-only.test.ts (wd-049).",
     "leverage": "Type-check generated TS."
   },
   {
@@ -658,8 +658,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "gpt-image-2 GA'd on Azure on 2026-04-21. Python ImageModel Literal omitted it. Callers needed type: ignore to pass a live model name.",
-    "detect_today": "no",
-    "detect_reason": "Types-only. Runtime string still goes on the wire.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published ImageModel omits gpt-image-2; live JSON has it. Repro test/types-only.test.ts (wd-051).",
     "leverage": "Enum completeness vs live model list."
   },
   {
@@ -711,7 +711,7 @@
     "taxonomy": "schema",
     "what": "Across languages, Kiota emitted properties as nullable/optional despite required and nullable usage in the OAS schema.",
     "detect_today": "no",
-    "detect_reason": "Types-only. Runtime JSON still matches HTTP.",
+    "detect_reason": "Required properties emitted as optional. types-vs-wire stays quiet when the live field is present. It cannot see optional versus required without the IR. Honest miss.",
     "leverage": "Required/nullable fidelity in generated types."
   },
   {
@@ -801,8 +801,8 @@
     "api": "openai",
     "taxonomy": "schema",
     "what": "Node types used the hyphenated prompt cache retention value. Same API mismatch as openai-python #2883. Closed after a types fix.",
-    "detect_today": "no",
-    "detect_reason": "Types-only. Same as wd-018.",
+    "detect_today": "yes",
+    "detect_reason": "Same hyphen versus underscore Literal as wd-018. Repro test/types-only.test.ts (wd-018, wd-062).",
     "leverage": "Enum literals vs live accepted values."
   },
   {
@@ -827,8 +827,8 @@
     "api": "github",
     "taxonomy": "schema",
     "what": "OpenAPI said labels.items.properties.description is a string. Live pull request list objects send null. Repeat of #1812.",
-    "detect_today": "no",
-    "detect_reason": "Thin clients keep null. Types-only unless validateValue requires string and rejects null.",
+    "detect_today": "yes",
+    "detect_reason": "Types-only compare: published description is string; live JSON is null. Repro test/types-only.test.ts (wd-064).",
     "leverage": "Nullable vs live null. TS validateValue if IR is non-nullable."
   },
   {
