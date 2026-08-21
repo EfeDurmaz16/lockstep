@@ -31,6 +31,7 @@ describe("cli help", () => {
   });
 
   it("explains a single command", () => {
+    expect(formatHelp("check")).toContain("four claims");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");
     expect(formatHelp("nope")).toContain("unknown command nope");

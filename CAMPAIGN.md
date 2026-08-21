@@ -193,11 +193,11 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | --- | --- | --- | --- | --- |
 | MD | DX rubric on our generated output (avg) | unset (K2) | 85.8 | at or above exemplar median by K10 |
 | ME | same rubric on Stripe, Polar, Cloudflare, Square, Adyen | unset (K2) | 81 (82.6 / 78.3 / 91.3 / 79.2 / 73.7) | every exemplar >= 70 or rubric is wrong |
-| MC | four claims executable, Harbor + 3 real specs | unset | 3 of 4 (claims 2, 3, and 4) | green on all four |
+| MC | four claims executable, Harbor + 3 real specs | unset | 4 of 4 | green on all four |
 | MI | codegen-expressible incidents blocked by a tested rule | unset (K3) | incidents 100 (60/60), rules 100 (10/10) | measured |
 | M1 | detection full% / partial% on 70 | 43 / 30 | 43 / 30 | no regress |
 | M3 | lab parsed / ts_compile / grouping_good on 98 | 98 / 98 / 98 | 98 / 98 / 98 | no regress |
-| M4 | `pnpm check` | green (181) | green (226) | green |
+| M4 | `pnpm check` | green (181) | green (231) | green |
 
 ### Gates
 
@@ -211,7 +211,7 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 | K6 CLI | closed | Harbor CLI 7/7 = 100; claim 2 executable (CLI --json equals SDK JSON); completion scripts for bash zsh fish powershell |
 | K7 agent surface | closed | claim 3 executable; Harbor 20/20 + polar-slice 10/10; tools/list 277 tokens on Harbor and 275 on a 2000-op spec |
 | K8 executable docs | closed | claim 4 executable; Harbor + polar-slice + pokeapi-slice; a broken example and an unlabeled Go fence fail |
-| K9 one conformance command | open | one command, Harbor + 3 real specs, leftover CI uses it, seeded break turns red |
+| K9 one conformance command | closed | `lockstep check` proves all four claims; Harbor + polar-slice + pokeapi-slice + Jikan; leftover `ci/lockstep.yml` uses it; seeded CLI and docs breaks name the claim |
 | K10 benchmark | open | three-column report for five pairs; remaining gap recorded here |
 | K11 kit deliverable | open | one command writes the folder from a cold spec; SOW matches |
 | K12 sweep and close | open | public copy matches kit truth; tarball still green |
@@ -233,7 +233,7 @@ Async Python: sync is shipped and proven. Whether to add a second async client i
 
 ### Attempt
 
-K8 closed. Next: K9 one conformance command. Harbor plus three real specs. Leftover CI uses it. A seeded break turns red.
+K9 closed. Next: K10 benchmark. Three-column report for Stripe, Polar, Cloudflare, Square, Adyen. Record the remaining gap here even when we lose.
 
 ### Work log
 
@@ -247,3 +247,4 @@ K8 closed. Next: K9 one conformance command. Harbor plus three real specs. Lefto
 - K6: generated CLI emits bash/zsh/fish/powershell completion that names Harbor resources. `completion bash` exits 0 with only the script on stdout. `--json` is compact and equals `JSON.stringify` of the same SDK call on the Harbor reference server (get and list). Two identical CLI gets match. A 401 exits 1 with a JSON error on stderr. CLI-05 checker now requires `complete -F` / `compdef` / fish / PowerShell, not the word completion. DECISIONS.md K5 wording corrected: sync shipped first, async pending a human decision (BLOCKED). Harbor CLI 7/7 = 100. MD 73.9 → 76.1. ME 81.4 unchanged. M1 43/30. M3 98/98/98. M4 215. `5cc3cef`.
 - K7: kit root `AGENTS.md` names `lockstep check` and `lockstep generate`. `callTool` returns `isError: true` on a Harbor 404 and throws for unknown tool or missing code. Execute JSON equals the SDK for customer get and list (claim 3). Search for a missing operation id returns empty. Harbor bakeoff 20/20. Polar-slice bakeoff 10/10 on the reference server. Resource namespaces bind methods from the prototype so a Polar `health` resource cannot shadow `health()`. MCP-02 now counts the `tools` array, not every `"name"` in `mcp.ts`, and fails only when tools grow on a spec larger than 15 operations (pokeapi and sse were false fails). MCP-08 requires `isError: true`. Token budget: Harbor 277, fat-2000 275. Harbor MCP 8/8. MD 76.1 → 81.3. ME 81.4 unchanged. M4 220. `dff8aec`.
 - K8: generated README uses a seed get (`customer_1` / `user_1`), documents the JSON the reference server returns, and labels Go unrunnable. `docs-run` compiles TypeScript and Python, hits HTTP, and compares printed JSON to that block. Harbor 2/0, polar-slice 2/0, pokeapi-slice 2/0. A lied `customer_missing` example fails. An unlabeled Go fence fails as a skipped example. DOC-05 now reads the first snippet constructor (`new ClassName`), not the first `export class` in the file (that was ApiError and a false fail). DOC-08 requires an `unrunnable` label and a JSON block on live TypeScript fences. The checker cannot run HTTP; the suite does. exampleValue caps recursion so a Node-to-child schema cannot blow the stack. MD 81.3 → 85.8. ME 81.4 → 81 (82.6 / 78.3 / 91.3 / 79.2 / 73.7). Every exemplar still >= 70. Harbor remaining fails are PKG-*. MC 3 of 4. M4 226. `2086ed4`.
+- K9: `lockstep check` now proves all four claims on one reference server and names which claim failed. Harbor, polar-slice, pokeapi-slice, and Jikan are green. A CLI print lie fails claim 2. A `customer_missing` README fails claim 4. Leftover `ci/lockstep.yml` (and `examples/github/lockstep.yml`) keep `pnpm lockstep check`. wrapList now uses the spec collection key (`$.results` for PokeAPI), and seed ids follow the get schema type (integer 1, not `pokemon_1`). The 98-spec generation lab still runs claim 1 only. MC 4 of 4. M4 231.

@@ -8,7 +8,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 Provider loop
   inspect [openapi]                         read the model
   generate [openapi] [--out dir]            SDK, CLI, code-mode MCP, docs, skills
-  check [openapi]                           generated clients vs local HTTP
+  check [openapi]                           four claims vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
   serve [openapi] [--port N]                reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
@@ -70,9 +70,11 @@ Default out is generated/.
   check: `lockstep check [openapi] [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
-First form generates surfaces, starts a reference server, and compares
-generated TypeScript and Python to HTTP.
+First form generates surfaces, starts a reference server, and proves
+the four claims: SDK equals HTTP, CLI --json equals the SDK, MCP
+execute equals the SDK, and documented examples match that JSON.
 
+Names which claim failed. Exit 1 on a real break.
 That is not a published-client audit. Use audit for that.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,

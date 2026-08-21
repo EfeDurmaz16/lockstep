@@ -1,13 +1,24 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
 import type { ApiIR } from "./ir.js";
-import { clientClassName, generateSurfaces } from "./generate.js";
+import { clientClassName, generateSurfaces, kitCalls } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
 import { coverageOf, proposeScenarios, type ProposedScenario } from "./propose.js";
 import { startReferenceServer } from "./serve.js";
 import { executeScenario, type ClientTarget } from "./scenario.js";
+import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
+
+export interface ClaimResult {
+  id: "1" | "2" | "3" | "4";
+  title: string;
+  ok: boolean;
+  detail: string;
+}
 
 export interface CheckReport {
   name: string;
@@ -18,7 +29,14 @@ export interface CheckReport {
   scenarios: number;
   findings: number;
   ok: boolean;
+  claims: ClaimResult[];
   lines: string[];
+}
+
+export interface CheckOptions {
+  limit?: number;
+  claims?: boolean;
+  files?: Record<string, string>;
 }
 
 function materialize(value: unknown): unknown {
@@ -44,14 +62,71 @@ function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
     .map((item) => materialize(item) as ProposedScenario);
 }
 
+function asOptions(limitOrOptions: number | CheckOptions): CheckOptions {
+  return typeof limitOrOptions === "number" ? { limit: limitOrOptions } : limitOrOptions;
+}
+
+function compileJs(dir: string, names: string[]): void {
+  writeFileSync(join(dir, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  for (const name of names) {
+    const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: name,
+    }).outputText;
+    writeFileSync(join(dir, name.replace(".ts", ".js")), js);
+  }
+}
+
+function runProcess(command: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { env });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`${command} timed out`));
+    }, 15_000);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+type SdkClient = Record<string, Record<string, (...args: string[]) => Promise<unknown>>>;
+
+async function sdkValue(client: SdkClient, call: ReturnType<typeof kitCalls>[number]): Promise<unknown> {
+  const ns = client[call.resource];
+  const fn = ns?.[call.verb];
+  if (!fn) throw new Error(`SDK missing ${call.resource}.${call.verb}`);
+  return fn(...Array.from({ length: call.pathCount }, () => call.seed));
+}
+
 export function formatCheck(report: CheckReport): string {
   return `${report.lines.join("\n")}\n`;
 }
 
-export async function runLocalCheck(ir: ApiIR, limit = 20): Promise<CheckReport> {
-  const files = generateSurfaces(ir, { sanitizeIds: true });
+function formatClaim(claim: ClaimResult): string {
+  return `${claim.ok ? "✓" : "✗"} Claim ${claim.id} ${claim.title}\n  ${claim.detail}`;
+}
+
+export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOptions = 20): Promise<CheckReport> {
+  const options = asOptions(limitOrOptions);
+  const limit = options.limit ?? 20;
+  const withClaims = options.claims !== false;
+  const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
-  writeGenerated(dir, files.files);
+  writeGenerated(dir, generated);
   const proposed = proposeScenarios(ir, limit);
   const coverage = coverageOf(ir, proposed);
   const scenarios = runnable(proposed);
@@ -77,6 +152,7 @@ export async function runLocalCheck(ir: ApiIR, limit = 20): Promise<CheckReport>
 
   let findings = 0;
   const causes: string[] = [];
+  const claims: ClaimResult[] = [];
   try {
     for (const scenario of scenarios) {
       const run = await executeScenario(ir, scenario, { baseUrl: server.url, token: server.token }, clients);
@@ -85,12 +161,93 @@ export async function runLocalCheck(ir: ApiIR, limit = 20): Promise<CheckReport>
         causes.push(`${scenario.name} / ${mismatch.label ?? mismatch.surface} / ${mismatch.step}: ${mismatch.cause}`);
       }
     }
+    claims.push({
+      id: "1",
+      title: "SDK equals HTTP",
+      ok: findings === 0,
+      detail: findings
+        ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
+        : scenarios.length
+          ? `${scenarios.length} scenarios, TypeScript and Python matched HTTP`
+          : "no runnable scenarios",
+    });
+
+    if (withClaims) {
+      const calls = kitCalls(ir);
+      compileJs(dir, ["sdk.ts", "cli.ts", "mcp.ts"]);
+      const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
+      const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => SdkClient;
+      const client = new Client({ baseUrl: server.url, token: server.token });
+      const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+
+      if (!calls.length) {
+        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail: "no comparable GET or list" });
+        claims.push({ id: "3", title: "MCP execute equals SDK", ok: false, detail: "no comparable GET or list" });
+      } else {
+        const cliFails: string[] = [];
+        const mcpFails: string[] = [];
+        const previousUrl = process.env.LOCKSTEP_BASE_URL;
+        const previousToken = process.env.LOCKSTEP_TOKEN;
+        process.env.LOCKSTEP_BASE_URL = server.url;
+        process.env.LOCKSTEP_TOKEN = server.token;
+        try {
+          const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
+            execute: (code: string) => Promise<unknown>;
+          };
+          for (const call of calls) {
+            const got = await sdkValue(client, call);
+            const cli = await runProcess(process.execPath, [join(dir, "cli.js"), ...call.cliArgs], env);
+            if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
+            else if (cli.stdout !== `${JSON.stringify(got)}\n`) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
+            const exec = await mcpMod.execute(`async () => ${call.tsExpr}`);
+            if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);
+          }
+        } finally {
+          if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
+          else process.env.LOCKSTEP_BASE_URL = previousUrl;
+          if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
+          else process.env.LOCKSTEP_TOKEN = previousToken;
+        }
+        claims.push({
+          id: "2",
+          title: "CLI equals SDK",
+          ok: cliFails.length === 0,
+          detail: cliFails.length ? cliFails.join("; ") : `${calls.length} CLI --json call${calls.length === 1 ? "" : "s"} matched JSON.stringify of the SDK`,
+        });
+        claims.push({
+          id: "3",
+          title: "MCP execute equals SDK",
+          ok: mcpFails.length === 0,
+          detail: mcpFails.length ? mcpFails.join("; ") : `${calls.length} execute call${calls.length === 1 ? "" : "s"} matched the SDK`,
+        });
+      }
+
+      const docs: DocsRunReport = await runDocsExamples({
+        ir,
+        spec: ir.name,
+        readme: generated["README.md"] ?? "",
+        files: generated,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      claims.push({
+        id: "4",
+        title: "documented examples run",
+        ok: docs.ok,
+        detail: docs.ok
+          ? `${docs.runnable} examples matched documented JSON`
+          : docs.examples
+              .filter((row) => row.status === "fail")
+              .map((row) => `${row.lang}: ${row.detail}`)
+              .join("; ") || "documented examples did not run",
+      });
+    }
   } finally {
     await server.close();
   }
 
-  const ok = findings === 0;
-  const generated = Object.keys(files.files).filter((name) => !name.startsWith("skills/") && name !== "ir.json");
+  const ok = claims.every((claim) => claim.ok);
+  const written = Object.keys(generated).filter((name) => !name.startsWith("skills/") && name !== "ir.json");
   const lines = [
     "LOCKSTEP CHECK",
     "",
@@ -98,14 +255,13 @@ export async function runLocalCheck(ir: ApiIR, limit = 20): Promise<CheckReport>
     `✓ ${ir.name} ${ir.version}, ${ir.source.operationCount} operations, ${ir.resources.length} resources`,
     "",
     "Generation",
-    `✓ ${generated.join(", ")}`,
+    `✓ ${written.join(", ")}`,
     "",
     "Proposal",
     `✓ ${coverage.scenarios} scenarios, ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources`,
     "",
-    "Conformance",
-    `${ok ? "✓" : "✗"} ${scenarios.length} runnable scenarios against the reference server`,
-    findings ? `  ${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}` : "  generated TypeScript and Python matched HTTP",
+    "Claims",
+    ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
     "",
     `Result: ${ok ? "PASS" : "FAIL"}`,
   ];
@@ -115,10 +271,11 @@ export async function runLocalCheck(ir: ApiIR, limit = 20): Promise<CheckReport>
     version: ir.version,
     operations: ir.source.operationCount,
     resources: ir.resources.length,
-    generated,
+    generated: written,
     scenarios: scenarios.length,
     findings,
     ok,
+    claims,
     lines,
   };
 }

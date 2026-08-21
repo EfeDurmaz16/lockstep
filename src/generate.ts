@@ -2,7 +2,7 @@ import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
-import { referenceExample } from "./serve.js";
+import { referenceExample, seedRecord } from "./serve.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -1601,8 +1601,8 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
   return { resource, op };
 }
 
-function exampleArg(resource: Resource): string {
-  return JSON.stringify(`${resource.singular}_1`);
+function exampleArg(api: ApiIR, resource: Resource): string {
+  return JSON.stringify(seedRecord(resource, 1, api.schemas).id);
 }
 
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
@@ -1617,11 +1617,11 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const tsArgs = [
-    ...op.pathParams.map(() => exampleArg(resource)),
+    ...op.pathParams.map(() => exampleArg(api, resource)),
     ...(op.body ? ["{ /* body */ }"] : []),
   ].join(", ");
   const pyArgs = [
-    ...op.pathParams.map(() => exampleArg(resource)),
+    ...op.pathParams.map(() => exampleArg(api, resource)),
     ...(op.body ? ["{}"] : []),
   ].join(", ");
   const expected = referenceExample(api, resource, op);
@@ -1631,6 +1631,55 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
     expected,
     runnable: expected !== undefined && !op.body && !op.stream,
   };
+}
+
+export interface KitCall {
+  resource: string;
+  verb: string;
+  seed: string;
+  pathCount: number;
+  tsExpr: string;
+  cliArgs: string[];
+}
+
+function toKitCall(api: ApiIR, resource: Resource, op: Operation): KitCall {
+  const ns = jsIdent(resource.name);
+  const jsIds = methodIds(api, "js", true);
+  const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
+  const seed = String(seedRecord(resource, 1, api.schemas).id);
+  const args = op.pathParams.map(() => JSON.stringify(seedRecord(resource, 1, api.schemas).id)).join(", ");
+  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, seed]);
+  return {
+    resource: resource.name,
+    verb,
+    seed,
+    pathCount: op.pathParams.length,
+    tsExpr: `client.${ns}.${verb}(${args})`,
+    cliArgs: [resource.name, verb, ...flags, "--json"],
+  };
+}
+
+export function kitCalls(api: ApiIR): KitCall[] {
+  const calls: KitCall[] = [];
+  for (const resource of api.resources) {
+    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.body && !op.stream);
+    if (get) {
+      calls.push(toKitCall(api, resource, get));
+      break;
+    }
+  }
+  for (const resource of api.resources) {
+    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.body && !op.stream);
+    if (list) {
+      calls.push(toKitCall(api, resource, list));
+      break;
+    }
+  }
+  if (!calls.length) {
+    const picked = pickExample(api);
+    if (picked && !picked.op.stream && !picked.op.body) calls.push(toKitCall(api, picked.resource, picked.op));
+  }
+  return calls;
 }
 
 function generateDocs(api: ApiIR): string {

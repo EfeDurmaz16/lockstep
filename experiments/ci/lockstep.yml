@@ -15,6 +15,7 @@ jobs:
       - run: pnpm build
       - run: pnpm lockstep inspect
       - run: pnpm lockstep generate
+      # Four claims: SDK=HTTP, CLI=SDK, MCP execute=SDK, docs run.
       - run: pnpm lockstep check
       - run: pnpm lockstep diff --observe
       - run: pnpm lockstep audit --out lockstep-audit

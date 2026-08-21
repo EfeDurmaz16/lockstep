@@ -158,23 +158,37 @@ function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>)
   return resolved;
 }
 
-export function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
-  const sample = resource.operations.find((op) => op.kind === "get" || op.kind === "create" || op.kind === "list")?.success;
-  const item = itemSchema(sample, schemas);
-  const id = `${resource.singular}_${index}`;
-  if (item && (item.kind === "union" || item.kind === "object")) {
-    const value = exampleValue(item, resource.singular, index, schemas);
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-      const record: Record<string, unknown> = { ...value, id };
-      const object = asObject(item, schemas, record);
-      if (object?.properties.created_at && record.created_at === undefined) {
-        record.created_at = CLOCK;
-      }
-      if (!object?.properties.created_at) delete record.created_at;
-      return record;
-    }
+function typedSeedId(item: Schema | undefined, resource: Resource, index: number, schemas: Record<string, Schema>): string | number {
+  const idField = item ? asObject(item, schemas)?.properties.id : undefined;
+  if (idField) {
+    const resolved = resolveSchema(idField, schemas);
+    if (resolved.kind === "integer" || resolved.kind === "number") return index;
   }
-  return { id };
+  return `${resource.singular}_${index}`;
+}
+
+export function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
+  const getItem = itemSchema(resource.operations.find((op) => op.kind === "get")?.success, schemas);
+  const listItem = itemSchema(
+    resource.operations.find((op) => op.kind === "list" || op.kind === "create")?.success,
+    schemas,
+  );
+  const item = getItem ?? listItem;
+  const id = typedSeedId(getItem ?? listItem, resource, index, schemas);
+  const record: Record<string, unknown> = {};
+  for (const schema of [listItem, getItem]) {
+    if (!schema) continue;
+    const value = exampleValue(schema, resource.singular, index, schemas);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) Object.assign(record, value);
+  }
+  record.id = id;
+  const object = item ? asObject(item, schemas, record) : undefined;
+  if (object?.properties.created_at && record.created_at === undefined) {
+    record.created_at = CLOCK;
+  }
+  if (item && !object?.properties.created_at) delete record.created_at;
+  if (Object.keys(record).length === 1) return { id };
+  return record;
 }
 
 function hasProp(schema: Schema | undefined, key: string, schemas: Record<string, Schema>): boolean {
@@ -232,8 +246,12 @@ function wrapList(
     }
     return page;
   }
-  const page: Record<string, unknown> = { data: rows };
+  const key = itemsPath.replace(/^\$\./, "").split(".")[0] || "data";
+  const page: Record<string, unknown> = { [key]: rows };
   if (hasProp(op.success, "next_cursor", schemas)) page.next_cursor = next;
+  if (hasProp(op.success, "count", schemas)) page.count = rows.length;
+  if (hasProp(op.success, "next", schemas)) page.next = next;
+  if (hasProp(op.success, "previous", schemas)) page.previous = null;
   return page;
 }
 

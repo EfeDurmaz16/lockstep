@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
-import { startReferenceServer } from "../src/serve.js";
+import { seedRecord, startReferenceServer } from "../src/serve.js";
 
 describe("reference server", () => {
   it("serves Harbor list, create, get, and 401 without a token", async () => {
@@ -67,5 +67,15 @@ describe("reference server", () => {
     } finally {
       await server.close();
     }
+  });
+
+  it("seeds PokeAPI pokemon ids as integers", () => {
+    const ir = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
+    const pokemon = ir.resources.find((row) => row.name === "pokemon");
+    expect(pokemon).toBeTruthy();
+    const rec = seedRecord(pokemon!, 1, ir.schemas);
+    expect(rec.id).toBe(1);
+    expect(rec.name).toEqual(expect.any(String));
+    expect(rec.url).toEqual(expect.any(String));
   });
 });

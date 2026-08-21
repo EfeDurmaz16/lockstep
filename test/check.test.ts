@@ -9,17 +9,23 @@ import { runLocalCheck } from "../src/check.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
+import { renderCi } from "../src/audit.js";
+
+function loadSpec(id: string, path: string) {
+  return parseOpenApi(id, readFileSync(resolve(path), "utf8"));
+}
 
 describe("local check", () => {
-  it("generates surfaces and matches HTTP on Harbor's reference server", async () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+  it("proves all four claims on Harbor", async () => {
+    const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const report = await runLocalCheck(ir, 12);
     expect(report.ok).toBe(true);
     expect(report.findings).toBe(0);
+    expect(report.claims.map((row) => `${row.id}:${row.ok}`)).toEqual(["1:true", "2:true", "3:true", "4:true"]);
   });
 
   it("generates surfaces and matches HTTP on the Polar slice reference server", async () => {
-    const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+    const ir = loadSpec("polar-slice", "test/fixtures/polar-slice.yaml");
     const sdk = generateSurfaces(ir).files["sdk.ts"] ?? "";
     expect(sdk).toContain("class ApiError");
     expect(sdk).toContain("this.customers =");
@@ -27,10 +33,11 @@ describe("local check", () => {
     expect(report.ok).toBe(true);
     expect(report.scenarios).toBeGreaterThan(0);
     expect(report.findings).toBe(0);
+    expect(report.claims.every((row) => row.ok)).toBe(true);
   });
 
   it("passes check on the lockstep init stub spec", async () => {
-    const ir = parseOpenApi("customer", readFileSync(resolve("examples/customer/openapi.yaml"), "utf8"));
+    const ir = loadSpec("customer", "examples/customer/openapi.yaml");
     const report = await runLocalCheck(ir, 8);
     expect(report.ok).toBe(true);
     expect(report.findings).toBe(0);
@@ -58,6 +65,51 @@ describe("local check", () => {
     } finally {
       await server.close();
     }
+  });
+
+  it("proves four claims on polar-slice, pokeapi-slice, and Jikan", async () => {
+    const specs = [
+      loadSpec("polar-slice", "test/fixtures/polar-slice.yaml"),
+      loadSpec("pokeapi-slice", "test/fixtures/pokeapi-slice.yaml"),
+      loadSpec("jikan", "examples/jikan/openapi.yaml"),
+    ];
+    for (const ir of specs) {
+      const report = await runLocalCheck(ir, 12);
+      expect(report.name, ir.name).toBe(ir.name);
+      expect(report.ok, `${ir.name}: ${report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")}`).toBe(true);
+      expect(report.claims).toHaveLength(4);
+    }
+  }, 60_000);
+
+  it("names claim 2 when CLI JSON is a lie", async () => {
+    const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
+    const files = generateSurfaces(ir).files;
+    files["cli.ts"] = (files["cli.ts"] ?? "").replace(
+      "process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + \"\\n\")",
+      "process.stdout.write(JSON.stringify(value) + \" \\n\")",
+    );
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    expect(report.ok).toBe(false);
+    const cli = report.claims.find((row) => row.id === "2");
+    expect(cli?.ok).toBe(false);
+    expect(cli?.detail).toMatch(/did not match the SDK/);
+  });
+
+  it("names claim 4 when a documented example is a lie", async () => {
+    const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
+    const files = generateSurfaces(ir).files;
+    files["README.md"] = (files["README.md"] ?? "").replace(/customer_1/g, "customer_missing");
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    expect(report.ok).toBe(false);
+    const docs = report.claims.find((row) => row.id === "4");
+    expect(docs?.ok).toBe(false);
+  });
+
+  it("keeps leftover CI on lockstep check", () => {
+    const yml = renderCi();
+    expect(yml).toContain("pnpm lockstep check");
+    expect(yml).toContain("Four claims");
+    expect(readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8")).toBe(yml);
   });
 });
 

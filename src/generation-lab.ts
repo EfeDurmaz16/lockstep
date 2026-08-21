@@ -709,7 +709,7 @@ export async function processLabApi(
   let runtimeOk: boolean | undefined;
   if (!opts.skipRuntime && ir.source.operationCount <= 30 && ts.ok && py.ok) {
     try {
-      const check = await runLocalCheck(ir, 6);
+      const check = await runLocalCheck(ir, { limit: 6, claims: false });
       runtimeOk = check.ok;
       result.runtime_status = check.ok ? "pass" : "fail";
     } catch (error) {

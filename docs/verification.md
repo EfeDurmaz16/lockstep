@@ -6,11 +6,11 @@ HTTP is the oracle. Compile success is not conformance.
 
 | Command | What it compares | Server |
 | --- | --- | --- |
-| `lockstep check` | Generated TypeScript and Python | Local reference server from the spec |
+| `lockstep check` | Four claims: SDK=HTTP, CLI=SDK, MCP execute=SDK, docs run | Local reference server from the spec |
 | `lockstep audit` | Published clients you already ship | Live `api.baseUrl` |
 | `lockstep trust` | Spec vs live GET, plus registry surface lag | Live `--base-url` or the spec server |
 
-`check` is a generator smoke test. It is not a published-client audit.
+`check` is the customer conformance command. It names which claim failed. It is not a published-client audit.
 
 `trust` is for the integrator who does not own the API. GET only. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
 

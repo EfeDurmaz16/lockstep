@@ -6,7 +6,7 @@ Lockstep is meant to run on an OpenAPI pull request.
 spec change → inspect → generate → check → diff --observe → audit
 ```
 
-`check` compares generated clients to a local reference server. That is not a published-client audit.
+`check` proves the four kit claims against a local reference server: SDK equals HTTP, CLI `--json` equals the SDK, MCP execute equals the SDK, and documented examples match that JSON. That is not a published-client audit.
 
 `diff` is predicted. It exits 0 so a large spec-ahead count does not fail the build.
 
