@@ -1,0 +1,96 @@
+{
+  "scenario": "list-joke",
+  "steps": [
+    {
+      "name": "list joke",
+      "operationId": "joke_list_3",
+      "args": {}
+    }
+  ],
+  "report": {
+    "ok": false,
+    "oracle": "http",
+    "observations": [
+      {
+        "surface": "http",
+        "step": "list joke",
+        "ok": true,
+        "status": 200,
+        "value": {},
+        "request": {
+          "method": "GET",
+          "url": "http://127.0.0.1:18789/api/v1/joke",
+          "headers": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.1",
+            "authorization": "[REDACTED]"
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "connection": "keep-alive",
+            "content-length": "2",
+            "content-type": "application/json",
+            "date": "Sat, 22 Aug 2026 22:43:58 GMT",
+            "keep-alive": "timeout=5"
+          },
+          "body": {}
+        },
+        "schema": {
+          "kind": "any"
+        }
+      },
+      {
+        "surface": "ts",
+        "step": "list joke",
+        "ok": false,
+        "error": "no adapter for joke_list_3 (joke.list)",
+        "request": {
+          "method": "GET",
+          "url": "http://127.0.0.1:18789/api/v1/joke",
+          "headers": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.1",
+            "authorization": "[REDACTED]"
+          }
+        },
+        "wire": [],
+        "label": "Published TypeScript (@solana/pay-kit)",
+        "clientId": "published-ts"
+      },
+      {
+        "surface": "py",
+        "step": "list joke",
+        "ok": false,
+        "error": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+        "label": "Published Python (solana-pay-kit)",
+        "clientId": "published-py"
+      }
+    ],
+    "mismatches": [
+      {
+        "step": "list joke",
+        "surface": "ts",
+        "expected": {},
+        "observed": "no adapter for joke_list_3 (joke.list)",
+        "cause": "published client did not execute: no adapter for joke_list_3 (joke.list)",
+        "severity": "high",
+        "expectedStatus": 200,
+        "label": "Published TypeScript (@solana/pay-kit)",
+        "clientId": "published-ts"
+      },
+      {
+        "step": "list joke",
+        "surface": "py",
+        "expected": {},
+        "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+        "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+        "severity": "high",
+        "expectedStatus": 200,
+        "label": "Published Python (solana-pay-kit)",
+        "clientId": "published-py"
+      }
+    ]
+  }
+}

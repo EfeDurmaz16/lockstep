@@ -1,0 +1,47 @@
+name: PayKit Playground
+note: Proposed from the IR. 5/5 resources. Replace TODO_* values. Review
+  destructive steps.
+scenarios:
+  - name: list-fortune
+    description: list. Runnable if captured ids resolve.
+    ignore:
+      - id
+      - created_at
+    steps:
+      - operation: fortune_list_1
+        name: list fortune
+  - name: create-summarize
+    description: create. Runnable if captured ids resolve.
+    ignore:
+      - id
+      - created_at
+      - tracking
+    steps:
+      - operation: summarize_create_4
+        name: create summarize
+        args: {}
+        capture:
+          summarize_id: $.id
+  - name: get-quote
+    description: "retrieve. Needs human: path.symbol"
+    steps:
+      - operation: quote_get_2
+        name: get quote
+        args:
+          symbol: TODO_symbol
+  - name: list-joke
+    description: list. Runnable if captured ids resolve.
+    ignore:
+      - id
+      - created_at
+    steps:
+      - operation: joke_list_3
+        name: list joke
+  - name: list-stream
+    description: list. Runnable if captured ids resolve.
+    ignore:
+      - id
+      - created_at
+    steps:
+      - operation: stream_list_5
+        name: list stream

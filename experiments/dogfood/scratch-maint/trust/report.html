@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Lockstep trust · PayKit Playground</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; color: #1f1f1f; background: #fdfdfd; }
+    main { max-width: 800px; padding: 32px 24px; }
+    h1 { font-size: 36px; letter-spacing: -0.03em; }
+    .muted { color: #6f6f6f; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #d8d8d8; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="muted">LOCKSTEP · INTEGRATOR TRUST</p>
+    <h1>PayKit Playground</h1>
+    <p>Live GET failed on 1 path (auth or missing). Spec-vs-wire ran on the responses that returned.</p>
+    <p class="muted">http://127.0.0.1:18789 · GET only · tokens are not written</p>
+    <h2>Probes</h2>
+    <table><thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Result</th></tr></thead><tbody><tr><td>GET</td><td>/api/v1/fortune</td><td>200</td><td>ok</td></tr><tr><td>GET</td><td>/api/v1/joke</td><td>200</td><td>ok</td></tr><tr><td>GET</td><td>/api/v1/stream</td><td>200</td><td>ok</td></tr><tr><td>GET</td><td>/api/v1/quote/{symbol}</td><td>402</td><td>fail</td></tr></tbody></table>
+    <h2>Spec vs wire</h2>
+    <p>No spec mismatches on the GETs that returned a body.</p>
+    <h2>Surface lag</h2>
+    <p>No published SDK in the registry matched this spec.</p>
+  </main>
+</body>
+</html>

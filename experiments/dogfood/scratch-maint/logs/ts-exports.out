@@ -1,0 +1,8 @@
+adapt @solana/pay-kit: 0/5 mapped
+published client covers 0 of 5 operations
+  uncovered GET /api/v1/fortune fortune_list_1
+  uncovered GET /api/v1/joke joke_list_3
+  uncovered GET /api/v1/quote/{symbol} quote_get_2
+  uncovered GET /api/v1/stream stream_list_5
+  uncovered POST /api/v1/summarize summarize_create_4
+wrote /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/adapters/typescript.ts

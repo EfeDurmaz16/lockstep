@@ -1,0 +1,26 @@
+{
+  "createPayKit": "fn",
+  "configure": "fn",
+  "configureFromEnv": "fn",
+  "buildOpenApiDocument": "fn",
+  "usd": "fn",
+  "eur": "fn",
+  "gbp": "fn",
+  "session": "fn",
+  "subscription": "fn",
+  "usage": "fn",
+  "createPricing": "fn",
+  "introspectExpressRoutes": "fn",
+  "PayKit": {
+    "charge": "fn",
+    "express": "fn",
+    "fetch": "fn",
+    "hono": "fn",
+    "openapi": "fn",
+    "openapiFromExpress": "fn",
+    "paid": "fn",
+    "payment": "fn",
+    "requirePayment": "fn",
+    "sessionRoutes": "fn"
+  }
+}

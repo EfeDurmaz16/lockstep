@@ -1,0 +1,106 @@
+{
+  "scenario": "get-quote",
+  "steps": [
+    {
+      "name": "get quote",
+      "operationId": "quote_get_2",
+      "args": {
+        "symbol": "TODO_symbol"
+      }
+    }
+  ],
+  "report": {
+    "ok": false,
+    "oracle": "http",
+    "observations": [
+      {
+        "surface": "http",
+        "step": "get quote",
+        "ok": false,
+        "status": 402,
+        "value": {
+          "error": "not_found"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://127.0.0.1:18789/api/v1/quote/TODO_symbol",
+          "headers": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.1",
+            "authorization": "[REDACTED]"
+          }
+        },
+        "response": {
+          "status": 402,
+          "headers": {
+            "connection": "keep-alive",
+            "content-length": "21",
+            "content-type": "application/json",
+            "date": "Sat, 22 Aug 2026 22:43:57 GMT",
+            "keep-alive": "timeout=5"
+          },
+          "body": {
+            "error": "not_found"
+          }
+        },
+        "schema": {
+          "kind": "any"
+        }
+      },
+      {
+        "surface": "ts",
+        "step": "get quote",
+        "ok": false,
+        "error": "no adapter for quote_get_2 (quote.get)",
+        "request": {
+          "method": "GET",
+          "url": "http://127.0.0.1:18789/api/v1/quote/TODO_symbol",
+          "headers": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.1",
+            "authorization": "[REDACTED]"
+          }
+        },
+        "wire": [],
+        "label": "Published TypeScript (@solana/pay-kit)",
+        "clientId": "published-ts"
+      },
+      {
+        "surface": "py",
+        "step": "get quote",
+        "ok": false,
+        "error": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+        "label": "Published Python (solana-pay-kit)",
+        "clientId": "published-py"
+      }
+    ],
+    "mismatches": [
+      {
+        "step": "get quote",
+        "surface": "ts",
+        "expected": {
+          "error": "not_found"
+        },
+        "observed": "no adapter for quote_get_2 (quote.get)",
+        "cause": "published client did not execute: no adapter for quote_get_2 (quote.get)",
+        "severity": "medium",
+        "expectedStatus": 402,
+        "label": "Published TypeScript (@solana/pay-kit)",
+        "clientId": "published-ts"
+      },
+      {
+        "step": "get quote",
+        "surface": "py",
+        "expected": {
+          "error": "not_found"
+        },
+        "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+        "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+        "severity": "medium",
+        "expectedStatus": 402,
+        "label": "Published Python (solana-pay-kit)",
+        "clientId": "published-py"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+exit=0
+LOCKSTEP TRUST
+
+PayKit Playground 1.0.0
+base http://127.0.0.1:18789
+GET probes 4
+spec-vs-wire 0
+
+Live GET failed on 1 path (auth or missing). Spec-vs-wire ran on the responses that returned.
+
+Wrote /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/trust
+
+--- stderr ---
+$ node dist/src/cli.js trust /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/openapi.json --base-url http://127.0.0.1:18789 --out /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/trust
+

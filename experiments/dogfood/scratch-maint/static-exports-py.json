@@ -1,0 +1,21 @@
+{
+  "configure": "fn",
+  "configure_from": "fn",
+  "config": "fn",
+  "reset": "fn",
+  "usd": "fn",
+  "eur": "fn",
+  "gbp": "fn",
+  "require_payment": "fn",
+  "is_paid": "fn",
+  "is_paid_for": "fn",
+  "payment": "fn",
+  "gate": "fn",
+  "Gate": {
+    "build": "fn"
+  },
+  "PayCore": "fn",
+  "Pricing": "fn",
+  "Price": "fn",
+  "Operator": "fn"
+}

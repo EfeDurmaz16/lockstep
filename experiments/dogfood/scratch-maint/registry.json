@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "updated": "2026-08-22",
+  "packages": {
+    "@solana/pay-kit": {
+      "package": "@solana/pay-kit",
+      "language": "ts",
+      "mappings": [
+        {
+          "operationId": "fortune_list_1",
+          "method": "GET",
+          "path": "/api/v1/fortune",
+          "target": "cli.sessions.store.list",
+          "confidence": "medium",
+          "pathParams": []
+        },
+        {
+          "operationId": "joke_list_3",
+          "method": "GET",
+          "path": "/api/v1/joke",
+          "target": "cli.sessions.store.list",
+          "confidence": "medium",
+          "pathParams": []
+        },
+        {
+          "operationId": "quote_get_2",
+          "method": "GET",
+          "path": "/api/v1/quote/{symbol}",
+          "target": "store.get",
+          "confidence": "medium",
+          "pathParams": [
+            {
+              "name": "symbol",
+              "integer": false
+            }
+          ]
+        },
+        {
+          "operationId": "stream_list_5",
+          "method": "GET",
+          "path": "/api/v1/stream",
+          "target": "cli.sessions.store.list",
+          "confidence": "medium",
+          "pathParams": []
+        },
+        {
+          "operationId": "summarize_create_4",
+          "method": "POST",
+          "path": "/api/v1/summarize",
+          "target": "",
+          "confidence": "medium",
+          "pathParams": []
+        }
+      ]
+    },
+    "solana-pay-kit": {
+      "package": "solana-pay-kit",
+      "language": "py",
+      "mappings": [
+        {
+          "operationId": "fortune_list_1",
+          "method": "GET",
+          "path": "/api/v1/fortune",
+          "target": "",
+          "confidence": "medium",
+          "pathParams": []
+        },
+        {
+          "operationId": "joke_list_3",
+          "method": "GET",
+          "path": "/api/v1/joke",
+          "target": "",
+          "confidence": "medium",
+          "pathParams": []
+        },
+        {
+          "operationId": "quote_get_2",
+          "method": "GET",
+          "path": "/api/v1/quote/{symbol}",
+          "target": "",
+          "confidence": "medium",
+          "pathParams": [
+            {
+              "name": "symbol",
+              "integer": false
+            }
+          ]
+        },
+        {
+          "operationId": "stream_list_5",
+          "method": "GET",
+          "path": "/api/v1/stream",
+          "target": "",
+          "confidence": "medium",
+          "pathParams": []
+        },
+        {
+          "operationId": "summarize_create_4",
+          "method": "POST",
+          "path": "/api/v1/summarize",
+          "target": "",
+          "confidence": "medium",
+          "pathParams": []
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "info": {
+    "title": "PayKit Playground",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/fortune": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "402": {
+            "description": "Payment Required"
+          }
+        },
+        "x-payment-info": {
+          "offers": [
+            {
+              "amount": "10000",
+              "currency": "USDC",
+              "description": "0.01 USDC",
+              "intent": "charge",
+              "method": "x402",
+              "network": "solana:localnet",
+              "scheme": "exact"
+            },
+            {
+              "amount": "10000",
+              "currency": "USDC",
+              "description": "0.01 USDC",
+              "intent": "charge",
+              "method": "mpp",
+              "network": "solana:localnet",
+              "scheme": "charge"
+            }
+          ]
+        },
+        "summary": "A fortune cookie"
+      }
+    },
+    "/api/v1/quote/{symbol}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "402": {
+            "description": "Payment Required"
+          }
+        },
+        "x-payment-info": {
+          "offers": [
+            {
+              "amount": "10000",
+              "currency": "USDC",
+              "description": "0.01 USDC",
+              "intent": "charge",
+              "method": "x402",
+              "network": "solana:localnet",
+              "scheme": "exact"
+            },
+            {
+              "amount": "10000",
+              "currency": "USDC",
+              "description": "0.01 USDC",
+              "intent": "charge",
+              "method": "mpp",
+              "network": "solana:localnet",
+              "scheme": "charge"
+            }
+          ]
+        },
+        "summary": "Stock quote",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/joke": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "402": {
+            "description": "Payment Required"
+          }
+        },
+        "x-payment-info": {
+          "offers": [
+            {
+              "amount": "10000",
+              "currency": "USDC",
+              "description": "0.01 USDC",
+              "intent": "charge",
+              "method": "mpp",
+              "network": "solana:localnet",
+              "scheme": "charge"
+            }
+          ]
+        },
+        "summary": "A programmer joke"
+      }
+    },
+    "/api/v1/summarize": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "402": {
+            "description": "Payment Required"
+          }
+        },
+        "x-payment-info": {
+          "offers": [
+            {
+              "amount": "100000",
+              "currency": "USDC",
+              "description": "up to 0.1 USDC",
+              "intent": "usage",
+              "method": "x402",
+              "network": "solana:localnet",
+              "scheme": "upto"
+            }
+          ]
+        },
+        "summary": "Summarize text, billed per token"
+      }
+    },
+    "/api/v1/stream": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "402": {
+            "description": "Payment Required"
+          }
+        },
+        "x-payment-info": {
+          "offers": [
+            {
+              "amount": "1000000",
+              "currency": "USDC",
+              "description": "up to 1.00 USDC",
+              "intent": "session",
+              "method": "mpp",
+              "network": "solana:localnet",
+              "scheme": "session",
+              "unitPrice": "100"
+            }
+          ]
+        },
+        "summary": "Metered token stream"
+      }
+    }
+  }
+}

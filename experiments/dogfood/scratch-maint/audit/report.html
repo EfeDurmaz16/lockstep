@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lockstep audit · PayKit Playground</title>
+  <style>
+    :root { --ink:#1f1f1f; --muted:#6f6f6f; --seam:#d8d8d8; --canvas:#fdfdfd; --danger:#a5341e; --ok:#2f6340; --soft:#f1f1f1; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 ui-sans-serif, system-ui, sans-serif; }
+    header, main, footer { max-width: 880px; padding: 32px 24px; }
+    h1,h2,h3 { font-weight:600; letter-spacing:-0.03em; }
+    h1 { font-size: 40px; margin: 0 0 8px; }
+    .muted { color: var(--muted); }
+    .nums { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid var(--seam); }
+    .nums div { padding:16px; border-right:1px solid var(--seam); }
+    .nums div:last-child { border-right:0; }
+    .num { font-size:32px; margin:0; font-variant-numeric:tabular-nums; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { text-align:left; padding:8px; border-bottom:1px solid var(--seam); }
+    tr.fail td { color: var(--danger); }
+    tr.pass td:nth-child(2) { color: var(--ok); }
+    .finding { border-top:1px solid var(--seam); padding:20px 0; }
+    .sev { text-transform:uppercase; letter-spacing:0.06em; font-size:12px; color:var(--muted); }
+    .critical .sev { color: var(--danger); }
+    pre { background:var(--soft); padding:12px; overflow:auto; }
+    footer { color:var(--muted); border-top:1px solid var(--seam); }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="muted">LOCKSTEP · API CLIENT CONFORMANCE AUDIT</p>
+    <h1>PayKit Playground</h1>
+    <p class="muted">Solana Foundation pay-kit (dogfood) · 2026-08-20 · live</p>
+    <div class="nums">
+      <div><p class="num">10</p><p class="muted">findings</p></div>
+      <div><p class="num">0</p><p class="muted">critical</p></div>
+      <div><p class="num">8</p><p class="muted">high</p></div>
+      <div><p class="num">5</p><p class="muted">scenarios</p></div>
+    </div>
+  </header>
+  <main>
+    <h2>Executive</h2>
+    <p>HIGH: Published TypeScript (@solana/pay-kit) disagrees on list fortune. published client did not execute: no adapter for fortune_list_1 (fortune.list)</p>
+    <h2>Conformance matrix</h2>
+    <table>
+      <thead><tr><th>Scenario</th><th>Result</th><th>Difference</th></tr></thead>
+      <tbody><tr class="fail"><td>list-fortune</td><td>FAIL</td><td>published client did not execute: no adapter for fortune_list_1 (fortune.list); published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</td></tr><tr class="fail"><td>create-summarize</td><td>FAIL</td><td>published client did not execute: no adapter for summarize_create_4 (summarize.create); published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</td></tr><tr class="fail"><td>get-quote</td><td>FAIL</td><td>published client did not execute: no adapter for quote_get_2 (quote.get); published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</td></tr><tr class="fail"><td>list-joke</td><td>FAIL</td><td>published client did not execute: no adapter for joke_list_3 (joke.list); published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</td></tr><tr class="fail"><td>list-stream</td><td>FAIL</td><td>published client did not execute: no adapter for stream_list_5 (stream.list); published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</td></tr></tbody>
+    </table>
+    <h2>Surface lag</h2>
+    <p class='muted'>No published SDK in the adapt registry matches this spec.</p>
+    <h2>Findings</h2>
+    <article class="finding high">
+  <p class="sev">high · F01</p>
+  <h3>Published TypeScript (@solana/pay-kit) disagrees on list fortune</h3>
+  <p>published client did not execute: no adapter for fortune_list_1 (fortune.list)</p>
+  <pre>HTTP  {}
+CLIENT "no adapter for fortune_list_1 (fortune.list)"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F02</p>
+  <h3>Published Python (solana-pay-kit) disagrees on list fortune</h3>
+  <p>published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</p>
+  <pre>HTTP  {}
+CLIENT "ModuleNotFoundError: No module named 'solana_pay_kit'"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F03</p>
+  <h3>Published TypeScript (@solana/pay-kit) disagrees on create summarize</h3>
+  <p>published client did not execute: no adapter for summarize_create_4 (summarize.create)</p>
+  <pre>HTTP  {}
+CLIENT "no adapter for summarize_create_4 (summarize.create)"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F04</p>
+  <h3>Published Python (solana-pay-kit) disagrees on create summarize</h3>
+  <p>published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</p>
+  <pre>HTTP  {}
+CLIENT "ModuleNotFoundError: No module named 'solana_pay_kit'"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F07</p>
+  <h3>Published TypeScript (@solana/pay-kit) disagrees on list joke</h3>
+  <p>published client did not execute: no adapter for joke_list_3 (joke.list)</p>
+  <pre>HTTP  {}
+CLIENT "no adapter for joke_list_3 (joke.list)"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F08</p>
+  <h3>Published Python (solana-pay-kit) disagrees on list joke</h3>
+  <p>published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</p>
+  <pre>HTTP  {}
+CLIENT "ModuleNotFoundError: No module named 'solana_pay_kit'"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F09</p>
+  <h3>Published TypeScript (@solana/pay-kit) disagrees on list stream</h3>
+  <p>published client did not execute: no adapter for stream_list_5 (stream.list)</p>
+  <pre>HTTP  {}
+CLIENT "no adapter for stream_list_5 (stream.list)"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding high">
+  <p class="sev">high · F10</p>
+  <h3>Published Python (solana-pay-kit) disagrees on list stream</h3>
+  <p>published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</p>
+  <pre>HTTP  {}
+CLIENT "ModuleNotFoundError: No module named 'solana_pay_kit'"</pre>
+  <p class="impact">Breaks integrations or creates support tickets.</p>
+</article>
+<article class="finding medium">
+  <p class="sev">medium · F05</p>
+  <h3>Published TypeScript (@solana/pay-kit) disagrees on get quote</h3>
+  <p>published client did not execute: no adapter for quote_get_2 (quote.get)</p>
+  <pre>HTTP  {"error":"not_found"}
+CLIENT "no adapter for quote_get_2 (quote.get)"</pre>
+  <p class="impact">Confuses developers or wastes time matching fields.</p>
+</article>
+<article class="finding medium">
+  <p class="sev">medium · F06</p>
+  <h3>Published Python (solana-pay-kit) disagrees on get quote</h3>
+  <p>published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'</p>
+  <pre>HTTP  {"error":"not_found"}
+CLIENT "ModuleNotFoundError: No module named 'solana_pay_kit'"</pre>
+  <p class="impact">Confuses developers or wastes time matching fields.</p>
+</article>
+    <h2>Recommended plan</h2>
+    <ol>
+      <li>Fix critical findings first.</li>
+      <li>Rerun <code>reproduce.sh</code> until the matrix is green.</li>
+      <li>Keep <code>ci/lockstep.yml</code> in the client repository.</li>
+    </ol>
+  </main>
+  <footer>
+    <p>HTTP is the oracle. Compile success is not conformance.</p>
+  </footer>
+</body>
+</html>

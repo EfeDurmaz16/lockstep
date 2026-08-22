@@ -1,0 +1,178 @@
+{
+  "name": "PayKit Playground",
+  "company": "Solana Foundation pay-kit (dogfood)",
+  "mode": "live",
+  "date": "2026-08-20",
+  "operations": 5,
+  "resources": 5,
+  "auth": "none",
+  "tsCompile": true,
+  "pyCompile": true,
+  "packages": [],
+  "findings": [
+    {
+      "id": "F01",
+      "title": "Published TypeScript (@solana/pay-kit) disagrees on list fortune",
+      "severity": "high",
+      "client": "Published TypeScript (@solana/pay-kit)",
+      "step": "list fortune",
+      "cause": "published client did not execute: no adapter for fortune_list_1 (fortune.list)",
+      "expected": {},
+      "observed": "no adapter for fortune_list_1 (fortune.list)",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F02",
+      "title": "Published Python (solana-pay-kit) disagrees on list fortune",
+      "severity": "high",
+      "client": "Published Python (solana-pay-kit)",
+      "step": "list fortune",
+      "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "expected": {},
+      "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F03",
+      "title": "Published TypeScript (@solana/pay-kit) disagrees on create summarize",
+      "severity": "high",
+      "client": "Published TypeScript (@solana/pay-kit)",
+      "step": "create summarize",
+      "cause": "published client did not execute: no adapter for summarize_create_4 (summarize.create)",
+      "expected": {},
+      "observed": "no adapter for summarize_create_4 (summarize.create)",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F04",
+      "title": "Published Python (solana-pay-kit) disagrees on create summarize",
+      "severity": "high",
+      "client": "Published Python (solana-pay-kit)",
+      "step": "create summarize",
+      "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "expected": {},
+      "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F07",
+      "title": "Published TypeScript (@solana/pay-kit) disagrees on list joke",
+      "severity": "high",
+      "client": "Published TypeScript (@solana/pay-kit)",
+      "step": "list joke",
+      "cause": "published client did not execute: no adapter for joke_list_3 (joke.list)",
+      "expected": {},
+      "observed": "no adapter for joke_list_3 (joke.list)",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F08",
+      "title": "Published Python (solana-pay-kit) disagrees on list joke",
+      "severity": "high",
+      "client": "Published Python (solana-pay-kit)",
+      "step": "list joke",
+      "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "expected": {},
+      "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F09",
+      "title": "Published TypeScript (@solana/pay-kit) disagrees on list stream",
+      "severity": "high",
+      "client": "Published TypeScript (@solana/pay-kit)",
+      "step": "list stream",
+      "cause": "published client did not execute: no adapter for stream_list_5 (stream.list)",
+      "expected": {},
+      "observed": "no adapter for stream_list_5 (stream.list)",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F10",
+      "title": "Published Python (solana-pay-kit) disagrees on list stream",
+      "severity": "high",
+      "client": "Published Python (solana-pay-kit)",
+      "step": "list stream",
+      "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "expected": {},
+      "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "impact": "Breaks integrations or creates support tickets.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F05",
+      "title": "Published TypeScript (@solana/pay-kit) disagrees on get quote",
+      "severity": "medium",
+      "client": "Published TypeScript (@solana/pay-kit)",
+      "step": "get quote",
+      "cause": "published client did not execute: no adapter for quote_get_2 (quote.get)",
+      "expected": {
+        "error": "not_found"
+      },
+      "observed": "no adapter for quote_get_2 (quote.get)",
+      "impact": "Confuses developers or wastes time matching fields.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    },
+    {
+      "id": "F06",
+      "title": "Published Python (solana-pay-kit) disagrees on get quote",
+      "severity": "medium",
+      "client": "Published Python (solana-pay-kit)",
+      "step": "get quote",
+      "cause": "published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "expected": {
+        "error": "not_found"
+      },
+      "observed": "ModuleNotFoundError: No module named 'solana_pay_kit'",
+      "impact": "Confuses developers or wastes time matching fields.",
+      "reproduce": "lockstep audit --out ./lockstep-audit",
+      "confidence": "high"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "list-fortune",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "create-summarize",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "get-quote",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "list-joke",
+      "ok": false,
+      "mismatches": 2
+    },
+    {
+      "name": "list-stream",
+      "ok": false,
+      "mismatches": 2
+    }
+  ],
+  "timeToFirstFindingMs": 952,
+  "surfaceLag": [],
+  "durationMs": 2235
+}

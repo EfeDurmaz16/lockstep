@@ -1,0 +1,17 @@
+exit=1
+PayKit Playground: 10 findings, 5 scenarios, mode live
+  high F01 published client did not execute: no adapter for fortune_list_1 (fortune.list)
+  high F02 published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'
+  high F03 published client did not execute: no adapter for summarize_create_4 (summarize.create)
+  high F04 published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'
+  high F07 published client did not execute: no adapter for joke_list_3 (joke.list)
+  high F08 published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'
+  high F09 published client did not execute: no adapter for stream_list_5 (stream.list)
+  high F10 published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'
+  medium F05 published client did not execute: no adapter for quote_get_2 (quote.get)
+  medium F06 published client did not execute: ModuleNotFoundError: No module named 'solana_pay_kit'
+[ELIFECYCLE] Command failed with exit code 1.
+
+--- stderr ---
+$ node dist/src/cli.js audit --config /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/lockstep.yaml --base-url http://127.0.0.1:18789 --out /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/audit
+

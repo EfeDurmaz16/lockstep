@@ -1,0 +1,22 @@
+$ node dist/src/cli.js adapt @solana/pay-kit --spec /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/openapi.json --language ts --from-dir /Users/efebarandurmaz/oss/pay-kit/typescript/packages/pay-kit --out /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/adapters/typescript.from-dir.ts --registry /Users/efebarandurmaz/oss/lockstep/experiments/dogfood/scratch-maint/registry.json
+node:internal/modules/cjs/loader:636
+    throw e;
+    ^
+
+Error: Cannot find module '/Users/efebarandurmaz/oss/pay-kit/typescript/packages/pay-kit/dist/index.js'
+    at createEsmNotFoundErr (node:internal/modules/cjs/loader:1466:15)
+    at finalizeEsmResolution (node:internal/modules/cjs/loader:1455:15)
+    at trySelf (node:internal/modules/cjs/loader:629:12)
+    at Function._resolveFilename (node:internal/modules/cjs/loader:1406:24)
+    at defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+    at Function._load (node:internal/modules/cjs/loader:1216:25)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at Module.require (node:internal/modules/cjs/loader:1527:12)
+    at require (node:internal/modules/helpers:147:16) {
+  code: 'MODULE_NOT_FOUND',
+  path: '/Users/efebarandurmaz/oss/pay-kit/typescript/packages/pay-kit/package.json'
+}
+
+Node.js v22.23.2
+

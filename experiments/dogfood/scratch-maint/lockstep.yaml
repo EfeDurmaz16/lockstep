@@ -1,0 +1,35 @@
+# D4 maintenance dogfood. Token from LOCKSTEP_TOKEN only. Do not put secrets here.
+
+name: PayKit Playground
+company: Solana Foundation pay-kit (dogfood)
+mode: live
+includeGenerated: false
+
+api:
+  spec: ./openapi.json
+  baseUrl: http://127.0.0.1:18789
+  tokenEnv: LOCKSTEP_TOKEN
+
+generate:
+  out: ./generated
+
+python:
+  floor: "3.9"
+
+clients:
+  - id: published-ts
+    label: Published TypeScript (@solana/pay-kit)
+    language: ts
+    path: ./adapters/typescript.ts
+    className: PayKitPlaygroundPublished
+    kind: published
+    package: "@solana/pay-kit"
+  - id: published-py
+    label: Published Python (solana-pay-kit)
+    language: py
+    path: ./adapters/python.py
+    className: PayKitPlaygroundPublished
+    kind: published
+    package: solana-pay-kit
+
+scenarios: ./scenarios/proposed.yaml

@@ -1,0 +1,49 @@
+{
+  "name": "PayKit Playground",
+  "version": "1.0.0",
+  "baseUrl": "http://127.0.0.1:18789",
+  "date": "2026-08-21",
+  "probed": [
+    {
+      "operationId": "fortune_list_1",
+      "method": "GET",
+      "path": "/api/v1/fortune",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "operationId": "joke_list_3",
+      "method": "GET",
+      "path": "/api/v1/joke",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "operationId": "stream_list_5",
+      "method": "GET",
+      "path": "/api/v1/stream",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "operationId": "quote_get_2",
+      "method": "GET",
+      "path": "/api/v1/quote/{symbol}",
+      "status": 402,
+      "ok": false
+    }
+  ],
+  "findings": [],
+  "surfaceLag": [],
+  "verdict": "Live GET failed on 1 path (auth or missing). Spec-vs-wire ran on the responses that returned.",
+  "lines": [
+    "LOCKSTEP TRUST",
+    "",
+    "PayKit Playground 1.0.0",
+    "base http://127.0.0.1:18789",
+    "GET probes 4",
+    "spec-vs-wire 0",
+    "",
+    "Live GET failed on 1 path (auth or missing). Spec-vs-wire ran on the responses that returned."
+  ]
+}
