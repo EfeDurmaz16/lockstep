@@ -1,8 +1,12 @@
-# Compare instrument B
+# Compare instrument B-walker
 
-Date 2026-08-22. docs-run specs; first C1 opponent per family; IR-derived tasks; surface walker; published clients skip without a same-shaped spec.
+Date 2026-08-22. docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec.
 
-The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family. Wrong guesses are counted before the first success. This is not a pass rate only.
+This row is discoverability, not usability. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family. Wrong guesses are counted before the first success.
+
+First Polar published cell (walker, 2026-08-22): 2/5, 24 wrong guesses. B walked the object tree and ranked alias tokens. Polar 0.49.0 get takes { id }; the first positional call returned an HTTP error and later shapes were skipped. The two finished tasks were missing and rate-limit. That number is not a Polar SDK score.
+Polar re-run (adapt driver): still 2/5, now 0 wrong guesses. The driver invoked customers.get, customers.list, and customers.create. The three misses are Polar inbound validation against the polar-slice Customer (id and email), not missing methods.
+K10 slices (stripe 16, polar 16, cloudflare 16, square 16, adyen 12) were frozen in the kit campaign. Using them is not spec-shopping.
 
 | Spec | Opponent | Family | completed | attempted | wrong guesses | source reads | note |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -13,7 +17,7 @@ The agent is a surface walker. It sees method names on one client and the task a
 | harbor | raw-fetch | no-sdk | 7 | 7 | 1 | 0 |  |
 | harbor | lockstep | lockstep | 7 | 7 | 1 | 0 |  |
 | polar-slice | openapi-generator-ts | free-generator | 0 | 0 | 0 | 0 | openapi-generator failed: 	at org.openapitools.codegen.OpenAPIGenerator.main(OpenAPIGenerator.java:66) |
-| polar-slice | polar | commercial-generator | 2 | 5 | 24 | 0 |  |
+| polar-slice | polar | commercial-generator | 2 | 5 | 0 | 0 |  |
 | polar-slice | stripe | handwritten-mature | 0 | 0 | 0 | 0 | skip: stripe has no same-shaped spec in the docs-run set |
 | polar-slice | resend | handwritten-small | 0 | 0 | 0 | 0 | skip: resend has no same-shaped spec in the docs-run set |
 | polar-slice | raw-fetch | no-sdk | 5 | 5 | 2 | 0 |  |
@@ -65,9 +69,9 @@ The agent is a surface walker. It sees method names on one client and the task a
 
 | Kind | Ask | Result | wrong guesses | guesses |
 | --- | --- | --- | ---: | --- |
-| read | Read one customers record. | no method passed | 8 | customers.get, customerPortal.customers.get, customers.members.get, customers.getExternal, customers.getState, customers.getStateExternal, customers.create, customers.delete |
-| list-filter | List customers with a filter. | no method passed | 8 | customers.list, customers.listPaymentMethods, customers.listPaymentMethodsExternal, customerPortal.customers.listPaymentMethods, customers.create, customers.delete, customers.deleteExternal, customers.export |
-| create-read | Create a customers record then read it back. | create-read failed | 8 | customers.create, customers.members.create, customerPortal.customers.addPaymentMethod, customers.delete, customers.deleteExternal, customers.export, customers.get, customers.getExternal |
+| read | Read one customers record. | SDKValidationError | 0 | customers.get |
+| list-filter | List customers with a filter. | ResponseValidationError | 0 | customers.list |
+| create-read | Create a customers record then read it back. | create-read failed | 0 | customers.create |
 | missing | Read a customers id that does not exist. | ok | 0 | customers.get |
 | rate-limit | Call a customers read that is rate limited. | ok | 0 | customers.get |
 

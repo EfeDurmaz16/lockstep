@@ -4,14 +4,23 @@ import { describe, expect, it } from "vitest";
 import { COMPARE_FAMILIES } from "../src/compare-spec.js";
 import {
   COMPARE_B_FAMILY_OPPONENTS,
+  COMPARE_B_K10_SPECS,
   COMPARE_B_SPECS,
+  POLAR_B_WALKER_FIRST,
   compareBIssues,
   formatCompareB,
+  harnessGuard,
+  loadK10Slice,
+  methodsFromAdapt,
+  opponentsForSpec,
   runCompareB,
+  sliceOpCount,
   walkSurface,
 } from "../src/compare-b.js";
+import { packageRoot } from "../src/project.js";
 import { emitCompareRaw, rawFunctionName } from "../src/compare-raw.js";
 import { COMPARE_TASK_KINDS, deriveCompareTasks } from "../src/compare-tasks.js";
+import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
@@ -58,6 +67,96 @@ describe("compare-raw emitter", () => {
   });
 });
 
+describe("B adapt driver", () => {
+  it("fails a vendor cell when B binds materially fewer methods than adapt mapped", () => {
+    expect(harnessGuard(10, 0)).toMatch(/harness defect/);
+    expect(harnessGuard(10, 2)).toMatch(/harness defect/);
+    expect(harnessGuard(10, 10)).toBeUndefined();
+    expect(harnessGuard(10, 8)).toBeUndefined();
+  });
+
+  it("binds mapped targets on the live client the way adapt names them", () => {
+    const client = {
+      customers: {
+        get: async (req: { id: string }) => ({ id: req.id }),
+        list: async () => ({ result: { items: [] } }),
+      },
+    };
+    const methods = methodsFromAdapt(client, [
+      { operationId: "customers:get", method: "GET", path: "/v1/customers/{id}", target: "customers.get", confidence: "high" },
+      { operationId: "customers:list", method: "GET", path: "/v1/customers/", target: "customers.list", confidence: "high" },
+      { operationId: "ghost:get", method: "GET", path: "/v1/ghost/{id}", target: "ghost.get", confidence: "medium" },
+    ]);
+    expect(methods.map((row) => row.name)).toEqual(["customers.get", "customers.list"]);
+    expect(harnessGuard(3, methods.length)).toMatch(/harness defect/);
+    expect(harnessGuard(2, methods.length)).toBeUndefined();
+  });
+
+  it("keeps trying request shapes after a positional call returns HTTP error", async () => {
+    const task = deriveCompareTasks(polar).find((row) => row.kind === "read");
+    if (!task) throw new Error("missing read");
+    const polarLike = async (req?: unknown) => {
+      if (typeof req === "string") {
+        throw Object.assign(new Error("Unprocessable Entity"), { status: 422 });
+      }
+      if (req && typeof req === "object" && "id" in req) return { id: (req as { id: unknown }).id };
+      throw new Error("no");
+    };
+    const result = await walkSurface([{ name: "customers.get", fn: polarLike, operationId: "customers:get" }], task);
+    expect(result.ok).toBe(true);
+    expect(result.wrongGuesses).toBe(0);
+    expect(result.guesses).toEqual(["customers.get"]);
+  });
+
+  it("reads Polar list envelopes under result.items", async () => {
+    const task = deriveCompareTasks(polar).find((row) => row.kind === "list-filter");
+    if (!task || !task.filter) throw new Error("missing list-filter");
+    const filter = task.filter;
+    const result = await walkSurface(
+      [
+        {
+          name: "customers.list",
+          operationId: "customers:list",
+          fn: async () => ({ result: { items: [{ id: "customer_1", [filter.name]: filter.value }] } }),
+        },
+      ],
+      task,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("tries the adapt-mapped operation before alias cousins", async () => {
+    const task = deriveCompareTasks(polar).find((row) => row.kind === "read");
+    if (!task) throw new Error("missing read");
+    const result = await walkSurface(
+      [
+        { name: "customers.getExternal", operationId: "customers:getExternal", fn: async () => ({ id: "nope" }) },
+        {
+          name: "customers.get",
+          operationId: "customers:get",
+          fn: async (req: unknown) => ({ id: req && typeof req === "object" && "id" in req ? (req as { id: string }).id : "" }),
+        },
+      ],
+      task,
+    );
+    expect(result.ok).toBe(true);
+    expect(result.guesses[0]).toBe("customers.get");
+    expect(result.wrongGuesses).toBe(0);
+  });
+
+  it("keeps the first Polar walker score on the report", () => {
+    expect(POLAR_B_WALKER_FIRST).toEqual({
+      spec: "polar-slice",
+      opponent: "polar",
+      completed: 2,
+      attempted: 5,
+      wrongGuesses: 24,
+      reason: POLAR_B_WALKER_FIRST.reason,
+    });
+    expect(formatCompareB({ date: "2026-08-22", rule: "test", cells: [] })).toContain("2/5");
+  });
+});
+
 describe("surface walker", () => {
   it("counts a wrong method name before the first success", async () => {
     const task = deriveCompareTasks(harbor).find((row) => row.kind === "read");
@@ -82,6 +181,21 @@ describe("compare B runner", () => {
     expect(Object.keys(COMPARE_B_FAMILY_OPPONENTS)).toEqual([...COMPARE_FAMILIES]);
     expect(COMPARE_B_FAMILY_OPPONENTS["free-generator"]).toBe("openapi-generator-ts");
     expect(COMPARE_B_FAMILY_OPPONENTS["handwritten-mature"]).toBe("stripe");
+  });
+
+  it("freezes the five K10 slices and picks the matching vendor opponent", () => {
+    const root = packageRoot();
+    expect(COMPARE_B_K10_SPECS.map((row) => row.id)).toEqual(["stripe", "polar", "cloudflare", "square", "adyen"]);
+    expect([...COMPARE_B_SPECS, ...COMPARE_B_K10_SPECS].map((row) => row.id)).toHaveLength(8);
+    for (const row of COMPARE_B_K10_SPECS) {
+      expect(sliceOpCount(loadK10Slice(root, row.id))).toBe(row.ops);
+    }
+    expect(opponentsForSpec("cloudflare")).toContain("cloudflare");
+    expect(opponentsForSpec("adyen")).toContain("adyen");
+    expect(opponentsForSpec("square")).not.toContain("square");
+    expect(opponentsForSpec("harbor")).toEqual(Object.values(COMPARE_B_FAMILY_OPPONENTS));
+    const stripeSdk = generateSurfaces(loadK10Slice(root, "stripe"), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    expect(stripeSdk).not.toContain("{ /* body */ }");
   });
 
   it("runs Harbor lockstep and raw-fetch with per-task guess counts", async () => {
@@ -115,6 +229,17 @@ describe("compare B runner", () => {
     expect(report.cells.some((cell) => cell.skip)).toBe(true);
   }, 60_000);
 
+  it("skips a published client that does not match the K10 vendor", async () => {
+    const report = await runCompareB({
+      specs: ["polar"],
+      opponents: ["stripe"],
+      docker: false,
+    });
+    const stripe = report.cells.find((cell) => cell.opponent === "stripe");
+    expect(stripe?.skip).toMatch(/K10 slice/);
+    expect(stripe?.attempted).toBe(0);
+  }, 60_000);
+
   it("records a skip, not a zero, when a published client does not target the spec", async () => {
     const report = await runCompareB({
       specs: ["harbor"],
@@ -126,4 +251,25 @@ describe("compare B runner", () => {
     expect(stripe?.attempted).toBe(0);
     expect(stripe?.completed).toBe(0);
   });
+
+  it("re-runs Polar through the adapt driver and does not score a harness miss as a Polar fail", async () => {
+    const report = await runCompareB({
+      specs: ["polar-slice"],
+      opponents: ["polar"],
+      docker: false,
+    });
+    const cell = report.cells.find((row) => row.opponent === "polar");
+    if (!cell) throw new Error("missing Polar cell");
+    expect(cell.skip).toBeUndefined();
+    expect(cell.attempted).toBe(5);
+    expect(cell.completed).toBe(POLAR_B_WALKER_FIRST.completed);
+    expect(cell.wrongGuesses).toBe(0);
+    const read = cell.rows.find((row) => row.kind === "read");
+    const list = cell.rows.find((row) => row.kind === "list-filter");
+    expect(read?.guesses).toEqual(["customers.get"]);
+    expect(list?.guesses).toEqual(["customers.list"]);
+    expect(read?.detail).toMatch(/ValidationError/);
+    expect(list?.detail).toMatch(/ValidationError/);
+    expect(cell.rows.filter((row) => row.ok).map((row) => row.kind)).toEqual(["missing", "rate-limit"]);
+  }, 180_000);
 });

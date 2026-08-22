@@ -46,3 +46,4 @@ experiments/compare/openapi-py/
 experiments/compare/lockstep/
 experiments/compare/raw-ts/
 experiments/compare/raw-py/
+experiments/compare/slices/

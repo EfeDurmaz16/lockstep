@@ -663,9 +663,9 @@ function tsExampleArgs(api: ApiIR, resource: Resource, op: Operation): string {
   if (op.body && op.method !== "get") {
     try {
       const json = JSON.stringify(exampleValue(op.body, "body", 1, api.schemas));
-      parts.push(json && json.length <= 80 ? json : "{ /* body */ }");
+      parts.push(json && json.length <= 80 ? json : "{ ... }");
     } catch {
-      parts.push("{ /* body */ }");
+      parts.push("{ ... }");
     }
   }
   return parts.join(", ");
@@ -2050,7 +2050,7 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const passBody = Boolean(op.body) && op.method !== "get";
   const tsArgs = [
     ...op.pathParams.map(() => exampleArg(api, resource)),
-    ...(passBody ? ["{ /* body */ }"] : []),
+    ...(passBody ? ["{ ... }"] : []),
   ].join(", ");
   const pyArgs = [
     ...op.pathParams.map(() => exampleArg(api, resource)),

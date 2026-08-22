@@ -1,13 +1,17 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import ts from "typescript";
+import { introspectNpm, mapOpsToExports, type AdaptMapping } from "./adapt.js";
 import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
+import type { ApiIR } from "./ir.js";
+import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
 import { parseOpenApi } from "./parse.js";
 import { packageRoot } from "./project.js";
 import { startReferenceServer, type ServeHandle } from "./serve.js";
@@ -28,10 +32,66 @@ export const COMPARE_B_FAMILY_OPPONENTS: Record<CompareFamily, CompareOpponentId
   lockstep: "lockstep",
 };
 
+export const COMPARE_B_K10_SPECS = [
+  { id: "stripe", ops: 16 },
+  { id: "polar", ops: 16 },
+  { id: "cloudflare", ops: 16 },
+  { id: "square", ops: 16 },
+  { id: "adyen", ops: 12 },
+] as const;
+
+const PUBLISHED_INSTALL: Partial<Record<CompareOpponentId, { pkg: string; version: string }>> = {
+  polar: { pkg: "@polar-sh/sdk", version: "0.49.0" },
+  stripe: { pkg: "stripe", version: "22.5.0" },
+  cloudflare: { pkg: "cloudflare", version: "7.1.0" },
+  adyen: { pkg: "@adyen/api-library", version: "32.0.0" },
+};
+
+export function isK10Spec(id: string): boolean {
+  return COMPARE_B_K10_SPECS.some((row) => row.id === id);
+}
+
+export function k10SpecPath(root: string, id: string): string {
+  const pair = BENCHMARK_PAIRS.find((row) => row.id === id);
+  if (!pair) throw new Error(`unknown K10 vendor ${id}`);
+  if (pair.localSpec) return resolve(root, pair.localSpec);
+  return resolve(root, "experiments/benchmark/specs", `${id}.spec`);
+}
+
+export function loadK10Slice(root: string, id: string): ApiIR {
+  const pair = BENCHMARK_PAIRS.find((row) => row.id === id);
+  if (!pair) throw new Error(`unknown K10 vendor ${id}`);
+  return sliceIr(parseOpenApi(id, readFileSync(k10SpecPath(root, id), "utf8")), pair.prefer);
+}
+
+export function sliceOpCount(ir: ApiIR): number {
+  return ir.resources.reduce((sum, row) => sum + row.operations.length, 0);
+}
+
+export function opponentsForSpec(specId: string): CompareOpponentId[] {
+  if (!isK10Spec(specId)) return Object.values(COMPARE_B_FAMILY_OPPONENTS);
+  return (Object.keys(COMPARE_B_FAMILY_OPPONENTS) as CompareFamily[]).map((family) => {
+    const match = COMPARE_OPPONENTS.find((row) => row.family === family && row.id === specId);
+    return match?.id ?? COMPARE_B_FAMILY_OPPONENTS[family];
+  });
+}
+
 export interface CompareMethod {
   name: string;
   fn: (...args: unknown[]) => unknown;
+  operationId?: string;
 }
+
+/** First Polar published cell. Walker, not adapt. Do not replace quietly. */
+export const POLAR_B_WALKER_FIRST = {
+  spec: "polar-slice",
+  opponent: "polar" as const,
+  completed: 2,
+  attempted: 5,
+  wrongGuesses: 24,
+  reason:
+    "B walked the object tree and ranked alias tokens. Polar 0.49.0 get takes { id }; the first positional call returned an HTTP error and later shapes were skipped. The two finished tasks were missing and rate-limit.",
+};
 
 export interface WalkResult {
   ok: boolean;
@@ -66,6 +126,7 @@ export interface CompareBCell {
 export interface CompareBReport {
   date: string;
   rule: string;
+  polarWalkerFirst?: typeof POLAR_B_WALKER_FIRST;
   cells: CompareBCell[];
 }
 
@@ -130,6 +191,57 @@ export function discoverMethods(root: object, prefix = "", depth = 0): CompareMe
   return out;
 }
 
+export function lookupExport(root: unknown, target: string): CompareMethod["fn"] | undefined {
+  const parts = target.split(".").filter(Boolean);
+  const walk = (start: unknown, bits: string[]): CompareMethod["fn"] | undefined => {
+    let ctx = start;
+    let fn: CompareMethod["fn"] | undefined;
+    for (const part of bits) {
+      if (ctx == null || (typeof ctx !== "object" && typeof ctx !== "function")) return undefined;
+      let next: unknown;
+      try {
+        next = (ctx as Record<string, unknown>)[part];
+      } catch {
+        return undefined;
+      }
+      if (typeof next === "function") {
+        fn = (next as (...args: unknown[]) => unknown).bind(ctx);
+        ctx = next;
+      } else if (next && typeof next === "object") {
+        ctx = next;
+        fn = undefined;
+      } else {
+        return undefined;
+      }
+    }
+    return fn;
+  };
+  const direct = walk(root, parts);
+  if (direct) return direct;
+  if (parts.length > 1 && /^[A-Z]/.test(parts[0] ?? "")) return walk(root, parts.slice(1));
+  return undefined;
+}
+
+export function methodsFromAdapt(client: object, mappings: AdaptMapping[]): CompareMethod[] {
+  const out: CompareMethod[] = [];
+  for (const row of mappings) {
+    if (!row.target) continue;
+    const fn = lookupExport(client, row.target);
+    if (!fn) continue;
+    out.push({ name: row.target, fn, operationId: row.operationId });
+  }
+  return out;
+}
+
+export function harnessGuard(adaptMapped: number, bVisible: number): string | undefined {
+  if (adaptMapped <= 0) return undefined;
+  if (bVisible <= 0) return `harness defect: adapt mapped ${adaptMapped} methods, B bound 0`;
+  if (bVisible / adaptMapped < 0.8) {
+    return `harness defect: B bound ${bVisible} of ${adaptMapped} adapt-mapped methods`;
+  }
+  return undefined;
+}
+
 function tokens(task: CompareTask): string[] {
   return [...KIND_TOKENS[task.kind], ...task.resource.split(/[^a-z0-9]+/i), ...task.path.split(/[^a-z0-9]+/i)]
     .map((bit) => bit.toLowerCase())
@@ -151,6 +263,12 @@ function scoreMethod(name: string, task: CompareTask): number {
 
 function ranked(methods: CompareMethod[], task: CompareTask): CompareMethod[] {
   return methods.slice().sort((a, b) => scoreMethod(b.name, task) - scoreMethod(a.name, task) || a.name.localeCompare(b.name));
+}
+
+function preferred(methods: CompareMethod[], task: CompareTask): CompareMethod[] {
+  const mapped = methods.filter((row) => row.operationId === task.operationId);
+  if (mapped.length) return mapped;
+  return ranked(methods, task);
 }
 
 function unwrap(value: unknown): unknown {
@@ -182,13 +300,19 @@ function pickId(value: unknown): unknown {
 }
 
 function listRows(value: unknown): unknown[] {
-  const inner = unwrap(value);
-  if (Array.isArray(inner)) return inner;
-  if (inner && typeof inner === "object") {
+  let inner = unwrap(value);
+  for (let hop = 0; hop < 3; hop += 1) {
+    if (Array.isArray(inner)) return inner;
+    if (!inner || typeof inner !== "object") return [];
     const rec = inner as Record<string, unknown>;
     for (const key of ["data", "items", "results"]) {
       if (Array.isArray(rec[key])) return rec[key] as unknown[];
     }
+    if (rec.result !== undefined) {
+      inner = rec.result;
+      continue;
+    }
+    return [];
   }
   return [];
 }
@@ -200,23 +324,52 @@ function pageCursor(value: unknown): unknown {
   return rec.next_cursor ?? rec.cursor ?? (rec.pagination && typeof rec.pagination === "object" ? (rec.pagination as { next?: unknown }).next : undefined);
 }
 
-async function tryCall(fn: CompareMethod["fn"], args: unknown[]): Promise<{ value?: unknown; error?: unknown }> {
-  const shapes: unknown[][] = [args];
-  if (args.length === 1 && (typeof args[0] === "string" || typeof args[0] === "number")) shapes.push([{ id: args[0] }]);
-  if (args.length === 1 && args[0] && typeof args[0] === "object" && !Array.isArray(args[0])) {
-    const rec = args[0] as Record<string, unknown>;
-    shapes.push([{ newCustomer: rec }], [{ customer: rec }], [{ requestBody: rec }]);
+async function oneCall(fn: CompareMethod["fn"], shape: unknown[]): Promise<{ value?: unknown; error?: unknown }> {
+  try {
+    return { value: await fn(...shape) };
+  } catch (error) {
+    return { error };
   }
+}
+
+function shapesFor(task: CompareTask, extra?: unknown): unknown[][] {
+  if (task.kind === "create-read" && extra === undefined) {
+    const body = task.createBody ?? {};
+    const shapes: unknown[][] = [[body]];
+    if (body && typeof body === "object" && !Array.isArray(body)) {
+      const rec = body as Record<string, unknown>;
+      shapes.push([{ newCustomer: rec }], [{ customer: rec }], [{ requestBody: rec }]);
+    }
+    return shapes;
+  }
+  const id =
+    extra !== undefined
+      ? (pickId(extra) ?? (typeof extra === "string" || typeof extra === "number" ? extra : undefined))
+      : task.kind === "missing"
+        ? task.missingId
+        : task.id;
+  const rec: Record<string, unknown> = {};
+  if (id !== undefined && task.kind !== "list-filter" && task.kind !== "cursor") rec.id = id;
+  if (task.filter) rec[task.filter.name] = task.filter.value;
+  if (task.kind === "cursor") rec[task.limitParam ?? "limit"] = 1;
+  const shapes: unknown[][] = [];
+  if (Object.keys(rec).length) shapes.push([rec]);
+  if (id !== undefined && task.kind !== "list-filter" && task.kind !== "cursor") shapes.push([id]);
+  return shapes.length ? shapes : [[]];
+}
+
+async function callUntilCheck(
+  method: CompareMethod,
+  task: CompareTask,
+  extra?: unknown,
+): Promise<{ result: { value?: unknown; error?: unknown }; passed: boolean }> {
+  const shapes = shapesFor(task, extra);
   let last: { value?: unknown; error?: unknown } = { error: new Error("no call") };
   for (const shape of shapes) {
-    try {
-      return { value: await fn(...shape) };
-    } catch (error) {
-      last = { error };
-      if (statusOf({ error }) !== undefined) return last;
-    }
+    last = await oneCall(method.fn, shape);
+    if (!checkTask(task, last, extra)) return { result: last, passed: true };
   }
-  return last;
+  return { result: last, passed: false };
 }
 
 function checkTask(task: CompareTask, result: { value?: unknown; error?: unknown }, extra?: unknown): string | undefined {
@@ -252,69 +405,87 @@ function checkTask(task: CompareTask, result: { value?: unknown; error?: unknown
 export async function walkSurface(methods: CompareMethod[], task: CompareTask): Promise<WalkResult> {
   const guesses: string[] = [];
   const limit = 8;
+  const mappedOnly = methods.some((row) => row.operationId === task.operationId);
   if (task.kind === "create-read") {
-    const creates = ranked(methods, task).slice(0, limit);
-    const gets = ranked(methods, { ...task, kind: "read" }).slice(0, limit);
+    const creates = preferred(methods, task).slice(0, limit);
+    const getTask = { ...task, kind: "read" as const, operationId: task.createGetOperationId ?? task.operationId };
+    const gets = preferred(methods, getTask).slice(0, limit);
     for (const create of creates) {
       guesses.push(create.name);
-      const created = await tryCall(create.fn, [task.createBody]);
-      if (pickId(created.value) === undefined) continue;
+      let created: { value?: unknown; error?: unknown } | undefined;
+      for (const shape of shapesFor(task)) {
+        created = await oneCall(create.fn, shape);
+        if (pickId(created.value) !== undefined) break;
+      }
+      if (!created || pickId(created.value) === undefined) continue;
       for (const get of gets) {
         guesses.push(get.name);
-        const got = await tryCall(get.fn, [pickId(created.value)]);
-        const detail = checkTask(task, got, created.value);
-        if (!detail) {
+        const got = await callUntilCheck(get, task, created.value);
+        if (got.passed) {
           return { ok: true, detail: "ok", wrongGuesses: Math.max(0, guesses.length - 2), sourceReads: 0, guesses };
         }
       }
     }
-    return { ok: false, detail: "create-read failed", wrongGuesses: guesses.length, sourceReads: 0, guesses };
+    return {
+      ok: false,
+      detail: "create-read failed",
+      wrongGuesses: mappedOnly ? 0 : guesses.length,
+      sourceReads: 0,
+      guesses,
+    };
   }
   if (task.kind === "cursor") {
-    for (const method of ranked(methods, task).slice(0, limit)) {
+    for (const method of preferred(methods, task).slice(0, limit)) {
       guesses.push(method.name);
       const query = { [task.limitParam ?? "limit"]: 1 };
-      const first = await tryCall(method.fn, [query]);
+      let first: { value?: unknown; error?: unknown } | undefined;
+      for (const shape of [[query], [query, {}], []]) {
+        first = await oneCall(method.fn, shape);
+        if (!first.error || listRows(first.value).length || unwrap(first.value) !== undefined) break;
+      }
+      if (!first) continue;
       if (first.error && listRows(first.value).length === 0 && unwrap(first.value) === undefined) continue;
       const cursor = pageCursor(first.value);
-      const second = await tryCall(method.fn, [{ ...query, [task.cursorParam ?? "cursor"]: cursor }]);
+      const second = await oneCall(method.fn, [{ ...query, [task.cursorParam ?? "cursor"]: cursor }]);
       const detail = checkTask(task, second, second.value ?? first.value);
       if (!detail) return { ok: true, detail: "ok", wrongGuesses: guesses.length - 1, sourceReads: 0, guesses };
     }
-    return { ok: false, detail: "cursor failed", wrongGuesses: guesses.length, sourceReads: 0, guesses };
+    return { ok: false, detail: "cursor failed", wrongGuesses: mappedOnly ? 0 : guesses.length, sourceReads: 0, guesses };
   }
-  const args =
-    task.kind === "list-filter" && task.filter
-      ? [{ [task.filter.name]: task.filter.value }]
-      : task.kind === "missing"
-        ? [task.missingId]
-        : [task.id];
-  for (const method of ranked(methods, task).slice(0, limit)) {
+  let lastDetail = "no method passed";
+  for (const method of preferred(methods, task).slice(0, limit)) {
     guesses.push(method.name);
-    const result = await tryCall(method.fn, args);
-    const detail = checkTask(task, result);
-    if (!detail) return { ok: true, detail: "ok", wrongGuesses: guesses.length - 1, sourceReads: 0, guesses };
+    const walk = await callUntilCheck(method, task);
+    if (walk.passed) return { ok: true, detail: "ok", wrongGuesses: guesses.length - 1, sourceReads: 0, guesses };
+    lastDetail = checkTask(task, walk.result) ?? lastDetail;
   }
-  return { ok: false, detail: "no method passed", wrongGuesses: guesses.length, sourceReads: 0, guesses };
+  return { ok: false, detail: lastDetail, wrongGuesses: mappedOnly ? 0 : guesses.length, sourceReads: 0, guesses };
 }
 
 function transpile(dir: string, files: string[]): void {
-  for (const name of files) {
-    const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: name,
-    }).outputText;
-    writeFileSync(join(dir, name.replace(/\.ts$/, ".js")), js);
-  }
+  const paths = files.map((name) => join(dir, name));
+  const program = ts.createProgram(paths, {
+    module: ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ES2022,
+    lib: ["lib.es2022.d.ts", "lib.dom.d.ts"],
+    skipLibCheck: true,
+    noEmitOnError: false,
+  });
+  program.emit();
 }
 
-async function loadLockstep(ir: ReturnType<typeof parseOpenApi>, dir: string, server: ServeHandle): Promise<CompareMethod[]> {
+async function loadLockstep(ir: ApiIR, dir: string, server: ServeHandle): Promise<CompareMethod[] | string> {
   writeGenerated(dir, { "sdk.ts": generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "" });
   transpile(dir, ["sdk.ts"]);
-  const mod = (await import(pathToFileURL(join(dir, "sdk.js")).href)) as Record<string, unknown>;
-  const Ctor = mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => object;
-  const client = new Ctor({ baseUrl: server.url, token: server.token });
-  return discoverMethods(client);
+  try {
+    const mod = (await import(pathToFileURL(join(dir, "sdk.js")).href)) as Record<string, unknown>;
+    const Ctor = mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => object;
+    if (typeof Ctor !== "function") return `lockstep client ${clientClassName(ir)} missing after emit`;
+    const client = new Ctor({ baseUrl: server.url, token: server.token });
+    return discoverMethods(client);
+  } catch (error) {
+    return `lockstep emit failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 async function loadRaw(ir: ReturnType<typeof parseOpenApi>, dir: string, server: ServeHandle): Promise<CompareMethod[]> {
@@ -334,6 +505,10 @@ function skipReason(opponent: CompareOpponentId, specId: string, docker: boolean
   if (opponent === "lockstep" || opponent === "raw-fetch" || opponent === "raw-requests") return undefined;
   if (opponent === "openapi-generator-ts" || opponent === "openapi-generator-py") {
     return docker ? undefined : "docker disabled";
+  }
+  if (isK10Spec(specId)) {
+    if (opponent === specId) return undefined;
+    return `skip: ${opponent} has no artifact for the ${specId} K10 slice`;
   }
   if (opponent === "polar" && specId === "polar-slice") return undefined;
   return `skip: ${opponent} has no same-shaped spec in the docs-run set`;
@@ -436,20 +611,104 @@ async function loadOpenApiGenerator(
   }
 }
 
-async function loadPolar(server: ServeHandle): Promise<CompareMethod[] | string> {
-  const dir = "/tmp/lockstep-compare-polar";
-  const installed = await runCommand("npm", ["install", "--ignore-scripts", "--prefix", dir, "@polar-sh/sdk@0.49.0"], tmpdir());
-  if (installed.status !== 0) return `polar install failed: ${installed.stderr.split("\n").at(-1) ?? "npm"}`;
+async function importPublished(dir: string, pkg: string): Promise<unknown> {
   try {
-    const href = pathToFileURL(join(dir, "node_modules/@polar-sh/sdk/dist/esm/index.js")).href;
-    const mod = (await import(href)) as { Polar?: new (opts: { accessToken: string; serverURL: string }) => object };
-    if (!mod.Polar) return "polar export Polar missing";
-    const client = new mod.Polar({ accessToken: server.token, serverURL: server.url });
-    const methods = discoverMethods(client);
-    return methods.length ? methods : "polar client exposed no methods";
-  } catch (error) {
-    return `polar load failed: ${error instanceof Error ? error.message : String(error)}`;
+    return createRequire(join(dir, "package.json"))(pkg);
+  } catch {
+    const pkgDir = join(dir, "node_modules", ...pkg.split("/"));
+    const manifest = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as {
+      exports?: { "."?: { import?: string } | string };
+      module?: string;
+      main?: string;
+    };
+    const exp = manifest.exports?.["."];
+    const rel = (typeof exp === "string" ? exp : exp?.import) ?? manifest.module ?? manifest.main;
+    if (!rel) throw new Error(`${pkg} has no entry`);
+    return import(pathToFileURL(join(pkgDir, rel)).href);
   }
+}
+
+function asCtor(mod: unknown, names: string[]): new (...args: never[]) => object {
+  if (typeof mod === "function") return mod as new (...args: never[]) => object;
+  if (!mod || typeof mod !== "object") throw new Error("published export is not a constructor");
+  const rec = mod as Record<string, unknown>;
+  for (const name of names) {
+    if (typeof rec[name] === "function") return rec[name] as new (...args: never[]) => object;
+  }
+  if (typeof rec.default === "function") return rec.default as new (...args: never[]) => object;
+  throw new Error(`no constructor among ${names.join(", ")}`);
+}
+
+function makePublishedClient(opponent: CompareOpponentId, mod: unknown, server: ServeHandle): object {
+  const url = new URL(server.url);
+  if (opponent === "polar") {
+    const Polar = asCtor(mod, ["Polar"]);
+    return new Polar({ accessToken: server.token, serverURL: server.url } as never);
+  }
+  if (opponent === "stripe") {
+    const Stripe = asCtor(mod, ["Stripe"]);
+    return new Stripe(server.token as never, {
+      host: url.hostname,
+      port: Number(url.port || (url.protocol === "https:" ? 443 : 80)),
+      protocol: url.protocol.replace(":", ""),
+    } as never);
+  }
+  if (opponent === "cloudflare") {
+    const Cloudflare = asCtor(mod, ["Cloudflare"]);
+    return new Cloudflare({ apiToken: server.token, baseURL: server.url } as never);
+  }
+  if (opponent === "adyen") {
+    throw new Error("adyen 32.0.0 has no documented reference-server URL; refusing live TEST");
+  }
+  throw new Error(`no published constructor for ${opponent}`);
+}
+
+async function loadPublished(
+  opponent: CompareOpponentId,
+  ir: ApiIR,
+  server: ServeHandle,
+): Promise<CompareMethod[] | string> {
+  const install = PUBLISHED_INSTALL[opponent];
+  if (!install) return `skip: no published runner for ${opponent}`;
+  const dir = `/tmp/lockstep-compare-${opponent}`;
+  const installed = await runCommand(
+    "npm",
+    ["install", "--ignore-scripts", "--prefix", dir, `${install.pkg}@${install.version}`],
+    tmpdir(),
+  );
+  if (installed.status !== 0) return `${opponent} install failed: ${installed.stderr.split("\n").at(-1) ?? "npm"}`;
+  try {
+    const tree = introspectNpm(dir, install.pkg);
+    const mappings = mapOpsToExports(ir, tree, "ts");
+    const adaptMapped = mappings.filter((row) => row.target).length;
+    const mod = await importPublished(dir, install.pkg);
+    const client = makePublishedClient(opponent, mod, server);
+    const methods = methodsFromAdapt(client, mappings);
+    const defect = harnessGuard(adaptMapped, methods.length);
+    if (defect) return defect;
+    return methods.length ? methods : `${opponent} client exposed no mapped methods`;
+  } catch (error) {
+    return `${opponent} load failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+function writeSliceOpenApi(fullText: string, ir: ApiIR, outPath: string): string {
+  const spec = JSON.parse(fullText) as { paths?: Record<string, Record<string, unknown>> };
+  const keep = new Set(
+    ir.resources.flatMap((resource) => resource.operations.map((op) => `${op.method.toLowerCase()} ${op.path}`)),
+  );
+  const next: Record<string, Record<string, unknown>> = {};
+  for (const [path, item] of Object.entries(spec.paths ?? {})) {
+    const filtered: Record<string, unknown> = {};
+    for (const [method, op] of Object.entries(item ?? {})) {
+      if (keep.has(`${method.toLowerCase()} ${path}`)) filtered[method] = op;
+    }
+    if (Object.keys(filtered).length) next[path] = filtered;
+  }
+  spec.paths = next;
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, `${JSON.stringify(spec)}\n`);
+  return outPath;
 }
 
 async function runCell(
@@ -472,7 +731,7 @@ async function runCell(
     if (opponent === "lockstep") methods = await loadLockstep(ir, work, server);
     else if (opponent === "raw-fetch") methods = await loadRaw(ir, work, server);
     else if (opponent === "openapi-generator-ts") methods = await loadOpenApiGenerator(specPath, specId, root, server);
-    else if (opponent === "polar") methods = await loadPolar(server);
+    else if (PUBLISHED_INSTALL[opponent]) methods = await loadPublished(opponent, ir, server);
     else return { ...empty, skip: `skip: no runner for ${opponent}` };
     if (typeof methods === "string") return { ...empty, skip: methods };
     const rows: CompareBRow[] = [];
@@ -499,6 +758,8 @@ async function runCell(
       sourceReads: rows.reduce((sum, row) => sum + row.sourceReads, 0),
       rows,
     };
+  } catch (error) {
+    return { ...empty, skip: `${opponent} threw: ${error instanceof Error ? error.message : String(error)}` };
   } finally {
     await server.close();
   }
@@ -510,26 +771,31 @@ export async function runCompareB(opts?: {
   specs?: string[];
   opponents?: CompareOpponentId[];
   docker?: boolean;
+  k10?: boolean;
 }): Promise<CompareBReport> {
   const root = opts?.root ?? packageRoot();
   const docker = opts?.docker !== false;
-  const specFilter = opts?.specs;
-  const opponentFilter = opts?.opponents;
-  const specs = COMPARE_B_SPECS.filter((row) => !specFilter || specFilter.includes(row.id));
-  const opponents = (opponentFilter ?? (Object.values(COMPARE_B_FAMILY_OPPONENTS) as CompareOpponentId[])).filter(
-    (id, index, all) => all.indexOf(id) === index,
-  );
+  const specIds = opts?.specs?.length
+    ? opts.specs
+    : opts?.k10
+      ? COMPARE_B_K10_SPECS.map((row) => row.id)
+      : COMPARE_B_SPECS.map((row) => row.id);
   const cells: CompareBCell[] = [];
-  for (const spec of specs) {
-    const specPath = resolve(root, spec.spec);
-    const ir = parseOpenApi(spec.id, readFileSync(specPath, "utf8"));
+  for (const specId of specIds) {
+    const docs = COMPARE_B_SPECS.find((row) => row.id === specId);
+    const ir = docs ? parseOpenApi(docs.id, readFileSync(resolve(root, docs.spec), "utf8")) : loadK10Slice(root, specId);
+    const specPath = docs
+      ? resolve(root, docs.spec)
+      : writeSliceOpenApi(readFileSync(k10SpecPath(root, specId), "utf8"), ir, join(root, "experiments/compare/slices", `${specId}.json`));
+    const opponents = (opts?.opponents ?? opponentsForSpec(specId)).filter((id, index, all) => all.indexOf(id) === index);
     for (const opponent of opponents) {
-      cells.push(await runCell(ir, spec.id, specPath, opponent, root, docker));
+      cells.push(await runCell(ir, specId, specPath, opponent, root, docker));
     }
   }
   const report: CompareBReport = {
     date: new Date().toLocaleDateString("en-CA"),
-    rule: "docs-run specs; first C1 opponent per family; IR-derived tasks; surface walker; published clients skip without a same-shaped spec",
+    rule: "docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec",
+    polarWalkerFirst: POLAR_B_WALKER_FIRST,
     cells,
   };
   if (opts?.out) {
@@ -559,6 +825,10 @@ export function formatCompareB(report: CompareBReport): string {
     `Date ${report.date}. ${report.rule}.`,
     "",
     "This row is discoverability, not usability. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family. Wrong guesses are counted before the first success.",
+    "",
+    `First Polar published cell (walker, 2026-08-22): ${POLAR_B_WALKER_FIRST.completed}/${POLAR_B_WALKER_FIRST.attempted}, ${POLAR_B_WALKER_FIRST.wrongGuesses} wrong guesses. ${POLAR_B_WALKER_FIRST.reason} That number is not a Polar SDK score.`,
+    "Polar re-run (adapt driver): still 2/5, now 0 wrong guesses. The driver invoked customers.get, customers.list, and customers.create. The three misses are Polar inbound validation against the polar-slice Customer (id and email), not missing methods.",
+    "K10 slices (stripe 16, polar 16, cloudflare 16, square 16, adyen 12) were frozen in the kit campaign. Using them is not spec-shopping.",
     "",
     "| Spec | Opponent | Family | completed | attempted | wrong guesses | source reads | note |",
     "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |",

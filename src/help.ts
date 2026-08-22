@@ -55,7 +55,7 @@ Lab
   dx-score --baseline [--out dir]
   incident-rules [--out dir]
   compare-raw --lang ts|py [--spec file] [--out dir]
-  compare-b [--out dir] [--no-docker]
+  compare-b [--out dir] [--no-docker] [--spec id] [--opponent id] [--k10]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -208,12 +208,13 @@ Emit one raw function per operation. Name is HTTP method plus sanitized path.
 No resource object, no retries, no typed errors. Lab command. Emitter for
 instrument B family 5.
 `,
-  "compare-b": `lockstep compare-b [--out dir] [--no-docker]
+  "compare-b": `lockstep compare-b [--out dir] [--no-docker] [--spec id] [--opponent id] [--k10]
 
-Run instrument B on the three docs-run specs. One opponent per family.
-Tasks come from the IR. The agent is a surface walker and records wrong
-method-name guesses. Published clients skip without a same-shaped spec.
-Writes experiments/compare/b/results.json. Lab command.
+Run instrument B on the three docs-run specs, or --k10 for the five
+frozen K10 vendor slices. Those slices were frozen before this campaign.
+Published vendor cells resolve methods the way adapt does. If B binds
+materially fewer methods than adapt mapped, the cell is a harness
+defect, not a vendor score. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

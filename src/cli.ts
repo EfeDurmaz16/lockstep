@@ -101,6 +101,7 @@ const VALUE_FLAGS = new Set([
   "--date",
   "--dir",
   "--lang",
+  "--opponent",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -449,10 +450,15 @@ async function main(): Promise<void> {
   }
   if (command === "compare-b") {
     const out = resolve(arg("--out", argv) ?? "experiments/compare/b");
+    const specs = argsAll("--spec", argv);
+    const opponents = argsAll("--opponent", argv) as import("./compare-spec.js").CompareOpponentId[];
     const report = await runCompareB({
       root: process.cwd(),
       out,
       docker: !argv.includes("--no-docker"),
+      k10: argv.includes("--k10"),
+      specs: specs.length ? specs : undefined,
+      opponents: opponents.length ? opponents : undefined,
     });
     process.stdout.write(formatCompareB(report));
     process.stdout.write(`${out}\n`);

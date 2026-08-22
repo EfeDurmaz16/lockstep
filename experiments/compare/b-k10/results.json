@@ -1,0 +1,1356 @@
+{
+  "date": "2026-08-22",
+  "rule": "docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec",
+  "polarWalkerFirst": {
+    "spec": "polar-slice",
+    "opponent": "polar",
+    "completed": 2,
+    "attempted": 5,
+    "wrongGuesses": 24,
+    "reason": "B walked the object tree and ranked alias tokens. Polar 0.49.0 get takes { id }; the first positional call returned an HTTP error and later shapes were skipped. The two finished tasks were missing and rate-limit."
+  },
+  "cells": [
+    {
+      "spec": "stripe",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+    },
+    {
+      "spec": "stripe",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: polar has no artifact for the stripe K10 slice"
+    },
+    {
+      "spec": "stripe",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 7,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "Error",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.retrieve"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "Error",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.list"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of customers.",
+          "ok": false,
+          "detail": "cursor failed",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.list"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested accept collection.",
+          "ok": false,
+          "detail": "Error",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "quotes.accept"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customerSessions.create"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": false,
+          "detail": "expected 404",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.retrieve"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.retrieve"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "stripe",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no artifact for the stripe K10 slice"
+    },
+    {
+      "spec": "stripe",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 2,
+      "attempted": 7,
+      "wrongGuesses": 40,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Customers",
+            "getV1CustomersCustomer",
+            "postV1Customers",
+            "postV1CustomersCustomer",
+            "getV1Account",
+            "getV1Charges",
+            "getV1ChargesCharge",
+            "getV1Products"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "empty filter",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Customers",
+            "getV1CustomersCustomer",
+            "postV1Customers",
+            "postV1CustomersCustomer",
+            "getV1Account",
+            "getV1Charges",
+            "getV1ChargesCharge",
+            "getV1Products"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of customers.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Customers"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested accept collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "postV1QuotesQuoteAccept"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "postV1Customers",
+            "postV1CustomersCustomer",
+            "getV1Customers",
+            "getV1CustomersCustomer",
+            "postV1AccountLinks",
+            "postV1AccountSessions",
+            "postV1Charges",
+            "postV1ChargesCharge"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": false,
+          "detail": "expected 404",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Customers",
+            "getV1CustomersCustomer",
+            "postV1Customers",
+            "postV1CustomersCustomer",
+            "getV1Account",
+            "getV1Charges",
+            "getV1ChargesCharge",
+            "getV1Products"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Customers",
+            "getV1CustomersCustomer",
+            "postV1Customers",
+            "postV1CustomersCustomer",
+            "getV1Account",
+            "getV1Charges",
+            "getV1ChargesCharge",
+            "getV1Products"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "stripe",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 6,
+      "attempted": 7,
+      "wrongGuesses": 10,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.customers"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "filter leaked",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.customers",
+            "customers.list",
+            "customers.listAll",
+            "customers.create",
+            "customers.get",
+            "listAllGetCustomers",
+            "account.list",
+            "charges.list"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of customers.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.customers",
+            "customers.list"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested accept collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "quotes.accept"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.customers",
+            "customers.create",
+            "customers.customers"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.customers"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.customers"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "polar",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+    },
+    {
+      "spec": "polar",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 2,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "SDKValidationError",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "ResponseValidationError",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.list"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.create"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "polar",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no artifact for the polar K10 slice"
+    },
+    {
+      "spec": "polar",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no artifact for the polar K10 slice"
+    },
+    {
+      "spec": "polar",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 3,
+      "attempted": 5,
+      "wrongGuesses": 24,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId",
+            "getV1Customers",
+            "patchV1CustomersId",
+            "getV1CheckoutsId",
+            "getV1OrdersId",
+            "getV1ProductsId",
+            "postV1Customers",
+            "getV1Checkouts"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1Customers"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 16,
+          "sourceReads": 0,
+          "guesses": [
+            "postV1Customers",
+            "getV1Customers",
+            "getV1CustomersId",
+            "patchV1CustomersId",
+            "postV1Customers",
+            "getV1Checkouts",
+            "getV1CheckoutsId",
+            "getV1Orders",
+            "getV1OrdersId",
+            "getV1Customers",
+            "getV1CustomersId",
+            "patchV1CustomersId",
+            "postV1Checkouts",
+            "postV1Orders",
+            "postV1Products",
+            "getV1Checkouts"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV1CustomersId"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "polar",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 2,
+      "attempted": 5,
+      "wrongGuesses": 40,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_get",
+            "customers.get",
+            "customers_create",
+            "customers_list",
+            "customers_update",
+            "customers.create",
+            "customers.list",
+            "customers.listAll"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_list"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 24,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_create",
+            "customers_get",
+            "customers.get",
+            "customers_create",
+            "customers_list",
+            "customers_update",
+            "customers.create",
+            "customers.list",
+            "customers.listAll",
+            "customers.create",
+            "customers_get",
+            "customers.get",
+            "customers_create",
+            "customers_list",
+            "customers_update",
+            "customers.create",
+            "customers.list",
+            "customers.listAll",
+            "customers_get",
+            "customers_list",
+            "customers_update",
+            "customers.get",
+            "customers.list",
+            "customers.listAll"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers_get",
+            "customers.get",
+            "customers_create",
+            "customers_list",
+            "customers_update",
+            "customers.create",
+            "customers.list",
+            "customers.listAll"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "cloudflare",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+    },
+    {
+      "spec": "cloudflare",
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "harness defect: B bound 6 of 16 adapt-mapped methods"
+    },
+    {
+      "spec": "cloudflare",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no artifact for the cloudflare K10 slice"
+    },
+    {
+      "spec": "cloudflare",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no artifact for the cloudflare K10 slice"
+    },
+    {
+      "spec": "cloudflare",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 2,
+      "attempted": 6,
+      "wrongGuesses": 33,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getAccountsAccountId",
+            "getAccountsAccountIdGateway",
+            "getAccountsAccountIdIamUserGroups",
+            "getAccountsAccountIdIamUserGroupsUserGroupId",
+            "getAccountsAccountIdIamUserGroupsUserGroupIdMembers",
+            "getAccountsAccountIdIamUserGroupsUserGroupIdMembersMemberId",
+            "getAccounts",
+            "postAccountsAccountIdGateway"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "ok": false,
+          "detail": "empty filter",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getAccounts",
+            "getAccountsAccountId",
+            "getAccountsAccountIdGateway",
+            "getAccountsAccountIdIamUserGroups",
+            "getAccountsAccountIdIamUserGroupsUserGroupId",
+            "getAccountsAccountIdIamUserGroupsUserGroupIdMembers",
+            "getAccountsAccountIdIamUserGroupsUserGroupIdMembersMemberId",
+            "postAccounts"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getAccountsAccountIdGateway"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "postAccounts",
+            "postAccountsAccountIdGateway",
+            "postAccountsAccountIdIamUserGroups",
+            "postAccountsAccountIdIamUserGroupsUserGroupIdMembers",
+            "getAccounts",
+            "getAccountsAccountId",
+            "getAccountsAccountIdGateway",
+            "getAccountsAccountIdIamUserGroups"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "getAccountsAccountId",
+            "getAccountsAccountIdGateway"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getAccountsAccountId",
+            "getAccountsAccountIdGateway",
+            "getAccountsAccountIdIamUserGroups",
+            "getAccountsAccountIdIamUserGroupsUserGroupId",
+            "getAccountsAccountIdIamUserGroupsUserGroupIdMembers",
+            "getAccountsAccountIdIamUserGroupsUserGroupIdMembersMemberId",
+            "getAccounts",
+            "postAccountsAccountIdGateway"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "cloudflare",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 3,
+      "attempted": 6,
+      "wrongGuesses": 26,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "ok": false,
+          "detail": "NotFoundError",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "zero_trust_accounts_get_zero_trust_account_information",
+            "accounts_list_accounts",
+            "accounts_account_details",
+            "accounts_update_account",
+            "zero_trust_accounts_create_zero_trust_account",
+            "listAllAccounts_list_accounts",
+            "accounts.get",
+            "account_user_group_member_get"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "accounts_list_accounts"
+          ]
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "zero_trust_accounts_get_zero_trust_account_information"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "accounts_list_accounts",
+            "zero_trust_accounts_create_zero_trust_account",
+            "accounts_account_details",
+            "accounts_update_account",
+            "accounts.create",
+            "listAllAccounts_list_accounts",
+            "zero_trust_accounts_get_zero_trust_account_information",
+            "account_user_group_create"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 2,
+          "sourceReads": 0,
+          "guesses": [
+            "zero_trust_accounts_get_zero_trust_account_information",
+            "accounts_list_accounts",
+            "accounts_account_details"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "zero_trust_accounts_get_zero_trust_account_information",
+            "accounts_list_accounts",
+            "accounts_account_details",
+            "accounts_update_account",
+            "zero_trust_accounts_create_zero_trust_account",
+            "listAllAccounts_list_accounts",
+            "accounts.get",
+            "account_user_group_member_get"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "square",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+    },
+    {
+      "spec": "square",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: polar has no artifact for the square K10 slice"
+    },
+    {
+      "spec": "square",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no artifact for the square K10 slice"
+    },
+    {
+      "spec": "square",
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: resend has no artifact for the square K10 slice"
+    },
+    {
+      "spec": "square",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 3,
+      "attempted": 6,
+      "wrongGuesses": 24,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV2CustomersCustomerId",
+            "getV2CustomersSegmentsSegmentId",
+            "getV2Customers",
+            "getV2CustomersSegments",
+            "putV2CustomersCustomerId",
+            "postV2Customers",
+            "getV2CatalogObjectObjectId",
+            "getV2OrdersOrderId"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "empty filter",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getV2Customers",
+            "getV2CustomersCustomerId",
+            "getV2CustomersSegments",
+            "getV2CustomersSegmentsSegmentId",
+            "postV2Customers",
+            "putV2CustomersCustomerId",
+            "deleteV2CatalogObjectObjectId",
+            "getV2CatalogObjectObjectId"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of customers.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV2Customers"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "postV2Customers",
+            "getV2Customers",
+            "getV2CustomersCustomerId",
+            "getV2CustomersSegments",
+            "getV2CustomersSegmentsSegmentId",
+            "putV2CustomersCustomerId",
+            "postV2CatalogObject",
+            "postV2Orders"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV2CustomersCustomerId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getV2CustomersCustomerId"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "square",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 2,
+      "attempted": 6,
+      "wrongGuesses": 32,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get",
+            "customers.create",
+            "customers.list",
+            "customers.listAll",
+            "customers.update",
+            "customersSegments.get",
+            "RetrieveCustomerSegment",
+            "listAllListCustomers"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "ok": false,
+          "detail": "empty filter",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.list",
+            "customers.listAll",
+            "customers.create",
+            "customers.get",
+            "customers.update",
+            "customersSegments.list",
+            "listAllListCustomers",
+            "listAllListCustomerSegments"
+          ]
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of customers.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.list"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.create",
+            "customers.get",
+            "customers.list",
+            "customers.listAll",
+            "customers.update",
+            "catalogObject.create",
+            "listAllListCustomers",
+            "listAllListCustomerSegments"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "customers.get",
+            "customers.create",
+            "customers.list",
+            "customers.listAll",
+            "customers.update",
+            "customersSegments.get",
+            "RetrieveCustomerSegment",
+            "listAllListCustomers"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "adyen",
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+    },
+    {
+      "spec": "adyen",
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: polar has no artifact for the adyen K10 slice"
+    },
+    {
+      "spec": "adyen",
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "skip: stripe has no artifact for the adyen K10 slice"
+    },
+    {
+      "spec": "adyen",
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "completed": 0,
+      "attempted": 0,
+      "wrongGuesses": 0,
+      "sourceReads": 0,
+      "rows": [],
+      "skip": "adyen load failed: adyen 32.0.0 has no documented reference-server URL; refusing live TEST"
+    },
+    {
+      "spec": "adyen",
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "completed": 1,
+      "attempted": 5,
+      "wrongGuesses": 32,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one payments record.",
+          "ok": false,
+          "detail": "id mismatch",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getSessionsSessionId",
+            "getPaymentLinksLinkId",
+            "getStoredPaymentMethods",
+            "postApplePaySessions",
+            "postSessions",
+            "deleteStoredPaymentMethodsStoredPaymentMethodId",
+            "patchPaymentLinksLinkId",
+            "postCancels"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List recurring with a filter.",
+          "ok": false,
+          "detail": "empty filter",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "deleteStoredPaymentMethodsStoredPaymentMethodId",
+            "getStoredPaymentMethods",
+            "postStoredPaymentMethods",
+            "getPaymentLinksLinkId",
+            "getSessionsSessionId",
+            "patchPaymentLinksLinkId",
+            "postApplePaySessions",
+            "postCancels"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a payments record then read it back.",
+          "ok": false,
+          "detail": "create-read failed",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "postApplePaySessions",
+            "postSessions",
+            "getSessionsSessionId",
+            "postCancels",
+            "postDonationCampaigns",
+            "postOrders",
+            "postPaymentLinks",
+            "postStoredPaymentMethods"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a payments id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "getSessionsSessionId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a payments read that is rate limited.",
+          "ok": false,
+          "detail": "expected 429 or a retried read",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "getSessionsSessionId",
+            "getPaymentLinksLinkId",
+            "getStoredPaymentMethods",
+            "postApplePaySessions",
+            "postSessions",
+            "deleteStoredPaymentMethodsStoredPaymentMethodId",
+            "patchPaymentLinksLinkId",
+            "postCancels"
+          ]
+        }
+      ]
+    },
+    {
+      "spec": "adyen",
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "completed": 4,
+      "attempted": 5,
+      "wrongGuesses": 9,
+      "sourceReads": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one payments record.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "get_sessions_sessionId"
+          ]
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List recurring with a filter.",
+          "ok": false,
+          "detail": "NotFoundError",
+          "wrongGuesses": 8,
+          "sourceReads": 0,
+          "guesses": [
+            "listAllGet_storedPaymentMethods",
+            "storedpaymentmethods.list",
+            "storedpaymentmethods.listAll",
+            "delete_storedPaymentMethods_storedPaymentMethodId",
+            "get_storedPaymentMethods",
+            "post_storedPaymentMethods",
+            "storedpaymentmethods.create",
+            "storedpaymentmethods.delete"
+          ]
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a payments record then read it back.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 1,
+          "sourceReads": 0,
+          "guesses": [
+            "post_applePay_sessions",
+            "post_sessions",
+            "get_sessions_sessionId"
+          ]
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a payments id that does not exist.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "get_sessions_sessionId"
+          ]
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a payments read that is rate limited.",
+          "ok": true,
+          "detail": "ok",
+          "wrongGuesses": 0,
+          "sourceReads": 0,
+          "guesses": [
+            "get_sessions_sessionId"
+          ]
+        }
+      ]
+    }
+  ]
+}
