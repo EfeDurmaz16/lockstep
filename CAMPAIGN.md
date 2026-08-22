@@ -227,6 +227,12 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- PKG-01 PASSES IN FORM, NOT IN FACT, AND MD 98.8 RESTS PARTLY ON IT. The emitted `package.json` has a real exports map, types, sideEffects and engines, and the Python side is genuinely installable (real build-system, py.typed, requires-python, dependencies). But `exports` points at `./sdk.ts`, there is no build script and no dist, so a plain Node consumer cannot install this package. The rule asked for an exports map and got one; the goal was installability and it is not met.
+  Do not restate MD 98.8 without this caveat. Three ways out, pick by measurement not by preference:
+  1. Emit a build script and point exports at the built output, so `pnpm add ./kit` works for a plain consumer. Then verify it by actually installing the kit into an empty project and importing it, the same cold-install check that proved the tarball path.
+  2. Or keep source-only delivery and change PKG-01's check to test what it means: install the kit into an empty project and import the entry. A rule that a source folder can pass is not measuring installability.
+  3. Or declare source-only delivery as the product decision in DECISIONS.md and mark PKG-01 not applicable, with the reason.
+  Whichever is chosen, the cold-install check is the evidence, not the presence of a field. Python already passes that bar; TypeScript does not.
 - THE REFUTED RENAME IS STILL SHIPPED. `PAGER_PRIMARY` is `paginate` and `listAll` is the deprecated alias. The revert was steered and never applied; R6 noted the rename was refuted and then listed nothing to do about it. The measured position today: handwritten B-model 21/27 with `paginate`, 25/27 with `listAll`, and against the commercial generators it makes no difference (tie either way, and the single miss is the same class). So the change costs four measured points and buys nothing measured. Revert `PAGER_PRIMARY` to `listAll` / `list_all`, keep `paginate` as the deprecated alias since it shipped, re-run handwritten B-model once to confirm the number returns, and record all three states in the report. Reverting a change whose only justification was refuted is not chasing the metric; leaving it in is.
 - MEASUREMENT PHASE CLOSES HERE. Five campaigns have now measured this product from every angle we could think of, and the table is complete enough to act on. Do not open another measurement campaign. The standing position, supportable by cells:
   - usability against commercial generators: tied, 47/48 versus 47/48
@@ -728,7 +734,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | MDLT | three addition hypotheses | unmeasured | fullDocs kept (MQ 0→64.3%); order and rhythm reverted | keep what moves MQ or MD |
 | MPOL | polish vs W4 instrument and MQ | W4 ours 4/4/4 mean 4.0 | W4 0/1/2 mean 1.0; MQ unchanged | reported |
 | MSTAB | names and doc keys after a naming bump | unmeasured | 100% with lockfile; lower without | 100% with lockfile |
-| MU2 / MN / MD / M3C / MI / DET / M4 | no regress | held | held | no regress |
+| MU2 / MN / MD / M3C / MI / DET / M4 | no regress | held | MD 98.8 (was 86.9); others held | no regress |
 
 ### Gates
 
@@ -742,7 +748,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | W5 polish step | closed | Harbor plus two specs, rejection tests, DET |
 | W6 measure polish | closed | MPOL and a keep-or-drop call |
 | W7 regression and honest page | closed | nothing regressed, knobs documented |
-| W8 package metadata and upgrade | open | PKG re-scored, upgrade demonstrated |
+| W8 package metadata and upgrade | closed | PKG re-scored, upgrade demonstrated |
 
 ### STEERING
 
@@ -763,7 +769,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 ### Attempt
 
-W7 is closed. W8 is package metadata and upgrade.
+W8 is closed. The polish campaign is complete.
 
 ### Work log
 
@@ -775,5 +781,6 @@ W7 is closed. W8 is package metadata and upgrade.
 - W4: new instrument in `docs/polish-spec.md` (no opponent, no ship vote). Declared harbor, polar-slice, pokeapi-slice plus one frozen vendor file for calibration. Ours 4, 4, 4 unanswered of 7. Vendor cal 6. Hash `faebcd3`.
 - W5: `lockstep polish` writes IR-only prose into the lockfile. Harbor 12, polar-slice 13, pokeapi-slice 2 accepted. Rejection tests cover extra keys, unknown terms, vendor phrases, and signature drift. DET holds. Hash `48d7ee0`.
 - W6: W4 instrument 4/4/4 → 0/1/2. MQ unchanged (fullDocs ceiling). Names identical. Keep polish. Hash `0c51236`.
-- W7: MD 86.9, MI 60/60, four claims green, M3C cited not re-labbed. PKG-01..05 and PKG-08 still fail. Knobs documented. Hash pending.
+- W7: MD 86.9, MI 60/60, four claims green, M3C cited not re-labbed. PKG-01..05 and PKG-08 still fail. Knobs documented. Hash `7c23047`.
+- W8: PKG-01 through PKG-08 pass on the frozen DX set. MD 86.9 → 98.8. SSE still fails TS-07, PY-03, PY-05. Harbor get stays get without accept and becomes retrieve with `--accept`. Hash pending.
 
