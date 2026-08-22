@@ -784,3 +784,54 @@ W8 is closed. The polish campaign is complete.
 - W7: MD 86.9, MI 60/60, four claims green, M3C cited not re-labbed. PKG-01..05 and PKG-08 still fail. Knobs documented. Hash `7c23047`.
 - W8: PKG-01 through PKG-08 auto-checkers pass on the frozen DX set. MD 86.9 → 98.8. TypeScript `exports` points at `./sdk.ts` (source-only; no dist). SSE still fails TS-07, PY-03, PY-05. Harbor get stays get without accept and becomes retrieve with `--accept`. Hash `718c031`.
 
+## Dogfood campaign
+
+Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses Lockstep on APIs this machine already owns. The deliverable is a friction log, not a green run. Never modify another repository.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| DFK | minutes and interventions to a kit the owner would import | unmeasured | unmeasured | recorded |
+| DFM | audit findings split client / spec / harness | unmeasured | unmeasured | recorded |
+| FRIC | distinct frictions by class | unmeasured | unmeasured | counted |
+| FIXED | share of blockers closed | unmeasured | unmeasured | reported |
+| Four claims / M3C / MD / MN / MU2 / MSTAB / DET | no regress | held | held | no regress |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| D1 inventory | closed | every candidate directory accounted for |
+| D2 declare then pick | open | two targets, criteria first |
+| D3 kit dogfood | open | DFK and a scratch kit |
+| D4 maintenance dogfood | open | DFM split and uncovered languages |
+| D5 friction log | open | FRIC counted, nothing tidied away |
+| D6 fix blockers | open | FIXED and DFK again |
+| D7 language costing | open | LANGUAGE.md and a founder BLOCKED |
+| D8 report | open | REPORT.md, limitations, ranked backlog |
+
+### STEERING
+
+- Read kit, compare, parity, rival, and polish STEERING. The panel stays closed.
+- Never modify another repository. Generate into scratch outside it.
+- No secrets on disk. GET only against live hosts. Prefer a reference server.
+- Declare selection criteria before scoring candidates.
+- Record friction verbatim.
+- One writer for this file. Subagents return data.
+
+### BLOCKED
+
+- Modifying any repository other than this one.
+- Adding an execution language, publishing, or opening the repository.
+- Any live write to a first-party or third-party API.
+
+### Attempt
+
+D2 writes selection criteria first, then names one kit target and one maintenance target.
+
+### Work log
+
+- dogfood-start: Polish closed. D1 opens the inventory before any target is named.
+- D1: `experiments/dogfood/INVENTORY.md`. pay-kit is the only multi-language shipped-SDK hit. No clean founder OpenAPI without an SDK. OSP, FIDES, OAPS, Switchboard, Aspendos have no checkout. Hash pending.
+
