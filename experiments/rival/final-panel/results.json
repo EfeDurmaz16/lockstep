@@ -1,0 +1,342 @@
+{
+  "mb": "0/7",
+  "wins": [],
+  "losses": [
+    "openai",
+    "cloudflare",
+    "anthropic",
+    "polar",
+    "vercel",
+    "elevenlabs",
+    "stripe"
+  ],
+  "skipped": [
+    "twilio"
+  ],
+  "handwritten": {
+    "ours": 1,
+    "theirs": 16,
+    "unsure": 4,
+    "decided": 17
+  },
+  "selections": [
+    {
+      "id": "openai",
+      "comparable": true,
+      "oursFirst": false,
+      "mismatchedFirst": "admin-api-keys",
+      "shared": "audio",
+      "note": "old ours-first admin-api-keys; shared audio"
+    },
+    {
+      "id": "cloudflare",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "access-application-scoped-policies",
+      "shared": "account",
+      "note": "old ours-first access-application-scoped-policies; shared account"
+    },
+    {
+      "id": "anthropic",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "ack-beta-true",
+      "shared": "files",
+      "note": "old ours-first ack-beta-true; shared files"
+    },
+    {
+      "id": "polar",
+      "comparable": true,
+      "oursFirst": false,
+      "mismatchedFirst": "benefit-grants",
+      "shared": "benefit-grants",
+      "note": "shared resource equals the old first-ours name"
+    },
+    {
+      "id": "vercel",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "access-groups",
+      "shared": "access-groups",
+      "note": "shared resource equals the old first-ours name"
+    },
+    {
+      "id": "elevenlabs",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "access-all",
+      "shared": "audio-isolation",
+      "note": "old ours-first access-all; shared audio-isolation"
+    },
+    {
+      "id": "stripe",
+      "comparable": true,
+      "oursFirst": false,
+      "mismatchedFirst": "accept",
+      "shared": "account",
+      "note": "old ours-first accept; shared account"
+    },
+    {
+      "id": "twilio",
+      "comparable": false,
+      "oursFirst": false,
+      "mismatchedFirst": "api20100401account",
+      "shared": null,
+      "note": "NOT COMPARABLE: no resource name exists on both sides"
+    }
+  ],
+  "panel": [
+    {
+      "reviewer": "opus",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A documents its behavior and failure modes precisely, while B leaks half-formed inline shapes and useless `| unknown` unions.",
+      "handwrittenWhy": "A's prose about external binaries and abort semantics is too situational to come from a template."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "cloudflare",
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B gives a typed error hierarchy with commented fields; A is a thin stub whose Object.assign hides which fields actually get set.",
+      "handwrittenWhy": "B's field-level comments and deliberate generic defaults look curated rather than emitted."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "anthropic",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A exposes raw operation ids like `delete_file_v1_files_file_id_delete` and per-call header bags, while B gives short verbs and built-in paging.",
+      "handwrittenWhy": "B's method names and iteration examples were clearly chosen by a person, not derived from paths."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "polar",
+      "readabilityA": 7,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A's field docs read cleanly but carry schema noise, and B's paging is nice yet shipped alongside a same-day deprecated duplicate.",
+      "handwrittenWhy": "Both carry machine fingerprints: suffixed schema exports on one side, identity pass-through wrappers on the other."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "vercel",
+      "readabilityA": 3,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A inlines a huge anonymous response and names an update method after its own namespace; B uses named request and response types.",
+      "handwrittenWhy": "B is tidier but its verb-plus-noun names still track operation ids, so I cannot tell."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "elevenlabs",
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A returns `Promise<unknown>` for the one call it exposes, while B types a byte stream and lists what it can throw.",
+      "handwrittenWhy": "B's throws annotations and options namespace suggest a maintained surface someone shaped by hand."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "stripe",
+      "readabilityA": 7,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A models the resource and its error data carefully; B offers a paginator over a single-object fetch and yields `unknown`.",
+      "handwrittenWhy": "A's error fields carry domain-specific advice that only someone close to the API would add."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is coherent, typed, and well documented.",
+      "handwrittenWhy": "A shows careful attention to runtime behavior."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "cloudflare",
+      "readabilityA": 7,
+      "readabilityB": 8,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B provides a richer and safer error contract.",
+      "handwrittenWhy": "B reflects deliberate error modeling choices."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "anthropic",
+      "readabilityA": 5,
+      "readabilityB": 9,
+      "ergonomicsA": 4,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B has clear methods, pagination, and useful examples.",
+      "handwrittenWhy": "B uses concise names chosen for callers."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 7,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "a",
+      "note": "Both expose useful types and workable caller surfaces.",
+      "handwrittenWhy": "A has more deliberate domain and error modeling."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "vercel",
+      "readabilityA": 4,
+      "readabilityB": 9,
+      "ergonomicsA": 4,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B replaces bulky signatures with clear domain methods.",
+      "handwrittenWhy": "B shows purposeful naming and request boundaries."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "elevenlabs",
+      "readabilityA": 6,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B returns a useful stream and documents failures.",
+      "handwrittenWhy": "B uses task-focused names and practical examples."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "stripe",
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A has precise models and actionable error details.",
+      "handwrittenWhy": "A reflects careful treatment of domain semantics."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is what I would ship because the helpers and errors are documented enough to call safely.",
+      "handwrittenWhy": "The recording helper spells out abort and timeout behavior the way a person would after using it."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "cloudflare",
+      "readabilityA": 6,
+      "readabilityB": 7,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B is what I would ship because the error types cover abort, connect, and timeout cases.",
+      "handwrittenWhy": "Neither side shows a personal style, so I cannot pick a handwritten author."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "anthropic",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B is what I would ship because the file methods have normal names and page for you.",
+      "handwrittenWhy": "Short names and a for-await example look authored; A still uses raw route ids."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 7,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "b",
+      "note": "I would ship both: A for typed domain errors, B for list and paginate.",
+      "handwrittenWhy": "The deprecated listAll alias reads like a versioning decision, not a spec dump."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "vercel",
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B is what I would ship because update and delete have names you can actually call.",
+      "handwrittenWhy": "A is an inline spec dump, and B reads like stock request-object stubs."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "elevenlabs",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B is what I would ship because convert returns a byte stream instead of unknown.",
+      "handwrittenWhy": "A stream-returning convert method looks shaped by someone who used the endpoint."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "stripe",
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is what I would ship because the account model and error fields are complete enough to use.",
+      "handwrittenWhy": "Nested account fields and card-decline details look maintained, not auto-named from routes."
+    }
+  ]
+}

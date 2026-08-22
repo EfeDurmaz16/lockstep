@@ -1,5 +1,7 @@
 # What parity did and did not buy
 
+R4 note: every MB2 and MB3 number below used a mismatched picker. The two sides were not required to share a resource name. The repaired number is MBF in `experiments/rival/final-panel/`.
+
 Compare C7 was already closed. This campaign changed the TypeScript surface, then re-ran the frozen blind panel. It did not change the excerpt rule, the vendor list, or the A/B assignment.
 
 Primary target was family 2 from 0/5 to at least 3/5. That target was missed. Family 3 was reported once and not chased.

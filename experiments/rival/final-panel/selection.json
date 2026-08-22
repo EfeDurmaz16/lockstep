@@ -1,0 +1,69 @@
+{
+  "rule": "first shared resource, localeCompare en; empty intersection is NOT COMPARABLE",
+  "selections": [
+    {
+      "id": "openai",
+      "comparable": true,
+      "oursFirst": false,
+      "mismatchedFirst": "admin-api-keys",
+      "shared": "audio",
+      "note": "old ours-first admin-api-keys; shared audio"
+    },
+    {
+      "id": "cloudflare",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "access-application-scoped-policies",
+      "shared": "account",
+      "note": "old ours-first access-application-scoped-policies; shared account"
+    },
+    {
+      "id": "anthropic",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "ack-beta-true",
+      "shared": "files",
+      "note": "old ours-first ack-beta-true; shared files"
+    },
+    {
+      "id": "polar",
+      "comparable": true,
+      "oursFirst": false,
+      "mismatchedFirst": "benefit-grants",
+      "shared": "benefit-grants",
+      "note": "shared resource equals the old first-ours name"
+    },
+    {
+      "id": "vercel",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "access-groups",
+      "shared": "access-groups",
+      "note": "shared resource equals the old first-ours name"
+    },
+    {
+      "id": "elevenlabs",
+      "comparable": true,
+      "oursFirst": true,
+      "mismatchedFirst": "access-all",
+      "shared": "audio-isolation",
+      "note": "old ours-first access-all; shared audio-isolation"
+    },
+    {
+      "id": "stripe",
+      "comparable": true,
+      "oursFirst": false,
+      "mismatchedFirst": "accept",
+      "shared": "account",
+      "note": "old ours-first accept; shared account"
+    },
+    {
+      "id": "twilio",
+      "comparable": false,
+      "oursFirst": false,
+      "mismatchedFirst": "api20100401account",
+      "shared": null,
+      "note": "NOT COMPARABLE: no resource name exists on both sides"
+    }
+  ]
+}

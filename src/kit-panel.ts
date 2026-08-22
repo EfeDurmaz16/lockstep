@@ -209,8 +209,7 @@ export function firstResourceName(ir: ApiIR): string {
   return name;
 }
 
-export function sliceFirstResource(ir: ApiIR, maxOps = 16): ApiIR {
-  const name = firstResourceName(ir);
+export function sliceNamedResource(ir: ApiIR, name: string, maxOps = 16): ApiIR {
   const resource = ir.resources.find((item) => item.name === name);
   if (!resource) throw new Error(`missing resource ${name}`);
   const operations = resource.operations.slice(0, maxOps);
@@ -223,6 +222,26 @@ export function sliceFirstResource(ir: ApiIR, maxOps = 16): ApiIR {
       pathCount: new Set(operations.map((op) => op.path)).size,
     },
   };
+}
+
+export function sliceFirstResource(ir: ApiIR, maxOps = 16): ApiIR {
+  return sliceNamedResource(ir, firstResourceName(ir), maxOps);
+}
+
+export function resourceNameOverlap(left: string, right: string): boolean {
+  const a = normalizeName(left);
+  const b = normalizeName(right);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return a + "s" === b || b + "s" === a;
+}
+
+export function firstSharedResourceName(ours: string[], theirs: string[], singulars: string[] = []): string | null {
+  const hits = ours.filter((name, i) =>
+    theirs.some((other) => resourceNameOverlap(name, other) || resourceNameOverlap(singulars[i] ?? "", other)),
+  );
+  hits.sort((a, b) => a.localeCompare(b, "en"));
+  return hits[0] ?? null;
 }
 
 export function k14OursFirst(id: string): boolean {
@@ -378,10 +397,7 @@ function errorScore(path: string): number {
 }
 
 function nameMatches(fileBase: string, resource: string, singular: string): boolean {
-  const keys = [resource, singular].map(normalizeName).filter(Boolean);
-  const base = normalizeName(fileBase);
-  if (keys.includes(base)) return true;
-  return keys.some((key) => key.endsWith(base) && base.length >= 4);
+  return resourceNameOverlap(fileBase, resource) || resourceNameOverlap(fileBase, singular);
 }
 
 export function pickVendorFiles(
@@ -409,6 +425,70 @@ export function pickVendorFiles(
     resourceFallback: !matched,
     resourceCandidates,
   };
+}
+
+const VENDOR_RESOURCE_SKIP = new Set([
+  "types",
+  "type",
+  "client",
+  "requests",
+  "request",
+  "models",
+  "model",
+  "src",
+  "dist",
+  "serialization",
+  "esm",
+  "cjs",
+  "lib",
+  "index",
+  "errors",
+  "error",
+]);
+
+const VENDOR_RESOURCE_VERBS = new Set([
+  "create",
+  "list",
+  "get",
+  "update",
+  "delete",
+  "retrieve",
+  "remove",
+  "paginate",
+  "post",
+  "put",
+  "patch",
+]);
+
+export function vendorResourceStems(root: string): string[] {
+  const files = listSourceFiles(root);
+  const stems = new Set<string>();
+  const marker = /\/(?:resources|src\/sdk|src\/resources|api\/resources|esm\/resources|lib\/rest)\/([^/.]+)/gi;
+  for (const file of files) {
+    if (isIndexFile(file)) continue;
+    let match = marker.exec(file);
+    while (match) {
+      const raw = match[1] ?? "";
+      const stem = normalizeName(raw);
+      if (stem && !stem.includes("error") && !VENDOR_RESOURCE_SKIP.has(stem) && !VENDOR_RESOURCE_VERBS.has(stem)) {
+        stems.add(stem);
+      }
+      match = marker.exec(file);
+    }
+    marker.lastIndex = 0;
+  }
+  return [...stems].sort((a, b) => a.localeCompare(b, "en"));
+}
+
+export function firstSharedResource(ir: ApiIR, vendorRoot: string): { name: string; singular: string } | null {
+  const theirs = vendorResourceStems(vendorRoot);
+  const hit = firstSharedResourceName(
+    ir.resources.map((row) => row.name),
+    theirs,
+    ir.resources.map((row) => row.singular),
+  );
+  const resource = ir.resources.find((row) => row.name === hit);
+  return resource ? { name: resource.name, singular: resource.singular } : null;
 }
 
 function stripHeader(text: string): string {

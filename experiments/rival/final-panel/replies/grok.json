@@ -1,0 +1,81 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is what I would ship because the helpers and errors are documented enough to call safely.",
+      "handwrittenWhy": "The recording helper spells out abort and timeout behavior the way a person would after using it."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 6,
+      "readabilityB": 7,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B is what I would ship because the error types cover abort, connect, and timeout cases.",
+      "handwrittenWhy": "Neither side shows a personal style, so I cannot pick a handwritten author."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B is what I would ship because the file methods have normal names and page for you.",
+      "handwrittenWhy": "Short names and a for-await example look authored; A still uses raw route ids."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 7,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "b",
+      "note": "I would ship both: A for typed domain errors, B for list and paginate.",
+      "handwrittenWhy": "The deprecated listAll alias reads like a versioning decision, not a spec dump."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B is what I would ship because update and delete have names you can actually call.",
+      "handwrittenWhy": "A is an inline spec dump, and B reads like stock request-object stubs."
+    },
+    {
+      "pair": 6,
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B is what I would ship because convert returns a byte stream instead of unknown.",
+      "handwrittenWhy": "A stream-returning convert method looks shaped by someone who used the endpoint."
+    },
+    {
+      "pair": 7,
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is what I would ship because the account model and error fields are complete enough to use.",
+      "handwrittenWhy": "Nested account fields and card-decline details look maintained, not auto-named from routes."
+    }
+  ]
+}

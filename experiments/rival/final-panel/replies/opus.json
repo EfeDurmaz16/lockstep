@@ -1,0 +1,81 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A documents its behavior and failure modes precisely, while B leaks half-formed inline shapes and useless `| unknown` unions.",
+      "handwrittenWhy": "A's prose about external binaries and abort semantics is too situational to come from a template."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B gives a typed error hierarchy with commented fields; A is a thin stub whose Object.assign hides which fields actually get set.",
+      "handwrittenWhy": "B's field-level comments and deliberate generic defaults look curated rather than emitted."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 3,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A exposes raw operation ids like `delete_file_v1_files_file_id_delete` and per-call header bags, while B gives short verbs and built-in paging.",
+      "handwrittenWhy": "B's method names and iteration examples were clearly chosen by a person, not derived from paths."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 7,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A's field docs read cleanly but carry schema noise, and B's paging is nice yet shipped alongside a same-day deprecated duplicate.",
+      "handwrittenWhy": "Both carry machine fingerprints: suffixed schema exports on one side, identity pass-through wrappers on the other."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 3,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A inlines a huge anonymous response and names an update method after its own namespace; B uses named request and response types.",
+      "handwrittenWhy": "B is tidier but its verb-plus-noun names still track operation ids, so I cannot tell."
+    },
+    {
+      "pair": 6,
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "A returns `Promise<unknown>` for the one call it exposes, while B types a byte stream and lists what it can throw.",
+      "handwrittenWhy": "B's throws annotations and options namespace suggest a maintained surface someone shaped by hand."
+    },
+    {
+      "pair": 7,
+      "readabilityA": 7,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A models the resource and its error data carefully; B offers a paginator over a single-object fetch and yields `unknown`.",
+      "handwrittenWhy": "A's error fields carry domain-specific advice that only someone close to the API would add."
+    }
+  ]
+}

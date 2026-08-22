@@ -1,0 +1,81 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A is coherent, typed, and well documented.",
+      "handwrittenWhy": "A shows careful attention to runtime behavior."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 7,
+      "readabilityB": 8,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B provides a richer and safer error contract.",
+      "handwrittenWhy": "B reflects deliberate error modeling choices."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 5,
+      "readabilityB": 9,
+      "ergonomicsA": 4,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B has clear methods, pagination, and useful examples.",
+      "handwrittenWhy": "B uses concise names chosen for callers."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 7,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "a",
+      "note": "Both expose useful types and workable caller surfaces.",
+      "handwrittenWhy": "A has more deliberate domain and error modeling."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 4,
+      "readabilityB": 9,
+      "ergonomicsA": 4,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B replaces bulky signatures with clear domain methods.",
+      "handwrittenWhy": "B shows purposeful naming and request boundaries."
+    },
+    {
+      "pair": 6,
+      "readabilityA": 6,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 9,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B returns a useful stream and documents failures.",
+      "handwrittenWhy": "B uses task-focused names and practical examples."
+    },
+    {
+      "pair": 7,
+      "readabilityA": 8,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A has precise models and actionable error details.",
+      "handwrittenWhy": "A reflects careful treatment of domain semantics."
+    }
+  ]
+}
