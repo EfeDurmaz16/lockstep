@@ -792,10 +792,10 @@ Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses 
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| DFK | minutes and interventions to a kit the owner would import | unmeasured | unreached: 15 min, 8 interventions | recorded |
+| DFK | minutes and interventions to a kit the owner would import | unmeasured | before 15 min / 8 / unreached; after 1 min / 0 / importable | recorded |
 | DFM | audit findings split client / spec / harness | unmeasured | client 0 / spec 4 / harness 9 | recorded |
-| FRIC | distinct frictions by class | unmeasured | unmeasured | counted |
-| FIXED | share of blockers closed | unmeasured | unmeasured | reported |
+| FRIC | distinct frictions by class | unmeasured | 29 (13 blocker / 4 workaround / 12 annoyance) | counted |
+| FIXED | share of blockers closed | unmeasured | 5/13 | reported |
 | Four claims / M3C / MD / MN / MU2 / MSTAB / DET | no regress | held | held | no regress |
 
 ### Gates
@@ -806,10 +806,10 @@ Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses 
 | D2 declare then pick | closed | two targets, criteria first |
 | D3 kit dogfood | closed | DFK and a scratch kit |
 | D4 maintenance dogfood | closed | DFM split and uncovered languages |
-| D5 friction log | open | FRIC counted, nothing tidied away |
-| D6 fix blockers | open | FIXED and DFK again |
-| D7 language costing | open | LANGUAGE.md and a founder BLOCKED |
-| D8 report | open | REPORT.md, limitations, ranked backlog |
+| D5 friction log | closed | FRIC counted, nothing tidied away |
+| D6 fix blockers | closed | FIXED and DFK again |
+| D7 language costing | closed | LANGUAGE.md and a founder BLOCKED |
+| D8 report | closed | REPORT.md, limitations, ranked backlog |
 
 ### STEERING
 
@@ -825,10 +825,11 @@ Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses 
 - Modifying any repository other than this one.
 - Adding an execution language, publishing, or opening the repository.
 - Any live write to a first-party or third-party API.
+- Adding an execution language. Costed in `experiments/dogfood/LANGUAGE.md`. Founder's decision.
 
 ### Attempt
 
-D5 writes the friction log from D3 and D4 without tidying the wording.
+Dogfood D1–D8 is closed. Do not reopen the aesthetic panel.
 
 ### Work log
 
@@ -836,4 +837,9 @@ D5 writes the friction log from D3 and D4 without tidying the wording.
 - D1: `experiments/dogfood/INVENTORY.md`. pay-kit is the only multi-language shipped-SDK hit. No clean founder OpenAPI without an SDK. OSP, FIDES, OAPS, Switchboard, Aspendos have no checkout. Hash `9c9652a`.
 - D2: criteria first in `experiments/dogfood/TARGETS.md`. Kit: Grain commerce seed (5 ops). Maintenance: pay-kit. Hash `ae9bd52`.
 - D3: Grain scratch kit used, not just generated. DFK unreached (15 min, 8 interventions). Node cannot import `sdk.ts`. Check fails on dotted Python ids. Hash `67d4cb2`.
+- D4: pay-kit adapt/check/trust/audit in scratch. DFM client 0 / spec 4 / harness 9. NOT COVERED 7. Hash `28e0d52`.
+- D5: `experiments/dogfood/FRICTION.md`. FRIC 29. Hash `0ece5f0`.
+- D6: F01 F02 F03 F05 F08. DFK after 1 min / 0 interventions. Check green. Hash `38fcb64`.
+- D7: `experiments/dogfood/LANGUAGE.md`. Go cheapest execute, Rust most valuable. Implement nothing. Hash `bfbb9c4`.
+- D8: `experiments/dogfood/REPORT.md`. FIXED 5/13. Would not use it tomorrow: no product API, and Grain names are unshippable. Hash pending.
 
