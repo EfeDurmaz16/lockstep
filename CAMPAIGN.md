@@ -604,7 +604,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 | MD | DX rubric | no regress | unmeasured this cycle | no regress |
 | M3C | four claims by size band | no regress | unmeasured this cycle | no regress |
 | MN | handwritten naming agreement | no regress | unmeasured this cycle | no regress |
-| M4 | `pnpm check` | green (349) | green (353) | green |
+| M4 | `pnpm check` | green (349) | green (354) | green |
 | DET | generate twice, identical bytes | holds | unmeasured this cycle | holds |
 
 ### Gates
@@ -612,7 +612,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 | Gate | Status | Exit |
 | --- | --- | --- |
 | P1 structural diff | closed | twelve dimensions, five vendors, excerpts next to the table, no conclusions |
-| P2 hypotheses | open | ranked falsifiable list in `experiments/parity/HYPOTHESES.md` |
+| P2 hypotheses | closed | ranked falsifiable list in `experiments/parity/HYPOTHESES.md` |
 | P3 first cluster | open | emitter change with tests; MD, M3C, MN, DET, four claims hold |
 | P4 family-2 re-run | open | MB2 measured with both numbers |
 | P5 second cluster | open | only if P4 moved MB2 |
@@ -622,7 +622,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 ### STEERING
 
 - Read kit and compare STEERING. The panel stays frozen. Do not change the excerpt rule.
-- P1 is measurement only. Do not change the emitter. Do not start P2 until this cycle is committed.
+- P1 is measurement only. P2 is ranking only. Do not change the emitter until P3. Do not start P3 until this cycle is committed.
 - Vercel is the second Speakeasy, pinned `@vercel/sdk@1.28.21` under `/tmp/lockstep-compare-vercel`. It is not a C1 opponent. Do not substitute DigitalOcean.
 - The frozen picker still matches Polar to a model type and Anthropic to a reexport. Record that. Do not retarget after a look.
 - Two measured attempts per hypothesis, then stop.
@@ -635,9 +635,10 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 
 ### Attempt
 
-P1: take the excerpt the frozen picker would take now for OpenAI, Cloudflare, Anthropic, Polar, and Vercel, and write the structural table. No emitter change.
+DONE. P2 is closed. Cluster A is H-params, H-tells, H-examples. Do not start P3 until this cycle is committed.
 
 ### Work log
 
 - P1: `experiments/parity/DIFF.md`. Same generate path as K14: first alphabetical resource, 30+30, anonymized. First resources: openai `admin-api-keys`, cloudflare `access-application-scoped-policies`, anthropic `ack-beta-true`, polar `benefit-grants`, vercel `access-groups`. Polar file is a model type. Anthropic file is a reexport (fallback). Vercel install was `/tmp/lockstep-compare-vercel` with `--ignore-scripts`. No conclusions. P2 not started. Hash `7596855`.
+- P2: `experiments/parity/HYPOTHESES.md`. Ranked before any emitter change. Cluster A (one mechanism): named param types, drop `operationId` from the visible doc, stop dummy examples. Leftover IR names wait. Overloads not observed. Return wrappers and property composition already ours. MB2 still 0/5. P3 not started.
 
