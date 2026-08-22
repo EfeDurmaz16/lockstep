@@ -677,8 +677,8 @@ Law: `docs/rival-campaign-prompt.md`. Compare C7 is closed. Parity is closed. Th
 | R2 B-model vs generators | closed | MU2 for every declared pair |
 | R3 mechanical column | closed | MECH2 table from C4 files |
 | R4 picker repair and final panel | closed | MBF; previous MB annotated |
-| R5 rival scorecard | open | one page; limitations match |
-| R6 cheap fixes | open | only small fixable items from R5 |
+| R5 rival scorecard | closed | one page; limitations match |
+| R6 cheap fixes | closed | only small fixable items from R5 |
 
 ### STEERING
 
@@ -696,7 +696,7 @@ Law: `docs/rival-campaign-prompt.md`. Compare C7 is closed. Parity is closed. Th
 
 ### Attempt
 
-R5: write the rival scorecard from cells only. No public sentence that outruns a cell.
+DONE. Rival gates R1-R6 are closed. Do not pad. The panel is closed.
 
 ### Work log
 
@@ -704,5 +704,7 @@ R5: write the rival scorecard from cells only. No public sentence that outruns a
 - R1: family-2 roster is Stainless (openai, cloudflare, anthropic), Speakeasy (polar, vercel), Fern (elevenlabs). DigitalOcean is Kiota. Adyen is not Fern. Evidence in `experiments/rival/PROVENANCE.md`. Hash `e838fe4`.
 - R2: declared Cloudflare Stainless, Polar Speakeasy, ElevenLabs Fern. Mapped MU2 **47/48 vs 47/48**. Raw 53/54 vs 47/54 includes empty vendor nested keys. Lockstep cursor miss: opus `paginate` on Fern. Generator miss: grok Fern create-read. Hash `9b0f5fe`.
 - R3: MECH2 sourced from C4. Nothing new was run. Fern and Vercel missing from C4. Vendor G/H stay NOT COMPARABLE. D is a fact. Hash `b4c3e83`.
-- R4: picker is first shared resource. DECLARE before scores. MBF **0/7**. Twilio NOT COMPARABLE. Stripe is `account` on both sides, not `accept` vs AccountLink. Previous MB annotated as mismatched-picker. Panel closed. Hash pending.
+- R4: picker is first shared resource. DECLARE before scores. MBF **0/7**. Twilio NOT COMPARABLE. Stripe is `account` on both sides, not `accept` vs AccountLink. Previous MB annotated as mismatched-picker. Panel closed. Hash `a55dde0`.
+- R5: `experiments/rival/SCORECARD.md`. Wins: four claims, Harbor weight, C6 1/1 vs openapi-ts. Losses: MBF 0/7, handwritten B 21/27, one Fern `paginate` miss. MU2 mapped is a tie. Hash pending.
+- R6: nothing cheap. Cursor rename already refuted. Binary returns and Twilio names stay future work. Hash pending.
 

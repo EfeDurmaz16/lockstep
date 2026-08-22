@@ -56,7 +56,7 @@ pnpm lockstep diff --observe
 
 `generate` writes the kit folder: SDKs, CLI, MCP, docs, CI, and a README that says how to regenerate. That folder is theirs. It does not claim to beat a hand-written SDK.
 
-`check` starts a local reference server from the model and proves four claims. That is not a published-client audit. M3C is 22/24 on the 24 corpus specs with 30 or fewer operations, 18/23 on the 23 specs with 31 to 100 operations, and 7/10 on a deterministic sample of the first 10 corpus specs over 100 operations. 41 specs over 100 were not in that sample. Five vendor slices pass. A blind panel still ships the vendor on most pairs. MB is 2/13 after the K15 rerun. Linear and Shopify were dropped for no official REST OpenAPI.
+`check` starts a local reference server from the model and proves four claims. That is not a published-client audit. M3C is 22/24 on the 24 corpus specs with 30 or fewer operations, 18/23 on the 23 specs with 31 to 100 operations, and 7/10 on a deterministic sample of the first 10 corpus specs over 100 operations. 41 specs over 100 were not in that sample. Five vendor slices pass. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48.
 
 `trust` is the integrator command. It GETs the live base URL, judges the spec against the wire, and names published-SDK lag from the adapter registry. No accounts.
 
