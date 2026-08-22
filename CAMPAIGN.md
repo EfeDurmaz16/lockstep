@@ -655,3 +655,51 @@ Parity campaign closed. Next work is outside this prompt.
 - P6: family 3 once, same prompt, no tuning. stripe and twilio, ours is B both. MB3 **0/2**. Stripe 1 ours (error subclasses) / 2 vendor (AccountLink types and docs). Twilio 3 vendor. MBHW 0/6. Frozen picker matched Stripe to AccountLink while ours is `quotes`. Do not retarget. Hash `279bd49`.
 - P7: `experiments/parity/REPORT.md`. Limitations updated. Honest sentence: dump-tells closed, durable family-2 majority not bought. Hash `279bd49`.
 
+## Rival campaign
+
+Law: `docs/rival-campaign-prompt.md`. Compare C7 is closed. Parity is closed. This campaign measures commercial generators on B-model and the mechanical column, then repairs the picker once.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| MU2 | B-model vs commercial generators | unmeasured | unmeasured | measured next to Stripe/Slack |
+| MECH2 | C4 mechanical column for family 2 | unread | unread | every cell sourced |
+| MBF | final panel after picker repair | unset | unset | recorded once |
+| MD / M3C / MN / DET | no regress | held | held | no regress |
+| M4 | `pnpm check` | green (369) | green (371) | green |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| R1 provenance including Fern | closed | family-2 roster with cited evidence |
+| R2 B-model vs generators | open | MU2 for every declared pair |
+| R3 mechanical column | open | MECH2 table from C4 files |
+| R4 picker repair and final panel | open | MBF; previous MB annotated |
+| R5 rival scorecard | open | one page; limitations match |
+| R6 cheap fixes | open | only small fixable items from R5 |
+
+### STEERING
+
+- Read kit, compare, and parity STEERING. C7 is closed. Do not retarget C1 opponents.
+- Declare subsets before scores. Report losses as loudly as wins.
+- Learn patterns. Do not copy vendor source, comments, or example prose.
+- Vendor live behaviour on a spec-derived server is NOT COMPARABLE.
+- After R4 the panel is closed.
+
+### BLOCKED
+
+- Any change to DECISIONS law, a model in the generation path, publishing, opening the repository, or adding an execution language.
+- Dropping an axis or opponent because the result is unflattering.
+- Any further panel change after R4.
+
+### Attempt
+
+R2: declare the B-model subset, then measure MU2 against one Stainless, one Speakeasy, and the Fern pair.
+
+### Work log
+
+- rival-start: C7 closed (`c2fdebe`). R1 open.
+- R1: family-2 roster is Stainless (openai, cloudflare, anthropic), Speakeasy (polar, vercel), Fern (elevenlabs). DigitalOcean is Kiota. Adyen is not Fern. Evidence in `experiments/rival/PROVENANCE.md`. Hash pending.
+
