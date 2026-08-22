@@ -16,19 +16,22 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `cli.ts` | Resource-oriented CLI |
 | `mcp.ts` | Job-grouped MCP. Cap 15 tools |
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
-
-`lockstep adapt` writes a draft that calls the official package. Review it before audit. That is not this generate output.
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
-| `AGENTS.md` | Agent commands: check, generate, diff, audit |
+| `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |
 | `ci/lockstep.yml` | Leftover workflow: inspect, generate, check, diff --observe, audit |
 | `openapi.yaml` | Copy of the input spec when generate is given a file |
 | `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
+| `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |
+| `py.typed` | PEP 561 marker next to `sdk.py` |
+| `pyproject.toml` | Python package metadata and setuptools build |
 | `lockstep.lock` | Frozen names and doc comments. Generate reads it. A model never runs here |
 | `skills/` | Agent skills that match CLI `resource verb` names |
 
 Sanitize operation ids by default. Pass `--no-sanitize` only when you need the raw OpenAPI ids.
 
-`lockstep polish` writes prose-only doc comments into `lockstep.lock`. Re-run generate after polish. Same spec plus same lockfile is identical bytes.
+`lockstep adapt` writes a draft that calls the official package. Review it before audit. That is not this generate output.
+
+`lockstep polish` writes prose-only doc comments into `lockstep.lock`. Re-run generate after polish. `lockstep upgrade` applies a naming bump to frozen units only after `--accept`. Same spec plus same lockfile is identical bytes.
 
 Generation is not verification. `lockstep check` compares generated TypeScript and Python to a local reference server. `lockstep audit` compares the clients you already ship to live HTTP.
 

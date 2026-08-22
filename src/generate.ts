@@ -2291,6 +2291,7 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 
 - Test: \`lockstep check\`
 - Regenerate: \`lockstep generate\`
+- Accept a naming bump: \`lockstep upgrade\`
 - Inspect: \`lockstep inspect\`
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
@@ -2655,10 +2656,40 @@ python:
 `;
 }
 
+function packageSlug(api: ApiIR): string {
+  return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
+}
+
+function generatePackageJson(api: ApiIR): string {
+  const name = packageSlug(api);
+  return `${JSON.stringify(
+    {
+      name,
+      version: "0.0.0",
+      type: "module",
+      exports: {
+        ".": {
+          types: "./sdk.ts",
+          default: "./sdk.ts",
+        },
+      },
+      types: "./sdk.ts",
+      sideEffects: false,
+      engines: { node: ">=18" },
+    },
+    null,
+    2,
+  )}\n`;
+}
+
 function generatePyProject(api: ApiIR, floor: string): string {
   const parsed = parsePythonFloor(floor);
-  const slug = api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
-  return `[project]
+  const slug = packageSlug(api);
+  return `[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
 name = ${JSON.stringify(slug)}
 version = "0.0.0"
 requires-python = ${JSON.stringify(pythonRequires(parsed))}
@@ -2666,6 +2697,9 @@ dependencies = [
   "httpx>=0.27.0",
   "typing-extensions>=4.1.0; python_version < '3.11'",
 ]
+
+[tool.setuptools]
+py-modules = ["sdk"]
 `;
 }
 
@@ -2677,6 +2711,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
+    "package.json": generatePackageJson(api),
+    "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),

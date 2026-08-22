@@ -9,6 +9,7 @@ Provider loop
   inspect [openapi]                         read the model
   generate [openapi] [--out dir]            kit: SDKs, CLI, MCP, docs, CI, project file
   polish [openapi] [--out dir] [--review]   prose-only docs into lockstep.lock
+  upgrade [openapi] [--out dir] [--accept key]  apply a frozen naming bump
   check [openapi]                           four claims vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
   serve [openapi] [--port N]                reference server from the model
@@ -70,7 +71,8 @@ Uses api.spec in lockstep.yaml when the path is omitted.
   generate: `lockstep generate [openapi] [--out dir] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, MCP, docs, skills,
-ci/lockstep.yml, and when the spec is passed, openapi.yaml plus lockstep.yaml.
+ci/lockstep.yml, package.json, py.typed, and when the spec is passed,
+openapi.yaml plus lockstep.yaml.
 Sanitize operation ids by default.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
@@ -90,6 +92,17 @@ short phrase is rejected.
 Auto-accept is the default. --review prints the rejection report.
 --proposals file applies an explicit list instead of the IR draft.
 Re-running an unchanged spec is a no-op.
+Uses api.spec and generate.out from lockstep.yaml when omitted.
+`,
+  upgrade: `lockstep upgrade [openapi] [--out dir] [--accept key] [--accept-all]
+
+Show which frozen lockfile units the current naming policy would
+change. A unit whose source hash is unchanged stays frozen until it
+is accepted. --accept takes a unit key, METHOD /path, or operation
+id and may be repeated. --accept-all accepts every pending unit.
+
+Writes lockstep.lock and regenerates only when at least one unit is
+accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [openapi] [--limit N]

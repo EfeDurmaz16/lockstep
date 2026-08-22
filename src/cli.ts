@@ -7,6 +7,7 @@ import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
+import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
@@ -102,6 +103,7 @@ const VALUE_FLAGS = new Set([
   "--import",
   "--from-dir",
   "--sandbox",
+  "--accept",
   "--date",
   "--dir",
   "--lang",
@@ -236,6 +238,37 @@ async function polish(argv: string[]): Promise<void> {
   });
   writeGenerated(out, files.files);
   process.stdout.write(formatPolishReview(result, argv.includes("--review") ? lockfile : undefined));
+  process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+}
+
+async function upgrade(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const file = specFrom(argv, project);
+  const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
+  if (!existsSync(file)) {
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+  }
+  const specText = readFileSync(file, "utf8");
+  const ir = parseOpenApi(file, specText, project?.overlay);
+  const lockPath = join(out, LOCKFILE_NAME);
+  if (!existsSync(lockPath)) {
+    process.stderr.write("Need lockstep.lock. Run lockstep generate first.\n");
+    process.exit(2);
+  }
+  const lockfile = parseLockfile(JSON.parse(readFileSync(lockPath, "utf8")));
+  const accept = argv.includes("--accept-all") ? "all" : argsAll("--accept", argv);
+  const result = applyUpgrade(ir, lockfile, project?.naming, accept);
+  process.stdout.write(formatUpgrade(result));
+  if (!result.accepted.length) return;
+  const files = generateSurfaces(ir, {
+    sanitizeIds: !argv.includes("--no-sanitize"),
+    pythonFloor: project?.pythonFloor,
+    specText,
+    naming: project?.naming,
+    style: project?.style,
+    lockfile: result.lock,
+  });
+  writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
 }
 
@@ -426,6 +459,7 @@ async function main(): Promise<void> {
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
   if (command === "polish") return polish(argv);
+  if (command === "upgrade") return upgrade(argv);
   if (command === "check") {
     if (arg("--ir", argv)) return check(argv);
     const project = projectOf(argv);

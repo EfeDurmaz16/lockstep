@@ -41,4 +41,5 @@ Harbor code-mode MCP completed 20/20 bakeoff tasks. That is not a paid-LLM sessi
 - The kit folder is theirs. Nothing in it calls a Lockstep server. Go is generated only
 - `lockstep.lock` freezes names and polished doc comments. Same spec plus same lockfile is identical bytes. Without the lockfile the output is the unpolished deterministic form
 - `lockstep polish` may change prose only. It does not rename methods. It is not a ship vote against a vendor SDK. On the declared three specs the completeness instrument moved from 4/4/4 unanswered to 0/1/2. MQ all-four did not move
-- Generated kits still fail PKG-01 through PKG-05 and PKG-08: there is no `package.json` or `py.typed` yet
+- Generated kits pass the PKG-01 through PKG-08 auto-checkers on the frozen DX set. MD mean is 98.8 (was 86.9). TypeScript `exports` points at `./sdk.ts`. There is no build and no dist, so a plain Node consumer cannot import the kit as a compiled package. `pnpm add ./` is source delivery. SSE still fails TS-07, PY-03, and PY-05. That is not a claim the kit beats a vendor SDK
+- `lockstep upgrade` shows a naming bump and writes it only for accepted units. A frozen unit (unchanged source hash) does not move without `--accept`

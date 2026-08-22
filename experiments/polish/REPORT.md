@@ -38,21 +38,29 @@ Keep polish. Vendor calibration on the frozen Stripe excerpt was 6 unanswered. T
 
 ## What it cost
 
-Nothing on the four claims, M3C, MD, MN, MI, MU2, DET, or M4.
+Nothing on the four claims, M3C, MN, MI, MU2, DET, or M4. MD rose after W8 packaging, not because polish changed names.
 
 | Metric | Value | Note |
 | --- | --- | --- |
-| Four claims | green | `pnpm check` 409 tests, including Harbor / polar-slice / pokeapi-slice |
+| Four claims | green | Harbor / polar-slice / pokeapi-slice |
 | M3C | 22/24, 18/23, 7/10 | cited from the existing corpus; no new generation-lab run |
-| MD | 86.9 | re-scored on the frozen DX set |
+| MD | 98.8 | was 86.9 at W7; packaging closed the PKG fails |
 | MN handwritten | 107/549 (19.5%) | unchanged; polish does not rename |
 | MI | 60/60 incidents, 10/10 rules | Harbor re-score |
 | MU2 | 47/48 vs 47/48 | not re-run; names identical |
 | DET | pass | lockfile tests |
 | M4 | green | this check |
 | Cold start | 6 min | existing M2 on PokeAPI |
-| PKG-01..05, PKG-08 | fail | no `package.json` or `py.typed` yet |
+
+## Leftovers (W8)
+
+| Rule | After |
+| --- | --- |
+| PKG-01 through PKG-08 | auto-checkers pass on harbor, widget, polar-slice, pokeapi-slice, sse |
+| TypeScript delivery | `exports` points at `./sdk.ts`. No build, no dist. Source-only. Python has a real pyproject |
+| SSE leftover | TS-07, PY-03, PY-05 still fail |
+| `lockstep upgrade` | Harbor `GET /v1/customers/{id}` stays `get` without accept; becomes `retrieve` with `--accept` |
 
 ## Knobs
 
-`generate.fullDocs` default true. `generate.conventionalOrder` and `generate.blankLineRhythm` default false. `lockstep polish` writes lockfile prose. `lockstep generate` reads the lockfile and never runs a model.
+`generate.fullDocs` default true. `generate.conventionalOrder` and `generate.blankLineRhythm` default false. `lockstep polish` writes lockfile prose. `lockstep generate` reads the lockfile and never runs a model. `lockstep upgrade` applies a frozen naming bump only after `--accept`.

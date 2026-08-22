@@ -7,6 +7,7 @@ describe("cli help", () => {
     expect(help).toContain("inspect [openapi]");
     expect(help).toContain("generate [openapi]");
     expect(help).toContain("polish [openapi]");
+    expect(help).toContain("upgrade [openapi]");
     expect(help).toContain("audit [--config lockstep.yaml]");
     expect(help).toContain("trust [openapi]");
     expect(help).toContain("Integrator");
@@ -39,6 +40,7 @@ describe("cli help", () => {
 
   it("explains a single command", () => {
     expect(formatHelp("check")).toContain("four claims");
+    expect(formatHelp("upgrade")).toContain("--accept");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");
     expect(formatHelp("nope")).toContain("unknown command nope");

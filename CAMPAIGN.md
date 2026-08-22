@@ -734,7 +734,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | MDLT | three addition hypotheses | unmeasured | fullDocs kept (MQ 0→64.3%); order and rhythm reverted | keep what moves MQ or MD |
 | MPOL | polish vs W4 instrument and MQ | W4 ours 4/4/4 mean 4.0 | W4 0/1/2 mean 1.0; MQ unchanged | reported |
 | MSTAB | names and doc keys after a naming bump | unmeasured | 100% with lockfile; lower without | 100% with lockfile |
-| MU2 / MN / MD / M3C / MI / DET / M4 | no regress | held | MD 98.8 (was 86.9); others held | no regress |
+| MU2 / MN / MD / M3C / MI / DET / M4 | no regress | held | MD 98.8 (was 86.9; PKG auto-pass, TS source-only); others held | no regress |
 
 ### Gates
 
@@ -782,5 +782,5 @@ W8 is closed. The polish campaign is complete.
 - W5: `lockstep polish` writes IR-only prose into the lockfile. Harbor 12, polar-slice 13, pokeapi-slice 2 accepted. Rejection tests cover extra keys, unknown terms, vendor phrases, and signature drift. DET holds. Hash `48d7ee0`.
 - W6: W4 instrument 4/4/4 → 0/1/2. MQ unchanged (fullDocs ceiling). Names identical. Keep polish. Hash `0c51236`.
 - W7: MD 86.9, MI 60/60, four claims green, M3C cited not re-labbed. PKG-01..05 and PKG-08 still fail. Knobs documented. Hash `7c23047`.
-- W8: PKG-01 through PKG-08 pass on the frozen DX set. MD 86.9 → 98.8. SSE still fails TS-07, PY-03, PY-05. Harbor get stays get without accept and becomes retrieve with `--accept`. Hash pending.
+- W8: PKG-01 through PKG-08 auto-checkers pass on the frozen DX set. MD 86.9 → 98.8. TypeScript `exports` points at `./sdk.ts` (source-only; no dist). SSE still fails TS-07, PY-03, PY-05. Harbor get stays get without accept and becomes retrieve with `--accept`. Hash pending.
 
