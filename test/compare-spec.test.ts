@@ -8,6 +8,7 @@ import {
   compareSpecIssues,
   parseCompareInstruments,
   parseCompareSpec,
+  publishedInstall,
 } from "../src/compare-spec.js";
 
 const SPEC = resolve("docs/compare-spec.md");
@@ -93,6 +94,12 @@ describe("compare opponent matrix", () => {
       expect(row.command.length).toBeGreaterThan(20);
     }
     expect(compareSpecIssues(markdown)).toEqual([]);
+    expect(markdown).toContain("openapi-generator-cli-7.19.0.jar");
+    expect(markdown).not.toContain("docker run");
+    expect(publishedInstall("npm install --ignore-scripts --prefix /tmp/lockstep-compare-stripe stripe@22.5.0")).toEqual({
+      pkg: "stripe",
+      version: "22.5.0",
+    });
   });
 
   it("rejects a missing opponent and a latest pin", () => {

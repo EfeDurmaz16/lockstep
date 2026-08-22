@@ -41,6 +41,7 @@ import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport }
 import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { formatCompareB, runCompareB } from "./compare-b.js";
+import { formatCompareMech, runCompareMech } from "./compare-mech.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -461,6 +462,20 @@ async function main(): Promise<void> {
       opponents: opponents.length ? opponents : undefined,
     });
     process.stdout.write(formatCompareB(report));
+    process.stdout.write(`${out}\n`);
+    return;
+  }
+  if (command === "compare-mech") {
+    const out = resolve(arg("--out", argv) ?? "experiments/compare/mech");
+    const opponents = argsAll("--opponent", argv) as import("./compare-spec.js").CompareOpponentId[];
+    const report = await runCompareMech({
+      root: process.cwd(),
+      out,
+      generator: !argv.includes("--no-generator") && !argv.includes("--no-docker"),
+      install: !argv.includes("--no-install"),
+      opponents: opponents.length ? opponents : undefined,
+    });
+    process.stdout.write(formatCompareMech(report));
     process.stdout.write(`${out}\n`);
     return;
   }

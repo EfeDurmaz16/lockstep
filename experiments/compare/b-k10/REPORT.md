@@ -1,57 +1,62 @@
 # Compare instrument B-walker
 
-Date 2026-08-22. docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec.
+Date 2026-08-22. docs-run and K10 specs; vendor cells on a spec-derived server are NOT COMPARABLE; comparable cells are lockstep, raw-fetch, and openapi-generator from the 7.19.0 jar.
 
 This row is discoverability, not usability. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family. Wrong guesses are counted before the first success.
 
+Vendor cells on a spec-derived reference server are NOT COMPARABLE. The server is derived from the spec. The vendor client targets the live API. A fair vendor comparison is the audit path, not this instrument.
+
 First Polar published cell (walker, 2026-08-22): 2/5, 24 wrong guesses. B walked the object tree and ranked alias tokens. Polar 0.49.0 get takes { id }; the first positional call returned an HTTP error and later shapes were skipped. The two finished tasks were missing and rate-limit. That number is not a Polar SDK score.
-Polar re-run (adapt driver): still 2/5, now 0 wrong guesses. The driver invoked customers.get, customers.list, and customers.create. The three misses are Polar inbound validation against the polar-slice Customer (id and email), not missing methods.
+Polar re-run (adapt driver): still 2/5, now 0 wrong guesses. The driver invoked customers.get, customers.list, and customers.create. The three misses are Polar inbound validation against the polar-slice Customer (id and email), not missing methods. Kept as history. Not a Polar SDK score.
 K10 slices (stripe 16, polar 16, cloudflare 16, square 16, adyen 12) were frozen in the kit campaign. Using them is not spec-shopping.
 
-| Spec | Opponent | Family | completed | attempted | wrong guesses | source reads | note |
-| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| stripe | openapi-generator-ts | free-generator | 0 | 0 | 0 | 0 | openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock |
-| stripe | polar | commercial-generator | 0 | 0 | 0 | 0 | skip: polar has no artifact for the stripe K10 slice |
-| stripe | stripe | handwritten-mature | 0 | 7 | 0 | 0 |  |
-| stripe | resend | handwritten-small | 0 | 0 | 0 | 0 | skip: resend has no artifact for the stripe K10 slice |
-| stripe | raw-fetch | no-sdk | 2 | 7 | 40 | 0 |  |
-| stripe | lockstep | lockstep | 6 | 7 | 10 | 0 |  |
-| polar | openapi-generator-ts | free-generator | 0 | 0 | 0 | 0 | openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock |
-| polar | polar | commercial-generator | 2 | 5 | 0 | 0 |  |
-| polar | stripe | handwritten-mature | 0 | 0 | 0 | 0 | skip: stripe has no artifact for the polar K10 slice |
-| polar | resend | handwritten-small | 0 | 0 | 0 | 0 | skip: resend has no artifact for the polar K10 slice |
-| polar | raw-fetch | no-sdk | 3 | 5 | 24 | 0 |  |
-| polar | lockstep | lockstep | 2 | 5 | 40 | 0 |  |
-| cloudflare | openapi-generator-ts | free-generator | 0 | 0 | 0 | 0 | openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock |
-| cloudflare | cloudflare | commercial-generator | 0 | 0 | 0 | 0 | harness defect: B bound 6 of 16 adapt-mapped methods |
-| cloudflare | stripe | handwritten-mature | 0 | 0 | 0 | 0 | skip: stripe has no artifact for the cloudflare K10 slice |
-| cloudflare | resend | handwritten-small | 0 | 0 | 0 | 0 | skip: resend has no artifact for the cloudflare K10 slice |
-| cloudflare | raw-fetch | no-sdk | 2 | 6 | 33 | 0 |  |
-| cloudflare | lockstep | lockstep | 3 | 6 | 26 | 0 |  |
-| square | openapi-generator-ts | free-generator | 0 | 0 | 0 | 0 | openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock |
-| square | polar | commercial-generator | 0 | 0 | 0 | 0 | skip: polar has no artifact for the square K10 slice |
-| square | stripe | handwritten-mature | 0 | 0 | 0 | 0 | skip: stripe has no artifact for the square K10 slice |
-| square | resend | handwritten-small | 0 | 0 | 0 | 0 | skip: resend has no artifact for the square K10 slice |
-| square | raw-fetch | no-sdk | 3 | 6 | 24 | 0 |  |
-| square | lockstep | lockstep | 2 | 6 | 32 | 0 |  |
-| adyen | openapi-generator-ts | free-generator | 0 | 0 | 0 | 0 | openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock |
-| adyen | polar | commercial-generator | 0 | 0 | 0 | 0 | skip: polar has no artifact for the adyen K10 slice |
-| adyen | stripe | handwritten-mature | 0 | 0 | 0 | 0 | skip: stripe has no artifact for the adyen K10 slice |
-| adyen | adyen | handwritten-small | 0 | 0 | 0 | 0 | adyen load failed: adyen 32.0.0 has no documented reference-server URL; refusing live TEST |
-| adyen | raw-fetch | no-sdk | 1 | 5 | 32 | 0 |  |
-| adyen | lockstep | lockstep | 4 | 5 | 9 | 0 |  |
+## lockstep vs raw-fetch
 
-## stripe / stripe
+These cells are comparable: same spec, same reference server.
 
-| Kind | Ask | Result | wrong guesses | guesses |
-| --- | --- | --- | ---: | --- |
-| read | Read one customers record. | Error | 0 | customers.retrieve |
-| list-filter | List customers with a filter. | Error | 0 | customers.list |
-| cursor | Follow the cursor to the next page of customers. | cursor failed | 0 | customers.list |
-| nested | Fetch the nested accept collection. | Error | 0 | quotes.accept |
-| create-read | Create a customers record then read it back. | create-read failed | 0 | customerSessions.create |
-| missing | Read a customers id that does not exist. | expected 404 | 0 | customers.retrieve |
-| rate-limit | Call a customers read that is rate limited. | expected 429 or a retried read | 0 | customers.retrieve |
+Losses (lockstep finishes fewer tasks than raw-fetch): polar 2/5 vs 3/5; square 2/6 vs 3/6.
+Wins: stripe 6/7 vs 2/7; cloudflare 3/6 vs 2/6; adyen 4/5 vs 1/5.
+
+| Spec | lockstep | raw-fetch | Winner |
+| --- | ---: | ---: | --- |
+| stripe | 6/7 | 2/7 | lockstep |
+| polar | 2/5 | 3/5 | raw-fetch |
+| cloudflare | 3/6 | 2/6 | lockstep |
+| square | 2/6 | 3/6 | raw-fetch |
+| adyen | 4/5 | 1/5 | lockstep |
+
+| Spec | Opponent | Family | result | wrong guesses | source reads | note |
+| --- | --- | --- | --- | --- | ---: | --- |
+| stripe | openapi-generator-ts | free-generator | openapi-generator failed: [main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - No .openapi-generator-ignore file found. |  |  | openapi-generator failed: [main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - No .openapi-generator-ignore file found. |
+| stripe | polar | commercial-generator | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| stripe | stripe | handwritten-mature | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| stripe | resend | handwritten-small | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| stripe | raw-fetch | no-sdk | 2/7 | 40 | 0 |  |
+| stripe | lockstep | lockstep | 6/7 | 10 | 0 |  |
+| polar | openapi-generator-ts | free-generator | openapi-generator load failed: Cannot find module '/Users/efebarandurmaz/oss/lockstep/experiments/compare/openapi-ts/polar/models/Null.js' imported from /Users/efebarandurmaz/oss/lockstep/experiments/compare/openapi-ts/polar/models/CustomerSubscriptionUpdate.js |  |  | openapi-generator load failed: Cannot find module '/Users/efebarandurmaz/oss/lockstep/experiments/compare/openapi-ts/polar/models/Null.js' imported from /Users/efebarandurmaz/oss/lockstep/experiments/compare/openapi-ts/polar/models/CustomerSubscriptionUpdate.js |
+| polar | polar | commercial-generator | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| polar | stripe | handwritten-mature | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| polar | resend | handwritten-small | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| polar | raw-fetch | no-sdk | 3/5 | 24 | 0 |  |
+| polar | lockstep | lockstep | 2/5 | 40 | 0 |  |
+| cloudflare | openapi-generator-ts | free-generator | openapi-generator failed: | Error count: 8, Warning count: 6601 |  |  | openapi-generator failed: | Error count: 8, Warning count: 6601 |
+| cloudflare | cloudflare | commercial-generator | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| cloudflare | stripe | handwritten-mature | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| cloudflare | resend | handwritten-small | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| cloudflare | raw-fetch | no-sdk | 2/6 | 33 | 0 |  |
+| cloudflare | lockstep | lockstep | 3/6 | 26 | 0 |  |
+| square | openapi-generator-ts | free-generator | openapi-generator failed: | Error count: 3, Warning count: 1264 |  |  | openapi-generator failed: | Error count: 3, Warning count: 1264 |
+| square | polar | commercial-generator | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| square | stripe | handwritten-mature | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| square | resend | handwritten-small | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| square | raw-fetch | no-sdk | 3/6 | 24 | 0 |  |
+| square | lockstep | lockstep | 2/6 | 32 | 0 |  |
+| adyen | openapi-generator-ts | free-generator | openapi-generator load failed: Unexpected token '.' |  |  | openapi-generator load failed: Unexpected token '.' |
+| adyen | polar | commercial-generator | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| adyen | stripe | handwritten-mature | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| adyen | adyen | handwritten-small | NOT COMPARABLE |  |  | NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API |
+| adyen | raw-fetch | no-sdk | 1/5 | 32 | 0 |  |
+| adyen | lockstep | lockstep | 4/5 | 9 | 0 |  |
 
 ## stripe / raw-fetch
 
@@ -76,16 +81,6 @@ K10 slices (stripe 16, polar 16, cloudflare 16, square 16, adyen 12) were frozen
 | create-read | Create a customers record then read it back. | ok | 1 | customers.customers, customers.create, customers.customers |
 | missing | Read a customers id that does not exist. | ok | 0 | customers.customers |
 | rate-limit | Call a customers read that is rate limited. | ok | 0 | customers.customers |
-
-## polar / polar
-
-| Kind | Ask | Result | wrong guesses | guesses |
-| --- | --- | --- | ---: | --- |
-| read | Read one customers record. | SDKValidationError | 0 | customers.get |
-| list-filter | List customers with a filter. | ResponseValidationError | 0 | customers.list |
-| create-read | Create a customers record then read it back. | create-read failed | 0 | customers.create |
-| missing | Read a customers id that does not exist. | ok | 0 | customers.get |
-| rate-limit | Call a customers read that is rate limited. | ok | 0 | customers.get |
 
 ## polar / raw-fetch
 

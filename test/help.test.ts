@@ -32,6 +32,7 @@ describe("cli help", () => {
     expect(help).toContain("incident-rules");
     expect(help).toContain("compare-raw");
     expect(help).toContain("compare-b");
+    expect(help).toContain("compare-mech");
   });
 
   it("explains a single command", () => {

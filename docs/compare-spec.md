@@ -4,6 +4,8 @@ Written 2026-08-22 for Compare gates C1 and C2. This file freezes the opponent m
 
 Amended 2026-08-22, same day, before C7: D reports coverage as a fact, not a win; K (ecosystem) and L (interface stability) added. The amendment is from campaign STEERING, not from a score.
 
+Amended 2026-08-22, same day: family 1 command uses the 7.19.0 jar instead of Docker. The amendment is from campaign STEERING so a missing Docker socket cannot empty the free-generator column. Version, generator, and flags stay documented defaults: `-g`, `-i`, `-o` only.
+
 The buyer is not choosing between Lockstep and Stripe's SDK. They are choosing between us, free generator output, and nothing. This list is the scorecard's columns. Nothing is added or dropped after a result to improve the picture.
 
 Installs of published packages use `--ignore-scripts` and a prefix under `/tmp/lockstep-compare-<id>`. Installing inside this repo is a defect. Already-present copies under `experiments/dx-score/vendor/node_modules` are the bytes we already scored in the kit campaign; the command below is the reproduction path at the pinned version.
@@ -28,14 +30,14 @@ Live third-party traffic stays GET only. Writes run against a reference server b
 **Family.** free-generator
 **Artifact.** TypeScript Fetch client from OpenAPI Generator. Same input spec as the Lockstep pair under test.
 **Version.** 7.19.0
-**Command.** `docker run --rm -v "$PWD:/local" openapitools/openapi-generator-cli:v7.19.0 generate -g typescript-fetch -i /local/<spec> -o /local/experiments/compare/openapi-ts/<id>`
+**Command.** `java -jar /tmp/lockstep-compare-openapi-generator-cli-7.19.0.jar generate -g typescript-fetch -i <spec> -o experiments/compare/openapi-ts/<id>`
 
 ### CMP-openapi-generator-py
 
 **Family.** free-generator
 **Artifact.** Python client from OpenAPI Generator. Same input spec as the Lockstep pair under test.
 **Version.** 7.19.0
-**Command.** `docker run --rm -v "$PWD:/local" openapitools/openapi-generator-cli:v7.19.0 generate -g python -i /local/<spec> -o /local/experiments/compare/openapi-py/<id>`
+**Command.** `java -jar /tmp/lockstep-compare-openapi-generator-cli-7.19.0.jar generate -g python -i <spec> -o experiments/compare/openapi-py/<id>`
 
 ### CMP-polar
 
@@ -229,12 +231,10 @@ Writes and agent tasks run against a reference server built from the same spec, 
 
 ## C3 run
 
-Instrument B uses the three specs already in docs-run: Harbor, polar-slice, pokeapi-slice. One opponent per family: the first C1 id in that family. Tasks come from `deriveCompareTasks`. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family.
+Instrument B uses the three specs already in docs-run: Harbor, polar-slice, pokeapi-slice, then the five frozen K10 slices. One opponent per family: the first C1 id in that family, or the matching vendor on a K10 slice.
 
-A published client runs only when the spec stem matches the opponent (`polar-slice` to polar). Every other published cell is a skip, not a zero. Family 3 and family 4 are skip on this spec set. That is not a win against handwritten SDKs.
+Vendor cells on a spec-derived reference server print NOT COMPARABLE. They are not a skip, a zero, or a score. The comparable cells are lockstep, raw-fetch, and openapi-generator against the same server. OpenAPI Generator is invoked with the 7.19.0 jar, documented defaults, `-g`, `-i`, `-o` only.
 
-## C3 run
+## C4 run
 
-Instrument B uses the three specs already in docs-run: Harbor, polar-slice, pokeapi-slice. One opponent per family: the first C1 id in that family. Tasks come from `deriveCompareTasks`. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family.
-
-A published client runs only when the spec stem matches the opponent (`polar-slice` to polar). Every other published cell is a skip, not a zero. Family 3 and family 4 are skip on this spec set. That is not a win against handwritten SDKs.
+Instruments D, F, G, H, and I run for every frozen opponent from `lockstep compare-mech`. Spec pairing is Harbor for lockstep, raw, and openapi-generator; the matching K10 slice when the opponent id is a frozen K10 vendor; otherwise no spec. Vendor G and H cells on the spec-derived reference server print NOT COMPARABLE.

@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import ts from "typescript";
 import { introspectNpm, mapOpsToExports, type AdaptMapping } from "./adapt.js";
+import { generateWithOpenApiGenerator } from "./compare-generator.js";
 import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
@@ -111,6 +112,19 @@ export interface CompareBRow {
   guesses: string[];
 }
 
+export const VENDOR_NOT_COMPARABLE =
+  "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API";
+
+export const VENDOR_FAMILIES = new Set<CompareFamily>([
+  "commercial-generator",
+  "handwritten-mature",
+  "handwritten-small",
+]);
+
+export function vendorNotComparable(family: CompareFamily): boolean {
+  return VENDOR_FAMILIES.has(family);
+}
+
 export interface CompareBCell {
   spec: string;
   opponent: CompareOpponentId;
@@ -120,6 +134,8 @@ export interface CompareBCell {
   wrongGuesses: number;
   sourceReads: number;
   skip?: string;
+  comparable?: boolean;
+  note?: string;
   rows: CompareBRow[];
 }
 
@@ -501,10 +517,11 @@ async function loadRaw(ir: ReturnType<typeof parseOpenApi>, dir: string, server:
     }));
 }
 
-function skipReason(opponent: CompareOpponentId, specId: string, docker: boolean): string | undefined {
+function skipReason(opponent: CompareOpponentId, specId: string, generator: boolean): string | undefined {
+  if (vendorNotComparable(familyOf(opponent))) return undefined;
   if (opponent === "lockstep" || opponent === "raw-fetch" || opponent === "raw-requests") return undefined;
   if (opponent === "openapi-generator-ts" || opponent === "openapi-generator-py") {
-    return docker ? undefined : "docker disabled";
+    return generator ? undefined : "generator disabled";
   }
   if (isK10Spec(specId)) {
     if (opponent === specId) return undefined;
@@ -568,31 +585,15 @@ async function loadOpenApiGenerator(
   root: string,
   server: ServeHandle,
 ): Promise<CompareMethod[] | string> {
-  const rel = specPath.startsWith(root) ? specPath.slice(root.length + 1) : specPath;
   const outRel = `experiments/compare/openapi-ts/${specId}`;
   const outDir = join(root, outRel);
-  const result = await runCommand(
-    "docker",
-    [
-      "run",
-      "--rm",
-      "-v",
-      `${root}:/local`,
-      "openapitools/openapi-generator-cli:v7.19.0",
-      "generate",
-      "-g",
-      "typescript-fetch",
-      "-i",
-      `/local/${rel}`,
-      "-o",
-      `/local/${outRel}`,
-    ],
-    root,
-  );
-  if (result.status !== 0) {
-    const tail = result.stderr.trim().split("\n").filter(Boolean).at(-1) ?? "docker";
-    return `openapi-generator failed: ${tail}`;
-  }
+  const generated = await generateWithOpenApiGenerator({
+    specPath,
+    outDir,
+    generator: "typescript-fetch",
+    cwd: root,
+  });
+  if (!generated.ok) return generated.detail;
   try {
     transpileTree(outDir);
     const mod = (await import(pathToFileURL(join(outDir, "index.js")).href)) as Record<string, unknown>;
@@ -717,11 +718,14 @@ async function runCell(
   specPath: string,
   opponent: CompareOpponentId,
   root: string,
-  docker: boolean,
+  generator: boolean,
 ): Promise<CompareBCell> {
   const family = familyOf(opponent);
-  const skip = skipReason(opponent, specId, docker);
   const empty = { spec: specId, opponent, family, completed: 0, attempted: 0, wrongGuesses: 0, sourceReads: 0, rows: [] as CompareBRow[] };
+  if (vendorNotComparable(family)) {
+    return { ...empty, comparable: false, note: VENDOR_NOT_COMPARABLE };
+  }
+  const skip = skipReason(opponent, specId, generator);
   if (skip) return { ...empty, skip };
   const tasks = deriveCompareTasks(ir);
   const server = await startReferenceServer(ir);
@@ -771,10 +775,11 @@ export async function runCompareB(opts?: {
   specs?: string[];
   opponents?: CompareOpponentId[];
   docker?: boolean;
+  generator?: boolean;
   k10?: boolean;
 }): Promise<CompareBReport> {
   const root = opts?.root ?? packageRoot();
-  const docker = opts?.docker !== false;
+  const generator = opts?.generator ?? opts?.docker ?? true;
   const specIds = opts?.specs?.length
     ? opts.specs
     : opts?.k10
@@ -789,12 +794,12 @@ export async function runCompareB(opts?: {
       : writeSliceOpenApi(readFileSync(k10SpecPath(root, specId), "utf8"), ir, join(root, "experiments/compare/slices", `${specId}.json`));
     const opponents = (opts?.opponents ?? opponentsForSpec(specId)).filter((id, index, all) => all.indexOf(id) === index);
     for (const opponent of opponents) {
-      cells.push(await runCell(ir, specId, specPath, opponent, root, docker));
+      cells.push(await runCell(ir, specId, specPath, opponent, root, generator));
     }
   }
   const report: CompareBReport = {
     date: new Date().toLocaleDateString("en-CA"),
-    rule: "docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec",
+    rule: "docs-run and K10 specs; vendor cells on a spec-derived server are NOT COMPARABLE; comparable cells are lockstep, raw-fetch, and openapi-generator from the 7.19.0 jar",
     polarWalkerFirst: POLAR_B_WALKER_FIRST,
     cells,
   };
@@ -809,7 +814,7 @@ export async function runCompareB(opts?: {
 export function compareBIssues(report: CompareBReport): string[] {
   const issues: string[] = [];
   for (const cell of report.cells) {
-    if (cell.skip) continue;
+    if (cell.skip || cell.comparable === false) continue;
     if (!cell.rows.length) issues.push(`${cell.spec}/${cell.opponent}: no task rows`);
     for (const row of cell.rows) {
       if (typeof row.wrongGuesses !== "number") issues.push(`${cell.spec}/${cell.opponent}/${row.kind}: missing wrongGuesses`);
@@ -818,7 +823,44 @@ export function compareBIssues(report: CompareBReport): string[] {
   return issues;
 }
 
+function cellResult(cell: CompareBCell): string {
+  if (cell.comparable === false) return "NOT COMPARABLE";
+  if (cell.skip) return cell.skip;
+  return `${cell.completed}/${cell.attempted}`;
+}
+
+export function rawFetchPairs(
+  cells: CompareBCell[],
+): Array<{ spec: string; lockstep?: CompareBCell; raw?: CompareBCell }> {
+  const specs = [...new Set(cells.map((cell) => cell.spec))];
+  return specs.map((spec) => ({
+    spec,
+    lockstep: cells.find((cell) => cell.spec === spec && cell.opponent === "lockstep" && !cell.skip),
+    raw: cells.find((cell) => cell.spec === spec && cell.opponent === "raw-fetch" && !cell.skip),
+  }));
+}
+
+function pairLine(pair: { spec: string; lockstep?: CompareBCell; raw?: CompareBCell }): string | undefined {
+  if (!pair.lockstep || !pair.raw) return undefined;
+  const ours = `${pair.lockstep.completed}/${pair.lockstep.attempted}`;
+  const theirs = `${pair.raw.completed}/${pair.raw.attempted}`;
+  const winner =
+    pair.lockstep.completed === pair.raw.completed
+      ? "tie"
+      : pair.lockstep.completed > pair.raw.completed
+        ? "lockstep"
+        : "raw-fetch";
+  return `| ${pair.spec} | ${ours} | ${theirs} | ${winner} |`;
+}
+
 export function formatCompareB(report: CompareBReport): string {
+  const pairs = rawFetchPairs(report.cells).filter((pair) => pair.lockstep && pair.raw);
+  const losses = pairs.filter(
+    (pair) => pair.lockstep && pair.raw && pair.lockstep.completed < pair.raw.completed,
+  );
+  const wins = pairs.filter(
+    (pair) => pair.lockstep && pair.raw && pair.lockstep.completed > pair.raw.completed,
+  );
   return [
     "# Compare instrument B-walker",
     "",
@@ -826,18 +868,43 @@ export function formatCompareB(report: CompareBReport): string {
     "",
     "This row is discoverability, not usability. The agent is a surface walker. It sees method names on one client and the task ask. It does not see the family. Wrong guesses are counted before the first success.",
     "",
+    "Vendor cells on a spec-derived reference server are NOT COMPARABLE. The server is derived from the spec. The vendor client targets the live API. A fair vendor comparison is the audit path, not this instrument.",
+    "",
     `First Polar published cell (walker, 2026-08-22): ${POLAR_B_WALKER_FIRST.completed}/${POLAR_B_WALKER_FIRST.attempted}, ${POLAR_B_WALKER_FIRST.wrongGuesses} wrong guesses. ${POLAR_B_WALKER_FIRST.reason} That number is not a Polar SDK score.`,
-    "Polar re-run (adapt driver): still 2/5, now 0 wrong guesses. The driver invoked customers.get, customers.list, and customers.create. The three misses are Polar inbound validation against the polar-slice Customer (id and email), not missing methods.",
+    "Polar re-run (adapt driver): still 2/5, now 0 wrong guesses. The driver invoked customers.get, customers.list, and customers.create. The three misses are Polar inbound validation against the polar-slice Customer (id and email), not missing methods. Kept as history. Not a Polar SDK score.",
     "K10 slices (stripe 16, polar 16, cloudflare 16, square 16, adyen 12) were frozen in the kit campaign. Using them is not spec-shopping.",
     "",
-    "| Spec | Opponent | Family | completed | attempted | wrong guesses | source reads | note |",
-    "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
+    "## lockstep vs raw-fetch",
+    "",
+    "These cells are comparable: same spec, same reference server.",
+    "",
+    losses.length
+      ? `Losses (lockstep finishes fewer tasks than raw-fetch): ${losses
+          .map((pair) => `${pair.spec} ${pair.lockstep!.completed}/${pair.lockstep!.attempted} vs ${pair.raw!.completed}/${pair.raw!.attempted}`)
+          .join("; ")}.`
+      : "No lockstep losses against raw-fetch in this run.",
+    wins.length
+      ? `Wins: ${wins
+          .map((pair) => `${pair.spec} ${pair.lockstep!.completed}/${pair.lockstep!.attempted} vs ${pair.raw!.completed}/${pair.raw!.attempted}`)
+          .join("; ")}.`
+      : "No lockstep wins against raw-fetch in this run.",
+    "",
+    "| Spec | lockstep | raw-fetch | Winner |",
+    "| --- | ---: | ---: | --- |",
+    ...pairs.map(pairLine).filter((row): row is string => Boolean(row)),
+    "",
+    "| Spec | Opponent | Family | result | wrong guesses | source reads | note |",
+    "| --- | --- | --- | --- | --- | ---: | --- |",
     ...report.cells.map((cell) =>
-      `| ${cell.spec} | ${cell.opponent} | ${cell.family} | ${cell.completed} | ${cell.attempted} | ${cell.wrongGuesses} | ${cell.sourceReads} | ${cell.skip ?? ""} |`,
+      `| ${cell.spec} | ${cell.opponent} | ${cell.family} | ${cellResult(cell)} | ${
+        cell.comparable === false ? "" : cell.skip ? "" : String(cell.wrongGuesses)
+      } | ${cell.comparable === false ? "" : cell.skip ? "" : String(cell.sourceReads)} | ${
+        cell.comparable === false ? VENDOR_NOT_COMPARABLE : (cell.skip ?? cell.note ?? "")
+      } |`,
     ),
     "",
     ...report.cells.flatMap((cell) => {
-      if (cell.skip || !cell.rows.length) return [];
+      if (cell.comparable === false || cell.skip || !cell.rows.length) return [];
       return [
         `## ${cell.spec} / ${cell.opponent}`,
         "",

@@ -7,6 +7,7 @@ import {
   COMPARE_B_K10_SPECS,
   COMPARE_B_SPECS,
   POLAR_B_WALKER_FIRST,
+  VENDOR_NOT_COMPARABLE,
   compareBIssues,
   formatCompareB,
   harnessGuard,
@@ -153,7 +154,11 @@ describe("B adapt driver", () => {
       wrongGuesses: 24,
       reason: POLAR_B_WALKER_FIRST.reason,
     });
-    expect(formatCompareB({ date: "2026-08-22", rule: "test", cells: [] })).toContain("2/5");
+    const text = formatCompareB({ date: "2026-08-22", rule: "test", cells: [] });
+    expect(text).toContain("2/5");
+    expect(text).toContain("24 wrong guesses");
+    expect(text).toContain("0 wrong guesses");
+    expect(text).toContain("NOT COMPARABLE");
   });
 });
 
@@ -225,34 +230,27 @@ describe("compare B runner", () => {
         expect(keys).toContain(`${spec.id}:${family}`);
       }
     }
-    expect(report.cells.filter((cell) => !cell.skip).every((cell) => cell.rows.length > 0)).toBe(true);
-    expect(report.cells.some((cell) => cell.skip)).toBe(true);
+    const scored = report.cells.filter((cell) => cell.comparable !== false && !cell.skip);
+    expect(scored.every((cell) => cell.rows.length > 0)).toBe(true);
+    expect(report.cells.some((cell) => cell.comparable === false)).toBe(true);
+    expect(formatCompareB(report)).toContain("NOT COMPARABLE");
   }, 60_000);
 
-  it("skips a published client that does not match the K10 vendor", async () => {
-    const report = await runCompareB({
-      specs: ["polar"],
-      opponents: ["stripe"],
-      docker: false,
-    });
-    const stripe = report.cells.find((cell) => cell.opponent === "stripe");
-    expect(stripe?.skip).toMatch(/K10 slice/);
-    expect(stripe?.attempted).toBe(0);
-  }, 60_000);
-
-  it("records a skip, not a zero, when a published client does not target the spec", async () => {
+  it("marks a vendor cell on a spec-derived server NOT COMPARABLE", async () => {
     const report = await runCompareB({
       specs: ["harbor"],
       opponents: ["stripe"],
       docker: false,
     });
     const stripe = report.cells.find((cell) => cell.opponent === "stripe");
-    expect(stripe?.skip).toMatch(/same-shaped spec/i);
-    expect(stripe?.attempted).toBe(0);
-    expect(stripe?.completed).toBe(0);
+    expect(stripe?.comparable).toBe(false);
+    expect(stripe?.skip).toBeUndefined();
+    expect(stripe?.note).toBe(VENDOR_NOT_COMPARABLE);
+    expect(formatCompareB(report)).toContain("NOT COMPARABLE");
+    expect(formatCompareB(report)).not.toMatch(/\| harbor \| stripe \| handwritten-mature \| 0 \| 0 \|/);
   });
 
-  it("re-runs Polar through the adapt driver and does not score a harness miss as a Polar fail", async () => {
+  it("marks Polar on the reference server NOT COMPARABLE and keeps both historical 2/5 notes", async () => {
     const report = await runCompareB({
       specs: ["polar-slice"],
       opponents: ["polar"],
@@ -260,16 +258,52 @@ describe("compare B runner", () => {
     });
     const cell = report.cells.find((row) => row.opponent === "polar");
     if (!cell) throw new Error("missing Polar cell");
+    expect(cell.comparable).toBe(false);
     expect(cell.skip).toBeUndefined();
-    expect(cell.attempted).toBe(5);
-    expect(cell.completed).toBe(POLAR_B_WALKER_FIRST.completed);
-    expect(cell.wrongGuesses).toBe(0);
-    const read = cell.rows.find((row) => row.kind === "read");
-    const list = cell.rows.find((row) => row.kind === "list-filter");
-    expect(read?.guesses).toEqual(["customers.get"]);
-    expect(list?.guesses).toEqual(["customers.list"]);
-    expect(read?.detail).toMatch(/ValidationError/);
-    expect(list?.detail).toMatch(/ValidationError/);
-    expect(cell.rows.filter((row) => row.ok).map((row) => row.kind)).toEqual(["missing", "rate-limit"]);
-  }, 180_000);
+    expect(cell.note).toBe(VENDOR_NOT_COMPARABLE);
+    expect(cell.rows).toEqual([]);
+    const text = formatCompareB(report);
+    expect(text).toContain("NOT COMPARABLE");
+    expect(text).toContain("2/5");
+    expect(text).toContain("24 wrong guesses");
+    expect(text).toContain("0 wrong guesses");
+    expect(text).not.toMatch(/\| polar-slice \| polar \| commercial-generator \| 2 \| 5 \|/);
+  }, 30_000);
+
+  it("reports lockstep losses against raw-fetch as prominently as wins", () => {
+    const cell = (
+      spec: string,
+      opponent: "lockstep" | "raw-fetch",
+      completed: number,
+      attempted: number,
+    ) => ({
+      spec,
+      opponent,
+      family: opponent === "lockstep" ? ("lockstep" as const) : ("no-sdk" as const),
+      completed,
+      attempted,
+      wrongGuesses: 0,
+      sourceReads: 0,
+      rows: [],
+    });
+    const text = formatCompareB({
+      date: "2026-08-22",
+      rule: "test",
+      cells: [
+        cell("polar", "lockstep", 2, 5),
+        cell("polar", "raw-fetch", 3, 5),
+        cell("square", "lockstep", 2, 6),
+        cell("square", "raw-fetch", 3, 6),
+        cell("stripe", "lockstep", 6, 7),
+        cell("stripe", "raw-fetch", 2, 7),
+      ],
+    });
+    const lossesAt = text.indexOf("Losses (lockstep finishes fewer tasks than raw-fetch)");
+    const winsAt = text.indexOf("Wins:");
+    expect(lossesAt).toBeGreaterThan(0);
+    expect(winsAt).toBeGreaterThan(lossesAt);
+    expect(text).toContain("polar 2/5 vs 3/5");
+    expect(text).toContain("square 2/6 vs 3/6");
+    expect(text).toContain("stripe 6/7 vs 2/7");
+  });
 });

@@ -55,7 +55,8 @@ Lab
   dx-score --baseline [--out dir]
   incident-rules [--out dir]
   compare-raw --lang ts|py [--spec file] [--out dir]
-  compare-b [--out dir] [--no-docker] [--spec id] [--opponent id] [--k10]
+  compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
+  compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -208,13 +209,20 @@ Emit one raw function per operation. Name is HTTP method plus sanitized path.
 No resource object, no retries, no typed errors. Lab command. Emitter for
 instrument B family 5.
 `,
-  "compare-b": `lockstep compare-b [--out dir] [--no-docker] [--spec id] [--opponent id] [--k10]
+  "compare-b": `lockstep compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
 
 Run instrument B on the three docs-run specs, or --k10 for the five
 frozen K10 vendor slices. Those slices were frozen before this campaign.
-Published vendor cells resolve methods the way adapt does. If B binds
-materially fewer methods than adapt mapped, the cell is a harness
-defect, not a vendor score. Lab command.
+Vendor cells on a spec-derived reference server print NOT COMPARABLE.
+Comparable cells are lockstep, raw-fetch, and openapi-generator from
+the 7.19.0 jar. Lab command.
+`,
+  "compare-mech": `lockstep compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
+
+Run instruments D, F, G, H, and I for every frozen opponent. One
+command. Writes experiments/compare/mech/REPORT.md. Vendor G and H
+cells on a spec-derived reference server are NOT COMPARABLE. D is a
+fact, not a win. F is present or absent. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

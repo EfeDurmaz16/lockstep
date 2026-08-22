@@ -137,6 +137,27 @@ describe("reference server", () => {
     }
   });
 
+  it("returns 409 and hangs when those probes are armed", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const headers = { authorization: `Bearer ${server.token}` };
+      server.armConflict("get", "/v1/customers/{id}");
+      const conflict = await fetch(`${server.url}/v1/customers/customer_1`, { headers });
+      expect(conflict.status).toBe(409);
+      expect(conflict.headers.get("x-request-id")).toBe("ref-409");
+      server.armHang("get", "/v1/customers/{id}");
+      const hung = fetch(`${server.url}/v1/customers/customer_1`, { headers });
+      const raced = await Promise.race([
+        hung.then((row) => row.status),
+        new Promise<string>((done) => setTimeout(() => done("still-open"), 80)),
+      ]);
+      expect(raced).toBe("still-open");
+    } finally {
+      await server.close();
+    }
+  });
+
   it("seeds the get path field so a title lookup hits the store", () => {
     const ir = parseOpenApi("from-list-title", readFileSync(resolve("test/fixtures/from-list-title.yaml"), "utf8"));
     const pages = ir.resources.find((row) => row.name === "pages");

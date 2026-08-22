@@ -1,6 +1,6 @@
 {
   "date": "2026-08-22",
-  "rule": "docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec",
+  "rule": "docs-run and K10 specs; vendor cells on a spec-derived server are NOT COMPARABLE; comparable cells are lockstep, raw-fetch, and openapi-generator from the 7.19.0 jar",
   "polarWalkerFirst": {
     "spec": "polar-slice",
     "opponent": "polar",
@@ -19,7 +19,7 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+      "skip": "openapi-generator failed: [main] INFO  o.o.c.ignore.CodegenIgnoreProcessor - No .openapi-generator-ignore file found."
     },
     {
       "spec": "stripe",
@@ -30,95 +30,20 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: polar has no artifact for the stripe K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "stripe",
       "opponent": "stripe",
       "family": "handwritten-mature",
       "completed": 0,
-      "attempted": 7,
+      "attempted": 0,
       "wrongGuesses": 0,
       "sourceReads": 0,
-      "rows": [
-        {
-          "kind": "read",
-          "ask": "Read one customers record.",
-          "ok": false,
-          "detail": "Error",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.retrieve"
-          ]
-        },
-        {
-          "kind": "list-filter",
-          "ask": "List customers with a filter.",
-          "ok": false,
-          "detail": "Error",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.list"
-          ]
-        },
-        {
-          "kind": "cursor",
-          "ask": "Follow the cursor to the next page of customers.",
-          "ok": false,
-          "detail": "cursor failed",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.list"
-          ]
-        },
-        {
-          "kind": "nested",
-          "ask": "Fetch the nested accept collection.",
-          "ok": false,
-          "detail": "Error",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "quotes.accept"
-          ]
-        },
-        {
-          "kind": "create-read",
-          "ask": "Create a customers record then read it back.",
-          "ok": false,
-          "detail": "create-read failed",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customerSessions.create"
-          ]
-        },
-        {
-          "kind": "missing",
-          "ask": "Read a customers id that does not exist.",
-          "ok": false,
-          "detail": "expected 404",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.retrieve"
-          ]
-        },
-        {
-          "kind": "rate-limit",
-          "ask": "Call a customers read that is rate limited.",
-          "ok": false,
-          "detail": "expected 429 or a retried read",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.retrieve"
-          ]
-        }
-      ]
+      "rows": [],
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "stripe",
@@ -129,7 +54,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no artifact for the stripe K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "stripe",
@@ -361,73 +287,19 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+      "skip": "openapi-generator load failed: Cannot find module '/Users/efebarandurmaz/oss/lockstep/experiments/compare/openapi-ts/polar/models/Null.js' imported from /Users/efebarandurmaz/oss/lockstep/experiments/compare/openapi-ts/polar/models/CustomerSubscriptionUpdate.js"
     },
     {
       "spec": "polar",
       "opponent": "polar",
       "family": "commercial-generator",
-      "completed": 2,
-      "attempted": 5,
+      "completed": 0,
+      "attempted": 0,
       "wrongGuesses": 0,
       "sourceReads": 0,
-      "rows": [
-        {
-          "kind": "read",
-          "ask": "Read one customers record.",
-          "ok": false,
-          "detail": "SDKValidationError",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.get"
-          ]
-        },
-        {
-          "kind": "list-filter",
-          "ask": "List customers with a filter.",
-          "ok": false,
-          "detail": "ResponseValidationError",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.list"
-          ]
-        },
-        {
-          "kind": "create-read",
-          "ask": "Create a customers record then read it back.",
-          "ok": false,
-          "detail": "create-read failed",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.create"
-          ]
-        },
-        {
-          "kind": "missing",
-          "ask": "Read a customers id that does not exist.",
-          "ok": true,
-          "detail": "ok",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.get"
-          ]
-        },
-        {
-          "kind": "rate-limit",
-          "ask": "Call a customers read that is rate limited.",
-          "ok": true,
-          "detail": "ok",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.get"
-          ]
-        }
-      ]
+      "rows": [],
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "polar",
@@ -438,7 +310,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no artifact for the polar K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "polar",
@@ -449,7 +322,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no artifact for the polar K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "polar",
@@ -651,7 +525,7 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+      "skip": "openapi-generator failed: | Error count: 8, Warning count: 6601"
     },
     {
       "spec": "cloudflare",
@@ -662,7 +536,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "harness defect: B bound 6 of 16 adapt-mapped methods"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "cloudflare",
@@ -673,7 +548,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no artifact for the cloudflare K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "cloudflare",
@@ -684,7 +560,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no artifact for the cloudflare K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "cloudflare",
@@ -901,7 +778,7 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+      "skip": "openapi-generator failed: | Error count: 3, Warning count: 1264"
     },
     {
       "spec": "square",
@@ -912,7 +789,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: polar has no artifact for the square K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "square",
@@ -923,7 +801,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no artifact for the square K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "square",
@@ -934,7 +813,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no artifact for the square K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "square",
@@ -1148,7 +1028,7 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: permission denied while trying to connect to the docker API at unix:///Users/efebarandurmaz/.orbstack/run/docker.sock"
+      "skip": "openapi-generator load failed: Unexpected token '.'"
     },
     {
       "spec": "adyen",
@@ -1159,7 +1039,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: polar has no artifact for the adyen K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "adyen",
@@ -1170,7 +1051,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no artifact for the adyen K10 slice"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "adyen",
@@ -1181,7 +1063,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "adyen load failed: adyen 32.0.0 has no documented reference-server URL; refusing live TEST"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "adyen",

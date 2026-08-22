@@ -1,0 +1,773 @@
+{
+  "date": "2026-08-22",
+  "rule": "D, F, G, H, I on every C1 opponent. Spec pairing: Harbor for lockstep, raw, and openapi-generator; matching K10 slice when the opponent id is a frozen K10 vendor; otherwise no spec. Vendor G and H on a spec-derived reference server are NOT COMPARABLE. D is a fact, never a win. F is present or absent.",
+  "d": [
+    {
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "spec": "harbor",
+      "covered": 16,
+      "total": 12,
+      "note": "generated typescript-fetch methods over spec operations"
+    },
+    {
+      "opponent": "openapi-generator-py",
+      "family": "free-generator",
+      "spec": "harbor",
+      "covered": 12,
+      "total": 12,
+      "note": "generated python client; method count taken as one per op when emit succeeded"
+    },
+    {
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "spec": "polar",
+      "covered": 16,
+      "total": 16,
+      "note": "adapt mapped 16 of 16"
+    },
+    {
+      "opponent": "openai",
+      "family": "commercial-generator",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "spec": "cloudflare",
+      "covered": 16,
+      "total": 16,
+      "note": "adapt mapped 16 of 16"
+    },
+    {
+      "opponent": "anthropic",
+      "family": "commercial-generator",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "digitalocean",
+      "family": "commercial-generator",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "spec": "stripe",
+      "covered": 16,
+      "total": 16,
+      "note": "adapt mapped 16 of 16"
+    },
+    {
+      "opponent": "slack",
+      "family": "handwritten-mature",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "twilio",
+      "family": "handwritten-mature",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "octokit",
+      "family": "handwritten-mature",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "clerk",
+      "family": "handwritten-small",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "plaid",
+      "family": "handwritten-small",
+      "note": "no matching frozen spec"
+    },
+    {
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "spec": "adyen",
+      "covered": 11,
+      "total": 12,
+      "note": "adapt mapped 11 of 12"
+    },
+    {
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "spec": "harbor",
+      "covered": 12,
+      "total": 12,
+      "note": "one raw function per operation"
+    },
+    {
+      "opponent": "raw-requests",
+      "family": "no-sdk",
+      "spec": "harbor",
+      "covered": 12,
+      "total": 12,
+      "note": "one raw function per operation"
+    },
+    {
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "spec": "harbor",
+      "covered": 12,
+      "total": 12,
+      "note": "generated methods over spec operations"
+    }
+  ],
+  "f": [
+    {
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "openapi-generator-py",
+      "family": "free-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "openai",
+      "family": "commercial-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "anthropic",
+      "family": "commercial-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "digitalocean",
+      "family": "commercial-generator",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "slack",
+      "family": "handwritten-mature",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "twilio",
+      "family": "handwritten-mature",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "octokit",
+      "family": "handwritten-mature",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "clerk",
+      "family": "handwritten-small",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "plaid",
+      "family": "handwritten-small",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "raw-requests",
+      "family": "no-sdk",
+      "sdkHttp": "absent",
+      "cliSdk": "absent",
+      "mcpSdk": "absent",
+      "docs": "absent",
+      "note": "opponent does not ship the four-claim bundle; absence is not a failed grade"
+    },
+    {
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "sdkHttp": "present",
+      "cliSdk": "present",
+      "mcpSdk": "present",
+      "docs": "present",
+      "note": "lockstep check can run these four claims"
+    }
+  ],
+  "g": [
+    {
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "spec": "harbor",
+      "findings": {
+        "extra_field": 1,
+        "missing_required": 1
+      },
+      "note": "reference-server GET, labeled; Customer"
+    },
+    {
+      "opponent": "openapi-generator-py",
+      "family": "free-generator",
+      "spec": "harbor",
+      "findings": {},
+      "note": "python types not parsed in this runner"
+    },
+    {
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "spec": "polar",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "openai",
+      "family": "commercial-generator",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "spec": "cloudflare",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "anthropic",
+      "family": "commercial-generator",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "digitalocean",
+      "family": "commercial-generator",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "spec": "stripe",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "slack",
+      "family": "handwritten-mature",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "twilio",
+      "family": "handwritten-mature",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "octokit",
+      "family": "handwritten-mature",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "clerk",
+      "family": "handwritten-small",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "plaid",
+      "family": "handwritten-small",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "spec": "adyen",
+      "findings": {},
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "spec": "harbor",
+      "findings": {},
+      "note": "raw has no declared types"
+    },
+    {
+      "opponent": "raw-requests",
+      "family": "no-sdk",
+      "spec": "harbor",
+      "findings": {},
+      "note": "raw has no declared types"
+    },
+    {
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "spec": "harbor",
+      "findings": {},
+      "note": "reference-server GET, labeled; Customer"
+    }
+  ],
+  "h": [
+    {
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "probes": {
+        "401": "typed RequiredError",
+        "404": "typed RequiredError",
+        "409": "typed RequiredError",
+        "429": "typed RequiredError",
+        "timeout": "typed RequiredError"
+      },
+      "note": "reference server, labeled"
+    },
+    {
+      "opponent": "openapi-generator-py",
+      "family": "free-generator",
+      "probes": {
+        "401": "python H not executed",
+        "404": "python H not executed",
+        "409": "python H not executed",
+        "429": "python H not executed",
+        "timeout": "python H not executed"
+      },
+      "note": "python sibling; H ran on typescript-fetch"
+    },
+    {
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "openai",
+      "family": "commercial-generator",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "anthropic",
+      "family": "commercial-generator",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "digitalocean",
+      "family": "commercial-generator",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "slack",
+      "family": "handwritten-mature",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "twilio",
+      "family": "handwritten-mature",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "octokit",
+      "family": "handwritten-mature",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "clerk",
+      "family": "handwritten-small",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "plaid",
+      "family": "handwritten-small",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "probes": {
+        "401": "NOT COMPARABLE",
+        "404": "NOT COMPARABLE",
+        "409": "NOT COMPARABLE",
+        "429": "NOT COMPARABLE",
+        "timeout": "NOT COMPARABLE"
+      },
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
+    },
+    {
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "probes": {
+        "401": "status 401",
+        "404": "status 200",
+        "409": "status 200",
+        "429": "status 200",
+        "timeout": "status 200"
+      },
+      "note": "reference server, labeled; status, not a typed error"
+    },
+    {
+      "opponent": "raw-requests",
+      "family": "no-sdk",
+      "probes": {
+        "401": "status only",
+        "404": "status only",
+        "409": "status only",
+        "429": "status only",
+        "timeout": "status only"
+      },
+      "note": "raw-requests returns {status, body}; no typed errors by construction"
+    },
+    {
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "probes": {
+        "401": "typed AuthenticationError 401",
+        "404": "typed NotFoundError 404",
+        "409": "typed ConflictError 409 request-id",
+        "429": "typed RateLimitError 429 request-id retry-after",
+        "timeout": "typed TimeoutError 0"
+      },
+      "note": "reference server, labeled"
+    }
+  ],
+  "i": [
+    {
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "kib": 276,
+      "deps": 0,
+      "installMs": 875,
+      "note": "jar generate; one run on this machine"
+    },
+    {
+      "opponent": "openapi-generator-py",
+      "family": "free-generator",
+      "kib": 460,
+      "deps": 0,
+      "installMs": 849,
+      "note": "jar generate; one run on this machine"
+    },
+    {
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "kib": 50864,
+      "deps": 2,
+      "installMs": 2338,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-polar @polar-sh/sdk@0.49.0; one run on this machine"
+    },
+    {
+      "opponent": "openai",
+      "family": "commercial-generator",
+      "kib": 21120,
+      "deps": 0,
+      "installMs": 810,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-openai openai@7.5.0; one run on this machine"
+    },
+    {
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "kib": 110168,
+      "deps": 0,
+      "installMs": 3508,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-cloudflare cloudflare@7.1.0; one run on this machine"
+    },
+    {
+      "opponent": "anthropic",
+      "family": "commercial-generator",
+      "kib": 14488,
+      "deps": 2,
+      "installMs": 646,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-anthropic @anthropic-ai/sdk@0.120.0; one run on this machine"
+    },
+    {
+      "opponent": "digitalocean",
+      "family": "commercial-generator",
+      "kib": 91060,
+      "deps": 6,
+      "installMs": 2351,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-digitalocean @digitalocean/dots@1.19.0; one run on this machine"
+    },
+    {
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "kib": 19812,
+      "deps": 0,
+      "installMs": 711,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-stripe stripe@22.5.0; one run on this machine"
+    },
+    {
+      "opponent": "slack",
+      "family": "handwritten-mature",
+      "kib": 11852,
+      "deps": 8,
+      "installMs": 690,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-slack @slack/web-api@8.0.0; one run on this machine"
+    },
+    {
+      "opponent": "twilio",
+      "family": "handwritten-mature",
+      "kib": 27232,
+      "deps": 7,
+      "installMs": 938,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-twilio twilio@6.1.0; one run on this machine"
+    },
+    {
+      "opponent": "octokit",
+      "family": "handwritten-mature",
+      "kib": 17624,
+      "deps": 4,
+      "installMs": 661,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-octokit @octokit/rest@22.0.1; one run on this machine"
+    },
+    {
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "kib": 792,
+      "deps": 2,
+      "installMs": 717,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-resend resend@6.21.0; one run on this machine"
+    },
+    {
+      "opponent": "clerk",
+      "family": "handwritten-small",
+      "kib": 15168,
+      "deps": 3,
+      "installMs": 946,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-clerk @clerk/backend@3.16.10; one run on this machine"
+    },
+    {
+      "opponent": "plaid",
+      "family": "handwritten-small",
+      "kib": 21800,
+      "deps": 1,
+      "installMs": 703,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-plaid plaid@46.0.0; one run on this machine"
+    },
+    {
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "kib": 34664,
+      "deps": 2,
+      "installMs": 1839,
+      "note": "npm install --ignore-scripts --prefix /tmp/lockstep-compare-adyen @adyen/api-library@32.0.0; one run on this machine"
+    },
+    {
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "kib": 16,
+      "deps": 0,
+      "installMs": 4,
+      "note": "emitted file set; raw-requests depends on requests"
+    },
+    {
+      "opponent": "raw-requests",
+      "family": "no-sdk",
+      "kib": 8,
+      "deps": 1,
+      "installMs": 4,
+      "note": "emitted file set; raw-requests depends on requests"
+    },
+    {
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "kib": 144,
+      "deps": 0,
+      "installMs": 0,
+      "note": "generated kit folder after lockstep generate; one run on this machine"
+    }
+  ]
+}

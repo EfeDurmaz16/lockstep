@@ -4,6 +4,8 @@ Date 2026-08-22.
 
 This file keeps both Polar published numbers. The first cell is not replaced.
 
+Later the same day, Polar B cells on the spec-derived server print NOT COMPARABLE. The two 2/5 numbers below stay as harness history, not as Polar SDK scores.
+
 ## Walker (first cell)
 
 2/5 completed, 24 wrong guesses.

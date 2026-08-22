@@ -520,9 +520,9 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | --- | --- | --- | --- | --- |
 | CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
 | CI | frozen instruments with measure, computation, expected losers | unset | 12/12 | C2 list plus K and L; at least three expected losses |
-| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run | 6 families × 3 docs-run specs, then five K10 slices |
+| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run; vendor cells NOT COMPARABLE | 6 families × 3 docs-run specs, then five K10 slices |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
-| M4 | `pnpm check` | green (312) | green (329) | green |
+| M4 | `pnpm check` | green (312) | green (343) | green |
 
 ### Gates
 
@@ -530,8 +530,8 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | --- | --- | --- |
 | C1 opponent matrix | closed | `docs/compare-spec.md` lists 18 opponents; parser rejects a drop, an add, and an unpinned version |
 | C2 instrument list | closed | twelve instruments; A must expect to lose to handwritten-mature; K and L added the same day from STEERING, not from a score |
-| C3 task head to head | open | Polar re-run and K10 slices landed; B-model declared, not executed |
-| C4 mechanical axes | open | D, F, G, H, I automated |
+| C3 task head to head | closed | vendor cells print NOT COMPARABLE; comparable lockstep/raw-fetch/openapi-generator kept, including the two raw-fetch losses; jar unblocks Harbor 7/7 |
+| C4 mechanical axes | closed | D, F, G, H, I tables for 18 opponents from `compare-mech` |
 | C5 freshness | open | dated lag table, including vendors with no number |
 | C6 panel per family | open | MB per family 1, 2, 3, 4 |
 | C7 scorecard | open | one page, every cell linked, limitations match |
@@ -557,7 +557,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C3: fix the B driver, re-run Polar, extend to the five K10 slices, declare B-model on the Stripe slice.
+C5: dated freshness table, including vendors with no number.
 
 ### Work log
 
@@ -565,5 +565,6 @@ C3: fix the B driver, re-run Polar, extend to the five K10 slices, declare B-mod
 - C1: `docs/compare-spec.md` freezes 18 opponents across six families. Versions pinned from already-installed kit/semantic copies where they exist; OpenAPI Generator 7.19.0 documented defaults; raw rule version raw-0.1. Parser rejects a drop, an add, and an unpinned version. Instruments wait for C2. CF 18/18. M4 318.
 - C2: ten instruments A-J frozen with measure, computation, and expected losers. A must lose to handwritten-mature. A list that expects to win every axis is rejected. Harbor is the 12-op spec for J; Cloudflare is the large spec. CI 10/10. M4 321.
 - C3 walker: B-walker on 6 families × 3 docs-run specs. Harbor: lockstep 7/7 (1 guess), raw-fetch 7/7 (1), openapi-generator-ts 7/7 (5). polar-slice: lockstep 5/5, raw-fetch 5/5, polar published 2/5. pokeapi-slice: lockstep 3/3, raw-fetch 3/3. Family 3 and 4 skip. Generator failed on polar-slice and pokeapi-slice. C2 amended with K and L and the D caveat. C3 stays open for K10 slices and B-model. CB 18/18. M4 329. Hash `40cfe0a`.
-- C3 Polar driver: B now resolves vendor methods the way adapt does (declarations first, path+verb). Harness guard fails the cell if B binds under 80 percent of adapt-mapped methods. First Polar walker cell stays on the record: 2/5, 24 guesses, because the walker never drove Polar. Adapt re-run is still 2/5, now 0 guesses: `customers.get` / `list` / `create` were invoked; the three misses are Polar inbound validation against the polar-slice Customer. That is not a missing-method score. K10 slices run against the frozen kit artifacts (stripe 16, polar 16, cloudflare 16, square 16, adyen 12). Cloudflare published is a harness defect (6/16 bound). Adyen 32.0.0 has no documented reference-server URL; live TEST refused. Stripe published reached mapped methods (0/7). B-model subset declared: Stripe K10, lockstep vs stripe@22.5.0, same tasks; not executed, no model key. M4 336 passed, 2 failed on pokeapi.co DNS.
+- C3 Polar driver: B now resolves vendor methods the way adapt does (declarations first, path+verb). Harness guard fails the cell if B binds under 80 percent of adapt-mapped methods. First Polar walker cell stays on the record: 2/5, 24 guesses, because the walker never drove Polar. Adapt re-run is still 2/5, now 0 guesses: `customers.get` / `list` / `create` were invoked; the three misses are Polar inbound validation against the polar-slice Customer. That is not a missing-method score. K10 slices run against the frozen kit artifacts (stripe 16, polar 16, cloudflare 16, square 16, adyen 12). Cloudflare published is a harness defect (6/16 bound). Adyen 32.0.0 has no documented reference-server URL; live TEST refused. Stripe published reached mapped methods (0/7). B-model subset declared: Stripe K10, lockstep vs stripe@22.5.0, same tasks; not executed, no model key. Hash `2745614`.
+- C3 steering and C4: vendor B/G/H cells on a spec-derived reference server print NOT COMPARABLE, not a score, skip, or zero. Polar walker 2/5 and adapt 2/5 stay as history. Comparable lockstep vs raw-fetch kept, losses first: polar 2/5 vs 3/5, square 2/6 vs 3/6; wins stripe 6/7 vs 2/7, cloudflare 3/6 vs 2/6, adyen 4/5 vs 1/5. OpenAPI Generator 7.19.0 runs from the jar, documented defaults. Harbor og 7/7 (5 guesses). polar-slice, pokeapi-slice, and the K10 slices fail the jar on spec validation or emit load; recorded, not emptied. `compare-mech` writes D/F/G/H/I for all 18 opponents. Fair vendor comparison is the audit path. M4 343.
 

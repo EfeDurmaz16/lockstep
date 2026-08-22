@@ -59,6 +59,13 @@ const INS_FIELD = /\*\*(Measures|Computed|Expect to lose)\.\*\*\s*([\s\S]*?)(?=\
 const FLOATING =
   /\b(latest|newest|current npm|@latest|\*)\b/i;
 
+export function publishedInstall(command: string): { pkg: string; version: string } | undefined {
+  const match = command.match(/((?:@[^\s/]+\/)?[A-Za-z0-9._-]+)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
+  if (!match?.[1] || !match[2]) return undefined;
+  if (match[1].includes("openapi-generator")) return undefined;
+  return { pkg: match[1], version: match[2] };
+}
+
 export function parseCompareSpec(markdown: string): CompareOpponentSpec[] {
   const out: CompareOpponentSpec[] = [];
   for (const chunk of markdown.split(/^### /m).slice(1)) {

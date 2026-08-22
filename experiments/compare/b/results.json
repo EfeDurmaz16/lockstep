@@ -1,6 +1,6 @@
 {
   "date": "2026-08-22",
-  "rule": "docs-run specs; first C1 opponent per family; IR-derived tasks; adapt-mapped vendor driver; published clients skip without a same-shaped spec",
+  "rule": "docs-run and K10 specs; vendor cells on a spec-derived server are NOT COMPARABLE; comparable cells are lockstep, raw-fetch, and openapi-generator from the 7.19.0 jar",
   "polarWalkerFirst": {
     "spec": "polar-slice",
     "opponent": "polar",
@@ -113,7 +113,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: polar has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "harbor",
@@ -124,7 +125,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "harbor",
@@ -135,7 +137,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "harbor",
@@ -326,73 +329,19 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: \tat org.openapitools.codegen.OpenAPIGenerator.main(OpenAPIGenerator.java:66)"
+      "skip": "openapi-generator failed: | Error count: 13, Warning count: 0"
     },
     {
       "spec": "polar-slice",
       "opponent": "polar",
       "family": "commercial-generator",
-      "completed": 2,
-      "attempted": 5,
+      "completed": 0,
+      "attempted": 0,
       "wrongGuesses": 0,
       "sourceReads": 0,
-      "rows": [
-        {
-          "kind": "read",
-          "ask": "Read one customers record.",
-          "ok": false,
-          "detail": "SDKValidationError",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.get"
-          ]
-        },
-        {
-          "kind": "list-filter",
-          "ask": "List customers with a filter.",
-          "ok": false,
-          "detail": "ResponseValidationError",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.list"
-          ]
-        },
-        {
-          "kind": "create-read",
-          "ask": "Create a customers record then read it back.",
-          "ok": false,
-          "detail": "create-read failed",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.create"
-          ]
-        },
-        {
-          "kind": "missing",
-          "ask": "Read a customers id that does not exist.",
-          "ok": true,
-          "detail": "ok",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.get"
-          ]
-        },
-        {
-          "kind": "rate-limit",
-          "ask": "Call a customers read that is rate limited.",
-          "ok": true,
-          "detail": "ok",
-          "wrongGuesses": 0,
-          "sourceReads": 0,
-          "guesses": [
-            "customers.get"
-          ]
-        }
-      ]
+      "rows": [],
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "polar-slice",
@@ -403,7 +352,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "polar-slice",
@@ -414,7 +364,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "polar-slice",
@@ -561,7 +512,7 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "openapi-generator failed: \tat org.openapitools.codegen.OpenAPIGenerator.main(OpenAPIGenerator.java:66)"
+      "skip": "openapi-generator failed: | Error count: 2, Warning count: 0"
     },
     {
       "spec": "pokeapi-slice",
@@ -572,7 +523,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: polar has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "pokeapi-slice",
@@ -583,7 +535,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: stripe has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "pokeapi-slice",
@@ -594,7 +547,8 @@
       "wrongGuesses": 0,
       "sourceReads": 0,
       "rows": [],
-      "skip": "skip: resend has no same-shaped spec in the docs-run set"
+      "comparable": false,
+      "note": "NOT COMPARABLE: the server is derived from the spec, the vendor client targets the live API"
     },
     {
       "spec": "pokeapi-slice",

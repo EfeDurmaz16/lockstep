@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from "node:http";
+import type { Socket } from "node:net";
 import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
 import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, schemaName } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
@@ -43,6 +44,8 @@ export interface ServeHandle {
   token: string;
   close: () => Promise<void>;
   armRateLimit: (method: string, path: string) => void;
+  armConflict: (method: string, path: string) => void;
+  armHang: (method: string, path: string) => void;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -432,6 +435,8 @@ export async function startReferenceServer(
   const stores = new Map<string, Map<string, Record<string, unknown>>>();
   const counters = new Map<string, number>();
   let pending429: { method: string; path: string } | undefined;
+  let pending409: { method: string; path: string } | undefined;
+  let pendingHang: { method: string; path: string } | undefined;
 
   for (const resource of ir.resources) {
     const store = new Map<string, Record<string, unknown>>();
@@ -446,6 +451,7 @@ export async function startReferenceServer(
     }
   }
 
+  const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const send = (status: number, body?: unknown) => {
@@ -465,6 +471,23 @@ export async function startReferenceServer(
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
         return send(401, { error: "unauthorized" });
+      }
+      if (
+        pendingHang &&
+        op.method === pendingHang.method &&
+        op.path === pendingHang.path
+      ) {
+        pendingHang = undefined;
+        return;
+      }
+      if (
+        pending409 &&
+        op.method === pending409.method &&
+        op.path === pending409.path
+      ) {
+        pending409 = undefined;
+        res.setHeader("x-request-id", "ref-409");
+        return send(409, { error: "conflict" });
       }
       if (
         pending429 &&
@@ -568,6 +591,11 @@ export async function startReferenceServer(
     }
   });
 
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
+
   await new Promise<void>((resolve) => {
     server.listen(port, "127.0.0.1", () => resolve());
   });
@@ -579,8 +607,15 @@ export async function startReferenceServer(
     armRateLimit: (method, path) => {
       pending429 = { method, path };
     },
+    armConflict: (method, path) => {
+      pending409 = { method, path };
+    },
+    armHang: (method, path) => {
+      pendingHang = { method, path };
+    },
     close: () =>
       new Promise((resolve, reject) => {
+        for (const socket of sockets) socket.destroy();
         server.close((error) => (error ? reject(error) : resolve()));
       }),
   };
