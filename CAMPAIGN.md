@@ -741,7 +741,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | W4 new instrument | closed | polish-spec.md and a baseline |
 | W5 polish step | closed | Harbor plus two specs, rejection tests, DET |
 | W6 measure polish | closed | MPOL and a keep-or-drop call |
-| W7 regression and honest page | open | nothing regressed, knobs documented |
+| W7 regression and honest page | closed | nothing regressed, knobs documented |
 | W8 package metadata and upgrade | open | PKG re-scored, upgrade demonstrated |
 
 ### STEERING
@@ -763,7 +763,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 ### Attempt
 
-W6 is closed. W7 is the regression page.
+W7 is closed. W8 is package metadata and upgrade.
 
 ### Work log
 
@@ -774,5 +774,6 @@ W6 is closed. W7 is the regression page.
 - W3: `lockstep.lock` freezes names and doc keys. Harbor MSTAB 100% with the lockfile after a get→retrieve bump (17/17); without the lockfile 16/17 and `get` becomes `retrieve`. DET holds with the lockfile. Hash `8d06052`.
 - W4: new instrument in `docs/polish-spec.md` (no opponent, no ship vote). Declared harbor, polar-slice, pokeapi-slice plus one frozen vendor file for calibration. Ours 4, 4, 4 unanswered of 7. Vendor cal 6. Hash `faebcd3`.
 - W5: `lockstep polish` writes IR-only prose into the lockfile. Harbor 12, polar-slice 13, pokeapi-slice 2 accepted. Rejection tests cover extra keys, unknown terms, vendor phrases, and signature drift. DET holds. Hash `48d7ee0`.
-- W6: W4 instrument 4/4/4 → 0/1/2. MQ unchanged (fullDocs ceiling). Names identical. Keep polish. Hash pending.
+- W6: W4 instrument 4/4/4 → 0/1/2. MQ unchanged (fullDocs ceiling). Names identical. Keep polish. Hash `0c51236`.
+- W7: MD 86.9, MI 60/60, four claims green, M3C cited not re-labbed. PKG-01..05 and PKG-08 still fail. Knobs documented. Hash pending.
 

@@ -55,7 +55,7 @@ pnpm lockstep trust
 
 `lockstep.yaml` is the project file. After init, most commands can omit the spec path. Tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
 
-`lockstep generate` writes the kit: TypeScript, Python, CLI, code-mode MCP, docs, skills, `ci/lockstep.yml`, and (when you pass a spec) `openapi.yaml` plus `lockstep.yaml`. A stranger can run `lockstep generate` again from that folder.
+`lockstep generate` writes the kit: TypeScript, Python, CLI, code-mode MCP, docs, skills, `ci/lockstep.yml`, `lockstep.lock`, and (when you pass a spec) `openapi.yaml` plus `lockstep.yaml`. A stranger can run `lockstep generate` again from that folder. `lockstep polish` may improve doc comments once; later generates read the lockfile.
 
 `lockstep check` proves four claims against a reference server built from the spec: SDK equals HTTP, CLI `--json` equals the SDK, MCP execute equals the SDK, and documented examples match that JSON. That is not a published-client audit.
 

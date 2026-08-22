@@ -29,6 +29,9 @@ overlay:
 
 generate:
   out: ./generated
+  fullDocs: true
+  conventionalOrder: false
+  blankLineRhythm: false
 
 evolve:
   before: ./openapi.yaml
@@ -58,6 +61,9 @@ scenarios: ./scenarios/proposed.yaml
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
+| `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
+| `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
+| `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
 | `python.floor` | Lowest Python the generated client must import on. `3.9` emits `Optional`/`Union`; `3.10` and above may emit `X \| None`. The async client needs `httpx` and is tested on this floor and on 3.13 | `3.9` |
 | `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` | unset |
 | `evolve.scenarios` | Path params for live observe | unset |

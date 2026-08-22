@@ -11,7 +11,8 @@ pnpm lockstep help --all
 | Command | Job |
 | --- | --- |
 | `inspect` | Read the model |
-| `generate` | Write SDK, CLI, MCP, docs, skills |
+| `generate` | Write SDK, CLI, MCP, docs, skills, lockfile |
+| `polish` | Prose-only docs into `lockstep.lock` |
 | `check` | Generated clients vs a local reference server |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |

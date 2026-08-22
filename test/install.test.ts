@@ -19,6 +19,9 @@ describe("tarball install", () => {
     expect(config).toContain("`packages.npm`");
     expect(config).toContain("`python.floor`");
     expect(config).toContain("`3.9`");
+    expect(config).toContain("`generate.fullDocs`");
+    expect(config).toContain("`generate.conventionalOrder`");
+    expect(config).toContain("`generate.blankLineRhythm`");
     expect(config).toContain("audit --demo");
   });
 

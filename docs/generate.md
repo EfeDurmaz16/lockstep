@@ -23,9 +23,12 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `ci/lockstep.yml` | Leftover workflow: inspect, generate, check, diff --observe, audit |
 | `openapi.yaml` | Copy of the input spec when generate is given a file |
 | `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
+| `lockstep.lock` | Frozen names and doc comments. Generate reads it. A model never runs here |
 | `skills/` | Agent skills that match CLI `resource verb` names |
 
 Sanitize operation ids by default. Pass `--no-sanitize` only when you need the raw OpenAPI ids.
+
+`lockstep polish` writes prose-only doc comments into `lockstep.lock`. Re-run generate after polish. Same spec plus same lockfile is identical bytes.
 
 Generation is not verification. `lockstep check` compares generated TypeScript and Python to a local reference server. `lockstep audit` compares the clients you already ship to live HTTP.
 
