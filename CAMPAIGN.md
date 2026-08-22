@@ -715,3 +715,57 @@ DONE. Rival gates R1-R6 are closed. Do not pad. The panel is closed.
 - R5: `experiments/rival/SCORECARD.md`. Wins: four claims, Harbor weight, C6 1/1 vs openapi-ts. Losses: MBF 0/7, handwritten B 21/27, one Fern `paginate` miss. MU2 mapped is a tie. Hash `dc10256`.
 - R6: nothing cheap. Cursor rename already refuted. Binary returns and Twilio names stay future work. Hash `dc10256`.
 
+## Polish campaign
+
+Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic panel stays closed. This campaign measures spec richness, tests three untested additions, and freezes names and prose in `lockstep.lock`.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| MR | spec richness (desc / param desc / schema example) | unmeasured | unmeasured | measured per spec |
+| MQ | generated doc completeness | unmeasured | unmeasured | measured per kit |
+| MDLT | three addition hypotheses | unmeasured | unmeasured | keep what moves MQ or MD |
+| MPOL | polish vs W4 instrument and MQ | unmeasured | unmeasured | reported |
+| MSTAB | names and doc keys after a naming bump | unmeasured | unmeasured | 100% with lockfile |
+| MU2 / MN / MD / M3C / MI / DET / M4 | no regress | held | held | no regress |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| W0 DECISIONS freeze | open | amendment and lockfile contract test |
+| W1 input richness | open | RICHNESS.md with MR, MQ, and the relationship |
+| W2 three additions | open | three measured results, kept set named |
+| W3 lockfile without a model | open | MSTAB 100% with lockfile, lower without |
+| W4 new instrument | open | polish-spec.md and a baseline |
+| W5 polish step | open | Harbor plus two specs, rejection tests, DET |
+| W6 measure polish | open | MPOL and a keep-or-drop call |
+| W7 regression and honest page | open | nothing regressed, knobs documented |
+| W8 package metadata and upgrade | open | PKG re-scored, upgrade demonstrated |
+
+### STEERING
+
+- Read kit, compare, parity, and rival STEERING. The panel stays closed. Do not rebuild it.
+- A model never runs in generate. It writes the lockfile once. Generate reads the lockfile.
+- The model may change prose only. Names come from the naming policy and the lockfile, not the model.
+- No competitor source, comments, or doc prose in a prompt or in emitted output.
+- Declare every measurement subset before it runs.
+- Two measured attempts maximum per hypothesis.
+- One writer for this file. Subagents return data.
+
+### BLOCKED
+
+- Publishing, opening the repository, adding an execution language.
+- Letting the model touch anything but prose.
+- Re-running or rebuilding the closed aesthetic panel.
+- Any change that trades a conformance claim for prose quality.
+
+### Attempt
+
+W0 is open. Record the freeze, then measure the input.
+
+### Work log
+
+- polish-start: Rival closed. W0 opens the lockfile contract before any polish code.
+

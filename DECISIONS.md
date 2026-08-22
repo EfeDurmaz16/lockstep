@@ -190,3 +190,13 @@ This supersedes the K5 "sync only" line. Sync shipped first and stays. Async is 
 - Fabricated testimonials.
 - Competing with Mintlify on docs.
 - Treating Stainless as a live vendor. New signups closed 2026-05-18.
+
+## Polish freeze (2026-08-22)
+
+A model may improve generated surfaces, under a freeze. It never runs in the build path. It runs once per unit, its output is committed to `lockstep.lock`, and every later generate reads the lockfile. Same spec plus same lockfile produces identical bytes. Without the lockfile the output is the unpolished deterministic form, which is a documented difference, not a defect.
+
+The model may only change prose: doc comments and descriptions. It may never change a signature, a type, a name, a body, a file layout, or anything the four claims test. Names are frozen by the same lockfile but are produced by the deterministic naming policy, not by the model.
+
+The lockfile records, per unit, the source hash, the polish version, the model id, and the prompt hash. A unit whose source hash is unchanged is reused verbatim and is immutable. A changed unit is re-polished alone. Upgrading the polish version is opt-in and produces a reviewable diff.
+
+The model is never shown a competitor's source, comments, or documentation prose. It is shown our own IR, our own dx-spec rules, and statistics derived from the naming corpus. Lessons, never text.
