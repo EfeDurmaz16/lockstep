@@ -247,25 +247,32 @@ function opName(kind: OperationKind, resource: string): string {
   return `${resource}.${kind}`;
 }
 
-function successFromResponses(doc: Json, responses: unknown): { schema: Schema; status: number } {
+function successFromResponses(doc: Json, responses: unknown): { schema: Schema; status: number; description?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
   const preferred = ["200", "201", "204", "default"];
   for (const code of preferred) {
     const entry = responses[code];
     if (!isRecord(entry)) continue;
     const status = code === "default" ? 200 : Number(code);
-    if (status === 204) return { schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false }, status };
+    const description = asString(entry.description) || undefined;
+    if (status === 204) {
+      return {
+        schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false },
+        status,
+        description,
+      };
+    }
     const content = isRecord(entry.content) ? entry.content : {};
     const json = content["application/json"] ?? content["application/json; charset=utf-8"];
     if (isRecord(json) && json.schema) {
-      return { schema: schemaFromOpenApi(doc, json.schema), status };
+      return { schema: schemaFromOpenApi(doc, json.schema), status, description };
     }
     const sse = content["text/event-stream"];
     if (isRecord(sse) && sse.schema) {
-      return { schema: schemaFromOpenApi(doc, sse.schema), status };
+      return { schema: schemaFromOpenApi(doc, sse.schema), status, description };
     }
     if (entry.schema) {
-      return { schema: schemaFromOpenApi(doc, entry.schema), status };
+      return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
   }
   return { schema: { kind: "any" }, status: 200 };
@@ -384,6 +391,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
     body?: Schema;
     success: Schema;
     successStatus: number;
+    successDescription?: string;
     errorStatuses: number[];
     stream: boolean;
   }> = [];
@@ -408,7 +416,12 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
           doc,
           param.schema ?? (param.type ? { type: param.type, enum: param.enum, format: param.format } : { type: "string" }),
         );
-        const parsed = { name, schema, required: param.required === true || loc === "path" };
+        const parsed = {
+          name,
+          schema,
+          required: param.required === true || loc === "path",
+          description: asString(param.description) || undefined,
+        };
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);
         if (loc === "header") headerParams.push(parsed);
@@ -439,6 +452,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
         body,
         success: success.schema,
         successStatus: success.status,
+        successDescription: success.description,
         errorStatuses: errorStatusesFrom(op.responses),
         stream: responsesHaveSse(op.responses),
       });
@@ -471,6 +485,8 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
       destructive: item.method === "delete",
       idempotent: item.method === "get" || item.method === "put" || item.method === "delete",
       summary: asString(item.op.summary) || undefined,
+      description: asString(item.op.description) || undefined,
+      successDescription: item.successDescription,
       deprecated: item.op.deprecated === true,
       errorStatuses: item.errorStatuses,
       stream: item.stream || undefined,

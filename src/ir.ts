@@ -46,6 +46,7 @@ export interface Param {
   name: string;
   schema: Schema;
   required: boolean;
+  description?: string;
 }
 
 export type PaginationStyle = "cursor" | "page" | "offset";
@@ -74,6 +75,8 @@ export interface Operation {
   destructive: boolean;
   idempotent: boolean;
   summary?: string;
+  description?: string;
+  successDescription?: string;
   deprecated?: boolean;
   errorStatuses: number[];
   pagination?: Pagination;

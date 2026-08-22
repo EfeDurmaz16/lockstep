@@ -5,6 +5,7 @@ import { parse as parseYaml } from "yaml";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./semantic-name.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
+import type { GenerateStyle } from "./generate.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -24,6 +25,7 @@ export interface ProjectConfig {
   evolve?: ProjectEvolve;
   overlay?: SpecOverlay;
   naming?: NamingOverlay;
+  style?: GenerateStyle;
 }
 
 type RawProject = {
@@ -33,7 +35,7 @@ type RawProject = {
   tokenEnv?: string;
   scenarios?: string;
   api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
-  generate?: { out?: string };
+  generate?: { out?: string; fullDocs?: boolean; conventionalOrder?: boolean; blankLineRhythm?: boolean };
   python?: { floor?: string };
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
@@ -89,6 +91,11 @@ export function loadProjectFile(path: string): ProjectConfig {
       : undefined,
     overlay: overlayFromUnknown(raw.overlay),
     naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
+    style: {
+      fullDocs: raw.generate?.fullDocs,
+      conventionalOrder: raw.generate?.conventionalOrder,
+      blankLineRhythm: raw.generate?.blankLineRhythm,
+    },
   };
 }
 

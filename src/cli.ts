@@ -189,6 +189,7 @@ async function generate(argv: string[]): Promise<void> {
     pythonFloor: project?.pythonFloor,
     specText,
     naming: project?.naming,
+    style: project?.style,
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);

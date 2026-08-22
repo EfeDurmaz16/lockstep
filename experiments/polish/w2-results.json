@@ -1,0 +1,308 @@
+{
+  "mq": {
+    "off": {
+      "harbor": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.625,
+        "methods": 16
+      },
+      "widget": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.5714285714285714,
+        "methods": 7
+      },
+      "polar-slice": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.7619047619047619,
+        "methods": 21
+      },
+      "pokeapi-slice": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.75,
+        "methods": 4
+      },
+      "stripe": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.5182998819362455,
+        "methods": 847
+      },
+      "polar": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.6443661971830986,
+        "methods": 284
+      },
+      "incident-io": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.6265432098765432,
+        "methods": 324
+      }
+    },
+    "fullDocs": {
+      "harbor": {
+        "allFour": 0.625,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.625,
+        "methods": 16
+      },
+      "widget": {
+        "allFour": 0.5714285714285714,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.5714285714285714,
+        "methods": 7
+      },
+      "polar-slice": {
+        "allFour": 0.7619047619047619,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.7619047619047619,
+        "methods": 21
+      },
+      "pokeapi-slice": {
+        "allFour": 0.75,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.75,
+        "methods": 4
+      },
+      "stripe": {
+        "allFour": 0.5182998819362455,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.5182998819362455,
+        "methods": 847
+      },
+      "polar": {
+        "allFour": 0.6443661971830986,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.6443661971830986,
+        "methods": 284
+      },
+      "incident-io": {
+        "allFour": 0.6265432098765432,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.6265432098765432,
+        "methods": 324
+      }
+    },
+    "conventionalOrder": {
+      "harbor": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.625,
+        "methods": 16
+      },
+      "widget": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.5714285714285714,
+        "methods": 7
+      },
+      "polar-slice": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.7619047619047619,
+        "methods": 21
+      },
+      "pokeapi-slice": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 1,
+        "methods": 4
+      },
+      "stripe": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.5182998819362455,
+        "methods": 847
+      },
+      "polar": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.6443661971830986,
+        "methods": 284
+      },
+      "incident-io": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.6296296296296297,
+        "methods": 324
+      }
+    },
+    "blankLineRhythm": {
+      "harbor": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.625,
+        "methods": 16
+      },
+      "widget": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.5714285714285714,
+        "methods": 7
+      },
+      "polar-slice": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.7619047619047619,
+        "methods": 21
+      },
+      "pokeapi-slice": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.75,
+        "methods": 4
+      },
+      "stripe": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.5182998819362455,
+        "methods": 847
+      },
+      "polar": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.6443661971830986,
+        "methods": 284
+      },
+      "incident-io": {
+        "allFour": 0,
+        "description": 1,
+        "params": 1,
+        "returns": 0,
+        "example": 0.6265432098765432,
+        "methods": 324
+      }
+    },
+    "all": {
+      "harbor": {
+        "allFour": 0.625,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.625,
+        "methods": 16
+      },
+      "widget": {
+        "allFour": 0.5714285714285714,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.5714285714285714,
+        "methods": 7
+      },
+      "polar-slice": {
+        "allFour": 0.7619047619047619,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.7619047619047619,
+        "methods": 21
+      },
+      "pokeapi-slice": {
+        "allFour": 1,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 1,
+        "methods": 4
+      },
+      "stripe": {
+        "allFour": 0.5182998819362455,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.5182998819362455,
+        "methods": 847
+      },
+      "polar": {
+        "allFour": 0.6443661971830986,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.6443661971830986,
+        "methods": 284
+      },
+      "incident-io": {
+        "allFour": 0.6296296296296297,
+        "description": 1,
+        "params": 1,
+        "returns": 1,
+        "example": 0.6296296296296297,
+        "methods": 324
+      }
+    }
+  },
+  "md": {
+    "off": 86.9,
+    "fullDocs": 86.9,
+    "conventionalOrder": 86.9,
+    "blankLineRhythm": 86.9,
+    "all": 86.9
+  },
+  "det": {
+    "off": true,
+    "fullDocs": true,
+    "conventionalOrder": true,
+    "blankLineRhythm": true,
+    "all": true
+  }
+}
