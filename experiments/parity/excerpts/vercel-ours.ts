@@ -3,11 +3,8 @@ accessGroups: {
      * Reads an access group
      * @param idOrName Path parameter.
      * @param query Query parameters.
-     * operationId: readAccessGroup
-     * @example
-     * await client.accessGroups.get("access-group_1")
      */
-    get: (idOrName: string, query?: { teamId?: string; slug?: string }, opts?: RequestOptions) => Promise<{
+    get: (idOrName: string, query?: AccessGroupsGetParams, opts?: RequestOptions) => Promise<{
   teamPermissions?: Array<"AiGatewayApiKeyOwnedBySelf" | "AiGatewayBudgetManager" | "AiGatewayCredits" | "AiGatewaySettings" | "ConnectorManager" | "CreateProject" | "EnvVariableManager" | "EnvironmentManager" | "FullProductionDeployment" | "IntegrationManager" | "OrgAdmin" | "OrgViewer" | "UsageViewer" | "V0Builder" | "V0Chatter" | "V0Viewer" | "WorkflowDecryptor">;
   entitlements?: Array<"v0">;
   isDsyncManaged: boolean;
@@ -25,9 +22,12 @@ accessGroups: {
      * @param idOrName Path parameter.
      * @param body Request body.
      * @param query Query parameters.
-     * operationId: updateAccessGroup
-     * @example
-     * await client.accessGroups.accessGroups("access-group_1", { ... })
+     */
+    accessGroups: (idOrName: string, body: AccessGroupsAccessGroupsBody, query?: AccessGroupsAccessGroupsParams, opts?: RequestOptions) => Promise<{
+  entitlements: Array<"v0">;
+  name: string;
+  createdAt: string;
+  teamId: string;
 
 export class ApiError extends Error {
   readonly status: number;

@@ -1,0 +1,104 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
+import type { SemanticPair } from "../src/semantic.js";
+
+const TOY = `
+openapi: 3.0.3
+info: { title: Toy Keys, version: "1" }
+paths:
+  /keys:
+    get:
+      tags: [keys]
+      operationId: listKeys
+      summary: List keys
+      parameters:
+        - in: query
+          name: after
+          schema: { type: string }
+        - in: query
+          name: org
+          schema:
+            anyOf:
+              - { type: string }
+              - { type: array, items: { type: string } }
+              - {}
+      responses:
+        "200": { description: ok }
+    post:
+      tags: [keys]
+      operationId: createKeys
+      summary: Create a key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "200": { description: ok }
+  /keys/{id}:
+    get:
+      tags: [keys]
+      operationId: getKeys
+      summary: Get a key
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: ok }
+`;
+
+describe("P3 cluster A surface", () => {
+  const ir = parseOpenApi("toy", TOY);
+  const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+  const ts = files["sdk.ts"] ?? "";
+  const py = files["sdk.py"] ?? "";
+  const mcp = files["mcp.ts"] ?? "";
+
+  it("names parameter objects, drops operationId from docs, and omits dummy examples", () => {
+    expect(ts).not.toMatch(/^\s+\* operationId:/m);
+    expect(py).not.toMatch(/operationId:/);
+    expect(mcp).toContain("operationId");
+    expect(ts).toMatch(/list: \(query\?: KeysListParams/);
+    expect(ts).toMatch(/paginate: \(query\?: KeysListParams/);
+    expect(ts).toMatch(/listAll: \(query\?: KeysListParams/);
+    expect(ts).toMatch(/create: \(body: KeysCreateBody/);
+    expect(ts).toMatch(/export (type|interface) KeysListParams/);
+    expect(ts).toMatch(/export (type|interface) KeysCreateBody/);
+    expect(ts).toContain("org?: string | Array<string>");
+    expect(ts).not.toMatch(/org\?: string \| Array<string> \| unknown/);
+    expect(ts).not.toMatch(/name_1|key_1|keys_1/);
+    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.list\(\)/);
+    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.create\(\{ \.\.\. \}\)/);
+    const getAt = ts.indexOf("\n    get: (");
+    const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
+    expect(getDoc).toContain("Get a key");
+    expect(getDoc).not.toContain("@example");
+    const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
+    expect(again).toBe(ts);
+  });
+
+  it("keeps DET and MN on Harbor", () => {
+    const harbor = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
+    const a = generateSurfaces(harbor).files["sdk.ts"];
+    const b = generateSurfaces(harbor).files["sdk.ts"];
+    expect(a).toBe(b);
+    expect(a).not.toMatch(/^\s+\* operationId:/m);
+    const corpus = JSON.parse(readFileSync("experiments/semantic/pairs.json", "utf8")) as { pairs: SemanticPair[] };
+    const scored = scoreNamedPairs(corpus.pairs);
+    expect(scored.heldOut.agree).toBeGreaterThan(39);
+    const named = nameOperation(
+      { method: "get", path: "/v1/customers/{id}", kind: "get", id: "x" },
+      { methods: { "GET /v1/customers/{id}": "retrieve" } },
+    );
+    expect(named.method).toBe("retrieve");
+  });
+});

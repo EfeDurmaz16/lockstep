@@ -4,19 +4,13 @@ accountsAccessAppsPolicies: {
      * @param app_id Path parameter.
      * @param account_id Path parameter.
      * @param query Query parameters.
-     * operationId: access-policies-list-access-app-policies
-     * @example
-     * await client.accountsAccessAppsPolicies.list("access-application-scoped-policy_1", "access-application-scoped-policy_1")
      */
-    list: (app_id: string, account_id: string, query?: { page?: number; per_page?: number }, opts?: RequestOptions) => Promise<access_response_collection_8>;
+    list: (app_id: string, account_id: string, query?: AccessApplicationScopedPoliciesListParams, opts?: RequestOptions) => Promise<access_response_collection_8>;
     /**
      * Get an Access application policy
      * @param app_id Path parameter.
      * @param policy_id Path parameter.
      * @param account_id Path parameter.
-     * operationId: access-policies-get-an-access-policy
-     * @example
-     * await client.accountsAccessAppsPolicies.get("access-application-scoped-policy_1", "access-application-scoped-policy_1", "access-application-scoped-policy_1")
      */
     get: (app_id: string, policy_id: string, account_id: string, opts?: RequestOptions) => Promise<access_single_response_9>;
     /**
@@ -25,9 +19,15 @@ accountsAccessAppsPolicies: {
      * @param policy_id Path parameter.
      * @param account_id Path parameter.
      * @param body Request body.
-     * operationId: access-policies-update-an-access-policy
-     * @example
-     * await client.accountsAccessAppsPolicies.update("access-application-scoped-policy_1", "access-application-scoped-policy_1", "access-application-scoped-policy_1", { ... })
+     */
+    update: (app_id: string, policy_id: string, account_id: string, body: access_app_policy_request | access_base_policy_req, opts?: RequestOptions) => Promise<access_single_response_9>;
+    /**
+     * Delete an Access application policy
+     * @param app_id Path parameter.
+     * @param policy_id Path parameter.
+     * @param account_id Path parameter.
+     */
+    delete: (app_id: string, policy_id: string, account_id: string, opts?: RequestOptions) => Promise<unknown>;
 
 export class ApiError extends Error {
   readonly status: number;

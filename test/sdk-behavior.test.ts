@@ -261,7 +261,7 @@ describe("generated TypeScript client behavior", () => {
     expect(source).not.toMatch(/ReturnType</);
     expect(source).toMatch(/get: \(id: string, opts\?: RequestOptions\) => Promise</);
     expect(source).toContain("@example");
-    expect(source).toContain("await client.customers.get(");
+    expect(source).toContain("await client.customers.list()");
     expect(source).toContain('readonly type = "authentication_error"');
     expect(source).toContain("retryAfter?: number");
   });

@@ -84,10 +84,10 @@ describe("S3 naming policy", () => {
     expect(named.method).toBe("retrieve");
   });
 
-  it("writes operationId into every method doc and fails a broken example", () => {
+  it("keeps authored examples and omits operationId from method docs", () => {
     const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
     const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(ts).toContain("operationId:");
+    expect(ts).not.toMatch(/^\s+\* operationId:/m);
     expect(ts).toContain("@example");
     const examples = [...ts.matchAll(/@example\n[ \t]*\* (.+)/g)].map((m) => m[1] ?? "");
     expect(examples.length).toBeGreaterThan(0);

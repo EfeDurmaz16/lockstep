@@ -2,32 +2,32 @@ benefitGrants: {
     /**
      * List Benefit Grants
      * @param query Query parameters.
-     * operationId: benefit-grants:list
      * @example
      * await client.benefitGrants.list()
      */
-    list: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }, opts?: RequestOptions) => Promise<ListResource_BenefitGrant>;
+    list: (query?: BenefitGrantsListParams, opts?: RequestOptions) => Promise<ListResource_BenefitGrant>;
     /**
      * List Benefit Grants (all pages)
      * @param query Query parameters.
-     * operationId: benefit-grants:list
      * @example
      * for await (const row of client.benefitGrants.paginate()) {}
      */
-    paginate: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }) => AsyncGenerator<BenefitGrant>;
+    paginate: (query?: BenefitGrantsListParams) => AsyncGenerator<BenefitGrant>;
     /**
     * @deprecated Use paginate. Kept for one version.
      * List Benefit Grants (all pages)
      * @param query Query parameters.
-     * operationId: benefit-grants:list
      * @example
      * for await (const row of client.benefitGrants.listAll()) {}
      */
-    listAll: (query?: { organization_id?: string | Array<string> | unknown; customer_id?: string | Array<string> | unknown; external_customer_id?: string | Array<string> | unknown; is_granted?: boolean | unknown; page?: number; limit?: number; sorting?: Array<"created_at" | "-created_at" | "granted_at" | "-granted_at" | "revoked_at" | "-revoked_at"> | unknown }) => AsyncGenerator<BenefitGrant>;
+    listAll: (query?: BenefitGrantsListParams) => AsyncGenerator<BenefitGrant>;
   };
 
     this.benefitGrants = {
     list: (query, opts) => listFn(query, opts),
+    paginate: (query?: BenefitGrantsListParams) => paginateBenefit_grants_listFn(query),
+    listAll: (query?: BenefitGrantsListParams) => listAllBenefit_grants_listFn(query),
+    };
 
 export class ApiError extends Error {
   readonly status: number;

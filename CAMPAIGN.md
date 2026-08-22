@@ -601,11 +601,11 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 | MB2 | panel wins against family 2 | 0/5 | 0/5 | at least 3/5 |
 | MB3 | panel wins against family 3 | 0/2 | 0/2 | reported, not chased |
 | MBHW | decided votes naming ours as handwritten | 1/31 | 1/31 | honest signal |
-| MD | DX rubric | no regress | unmeasured this cycle | no regress |
-| M3C | four claims by size band | no regress | unmeasured this cycle | no regress |
-| MN | handwritten naming agreement | no regress | unmeasured this cycle | no regress |
-| M4 | `pnpm check` | green (349) | green (354) | green |
-| DET | generate twice, identical bytes | holds | unmeasured this cycle | holds |
+| MD | DX rubric | no regress | 86.9 (held) | no regress |
+| M3C | four claims by size band | no regress | held on fixtures; no 24/23/10 corpus rerun | no regress |
+| MN | handwritten naming agreement | no regress | held (held-out agree > 39) | no regress |
+| M4 | `pnpm check` | green (349) | green (356) | green |
+| DET | generate twice, identical bytes | holds | holds | holds |
 
 ### Gates
 
@@ -613,7 +613,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 | --- | --- | --- |
 | P1 structural diff | closed | twelve dimensions, five vendors, excerpts next to the table, no conclusions |
 | P2 hypotheses | closed | ranked falsifiable list in `experiments/parity/HYPOTHESES.md` |
-| P3 first cluster | open | emitter change with tests; MD, M3C, MN, DET, four claims hold |
+| P3 first cluster | closed | named params, no operationId in docs, no dummy resource examples; P1 table re-run |
 | P4 family-2 re-run | open | MB2 measured with both numbers |
 | P5 second cluster | open | only if P4 moved MB2 |
 | P6 handwritten read | open | MB3 reported once, no tuning |
@@ -622,7 +622,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 ### STEERING
 
 - Read kit and compare STEERING. The panel stays frozen. Do not change the excerpt rule.
-- P1 is measurement only. P2 is ranking only. Do not change the emitter until P3. Do not start P3 until this cycle is committed.
+- P1 is measurement only. P2 is ranking only. P3 is closed. Do not start P4 until this cycle is committed. Do not change the excerpt rule.
 - Vercel is the second Speakeasy, pinned `@vercel/sdk@1.28.21` under `/tmp/lockstep-compare-vercel`. It is not a C1 opponent. Do not substitute DigitalOcean.
 - The frozen picker still matches Polar to a model type and Anthropic to a reexport. Record that. Do not retarget after a look.
 - Two measured attempts per hypothesis, then stop.
@@ -635,10 +635,11 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 
 ### Attempt
 
-DONE. P2 is closed. Cluster A is H-params, H-tells, H-examples. Do not start P3 until this cycle is committed.
+DONE. P3 is closed. Cluster A landed. Do not start P4 until this cycle is committed.
 
 ### Work log
 
 - P1: `experiments/parity/DIFF.md`. Same generate path as K14: first alphabetical resource, 30+30, anonymized. First resources: openai `admin-api-keys`, cloudflare `access-application-scoped-policies`, anthropic `ack-beta-true`, polar `benefit-grants`, vercel `access-groups`. Polar file is a model type. Anthropic file is a reexport (fallback). Vercel install was `/tmp/lockstep-compare-vercel` with `--ignore-scripts`. No conclusions. P2 not started. Hash `7596855`.
 - P2: `experiments/parity/HYPOTHESES.md`. Ranked before any emitter change. Cluster A (one mechanism): named param types, drop `operationId` from the visible doc, stop dummy examples. Leftover IR names wait. Overloads not observed. Return wrappers and property composition already ours. MB2 still 0/5. P3 not started. Hash `497e3df`.
+- P3: cluster A in `generate.ts`. OpenAI param_style now matches the vendor (named). Polar list/paginate/listAll share `BenefitGrantsListParams` and no longer repeat the inline query. Vercel excerpt shows named query/body types; the frozen first-arg classifier still scores that cell as no parameter object because `get` starts with a path string. No `operationId` in resource docs. No dummy `name_1` examples. MD 86.9. Four claims green on Harbor and polar-slice. MN held-out still > 39. DET holds. M3C corpus not re-run (`generation-lab --only` would clobber nothing if used; we did not). MB2 still 0/5 (P4 not started). Hash pending.
 

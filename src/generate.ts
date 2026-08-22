@@ -3,7 +3,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
-import { exampleValue, referenceExample, seedId } from "./serve.js";
+import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, type NamingOverlay } from "./semantic-name.js";
 
@@ -97,6 +97,12 @@ export interface GenerateOptions {
 
 function schemaTypeName(name: string): string {
   return jsIdent(name.replace(/\.(ya?ml|json)$/i, ""));
+}
+
+function pascalTypeName(raw: string): string {
+  const ident = jsIdent(raw);
+  const pascal = ident.replace(/(^|_)([A-Za-z0-9])/g, (_, __, ch: string) => ch.toUpperCase()).replace(/_/g, "");
+  return pascal || "Op";
 }
 
 function schemaAliases(api: ApiIR): Map<string, string> {
@@ -627,10 +633,9 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
 }
 
-function pyDoc(summary: string, operationId?: string): string {
+function pyDoc(summary: string): string {
   const line = summary.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim() || "Generated operation.";
-  const extra = operationId ? `\n\n        operationId: ${operationId}` : "";
-  return `        """${line}${extra}"""\n`;
+  return `        """${line}"""\n`;
 }
 
 function tsProp(name: string): string {
@@ -641,6 +646,7 @@ function tsOpContract(
   op: Operation,
   sanitize: boolean,
   typeAliases: Map<string, string>,
+  named?: { query?: string; body?: string },
 ): { params: string; names: string[]; pathNames: string[]; pathNameMap: Map<string, string>; ret: string } {
   const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((param) => param.name);
   const pathNameMap = new Map(op.pathParams.map((param, i) => [param.name, pathNames[i] ?? param.name]));
@@ -648,11 +654,11 @@ function tsOpContract(
   const extra: string[] = [];
   const names = [...pathNames];
   if (op.body) {
-    extra.push(`body${op.method === "get" ? "?" : ""}: ${tsType(op.body, typeAliases)}`);
+    extra.push(`body${op.method === "get" ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases)}`);
     names.push("body");
   }
   if (op.queryParams.length) {
-    extra.push(`query?: ${tsQueryType(op.queryParams, sanitize, typeAliases)}`);
+    extra.push(`query?: ${named?.query ?? tsQueryType(op.queryParams, sanitize, typeAliases)}`);
     names.push("query");
   }
   if (op.headerParams.length) {
@@ -674,17 +680,14 @@ function tsOpContract(
   };
 }
 
-function tsExampleArgs(api: ApiIR, resource: Resource, op: Operation): string {
-  const parts = op.pathParams.map(() => JSON.stringify(seedId(resource, 1, api.schemas)));
-  if (op.body && op.method !== "get") {
-    try {
-      const json = JSON.stringify(exampleValue(op.body, "body", 1, api.schemas));
-      parts.push(json && json.length <= 80 ? json : "{ ... }");
-    } catch {
-      parts.push("{ ... }");
-    }
+function tsSurfaceExample(resourceName: string, alias: string, op: Operation): string | undefined {
+  const member = tsMember(resourceName, alias);
+  if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
+    return `for await (const row of client.${member}()) {}`;
   }
-  return parts.join(", ");
+  if (op.pathParams.length) return undefined;
+  if (op.body && op.method !== "get") return `await client.${member}({ ... })`;
+  return `await client.${member}()`;
 }
 
 function tsMember(resource: string, alias: string): string {
@@ -692,7 +695,7 @@ function tsMember(resource: string, alias: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(alias) ? `${ns}.${alias}` : `${ns}[${JSON.stringify(alias)}]`;
 }
 
-function tsSurfaceDoc(api: ApiIR, resource: Resource, alias: string, op: Operation, indent: string): string {
+function tsSurfaceDoc(resource: Resource, alias: string, op: Operation, indent: string): string {
   const summary = (op.summary ?? op.name).replace(/\s+/g, " ").replace(/\*\//g, "* /").trim() || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
   for (const param of op.pathParams) {
@@ -702,18 +705,15 @@ function tsSurfaceDoc(api: ApiIR, resource: Resource, alias: string, op: Operati
   if (op.queryParams.length) lines.push(`${indent} * @param query Query parameters.`);
   const pager = alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js;
   const ns = pager ? resource.name : surfaceNs(op, "js");
-  const example = pager
-    ? `for await (const row of client.${tsMember(ns, alias)}()) {}`
-    : `await client.${tsMember(ns, alias)}(${tsExampleArgs(api, resource, op)})`;
-  lines.push(`${indent} * operationId: ${op.id}`);
-  lines.push(`${indent} * @example`, `${indent} * ${example}`);
+  const example = tsSurfaceExample(ns, alias, op);
+  if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
 }
 
-function tsPagerDoc(api: ApiIR, resourceName: string, op: Operation, alias: string, deprecated = false): string {
+function tsPagerDoc(resourceName: string, op: Operation, alias: string, deprecated = false): string {
   const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
-  const body = tsSurfaceDoc(api, { name: resourceName, singular: resourceName, operations: [op] }, alias, { ...op, summary }, "  ");
+  const body = tsSurfaceDoc({ name: resourceName, singular: resourceName, operations: [op] }, alias, { ...op, summary }, "  ");
   if (!deprecated) return body;
   return body.replace("  /**\n", `  /**\n  * @deprecated Use ${PAGER_PRIMARY.js}. Kept for one version.\n`);
 }
@@ -725,6 +725,7 @@ function tsListAll(
   aliases: Map<string, string>,
   ids: Map<string, string>,
   resourceName: string,
+  queryTypeName?: string,
 ): string {
   const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
@@ -734,10 +735,10 @@ function tsListAll(
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam ?? "limit";
   const item = tsListItemType(op, api, aliases);
-  const queryType = op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined;
+  const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
-  const doc = tsPagerDoc(api, resourceName, op, PAGER_PRIMARY.js);
-  const deprecatedDoc = tsPagerDoc(api, resourceName, op, PAGER_DEPRECATED.js, true);
+  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js);
+  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true);
   const wrapArgs = queryType ? `query?: ${queryType}` : "";
   const wrapCall = queryType ? "query" : "";
   const wrap = `${deprecatedDoc}  async *${deprecatedId}(${wrapArgs}): AsyncGenerator<${item}> {
@@ -870,6 +871,16 @@ ${yieldRows(12)}
             cursor = nxt${wrap}`;
 }
 
+function tsParamFieldType(schema: Schema, aliases: Map<string, string>): string {
+  if (schema.kind === "union") {
+    const kept = schema.variants.filter((variant) => variant.kind !== "any");
+    if (kept.length && kept.length < schema.variants.length) {
+      return tsType({ ...schema, variants: kept }, aliases);
+    }
+  }
+  return tsType(schema, aliases);
+}
+
 function tsQueryType(
   params: { name: string; schema: Schema; required: boolean }[],
   sanitize: boolean,
@@ -877,9 +888,19 @@ function tsQueryType(
 ): string {
   const fields = params.map((param) => {
     const name = sanitize ? jsIdent(param.name) : param.name;
-    return `${name}${param.required ? "" : "?"}: ${tsType(param.schema, aliases)}`;
+    return `${name}${param.required ? "" : "?"}: ${tsParamFieldType(param.schema, aliases)}`;
   });
   return `{ ${fields.join("; ")} }`;
+}
+
+function emitParamTypes(types: Map<string, string>): string {
+  if (!types.size) return "";
+  const parts = [...types.entries()].map(([name, body]) => {
+    const trimmed = body.trim();
+    if (trimmed.startsWith("{")) return `export interface ${name} ${trimmed}`;
+    return `export type ${name} = ${trimmed};`;
+  });
+  return `${parts.join("\n\n")}\n\n`;
 }
 
 function hasStreamOps(api: ApiIR): boolean {
@@ -892,18 +913,55 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): s
   const ids = methodIds(api, "js", sanitize);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const stream = hasStreamOps(api);
+  const paramUsed = new Set<string>([...typeAliases.values(), "RequestOptions", "ApiError", className, "T"]);
+  const paramTypes = new Map<string, string>();
+  const queryByOp = new Map<string, string>();
+  const bodyByOp = new Map<string, string>();
+  const opCacheKey = (resource: Resource, op: Operation) => `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
+  const rememberType = (name: string, inline: string): string => {
+    const ident = uniqueIdent(name, paramUsed);
+    paramTypes.set(ident, inline);
+    return ident;
+  };
+  const namedQuery = (resource: Resource, op: Operation, alias: string): string | undefined => {
+    if (!op.queryParams.length) return undefined;
+    const key = opCacheKey(resource, op);
+    const hit = queryByOp.get(key);
+    if (hit) return hit;
+    const ident = rememberType(
+      `${pascalTypeName(resource.name)}${pascalTypeName(alias)}Params`,
+      tsQueryType(op.queryParams, sanitize, typeAliases),
+    );
+    queryByOp.set(key, ident);
+    return ident;
+  };
+  const namedBody = (resource: Resource, op: Operation, alias: string): string | undefined => {
+    if (!op.body) return undefined;
+    const rendered = tsType(op.body, typeAliases);
+    if (!rendered.trim().startsWith("{")) return rendered;
+    const key = opCacheKey(resource, op);
+    const hit = bodyByOp.get(key);
+    if (hit) return hit;
+    const ident = rememberType(`${pascalTypeName(resource.name)}${pascalTypeName(alias)}Body`, rendered);
+    bodyByOp.set(key, ident);
+    return ident;
+  };
+  const namedFor = (resource: Resource, op: Operation, alias: string) => ({
+    query: namedQuery(resource, op, alias),
+    body: namedBody(resource, op, alias),
+  });
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const id = methodId(op, "js", sanitize, ids, resource.name);
       const alias = aliasName(aliasesMap, resource, op);
-      const contract = tsOpContract(op, sanitize, typeAliases);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      return `${tsSurfaceDoc(api, resource, alias, op, "  ")}  async ${id}(${contract.params}): Promise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ")}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
     return this.request<${contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
   }`;
@@ -912,29 +970,33 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): s
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
-      .map((op) => tsListAll(op, api, sanitize, typeAliases, ids, resource.name)),
+      .map((op) => {
+        const alias = aliasName(aliasesMap, resource, op);
+        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias));
+      }),
   );
 
   const resourceFields = groupSurfaceEntries(api, "js", naming)
     .map(([ns, rows]) => {
       const fields = rows.map(({ resource, op }) => {
         const alias = aliasName(aliasesMap, resource, op);
-        const contract = tsOpContract(op, sanitize, typeAliases);
-        return `${tsSurfaceDoc(api, resource, alias, op, "    ")}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+        const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+        return `${tsSurfaceDoc(resource, alias, op, "    ")}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
       const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
       if (lists.length === 1 && lists[0]) {
         const item = tsListItemType(lists[0].op, api, typeAliases);
-        const queryType = lists[0].op.queryParams.length ? tsQueryType(lists[0].op.queryParams, sanitize, typeAliases) : undefined;
+        const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
+        const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
         const sig = (alias: string) =>
           queryType
             ? `    ${alias}: (query?: ${queryType}) => AsyncGenerator<${item}>;`
             : `    ${alias}: () => AsyncGenerator<${item}>;`;
         fields.push(
-          `${tsPagerDoc(api, ns, lists[0].op, PAGER_PRIMARY.js).replace(/^  /gm, "    ")}${sig(PAGER_PRIMARY.js)}`,
+          `${tsPagerDoc(ns, lists[0].op, PAGER_PRIMARY.js).replace(/^  /gm, "    ")}${sig(PAGER_PRIMARY.js)}`,
         );
         fields.push(
-          `${tsPagerDoc(api, ns, lists[0].op, PAGER_DEPRECATED.js, true).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
+          `${tsPagerDoc(ns, lists[0].op, PAGER_DEPRECATED.js, true).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
         );
       }
       return `  ${jsIdent(ns)}: {\n${fields.join("\n")}\n  };`;
@@ -947,14 +1009,15 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): s
     const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const id = methodId(op, "js", sanitize, ids, resource.name);
-      const contract = tsOpContract(op, sanitize, typeAliases);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const local = uniqueIdent(`${jsIdent(alias)}Fn`, used);
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
     const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
-      const queryType = lists[0].op.queryParams.length ? tsQueryType(lists[0].op.queryParams, sanitize, typeAliases) : undefined;
+      const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
+      const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
       const primaryId = pagerMethodId(lists[0].op, "js", sanitize, ids, lists[0].resource.name, "primary");
       const deprecatedId = pagerMethodId(lists[0].op, "js", sanitize, ids, lists[0].resource.name, "deprecated");
       const primaryLocal = uniqueIdent(`${primaryId}Fn`, used);
@@ -1005,7 +1068,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): s
     : `        if (response.status === 204) return {} as T;
         return await response.json() as T;`;
 
-  return `${emitTsTypes(api, typeAliases)}${sseHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
+  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1252,7 +1315,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
-${pyDoc(op.summary ?? op.name, op.id)}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
+${pyDoc(op.summary ?? op.name)}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
       }),
     );

@@ -69,13 +69,13 @@
       "ackBetaTrue"
     ],
     "categoryLines": {
-      "oursResource": 15,
+      "oursResource": 12,
       "oursError": 30,
       "theirsResource": 1,
       "theirsError": 30
     },
     "shortfall": {
-      "oursResource": 15,
+      "oursResource": 18,
       "oursError": 0,
       "theirsResource": 29,
       "theirsError": 0

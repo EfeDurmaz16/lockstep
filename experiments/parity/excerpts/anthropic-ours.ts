@@ -3,9 +3,6 @@ environmentsWork: {
      * Acknowledge Work
      * @param environment_id Path parameter.
      * @param work_id Path parameter.
-     * operationId: beta_acknowledge_work_v1_environments__environment_id__work__work_id__ack_post
-     * @example
-     * await client.environmentsWork.ackBetaTrue("ack-beta-true_1", "ack-beta-true_1")
      */
     ackBetaTrue: (environment_id: string, work_id: string, headers?: { "Vendor-beta"?: string | number | boolean; "Vendor-version"?: string | number | boolean; "authorization"?: string | number | boolean }, opts?: RequestOptions) => Promise<BetaSelfHostedWork>;
   };

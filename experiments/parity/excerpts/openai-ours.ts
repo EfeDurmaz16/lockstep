@@ -2,32 +2,32 @@ organizationAdminApiKeys: {
     /**
      * List organization API keys
      * @param query Query parameters.
-     * operationId: admin-api-keys-list
      * @example
      * await client.organizationAdminApiKeys.list()
      */
-    list: (query?: { after?: string | null; order?: "asc" | "desc"; limit?: number }, opts?: RequestOptions) => Promise<ApiKeyList>;
+    list: (query?: AdminApiKeysListParams, opts?: RequestOptions) => Promise<ApiKeyList>;
     /**
      * Create an organization admin API key
      * @param body Request body.
-     * operationId: admin-api-keys-create
      * @example
-     * await client.organizationAdminApiKeys.create({"name":"name_1","expires_in_seconds":1})
+     * await client.organizationAdminApiKeys.create({ ... })
      */
-    create: (body: {
-  name: string;
-  expires_in_seconds?: number;
-}, opts?: RequestOptions) => Promise<AdminApiKeyCreateResponse>;
+    create: (body: AdminApiKeysCreateBody, opts?: RequestOptions) => Promise<AdminApiKeyCreateResponse>;
     /**
      * Retrieve a single organization API key
      * @param key_id Path parameter.
-     * operationId: admin-api-keys-get
-     * @example
-     * await client.organizationAdminApiKeys.get("admin-api-key_1")
      */
     get: (key_id: string, opts?: RequestOptions) => Promise<AdminApiKey>;
     /**
      * Delete an organization admin API key
+     * @param key_id Path parameter.
+     */
+    delete: (key_id: string, opts?: RequestOptions) => Promise<{
+  id: string;
+  object: "organization.admin_api_key.deleted";
+  deleted: boolean;
+}>;
+    /**
 
 export class ApiError extends Error {
   readonly status: number;
