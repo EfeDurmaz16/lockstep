@@ -1,0 +1,149 @@
+[
+  {
+    "id": "openai",
+    "npm": "openai",
+    "generator": "Stainless",
+    "spec": "experiments/corpus/snapshots/openai.yaml",
+    "firstResource": "admin-api-keys",
+    "specMethods": [
+      "list",
+      "create",
+      "get",
+      "delete",
+      "paginate"
+    ],
+    "categoryLines": {
+      "oursResource": 30,
+      "oursError": 30,
+      "theirsResource": 30,
+      "theirsError": 30
+    },
+    "shortfall": {
+      "oursResource": 0,
+      "oursError": 0,
+      "theirsResource": 0,
+      "theirsError": 0
+    },
+    "theirsResourceFile": "experiments/dx-score/vendor/node_modules/openai/resources/admin/organization/admin-api-keys.d.ts",
+    "theirsErrorFile": "experiments/dx-score/vendor/node_modules/openai/core/error.d.ts",
+    "resourceFallback": false
+  },
+  {
+    "id": "cloudflare",
+    "npm": "cloudflare",
+    "generator": "Stainless",
+    "spec": "experiments/benchmark/specs/cloudflare.spec",
+    "firstResource": "access-application-scoped-policies",
+    "specMethods": [
+      "list",
+      "policies",
+      "get",
+      "update",
+      "delete",
+      "update",
+      "paginate"
+    ],
+    "categoryLines": {
+      "oursResource": 30,
+      "oursError": 30,
+      "theirsResource": 26,
+      "theirsError": 30
+    },
+    "shortfall": {
+      "oursResource": 0,
+      "oursError": 0,
+      "theirsResource": 4,
+      "theirsError": 0
+    },
+    "theirsResourceFile": "experiments/dx-score/vendor/node_modules/cloudflare/resources/alerting/policies.d.ts",
+    "theirsErrorFile": "experiments/dx-score/vendor/node_modules/cloudflare/core/error.d.ts",
+    "resourceFallback": false
+  },
+  {
+    "id": "anthropic",
+    "npm": "@anthropic-ai/sdk",
+    "generator": "Stainless",
+    "spec": "experiments/benchmark/specs/anthropic.spec",
+    "firstResource": "ack-beta-true",
+    "specMethods": [
+      "ackBetaTrue"
+    ],
+    "categoryLines": {
+      "oursResource": 15,
+      "oursError": 30,
+      "theirsResource": 1,
+      "theirsError": 30
+    },
+    "shortfall": {
+      "oursResource": 15,
+      "oursError": 0,
+      "theirsResource": 29,
+      "theirsError": 0
+    },
+    "theirsResourceFile": "experiments/dx-score/vendor/node_modules/@anthropic-ai/sdk/resources/beta.d.mts",
+    "theirsErrorFile": "experiments/dx-score/vendor/node_modules/@anthropic-ai/sdk/core/error.d.ts",
+    "resourceFallback": true
+  },
+  {
+    "id": "polar",
+    "npm": "@polar-sh/sdk",
+    "generator": "Speakeasy",
+    "spec": "experiments/benchmark/specs/polar.spec",
+    "firstResource": "benefit-grants",
+    "specMethods": [
+      "list",
+      "paginate"
+    ],
+    "categoryLines": {
+      "oursResource": 30,
+      "oursError": 30,
+      "theirsResource": 30,
+      "theirsError": 16
+    },
+    "shortfall": {
+      "oursResource": 0,
+      "oursError": 0,
+      "theirsResource": 0,
+      "theirsError": 14
+    },
+    "theirsResourceFile": "experiments/dx-score/vendor/node_modules/@polar-sh/sdk/dist/commonjs/models/components/benefitgrant.d.ts",
+    "theirsErrorFile": "experiments/dx-score/vendor/node_modules/@polar-sh/sdk/dist/commonjs/models/errors/alreadyactivesubscriptionerror.d.ts",
+    "resourceFallback": false
+  },
+  {
+    "id": "vercel",
+    "npm": "@vercel/sdk",
+    "generator": "Speakeasy",
+    "spec": "experiments/corpus/snapshots/vercel.json",
+    "firstResource": "access-groups",
+    "specMethods": [
+      "get",
+      "accessGroups",
+      "delete",
+      "list",
+      "list",
+      "create",
+      "list",
+      "projects",
+      "get",
+      "update",
+      "delete",
+      "paginate"
+    ],
+    "categoryLines": {
+      "oursResource": 30,
+      "oursError": 30,
+      "theirsResource": 30,
+      "theirsError": 27
+    },
+    "shortfall": {
+      "oursResource": 0,
+      "oursError": 0,
+      "theirsResource": 0,
+      "theirsError": 3
+    },
+    "theirsResourceFile": "/tmp/lockstep-compare-vercel/node_modules/@vercel/sdk/esm/sdk/accessgroups.d.ts",
+    "theirsErrorFile": "/tmp/lockstep-compare-vercel/node_modules/@vercel/sdk/esm/models/httpclienterrors.d.ts",
+    "resourceFallback": false
+  }
+]

@@ -536,7 +536,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | CI | frozen instruments with measure, computation, expected losers | unset | 12/12 | C2 list plus K and L; at least three expected losses |
 | CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run; vendor cells NOT COMPARABLE; B-model before 25/27, after 21/27 vs 27/27 | 6 families × 3 docs-run specs, then five K10 slices |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | S7 2/13; C6 1/1, 0/5, 0/2, 2/4 | per family in C6 |
-| M4 | `pnpm check` | green (312) | green (349) | green |
+| M4 | `pnpm check` | green (312) | green (353) | green |
 
 ### Gates
 
@@ -548,7 +548,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | C4 mechanical axes | closed | D, F, G, H, I tables for 18 opponents from `compare-mech` |
 | C5 freshness | closed | dated table 2026-08-22; 9 medians; 9 no number; method and limits in `experiments/compare/fresh/` |
 | C6 panel per family | closed | MB 1/1, 0/5, 0/2, 2/4; S7 2/13 held; family 1 is Harbor vs openapi-generator-ts |
-| C7 scorecard | open | one page, every cell linked, limitations match |
+| C7 scorecard | closed | one page, every cell linked, limitations match |
 
 ### STEERING
 
@@ -571,7 +571,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C7: one scorecard page. Do not start until this cycle is committed.
+DONE. C7 is closed. Do not start compare content in a second pass. Parity P1 is next.
 
 ### Work log
 
@@ -586,4 +586,58 @@ C7: one scorecard page. Do not start until this cycle is committed.
 - Slack B-model: declared before the run. Handwritten artifact exists (`@slack/web-api@8.0.0`). K10-style slice, empty prefer, IR order. Client A slack, Client B lockstep (`sha1("slack")[0] % 2`). Two tasks (list-filter, cursor). Lockstep 5/6 (opus cursor `adminAppsApproved.listAll`), slack 6/6. Same key decision. Combined declared sample: lockstep 25/27, handwritten 27/27. Seven Stripe tasks plus two Slack tasks, three agents, names only, no HTTP. Do not widen further.
 - C5: `compare-fresh` GET-only. Pair when release notes or version name the change. Fewer than two pairs is no number. Nine medians: polar 0, openai 378.5, cloudflare 0, anthropic 134, stripe 0, slack 43, resend 73, clerk 14, adyen 6. Nine no number: openapi-generator-ts, openapi-generator-py, digitalocean, twilio, octokit, plaid, raw-fetch, raw-requests, lockstep. Lockstep Harbor generate 11ms. Method and limits in `experiments/compare/fresh/`. C6 not started. M4 345. Hash `985bce2`.
 - pager rename + C6: corpus first (722 handwritten pairs, 0 pager leaves; slack+octokit `paginate`). Primary is `paginate`; `listAll` deprecated one version. B-model after, same agents/A/B/key: Stripe 17/21 vs 21/21, Slack 4/6 vs 6/6, combined **21/27 vs 27/27** (before **25/27**). Remaining miss: `paginate` on follow-the-cursor, plus two Stripe create-read omissions of `get`. Product changed because of the measurement. C6: family 1 Harbor vs openapi-generator-ts 1/1; S7 slice family 2 0/5, family 3 0/2, family 4 2/4. S7 2/13 held. C7 not started. C5 freshness caution for C7: Stripe/Polar/Cloudflare already same-day; do not print 11ms next to vendor median days. M4 349. Hash `bdcdee8`.
+- C7: `experiments/compare/SCORECARD.md`. B-model above the panel with both 25/27 and 21/27. Vendor B/G/H on a spec-derived server print NOT COMPARABLE. Comparable walker losses kept: polar 2/5 vs 3/5, square 2/6 vs 3/6. Freshness keeps no-number cells; lockstep days cell is no number. C, K, L not run. J is Harbor plus the K10 Cloudflare slice, not the 3000-op spec. Honest S7 wins in limitations are adyen and resend. The pager rename stays on the record as a refuted product change; this cycle did not revert it. M4 353.
+
+## Parity campaign
+
+Law: `docs/parity-campaign-prompt.md`. Compare C7 is closed. Kit ranking and report R2+ stay paused. Change the product, never the instrument. Learn patterns, never copy vendor source.
+
+Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 without chasing it.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| MB2 | panel wins against family 2 | 0/5 | 0/5 | at least 3/5 |
+| MB3 | panel wins against family 3 | 0/2 | 0/2 | reported, not chased |
+| MBHW | decided votes naming ours as handwritten | 1/31 | 1/31 | honest signal |
+| MD | DX rubric | no regress | unmeasured this cycle | no regress |
+| M3C | four claims by size band | no regress | unmeasured this cycle | no regress |
+| MN | handwritten naming agreement | no regress | unmeasured this cycle | no regress |
+| M4 | `pnpm check` | green (349) | green (353) | green |
+| DET | generate twice, identical bytes | holds | unmeasured this cycle | holds |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| P1 structural diff | closed | twelve dimensions, five vendors, excerpts next to the table, no conclusions |
+| P2 hypotheses | open | ranked falsifiable list in `experiments/parity/HYPOTHESES.md` |
+| P3 first cluster | open | emitter change with tests; MD, M3C, MN, DET, four claims hold |
+| P4 family-2 re-run | open | MB2 measured with both numbers |
+| P5 second cluster | open | only if P4 moved MB2 |
+| P6 handwritten read | open | MB3 reported once, no tuning |
+| P7 what parity bought | open | one page; limitations match |
+
+### STEERING
+
+- Read kit and compare STEERING. The panel stays frozen. Do not change the excerpt rule.
+- P1 is measurement only. Do not change the emitter. Do not start P2 until this cycle is committed.
+- Vercel is the second Speakeasy, pinned `@vercel/sdk@1.28.21` under `/tmp/lockstep-compare-vercel`. It is not a C1 opponent. Do not substitute DigitalOcean.
+- The frozen picker still matches Polar to a model type and Anthropic to a reexport. Record that. Do not retarget after a look.
+- Two measured attempts per hypothesis, then stop.
+
+### BLOCKED
+
+- Any change to DECISIONS law, a model in the generation path, publishing, opening the repository, or adding an execution language.
+- Abandoning an axis because we do badly on it.
+- Any change that trades conformance for aesthetics.
+
+### Attempt
+
+P1: take the excerpt the frozen picker would take now for OpenAI, Cloudflare, Anthropic, Polar, and Vercel, and write the structural table. No emitter change.
+
+### Work log
+
+- P1: `experiments/parity/DIFF.md`. Same generate path as K14: first alphabetical resource, 30+30, anonymized. First resources: openai `admin-api-keys`, cloudflare `access-application-scoped-policies`, anthropic `ack-beta-true`, polar `benefit-grants`, vercel `access-groups`. Polar file is a model type. Anthropic file is a reexport (fallback). Vercel install was `/tmp/lockstep-compare-vercel` with `--ignore-scripts`. No conclusions. P2 not started.
 
