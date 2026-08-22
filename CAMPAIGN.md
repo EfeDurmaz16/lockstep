@@ -782,5 +782,5 @@ W8 is closed. The polish campaign is complete.
 - W5: `lockstep polish` writes IR-only prose into the lockfile. Harbor 12, polar-slice 13, pokeapi-slice 2 accepted. Rejection tests cover extra keys, unknown terms, vendor phrases, and signature drift. DET holds. Hash `48d7ee0`.
 - W6: W4 instrument 4/4/4 → 0/1/2. MQ unchanged (fullDocs ceiling). Names identical. Keep polish. Hash `0c51236`.
 - W7: MD 86.9, MI 60/60, four claims green, M3C cited not re-labbed. PKG-01..05 and PKG-08 still fail. Knobs documented. Hash `7c23047`.
-- W8: PKG-01 through PKG-08 auto-checkers pass on the frozen DX set. MD 86.9 → 98.8. TypeScript `exports` points at `./sdk.ts` (source-only; no dist). SSE still fails TS-07, PY-03, PY-05. Harbor get stays get without accept and becomes retrieve with `--accept`. Hash pending.
+- W8: PKG-01 through PKG-08 auto-checkers pass on the frozen DX set. MD 86.9 → 98.8. TypeScript `exports` points at `./sdk.ts` (source-only; no dist). SSE still fails TS-07, PY-03, PY-05. Harbor get stays get without accept and becomes retrieve with `--accept`. Hash `718c031`.
 
