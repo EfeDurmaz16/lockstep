@@ -600,11 +600,11 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 | --- | --- | --- | --- | --- |
 | MB2 | panel wins against family 2 | 0/5 | 0/5 latest (P4 was 1/5, did not hold) | at least 3/5 |
 | MB3 | panel wins against family 3 | 0/2 | 0/2 | reported, not chased |
-| MBHW | decided votes naming ours as handwritten | 1/31 | 0/3 this P5 run; P4 was 1/8; S7 1/31 | honest signal |
+| MBHW | decided votes naming ours as handwritten | 1/31 | 0/6 this P6 run; P5 0/3; P4 1/8; S7 1/31 | honest signal |
 | MD | DX rubric | no regress | 86.9 (held) | no regress |
 | M3C | four claims by size band | no regress | held on fixtures; no 24/23/10 corpus rerun | no regress |
 | MN | handwritten naming agreement | no regress | held (held-out agree > 39) | no regress |
-| M4 | `pnpm check` | green (349) | green (356) | green |
+| M4 | `pnpm check` | green (349) | green (369) | green |
 | DET | generate twice, identical bytes | holds | holds | holds |
 
 ### Gates
@@ -616,13 +616,13 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 | P3 first cluster | closed | named params, no operationId in docs, no dummy resource examples; P1 table re-run |
 | P4 family-2 re-run | closed | MB2 0/5 → 1/5; Polar only; picker not retargeted |
 | P5 second cluster | closed | leftover name gone; MB2 0/5; Polar majority did not hold |
-| P6 handwritten read | open | MB3 reported once, no tuning |
-| P7 what parity bought | open | one page; limitations match |
+| P6 handwritten read | closed | MB3 0/2; stripe 1 ours / 2 vendor; twilio 3 vendor |
+| P7 what parity bought | closed | `experiments/parity/REPORT.md`; limitations match |
 
 ### STEERING
 
 - Read kit and compare STEERING. The panel stays frozen. Do not change the excerpt rule.
-- P3 is closed (`5d6430d`). P4 is closed (`d4dcc06`): MB2 1/5 that run. P5 is closed: leftover query-string names stripped; Anthropic still lost; Polar went to 1 ours / 2 both, so the majority did not hold. MB2 0/5. Do not retarget. Do not start a third cluster. P6 is the handwritten read, once.
+- Parity campaign is closed. MB2 latest 0/5 (P4 1/5 did not hold). MB3 0/2. Do not retarget pickers. Do not start a third cluster. Do not tune for family 3. Page: `experiments/parity/REPORT.md`.
 - Vercel is the second Speakeasy, pinned `@vercel/sdk@1.28.21` under `/tmp/lockstep-compare-vercel`. It is not a C1 opponent. Do not substitute DigitalOcean.
 - The frozen picker still matches Polar to a model type and Anthropic to a reexport. Record that. Do not retarget after a look.
 - Two measured attempts per hypothesis, then stop.
@@ -635,7 +635,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 
 ### Attempt
 
-P6: family 3 once, same frozen excerpt rule, no tuning. Report MB3. Then P7.
+Parity campaign closed. Next work is outside this prompt.
 
 ### Work log
 
@@ -644,4 +644,6 @@ P6: family 3 once, same frozen excerpt rule, no tuning. Report MB3. Then P7.
 - P3: cluster A in `generate.ts`. OpenAI param_style now matches the vendor (named). Polar list/paginate/listAll share `BenefitGrantsListParams` and no longer repeat the inline query. Vercel excerpt shows named query/body types; the frozen first-arg classifier still scores that cell as no parameter object because `get` starts with a path string. No `operationId` in resource docs. No dummy `name_1` examples. MD 86.9. Four claims green on Harbor and polar-slice. MN held-out still > 39. DET holds. M3C corpus not re-run (`generation-lab --only` would clobber nothing if used; we did not). MB2 still 0/5 (P4 not started). Hash `5d6430d`.
 - P4: family-2 panel, same prompt, opus/sol/grok. MB2 **1/5** (baseline 0/5). Win: polar, all three shipped the paginate surface; the vendor excerpt is still a model type. Losses: openai 3-0 vendor; vercel 3-0 vendor; cloudflare and anthropic 1 vendor / 2 neither. Reviewers still name leftover methods (`ackBetaTrue`, `accessGroups` as update), numbered types, and vendor examples. MBHW this run 1/8 decided (Polar deprecation note). Do not retarget Polar or Anthropic. P5 earned. Hash `d4dcc06`.
 - P5: H-idents. Query string stripped from path segments used for naming. Anthropic first resource is `ack`, not `ackBetaTrue`. MN held-out > 39. DET holds. Four claims green. Family 2 re-run same prompt: MB2 **0/5**. Anthropic still lost (header bag vs a reexport). Polar 1 ours / 2 both, not a majority. Reviewers still name numbered types, `accessGroups` as update, and vendor examples. MBHW 0/3. H-idents falsified. No third cluster. Hash `eb5cbae`.
+- P6: family 3 once, same prompt, no tuning. stripe and twilio, ours is B both. MB3 **0/2**. Stripe 1 ours (error subclasses) / 2 vendor (AccountLink types and docs). Twilio 3 vendor. MBHW 0/6. Frozen picker matched Stripe to AccountLink while ours is `quotes`. Do not retarget. Hash pending.
+- P7: `experiments/parity/REPORT.md`. Limitations updated. Honest sentence: dump-tells closed, durable family-2 majority not bought. Hash pending.
 

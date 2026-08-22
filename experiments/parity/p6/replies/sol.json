@@ -1,0 +1,26 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 7,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A has clearer types, naming, and documentation.",
+      "handwrittenWhy": "Sample A shows more deliberate domain modeling and error detail."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 6,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A is easier to scan and avoids awkward method names.",
+      "handwrittenWhy": "Sample A uses simpler names while Sample B exposes mechanical schema-derived identifiers."
+    }
+  ]
+}

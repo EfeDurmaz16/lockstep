@@ -1,0 +1,26 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "a",
+      "note": "Sample A documents every field well but exposes one flat error type with optional fields, while Sample B gives typed error subclasses that callers can catch directly, which matters more day to day.",
+      "handwrittenWhy": "Sample A's error class carries hand-curated, domain-specific fields and prose advice that no schema would produce mechanically."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A reads as a coherent typed surface with named option interfaces, while Sample B inlines a large response object and uses awkward machine-derived names like a method called accounts on an accounts group.",
+      "handwrittenWhy": "Sample A uses consistent hand-chosen naming and human-worded comments, whereas Sample B leaks path-derived identifiers and an inline anonymous page shape."
+    }
+  ]
+}

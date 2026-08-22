@@ -1,0 +1,26 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 7,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A has named types, a params object, and useful docs; B’s AcceptAcceptBody and Promise<quote> are awkward even though its error subclasses are cleaner.",
+      "handwrittenWhy": "A’s AccountLink comments read authored; B’s AcceptAcceptBody and lowercase quote return type look machine-named."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A’s status unions and create/update/list option types are usable; B’s versioned type names and accounts.accounts create path are not.",
+      "handwrittenWhy": "A’s friendlyName default text and status unions look authored; B’s Api20100401 prefixes look generated."
+    }
+  ]
+}

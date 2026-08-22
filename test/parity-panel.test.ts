@@ -12,6 +12,7 @@ import {
   loadFamily2Pairs,
   mergeFamily2P5Replies,
   mergeFamily2Replies,
+  mergeFamily3Replies,
   parityOursFirst,
   scoreParityPanel,
 } from "../src/parity-panel.js";
@@ -115,6 +116,15 @@ describe("P4 family-2 panel freeze", () => {
     expect(before).toContain("ackBetaTrue");
   });
 
+  it("writes a two-pair family-3 prompt with no product names", () => {
+    const prompt = readFileSync(resolve("experiments/parity/p6/PANEL.md"), "utf8");
+    expect(prompt.match(/## Pair \d/g)).toEqual(["## Pair 1", "## Pair 2"]);
+    expect(prompt.slice(0, 500)).toMatch(/hand written|handwritten/i);
+    expect(prompt.slice(0, 500)).not.toMatch(/Lockstep|Stainless|Speakeasy|Stripe|Twilio/i);
+    expect(parityOursFirst("stripe")).toBe(false);
+    expect(parityOursFirst("twilio")).toBe(false);
+  });
+
   it("scores the three P5 replies as 0/5 after the leftover name is gone", () => {
     const p4 = readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8");
     const report = mergeFamily2P5Replies();
@@ -127,5 +137,17 @@ describe("P4 family-2 panel freeze", () => {
     expect(report.handwritten.decided).toBe(3);
     expect(readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8")).toBe(p4);
     expect(readFileSync(resolve("experiments/parity/p5/excerpts/anthropic-a.ts"), "utf8")).not.toContain("ackBetaTrue");
+  });
+
+  it("scores the three P6 replies as 0/2 and does not clobber family 2", () => {
+    const p4 = readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8");
+    const p5 = readFileSync(resolve("experiments/parity/p5/REPORT.md"), "utf8");
+    const report = mergeFamily3Replies();
+    expect(report.mb).toBe("0/2");
+    expect(report.wins).toEqual([]);
+    expect(report.losses).toEqual(["stripe", "twilio"]);
+    expect(report.handwritten).toEqual({ ours: 0, theirs: 6, unsure: 0, decided: 6 });
+    expect(readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8")).toBe(p4);
+    expect(readFileSync(resolve("experiments/parity/p5/REPORT.md"), "utf8")).toBe(p5);
   });
 });

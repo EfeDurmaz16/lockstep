@@ -1,0 +1,97 @@
+{
+  "family": 3,
+  "ids": [
+    "stripe",
+    "twilio"
+  ],
+  "oursFirst": {
+    "stripe": false,
+    "twilio": false
+  },
+  "mb": "0/2",
+  "wins": [],
+  "losses": [
+    "stripe",
+    "twilio"
+  ],
+  "handwritten": {
+    "ours": 0,
+    "theirs": 6,
+    "unsure": 0,
+    "decided": 6
+  },
+  "panel": [
+    {
+      "reviewer": "opus",
+      "pair": "stripe",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "a",
+      "note": "Sample A documents every field well but exposes one flat error type with optional fields, while Sample B gives typed error subclasses that callers can catch directly, which matters more day to day.",
+      "handwrittenWhy": "Sample A's error class carries hand-curated, domain-specific fields and prose advice that no schema would produce mechanically."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "twilio",
+      "readabilityA": 8,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A reads as a coherent typed surface with named option interfaces, while Sample B inlines a large response object and uses awkward machine-derived names like a method called accounts on an accounts group.",
+      "handwrittenWhy": "Sample A uses consistent hand-chosen naming and human-worded comments, whereas Sample B leaks path-derived identifiers and an inline anonymous page shape."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "stripe",
+      "readabilityA": 7,
+      "readabilityB": 5,
+      "ergonomicsA": 7,
+      "ergonomicsB": 5,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A has clearer types, naming, and documentation.",
+      "handwrittenWhy": "Sample A shows more deliberate domain modeling and error detail."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "twilio",
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 6,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A is easier to scan and avoids awkward method names.",
+      "handwrittenWhy": "Sample A uses simpler names while Sample B exposes mechanical schema-derived identifiers."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "stripe",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 7,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A has named types, a params object, and useful docs; B’s AcceptAcceptBody and Promise<quote> are awkward even though its error subclasses are cleaner.",
+      "handwrittenWhy": "A’s AccountLink comments read authored; B’s AcceptAcceptBody and lowercase quote return type look machine-named."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "twilio",
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 7,
+      "ergonomicsB": 4,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A’s status unions and create/update/list option types are usable; B’s versioned type names and accounts.accounts create path are not.",
+      "handwrittenWhy": "A’s friendlyName default text and status unions look authored; B’s Api20100401 prefixes look generated."
+    }
+  ]
+}
