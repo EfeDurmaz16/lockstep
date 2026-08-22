@@ -6,6 +6,7 @@ describe("cli help", () => {
     const help = formatHelp();
     expect(help).toContain("inspect [openapi]");
     expect(help).toContain("generate [openapi]");
+    expect(help).toContain("polish [openapi]");
     expect(help).toContain("audit [--config lockstep.yaml]");
     expect(help).toContain("trust [openapi]");
     expect(help).toContain("Integrator");

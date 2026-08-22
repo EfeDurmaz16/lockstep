@@ -6,7 +6,17 @@ import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, type NamingOverlay } from "./semantic-name.js";
-import { buildLockfile, formatLockfile, LOCKFILE_NAME, namingFromLock, type Lockfile } from "./lockfile.js";
+import {
+  buildLockfile,
+  formatLockfile,
+  LOCKFILE_NAME,
+  lookupUnit,
+  namingFromLock,
+  operationSourceHash,
+  operationUnitKey,
+  type LockDocs,
+  type Lockfile,
+} from "./lockfile.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -696,19 +706,33 @@ function wrapDocLines(text: string, indent: string): string[] {
   return lines;
 }
 
-function pyDoc(op: Operation | string, fullDocs = false): string {
+function escapePyDoc(raw: string): string {
+  return raw.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim();
+}
+
+function lockDocsFor(op: Operation, lock?: Lockfile, style?: GenerateStyle): LockDocs | undefined {
+  if (!lock) return undefined;
+  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+  if (!unit?.docs) return undefined;
+  if (unit.polishVersion) return unit.docs;
+  if (style?.fullDocs === false) return undefined;
+  return unit.docs;
+}
+
+function pyDoc(op: Operation | string, fullDocs = false, lockDocs?: LockDocs): string {
   if (typeof op === "string") {
-    const line = op.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim() || "Generated operation.";
+    const line = escapePyDoc(op) || "Generated operation.";
     return `        """${line}"""\n`;
   }
-  const summary = (op.summary ?? op.name).replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim() || "Generated operation.";
-  if (!fullDocs) return `        """${summary}"""\n`;
+  const summary = escapePyDoc(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
+  const description = lockDocs?.description ?? op.description;
+  const ret = lockDocs?.returns ?? op.successDescription ?? "The operation response.";
+  if (!fullDocs && !lockDocs) return `        """${summary}"""\n`;
   const parts = [summary];
-  if (op.description && op.description.trim() && op.description.trim() !== (op.summary ?? "").trim()) {
-    parts.push("", op.description.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim());
+  if (description && escapePyDoc(description) && escapePyDoc(description) !== summary) {
+    parts.push("", escapePyDoc(description));
   }
-  const ret = (op.successDescription ?? "The operation response.").replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim();
-  parts.push("", `Returns: ${ret}`);
+  parts.push("", `Returns: ${escapePyDoc(ret)}`);
   return `        """${parts.join("\n        ")}\n        """\n`;
 }
 
@@ -775,39 +799,71 @@ function tsSurfaceDoc(
   op: Operation,
   indent: string,
   style?: GenerateStyle,
+  lockDocs?: LockDocs,
 ): string {
-  const summary = docText(op.summary ?? op.name) || "Generated operation.";
+  const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
-  if (style?.fullDocs && op.description && docText(op.description) && docText(op.description) !== summary) {
+  const description = lockDocs?.description ?? (style?.fullDocs ? op.description : undefined);
+  if (description && docText(description) && docText(description) !== summary) {
     lines.push(`${indent} *`);
-    lines.push(...wrapDocLines(op.description, indent));
+    lines.push(...wrapDocLines(description, indent));
   }
   for (const param of op.pathParams) {
-    const desc = style?.fullDocs && param.description ? docText(param.description) : "Path parameter.";
+    const locked = lockDocs?.params?.[param.name];
+    const desc = locked
+      ? docText(locked)
+      : style?.fullDocs && param.description
+        ? docText(param.description)
+        : "Path parameter.";
     lines.push(`${indent} * @param ${jsIdent(param.name)} ${desc}`);
   }
   if (op.body && op.method !== "get") {
-    lines.push(`${indent} * @param body Request body.`);
+    const bodyDesc = lockDocs?.params?.body ? docText(lockDocs.params.body) : "Request body.";
+    lines.push(`${indent} * @param body ${bodyDesc}`);
   }
   if (op.queryParams.length) {
     const first = style?.fullDocs ? op.queryParams.find((param) => param.description)?.description : undefined;
-    lines.push(`${indent} * @param query ${first ? docText(first) : "Query parameters."}`);
+    const queryDesc = lockDocs?.params?.query
+      ? docText(lockDocs.params.query)
+      : first
+        ? docText(first)
+        : "Query parameters.";
+    lines.push(`${indent} * @param query ${queryDesc}`);
   }
-  if (style?.fullDocs) {
-    const ret = op.successDescription ? docText(op.successDescription) : "The operation response.";
+  if (style?.fullDocs || lockDocs?.returns) {
+    const ret = lockDocs?.returns
+      ? docText(lockDocs.returns)
+      : op.successDescription
+        ? docText(op.successDescription)
+        : "The operation response.";
     lines.push(`${indent} * @returns ${ret}`);
   }
   const pager = alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js;
   const ns = pager ? resource.name : surfaceNs(op, "js");
-  const example = tsSurfaceExample(ns, alias, op);
+  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
   if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
 }
 
-function tsPagerDoc(resourceName: string, op: Operation, alias: string, deprecated = false, style?: GenerateStyle): string {
+function tsPagerDoc(
+  resourceName: string,
+  op: Operation,
+  alias: string,
+  deprecated = false,
+  style?: GenerateStyle,
+  lockDocs?: LockDocs,
+): string {
   const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
-  const body = tsSurfaceDoc({ name: resourceName, singular: resourceName, operations: [op] }, alias, { ...op, summary }, "  ", style);
+  const pagerDocs = lockDocs ? { ...lockDocs, summary } : undefined;
+  const body = tsSurfaceDoc(
+    { name: resourceName, singular: resourceName, operations: [op] },
+    alias,
+    { ...op, summary },
+    "  ",
+    style,
+    pagerDocs,
+  );
   if (!deprecated) return body;
   return body.replace("  /**\n", `  /**\n  * @deprecated Use ${PAGER_PRIMARY.js}. Kept for one version.\n`);
 }
@@ -821,6 +877,7 @@ function tsListAll(
   resourceName: string,
   queryTypeName?: string,
   generateStyle?: GenerateStyle,
+  lock?: Lockfile,
 ): string {
   const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
@@ -832,8 +889,9 @@ function tsListAll(
   const item = tsListItemType(op, api, aliases);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
-  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle);
-  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle);
+  const docs = lockDocsFor(op, lock, generateStyle);
+  const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
+  const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
   const wrapArgs = queryType ? `query?: ${queryType}` : "";
   const wrapCall = queryType ? "query" : "";
   const wrap = `${deprecatedDoc}  async *${deprecatedId}(${wrapArgs}): AsyncGenerator<${item}> {
@@ -1002,7 +1060,7 @@ function hasStreamOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.stream));
 }
 
-function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle): string {
+function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
   const resolved = resolveStyle(style);
   const className = clientClassName(api);
   const typeAliases = schemaAliases(api);
@@ -1057,7 +1115,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved)}  async ${id}(${contract.params}): Promise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
     return this.request<${contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
   }`;
@@ -1068,7 +1126,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved);
+        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock);
       }),
   );
 
@@ -1078,7 +1136,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const fields = rows.map(({ resource, op }) => {
         const alias = aliasName(aliasesMap, resource, op);
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved)}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
       const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
       if (lists.length === 1 && lists[0]) {
@@ -1374,7 +1432,7 @@ ${listAll.join("\n\n")}
 `;
 }
 
-function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle): string {
+function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
   const resolved = resolveStyle(style);
   const floor = parsePythonFloor(pythonFloor);
   const pep604 = usesPep604(floor);
@@ -1413,7 +1471,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
-${pyDoc(op, resolved.fullDocs)}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
       }),
     );
@@ -2617,8 +2675,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
   const files: Record<string, string> = {
-    "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style),
-    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style),
+    "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
+    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),

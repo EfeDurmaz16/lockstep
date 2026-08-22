@@ -13,7 +13,7 @@ import {
 } from "../src/lockfile.js";
 
 describe("lockfile contract", () => {
-  it("records the polish freeze in DECISIONS before polish code exists", () => {
+  it("records the polish freeze in DECISIONS and keeps the polish module", () => {
     const decisions = readFileSync(resolve("DECISIONS.md"), "utf8");
     expect(decisions).toContain("A model may improve generated surfaces, under a freeze.");
     expect(decisions).toContain("It never runs in the build path.");
@@ -21,7 +21,7 @@ describe("lockfile contract", () => {
     expect(decisions).toContain("The model may only change prose: doc comments and descriptions.");
     expect(decisions).toContain("source hash");
     expect(decisions).toContain("Lessons, never text.");
-    expect(existsSync(resolve("src/polish.ts"))).toBe(false);
+    expect(existsSync(resolve("src/polish.ts"))).toBe(true);
   });
 
   it("requires source hash and empty polish fields on every unit", () => {

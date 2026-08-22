@@ -6,6 +6,7 @@ import { formatInspect } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
+import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
@@ -199,6 +200,45 @@ async function generate(argv: string[]): Promise<void> {
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
 }
 
+async function polish(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const file = specFrom(argv, project);
+  const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
+  if (!existsSync(file)) {
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+  }
+  const specText = readFileSync(file, "utf8");
+  const ir = parseOpenApi(file, specText, project?.overlay);
+  const lockPath = join(out, LOCKFILE_NAME);
+  const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
+  const proposalsPath = arg("--proposals", argv);
+  const raw = proposalsPath ? JSON.parse(readFileSync(resolve(proposalsPath), "utf8")) : undefined;
+  const proposals = Array.isArray(raw) ? raw : raw && typeof raw === "object" && Array.isArray((raw as { proposals?: unknown[] }).proposals)
+    ? (raw as { proposals: unknown[] }).proposals
+    : undefined;
+  const vendorPhrases = collectVendorPhrases(
+    ["stripe", "openai", "@polar-sh/sdk", "cloudflare", "@anthropic-ai/sdk"].map((name) =>
+      join(packageRoot(), "node_modules", name),
+    ).filter((dir) => existsSync(dir)),
+  );
+  const result = polishApi(ir, { lockfile, proposals, vendorPhrases });
+  if (result.rejections.some((row) => row.rule === "signature")) {
+    process.stderr.write(formatPolishReview(result));
+    process.exit(1);
+  }
+  const files = generateSurfaces(ir, {
+    sanitizeIds: !argv.includes("--no-sanitize"),
+    pythonFloor: project?.pythonFloor,
+    specText,
+    naming: project?.naming,
+    style: project?.style,
+    lockfile: result.lock,
+  });
+  writeGenerated(out, files.files);
+  process.stdout.write(formatPolishReview(result, argv.includes("--review") ? lockfile : undefined));
+  process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+}
+
 async function check(argv: string[]): Promise<void> {
   const irPath = arg("--ir", argv);
   const baseUrl = arg("--base-url", argv);
@@ -385,6 +425,7 @@ async function main(): Promise<void> {
   }
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
+  if (command === "polish") return polish(argv);
   if (command === "check") {
     if (arg("--ir", argv)) return check(argv);
     const project = projectOf(argv);

@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info:
+  title: PokeAPI
+  version: "2"
+servers:
+  - url: https://pokeapi.co/api/v2
+paths:
+  /pokemon:
+    get:
+      tags: [pokemon]
+      operationId: listPokemon
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: offset
+          schema: { type: integer }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, url]
+                      properties:
+                        name: { type: string }
+                        url: { type: string }
+  /pokemon/{id}:
+    get:
+      tags: [pokemon]
+      operationId: getPokemon
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: integer }
+                  name: { type: string }

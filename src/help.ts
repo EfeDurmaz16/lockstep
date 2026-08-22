@@ -8,6 +8,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 Provider loop
   inspect [openapi]                         read the model
   generate [openapi] [--out dir]            kit: SDKs, CLI, MCP, docs, CI, project file
+  polish [openapi] [--out dir] [--review]   prose-only docs into lockstep.lock
   check [openapi]                           four claims vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
   serve [openapi] [--port N]                reference server from the model
@@ -74,6 +75,22 @@ Sanitize operation ids by default.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
 A stranger can run lockstep generate again from that folder.
+`,
+  polish: `lockstep polish [openapi] [--out dir] [--review] [--proposals file]
+
+Propose prose-only doc comments from the IR and write them to
+lockstep.lock. Generate then reads the lockfile. Same spec plus same
+lockfile is identical bytes.
+
+A diff that touches a signature, type, name, import, or body is
+rejected. A mention of a parameter, field, or error that the IR does
+not contain is rejected. A reproduced vendor phrase longer than a
+short phrase is rejected.
+
+Auto-accept is the default. --review prints the rejection report.
+--proposals file applies an explicit list instead of the IR draft.
+Re-running an unchanged spec is a no-op.
+Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [openapi] [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>

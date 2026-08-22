@@ -1,0 +1,151 @@
+{
+  "name": "PokeAPI",
+  "version": "2",
+  "baseUrl": "https://pokeapi.co/api/v2",
+  "auth": "none",
+  "authScheme": {
+    "kind": "none"
+  },
+  "resources": [
+    {
+      "name": "pokemon",
+      "singular": "pokemon",
+      "operations": [
+        {
+          "id": "listPokemon",
+          "name": "pokemon.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/pokemon",
+          "pathParams": [],
+          "queryParams": [
+            {
+              "name": "limit",
+              "schema": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "required": false
+            },
+            {
+              "name": "offset",
+              "schema": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "required": false
+            }
+          ],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "properties": {
+              "count": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "next": {
+                "kind": "string",
+                "nullable": true
+              },
+              "previous": {
+                "kind": "string",
+                "nullable": true
+              },
+              "results": {
+                "kind": "array",
+                "items": {
+                  "kind": "object",
+                  "properties": {
+                    "name": {
+                      "kind": "string",
+                      "nullable": false
+                    },
+                    "url": {
+                      "kind": "string",
+                      "nullable": false
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "url"
+                  ],
+                  "additional": true,
+                  "nullable": false
+                },
+                "nullable": false
+              }
+            },
+            "required": [
+              "results"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "deprecated": false,
+          "errorStatuses": [],
+          "pagination": {
+            "style": "offset",
+            "param": "offset",
+            "limitParam": "limit",
+            "itemsPath": "$.results"
+          }
+        },
+        {
+          "id": "getPokemon",
+          "name": "pokemon.get",
+          "kind": "get",
+          "method": "get",
+          "path": "/pokemon/{id}",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "properties": {
+              "id": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "name": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    }
+  ],
+  "schemas": {},
+  "source": {
+    "openapi": "3.1.0",
+    "pathCount": 2,
+    "operationCount": 2
+  }
+}

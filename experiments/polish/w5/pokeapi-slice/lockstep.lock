@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "polishVersion": "1",
+  "modelId": "lockstep-operator",
+  "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5",
+  "units": {
+    "op:GET /pokemon listPokemon": {
+      "kind": "operation",
+      "key": "op:GET /pokemon listPokemon",
+      "sourceHash": "c2a24a155fd10efa5f1f008fc732187fd47b6bd53800c555c9fe37ab8f6dbe7e",
+      "resource": "pokemon",
+      "method": "list",
+      "httpMethod": "GET",
+      "path": "/pokemon",
+      "docs": {
+        "summary": "pokemon.list",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "query": "Query fields limit, offset."
+        },
+        "returns": "Returns count, next, previous, results, name, url."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    },
+    "op:GET /pokemon/{id} getPokemon": {
+      "kind": "operation",
+      "key": "op:GET /pokemon/{id} getPokemon",
+      "sourceHash": "48e22eb1702eb06f91e77cd391034df5b25be09172d684dfce957f38690dd5b9",
+      "resource": "pokemon",
+      "method": "get",
+      "httpMethod": "GET",
+      "path": "/pokemon/{id}",
+      "docs": {
+        "summary": "pokemon.get",
+        "description": "Raises AuthenticationError on 401, NotFoundError on 404, RateLimitError on 429.",
+        "params": {
+          "id": "pokemon id in the path."
+        },
+        "returns": "Returns id, name."
+      },
+      "polishVersion": "1",
+      "modelId": "lockstep-operator",
+      "promptHash": "8c5d913c17f1a389cc0fb4ae4f066af7bc9dbb543d3331e1593cd65232512aa5"
+    }
+  }
+}

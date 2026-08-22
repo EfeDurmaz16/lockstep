@@ -739,7 +739,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | W2 three additions | closed | three measured results, kept set named |
 | W3 lockfile without a model | closed | MSTAB 100% with lockfile, lower without |
 | W4 new instrument | closed | polish-spec.md and a baseline |
-| W5 polish step | open | Harbor plus two specs, rejection tests, DET |
+| W5 polish step | closed | Harbor plus two specs, rejection tests, DET |
 | W6 measure polish | open | MPOL and a keep-or-drop call |
 | W7 regression and honest page | open | nothing regressed, knobs documented |
 | W8 package metadata and upgrade | open | PKG re-scored, upgrade demonstrated |
@@ -763,7 +763,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 ### Attempt
 
-W4 is closed. W5 is the polish step.
+W5 is closed. W6 measures MPOL.
 
 ### Work log
 
@@ -772,5 +772,6 @@ W4 is closed. W5 is the polish step.
 - W1: declared 98 corpus specs plus C1; anthropic skipped (no local OpenAPI). MR ops 74.1%, params 78.2%, schema examples 6.6%. Vendor-authored 85.4% vs community 48.0%. MQ all-four 0.0% on n=98 because returns are never emitted. Ceiling: output first. Hash `f668aa9`.
 - W2: fullDocs kept, default on. MQ all-four 0.0% → 64.3% on the declared seven. MD stayed 86.9. conventionalOrder and blankLineRhythm moved neither MQ nor MD and stay off. DET held. Hash `ea52276`.
 - W3: `lockstep.lock` freezes names and doc keys. Harbor MSTAB 100% with the lockfile after a get→retrieve bump (17/17); without the lockfile 16/17 and `get` becomes `retrieve`. DET holds with the lockfile. Hash `8d06052`.
-- W4: new instrument in `docs/polish-spec.md` (no opponent, no ship vote). Declared harbor, polar-slice, pokeapi-slice plus one frozen vendor file for calibration. Ours 4, 4, 4 unanswered of 7. Vendor cal 6. Hash pending.
+- W4: new instrument in `docs/polish-spec.md` (no opponent, no ship vote). Declared harbor, polar-slice, pokeapi-slice plus one frozen vendor file for calibration. Ours 4, 4, 4 unanswered of 7. Vendor cal 6. Hash `faebcd3`.
+- W5: `lockstep polish` writes IR-only prose into the lockfile. Harbor 12, polar-slice 13, pokeapi-slice 2 accepted. Rejection tests cover extra keys, unknown terms, vendor phrases, and signature drift. DET holds. Hash pending.
 
