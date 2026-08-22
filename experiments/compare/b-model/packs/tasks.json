@@ -1,0 +1,37 @@
+[
+  {
+    "kind": "read",
+    "ask": "Read one customers record.",
+    "resource": "customers"
+  },
+  {
+    "kind": "list-filter",
+    "ask": "List customers with a filter.",
+    "resource": "customers"
+  },
+  {
+    "kind": "cursor",
+    "ask": "Follow the cursor to the next page of customers.",
+    "resource": "customers"
+  },
+  {
+    "kind": "nested",
+    "ask": "Fetch the nested accept collection.",
+    "resource": "accept"
+  },
+  {
+    "kind": "create-read",
+    "ask": "Create a customers record then read it back.",
+    "resource": "customers"
+  },
+  {
+    "kind": "missing",
+    "ask": "Read a customers id that does not exist.",
+    "resource": "customers"
+  },
+  {
+    "kind": "rate-limit",
+    "ask": "Call a customers read that is rate limited.",
+    "resource": "customers"
+  }
+]

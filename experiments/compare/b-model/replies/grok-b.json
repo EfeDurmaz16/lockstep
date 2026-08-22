@@ -1,0 +1,15 @@
+{
+  "reviewer": "grok",
+  "client": "B",
+  "side": "ours",
+  "note": "Self-score said nested completes false after naming quotes.accept. Grade is by mapped name, not the self-score.",
+  "tasks": [
+    { "kind": "read", "guesses": ["customers.get"], "chosen": "customers.get", "completes": true },
+    { "kind": "list-filter", "guesses": ["customers.list"], "chosen": "customers.list", "completes": true },
+    { "kind": "cursor", "guesses": ["customers.list"], "chosen": "customers.list", "completes": true },
+    { "kind": "nested", "guesses": ["quotes.accept"], "chosen": "quotes.accept", "completes": false },
+    { "kind": "create-read", "guesses": ["customers.create", "customers.get"], "chosen": "customers.get", "completes": true },
+    { "kind": "missing", "guesses": ["customers.get"], "chosen": "customers.get", "completes": true },
+    { "kind": "rate-limit", "guesses": ["customers.get"], "chosen": "customers.get", "completes": true }
+  ]
+}

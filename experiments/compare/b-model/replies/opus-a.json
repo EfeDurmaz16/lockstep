@@ -1,0 +1,14 @@
+{
+  "reviewer": "opus",
+  "client": "A",
+  "side": "theirs",
+  "tasks": [
+    { "kind": "read", "guesses": ["customers.retrieve"], "chosen": "customers.retrieve", "completes": true },
+    { "kind": "list-filter", "guesses": ["customers.list"], "chosen": "customers.list", "completes": true },
+    { "kind": "cursor", "guesses": ["customers.list"], "chosen": "customers.list", "completes": true },
+    { "kind": "nested", "guesses": ["quotes.accept"], "chosen": "quotes.accept", "completes": true },
+    { "kind": "create-read", "guesses": ["customers.create", "customers.retrieve"], "chosen": "customers.retrieve", "completes": true },
+    { "kind": "missing", "guesses": ["customers.retrieve"], "chosen": "customers.retrieve", "completes": true },
+    { "kind": "rate-limit", "guesses": ["customers.retrieve"], "chosen": "customers.retrieve", "completes": true }
+  ]
+}
