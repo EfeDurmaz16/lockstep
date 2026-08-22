@@ -1,0 +1,59 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 8,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A reads cleaner with per-method examples and a coherent error hierarchy, while B leaks an inline anonymous return type and builds fields through a loose object assignment.",
+      "handwrittenWhy": "Both show mechanical traits: A has templated example blocks, B has placeholder examples and machine-shaped names, so neither reads as authored by hand."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A chains three bare string path parameters in an inconsistent order and returns types with numeric suffix names, which is easy to misuse; B names its types clearly.",
+      "handwrittenWhy": "B has tidy grouped interfaces but they are the kind a schema pass would emit, and A is plainly templated, so I cannot separate them confidently."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A exposes a single oddly named method with a header bag typed inline, and B shows almost no call surface, so B wins only on cleaner error typing.",
+      "handwrittenWhy": "A's method name looks derived from a flag value rather than chosen, and B is a compiled declaration file, so neither shows an author's hand."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 7,
+      "readabilityB": 7,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B gives a real async iterator for paging plus a documented deprecation path, which matters more day to day than A's well documented field types.",
+      "handwrittenWhy": "The deprecation note promising to keep the old name for one version reads like a maintainer's decision rather than emitted text."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 5,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A inlines a long literal union and names an update method the same as its own group, while B has clear verbs and named request and response types.",
+      "handwrittenWhy": "B's naming is consistent enough to look intentional, but its uniform doc blocks and request wrapper types are equally typical of emitted code."
+    }
+  ]
+}

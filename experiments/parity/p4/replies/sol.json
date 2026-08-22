@@ -1,0 +1,59 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 8,
+      "ergonomicsB": 8,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A has clearer naming, examples, and error contracts.",
+      "handwrittenWhy": "Both samples show strong generation patterns."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A leaks poor schema names while B hides the useful operations.",
+      "handwrittenWhy": "B shows more deliberate model and error naming."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 3,
+      "readabilityB": 7,
+      "ergonomicsA": 2,
+      "ergonomicsB": 3,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A has an opaque method and unwieldy headers while B exposes no operation.",
+      "handwrittenWhy": "B has more intentional error fields and comments."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "a",
+      "note": "B offers a clear paginated workflow despite rough internal names.",
+      "handwrittenWhy": "A has more careful domain types and error detail."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B uses clear operation names and compact request and response types.",
+      "handwrittenWhy": "B reads like a deliberately designed client surface."
+    }
+  ]
+}

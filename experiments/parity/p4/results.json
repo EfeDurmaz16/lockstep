@@ -1,0 +1,215 @@
+{
+  "family": 2,
+  "ids": [
+    "openai",
+    "cloudflare",
+    "anthropic",
+    "polar",
+    "vercel"
+  ],
+  "oursFirst": {
+    "openai": false,
+    "cloudflare": true,
+    "anthropic": true,
+    "polar": false,
+    "vercel": true
+  },
+  "mb": "1/5",
+  "wins": [
+    "polar"
+  ],
+  "losses": [
+    "openai",
+    "cloudflare",
+    "anthropic",
+    "vercel"
+  ],
+  "handwritten": {
+    "ours": 1,
+    "theirs": 7,
+    "unsure": 7,
+    "decided": 8
+  },
+  "panel": [
+    {
+      "reviewer": "opus",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 8,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A reads cleaner with per-method examples and a coherent error hierarchy, while B leaks an inline anonymous return type and builds fields through a loose object assignment.",
+      "handwrittenWhy": "Both show mechanical traits: A has templated example blocks, B has placeholder examples and machine-shaped names, so neither reads as authored by hand."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "cloudflare",
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 5,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A chains three bare string path parameters in an inconsistent order and returns types with numeric suffix names, which is easy to misuse; B names its types clearly.",
+      "handwrittenWhy": "B has tidy grouped interfaces but they are the kind a schema pass would emit, and A is plainly templated, so I cannot separate them confidently."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "anthropic",
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A exposes a single oddly named method with a header bag typed inline, and B shows almost no call surface, so B wins only on cleaner error typing.",
+      "handwrittenWhy": "A's method name looks derived from a flag value rather than chosen, and B is a compiled declaration file, so neither shows an author's hand."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "polar",
+      "readabilityA": 7,
+      "readabilityB": 7,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B gives a real async iterator for paging plus a documented deprecation path, which matters more day to day than A's well documented field types.",
+      "handwrittenWhy": "The deprecation note promising to keep the old name for one version reads like a maintainer's decision rather than emitted text."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "vercel",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 5,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A inlines a long literal union and names an update method the same as its own group, while B has clear verbs and named request and response types.",
+      "handwrittenWhy": "B's naming is consistent enough to look intentional, but its uniform doc blocks and request wrapper types are equally typical of emitted code."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 8,
+      "ergonomicsB": 8,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A has clearer naming, examples, and error contracts.",
+      "handwrittenWhy": "Both samples show strong generation patterns."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "cloudflare",
+      "readabilityA": 5,
+      "readabilityB": 7,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A leaks poor schema names while B hides the useful operations.",
+      "handwrittenWhy": "B shows more deliberate model and error naming."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "anthropic",
+      "readabilityA": 3,
+      "readabilityB": 7,
+      "ergonomicsA": 2,
+      "ergonomicsB": 3,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A has an opaque method and unwieldy headers while B exposes no operation.",
+      "handwrittenWhy": "B has more intentional error fields and comments."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "a",
+      "note": "B offers a clear paginated workflow despite rough internal names.",
+      "handwrittenWhy": "A has more careful domain types and error detail."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "vercel",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "B uses clear operation names and compact request and response types.",
+      "handwrittenWhy": "B reads like a deliberately designed client surface."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A has real examples, camelCase params, and a clearer error model.",
+      "handwrittenWhy": "Worked examples and retrieve(keyID) read authored; B looks template-stamped."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "cloudflare",
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A is hard to call safely; B shows almost no methods.",
+      "handwrittenWhy": "Nested Mechanism types look designed; A's numbered aliases do not."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "anthropic",
+      "readabilityA": 3,
+      "readabilityB": 6,
+      "ergonomicsA": 3,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A's method name is unusable; B has no operations.",
+      "handwrittenWhy": "Typed error fields look authored; encoding beta in the method name does not."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B gives list and paginate; A is mostly types.",
+      "handwrittenWhy": "A has schema-dump and None-style notes; B has stamped helper names."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "vercel",
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B has named methods; A's update is misnamed.",
+      "handwrittenWhy": "Both look templated; B is consistent, A has a method-name collision."
+    }
+  ]
+}

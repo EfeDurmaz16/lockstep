@@ -1,0 +1,59 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 6,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "A has real examples, camelCase params, and a clearer error model.",
+      "handwrittenWhy": "Worked examples and retrieve(keyID) read authored; B looks template-stamped."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A is hard to call safely; B shows almost no methods.",
+      "handwrittenWhy": "Nested Mechanism types look designed; A's numbered aliases do not."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 3,
+      "readabilityB": 6,
+      "ergonomicsA": 3,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "A's method name is unusable; B has no operations.",
+      "handwrittenWhy": "Typed error fields look authored; encoding beta in the method name does not."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B gives list and paginate; A is mostly types.",
+      "handwrittenWhy": "A has schema-dump and None-style notes; B has stamped helper names."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B has named methods; A's update is misnamed.",
+      "handwrittenWhy": "Both look templated; B is consistent, A has a method-name collision."
+    }
+  ]
+}
