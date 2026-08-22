@@ -622,7 +622,7 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 ### STEERING
 
 - Read kit and compare STEERING. The panel stays frozen. Do not change the excerpt rule.
-- P1 is measurement only. P2 is ranking only. P3 is closed. Do not start P4 until this cycle is committed. Do not change the excerpt rule.
+- P1 is measurement only. P2 is ranking only. P3 is closed (`5d6430d`). P4 is next. Do not change the excerpt rule.
 - Vercel is the second Speakeasy, pinned `@vercel/sdk@1.28.21` under `/tmp/lockstep-compare-vercel`. It is not a C1 opponent. Do not substitute DigitalOcean.
 - The frozen picker still matches Polar to a model type and Anthropic to a reexport. Record that. Do not retarget after a look.
 - Two measured attempts per hypothesis, then stop.
@@ -635,11 +635,11 @@ Primary goal: family 2 from 0/5 to at least 3/5. Secondary: report family 3 with
 
 ### Attempt
 
-DONE. P3 is closed. Cluster A landed. Do not start P4 until this cycle is committed.
+DONE. P3 is closed. Next is P4: re-run family 2 only. Do not retune the emitter from a panel look.
 
 ### Work log
 
 - P1: `experiments/parity/DIFF.md`. Same generate path as K14: first alphabetical resource, 30+30, anonymized. First resources: openai `admin-api-keys`, cloudflare `access-application-scoped-policies`, anthropic `ack-beta-true`, polar `benefit-grants`, vercel `access-groups`. Polar file is a model type. Anthropic file is a reexport (fallback). Vercel install was `/tmp/lockstep-compare-vercel` with `--ignore-scripts`. No conclusions. P2 not started. Hash `7596855`.
 - P2: `experiments/parity/HYPOTHESES.md`. Ranked before any emitter change. Cluster A (one mechanism): named param types, drop `operationId` from the visible doc, stop dummy examples. Leftover IR names wait. Overloads not observed. Return wrappers and property composition already ours. MB2 still 0/5. P3 not started. Hash `497e3df`.
-- P3: cluster A in `generate.ts`. OpenAI param_style now matches the vendor (named). Polar list/paginate/listAll share `BenefitGrantsListParams` and no longer repeat the inline query. Vercel excerpt shows named query/body types; the frozen first-arg classifier still scores that cell as no parameter object because `get` starts with a path string. No `operationId` in resource docs. No dummy `name_1` examples. MD 86.9. Four claims green on Harbor and polar-slice. MN held-out still > 39. DET holds. M3C corpus not re-run (`generation-lab --only` would clobber nothing if used; we did not). MB2 still 0/5 (P4 not started). Hash pending.
+- P3: cluster A in `generate.ts`. OpenAI param_style now matches the vendor (named). Polar list/paginate/listAll share `BenefitGrantsListParams` and no longer repeat the inline query. Vercel excerpt shows named query/body types; the frozen first-arg classifier still scores that cell as no parameter object because `get` starts with a path string. No `operationId` in resource docs. No dummy `name_1` examples. MD 86.9. Four claims green on Harbor and polar-slice. MN held-out still > 39. DET holds. M3C corpus not re-run (`generation-lab --only` would clobber nothing if used; we did not). MB2 still 0/5 (P4 not started). Hash `5d6430d`.
 
