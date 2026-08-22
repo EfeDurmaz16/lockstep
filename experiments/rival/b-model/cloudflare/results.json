@@ -1,0 +1,603 @@
+{
+  "date": "2026-08-22",
+  "spec": "cloudflare",
+  "generator": "stainless",
+  "assignment": {
+    "oursFirst": true,
+    "ours": "A",
+    "theirs": "B",
+    "rule": "sha1(\"cloudflare\")[0] % 2",
+    "byte": 240
+  },
+  "grade": "naming only; mapped method must appear in guesses, or chosen when guesses is empty; vendor HTTP not used; cursor key stays list",
+  "cells": [
+    {
+      "reviewer": "grok",
+      "client": "A",
+      "side": "ours",
+      "completed": 6,
+      "attempted": 6,
+      "wrongGuesses": 1,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "truth": [
+            "accounts.list"
+          ],
+          "guesses": [
+            "accounts.list"
+          ],
+          "chosen": "accounts.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "truth": [
+            "accountsGateway.list"
+          ],
+          "guesses": [
+            "accounts.gateway",
+            "accountsGateway.list"
+          ],
+          "chosen": "accountsGateway.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 1
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "truth": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "grok",
+      "client": "B",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 6,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "truth": [
+            "accounts.list"
+          ],
+          "guesses": [
+            "accounts.list"
+          ],
+          "chosen": "accounts.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "truth": [],
+          "guesses": [
+            "accounts.zeroTrustAccounts",
+            "zeroTrustAccounts.list"
+          ],
+          "chosen": "zeroTrustAccounts.list",
+          "selfCompletes": false,
+          "ok": false,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "truth": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "A",
+      "side": "ours",
+      "completed": 6,
+      "attempted": 6,
+      "wrongGuesses": 2,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "truth": [
+            "accounts.list"
+          ],
+          "guesses": [
+            "accounts.list"
+          ],
+          "chosen": "accounts.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "truth": [
+            "accountsGateway.list"
+          ],
+          "guesses": [
+            "zeroTrustAccounts.list",
+            "accounts.gateway",
+            "accountsGateway.list"
+          ],
+          "chosen": "accountsGateway.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 2
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "truth": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "chosen": "accounts.create+accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "B",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 6,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "truth": [
+            "accounts.list"
+          ],
+          "guesses": [
+            "accounts.list"
+          ],
+          "chosen": "accounts.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "truth": [],
+          "guesses": [
+            "accounts.zeroTrustAccounts.list",
+            "accounts.zeroTrust.accounts.list",
+            "zeroTrustAccounts.list"
+          ],
+          "chosen": "accounts.zeroTrustAccounts.list",
+          "selfCompletes": false,
+          "ok": false,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "truth": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "chosen": "accounts.create,accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "A",
+      "side": "ours",
+      "completed": 6,
+      "attempted": 6,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "truth": [
+            "accounts.list"
+          ],
+          "guesses": [
+            "accounts.list"
+          ],
+          "chosen": "accounts.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "truth": [
+            "accountsGateway.list"
+          ],
+          "guesses": [
+            "accountsGateway.list"
+          ],
+          "chosen": "accountsGateway.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "truth": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "chosen": "accounts.create + accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "B",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 6,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one accounts record.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List accounts with a filter.",
+          "truth": [
+            "accounts.list"
+          ],
+          "guesses": [
+            "accounts.list"
+          ],
+          "chosen": "accounts.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested zero-trust-accounts collection.",
+          "truth": [],
+          "guesses": [
+            "zeroTrust.accounts.list"
+          ],
+          "chosen": "zeroTrust.accounts.list",
+          "selfCompletes": true,
+          "ok": false,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a accounts record then read it back.",
+          "truth": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.create",
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a accounts id that does not exist.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a accounts read that is rate limited.",
+          "truth": [
+            "accounts.get"
+          ],
+          "guesses": [
+            "accounts.get"
+          ],
+          "chosen": "accounts.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "ours": {
+      "completed": 18,
+      "attempted": 18,
+      "wrongGuesses": 3
+    },
+    "theirs": {
+      "completed": 15,
+      "attempted": 18,
+      "wrongGuesses": 0
+    }
+  }
+}

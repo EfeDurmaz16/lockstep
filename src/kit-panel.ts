@@ -199,6 +199,7 @@ const BRANDS = [
   "Kiota",
   "DoTs",
   "Fern",
+  "ElevenLabs",
 ];
 
 export function firstResourceName(ir: ApiIR): string {
@@ -255,7 +256,7 @@ export function anonymizeK14(text: string): string {
     out = out.replace(new RegExp(brand, "gi"), "Vendor");
   }
   return out
-    .replace(/\b(stripe|openai|anthropic|twilio|plaid|cloudflare|square|adyen|polar|shopify|zendesk|linear|resend|clerk|digitalocean|harbor)\b/g, "vendor")
+    .replace(/\b(stripe|openai|anthropic|twilio|plaid|cloudflare|square|adyen|polar|shopify|zendesk|linear|resend|clerk|digitalocean|harbor|elevenlabs)\b/g, "vendor")
     .replace(/https?:\/\/[^\s"'`]+/g, "https://api.example.com")
     .replace(/claude-code-hint[\s\S]*?;/g, "/* agent hint removed */;")
     .replace(/\b(CLAUDECODE|CLAUDE_CODE_CHILD_SESSION|aiAgent|AI_AGENT)\b/g, "AGENT")

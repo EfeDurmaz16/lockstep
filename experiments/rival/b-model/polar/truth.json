@@ -1,0 +1,93 @@
+{
+  "spec": "polar",
+  "generator": "speakeasy",
+  "assignment": {
+    "oursFirst": false,
+    "ours": "B",
+    "theirs": "A",
+    "rule": "sha1(\"polar\")[0] % 2",
+    "byte": 41
+  },
+  "cursorKey": "list",
+  "slice": {
+    "prefer": [
+      "customers",
+      "products",
+      "orders",
+      "checkouts"
+    ],
+    "maxOps": 16,
+    "ops": 16,
+    "resources": [
+      "customers",
+      "products",
+      "orders",
+      "checkouts"
+    ]
+  },
+  "tasks": [
+    {
+      "kind": "read",
+      "ask": "Read one customers record.",
+      "operationId": "customers:get",
+      "ours": [
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.get"
+      ],
+      "adapt": "customers.get"
+    },
+    {
+      "kind": "list-filter",
+      "ask": "List customers with a filter.",
+      "operationId": "customers:list",
+      "ours": [
+        "customers.list"
+      ],
+      "theirs": [
+        "customers.list"
+      ],
+      "adapt": "customers.list"
+    },
+    {
+      "kind": "create-read",
+      "ask": "Create a customers record then read it back.",
+      "operationId": "customers:create",
+      "createGetOperationId": "customers:get",
+      "ours": [
+        "customers.create",
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.create",
+        "customers.get"
+      ],
+      "adapt": "customers.create"
+    },
+    {
+      "kind": "missing",
+      "ask": "Read a customers id that does not exist.",
+      "operationId": "customers:get",
+      "ours": [
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.get"
+      ],
+      "adapt": "customers.get"
+    },
+    {
+      "kind": "rate-limit",
+      "ask": "Call a customers read that is rate limited.",
+      "operationId": "customers:get",
+      "ours": [
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.get"
+      ],
+      "adapt": "customers.get"
+    }
+  ]
+}

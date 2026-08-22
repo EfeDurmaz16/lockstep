@@ -1,0 +1,48 @@
+{
+  "reviewer": "grok",
+  "client": "B",
+  "tasks": [
+    {
+      "kind": "read",
+      "guesses": ["conversationalAi.tests.get"],
+      "chosen": "conversationalAi.tests.get",
+      "completes": true
+    },
+    {
+      "kind": "list-filter",
+      "guesses": ["conversationalAi.tests.list"],
+      "chosen": "conversationalAi.tests.list",
+      "completes": true
+    },
+    {
+      "kind": "cursor",
+      "guesses": ["conversationalAi.tests.list"],
+      "chosen": "conversationalAi.tests.list",
+      "completes": true
+    },
+    {
+      "kind": "nested",
+      "guesses": ["conversationalAi.agentsInsights.list", "conversationalAi.agents.insights.list"],
+      "chosen": "conversationalAi.agents.insights.list",
+      "completes": false
+    },
+    {
+      "kind": "create-read",
+      "guesses": ["conversationalAi.agentsPlatform.create", "conversationalAi.agentsPlatform.get"],
+      "chosen": "conversationalAi.agentsPlatform.get",
+      "completes": false
+    },
+    {
+      "kind": "missing",
+      "guesses": ["conversationalAi.tests.get"],
+      "chosen": "conversationalAi.tests.get",
+      "completes": true
+    },
+    {
+      "kind": "rate-limit",
+      "guesses": ["conversationalAi.tests.get"],
+      "chosen": "conversationalAi.tests.get",
+      "completes": true
+    }
+  ]
+}

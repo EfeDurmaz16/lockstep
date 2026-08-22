@@ -663,18 +663,18 @@ Law: `docs/rival-campaign-prompt.md`. Compare C7 is closed. Parity is closed. Th
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MU2 | B-model vs commercial generators | unmeasured | unmeasured | measured next to Stripe/Slack |
+| MU2 | B-model vs commercial generators | unmeasured | mapped 47/48 vs 47/48; raw 53/54 vs 47/54 | measured next to Stripe/Slack |
 | MECH2 | C4 mechanical column for family 2 | unread | unread | every cell sourced |
 | MBF | final panel after picker repair | unset | unset | recorded once |
 | MD / M3C / MN / DET | no regress | held | held | no regress |
-| M4 | `pnpm check` | green (369) | green (371) | green |
+| M4 | `pnpm check` | green (369) | green (375) | green |
 
 ### Gates
 
 | Gate | Status | Exit |
 | --- | --- | --- |
 | R1 provenance including Fern | closed | family-2 roster with cited evidence |
-| R2 B-model vs generators | open | MU2 for every declared pair |
+| R2 B-model vs generators | closed | MU2 for every declared pair |
 | R3 mechanical column | open | MECH2 table from C4 files |
 | R4 picker repair and final panel | open | MBF; previous MB annotated |
 | R5 rival scorecard | open | one page; limitations match |
@@ -696,10 +696,11 @@ Law: `docs/rival-campaign-prompt.md`. Compare C7 is closed. Parity is closed. Th
 
 ### Attempt
 
-R2: declare the B-model subset, then measure MU2 against one Stainless, one Speakeasy, and the Fern pair.
+R3: read the C4 family-2 column and source every MECH2 cell.
 
 ### Work log
 
 - rival-start: C7 closed (`c2fdebe`). R1 open.
-- R1: family-2 roster is Stainless (openai, cloudflare, anthropic), Speakeasy (polar, vercel), Fern (elevenlabs). DigitalOcean is Kiota. Adyen is not Fern. Evidence in `experiments/rival/PROVENANCE.md`. Hash pending.
+- R1: family-2 roster is Stainless (openai, cloudflare, anthropic), Speakeasy (polar, vercel), Fern (elevenlabs). DigitalOcean is Kiota. Adyen is not Fern. Evidence in `experiments/rival/PROVENANCE.md`. Hash `e838fe4`.
+- R2: declared Cloudflare Stainless, Polar Speakeasy, ElevenLabs Fern. Mapped MU2 **47/48 vs 47/48**. Raw 53/54 vs 47/54 includes empty vendor nested keys. Lockstep cursor miss: opus `paginate` on Fern. Generator miss: grok Fern create-read. Hash pending.
 

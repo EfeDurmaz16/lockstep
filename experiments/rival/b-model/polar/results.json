@@ -1,0 +1,519 @@
+{
+  "date": "2026-08-22",
+  "spec": "polar",
+  "generator": "speakeasy",
+  "assignment": {
+    "oursFirst": false,
+    "ours": "B",
+    "theirs": "A",
+    "rule": "sha1(\"polar\")[0] % 2",
+    "byte": 41
+  },
+  "grade": "naming only; mapped method must appear in guesses, or chosen when guesses is empty; vendor HTTP not used; cursor key stays list",
+  "cells": [
+    {
+      "reviewer": "grok",
+      "client": "A",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "truth": [
+            "customers.list"
+          ],
+          "guesses": [
+            "customers.list"
+          ],
+          "chosen": "customers.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "truth": [
+            "customers.create",
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ],
+          "chosen": "customers.create",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "grok",
+      "client": "B",
+      "side": "ours",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "truth": [
+            "customers.list"
+          ],
+          "guesses": [
+            "customers.list"
+          ],
+          "chosen": "customers.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "truth": [
+            "customers.create",
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ],
+          "chosen": "customers.create",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "A",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "truth": [
+            "customers.list"
+          ],
+          "guesses": [
+            "customers.list"
+          ],
+          "chosen": "customers.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "truth": [
+            "customers.create",
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ],
+          "chosen": "customers.create+customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "B",
+      "side": "ours",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "truth": [
+            "customers.list"
+          ],
+          "guesses": [
+            "customers.list"
+          ],
+          "chosen": "customers.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "truth": [
+            "customers.create",
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ],
+          "chosen": "customers.create+customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "A",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "truth": [
+            "customers.list"
+          ],
+          "guesses": [
+            "customers.list"
+          ],
+          "chosen": "customers.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "truth": [
+            "customers.create",
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ],
+          "chosen": "customers.create, customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "B",
+      "side": "ours",
+      "completed": 5,
+      "attempted": 5,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one customers record.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List customers with a filter.",
+          "truth": [
+            "customers.list"
+          ],
+          "guesses": [
+            "customers.list"
+          ],
+          "chosen": "customers.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a customers record then read it back.",
+          "truth": [
+            "customers.create",
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.create",
+            "customers.get"
+          ],
+          "chosen": "customers.create + customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a customers id that does not exist.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a customers read that is rate limited.",
+          "truth": [
+            "customers.get"
+          ],
+          "guesses": [
+            "customers.get"
+          ],
+          "chosen": "customers.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "ours": {
+      "completed": 15,
+      "attempted": 15,
+      "wrongGuesses": 0
+    },
+    "theirs": {
+      "completed": 15,
+      "attempted": 15,
+      "wrongGuesses": 0
+    }
+  }
+}

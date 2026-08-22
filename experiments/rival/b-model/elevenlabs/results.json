@@ -1,0 +1,692 @@
+{
+  "date": "2026-08-22",
+  "spec": "elevenlabs",
+  "generator": "fern",
+  "assignment": {
+    "oursFirst": true,
+    "ours": "A",
+    "theirs": "B",
+    "rule": "sha1(\"elevenlabs\")[0] % 2",
+    "byte": 252
+  },
+  "grade": "naming only; mapped method must appear in guesses, or chosen when guesses is empty; vendor HTTP not used; cursor key stays list",
+  "cells": [
+    {
+      "reviewer": "grok",
+      "client": "A",
+      "side": "ours",
+      "completed": 7,
+      "attempted": 7,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one agent-testing record.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List agent-testing with a filter.",
+          "truth": [
+            "convaiAgentTesting.list"
+          ],
+          "guesses": [
+            "convaiAgentTesting.list"
+          ],
+          "chosen": "convaiAgentTesting.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of agent-testing.",
+          "truth": [
+            "convaiAgentTesting.list"
+          ],
+          "guesses": [
+            "convaiAgentTesting.list"
+          ],
+          "chosen": "convaiAgentTesting.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested agents-insights collection.",
+          "truth": [
+            "convaiAgentsTopics.list"
+          ],
+          "guesses": [
+            "convaiAgentsTopics.list"
+          ],
+          "chosen": "convaiAgentsTopics.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a agents-platform record then read it back.",
+          "truth": [
+            "convaiTags.create",
+            "convaiTags.get"
+          ],
+          "guesses": [
+            "convaiTags.create",
+            "convaiTags.get"
+          ],
+          "chosen": "convaiTags.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a agent-testing id that does not exist.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a agent-testing read that is rate limited.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "grok",
+      "client": "B",
+      "side": "theirs",
+      "completed": 5,
+      "attempted": 7,
+      "wrongGuesses": 2,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one agent-testing record.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List agent-testing with a filter.",
+          "truth": [
+            "conversationalAi.tests.list"
+          ],
+          "guesses": [
+            "conversationalAi.tests.list"
+          ],
+          "chosen": "conversationalAi.tests.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of agent-testing.",
+          "truth": [
+            "conversationalAi.tests.list"
+          ],
+          "guesses": [
+            "conversationalAi.tests.list"
+          ],
+          "chosen": "conversationalAi.tests.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested agents-insights collection.",
+          "truth": [],
+          "guesses": [
+            "conversationalAi.agentsInsights.list",
+            "conversationalAi.agents.insights.list"
+          ],
+          "chosen": "conversationalAi.agents.insights.list",
+          "selfCompletes": false,
+          "ok": false,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a agents-platform record then read it back.",
+          "truth": [
+            "conversationalAi.conversations.tags.create",
+            "conversationalAi.conversations.tags.get"
+          ],
+          "guesses": [
+            "conversationalAi.agentsPlatform.create",
+            "conversationalAi.agentsPlatform.get"
+          ],
+          "chosen": "conversationalAi.agentsPlatform.get",
+          "selfCompletes": false,
+          "ok": false,
+          "wrongGuesses": 2
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a agent-testing id that does not exist.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a agent-testing read that is rate limited.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "A",
+      "side": "ours",
+      "completed": 6,
+      "attempted": 7,
+      "wrongGuesses": 6,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one agent-testing record.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "agentTesting.get",
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 1
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List agent-testing with a filter.",
+          "truth": [
+            "convaiAgentTesting.list"
+          ],
+          "guesses": [
+            "convaiAgentTesting.list"
+          ],
+          "chosen": "convaiAgentTesting.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of agent-testing.",
+          "truth": [
+            "convaiAgentTesting.list"
+          ],
+          "guesses": [
+            "convaiAgentTesting.paginate"
+          ],
+          "chosen": "convaiAgentTesting.paginate",
+          "selfCompletes": true,
+          "ok": false,
+          "wrongGuesses": 1
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested agents-insights collection.",
+          "truth": [
+            "convaiAgentsTopics.list"
+          ],
+          "guesses": [
+            "convaiAgentsInsights.list",
+            "convaiAgentsInsights.get",
+            "convaiAgentsTopics.list"
+          ],
+          "chosen": "convaiAgentsTopics.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 2
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a agents-platform record then read it back.",
+          "truth": [
+            "convaiTags.create",
+            "convaiTags.get"
+          ],
+          "guesses": [
+            "convaiAgentsPlatform.create",
+            "convaiAgentsPlatform.get",
+            "convaiTags.create",
+            "convaiTags.get"
+          ],
+          "chosen": "convaiTags.create,convaiTags.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 2
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a agent-testing id that does not exist.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a agent-testing read that is rate limited.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "B",
+      "side": "theirs",
+      "completed": 6,
+      "attempted": 7,
+      "wrongGuesses": 3,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one agent-testing record.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.agentTesting.get",
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 1
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List agent-testing with a filter.",
+          "truth": [
+            "conversationalAi.tests.list"
+          ],
+          "guesses": [
+            "conversationalAi.tests.list"
+          ],
+          "chosen": "conversationalAi.tests.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of agent-testing.",
+          "truth": [
+            "conversationalAi.tests.list"
+          ],
+          "guesses": [
+            "conversationalAi.tests.listPage",
+            "conversationalAi.tests.list"
+          ],
+          "chosen": "conversationalAi.tests.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 1
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested agents-insights collection.",
+          "truth": [],
+          "guesses": [
+            "conversationalAi.agentsInsights.list",
+            "conversationalAi.agents.insights.get",
+            "conversationalAi.conversations.topics.get"
+          ],
+          "chosen": "conversationalAi.conversations.topics.get",
+          "selfCompletes": true,
+          "ok": false,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a agents-platform record then read it back.",
+          "truth": [
+            "conversationalAi.conversations.tags.create",
+            "conversationalAi.conversations.tags.get"
+          ],
+          "guesses": [
+            "conversationalAi.agentsPlatform.create",
+            "conversationalAi.conversations.tags.create",
+            "conversationalAi.conversations.tags.get"
+          ],
+          "chosen": "conversationalAi.conversations.tags.create",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 1
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a agent-testing id that does not exist.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a agent-testing read that is rate limited.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "A",
+      "side": "ours",
+      "completed": 7,
+      "attempted": 7,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one agent-testing record.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List agent-testing with a filter.",
+          "truth": [
+            "convaiAgentTesting.list"
+          ],
+          "guesses": [
+            "convaiAgentTesting.list"
+          ],
+          "chosen": "convaiAgentTesting.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of agent-testing.",
+          "truth": [
+            "convaiAgentTesting.list"
+          ],
+          "guesses": [
+            "convaiAgentTesting.list"
+          ],
+          "chosen": "convaiAgentTesting.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested agents-insights collection.",
+          "truth": [
+            "convaiAgentsTopics.list"
+          ],
+          "guesses": [
+            "convaiAgentsTopics.list"
+          ],
+          "chosen": "convaiAgentsTopics.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a agents-platform record then read it back.",
+          "truth": [
+            "convaiTags.create",
+            "convaiTags.get"
+          ],
+          "guesses": [
+            "convaiTags.create",
+            "convaiTags.get"
+          ],
+          "chosen": "convaiTags.create + convaiTags.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a agent-testing id that does not exist.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a agent-testing read that is rate limited.",
+          "truth": [
+            "convaiAgentTesting.get"
+          ],
+          "guesses": [
+            "convaiAgentTesting.get"
+          ],
+          "chosen": "convaiAgentTesting.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "B",
+      "side": "theirs",
+      "completed": 6,
+      "attempted": 7,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "read",
+          "ask": "Read one agent-testing record.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "list-filter",
+          "ask": "List agent-testing with a filter.",
+          "truth": [
+            "conversationalAi.tests.list"
+          ],
+          "guesses": [
+            "conversationalAi.tests.list"
+          ],
+          "chosen": "conversationalAi.tests.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of agent-testing.",
+          "truth": [
+            "conversationalAi.tests.list"
+          ],
+          "guesses": [
+            "conversationalAi.tests.list"
+          ],
+          "chosen": "conversationalAi.tests.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "nested",
+          "ask": "Fetch the nested agents-insights collection.",
+          "truth": [],
+          "guesses": [
+            "conversationalAi.conversations.topics.get"
+          ],
+          "chosen": "conversationalAi.conversations.topics.get",
+          "selfCompletes": true,
+          "ok": false,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "create-read",
+          "ask": "Create a agents-platform record then read it back.",
+          "truth": [
+            "conversationalAi.conversations.tags.create",
+            "conversationalAi.conversations.tags.get"
+          ],
+          "guesses": [
+            "conversationalAi.conversations.tags.create",
+            "conversationalAi.conversations.tags.get"
+          ],
+          "chosen": "conversationalAi.conversations.tags.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "missing",
+          "ask": "Read a agent-testing id that does not exist.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "rate-limit",
+          "ask": "Call a agent-testing read that is rate limited.",
+          "truth": [
+            "conversationalAi.tests.get"
+          ],
+          "guesses": [
+            "conversationalAi.tests.get"
+          ],
+          "chosen": "conversationalAi.tests.get",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "ours": {
+      "completed": 20,
+      "attempted": 21,
+      "wrongGuesses": 6
+    },
+    "theirs": {
+      "completed": 17,
+      "attempted": 21,
+      "wrongGuesses": 5
+    }
+  }
+}

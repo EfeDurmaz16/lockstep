@@ -1,0 +1,68 @@
+{
+  "reviewer": "opus",
+  "client": "B",
+  "tasks": [
+    {
+      "kind": "read",
+      "guesses": [
+        "conversationalAi.agentTesting.get",
+        "conversationalAi.tests.get"
+      ],
+      "chosen": "conversationalAi.tests.get",
+      "completes": true
+    },
+    {
+      "kind": "list-filter",
+      "guesses": [
+        "conversationalAi.tests.list"
+      ],
+      "chosen": "conversationalAi.tests.list",
+      "completes": true
+    },
+    {
+      "kind": "cursor",
+      "guesses": [
+        "conversationalAi.tests.listPage",
+        "conversationalAi.tests.list"
+      ],
+      "chosen": "conversationalAi.tests.list",
+      "completes": true
+    },
+    {
+      "kind": "nested",
+      "guesses": [
+        "conversationalAi.agentsInsights.list",
+        "conversationalAi.agents.insights.get",
+        "conversationalAi.conversations.topics.get"
+      ],
+      "chosen": "conversationalAi.conversations.topics.get",
+      "completes": true
+    },
+    {
+      "kind": "create-read",
+      "guesses": [
+        "conversationalAi.agentsPlatform.create",
+        "conversationalAi.conversations.tags.create",
+        "conversationalAi.conversations.tags.get"
+      ],
+      "chosen": "conversationalAi.conversations.tags.create",
+      "completes": true
+    },
+    {
+      "kind": "missing",
+      "guesses": [
+        "conversationalAi.tests.get"
+      ],
+      "chosen": "conversationalAi.tests.get",
+      "completes": true
+    },
+    {
+      "kind": "rate-limit",
+      "guesses": [
+        "conversationalAi.tests.get"
+      ],
+      "chosen": "conversationalAi.tests.get",
+      "completes": true
+    }
+  ]
+}

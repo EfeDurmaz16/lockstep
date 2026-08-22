@@ -1,0 +1,119 @@
+{
+  "spec": "elevenlabs",
+  "generator": "fern",
+  "assignment": {
+    "oursFirst": true,
+    "ours": "A",
+    "theirs": "B",
+    "rule": "sha1(\"elevenlabs\")[0] % 2",
+    "byte": 252
+  },
+  "cursorKey": "list",
+  "slice": {
+    "prefer": [],
+    "maxOps": 16,
+    "ops": 16,
+    "resources": [
+      "access-all",
+      "agent-testing",
+      "agents-insights",
+      "agents-platform",
+      "agents-workspace-analytics",
+      "assets",
+      "audio-isolation"
+    ]
+  },
+  "tasks": [
+    {
+      "kind": "read",
+      "ask": "Read one agent-testing record.",
+      "operationId": "get_agent_response_test_route",
+      "ours": [
+        "convaiAgentTesting.get"
+      ],
+      "theirs": [
+        "conversationalAi.tests.get"
+      ],
+      "adapt": "api.assets.client.get",
+      "adaptNote": "adapt mapped api.assets.client.get"
+    },
+    {
+      "kind": "list-filter",
+      "ask": "List agent-testing with a filter.",
+      "operationId": "list_chat_response_tests_route",
+      "ours": [
+        "convaiAgentTesting.list"
+      ],
+      "theirs": [
+        "conversationalAi.tests.list"
+      ],
+      "adapt": "api.assets.client.list",
+      "adaptNote": "adapt mapped api.assets.client.list"
+    },
+    {
+      "kind": "cursor",
+      "ask": "Follow the cursor to the next page of agent-testing.",
+      "operationId": "list_chat_response_tests_route",
+      "ours": [
+        "convaiAgentTesting.list"
+      ],
+      "theirs": [
+        "conversationalAi.tests.list"
+      ],
+      "adapt": "api.assets.client.list",
+      "adaptNote": "adapt mapped api.assets.client.list"
+    },
+    {
+      "kind": "nested",
+      "ask": "Fetch the nested agents-insights collection.",
+      "operationId": "get_agent_topics_route",
+      "ours": [
+        "convaiAgentsTopics.list"
+      ],
+      "theirs": [],
+      "adapt": "api.assets.client.list",
+      "adaptNote": "adapt mapped api.assets.client.list; excerpt has no matching method"
+    },
+    {
+      "kind": "create-read",
+      "ask": "Create a agents-platform record then read it back.",
+      "operationId": "create_conversation_tag_route",
+      "createGetOperationId": "get_conversation_tag_route",
+      "ours": [
+        "convaiTags.create",
+        "convaiTags.get"
+      ],
+      "theirs": [
+        "conversationalAi.conversations.tags.create",
+        "conversationalAi.conversations.tags.get"
+      ],
+      "adapt": ""
+    },
+    {
+      "kind": "missing",
+      "ask": "Read a agent-testing id that does not exist.",
+      "operationId": "get_agent_response_test_route",
+      "ours": [
+        "convaiAgentTesting.get"
+      ],
+      "theirs": [
+        "conversationalAi.tests.get"
+      ],
+      "adapt": "api.assets.client.get",
+      "adaptNote": "adapt mapped api.assets.client.get"
+    },
+    {
+      "kind": "rate-limit",
+      "ask": "Call a agent-testing read that is rate limited.",
+      "operationId": "get_agent_response_test_route",
+      "ours": [
+        "convaiAgentTesting.get"
+      ],
+      "theirs": [
+        "conversationalAi.tests.get"
+      ],
+      "adapt": "api.assets.client.get",
+      "adaptNote": "adapt mapped api.assets.client.get"
+    }
+  ]
+}

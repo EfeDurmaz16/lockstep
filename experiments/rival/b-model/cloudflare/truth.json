@@ -1,0 +1,105 @@
+{
+  "spec": "cloudflare",
+  "generator": "stainless",
+  "assignment": {
+    "oursFirst": true,
+    "ours": "A",
+    "theirs": "B",
+    "rule": "sha1(\"cloudflare\")[0] % 2",
+    "byte": 240
+  },
+  "cursorKey": "list",
+  "slice": {
+    "prefer": [
+      "accounts",
+      "zones",
+      "user"
+    ],
+    "maxOps": 16,
+    "ops": 16,
+    "resources": [
+      "accounts",
+      "user",
+      "zero-trust-accounts",
+      "account-user-group-members",
+      "account-user-groups"
+    ]
+  },
+  "tasks": [
+    {
+      "kind": "read",
+      "ask": "Read one accounts record.",
+      "operationId": "accounts-account-details",
+      "ours": [
+        "accounts.get"
+      ],
+      "theirs": [
+        "accounts.get"
+      ],
+      "adapt": "accounts.get"
+    },
+    {
+      "kind": "list-filter",
+      "ask": "List accounts with a filter.",
+      "operationId": "accounts-list-accounts",
+      "ours": [
+        "accounts.list"
+      ],
+      "theirs": [
+        "accounts.list"
+      ],
+      "adapt": "accounts.list"
+    },
+    {
+      "kind": "nested",
+      "ask": "Fetch the nested zero-trust-accounts collection.",
+      "operationId": "zero-trust-accounts-get-zero-trust-account-information",
+      "ours": [
+        "accountsGateway.list"
+      ],
+      "theirs": [],
+      "adapt": "ai-gateway.list",
+      "adaptNote": "adapt mapped ai-gateway.list; excerpt has no matching method"
+    },
+    {
+      "kind": "create-read",
+      "ask": "Create a accounts record then read it back.",
+      "operationId": "account-creation",
+      "createGetOperationId": "accounts-account-details",
+      "ours": [
+        "accounts.create",
+        "accounts.get"
+      ],
+      "theirs": [
+        "accounts.create",
+        "accounts.get"
+      ],
+      "adapt": "client.post",
+      "adaptNote": "adapt mapped client.post"
+    },
+    {
+      "kind": "missing",
+      "ask": "Read a accounts id that does not exist.",
+      "operationId": "accounts-account-details",
+      "ours": [
+        "accounts.get"
+      ],
+      "theirs": [
+        "accounts.get"
+      ],
+      "adapt": "accounts.get"
+    },
+    {
+      "kind": "rate-limit",
+      "ask": "Call a accounts read that is rate limited.",
+      "operationId": "accounts-account-details",
+      "ours": [
+        "accounts.get"
+      ],
+      "theirs": [
+        "accounts.get"
+      ],
+      "adapt": "accounts.get"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "reviewer": "opus",
+  "client": "A",
+  "tasks": [
+    {
+      "kind": "read",
+      "guesses": ["agentTesting.get", "convaiAgentTesting.get"],
+      "chosen": "convaiAgentTesting.get",
+      "completes": true
+    },
+    {
+      "kind": "list-filter",
+      "guesses": ["convaiAgentTesting.list"],
+      "chosen": "convaiAgentTesting.list",
+      "completes": true
+    },
+    {
+      "kind": "cursor",
+      "guesses": ["convaiAgentTesting.paginate"],
+      "chosen": "convaiAgentTesting.paginate",
+      "completes": true
+    },
+    {
+      "kind": "nested",
+      "guesses": ["convaiAgentsInsights.list", "convaiAgentsInsights.get", "convaiAgentsTopics.list"],
+      "chosen": "convaiAgentsTopics.list",
+      "completes": true
+    },
+    {
+      "kind": "create-read",
+      "guesses": ["convaiAgentsPlatform.create", "convaiAgentsPlatform.get", "convaiTags.create", "convaiTags.get"],
+      "chosen": "convaiTags.create,convaiTags.get",
+      "completes": true
+    },
+    {
+      "kind": "missing",
+      "guesses": ["convaiAgentTesting.get"],
+      "chosen": "convaiAgentTesting.get",
+      "completes": true
+    },
+    {
+      "kind": "rate-limit",
+      "guesses": ["convaiAgentTesting.get"],
+      "chosen": "convaiAgentTesting.get",
+      "completes": true
+    }
+  ]
+}

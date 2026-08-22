@@ -1,0 +1,46 @@
+{
+  "reviewer": "opus",
+  "client": "B",
+  "tasks": [
+    {
+      "kind": "read",
+      "guesses": ["accounts.get"],
+      "chosen": "accounts.get",
+      "completes": true
+    },
+    {
+      "kind": "list-filter",
+      "guesses": ["accounts.list"],
+      "chosen": "accounts.list",
+      "completes": true
+    },
+    {
+      "kind": "nested",
+      "guesses": [
+        "accounts.zeroTrustAccounts.list",
+        "accounts.zeroTrust.accounts.list",
+        "zeroTrustAccounts.list"
+      ],
+      "chosen": "accounts.zeroTrustAccounts.list",
+      "completes": false
+    },
+    {
+      "kind": "create-read",
+      "guesses": ["accounts.create", "accounts.get"],
+      "chosen": "accounts.create,accounts.get",
+      "completes": true
+    },
+    {
+      "kind": "missing",
+      "guesses": ["accounts.get"],
+      "chosen": "accounts.get",
+      "completes": true
+    },
+    {
+      "kind": "rate-limit",
+      "guesses": ["accounts.get"],
+      "chosen": "accounts.get",
+      "completes": true
+    }
+  ]
+}

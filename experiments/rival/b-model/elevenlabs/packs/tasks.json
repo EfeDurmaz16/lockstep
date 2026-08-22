@@ -1,0 +1,37 @@
+[
+  {
+    "kind": "read",
+    "ask": "Read one agent-testing record.",
+    "resource": "agent-testing"
+  },
+  {
+    "kind": "list-filter",
+    "ask": "List agent-testing with a filter.",
+    "resource": "agent-testing"
+  },
+  {
+    "kind": "cursor",
+    "ask": "Follow the cursor to the next page of agent-testing.",
+    "resource": "agent-testing"
+  },
+  {
+    "kind": "nested",
+    "ask": "Fetch the nested agents-insights collection.",
+    "resource": "agents-insights"
+  },
+  {
+    "kind": "create-read",
+    "ask": "Create a agents-platform record then read it back.",
+    "resource": "agents-platform"
+  },
+  {
+    "kind": "missing",
+    "ask": "Read a agent-testing id that does not exist.",
+    "resource": "agent-testing"
+  },
+  {
+    "kind": "rate-limit",
+    "ask": "Call a agent-testing read that is rate limited.",
+    "resource": "agent-testing"
+  }
+]

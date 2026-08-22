@@ -1,0 +1,32 @@
+[
+  {
+    "kind": "read",
+    "ask": "Read one accounts record.",
+    "resource": "accounts"
+  },
+  {
+    "kind": "list-filter",
+    "ask": "List accounts with a filter.",
+    "resource": "accounts"
+  },
+  {
+    "kind": "nested",
+    "ask": "Fetch the nested zero-trust-accounts collection.",
+    "resource": "zero-trust-accounts"
+  },
+  {
+    "kind": "create-read",
+    "ask": "Create a accounts record then read it back.",
+    "resource": "accounts"
+  },
+  {
+    "kind": "missing",
+    "ask": "Read a accounts id that does not exist.",
+    "resource": "accounts"
+  },
+  {
+    "kind": "rate-limit",
+    "ask": "Call a accounts read that is rate limited.",
+    "resource": "accounts"
+  }
+]
