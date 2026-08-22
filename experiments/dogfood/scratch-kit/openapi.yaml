@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info:
+  title: Customer API
+  version: 0.0.0
+  description: Stub written by lockstep init. Replace with your OpenAPI file.
+servers:
+  - url: https://sandbox.example.com
+paths:
+  /things:
+    get:
+      operationId: listThings
+      tags: [things]
+      summary: List things
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string

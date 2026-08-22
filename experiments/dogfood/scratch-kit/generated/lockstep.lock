@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:POST /__grain/resources/productcatalog/addtocart ProductCatalog.addToCart": {
+      "kind": "operation",
+      "key": "op:POST /__grain/resources/productcatalog/addtocart ProductCatalog.addToCart",
+      "sourceHash": "394ca643ae4c1479160ff1f488ef57ac608a1662cf35c6e58d01c3674720288d",
+      "resource": "grainResourcesProductcatalogAddtocart",
+      "method": "create",
+      "httpMethod": "POST",
+      "path": "/__grain/resources/productcatalog/addtocart",
+      "docs": {
+        "summary": "ProductCatalog addToCart",
+        "params": {},
+        "returns": "Generated response schema for CartAddResult."
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /__grain/resources/productcatalog/list ProductCatalog.list": {
+      "kind": "operation",
+      "key": "op:GET /__grain/resources/productcatalog/list ProductCatalog.list",
+      "sourceHash": "8a7219e01a7edb772839fe7e5db8f70b07c822e1b135357ae8e02694fa798930",
+      "resource": "grainResourcesProductcatalogList",
+      "method": "list",
+      "httpMethod": "GET",
+      "path": "/__grain/resources/productcatalog/list",
+      "docs": {
+        "summary": "ProductCatalog list",
+        "params": {},
+        "returns": "Generated response schema for Product collection."
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /__grain/resources/productcatalog/read ProductCatalog.read": {
+      "kind": "operation",
+      "key": "op:GET /__grain/resources/productcatalog/read ProductCatalog.read",
+      "sourceHash": "6fc89b9cdda676b85f7742b0c7b6c90f4547e81e44fa61095132f65b5e1c0138",
+      "resource": "grainResourcesProductcatalogRead",
+      "method": "list",
+      "httpMethod": "GET",
+      "path": "/__grain/resources/productcatalog/read",
+      "docs": {
+        "summary": "ProductCatalog read",
+        "params": {},
+        "returns": "Generated response schema for Product."
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /__grain/resources/productcatalog/search ProductCatalog.search": {
+      "kind": "operation",
+      "key": "op:GET /__grain/resources/productcatalog/search ProductCatalog.search",
+      "sourceHash": "db6ca8b54d631c36d0cb1934045c3533dc82a58fb09fdbdc026eb2811627e370",
+      "resource": "grainResourcesProductcatalogSearch",
+      "method": "list",
+      "httpMethod": "GET",
+      "path": "/__grain/resources/productcatalog/search",
+      "docs": {
+        "summary": "ProductCatalog search",
+        "params": {},
+        "returns": "Generated response schema for Product collection."
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /__grain/resources/checkout/start Checkout.start": {
+      "kind": "operation",
+      "key": "op:POST /__grain/resources/checkout/start Checkout.start",
+      "sourceHash": "1c3962a95d601e4e8afc704c1761d6e60f2340a2b0093d88665113f5bbf63852",
+      "resource": "grainResourcesCheckoutStart",
+      "method": "create",
+      "httpMethod": "POST",
+      "path": "/__grain/resources/checkout/start",
+      "docs": {
+        "summary": "Checkout start",
+        "params": {},
+        "returns": "Generated response schema for Cart."
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:GrainDeferredSchema": {
+      "kind": "type",
+      "key": "type:GrainDeferredSchema",
+      "sourceHash": "92e4dfd846795419fd515fe3e7ecac5e68808ae561faa865c65b5ed59ffc8d90",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:GrainErrorDetails": {
+      "kind": "type",
+      "key": "type:GrainErrorDetails",
+      "sourceHash": "51a56cd2fb4cddca4a8d39e0b52039bd7ef034eff0f281da914190d3643250a1",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:GrainRuntimeDiagnostic": {
+      "kind": "type",
+      "key": "type:GrainRuntimeDiagnostic",
+      "sourceHash": "c5082ee2bc8414b0fa22bda2370db418843021c70f276abbc0283dec1190c09e",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "grain-generated-api-seed",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./sdk.ts",
+      "default": "./sdk.ts"
+    }
+  },
+  "types": "./sdk.ts",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  }
+}

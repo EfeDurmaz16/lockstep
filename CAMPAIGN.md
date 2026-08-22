@@ -792,7 +792,7 @@ Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses 
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| DFK | minutes and interventions to a kit the owner would import | unmeasured | unmeasured | recorded |
+| DFK | minutes and interventions to a kit the owner would import | unmeasured | unreached: 15 min, 8 interventions | recorded |
 | DFM | audit findings split client / spec / harness | unmeasured | unmeasured | recorded |
 | FRIC | distinct frictions by class | unmeasured | unmeasured | counted |
 | FIXED | share of blockers closed | unmeasured | unmeasured | reported |
@@ -804,7 +804,7 @@ Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses 
 | --- | --- | --- |
 | D1 inventory | closed | every candidate directory accounted for |
 | D2 declare then pick | closed | two targets, criteria first |
-| D3 kit dogfood | open | DFK and a scratch kit |
+| D3 kit dogfood | closed | DFK and a scratch kit |
 | D4 maintenance dogfood | open | DFM split and uncovered languages |
 | D5 friction log | open | FRIC counted, nothing tidied away |
 | D6 fix blockers | open | FIXED and DFK again |
@@ -828,11 +828,12 @@ Law: `docs/dogfood-campaign-prompt.md`. Polish W8 is closed. This campaign uses 
 
 ### Attempt
 
-D3 uses the Grain commerce seed as a kit, in scratch, and records every intervention.
+D4 audits pay-kit's shipped TS/Python without modifying that repo.
 
 ### Work log
 
 - dogfood-start: Polish closed. D1 opens the inventory before any target is named.
 - D1: `experiments/dogfood/INVENTORY.md`. pay-kit is the only multi-language shipped-SDK hit. No clean founder OpenAPI without an SDK. OSP, FIDES, OAPS, Switchboard, Aspendos have no checkout. Hash `9c9652a`.
-- D2: criteria first in `experiments/dogfood/TARGETS.md`. Kit: Grain commerce seed (5 ops). Maintenance: pay-kit. Hash pending.
+- D2: criteria first in `experiments/dogfood/TARGETS.md`. Kit: Grain commerce seed (5 ops). Maintenance: pay-kit. Hash `ae9bd52`.
+- D3: Grain scratch kit used, not just generated. DFK unreached (15 min, 8 interventions). Node cannot import `sdk.ts`. Check fails on dotted Python ids. Hash pending.
 
