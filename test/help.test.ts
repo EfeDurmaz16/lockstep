@@ -33,6 +33,7 @@ describe("cli help", () => {
     expect(help).toContain("compare-raw");
     expect(help).toContain("compare-b");
     expect(help).toContain("compare-mech");
+    expect(help).toContain("compare-fresh");
   });
 
   it("explains a single command", () => {

@@ -42,6 +42,7 @@ import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
+import { formatCompareFresh, runCompareFresh, writeCompareFresh } from "./compare-fresh.js";
 import {
   adaptPublished,
   defaultRegistryPath,
@@ -462,6 +463,14 @@ async function main(): Promise<void> {
       opponents: opponents.length ? opponents : undefined,
     });
     process.stdout.write(formatCompareB(report));
+    process.stdout.write(`${out}\n`);
+    return;
+  }
+  if (command === "compare-fresh") {
+    const out = resolve(arg("--out", argv) ?? "experiments/compare/fresh");
+    const report = await runCompareFresh({ root: process.cwd() });
+    writeCompareFresh(process.cwd(), report, out);
+    process.stdout.write(formatCompareFresh(report));
     process.stdout.write(`${out}\n`);
     return;
   }

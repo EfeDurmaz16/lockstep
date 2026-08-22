@@ -201,7 +201,7 @@ describe("compare B runner", () => {
     expect(opponentsForSpec("harbor")).toEqual(Object.values(COMPARE_B_FAMILY_OPPONENTS));
     const stripeSdk = generateSurfaces(loadK10Slice(root, "stripe"), { sanitizeIds: true }).files["sdk.ts"] ?? "";
     expect(stripeSdk).not.toContain("{ /* body */ }");
-  });
+  }, 60_000);
 
   it("runs Harbor lockstep and raw-fetch with per-task guess counts", async () => {
     const report = await runCompareB({

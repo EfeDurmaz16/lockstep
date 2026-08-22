@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const truth = JSON.parse(readFileSync(join(here, "truth.json"), "utf8"));
+const dir = process.argv[2] ? join(here, process.argv[2]) : here;
+const truth = JSON.parse(readFileSync(join(dir, "truth.json"), "utf8"));
 
 function norm(name) {
   return String(name)
@@ -31,13 +32,14 @@ function gradeTask(guesses, needed) {
 }
 
 const cells = [];
-for (const file of readdirSync(join(here, "replies")).sort()) {
+for (const file of readdirSync(join(dir, "replies")).sort()) {
   if (!file.endsWith(".json")) continue;
-  const reply = JSON.parse(readFileSync(join(here, "replies", file), "utf8"));
+  const reply = JSON.parse(readFileSync(join(dir, "replies", file), "utf8"));
   const sideKey = reply.side === "ours" ? "ours" : "theirs";
   const rows = truth.tasks.map((task) => {
     const replied = reply.tasks.find((row) => row.kind === task.kind);
-    const graded = gradeTask(replied?.guesses ?? [], task[sideKey]);
+    const guesses = replied?.guesses?.length ? replied.guesses : replied?.chosen ? [replied.chosen] : [];
+    const graded = gradeTask(guesses, task[sideKey]);
     return {
       kind: task.kind,
       ask: task.ask,
@@ -66,10 +68,9 @@ const sum = (rows, key) => rows.reduce((acc, row) => acc + row[key], 0);
 
 const results = {
   date: "2026-08-22",
-  spec: "K10 Stripe slice, 16 operations",
+  spec: truth.spec ?? "K10 Stripe slice, 16 operations",
   assignment: truth.assignment,
-  grade: "naming only; mapped method must appear in guesses; vendor HTTP not used",
-  adaptCreateMiss: "customerSessions.create; grade used CustomerResource.create",
+  grade: "naming only; mapped method must appear in guesses, or chosen when guesses is empty; vendor HTTP not used",
   cells,
   totals: {
     ours: { completed: sum(ours, "completed"), attempted: sum(ours, "attempted"), wrongGuesses: sum(ours, "wrongGuesses") },
@@ -77,7 +78,7 @@ const results = {
   },
 };
 
-writeFileSync(join(here, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
+writeFileSync(join(dir, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
 console.log(JSON.stringify(results.totals, null, 2));
 for (const cell of cells) {
   console.log(`${cell.reviewer} ${cell.client} ${cell.side} ${cell.completed}/${cell.attempted} wrong=${cell.wrongGuesses}`);

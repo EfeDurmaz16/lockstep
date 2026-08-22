@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "list-filter",
+    "ask": "List admin-apps-approved with a filter.",
+    "resource": "admin-apps-approved"
+  },
+  {
+    "kind": "cursor",
+    "ask": "Follow the cursor to the next page of admin-apps-approved.",
+    "resource": "admin-apps-approved"
+  }
+]

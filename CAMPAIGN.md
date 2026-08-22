@@ -524,9 +524,9 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | --- | --- | --- | --- | --- |
 | CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
 | CI | frozen instruments with measure, computation, expected losers | unset | 12/12 | C2 list plus K and L; at least three expected losses |
-| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run; vendor cells NOT COMPARABLE; B-model 20/21 vs 21/21 | 6 families × 3 docs-run specs, then five K10 slices |
+| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run; vendor cells NOT COMPARABLE; B-model 25/27 vs 27/27 (Stripe 20/21, Slack 5/6) | 6 families × 3 docs-run specs, then five K10 slices |
 | MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
-| M4 | `pnpm check` | green (312) | green (343) | green |
+| M4 | `pnpm check` | green (312) | green (345) | green |
 
 ### Gates
 
@@ -536,7 +536,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | C2 instrument list | closed | twelve instruments; A must expect to lose to handwritten-mature; K and L added the same day from STEERING, not from a score |
 | C3 task head to head | closed | vendor cells print NOT COMPARABLE; comparable lockstep/raw-fetch/openapi-generator kept, including the two raw-fetch losses; jar unblocks Harbor 7/7 |
 | C4 mechanical axes | closed | D, F, G, H, I tables for 18 opponents from `compare-mech` |
-| C5 freshness | open | dated lag table, including vendors with no number |
+| C5 freshness | closed | dated table 2026-08-22; 9 medians; 9 no number; method and limits in `experiments/compare/fresh/` |
 | C6 panel per family | open | MB per family 1, 2, 3, 4 |
 | C7 scorecard | open | one page, every cell linked, limitations match |
 
@@ -561,7 +561,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C5: dated freshness table, including vendors with no number.
+C6: frozen blind panel per family 1, 2, 3, and 4. Do not start until this cycle is committed.
 
 ### Work log
 
@@ -572,4 +572,7 @@ C5: dated freshness table, including vendors with no number.
 - C3 Polar driver: B now resolves vendor methods the way adapt does (declarations first, path+verb). Harness guard fails the cell if B binds under 80 percent of adapt-mapped methods. First Polar walker cell stays on the record: 2/5, 24 guesses, because the walker never drove Polar. Adapt re-run is still 2/5, now 0 guesses: `customers.get` / `list` / `create` were invoked; the three misses are Polar inbound validation against the polar-slice Customer. That is not a missing-method score. K10 slices run against the frozen kit artifacts (stripe 16, polar 16, cloudflare 16, square 16, adyen 12). Cloudflare published is a harness defect (6/16 bound). Adyen 32.0.0 has no documented reference-server URL; live TEST refused. Stripe published reached mapped methods (0/7). B-model subset declared: Stripe K10, lockstep vs stripe@22.5.0, same tasks; not executed, no model key. Hash `2745614`.
 - C3 steering and C4: vendor B/G/H cells on a spec-derived reference server print NOT COMPARABLE, not a score, skip, or zero. Polar walker 2/5 and adapt 2/5 stay as history. Comparable lockstep vs raw-fetch kept, losses first: polar 2/5 vs 3/5, square 2/6 vs 3/6; wins stripe 6/7 vs 2/7, cloudflare 3/6 vs 2/6, adyen 4/5 vs 1/5. OpenAPI Generator 7.19.0 runs from the jar, documented defaults. Harbor og 7/7 (5 guesses). polar-slice, pokeapi-slice, and the K10 slices fail the jar on spec validation or emit load; recorded, not emptied. `compare-mech` writes D/F/G/H/I for all 18 opponents. Fair vendor comparison is the audit path. M4 343. Hash `773ef59`.
 - B-model: declared subset held (K10 Stripe, lockstep vs stripe@22.5.0, same tasks). Driven with the K14 panel as subagents, not a scripted API call. Client A is stripe, Client B is lockstep (`sha1("stripe")[0] % 2`). Naming only. Lockstep 20/21 (1 wrong guess: opus cursor `customers.listAll`), stripe 21/21 (0). Expected loss to handwritten-mature. Adapt mapped create to `customerSessions.create`; grade used `customers.create` from the excerpt. C4 already closed. Not starting C5. Hash `d768848`.
+- listAll key: kept `list`. The task is "Follow the cursor to the next page." The walker calls `list` twice with the cursor. `listAll` walks every page and hides the cursor. That is a different job. Two similar names cost a guess. Stripe was not re-run.
+- Slack B-model: declared before the run. Handwritten artifact exists (`@slack/web-api@8.0.0`). K10-style slice, empty prefer, IR order. Client A slack, Client B lockstep (`sha1("slack")[0] % 2`). Two tasks (list-filter, cursor). Lockstep 5/6 (opus cursor `adminAppsApproved.listAll`), slack 6/6. Same key decision. Combined declared sample: lockstep 25/27, handwritten 27/27. Seven Stripe tasks plus two Slack tasks, three agents, names only, no HTTP. Do not widen further.
+- C5: `compare-fresh` GET-only. Pair when release notes or version name the change. Fewer than two pairs is no number. Nine medians: polar 0, openai 378.5, cloudflare 0, anthropic 134, stripe 0, slack 43, resend 73, clerk 14, adyen 6. Nine no number: openapi-generator-ts, openapi-generator-py, digitalocean, twilio, octokit, plaid, raw-fetch, raw-requests, lockstep. Lockstep Harbor generate 11ms. Method and limits in `experiments/compare/fresh/`. C6 not started. M4 345.
 

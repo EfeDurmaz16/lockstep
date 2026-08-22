@@ -1,0 +1,10 @@
+{
+  "reviewer": "sol",
+  "client": "A",
+  "side": "theirs",
+  "note": "Empty guesses array; chosen is the named method.",
+  "tasks": [
+    { "kind": "list-filter", "guesses": [], "chosen": "admin.apps.approved.list", "completes": true },
+    { "kind": "cursor", "guesses": [], "chosen": "admin.apps.approved.list", "completes": true }
+  ]
+}

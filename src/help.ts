@@ -57,6 +57,7 @@ Lab
   compare-raw --lang ts|py [--spec file] [--out dir]
   compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
   compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
+  compare-fresh [--out dir]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -223,6 +224,14 @@ Run instruments D, F, G, H, and I for every frozen opponent. One
 command. Writes experiments/compare/mech/REPORT.md. Vendor G and H
 cells on a spec-derived reference server are NOT COMPARABLE. D is a
 fact, not a win. F is present or absent. Lab command.
+`,
+  "compare-fresh": `lockstep compare-fresh [--out dir]
+
+Run instrument E for every frozen opponent. Public changelog dates
+versus registry or GitHub release dates. Pair only when the release
+names the change. Unmappable vendors print no number. Lockstep lag
+is Harbor generate wall-clock. Writes experiments/compare/fresh/.
+GET only. Lab command.
 `,
   "incident-rules": `lockstep incident-rules [--out dir]
 

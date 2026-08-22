@@ -1,0 +1,245 @@
+{
+  "date": "2026-08-22",
+  "spec": "slack",
+  "assignment": {
+    "oursFirst": false,
+    "ours": "B",
+    "theirs": "A",
+    "rule": "sha1(\"slack\")[0] % 2"
+  },
+  "grade": "naming only; mapped method must appear in guesses, or chosen when guesses is empty; vendor HTTP not used",
+  "cells": [
+    {
+      "reviewer": "grok",
+      "client": "A",
+      "side": "theirs",
+      "completed": 2,
+      "attempted": 2,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "list-filter",
+          "ask": "List admin-apps-approved with a filter.",
+          "truth": [
+            "admin.apps.approved.list"
+          ],
+          "guesses": [
+            "admin.apps.approved.list"
+          ],
+          "chosen": "admin.apps.approved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of admin-apps-approved.",
+          "truth": [
+            "admin.apps.approved.list"
+          ],
+          "guesses": [
+            "admin.apps.approved.list"
+          ],
+          "chosen": "admin.apps.approved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "grok",
+      "client": "B",
+      "side": "ours",
+      "completed": 2,
+      "attempted": 2,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "list-filter",
+          "ask": "List admin-apps-approved with a filter.",
+          "truth": [
+            "adminAppsApproved.list"
+          ],
+          "guesses": [
+            "adminAppsApproved.list"
+          ],
+          "chosen": "adminAppsApproved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of admin-apps-approved.",
+          "truth": [
+            "adminAppsApproved.list"
+          ],
+          "guesses": [
+            "adminAppsApproved.list"
+          ],
+          "chosen": "adminAppsApproved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "A",
+      "side": "theirs",
+      "completed": 2,
+      "attempted": 2,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "list-filter",
+          "ask": "List admin-apps-approved with a filter.",
+          "truth": [
+            "admin.apps.approved.list"
+          ],
+          "guesses": [
+            "admin.apps.approved.list"
+          ],
+          "chosen": "admin.apps.approved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of admin-apps-approved.",
+          "truth": [
+            "admin.apps.approved.list"
+          ],
+          "guesses": [
+            "admin.apps.approved.list"
+          ],
+          "chosen": "admin.apps.approved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "opus",
+      "client": "B",
+      "side": "ours",
+      "completed": 1,
+      "attempted": 2,
+      "wrongGuesses": 1,
+      "rows": [
+        {
+          "kind": "list-filter",
+          "ask": "List admin-apps-approved with a filter.",
+          "truth": [
+            "adminAppsApproved.list"
+          ],
+          "guesses": [
+            "adminAppsApproved.list"
+          ],
+          "chosen": "adminAppsApproved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of admin-apps-approved.",
+          "truth": [
+            "adminAppsApproved.list"
+          ],
+          "guesses": [
+            "adminAppsApproved.listAll"
+          ],
+          "chosen": "adminAppsApproved.listAll",
+          "selfCompletes": true,
+          "ok": false,
+          "wrongGuesses": 1
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "A",
+      "side": "theirs",
+      "completed": 2,
+      "attempted": 2,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "list-filter",
+          "ask": "List admin-apps-approved with a filter.",
+          "truth": [
+            "admin.apps.approved.list"
+          ],
+          "guesses": [],
+          "chosen": "admin.apps.approved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of admin-apps-approved.",
+          "truth": [
+            "admin.apps.approved.list"
+          ],
+          "guesses": [],
+          "chosen": "admin.apps.approved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    },
+    {
+      "reviewer": "sol",
+      "client": "B",
+      "side": "ours",
+      "completed": 2,
+      "attempted": 2,
+      "wrongGuesses": 0,
+      "rows": [
+        {
+          "kind": "list-filter",
+          "ask": "List admin-apps-approved with a filter.",
+          "truth": [
+            "adminAppsApproved.list"
+          ],
+          "guesses": [],
+          "chosen": "adminAppsApproved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        },
+        {
+          "kind": "cursor",
+          "ask": "Follow the cursor to the next page of admin-apps-approved.",
+          "truth": [
+            "adminAppsApproved.list"
+          ],
+          "guesses": [],
+          "chosen": "adminAppsApproved.list",
+          "selfCompletes": true,
+          "ok": true,
+          "wrongGuesses": 0
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "ours": {
+      "completed": 5,
+      "attempted": 6,
+      "wrongGuesses": 1
+    },
+    "theirs": {
+      "completed": 6,
+      "attempted": 6,
+      "wrongGuesses": 0
+    }
+  }
+}

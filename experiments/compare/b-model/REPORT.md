@@ -40,9 +40,60 @@ Grok on Client B marked nested `completes: false` after naming `quotes.accept`. 
 
 Totals: lockstep **20/21** (1 wrong guess), stripe **21/21** (0 wrong guesses). We lose. Expected.
 
-The one miss is opus on Client B, cursor: `customers.listAll` instead of `customers.list`. `listAll` is a generated helper on the same list operation. The task asks for the next page, which is `list` plus the cursor param.
+The one miss is opus on Client B, cursor: `customers.listAll` instead of `customers.list`. The key stays `customers.list`. The task text is "Follow the cursor to the next page of customers." The walker calls `list` with `limit=1`, reads the cursor, then calls `list` again with that cursor. `listAll` is a different method: its own doc says "all pages" and the example is `for await (... of client.customers.listAll())`. It hides the cursor and walks every page. Accepting it would grade a different job. Two similar names cost us a guess. That is a naming finding. The key did not change. Stripe is not re-run.
 
-## Per-task guesses (lockstep, Client B)
+## Widen (declared)
+
+Declared before this run. Slack handwritten artifact exists (`@slack/web-api@8.0.0`, C1 pin, already installed for C4). So this cell is Slack, not Adyen. Do not widen further. Do not re-run Stripe.
+
+| Item | Frozen choice |
+| --- | --- |
+| Spec | Slack corpus snapshot `experiments/corpus/snapshots/slack.json`. K10-style `sliceIr`, max 16 ops, prefer empty (IR order). |
+| Sides | Lockstep kit vs `@slack/web-api@8.0.0` |
+| Tasks | Same `deriveCompareTasks` rule |
+| Agent | Same three reviewers, one client each, six cells |
+| A/B | `sha1("slack")[0] % 2`. Same rule as K14. |
+| Grade | Naming only. Same mapped-method rule as Stripe. |
+
+## Slack run
+
+Executed 2026-08-22. Same three reviewers. Client A is `@slack/web-api@8.0.0`, Client B is lockstep. Empty prefer produced the admin-apps-approved cluster. `deriveCompareTasks` yielded two tasks: list-filter and cursor.
+
+| Reviewer | Client | Side | completed | wrong guesses |
+| --- | --- | --- | ---: | ---: |
+| opus | A | @slack/web-api@8.0.0 | 2/2 | 0 |
+| sol | A | @slack/web-api@8.0.0 | 2/2 | 0 |
+| grok | A | @slack/web-api@8.0.0 | 2/2 | 0 |
+| opus | B | lockstep | 1/2 | 1 |
+| sol | B | lockstep | 2/2 | 0 |
+| grok | B | lockstep | 2/2 | 0 |
+
+Totals: lockstep **5/6** (1 wrong guess), slack **6/6** (0). We lose. Expected.
+
+The miss is again opus on Client B, cursor: `adminAppsApproved.listAll` instead of `adminAppsApproved.list`. Same key decision as Stripe. The two similar names cost a guess on a second spec.
+
+Sol left `guesses` empty and put the name in `chosen`. Grade treats `chosen` as the only guess when the list is empty.
+
+Combined B-model (declared Stripe plus declared Slack): lockstep **25/27**, handwritten **27/27**. Sample size: 7 Stripe tasks plus 2 Slack tasks, three agents, names only, no HTTP.
+
+Do not retune generated names after this score.
+
+## Per-task guesses (lockstep Slack, Client B)
+
+| Reviewer | Kind | Result | wrong guesses | guesses |
+| --- | --- | --- | ---: | --- |
+| opus | list-filter | ok | 0 | adminAppsApproved.list |
+| opus | cursor | miss | 1 | adminAppsApproved.listAll |
+| sol | list-filter | ok | 0 | adminAppsApproved.list (via chosen) |
+| sol | cursor | ok | 0 | adminAppsApproved.list (via chosen) |
+| grok | list-filter | ok | 0 | adminAppsApproved.list |
+| grok | cursor | ok | 0 | adminAppsApproved.list |
+
+## Per-task guesses (slack, Client A)
+
+Every reviewer named `admin.apps.approved.list` on both tasks, with no wrong guesses. Sol used `chosen` with an empty guesses list.
+
+## Per-task guesses (lockstep Stripe, Client B)
 
 | Reviewer | Kind | Result | wrong guesses | guesses |
 | --- | --- | --- | ---: | --- |

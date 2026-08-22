@@ -1,0 +1,9 @@
+{
+  "reviewer": "opus",
+  "client": "B",
+  "side": "ours",
+  "tasks": [
+    { "kind": "list-filter", "guesses": ["adminAppsApproved.list"], "chosen": "adminAppsApproved.list", "completes": true },
+    { "kind": "cursor", "guesses": ["adminAppsApproved.listAll"], "chosen": "adminAppsApproved.listAll", "completes": true }
+  ]
+}

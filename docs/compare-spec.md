@@ -238,3 +238,7 @@ Vendor cells on a spec-derived reference server print NOT COMPARABLE. They are n
 ## C4 run
 
 Instruments D, F, G, H, and I run for every frozen opponent from `lockstep compare-mech`. Spec pairing is Harbor for lockstep, raw, and openapi-generator; the matching K10 slice when the opponent id is a frozen K10 vendor; otherwise no spec. Vendor G and H cells on the spec-derived reference server print NOT COMPARABLE.
+
+## C5 run
+
+Instrument E runs from `lockstep compare-fresh`. Public changelog HTML or GitHub releases versus npm publish times. A pair counts only when the SDK release notes or version name the API change. Fewer than two pairs is no number and stays in the table. Lockstep, raw-fetch, and raw-requests report Harbor generate wall-clock, not days. GET only.

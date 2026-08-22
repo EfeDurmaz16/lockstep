@@ -1,0 +1,175 @@
+{
+  "date": "2026-08-22",
+  "rule": "Median days from a public API changelog entry to the SDK release that names that change. Pair only when the release notes or version name the change. Fewer than two pairs is no number. Lockstep, raw, and openapi-generator report generate wall-clock on Harbor. GET only.",
+  "rows": [
+    {
+      "opponent": "openapi-generator-ts",
+      "family": "free-generator",
+      "changelogEntries": 0,
+      "releases": 0,
+      "paired": 0,
+      "note": "generator; no vendor API changelog"
+    },
+    {
+      "opponent": "openapi-generator-py",
+      "family": "free-generator",
+      "changelogEntries": 0,
+      "releases": 0,
+      "paired": 0,
+      "note": "generator; no vendor API changelog"
+    },
+    {
+      "opponent": "polar",
+      "family": "commercial-generator",
+      "changelogUrl": "https://github.com/polarsource/polar/releases",
+      "changelogEntries": 20,
+      "releases": 15,
+      "paired": 2,
+      "medianDays": 0,
+      "note": "product releases, not a separate API changelog"
+    },
+    {
+      "opponent": "openai",
+      "family": "commercial-generator",
+      "changelogUrl": "https://platform.openai.com/docs/changelog",
+      "changelogEntries": 13,
+      "releases": 15,
+      "paired": 12,
+      "medianDays": 378.5,
+      "note": "platform changelog"
+    },
+    {
+      "opponent": "cloudflare",
+      "family": "commercial-generator",
+      "changelogUrl": "https://developers.cloudflare.com/changelog/",
+      "changelogEntries": 36,
+      "releases": 15,
+      "paired": 9,
+      "medianDays": 0,
+      "note": "product changelog"
+    },
+    {
+      "opponent": "anthropic",
+      "family": "commercial-generator",
+      "changelogUrl": "https://docs.anthropic.com/en/release-notes/overview",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 29,
+      "medianDays": 134,
+      "note": "release notes"
+    },
+    {
+      "opponent": "digitalocean",
+      "family": "commercial-generator",
+      "changelogUrl": "https://docs.digitalocean.com/release-notes/",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 0,
+      "note": "product release notes; no number (40 changelog dates, 15 releases, 0 pairs)"
+    },
+    {
+      "opponent": "stripe",
+      "family": "handwritten-mature",
+      "changelogUrl": "https://docs.stripe.com/changelog",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 40,
+      "medianDays": 0,
+      "note": "API changelog"
+    },
+    {
+      "opponent": "slack",
+      "family": "handwritten-mature",
+      "changelogUrl": "https://docs.slack.dev/changelog",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 33,
+      "medianDays": 43,
+      "note": "platform changelog"
+    },
+    {
+      "opponent": "twilio",
+      "family": "handwritten-mature",
+      "changelogUrl": "https://www.twilio.com/en-us/changelog",
+      "changelogEntries": 0,
+      "releases": 15,
+      "paired": 0,
+      "note": "product changelog; no number (0 changelog dates, 15 releases, 0 pairs)"
+    },
+    {
+      "opponent": "octokit",
+      "family": "handwritten-mature",
+      "changelogUrl": "https://github.blog/changelog/",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 0,
+      "note": "GitHub product changelog; no number (40 changelog dates, 15 releases, 0 pairs)"
+    },
+    {
+      "opponent": "resend",
+      "family": "handwritten-small",
+      "changelogUrl": "https://resend.com/changelog",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 21,
+      "medianDays": 73,
+      "note": "product changelog"
+    },
+    {
+      "opponent": "clerk",
+      "family": "handwritten-small",
+      "changelogUrl": "https://clerk.com/changelog",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 3,
+      "medianDays": 14,
+      "note": "product changelog"
+    },
+    {
+      "opponent": "plaid",
+      "family": "handwritten-small",
+      "changelogUrl": "https://plaid.com/docs/changelog/",
+      "changelogEntries": 4,
+      "releases": 6,
+      "paired": 0,
+      "note": "API changelog; no number (4 changelog dates, 6 releases, 0 pairs)"
+    },
+    {
+      "opponent": "adyen",
+      "family": "handwritten-small",
+      "changelogUrl": "https://docs.adyen.com/online-payments/release-notes",
+      "changelogEntries": 40,
+      "releases": 15,
+      "paired": 17,
+      "medianDays": 6,
+      "note": "API release notes"
+    },
+    {
+      "opponent": "raw-fetch",
+      "family": "no-sdk",
+      "changelogEntries": 0,
+      "releases": 0,
+      "paired": 0,
+      "generateMs": 1,
+      "note": "emitted fetch; no changelog lag; Harbor emit 1ms"
+    },
+    {
+      "opponent": "raw-requests",
+      "family": "no-sdk",
+      "changelogEntries": 0,
+      "releases": 0,
+      "paired": 0,
+      "generateMs": 1,
+      "note": "emitted requests; no changelog lag; Harbor emit 1ms"
+    },
+    {
+      "opponent": "lockstep",
+      "family": "lockstep",
+      "changelogEntries": 0,
+      "releases": 0,
+      "paired": 0,
+      "generateMs": 11,
+      "note": "regenerate wall-clock on Harbor, not changelog lag; Harbor generate 11ms"
+    }
+  ]
+}
