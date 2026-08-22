@@ -65,6 +65,18 @@ describe("S3 naming policy", () => {
     expect(nameOperation({ method: "get", path: "/v1/customers/{id}", kind: "get", id: "x" }).method).not.toBe("retrieve");
   });
 
+  it("names a trailing verb without query-string leftovers", () => {
+    const named = nameOperation({
+      method: "post",
+      path: "/v1/environments/{environment_id}/work/{work_id}/ack?beta=true",
+      kind: "create",
+      id: "beta_acknowledge_work_v1_environments__environment_id__work__work_id__ack_post",
+    });
+    expect(named.method).toBe("ack");
+    expect(named.method).not.toBe("ackBetaTrue");
+    expect(named.resource).toBe("environmentsWork");
+  });
+
   it("joins nested resources and names the trailing verb", () => {
     const named = nameOperation({
       method: "post",

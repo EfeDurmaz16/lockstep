@@ -25,6 +25,7 @@ export const PARITY_FAMILY3_VENDORS = [
 ] as const;
 export const PARITY_REVIEWERS = ["opus", "sol", "grok"] as const;
 export const PARITY_P4_DIR = "experiments/parity/p4";
+export const PARITY_P5_DIR = "experiments/parity/p5";
 export const PARITY_P6_DIR = "experiments/parity/p6";
 export const PARITY_MB2_BASELINE = { wins: 0, pairs: 5, source: "C6 S7 slice (openai, anthropic, cloudflare, polar, digitalocean)" };
 export const PARITY_MB3_BASELINE = { wins: 0, pairs: 2, source: "C6 S7 slice (stripe, twilio)" };
@@ -120,11 +121,17 @@ export function scoreParityPanel(family: ParityFamilyId, pairs: ParityPanelPair[
   };
 }
 
-export function formatParityReport(input: ParityPanelReport): string {
+export function formatParityReport(input: ParityPanelReport, cycle?: "p4" | "p5" | "p6"): string {
   const baseline = input.family === 2 ? PARITY_MB2_BASELINE : PARITY_MB3_BASELINE;
   const label = input.family === 2 ? "MB2" : "MB3";
+  const heading =
+    cycle === "p5"
+      ? "# Family 2 blind panel (P5)"
+      : cycle === "p6" || input.family === 3
+        ? "# Family 3 blind panel (P6)"
+        : "# Family 2 blind panel (P4)";
   const lines = [
-    input.family === 2 ? "# Family 2 blind panel (P4)" : "# Family 3 blind panel (P6)",
+    heading,
     "",
     "Same frozen excerpt rule as K14/S7/C6: up to 30 resource lines and 30 error lines, no category backfill, anonymized.",
     "A/B assignment is sha1(id)[0] % 2. Reviewers were not told which sample is generated. The prompt text was not changed.",
@@ -186,9 +193,10 @@ export function formatParityReport(input: ParityPanelReport): string {
   return `${lines.join("\n")}\n`;
 }
 
-export function formatParityTaxonomy(input: ParityPanelReport): string {
+export function formatParityTaxonomy(input: ParityPanelReport, cycle?: "p4" | "p5" | "p6"): string {
+  const heading = cycle === "p5" ? "# P5 taxonomy" : cycle === "p6" || input.family === 3 ? "# P6 taxonomy" : "# P4 taxonomy";
   const lines = [
-    input.family === 2 ? "# P4 taxonomy" : "# P6 taxonomy",
+    heading,
     "",
     "Reviewer words only. No conclusions that a cell does not support.",
     "",
@@ -211,24 +219,27 @@ export function writeParityPanelFiles(
   repo: string,
   dir: string,
   report: ParityPanelReport,
+  opts?: { rewritePrompt?: boolean },
 ): { panelPath: string; reportPath: string; resultsPath: string } {
   const dest = join(repo, dir);
   mkdirSync(dest, { recursive: true });
   mkdirSync(join(dest, "excerpts"), { recursive: true });
   mkdirSync(join(dest, "replies"), { recursive: true });
-  const prompt = writeK14Prompt(report.pairs);
   const panelPath = join(dest, "PANEL.md");
-  writeFileSync(panelPath, `${prompt}\n`);
-  for (const pair of report.pairs) {
-    const a = pair.oursFirst ? pair.ours : pair.theirs;
-    const b = pair.oursFirst ? pair.theirs : pair.ours;
-    writeFileSync(join(dest, "excerpts", `${pair.id}-a.ts`), `${a}\n`);
-    writeFileSync(join(dest, "excerpts", `${pair.id}-b.ts`), `${b}\n`);
+  if (opts?.rewritePrompt !== false) {
+    writeFileSync(panelPath, `${writeK14Prompt(report.pairs)}\n`);
+    for (const pair of report.pairs) {
+      const a = pair.oursFirst ? pair.ours : pair.theirs;
+      const b = pair.oursFirst ? pair.theirs : pair.ours;
+      writeFileSync(join(dest, "excerpts", `${pair.id}-a.ts`), `${a}\n`);
+      writeFileSync(join(dest, "excerpts", `${pair.id}-b.ts`), `${b}\n`);
+    }
   }
   const reportPath = join(dest, "REPORT.md");
   const resultsPath = join(dest, "results.json");
-  writeFileSync(reportPath, formatParityReport(report));
-  writeFileSync(join(dest, "TAXONOMY.md"), formatParityTaxonomy(report));
+  const cycle = dir.endsWith("/p5") || dir.endsWith("p5") ? "p5" : dir.endsWith("/p6") || dir.endsWith("p6") ? "p6" : "p4";
+  writeFileSync(reportPath, formatParityReport(report, cycle));
+  writeFileSync(join(dest, "TAXONOMY.md"), formatParityTaxonomy(report, cycle));
   writeFileSync(
     resultsPath,
     `${JSON.stringify(
@@ -249,19 +260,42 @@ export function writeParityPanelFiles(
   return { panelPath, reportPath, resultsPath };
 }
 
-export function prepareFamily2Panel(repo = packageRoot()): { panelPath: string; pairs: ParityPanelPair[] } {
+export function prepareFamily2Panel(repo = packageRoot(), dir = PARITY_P4_DIR): { panelPath: string; pairs: ParityPanelPair[] } {
   const pairs = loadFamily2Pairs(repo);
-  const written = writeParityPanelFiles(repo, PARITY_P4_DIR, scoreParityPanel(2, pairs, []));
+  const written = writeParityPanelFiles(repo, dir, scoreParityPanel(2, pairs, []));
   return { panelPath: written.panelPath, pairs };
 }
 
-export function mergeFamily2Replies(repo = packageRoot()): ParityPanelReport {
+export function prepareFamily2P5Panel(repo = packageRoot()): { panelPath: string; pairs: ParityPanelPair[] } {
+  return prepareFamily2Panel(repo, PARITY_P5_DIR);
+}
+
+export function prepareFamily3Panel(repo = packageRoot()): { panelPath: string; pairs: ParityPanelPair[] } {
+  const pairs = loadFamily3Pairs(repo);
+  const written = writeParityPanelFiles(repo, PARITY_P6_DIR, scoreParityPanel(3, pairs, []));
+  return { panelPath: written.panelPath, pairs };
+}
+
+export function mergeFamily2Replies(repo = packageRoot(), dir = PARITY_P4_DIR): ParityPanelReport {
   const pairs = loadFamily2Pairs(repo);
   const replies = PARITY_REVIEWERS.map((reviewer) => ({
     reviewer,
-    raw: loadReplyFile(join(repo, PARITY_P4_DIR, "replies", `${reviewer}.json`)),
+    raw: loadReplyFile(join(repo, dir, "replies", `${reviewer}.json`)),
   }));
-  return mergeParityReplies(repo, PARITY_P4_DIR, 2, pairs, replies);
+  return mergeParityReplies(repo, dir, 2, pairs, replies);
+}
+
+export function mergeFamily2P5Replies(repo = packageRoot()): ParityPanelReport {
+  return mergeFamily2Replies(repo, PARITY_P5_DIR);
+}
+
+export function mergeFamily3Replies(repo = packageRoot()): ParityPanelReport {
+  const pairs = loadFamily3Pairs(repo);
+  const replies = PARITY_REVIEWERS.map((reviewer) => ({
+    reviewer,
+    raw: loadReplyFile(join(repo, PARITY_P6_DIR, "replies", `${reviewer}.json`)),
+  }));
+  return mergeParityReplies(repo, PARITY_P6_DIR, 3, pairs, replies);
 }
 
 export function mergeParityReplies(
@@ -273,7 +307,7 @@ export function mergeParityReplies(
 ): ParityPanelReport {
   const panel = replies.flatMap((reply) => parseK14Reply(reply.raw, pairs.map((pair) => pair.id), reply.reviewer));
   const report = scoreParityPanel(family, pairs, panel);
-  writeParityPanelFiles(repo, dir, report);
+  writeParityPanelFiles(repo, dir, report, { rewritePrompt: false });
   for (const reply of replies) {
     writeFileSync(join(repo, dir, "replies", `${reply.reviewer}.json`), `${extractJson(reply.raw)}\n`);
   }

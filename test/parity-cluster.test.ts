@@ -102,3 +102,37 @@ describe("P3 cluster A surface", () => {
     expect(named.method).toBe("retrieve");
   });
 });
+
+const ACK = `
+openapi: 3.0.3
+info: { title: Ack, version: "1" }
+paths:
+  /v1/environments/{environment_id}/work/{work_id}/ack?beta=true:
+    post:
+      tags: [work]
+      operationId: beta_acknowledge_work
+      summary: Acknowledge work
+      parameters:
+        - in: path
+          name: environment_id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: work_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: ok }
+`;
+
+describe("P5 leftover names", () => {
+  it("names a query-stuck path as a domain verb", () => {
+    const ir = parseOpenApi("ack", ACK);
+    const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    expect(ts).toMatch(/\back:\s*\(/);
+    expect(ts).not.toContain("ackBetaTrue");
+    const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
+    expect(again).toBe(ts);
+  });
+});
+

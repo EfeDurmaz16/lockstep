@@ -66,7 +66,7 @@
     "spec": "experiments/benchmark/specs/anthropic.spec",
     "firstResource": "ack-beta-true",
     "specMethods": [
-      "ackBetaTrue"
+      "ack"
     ],
     "categoryLines": {
       "oursResource": 12,

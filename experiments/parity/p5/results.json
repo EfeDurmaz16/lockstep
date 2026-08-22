@@ -1,0 +1,214 @@
+{
+  "family": 2,
+  "ids": [
+    "openai",
+    "cloudflare",
+    "anthropic",
+    "polar",
+    "vercel"
+  ],
+  "oursFirst": {
+    "openai": false,
+    "cloudflare": true,
+    "anthropic": true,
+    "polar": false,
+    "vercel": true
+  },
+  "mb": "0/5",
+  "wins": [],
+  "losses": [
+    "openai",
+    "cloudflare",
+    "anthropic",
+    "polar",
+    "vercel"
+  ],
+  "handwritten": {
+    "ours": 0,
+    "theirs": 3,
+    "unsure": 12,
+    "decided": 3
+  },
+  "panel": [
+    {
+      "reviewer": "opus",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A's named resource classes with runnable copy-paste examples and a typed error hierarchy read cleaner than B's object-literal namespace with an inline anonymous response shape and a `{ ... }` placeholder example.",
+      "handwrittenWhy": "Both look machine-shaped: A's uniform doc blocks and B's mechanical `@param body Request body.` lines are template output, and B's subclass-per-error-type layout is tidy enough to be either."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "cloudflare",
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "neither",
+      "handwritten": "unsure",
+      "note": "A stacks three or four positional string path params in a row with lowercase snake type names like `access_single_response_9`, and B's excerpt is mostly stray interfaces plus a deeply generic error base, so neither surface is pleasant to call.",
+      "handwrittenWhy": "A's numbered schema names are clearly derived from a spec, and B's three-parameter generic error class with defaults is boilerplate that could come from either a person or a template."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "anthropic",
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A leaks transport detail into the signature with an inline header bag typed `string | number | boolean` and a redundant passthrough wrapper, while B at least models error type and request identifiers as first-class readable fields.",
+      "handwrittenWhy": "A's mechanical delegation of every argument to a `Fn` suffix and B's uniform error subclasses both smell generated, so I cannot separate them from this slice."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 7,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "unsure",
+      "note": "A documents every field with meaning and nullability, and B gives the thing callers actually want for a list endpoint: an async iterator for pagination with the old name kept and marked deprecated.",
+      "handwrittenWhy": "A's per-field prose reads authored but the schema constant beside it is machine emitted, and B's deprecation note is a maintainer habit, so the signal points both ways."
+    },
+    {
+      "reviewer": "opus",
+      "pair": "vercel",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "A inlines a huge anonymous return object with a seventeen-member string union and names a method after its own namespace, whereas B uses named request and response types and verb-first method names that scan instantly.",
+      "handwrittenWhy": "A's collision-prone method name and unnamed response shape look emitted without review, and B's request-object uniformity is equally templatable, so neither reads as clearly human."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 8,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "unsure",
+      "note": "Both offer clear resource methods, useful types, and practical errors.",
+      "handwrittenWhy": "Both contain strong signs of generated declarations."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "cloudflare",
+      "readabilityA": 4,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B has clearer model names and a more coherent error surface.",
+      "handwrittenWhy": "Neither excerpt shows reliable evidence of manual authorship."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "anthropic",
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "unsure",
+      "note": "A exposes an unwieldy header argument while B barely shows the operation surface.",
+      "handwrittenWhy": "Both look mechanically assembled from declarations."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "polar",
+      "readabilityA": 7,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B provides direct listing and convenient async pagination despite rough internal names.",
+      "handwrittenWhy": "Both have visible schema-driven naming and structure."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "vercel",
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B uses clear operation names and request objects instead of bulky inline signatures.",
+      "handwrittenWhy": "The polished surface could still come from structured generation."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "openai",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "I would ship A because the methods have real examples and clear create/retrieve names.",
+      "handwrittenWhy": "The usage examples look authored, while B uses placeholders and generic path-parameter comments."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "cloudflare",
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "I would ship B because the types have real names instead of numbered schema leftovers.",
+      "handwrittenWhy": "Nested Mechanism types look designed; A's numbered response types look dumped."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "anthropic",
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 3,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "I would ship neither: A exposes auth as a call header, and B has no operations.",
+      "handwrittenWhy": "B's error fields read as designed; A's header union reads as a spec dump."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "polar",
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "both",
+      "handwritten": "unsure",
+      "note": "I would ship both: A for the grant model and domain error, B for list and paginate.",
+      "handwrittenWhy": "A has schema $ artifacts and B has generated helper names, so I cannot tell."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "vercel",
+      "readabilityA": 3,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "I would ship B because read/update/delete are named methods, not a misnamed accessGroups update.",
+      "handwrittenWhy": "Both look generated: B repeats remarks and A dumps a permission union."
+    }
+  ]
+}

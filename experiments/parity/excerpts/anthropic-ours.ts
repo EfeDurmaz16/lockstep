@@ -4,11 +4,11 @@ environmentsWork: {
      * @param environment_id Path parameter.
      * @param work_id Path parameter.
      */
-    ackBetaTrue: (environment_id: string, work_id: string, headers?: { "Vendor-beta"?: string | number | boolean; "Vendor-version"?: string | number | boolean; "authorization"?: string | number | boolean }, opts?: RequestOptions) => Promise<BetaSelfHostedWork>;
+    ack: (environment_id: string, work_id: string, headers?: { "Vendor-beta"?: string | number | boolean; "Vendor-version"?: string | number | boolean; "authorization"?: string | number | boolean }, opts?: RequestOptions) => Promise<BetaSelfHostedWork>;
   };
 
     this.environmentsWork = {
-    ackBetaTrue: (environment_id, work_id, headers, opts) => ackBetaTrueFn(environment_id, work_id, headers, opts),
+    ack: (environment_id, work_id, headers, opts) => ackFn(environment_id, work_id, headers, opts),
     };
 
 export class ApiError extends Error {

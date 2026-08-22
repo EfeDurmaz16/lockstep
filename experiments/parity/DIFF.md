@@ -68,11 +68,11 @@ Picker: first alphabetical resource, 30 resource lines plus 30 error lines, anon
 | parameter objects | no methods | no parameter object | no methods vs no parameter object |
 | exported types per resource module | 0 | 0 | same |
 | method overloads | none | none | same |
-| method order | no methods in excerpt | matches neither (ackBetaTrue) | no methods in excerpt vs matches neither (ackBetaTrue) |
+| method order | no methods in excerpt | matches neither (ack) | no methods in excerpt vs matches neither (ack) |
 | return type | no methods | named | no methods vs named |
 | first ten lines | import, blank, class, code, class, comment, code, comment, code, comment | class, comment, comment, comment, comment, comment, code, code, blank, code | import, blank, class, code, class, comment, code, comment, code, comment vs class, comment, comment, comment, comment, comment, code, code, blank, code |
 | blank-line rhythm | no methods | median 1 blank line between methods | no methods vs median 1 blank line between methods |
-| identifier casing and length | camel 3, pascal 0, snake 0, other 0; mean length 4.0 (n=3) | camel 30, pascal 9, snake 8, other 0; mean length 8.1 (n=47) | camel 3, pascal 0, snake 0, other 0; mean length 4.0 (n=3) vs camel 30, pascal 9, snake 8, other 0; mean length 8.1 (n=47) |
+| identifier casing and length | camel 3, pascal 0, snake 0, other 0; mean length 4.0 (n=3) | camel 30, pascal 9, snake 8, other 0; mean length 7.6 (n=47) | camel 3, pascal 0, snake 0, other 0; mean length 4.0 (n=3) vs camel 30, pascal 9, snake 8, other 0; mean length 7.6 (n=47) |
 | resource composition | reexport | property | reexport vs property |
 | errors referenced from the resource | no | no | same |
 | comment density | 0 comment / 1 code (ratio 0.00); 0 restating, 0 fact-adding | 5 comment / 6 code (ratio 0.83); 1 restating, 0 fact-adding | 0 comment / 1 code (ratio 0.00); 0 restating, 0 fact-adding vs 5 comment / 6 code (ratio 0.83); 1 restating, 0 fact-adding |

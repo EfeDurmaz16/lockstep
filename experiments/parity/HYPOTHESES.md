@@ -59,6 +59,8 @@ Do not add leftover-name repair to this cluster. That is a naming pass, not the 
 **Cost.** medium. Naming overlay / `nameOperation`. MN must not regress.
 **Falsify.** Anthropic pair only. If the leftover name is gone and the family-2 majority still ships the vendor (their excerpt is a reexport plus errors), the name was not enough. Do not keep renaming.
 
+P5 result: leftover name is gone (`ack`, not `ackBetaTrue`). Anthropic still lost. Polar's P4 majority did not hold (1 ours / 2 both). MB2 0/5. Do not keep renaming.
+
 ### H-description
 
 **Candidate.** full spec description in the doc comment, not only the summary line

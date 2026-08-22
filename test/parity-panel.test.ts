@@ -10,6 +10,7 @@ import {
   formatParityReport,
   handwrittenShare,
   loadFamily2Pairs,
+  mergeFamily2P5Replies,
   mergeFamily2Replies,
   parityOursFirst,
   scoreParityPanel,
@@ -45,7 +46,7 @@ describe("P4 family-2 panel freeze", () => {
     const pairs = loadFamily2Pairs();
     expect(pairs.map((row) => row.id)).toEqual(PARITY_FAMILY2);
     expect(pairs.find((row) => row.id === "polar")?.theirs).toMatch(/export (type|interface|class|declare)/);
-    expect(pairs.find((row) => row.id === "anthropic")?.ours).toMatch(/ackBetaTrue/);
+    expect(readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8")).toMatch(/ackBetaTrue/);
     expect(pairs.find((row) => row.id === "openai")?.ours).toContain("AdminApiKeysListParams");
   });
 
@@ -76,8 +77,11 @@ describe("P4 family-2 panel freeze", () => {
 
   it("still has the committed P1 excerpts on disk", () => {
     const openai = readFileSync(resolve("experiments/parity/excerpts/openai-ours.ts"), "utf8");
+    const anthropic = readFileSync(resolve("experiments/parity/excerpts/anthropic-ours.ts"), "utf8");
     expect(openai).not.toMatch(/^\s+\* operationId:/m);
     expect(openai).toContain("AdminApiKeysListParams");
+    expect(anthropic).toMatch(/\back:\s*\(/);
+    expect(anthropic).not.toContain("ackBetaTrue");
   });
 
   it("writes a five-pair prompt with no product names in the instructions", () => {
@@ -87,7 +91,19 @@ describe("P4 family-2 panel freeze", () => {
     expect(prompt.slice(0, 500)).not.toMatch(/Lockstep|Stainless|Speakeasy/i);
   });
 
+  it("writes a P5 panel that drops the leftover method name and does not clobber P4", () => {
+    const p5 = readFileSync(resolve("experiments/parity/p5/PANEL.md"), "utf8");
+    const p4Anthropic = readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8");
+    const p5Anthropic = readFileSync(resolve("experiments/parity/p5/excerpts/anthropic-a.ts"), "utf8");
+    expect(p5.match(/## Pair \d/g)).toEqual(["## Pair 1", "## Pair 2", "## Pair 3", "## Pair 4", "## Pair 5"]);
+    expect(p5.slice(0, 500)).toMatch(/hand written|handwritten/i);
+    expect(p4Anthropic).toContain("ackBetaTrue");
+    expect(p5Anthropic).toMatch(/\back:\s*\(/);
+    expect(p5Anthropic).not.toContain("ackBetaTrue");
+  });
+
   it("scores the three P4 replies as 1/5 with Polar the only majority", () => {
+    const before = readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8");
     const report = mergeFamily2Replies();
     expect(report.panel).toHaveLength(15);
     expect(report.mb).toBe("1/5");
@@ -95,5 +111,21 @@ describe("P4 family-2 panel freeze", () => {
     expect(report.losses).toEqual(["openai", "cloudflare", "anthropic", "vercel"]);
     expect(report.handwritten.ours).toBe(1);
     expect(report.handwritten.decided).toBe(8);
+    expect(readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8")).toBe(before);
+    expect(before).toContain("ackBetaTrue");
+  });
+
+  it("scores the three P5 replies as 0/5 after the leftover name is gone", () => {
+    const p4 = readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8");
+    const report = mergeFamily2P5Replies();
+    expect(report.panel).toHaveLength(15);
+    expect(report.mb).toBe("0/5");
+    expect(report.wins).toEqual([]);
+    expect(report.losses).toEqual(["openai", "cloudflare", "anthropic", "polar", "vercel"]);
+    expect(report.handwritten.ours).toBe(0);
+    expect(report.handwritten.theirs).toBe(3);
+    expect(report.handwritten.decided).toBe(3);
+    expect(readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8")).toBe(p4);
+    expect(readFileSync(resolve("experiments/parity/p5/excerpts/anthropic-a.ts"), "utf8")).not.toContain("ackBetaTrue");
   });
 });

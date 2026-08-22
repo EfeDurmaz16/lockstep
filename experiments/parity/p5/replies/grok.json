@@ -1,0 +1,59 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 8,
+      "ergonomicsB": 7,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "I would ship A because the methods have real examples and clear create/retrieve names.",
+      "handwrittenWhy": "The usage examples look authored, while B uses placeholders and generic path-parameter comments."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 4,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 6,
+      "ship": "b",
+      "handwritten": "b",
+      "note": "I would ship B because the types have real names instead of numbered schema leftovers.",
+      "handwrittenWhy": "Nested Mechanism types look designed; A's numbered response types look dumped."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 3,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "b",
+      "note": "I would ship neither: A exposes auth as a call header, and B has no operations.",
+      "handwrittenWhy": "B's error fields read as designed; A's header union reads as a spec dump."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 8,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 7,
+      "ship": "both",
+      "handwritten": "unsure",
+      "note": "I would ship both: A for the grant model and domain error, B for list and paginate.",
+      "handwrittenWhy": "A has schema $ artifacts and B has generated helper names, so I cannot tell."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 3,
+      "readabilityB": 7,
+      "ergonomicsA": 3,
+      "ergonomicsB": 7,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "I would ship B because read/update/delete are named methods, not a misnamed accessGroups update.",
+      "handwrittenWhy": "Both look generated: B repeats remarks and A dumps a permission union."
+    }
+  ]
+}

@@ -31,8 +31,12 @@ export interface ClassifyReport {
   residual: Array<{ path: string; method: string; reason: string }>;
 }
 
+export function pathForNaming(path: string): string {
+  return path.split("#")[0]?.split("?")[0] ?? path;
+}
+
 export function staticPathSegments(path: string): string[] {
-  const raw = path.replace(/^\//, "").split("/").filter(Boolean);
+  const raw = pathForNaming(path).replace(/^\//, "").split("/").filter(Boolean);
   const out: string[] = [];
   for (const part of raw) {
     if (part.startsWith("{") && part.endsWith("}")) continue;
@@ -45,12 +49,13 @@ export function staticPathSegments(path: string): string[] {
 }
 
 export function isRpcPath(path: string): boolean {
-  return !path.includes("{") && path.includes(".");
+  const clean = pathForNaming(path);
+  return !clean.includes("{") && clean.includes(".");
 }
 
 function lastIsParam(path: string): boolean {
-  const last = path.split("/").filter(Boolean).at(-1) ?? "";
-  return last.startsWith("{");
+  const last = pathForNaming(path).split("/").filter(Boolean).at(-1) ?? "";
+  return last.startsWith("{") && last.endsWith("}");
 }
 
 export function roleFromHttp(method: HttpMethod, path: string): ClosedRole {

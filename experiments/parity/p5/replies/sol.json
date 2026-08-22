@@ -1,0 +1,59 @@
+{
+  "scores": [
+    {
+      "pair": 1,
+      "readabilityA": 8,
+      "readabilityB": 7,
+      "ergonomicsA": 8,
+      "ergonomicsB": 8,
+      "ship": "both",
+      "handwritten": "unsure",
+      "note": "Both offer clear resource methods, useful types, and practical errors.",
+      "handwrittenWhy": "Both contain strong signs of generated declarations."
+    },
+    {
+      "pair": 2,
+      "readabilityA": 4,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 5,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B has clearer model names and a more coherent error surface.",
+      "handwrittenWhy": "Neither excerpt shows reliable evidence of manual authorship."
+    },
+    {
+      "pair": 3,
+      "readabilityA": 5,
+      "readabilityB": 6,
+      "ergonomicsA": 4,
+      "ergonomicsB": 4,
+      "ship": "neither",
+      "handwritten": "unsure",
+      "note": "A exposes an unwieldy header argument while B barely shows the operation surface.",
+      "handwrittenWhy": "Both look mechanically assembled from declarations."
+    },
+    {
+      "pair": 4,
+      "readabilityA": 7,
+      "readabilityB": 6,
+      "ergonomicsA": 6,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B provides direct listing and convenient async pagination despite rough internal names.",
+      "handwrittenWhy": "Both have visible schema-driven naming and structure."
+    },
+    {
+      "pair": 5,
+      "readabilityA": 4,
+      "readabilityB": 8,
+      "ergonomicsA": 4,
+      "ergonomicsB": 8,
+      "ship": "b",
+      "handwritten": "unsure",
+      "note": "B uses clear operation names and request objects instead of bulky inline signatures.",
+      "handwrittenWhy": "The polished surface could still come from structured generation."
+    }
+  ]
+}
