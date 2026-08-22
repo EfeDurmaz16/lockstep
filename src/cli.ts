@@ -30,7 +30,7 @@ import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatri
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
-import { findProject, packageRoot, type ProjectConfig } from "./project.js";
+import { findProject, invocationCwd, isCompilerTree, packageRoot, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
 import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
@@ -126,7 +126,7 @@ function positionals(argv: string[]): string[] {
 }
 
 function projectOf(argv: string[]): ProjectConfig | undefined {
-  return findProject(process.cwd(), arg("--config", argv));
+  return resolveProject(process.cwd(), invocationCwd(), arg("--config", argv));
 }
 
 function missingSpec(): never {
@@ -135,9 +135,10 @@ function missingSpec(): never {
 }
 
 function specFrom(argv: string[], project?: ProjectConfig): string {
-  const file = positionals(argv)[0] ?? project?.spec;
-  if (!file) missingSpec();
-  return resolve(file);
+  const file = positionals(argv)[0];
+  if (file) return resolveUserPath(file, process.cwd(), invocationCwd());
+  if (project?.spec) return project.spec;
+  missingSpec();
 }
 
 function parseHeaders(argv: string[]): Record<string, string> {
@@ -705,7 +706,10 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "init") {
-    const result = initProject(resolve(arg("--out", argv) ?? "lockstep.yaml"), { force: argv.includes("--force") });
+    const cwd = process.cwd();
+    const invoked = invocationCwd();
+    const destRoot = isCompilerTree(cwd) && resolve(invoked) !== resolve(cwd) ? invoked : cwd;
+    const result = initProject(resolve(destRoot, arg("--out", argv) ?? "lockstep.yaml"), { force: argv.includes("--force") });
     process.stdout.write(formatInit(result));
     return;
   }

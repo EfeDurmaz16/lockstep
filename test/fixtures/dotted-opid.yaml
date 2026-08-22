@@ -1,0 +1,22 @@
+openapi: 3.1.0
+info:
+  title: Dotted Op
+  version: "0.0.1"
+paths:
+  /items:
+    get:
+      operationId: ProductCatalog.list
+      tags: [ProductCatalog]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id:
+                      type: string

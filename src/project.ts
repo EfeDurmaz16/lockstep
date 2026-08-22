@@ -66,6 +66,38 @@ export function findProject(cwd: string, explicit?: string): ProjectConfig | und
   return undefined;
 }
 
+export function invocationCwd(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string {
+  const init = env.INIT_CWD;
+  if (typeof init === "string" && init.length > 0 && existsSync(init)) return resolve(init);
+  return cwd;
+}
+
+export function isCompilerTree(dir: string): boolean {
+  return existsSync(join(dir, "src/cli.ts")) && existsSync(join(dir, "examples/harbor/openapi.yaml"));
+}
+
+export function resolveProject(cwd: string, invoked: string, explicit?: string): ProjectConfig | undefined {
+  if (explicit) {
+    const candidates = [resolve(invoked, explicit), resolve(cwd, explicit)];
+    for (const path of new Set(candidates)) {
+      if (existsSync(path)) return loadProjectFile(path);
+    }
+    throw new Error(`config not found: ${candidates[0]}`);
+  }
+  if (isCompilerTree(cwd) && resolve(invoked) !== resolve(cwd)) {
+    return findProject(invoked);
+  }
+  return findProject(cwd) ?? (resolve(invoked) !== resolve(cwd) ? findProject(invoked) : undefined);
+}
+
+export function resolveUserPath(file: string, cwd: string, invoked: string): string {
+  if (!file) return file;
+  if (file.startsWith("/") || /^[A-Za-z]:[\\/]/.test(file)) return resolve(file);
+  const fromInvoked = resolve(invoked, file);
+  if (existsSync(fromInvoked)) return fromInvoked;
+  return resolve(cwd, file);
+}
+
 export function loadProjectFile(path: string): ProjectConfig {
   const resolved = resolve(path);
   const text = readFileSync(resolved, "utf8");

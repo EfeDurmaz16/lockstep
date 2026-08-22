@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { customerTemplatePath, findProject, loadProjectFile, packageRoot } from "../src/project.js";
+import { customerTemplatePath, findProject, isCompilerTree, loadProjectFile, packageRoot, resolveProject, resolveUserPath } from "../src/project.js";
 
 describe("project config", () => {
   it("loads api.spec, generate.out, and evolve paths from lockstep.yaml", () => {
@@ -72,5 +72,26 @@ describe("project config", () => {
     expect(project?.spec).toBe(resolve(dir, "openapi.yaml"));
     expect(project?.generateOut).toBe(resolve(dir, "out"));
     expect(project?.evolve?.before).toBe(resolve(dir, "v1.yaml"));
+  });
+
+  it("does not load Harbor when the compiler cwd is not the user's directory", () => {
+    const invoked = mkdtempSync(join(tmpdir(), "lockstep-invoked-"));
+    writeFileSync(
+      join(invoked, "lockstep.yaml"),
+      ["name: Grain", "api:", "  spec: ./openapi.json", ""].join("\n"),
+    );
+    const compiler = packageRoot();
+    expect(isCompilerTree(compiler)).toBe(true);
+    const project = resolveProject(compiler, invoked);
+    expect(project?.name).toBe("Grain");
+    expect(project?.spec).toBe(resolve(invoked, "openapi.json"));
+    expect(resolveProject(compiler, mkdtempSync(join(tmpdir(), "lockstep-empty-")))).toBeUndefined();
+  });
+
+  it("resolves a relative spec that exists in the invoked directory", () => {
+    const invoked = mkdtempSync(join(tmpdir(), "lockstep-spec-"));
+    const spec = join(invoked, "openapi.json");
+    writeFileSync(spec, "{}\n");
+    expect(resolveUserPath("./openapi.json", packageRoot(), invoked)).toBe(spec);
   });
 });

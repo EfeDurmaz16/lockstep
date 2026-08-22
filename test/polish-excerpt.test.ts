@@ -13,7 +13,8 @@ describe("polish excerpt recipe", () => {
     const sdk = generateSurfaces(ir).files["sdk.ts"] ?? "";
     const excerpt = polishExcerptFromIr(sdk, ir);
     expect(firstResourceName(ir)).toBe("customers");
-    expect(excerpt).toContain("constructor(private readonly options");
+    expect(excerpt).toContain("constructor(options:");
+    expect(excerpt).toContain("this.options = options");
     expect(excerpt).toContain("customers:");
     expect(excerpt).toContain("export class ApiError");
     expect(excerpt.split("\n").length).toBeLessThanOrEqual(80);

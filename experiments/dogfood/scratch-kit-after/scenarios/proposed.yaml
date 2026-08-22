@@ -1,0 +1,7 @@
+name: Customer
+scenarios:
+  - name: list things
+    auth: false
+    steps:
+      - name: list things
+        operation: listThings

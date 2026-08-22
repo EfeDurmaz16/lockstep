@@ -28,8 +28,13 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     writeFileSync(dest, readFileSync(join(template, rel), "utf8"));
     written.push(dest);
   }
+  const hasJson = existsSync(join(root, "openapi.json"));
   for (const rel of IF_MISSING) {
     const dest = join(root, rel);
+    if (rel === "openapi.yaml" && hasJson && !existsSync(dest)) {
+      skipped.push(dest);
+      continue;
+    }
     if (existsSync(dest) && !options?.force) {
       skipped.push(dest);
       continue;
@@ -40,6 +45,9 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     }
     writeFileSync(dest, readFileSync(join(template, rel), "utf8"));
     written.push(dest);
+  }
+  if (hasJson && !existsSync(join(root, "openapi.yaml"))) {
+    writeFileSync(destYaml, readFileSync(destYaml, "utf8").replace("spec: ./openapi.yaml", "spec: ./openapi.json"));
   }
 
   return { yaml: destYaml, written, skipped };
@@ -52,6 +60,7 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
     lines.push(`  ${rel(path)}`);
   }
   for (const path of result.skipped) {
+    if (!existsSync(path)) continue;
     lines.push(`  kept ${rel(path)}`);
   }
   lines.push("Next: set api.spec if needed, set LOCKSTEP_TOKEN, then:");

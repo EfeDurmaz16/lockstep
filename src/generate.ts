@@ -1332,7 +1332,9 @@ export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string };
 ${resourceFields}
-  constructor(private readonly options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
+  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number };
+  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
+    this.options = options;
 ${aliases.join("\n")}
   }
 

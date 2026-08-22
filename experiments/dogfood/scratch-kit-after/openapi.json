@@ -1,0 +1,218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Grain Generated API Seed",
+    "version": "0.0.0"
+  },
+  "x-grain": {
+    "irVersion": 0,
+    "schemaDeferral": "IR v0 emits action input, entity response, and runtime diagnostic schemas; envelope schemas remain deferred."
+  },
+  "paths": {
+    "/__grain/resources/checkout/start": {
+      "post": {
+        "operationId": "Checkout.start",
+        "summary": "Checkout start",
+        "x-grain-resource": "Checkout",
+        "x-grain-source-surface-id": "operation:Checkout.start",
+        "x-grain-endpoint-projection-id": "endpoint:Checkout.start",
+        "x-grain-operation-kind": "action",
+        "x-grain-target-entity": "checkout.start",
+        "x-grain-response-entity": "Cart",
+        "x-grain-mcp": { "name": "start_checkout", "kind": "tool" },
+        "x-grain-safety": { "status": "deferred", "reason": "Action projection is declared but lacks complete executable contract metadata.", "auth": "user", "tenant": "required", "risk": "high", "requiresConfirmation": true, "transaction": { "required": true, "isolation": null, "idempotency": "required" } },
+        "requestBody": {
+          "description": "Generated ActionIr input schema for CheckoutStartInput.",
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "additionalProperties": false, "description": "Generated ActionIr input schema for CheckoutStartInput.", "x-grain-input": "CheckoutStartInput", "required": [], "properties": {  } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated response schema for Cart.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": false, "x-grain-output": "Cart", "required": ["id", "user_id", "status", "created_at"], "properties": { "id": { "type": "string", "x-grain-type": "id" }, "user_id": { "type": "string", "x-grain-type": "id" }, "status": { "type": "string", "x-grain-type": "string" }, "created_at": { "type": "string", "format": "date-time", "x-grain-type": "datetime" } } }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured Grain runtime diagnostic.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrainRuntimeDiagnostic" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/__grain/resources/productcatalog/addtocart": {
+      "post": {
+        "operationId": "ProductCatalog.addToCart",
+        "summary": "ProductCatalog addToCart",
+        "x-grain-resource": "ProductCatalog",
+        "x-grain-source-surface-id": "operation:ProductCatalog.addToCart",
+        "x-grain-endpoint-projection-id": "endpoint:ProductCatalog.addToCart",
+        "x-grain-operation-kind": "action",
+        "x-grain-target-entity": "cart.add",
+        "x-grain-response-entity": "Product",
+        "x-grain-mcp": { "name": "add_to_cart", "kind": "tool" },
+        "x-grain-safety": { "status": "safe", "reason": "Action projection has complete input, output, auth, tenant, transaction, and idempotency metadata and does not require an unverified confirmation receipt.", "auth": "user", "tenant": "required", "risk": "low", "requiresConfirmation": false, "transaction": { "required": true, "isolation": null, "idempotency": "required" } },
+        "requestBody": {
+          "description": "Generated ActionIr input schema for CartAddInput.",
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "additionalProperties": false, "description": "Generated ActionIr input schema for CartAddInput.", "x-grain-input": "CartAddInput", "required": ["productId", "quantity"], "properties": { "productId": { "type": "string", "x-grain-type": "id", "x-grain-scalar": "id", "x-grain-exposure": "agent" }, "quantity": { "type": "integer", "x-grain-type": "int", "x-grain-scalar": "int", "x-grain-exposure": "agent" } } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated response schema for CartAddResult.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": false, "x-grain-output": "CartAddResult", "required": ["cart", "replayed"], "properties": { "cart": { "type": "object", "additionalProperties": false, "x-grain-object": "CartSummary", "required": ["id", "status", "lineCount", "itemCount", "subtotalCents", "currency"], "properties": { "id": { "type": "string", "x-grain-type": "id" }, "status": { "type": "string", "x-grain-type": "string" }, "lineCount": { "type": "integer", "x-grain-type": "int" }, "itemCount": { "type": "integer", "x-grain-type": "int" }, "subtotalCents": { "type": "integer", "x-grain-type": "int" }, "currency": { "type": "string", "x-grain-type": "string" } } }, "replayed": { "type": "boolean", "x-grain-type": "bool" } } }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured Grain runtime diagnostic.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrainRuntimeDiagnostic" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/__grain/resources/productcatalog/list": {
+      "get": {
+        "operationId": "ProductCatalog.list",
+        "summary": "ProductCatalog list",
+        "x-grain-resource": "ProductCatalog",
+        "x-grain-source-surface-id": "operation:ProductCatalog.list",
+        "x-grain-endpoint-projection-id": "endpoint:ProductCatalog.list",
+        "x-grain-operation-kind": "query",
+        "x-grain-target-entity": "Product",
+        "x-grain-response-entity": "Product",
+        "x-grain-mcp": { "name": "list_products", "kind": "resource" },
+        "x-grain-safety": { "status": "deferred", "reason": "Resource query projection lacks an explicit QueryIr binding and is not executable.", "auth": "none", "tenant": "none", "risk": "none", "requiresConfirmation": false, "transaction": { "required": false, "isolation": null, "idempotency": "deferred" } },
+        "responses": {
+          "200": {
+            "description": "Generated response schema for Product collection.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "description": "Generated response schema for Product collection.", "items": { "type": "object", "additionalProperties": false, "description": "Generated response schema for Product.", "x-grain-entity": "Product", "required": ["id", "slug", "title", "description", "price_cents", "currency", "inventory_count"], "properties": { "id": { "type": "string", "x-grain-type": "id", "x-grain-storage-name": "id", "x-grain-exposure": "agent" }, "slug": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "slug", "x-grain-exposure": "agent" }, "title": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "title", "x-grain-exposure": "agent" }, "description": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "description", "x-grain-exposure": "agent" }, "price_cents": { "type": "integer", "x-grain-type": "int", "x-grain-storage-name": "price_cents", "x-grain-exposure": "agent" }, "currency": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "currency", "x-grain-exposure": "agent" }, "inventory_count": { "type": "integer", "x-grain-type": "int", "x-grain-storage-name": "inventory_count", "x-grain-exposure": "agent" } } } }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured Grain runtime diagnostic.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrainRuntimeDiagnostic" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/__grain/resources/productcatalog/read": {
+      "get": {
+        "operationId": "ProductCatalog.read",
+        "summary": "ProductCatalog read",
+        "x-grain-resource": "ProductCatalog",
+        "x-grain-source-surface-id": "operation:ProductCatalog.read",
+        "x-grain-endpoint-projection-id": "endpoint:ProductCatalog.read",
+        "x-grain-operation-kind": "query",
+        "x-grain-target-entity": "Product",
+        "x-grain-response-entity": "Product",
+        "x-grain-mcp": { "name": "read_product", "kind": "resource" },
+        "x-grain-safety": { "status": "deferred", "reason": "Resource query projection lacks an explicit QueryIr binding and is not executable.", "auth": "none", "tenant": "none", "risk": "none", "requiresConfirmation": false, "transaction": { "required": false, "isolation": null, "idempotency": "deferred" } },
+        "responses": {
+          "200": {
+            "description": "Generated response schema for Product.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": false, "description": "Generated response schema for Product.", "x-grain-entity": "Product", "required": ["id", "slug", "title", "description", "price_cents", "currency", "inventory_count"], "properties": { "id": { "type": "string", "x-grain-type": "id", "x-grain-storage-name": "id", "x-grain-exposure": "agent" }, "slug": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "slug", "x-grain-exposure": "agent" }, "title": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "title", "x-grain-exposure": "agent" }, "description": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "description", "x-grain-exposure": "agent" }, "price_cents": { "type": "integer", "x-grain-type": "int", "x-grain-storage-name": "price_cents", "x-grain-exposure": "agent" }, "currency": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "currency", "x-grain-exposure": "agent" }, "inventory_count": { "type": "integer", "x-grain-type": "int", "x-grain-storage-name": "inventory_count", "x-grain-exposure": "agent" } } }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured Grain runtime diagnostic.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrainRuntimeDiagnostic" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/__grain/resources/productcatalog/search": {
+      "get": {
+        "operationId": "ProductCatalog.search",
+        "summary": "ProductCatalog search",
+        "x-grain-resource": "ProductCatalog",
+        "x-grain-source-surface-id": "operation:ProductCatalog.search",
+        "x-grain-endpoint-projection-id": "endpoint:ProductCatalog.search",
+        "x-grain-operation-kind": "query",
+        "x-grain-target-entity": "Product",
+        "x-grain-response-entity": "Product",
+        "x-grain-mcp": { "name": "search_products", "kind": "resource" },
+        "x-grain-safety": { "status": "safe", "reason": "Query projection is read-only and backed by an explicit checked, low-risk QueryIr binding.", "auth": "none", "tenant": "none", "risk": "none", "requiresConfirmation": false, "transaction": { "required": false, "isolation": null, "idempotency": "deferred" } },
+        "responses": {
+          "200": {
+            "description": "Generated response schema for Product collection.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "description": "Generated response schema for Product collection.", "items": { "type": "object", "additionalProperties": false, "description": "Generated response schema for Product.", "x-grain-entity": "Product", "required": ["id", "slug", "title", "description", "price_cents", "currency", "inventory_count"], "properties": { "id": { "type": "string", "x-grain-type": "id", "x-grain-storage-name": "id", "x-grain-exposure": "agent" }, "slug": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "slug", "x-grain-exposure": "agent" }, "title": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "title", "x-grain-exposure": "agent" }, "description": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "description", "x-grain-exposure": "agent" }, "price_cents": { "type": "integer", "x-grain-type": "int", "x-grain-storage-name": "price_cents", "x-grain-exposure": "agent" }, "currency": { "type": "string", "x-grain-type": "string", "x-grain-storage-name": "currency", "x-grain-exposure": "agent" }, "inventory_count": { "type": "integer", "x-grain-type": "int", "x-grain-storage-name": "inventory_count", "x-grain-exposure": "agent" } } } }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured Grain runtime diagnostic.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GrainRuntimeDiagnostic" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "GrainDeferredSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Placeholder for deferred OpenAPI envelope schemas."
+      },
+      "GrainErrorDetails": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "expected": { "type": "string" },
+          "found": { "type": "string" }
+        }
+      },
+      "GrainRuntimeDiagnostic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "severity", "message", "help"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^G[0-9]+$" },
+          "severity": { "type": "string", "enum": ["error", "warning", "info"] },
+          "message": { "type": "string" },
+          "help": { "type": "string" },
+          "details": { "$ref": "#/components/schemas/GrainErrorDetails" }
+        }
+      }
+    }
+  }
+}

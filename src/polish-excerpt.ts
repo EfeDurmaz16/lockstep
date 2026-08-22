@@ -10,7 +10,7 @@ function takeLines(text: string, n: number): string {
 }
 
 export function excerptConstructor(sdk: string): string {
-  const match = /constructor\(private readonly options: \{[\s\S]*?\n  \}/.exec(sdk);
+  const match = /constructor\(options: \{[\s\S]*?\n  \}/.exec(sdk);
   if (match) {
     const start = sdk.lastIndexOf("export class ", match.index);
     const header = start >= 0 ? sdk.slice(start, sdk.indexOf("\n", start) + 1) : "";

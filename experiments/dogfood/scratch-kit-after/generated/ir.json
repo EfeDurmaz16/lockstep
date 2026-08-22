@@ -1,0 +1,465 @@
+{
+  "name": "Grain Generated API Seed",
+  "version": "0.0.0",
+  "baseUrl": "http://127.0.0.1",
+  "auth": "none",
+  "authScheme": {
+    "kind": "none"
+  },
+  "resources": [
+    {
+      "name": "addtocart",
+      "singular": "addtocart",
+      "operations": [
+        {
+          "id": "ProductCatalog.addToCart",
+          "name": "addtocart.create",
+          "kind": "create",
+          "method": "post",
+          "path": "/__grain/resources/productcatalog/addtocart",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "properties": {
+              "productId": {
+                "kind": "string",
+                "nullable": false
+              },
+              "quantity": {
+                "kind": "integer",
+                "nullable": false
+              }
+            },
+            "required": [
+              "productId",
+              "quantity"
+            ],
+            "additional": false,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "properties": {
+              "cart": {
+                "kind": "object",
+                "properties": {
+                  "id": {
+                    "kind": "string",
+                    "nullable": false
+                  },
+                  "status": {
+                    "kind": "string",
+                    "nullable": false
+                  },
+                  "lineCount": {
+                    "kind": "integer",
+                    "nullable": false
+                  },
+                  "itemCount": {
+                    "kind": "integer",
+                    "nullable": false
+                  },
+                  "subtotalCents": {
+                    "kind": "integer",
+                    "nullable": false
+                  },
+                  "currency": {
+                    "kind": "string",
+                    "nullable": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "status",
+                  "lineCount",
+                  "itemCount",
+                  "subtotalCents",
+                  "currency"
+                ],
+                "additional": false,
+                "nullable": false
+              },
+              "replayed": {
+                "kind": "boolean",
+                "nullable": false
+              }
+            },
+            "required": [
+              "cart",
+              "replayed"
+            ],
+            "additional": false,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "ProductCatalog addToCart",
+          "successDescription": "Generated response schema for CartAddResult.",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "singular": "list",
+      "operations": [
+        {
+          "id": "ProductCatalog.list",
+          "name": "list.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/__grain/resources/productcatalog/list",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "array",
+            "items": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "slug": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "title": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "description": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "price_cents": {
+                  "kind": "integer",
+                  "nullable": false
+                },
+                "currency": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "inventory_count": {
+                  "kind": "integer",
+                  "nullable": false
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "description",
+                "price_cents",
+                "currency",
+                "inventory_count"
+              ],
+              "additional": false,
+              "nullable": false
+            },
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "ProductCatalog list",
+          "successDescription": "Generated response schema for Product collection.",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "singular": "read",
+      "operations": [
+        {
+          "id": "ProductCatalog.read",
+          "name": "read.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/__grain/resources/productcatalog/read",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "slug": {
+                "kind": "string",
+                "nullable": false
+              },
+              "title": {
+                "kind": "string",
+                "nullable": false
+              },
+              "description": {
+                "kind": "string",
+                "nullable": false
+              },
+              "price_cents": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "currency": {
+                "kind": "string",
+                "nullable": false
+              },
+              "inventory_count": {
+                "kind": "integer",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "title",
+              "description",
+              "price_cents",
+              "currency",
+              "inventory_count"
+            ],
+            "additional": false,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "ProductCatalog read",
+          "successDescription": "Generated response schema for Product.",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "search",
+      "singular": "search",
+      "operations": [
+        {
+          "id": "ProductCatalog.search",
+          "name": "search.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/__grain/resources/productcatalog/search",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "array",
+            "items": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "slug": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "title": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "description": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "price_cents": {
+                  "kind": "integer",
+                  "nullable": false
+                },
+                "currency": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "inventory_count": {
+                  "kind": "integer",
+                  "nullable": false
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "description",
+                "price_cents",
+                "currency",
+                "inventory_count"
+              ],
+              "additional": false,
+              "nullable": false
+            },
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "ProductCatalog search",
+          "successDescription": "Generated response schema for Product collection.",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "start",
+      "singular": "start",
+      "operations": [
+        {
+          "id": "Checkout.start",
+          "name": "start.create",
+          "kind": "create",
+          "method": "post",
+          "path": "/__grain/resources/checkout/start",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "properties": {},
+            "required": [],
+            "additional": false,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "user_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "status": {
+                "kind": "string",
+                "nullable": false
+              },
+              "created_at": {
+                "kind": "string",
+                "format": "date-time",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "user_id",
+              "status",
+              "created_at"
+            ],
+            "additional": false,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "Checkout start",
+          "successDescription": "Generated response schema for Cart.",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    }
+  ],
+  "schemas": {
+    "GrainDeferredSchema": {
+      "kind": "object",
+      "name": "GrainDeferredSchema",
+      "properties": {},
+      "required": [],
+      "additional": true,
+      "nullable": false
+    },
+    "GrainErrorDetails": {
+      "kind": "object",
+      "name": "GrainErrorDetails",
+      "properties": {
+        "expected": {
+          "kind": "string",
+          "nullable": false
+        },
+        "found": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [],
+      "additional": true,
+      "nullable": false
+    },
+    "GrainRuntimeDiagnostic": {
+      "kind": "object",
+      "name": "GrainRuntimeDiagnostic",
+      "properties": {
+        "code": {
+          "kind": "string",
+          "nullable": false
+        },
+        "severity": {
+          "kind": "string",
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ],
+          "nullable": false
+        },
+        "message": {
+          "kind": "string",
+          "nullable": false
+        },
+        "help": {
+          "kind": "string",
+          "nullable": false
+        },
+        "details": {
+          "kind": "object",
+          "name": "GrainErrorDetails",
+          "properties": {
+            "expected": {
+              "kind": "string",
+              "nullable": false
+            },
+            "found": {
+              "kind": "string",
+              "nullable": false
+            }
+          },
+          "required": [],
+          "additional": true,
+          "nullable": false
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message",
+        "help"
+      ],
+      "additional": false,
+      "nullable": false
+    }
+  },
+  "source": {
+    "openapi": "3.1.0",
+    "pathCount": 5,
+    "operationCount": 5
+  }
+}

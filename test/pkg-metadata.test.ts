@@ -1,9 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { scoreDirectory } from "../src/dx-score.js";
-import { generateSurfaces } from "../src/generate.js";
+import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -54,5 +56,23 @@ describe("W8 package metadata", () => {
       "PKG-08",
     ]);
     expect(pkg.filter((row) => row.status !== "pass").map((row) => `${row.id} ${row.status} ${row.detail}`)).toEqual([]);
+  });
+
+  it("emits a constructor Node can import from sdk.ts", () => {
+    const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
+    const root = mkdtempSync(join(tmpdir(), "lockstep-strip-"));
+    writeGenerated(root, generateSurfaces(ir).files);
+    const sdk = readFileSync(join(root, "sdk.ts"), "utf8");
+    expect(sdk).not.toMatch(/constructor\(private readonly options/);
+    expect(sdk).toContain("this.options = options");
+    const cls = clientClassName(ir);
+    const result = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", `import { ${cls} } from ${JSON.stringify(pathToFileURL(join(root, "sdk.ts")).href)}; console.log(typeof ${cls})`],
+      { encoding: "utf8" },
+    );
+    expect(result.stderr, result.stderr).not.toMatch(/ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX/);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("function");
   });
 });

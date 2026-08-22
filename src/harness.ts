@@ -427,9 +427,11 @@ steps = json.loads(sys.stdin.read())
 out = []
 
 def pick(route):
-    fn = getattr(client, route["operationId"], None) or getattr(client, route["operationId"].replace(":", "_"), None)
-    if callable(fn):
-        return fn
+    op = route["operationId"]
+    for key in (op, op.replace(":", "_"), op.replace(".", "_"), op.replace(":", "_").replace(".", "_")):
+        fn = getattr(client, key, None)
+        if callable(fn):
+            return fn
     ns = getattr(client, route["resource"], None)
     if ns is not None:
         for name in [route["method"], *route.get("altMethods", [])]:
