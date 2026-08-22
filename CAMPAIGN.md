@@ -640,5 +640,5 @@ DONE. P2 is closed. Cluster A is H-params, H-tells, H-examples. Do not start P3 
 ### Work log
 
 - P1: `experiments/parity/DIFF.md`. Same generate path as K14: first alphabetical resource, 30+30, anonymized. First resources: openai `admin-api-keys`, cloudflare `access-application-scoped-policies`, anthropic `ack-beta-true`, polar `benefit-grants`, vercel `access-groups`. Polar file is a model type. Anthropic file is a reexport (fallback). Vercel install was `/tmp/lockstep-compare-vercel` with `--ignore-scripts`. No conclusions. P2 not started. Hash `7596855`.
-- P2: `experiments/parity/HYPOTHESES.md`. Ranked before any emitter change. Cluster A (one mechanism): named param types, drop `operationId` from the visible doc, stop dummy examples. Leftover IR names wait. Overloads not observed. Return wrappers and property composition already ours. MB2 still 0/5. P3 not started.
+- P2: `experiments/parity/HYPOTHESES.md`. Ranked before any emitter change. Cluster A (one mechanism): named param types, drop `operationId` from the visible doc, stop dummy examples. Leftover IR names wait. Overloads not observed. Return wrappers and property composition already ours. MB2 still 0/5. P3 not started. Hash `497e3df`.
 
