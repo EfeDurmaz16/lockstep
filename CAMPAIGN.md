@@ -705,6 +705,6 @@ DONE. Rival gates R1-R6 are closed. Do not pad. The panel is closed.
 - R2: declared Cloudflare Stainless, Polar Speakeasy, ElevenLabs Fern. Mapped MU2 **47/48 vs 47/48**. Raw 53/54 vs 47/54 includes empty vendor nested keys. Lockstep cursor miss: opus `paginate` on Fern. Generator miss: grok Fern create-read. Hash `9b0f5fe`.
 - R3: MECH2 sourced from C4. Nothing new was run. Fern and Vercel missing from C4. Vendor G/H stay NOT COMPARABLE. D is a fact. Hash `b4c3e83`.
 - R4: picker is first shared resource. DECLARE before scores. MBF **0/7**. Twilio NOT COMPARABLE. Stripe is `account` on both sides, not `accept` vs AccountLink. Previous MB annotated as mismatched-picker. Panel closed. Hash `a55dde0`.
-- R5: `experiments/rival/SCORECARD.md`. Wins: four claims, Harbor weight, C6 1/1 vs openapi-ts. Losses: MBF 0/7, handwritten B 21/27, one Fern `paginate` miss. MU2 mapped is a tie. Hash pending.
-- R6: nothing cheap. Cursor rename already refuted. Binary returns and Twilio names stay future work. Hash pending.
+- R5: `experiments/rival/SCORECARD.md`. Wins: four claims, Harbor weight, C6 1/1 vs openapi-ts. Losses: MBF 0/7, handwritten B 21/27, one Fern `paginate` miss. MU2 mapped is a tie. Hash `dc10256`.
+- R6: nothing cheap. Cursor rename already refuted. Binary returns and Twilio names stay future work. Hash `dc10256`.
 
