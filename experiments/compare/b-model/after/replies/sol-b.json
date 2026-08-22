@@ -1,0 +1,14 @@
+{
+  "reviewer": "sol",
+  "client": "B",
+  "side": "ours",
+  "tasks": [
+    { "kind": "read", "guesses": [], "chosen": "customers.get", "completes": true },
+    { "kind": "list-filter", "guesses": [], "chosen": "customers.list", "completes": true },
+    { "kind": "cursor", "guesses": [], "chosen": "customers.paginate", "completes": true },
+    { "kind": "nested", "guesses": [], "chosen": "quotes.accept", "completes": true },
+    { "kind": "create-read", "guesses": ["customers.create", "customers.get"], "chosen": "customers.create + customers.get", "completes": true },
+    { "kind": "missing", "guesses": [], "chosen": "customers.get", "completes": true },
+    { "kind": "rate-limit", "guesses": [], "chosen": "customers.get", "completes": true }
+  ]
+}

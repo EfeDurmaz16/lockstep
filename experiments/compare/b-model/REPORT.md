@@ -76,7 +76,88 @@ Sol left `guesses` empty and put the name in `chosen`. Grade treats `chosen` as 
 
 Combined B-model (declared Stripe plus declared Slack): lockstep **25/27**, handwritten **27/27**. Sample size: 7 Stripe tasks plus 2 Slack tasks, three agents, names only, no HTTP.
 
-Do not retune generated names after this score.
+That 25/27 is the before number. The product then changed. See the after run below.
+
+## Corpus (before the rename)
+
+Query first. Choice second.
+
+`experiments/semantic/pairs.json` has 722 handwritten pairs (slack 173, stripe 549). Auto-pagers are helpers, not OpenAPI operations, so they never enter the file. Pager-shaped leaves in that set: **0**. Top handwritten leaf is `list` (215).
+
+Named walkers on the C1 handwritten pins (installed copies, not pairs):
+
+| Vendor | Named walker |
+| --- | --- |
+| slack (`@slack/web-api`) | `paginate(method, options)` on the client |
+| octokit (`@octokit/rest`) | `paginate` on the client |
+| stripe | `autoPagingEach` / `autoPagingToArray` on the list return, not next to `list` |
+| twilio | `each` / `stream` on list instances |
+| plaid | the word "paginated" in docs only |
+| adyen, resend, clerk | none found |
+
+Most common handwritten form by vendor count: `paginate` (slack + octokit). It is not a near-synonym of `list`. `autoPagingEach` is Stripe-only. `each` is Twilio-only.
+
+Chosen primary: `paginate` (JS and Python). `listAll` / `list_all` kept as a deprecated alias for one version.
+
+## After run (same agents, A/B, and key)
+
+The product changed because of the measurement. Client B packs were rebuilt from the renamed generator. Vendor A replies were not overwritten. New Client B replies live under `after/` and `slack/after/`. The cursor key stayed `list`.
+
+| Cell | Before | After |
+| --- | ---: | ---: |
+| Stripe lockstep / stripe | 20/21 vs 21/21 | 17/21 vs 21/21 |
+| Slack lockstep / slack | 5/6 vs 6/6 | 4/6 vs 6/6 |
+| Combined | **25/27 vs 27/27** | **21/27 vs 27/27** |
+
+We did not reach 27/27. Remaining misses:
+
+- Cursor still picks the auto-walker. opus and sol named `customers.paginate` / `adminAppsApproved.paginate` where the key is `list`. Same class of miss as `listAll`. The key stayed `list`.
+- Stripe create-read: opus and grok named only `customers.create` and omitted `get`. That is a second miss, not a pager name.
+
+Do not flip the cursor key to `paginate`. Do not re-run for a better number.
+
+## After per-task guesses (lockstep Stripe, Client B)
+
+| Reviewer | Kind | Result | wrong guesses | guesses |
+| --- | --- | ---: | ---: | --- |
+| opus | read | ok | 0 | customers.get |
+| opus | list-filter | ok | 0 | customers.list |
+| opus | cursor | miss | 1 | customers.paginate |
+| opus | nested | ok | 1 | accept.list, quotes.accept |
+| opus | create-read | miss | 0 | customers.create |
+| opus | missing | ok | 0 | customers.get |
+| opus | rate-limit | ok | 0 | customers.get |
+| sol | read | ok | 0 | customers.get (via chosen) |
+| sol | list-filter | ok | 0 | customers.list (via chosen) |
+| sol | cursor | miss | 1 | customers.paginate (via chosen) |
+| sol | nested | ok | 0 | quotes.accept (via chosen) |
+| sol | create-read | ok | 0 | customers.create, customers.get |
+| sol | missing | ok | 0 | customers.get (via chosen) |
+| sol | rate-limit | ok | 0 | customers.get (via chosen) |
+| grok | read | ok | 0 | customers.get |
+| grok | list-filter | ok | 0 | customers.list |
+| grok | cursor | ok | 0 | customers.list |
+| grok | nested | ok | 0 | quotes.accept |
+| grok | create-read | miss | 0 | customers.create |
+| grok | missing | ok | 0 | customers.get |
+| grok | rate-limit | ok | 0 | customers.get |
+
+Sol's create-read reply wrote `customers.create + customers.get` in `chosen`. Grade already splits `guesses` when both names are listed. Vendor A replies were copied unchanged: 21/21.
+
+## After per-task guesses (lockstep Slack, Client B)
+
+| Reviewer | Kind | Result | wrong guesses | guesses |
+| --- | --- | ---: | ---: | --- |
+| opus | list-filter | ok | 0 | adminAppsApproved.list |
+| opus | cursor | miss | 1 | adminAppsApproved.paginate |
+| sol | list-filter | ok | 0 | adminAppsApproved.list |
+| sol | cursor | miss | 1 | adminAppsApproved.paginate |
+| grok | list-filter | ok | 0 | adminAppsApproved.list |
+| grok | cursor | ok | 0 | adminAppsApproved.list |
+
+Vendor A slack replies were copied unchanged: 6/6.
+
+Do not retune generated names after this after-run.
 
 ## Per-task guesses (lockstep Slack, Client B)
 
@@ -122,5 +203,3 @@ Every reviewer named `admin.apps.approved.list` on both tasks, with no wrong gue
 ## Per-task guesses (stripe, Client A)
 
 Every reviewer named `customers.retrieve`, `customers.list`, `quotes.accept`, and `customers.create` then `customers.retrieve`, with no wrong guesses.
-
-Do not retune generated names after this score.

@@ -105,7 +105,8 @@ async function walkGeneratedListAll(
   if (!resource) return undefined;
   const handle = client[jsIdent(resource.name)];
   if (!handle || typeof handle !== "object") return undefined;
-  const listAll = (handle as Record<string, unknown>).listAll;
+  const listAll =
+    (handle as Record<string, unknown>).paginate ?? (handle as Record<string, unknown>).listAll;
   if (typeof listAll !== "function") return undefined;
   const limitRaw = step.query?.[op.pagination?.limitParam ?? "limit"];
   const limit = typeof limitRaw === "number" ? limitRaw : Number(limitRaw ?? 20);

@@ -1,0 +1,62 @@
+{
+  "version": "k14-panel-0.2",
+  "date": "2026-08-22",
+  "resourceLines": 30,
+  "errorLines": 30,
+  "lineCap": 60,
+  "family1": {
+    "id": "openapi-generator-ts",
+    "spec": "harbor",
+    "oursFirst": true,
+    "ours": "A",
+    "theirs": "B",
+    "firstResource": "customers",
+    "majorityShipOurs": true
+  },
+  "familyMb": {
+    "free-generator": { wins: 1, pairs: 1, source: "c6" },
+    "commercial-generator": { wins: 0, pairs: 5, source: "s7" },
+    "handwritten-mature": { wins: 0, pairs: 2, source: "s7" },
+    "handwritten-small": { wins: 2, pairs: 4, source: "s7" }
+  },
+  "s7Mb": "2/13",
+  "c1FamilyMb": "3/12",
+  "panel": [
+    {
+      "reviewer": "opus",
+      "pair": "openapi-generator-ts",
+      "readabilityA": 8,
+      "readabilityB": 3,
+      "ergonomicsA": 9,
+      "ergonomicsB": 2,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "Sample A gives a typed, documented call surface with runnable examples and a real error hierarchy you can catch on, while Sample B is repetitive untyped serialization plumbing that a caller should never have to read or touch.",
+      "handwrittenWhy": "Sample A's error taxonomy and field choices look shaped by a person, but its leaked operationId lines and placeholder example values like name_1 read as machine output, so I cannot tell."
+    },
+    {
+      "reviewer": "sol",
+      "pair": "openapi-generator-ts",
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "a",
+      "note": "Sample A offers a clear task-focused client surface and useful errors.",
+      "handwrittenWhy": "Its naming, examples, and error design show deliberate human choices."
+    },
+    {
+      "reviewer": "grok",
+      "pair": "openapi-generator-ts",
+      "readabilityA": 7,
+      "readabilityB": 4,
+      "ergonomicsA": 8,
+      "ergonomicsB": 3,
+      "ship": "a",
+      "handwritten": "unsure",
+      "note": "A is a typed resource client with catchable errors; B is only JSON helpers.",
+      "handwrittenWhy": "A has formulaic operation comments and dummy examples; B is mechanical serde. Neither reads like a person wrote it."
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "spec": "slack",
+  "assignment": {
+    "oursFirst": false,
+    "ours": "B",
+    "theirs": "A",
+    "rule": "sha1(\"slack\")[0] % 2"
+  },
+  "slice": {
+    "prefer": [],
+    "maxOps": 16,
+    "ops": 16,
+    "resources": [
+      "admin-apps",
+      "admin-apps-approved",
+      "admin-apps-requests",
+      "admin-apps-restricted",
+      "admin-conversations",
+      "admin-conversations-ekm",
+      "admin-conversations-restrictaccess",
+      "admin-emoji",
+      "admin-inviterequests",
+      "admin-inviterequests-approved",
+      "admin-inviterequests-denied",
+      "admin-teams",
+      "admin-teams-admins",
+      "admin-teams-owners",
+      "admin-teams-settings",
+      "admin-usergroups"
+    ]
+  },
+  "tasks": [
+    {
+      "kind": "list-filter",
+      "ask": "List admin-apps-approved with a filter.",
+      "operationId": "admin_apps_approved_list",
+      "ours": [
+        "adminAppsApproved.list"
+      ],
+      "theirs": [
+        "admin.apps.approved.list"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "ask": "Follow the cursor to the next page of admin-apps-approved.",
+      "operationId": "admin_apps_approved_list",
+      "ours": [
+        "adminAppsApproved.list"
+      ],
+      "theirs": [
+        "admin.apps.approved.list"
+      ]
+    }
+  ]
+}

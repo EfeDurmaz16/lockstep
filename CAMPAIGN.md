@@ -227,8 +227,8 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
-- THE REPEATED B-MODEL MISS IS A NAMING DEFECT WE SHOULD FIX. Both misses across both specs are the same one: on a follow-the-cursor task the model reaches for `listAll` when the answer is `list`. The key is right, so the finding is ours: `list` and `listAll` read as synonyms, and the model picks the wrong one. Stripe scores 21/21 partly because their auto-paginating method is not a near-synonym of `list`.
-  Fix it the way this campaign fixes things, from the corpus rather than from taste:
+- THE REPEATED B-MODEL MISS IS A NAMING DEFECT WE SHOULD FIX. DONE 2026-08-22. Corpus first: 722 handwritten pairs, 0 auto-pager leaves, top leaf `list` (215). C1 pins: slack and octokit name `paginate`; stripe uses `autoPagingEach` on the list return; twilio uses `each`/`stream`. Chose `paginate`. `listAll` is a deprecated alias for one version. B-model after, same agents/A/B/key: lockstep **21/27** vs handwritten **27/27** (before **25/27**). Remaining miss: opus and sol still pick the auto-walker (`paginate`) on follow-the-cursor; opus and grok also omitted `get` on Stripe create-read. The key stayed `list`. Do not re-run. Do not flip the key.
+  Original instruction, kept for the record:
   1. Query the semantic pairs dataset for what handwritten SDKs actually name the auto-paginating iterator. Report the distribution before choosing.
   2. Rename ours to the most common handwritten form, keeping the old name as a deprecated alias for one version so nobody's code breaks.
   3. Re-run B-model on both declared specs with the same agents, A/B rule, and key. Report BOTH numbers, 25/27 before and whatever it is after, and state plainly that the product changed in response to the measurement. That is a legitimate direction: the instrument stays frozen, the product may improve.
@@ -531,9 +531,9 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | --- | --- | --- | --- | --- |
 | CF | frozen opponents with artifact, version, command | unset | 18/18 | C1 list, no extras |
 | CI | frozen instruments with measure, computation, expected losers | unset | 12/12 | C2 list plus K and L; at least three expected losses |
-| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run; vendor cells NOT COMPARABLE; B-model 25/27 vs 27/27 (Stripe 20/21, Slack 5/6) | 6 families × 3 docs-run specs, then five K10 slices |
-| MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | 2/13 | per family in C6 |
-| M4 | `pnpm check` | green (312) | green (345) | green |
+| CB | B cells with per-task guess counts (or a skip reason) | unset | 18/18 docs-run; K10 slices run; vendor cells NOT COMPARABLE; B-model before 25/27, after 21/27 vs 27/27 | 6 families × 3 docs-run specs, then five K10 slices |
+| MB | blind-panel pairs that ship ours | 2/13 (11/13 void) | S7 2/13; C6 1/1, 0/5, 0/2, 2/4 | per family in C6 |
+| M4 | `pnpm check` | green (312) | green (349) | green |
 
 ### Gates
 
@@ -544,7 +544,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 | C3 task head to head | closed | vendor cells print NOT COMPARABLE; comparable lockstep/raw-fetch/openapi-generator kept, including the two raw-fetch losses; jar unblocks Harbor 7/7 |
 | C4 mechanical axes | closed | D, F, G, H, I tables for 18 opponents from `compare-mech` |
 | C5 freshness | closed | dated table 2026-08-22; 9 medians; 9 no number; method and limits in `experiments/compare/fresh/` |
-| C6 panel per family | open | MB per family 1, 2, 3, 4 |
+| C6 panel per family | closed | MB 1/1, 0/5, 0/2, 2/4; S7 2/13 held; family 1 is Harbor vs openapi-generator-ts |
 | C7 scorecard | open | one page, every cell linked, limitations match |
 
 ### STEERING
@@ -568,7 +568,7 @@ The previous campaigns measured one axis against one opponent: a 30-line excerpt
 
 ### Attempt
 
-C6: frozen blind panel per family 1, 2, 3, and 4. Do not start until this cycle is committed.
+C7: one scorecard page. Do not start until this cycle is committed.
 
 ### Work log
 
@@ -582,4 +582,5 @@ C6: frozen blind panel per family 1, 2, 3, and 4. Do not start until this cycle 
 - listAll key: kept `list`. The task is "Follow the cursor to the next page." The walker calls `list` twice with the cursor. `listAll` walks every page and hides the cursor. That is a different job. Two similar names cost a guess. Stripe was not re-run.
 - Slack B-model: declared before the run. Handwritten artifact exists (`@slack/web-api@8.0.0`). K10-style slice, empty prefer, IR order. Client A slack, Client B lockstep (`sha1("slack")[0] % 2`). Two tasks (list-filter, cursor). Lockstep 5/6 (opus cursor `adminAppsApproved.listAll`), slack 6/6. Same key decision. Combined declared sample: lockstep 25/27, handwritten 27/27. Seven Stripe tasks plus two Slack tasks, three agents, names only, no HTTP. Do not widen further.
 - C5: `compare-fresh` GET-only. Pair when release notes or version name the change. Fewer than two pairs is no number. Nine medians: polar 0, openai 378.5, cloudflare 0, anthropic 134, stripe 0, slack 43, resend 73, clerk 14, adyen 6. Nine no number: openapi-generator-ts, openapi-generator-py, digitalocean, twilio, octokit, plaid, raw-fetch, raw-requests, lockstep. Lockstep Harbor generate 11ms. Method and limits in `experiments/compare/fresh/`. C6 not started. M4 345. Hash `985bce2`.
+- pager rename + C6: corpus first (722 handwritten pairs, 0 pager leaves; slack+octokit `paginate`). Primary is `paginate`; `listAll` deprecated one version. B-model after, same agents/A/B/key: Stripe 17/21 vs 21/21, Slack 4/6 vs 6/6, combined **21/27 vs 27/27** (before **25/27**). Remaining miss: `paginate` on follow-the-cursor, plus two Stripe create-read omissions of `get`. Product changed because of the measurement. C6: family 1 Harbor vs openapi-generator-ts 1/1; S7 slice family 2 0/5, family 3 0/2, family 4 2/4. S7 2/13 held. C7 not started. C5 freshness caution for C7: Stripe/Polar/Cloudflare already same-day; do not print 11ms next to vendor median days. M4 349.
 

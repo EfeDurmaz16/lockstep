@@ -41,7 +41,16 @@ adminAppsApproved: {
   ok: boolean;
 }>;
     /**
-     * List all pages
+     * Walk every page
+     * @param query Query parameters.
+     * operationId: admin_apps_approved_list
+     * @example
+     * for await (const row of client.adminAppsApproved.paginate()) {}
+     */
+    paginate: (query?: { token: string; limit?: number; cursor?: string; team_id?: string; enterprise_id?: string }) => AsyncGenerator<unknown>;
+    /**
+    * @deprecated Use paginate. Kept for one version.
+     * Walk every page
      * @param query Query parameters.
      * operationId: admin_apps_approved_list
      * @example
@@ -52,6 +61,7 @@ adminAppsApproved: {
 
     this.adminAppsApproved = {
     list: (query, opts) => listFn(query, opts),
+    paginate: (query?: { token: string; limit?: number; cursor?: string; team_id?: string; enterprise_id?: string }) => paginateAdmin_apps_approved_listFn(query),
     listAll: (query?: { token: string; limit?: number; cursor?: string; team_id?: string; enterprise_id?: string }) => listAllAdmin_apps_approved_listFn(query),
     };
 

@@ -1,0 +1,12 @@
+{
+  "reviewer": "sol",
+  "pair": "openapi-generator-ts",
+  "readabilityA": 7,
+  "readabilityB": 4,
+  "ergonomicsA": 8,
+  "ergonomicsB": 3,
+  "ship": "a",
+  "handwritten": "a",
+  "note": "Sample A offers a clear task-focused client surface and useful errors.",
+  "handwrittenWhy": "Its naming, examples, and error design show deliberate human choices."
+}

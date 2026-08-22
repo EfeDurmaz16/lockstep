@@ -199,6 +199,20 @@ customers: {
      * @param query Query parameters.
      * operationId: GetCustomers
      * @example
+     * for await (const row of client.customers.paginate()) {}
+     */
+    paginate: (query?: { created?: {
+  gt?: number;
+  gte?: number;
+  lt?: number;
+  lte?: number;
+} | number; email?: string; ending_before?: string; expand?: Array<string>; limit?: number; starting_after?: string; test_clock?: string }) => AsyncGenerator<customer>;
+    /**
+    * @deprecated Use paginate. Kept for one version.
+     * List all customers (all pages)
+     * @param query Query parameters.
+     * operationId: GetCustomers
+     * @example
      * for await (const row of client.customers.listAll()) {}
      */
     listAll: (query?: { created?: {
@@ -214,6 +228,12 @@ customers: {
     list: (body, query, opts) => listFn(body, query, opts),
     create: (body, opts) => createFn(body, opts),
     customers: (customer, body, opts) => customersFn(customer, body, opts),
+    paginate: (query?: { created?: {
+  gt?: number;
+  gte?: number;
+  lt?: number;
+  lte?: number;
+} | number; email?: string; ending_before?: string; expand?: Array<string>; limit?: number; starting_after?: string; test_clock?: string }) => paginateGetCustomersFn(query),
     listAll: (query?: { created?: {
   gt?: number;
   gte?: number;

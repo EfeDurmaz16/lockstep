@@ -95,7 +95,9 @@ describe("change impact", () => {
     expect(ts).toContain("cursor?:");
     expect(ts).toContain("limit?:");
     expect(ts).not.toMatch(/listOrders\([^)]*Record<string, string/);
+    expect(ts).toContain("async *paginateOrders");
     expect(ts).toContain("async *listAllOrders");
+    expect(ts).toContain("paginate:");
     expect(ts).toContain("listAll:");
     expect(ts).toContain("AsyncGenerator<Order>");
   });

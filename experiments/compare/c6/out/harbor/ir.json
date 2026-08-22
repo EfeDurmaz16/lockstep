@@ -1,0 +1,1231 @@
+{
+  "name": "Harbor",
+  "version": "2026-08",
+  "baseUrl": "http://127.0.0.1:8788",
+  "description": "Lockstep reference environment. Not a customer. A shop API with auth, pagination, nested resources, and known published-client bugs.",
+  "auth": "bearer",
+  "authScheme": {
+    "kind": "bearer",
+    "in": "header",
+    "name": "Authorization",
+    "scheme": "bearer"
+  },
+  "resources": [
+    {
+      "name": "customers",
+      "singular": "customer",
+      "operations": [
+        {
+          "id": "listCustomers",
+          "name": "customers.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/v1/customers",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "array",
+            "items": {
+              "kind": "object",
+              "name": "Customer",
+              "properties": {
+                "id": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "email": {
+                  "kind": "string",
+                  "format": "email",
+                  "nullable": false
+                },
+                "name": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "phone": {
+                  "kind": "string",
+                  "nullable": true
+                },
+                "created_at": {
+                  "kind": "string",
+                  "nullable": false
+                }
+              },
+              "required": [
+                "id",
+                "email",
+                "name",
+                "created_at"
+              ],
+              "additional": true,
+              "nullable": false
+            },
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "List customers",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "createCustomer",
+          "name": "customers.create",
+          "kind": "create",
+          "method": "post",
+          "path": "/v1/customers",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "name": "NewCustomer",
+            "properties": {
+              "email": {
+                "kind": "string",
+                "format": "email",
+                "nullable": false
+              },
+              "name": {
+                "kind": "string",
+                "nullable": false
+              },
+              "phone": {
+                "kind": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "email",
+              "name"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "name": "Customer",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "email": {
+                "kind": "string",
+                "format": "email",
+                "nullable": false
+              },
+              "name": {
+                "kind": "string",
+                "nullable": false
+              },
+              "phone": {
+                "kind": "string",
+                "nullable": true
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "name",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 201,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "Create a customer",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "getCustomer",
+          "name": "customers.get",
+          "kind": "get",
+          "method": "get",
+          "path": "/v1/customers/{id}",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "name": "Customer",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "email": {
+                "kind": "string",
+                "format": "email",
+                "nullable": false
+              },
+              "name": {
+                "kind": "string",
+                "nullable": false
+              },
+              "phone": {
+                "kind": "string",
+                "nullable": true
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "name",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "Fetch a customer",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "updateCustomer",
+          "name": "customers.update",
+          "kind": "update",
+          "method": "patch",
+          "path": "/v1/customers/{id}",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "name": "NewCustomer",
+            "properties": {
+              "email": {
+                "kind": "string",
+                "format": "email",
+                "nullable": false
+              },
+              "name": {
+                "kind": "string",
+                "nullable": false
+              },
+              "phone": {
+                "kind": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "email",
+              "name"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "name": "Customer",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "email": {
+                "kind": "string",
+                "format": "email",
+                "nullable": false
+              },
+              "name": {
+                "kind": "string",
+                "nullable": false
+              },
+              "phone": {
+                "kind": "string",
+                "nullable": true
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "name",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "Update a customer",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "singular": "health",
+      "operations": [
+        {
+          "id": "getHealth",
+          "name": "health.action",
+          "kind": "action",
+          "method": "get",
+          "path": "/v1/health",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "name": "Health",
+            "properties": {
+              "ok": {
+                "kind": "boolean",
+                "nullable": false
+              },
+              "version": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "ok",
+              "version"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "Liveness",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "singular": "order",
+      "operations": [
+        {
+          "id": "listOrders",
+          "name": "orders.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/v1/orders",
+          "pathParams": [],
+          "queryParams": [
+            {
+              "name": "cursor",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": false
+            },
+            {
+              "name": "limit",
+              "schema": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "required": false
+            },
+            {
+              "name": "status",
+              "schema": {
+                "kind": "string",
+                "enum": [
+                  "draft",
+                  "paid",
+                  "shipped",
+                  "cancelled"
+                ],
+                "nullable": false
+              },
+              "required": false
+            },
+            {
+              "name": "sort",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": false
+            }
+          ],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "name": "OrderPage",
+            "properties": {
+              "data": {
+                "kind": "array",
+                "items": {
+                  "kind": "object",
+                  "name": "Order",
+                  "properties": {
+                    "id": {
+                      "kind": "string",
+                      "nullable": false
+                    },
+                    "customer_id": {
+                      "kind": "string",
+                      "nullable": false
+                    },
+                    "status": {
+                      "kind": "string",
+                      "enum": [
+                        "draft",
+                        "paid",
+                        "shipped",
+                        "cancelled"
+                      ],
+                      "nullable": false
+                    },
+                    "total": {
+                      "kind": "integer",
+                      "nullable": false
+                    },
+                    "created_at": {
+                      "kind": "string",
+                      "nullable": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "customer_id",
+                    "status",
+                    "total",
+                    "created_at"
+                  ],
+                  "additional": true,
+                  "nullable": false
+                },
+                "nullable": false
+              },
+              "next_cursor": {
+                "kind": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "data"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "List orders",
+          "deprecated": false,
+          "errorStatuses": [],
+          "pagination": {
+            "style": "cursor",
+            "param": "cursor",
+            "limitParam": "limit",
+            "itemsPath": "$.data",
+            "cursorPath": "$.next_cursor"
+          }
+        },
+        {
+          "id": "createOrder",
+          "name": "orders.create",
+          "kind": "create",
+          "method": "post",
+          "path": "/v1/orders",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "name": "NewOrder",
+            "properties": {
+              "customer_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "status": {
+                "kind": "string",
+                "enum": [
+                  "draft",
+                  "paid",
+                  "shipped",
+                  "cancelled"
+                ],
+                "nullable": false
+              }
+            },
+            "required": [
+              "customer_id"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "name": "Order",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "customer_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "status": {
+                "kind": "string",
+                "enum": [
+                  "draft",
+                  "paid",
+                  "shipped",
+                  "cancelled"
+                ],
+                "nullable": false
+              },
+              "total": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "customer_id",
+              "status",
+              "total",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 201,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "Create an order",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "getOrder",
+          "name": "orders.get",
+          "kind": "get",
+          "method": "get",
+          "path": "/v1/orders/{id}",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "name": "Order",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "customer_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "status": {
+                "kind": "string",
+                "enum": [
+                  "draft",
+                  "paid",
+                  "shipped",
+                  "cancelled"
+                ],
+                "nullable": false
+              },
+              "total": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "customer_id",
+              "status",
+              "total",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "Fetch an order",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "listOrderItems",
+          "name": "orders.list",
+          "kind": "list",
+          "method": "get",
+          "path": "/v1/orders/{id}/items",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "array",
+            "items": {
+              "kind": "object",
+              "name": "LineItem",
+              "properties": {
+                "id": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "order_id": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "sku": {
+                  "kind": "string",
+                  "nullable": false
+                },
+                "quantity": {
+                  "kind": "integer",
+                  "nullable": false
+                }
+              },
+              "required": [
+                "id",
+                "order_id",
+                "sku",
+                "quantity"
+              ],
+              "additional": true,
+              "nullable": false
+            },
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "List line items",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "addOrderItem",
+          "name": "orders.create",
+          "kind": "create",
+          "method": "post",
+          "path": "/v1/orders/{id}/items",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "name": "NewLineItem",
+            "properties": {
+              "sku": {
+                "kind": "string",
+                "nullable": false
+              },
+              "quantity": {
+                "kind": "integer",
+                "nullable": false
+              }
+            },
+            "required": [
+              "sku",
+              "quantity"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "name": "LineItem",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "order_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "sku": {
+                "kind": "string",
+                "nullable": false
+              },
+              "quantity": {
+                "kind": "integer",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "order_id",
+              "sku",
+              "quantity"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 201,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "Add a line item",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    },
+    {
+      "name": "shipments",
+      "singular": "shipment",
+      "operations": [
+        {
+          "id": "createShipment",
+          "name": "shipments.create",
+          "kind": "create",
+          "method": "post",
+          "path": "/v1/shipments",
+          "pathParams": [],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "body": {
+            "kind": "object",
+            "name": "NewShipment",
+            "properties": {
+              "order_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "carrier": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "order_id",
+              "carrier"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "success": {
+            "kind": "object",
+            "name": "Shipment",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "order_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "carrier": {
+                "kind": "string",
+                "nullable": false
+              },
+              "tracking": {
+                "kind": "string",
+                "nullable": false
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "order_id",
+              "carrier",
+              "tracking",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 201,
+          "destructive": false,
+          "idempotent": false,
+          "summary": "Create a shipment",
+          "deprecated": false,
+          "errorStatuses": []
+        },
+        {
+          "id": "getShipment",
+          "name": "shipments.get",
+          "kind": "get",
+          "method": "get",
+          "path": "/v1/shipments/{id}",
+          "pathParams": [
+            {
+              "name": "id",
+              "schema": {
+                "kind": "string",
+                "nullable": false
+              },
+              "required": true
+            }
+          ],
+          "queryParams": [],
+          "headerParams": [],
+          "cookieParams": [],
+          "success": {
+            "kind": "object",
+            "name": "Shipment",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "order_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "carrier": {
+                "kind": "string",
+                "nullable": false
+              },
+              "tracking": {
+                "kind": "string",
+                "nullable": false
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "order_id",
+              "carrier",
+              "tracking",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "successStatus": 200,
+          "destructive": false,
+          "idempotent": true,
+          "summary": "Fetch a shipment",
+          "deprecated": false,
+          "errorStatuses": []
+        }
+      ]
+    }
+  ],
+  "schemas": {
+    "Customer": {
+      "kind": "object",
+      "name": "Customer",
+      "properties": {
+        "id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "email": {
+          "kind": "string",
+          "format": "email",
+          "nullable": false
+        },
+        "name": {
+          "kind": "string",
+          "nullable": false
+        },
+        "phone": {
+          "kind": "string",
+          "nullable": true
+        },
+        "created_at": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "name",
+        "created_at"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "NewCustomer": {
+      "kind": "object",
+      "name": "NewCustomer",
+      "properties": {
+        "email": {
+          "kind": "string",
+          "format": "email",
+          "nullable": false
+        },
+        "name": {
+          "kind": "string",
+          "nullable": false
+        },
+        "phone": {
+          "kind": "string",
+          "nullable": true
+        }
+      },
+      "required": [
+        "email",
+        "name"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "Order": {
+      "kind": "object",
+      "name": "Order",
+      "properties": {
+        "id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "customer_id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "status": {
+          "kind": "string",
+          "enum": [
+            "draft",
+            "paid",
+            "shipped",
+            "cancelled"
+          ],
+          "nullable": false
+        },
+        "total": {
+          "kind": "integer",
+          "nullable": false
+        },
+        "created_at": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [
+        "id",
+        "customer_id",
+        "status",
+        "total",
+        "created_at"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "NewOrder": {
+      "kind": "object",
+      "name": "NewOrder",
+      "properties": {
+        "customer_id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "status": {
+          "kind": "string",
+          "enum": [
+            "draft",
+            "paid",
+            "shipped",
+            "cancelled"
+          ],
+          "nullable": false
+        }
+      },
+      "required": [
+        "customer_id"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "OrderPage": {
+      "kind": "object",
+      "name": "OrderPage",
+      "properties": {
+        "data": {
+          "kind": "array",
+          "items": {
+            "kind": "object",
+            "name": "Order",
+            "properties": {
+              "id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "customer_id": {
+                "kind": "string",
+                "nullable": false
+              },
+              "status": {
+                "kind": "string",
+                "enum": [
+                  "draft",
+                  "paid",
+                  "shipped",
+                  "cancelled"
+                ],
+                "nullable": false
+              },
+              "total": {
+                "kind": "integer",
+                "nullable": false
+              },
+              "created_at": {
+                "kind": "string",
+                "nullable": false
+              }
+            },
+            "required": [
+              "id",
+              "customer_id",
+              "status",
+              "total",
+              "created_at"
+            ],
+            "additional": true,
+            "nullable": false
+          },
+          "nullable": false
+        },
+        "next_cursor": {
+          "kind": "string",
+          "nullable": true
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "LineItem": {
+      "kind": "object",
+      "name": "LineItem",
+      "properties": {
+        "id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "order_id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "sku": {
+          "kind": "string",
+          "nullable": false
+        },
+        "quantity": {
+          "kind": "integer",
+          "nullable": false
+        }
+      },
+      "required": [
+        "id",
+        "order_id",
+        "sku",
+        "quantity"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "NewLineItem": {
+      "kind": "object",
+      "name": "NewLineItem",
+      "properties": {
+        "sku": {
+          "kind": "string",
+          "nullable": false
+        },
+        "quantity": {
+          "kind": "integer",
+          "nullable": false
+        }
+      },
+      "required": [
+        "sku",
+        "quantity"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "Shipment": {
+      "kind": "object",
+      "name": "Shipment",
+      "properties": {
+        "id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "order_id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "carrier": {
+          "kind": "string",
+          "nullable": false
+        },
+        "tracking": {
+          "kind": "string",
+          "nullable": false
+        },
+        "created_at": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [
+        "id",
+        "order_id",
+        "carrier",
+        "tracking",
+        "created_at"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "NewShipment": {
+      "kind": "object",
+      "name": "NewShipment",
+      "properties": {
+        "order_id": {
+          "kind": "string",
+          "nullable": false
+        },
+        "carrier": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [
+        "order_id",
+        "carrier"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "Health": {
+      "kind": "object",
+      "name": "Health",
+      "properties": {
+        "ok": {
+          "kind": "boolean",
+          "nullable": false
+        },
+        "version": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [
+        "ok",
+        "version"
+      ],
+      "additional": true,
+      "nullable": false
+    },
+    "Error": {
+      "kind": "object",
+      "name": "Error",
+      "properties": {
+        "error": {
+          "kind": "string",
+          "nullable": false
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additional": true,
+      "nullable": false
+    }
+  },
+  "source": {
+    "openapi": "3.0.3",
+    "pathCount": 8,
+    "operationCount": 12
+  }
+}

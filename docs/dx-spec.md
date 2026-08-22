@@ -126,7 +126,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** Manual cursor loops are where callers stop early or load the world. OpenAPI Generator has a history of broken page params ([#5753](https://github.com/OpenAPITools/openapi-generator/issues/5753)).
 **Exemplar.** Stripe `ApiListPromise` is `AsyncIterableIterator` plus `autoPagingEach` / `autoPagingToArray({limit})`. Square `Page<T>` is `AsyncIterable`; `for await (const customer of customerPager)` ([patterns](https://developer.squareup.com/docs/sdks/nodejs/common-square-api-patterns)). Cloudflare / OpenAI / Anthropic / Metronome `PagePromise` yields items. Polar 0.49 yields pages, not items. Adyen: absent (manual cursor). Autumn: `next_cursor`, no iterator.
 **Kind.** standard
-**Check.** auto: list return type is `AsyncIterable` of the item type, or exposes `autoPaging*` / `listAll`. Bounded `toArray` requires a limit. N/A if the spec has no list pages.
+**Check.** auto: list return type is `AsyncIterable` of the item type, or exposes `autoPaging*` / `paginate` / `listAll`. Bounded `toArray` requires a limit. N/A if the spec has no list pages.
 
 ### TS-08 Auth is constructor or env, not a per-call string
 

@@ -1,0 +1,12 @@
+{
+  "reviewer": "opus",
+  "pair": "openapi-generator-ts",
+  "readabilityA": 8,
+  "readabilityB": 3,
+  "ergonomicsA": 9,
+  "ergonomicsB": 2,
+  "ship": "a",
+  "handwritten": "unsure",
+  "note": "Sample A gives a typed, documented call surface with runnable examples and a real error hierarchy you can catch on, while Sample B is repetitive untyped serialization plumbing that a caller should never have to read or touch.",
+  "handwrittenWhy": "Sample A's error taxonomy and field choices look shaped by a person, but its leaked operationId lines and placeholder example values like name_1 read as machine output, so I cannot tell."
+}

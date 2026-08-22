@@ -66,7 +66,9 @@ describe("generate", () => {
   it("emits sdk, cli, mcp, docs, and a skill", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
+    expect(files["sdk.ts"]).toContain("async *paginateUsers");
     expect(files["sdk.ts"]).toContain("async *listAllUsers");
+    expect(files["sdk.ts"]).toContain("@deprecated Use paginate");
     expect(files["sdk.ts"]).toContain("maxRetries");
     expect(files["sdk.ts"]).toContain("retry-after");
     expect(files["sdk.ts"]).toContain("class ApiError");
@@ -81,6 +83,7 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("def _path_seg");
     expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()/\")");
     expect(files["sdk.py"]).toContain("def getUser");
+    expect(files["sdk.py"]).toContain("def paginate_users");
     expect(files["sdk.py"]).toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
     expect(files["sdk.py"]).toContain("last_request");
@@ -153,6 +156,7 @@ paths:
 `,
     );
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+    expect(py).toContain("def paginate_get_billing_price_list");
     expect(py).toContain("def list_all_get_billing_price_list");
     expect(py).not.toContain("def list_all_GetBillingPriceList");
   });
@@ -180,10 +184,12 @@ paths:
     const ts = generateSurfaces(price).files["sdk.ts"] ?? "";
     const py = generateSurfaces(price).files["sdk.py"] ?? "";
     expect(price.resources[0]?.operations[0]?.pagination).toBeUndefined();
+    expect(ts).toContain("async *paginateSimple_price");
     expect(ts).toContain("async *listAllSimple_price");
-    expect(ts).not.toMatch(/listAllSimple_price[\s\S]*"cursor"/);
+    expect(ts).not.toMatch(/paginateSimple_price[\s\S]*"cursor"/);
+    expect(py).toContain("def paginate_simple_price");
     expect(py).toContain("def list_all_simple_price");
-    expect(py).not.toMatch(/def list_all_simple_price[\s\S]*"cursor"/);
+    expect(py).not.toMatch(/def paginate_simple_price[\s\S]*"cursor"/);
   });
 
   it("folds diacritics so PokéAPI becomes PokeAPIClient", () => {

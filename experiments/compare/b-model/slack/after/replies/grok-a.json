@@ -1,0 +1,9 @@
+{
+  "reviewer": "grok",
+  "client": "A",
+  "side": "theirs",
+  "tasks": [
+    { "kind": "list-filter", "guesses": ["admin.apps.approved.list"], "chosen": "admin.apps.approved.list", "completes": true },
+    { "kind": "cursor", "guesses": ["admin.apps.approved.list"], "chosen": "admin.apps.approved.list", "completes": true }
+  ]
+}

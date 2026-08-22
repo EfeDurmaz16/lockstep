@@ -1,0 +1,12 @@
+{
+  "reviewer": "grok",
+  "pair": "openapi-generator-ts",
+  "readabilityA": 7,
+  "readabilityB": 4,
+  "ergonomicsA": 8,
+  "ergonomicsB": 3,
+  "ship": "a",
+  "handwritten": "unsure",
+  "note": "A is a typed resource client with catchable errors; B is only JSON helpers.",
+  "handwrittenWhy": "A has formulaic operation comments and dummy examples; B is mechanical serde. Neither reads like a person wrote it."
+}

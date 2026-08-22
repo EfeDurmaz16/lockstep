@@ -197,7 +197,7 @@ function capsFrom(ir: ApiIR | undefined, ts: string, py: string): Caps {
   const ops = ir?.resources.flatMap((resource) => resource.operations) ?? [];
   const lists = ir
     ? ops.some((op) => op.kind === "list" || Boolean(op.pagination))
-    : has(ts + py, /AsyncIterable|autoPaging|listAll|list_all|hasNextPage|getNextPage|Page</);
+    : has(ts + py, /AsyncIterable|autoPaging|paginate|listAll|list_all|hasNextPage|getNextPage|Page</);
   const unsafe = ir ? ops.some((op) => op.method !== "get") : has(ts, /\b(post|put|patch|delete|create)\b/i);
   const files = ir
     ? JSON.stringify(ir).includes("binary") || /file/i.test(JSON.stringify(ops.map((op) => op.id)))
@@ -285,8 +285,8 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         : bad("no timeout option");
     case "TS-07":
       if (!ctx.caps.lists) return na("no list pages");
-      return has(ctx.ts, /AsyncIterable|asyncIterator|autoPaging|listAll|hasNextPage|getNextPage/)
-        ? ok("iterator or listAll")
+      return has(ctx.ts, /AsyncIterable|asyncIterator|autoPaging|paginate|listAll|hasNextPage|getNextPage/)
+        ? ok("iterator or paginate")
         : bad("list is not iterable");
     case "TS-08":
       return has(ctx.ts, /process\.env|apiKey|accessToken|token\??:|CLOUDFLARE_API|OPENAI_API|POLAR_ACCESS|SQUARE_ACCESS|STRIPE/)
@@ -347,7 +347,7 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         : bad("sync vs async not stated");
     case "PY-03":
       if (!ctx.caps.lists) return na("no list pages");
-      return has(ctx.py, /auto_paging|list_all|__aiter__|__iter__/)
+      return has(ctx.py, /auto_paging|paginate|list_all|__aiter__|__iter__/)
         ? ok("python pager")
         : bad("no python iterator");
     case "PY-04":

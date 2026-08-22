@@ -10,6 +10,10 @@ import { nameOperation, type NamingOverlay } from "./semantic-name.js";
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
 
+/** Handwritten auto-pager name from C1 pins. Semantic pairs have none. */
+export const PAGER_PRIMARY = { js: "paginate", py: "paginate" } as const;
+export const PAGER_DEPRECATED = { js: "listAll", py: "list_all" } as const;
+
 function authOf(api: ApiIR): AuthScheme {
   return api.authScheme ?? { kind: api.auth };
 }
@@ -529,7 +533,8 @@ function resourceAliasMaps(
   }
   for (const row of rows) {
     if (row.op.kind === "list" && row.op.pathParams.length === 0) {
-      usedByNs.get(row.ns)?.add(lang === "py" ? "list_all" : "listAll");
+      usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
+      usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
     }
   }
   for (const { resource, op, ns } of rows) {
@@ -584,13 +589,24 @@ function camelToSnake(raw: string): string {
     .toLowerCase();
 }
 
-function listAllId(op: Operation, lang: "js" | "py", sanitize: boolean, ids?: Map<string, string>, resourceName?: string): string {
+function pagerMethodId(
+  op: Operation,
+  lang: "js" | "py",
+  sanitize: boolean,
+  ids?: Map<string, string>,
+  resourceName?: string,
+  kind: "primary" | "deprecated" = "primary",
+): string {
   const base = methodId(op, lang, sanitize, ids, resourceName);
-  if (lang === "js") return base.startsWith("list") ? `listAll${base.slice(4)}` : `listAll${base[0]?.toUpperCase()}${base.slice(1)}`;
+  if (lang === "js") {
+    const prefix = kind === "primary" ? "paginate" : "listAll";
+    return base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+  }
+  const prefix = kind === "primary" ? "paginate" : "list_all";
   const snake = camelToSnake(base);
-  if (snake.startsWith("list_")) return `list_all_${snake.slice(5)}`;
-  if (snake.startsWith("list") && snake.length > 4) return `list_all_${snake.slice(4)}`;
-  return `list_all_${snake}`;
+  if (snake.startsWith("list_")) return `${prefix}_${snake.slice(5)}`;
+  if (snake.startsWith("list") && snake.length > 4) return `${prefix}_${snake.slice(4)}`;
+  return `${prefix}_${snake}`;
 }
 
 function tsPropKey(key: string): string {
@@ -684,9 +700,10 @@ function tsSurfaceDoc(api: ApiIR, resource: Resource, alias: string, op: Operati
   }
   if (op.body && op.method !== "get") lines.push(`${indent} * @param body Request body.`);
   if (op.queryParams.length) lines.push(`${indent} * @param query Query parameters.`);
-  const ns = alias === "listAll" ? resource.name : surfaceNs(op, "js");
-  const example = alias === "listAll"
-    ? `for await (const row of client.${tsMember(ns, "listAll")}()) {}`
+  const pager = alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js;
+  const ns = pager ? resource.name : surfaceNs(op, "js");
+  const example = pager
+    ? `for await (const row of client.${tsMember(ns, alias)}()) {}`
     : `await client.${tsMember(ns, alias)}(${tsExampleArgs(api, resource, op)})`;
   lines.push(`${indent} * operationId: ${op.id}`);
   lines.push(`${indent} * @example`, `${indent} * ${example}`);
@@ -694,9 +711,11 @@ function tsSurfaceDoc(api: ApiIR, resource: Resource, alias: string, op: Operati
   return `${lines.join("\n")}\n`;
 }
 
-function tsListAllDoc(api: ApiIR, resourceName: string, op: Operation): string {
-  const summary = op.summary ? `${op.summary} (all pages)` : "List all pages";
-  return tsSurfaceDoc(api, { name: resourceName, singular: resourceName, operations: [op] }, "listAll", { ...op, summary }, "  ");
+function tsPagerDoc(api: ApiIR, resourceName: string, op: Operation, alias: string, deprecated = false): string {
+  const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
+  const body = tsSurfaceDoc(api, { name: resourceName, singular: resourceName, operations: [op] }, alias, { ...op, summary }, "  ");
+  if (!deprecated) return body;
+  return body.replace("  /**\n", `  /**\n  * @deprecated Use ${PAGER_PRIMARY.js}. Kept for one version.\n`);
 }
 
 function tsListAll(
@@ -707,7 +726,8 @@ function tsListAll(
   ids: Map<string, string>,
   resourceName: string,
 ): string {
-  const id = listAllId(op, "js", sanitize, ids, resourceName);
+  const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
+  const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
   const list = methodId(op, "js", sanitize, ids, resourceName);
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
@@ -716,7 +736,13 @@ function tsListAll(
   const item = tsListItemType(op, api, aliases);
   const queryType = op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined;
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
-  const doc = tsListAllDoc(api, resourceName, op);
+  const doc = tsPagerDoc(api, resourceName, op, PAGER_PRIMARY.js);
+  const deprecatedDoc = tsPagerDoc(api, resourceName, op, PAGER_DEPRECATED.js, true);
+  const wrapArgs = queryType ? `query?: ${queryType}` : "";
+  const wrapCall = queryType ? "query" : "";
+  const wrap = `${deprecatedDoc}  async *${deprecatedId}(${wrapArgs}): AsyncGenerator<${item}> {
+    yield* this.${id}(${wrapCall});
+  }`;
   if (!op.pagination) {
     const call = queryType ? `this.${list}(query)` : `this.${list}()`;
     const args = queryType ? `query: ${queryType} = {}` : "";
@@ -724,11 +750,17 @@ function tsListAll(
     const page = await ${call};
     const rows = ${rows};
     for (const row of rows) yield row;
-  }`;
+  }
+
+${wrap}`;
   }
   const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next";
+  const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
+  const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query?: ${pageQuery}): AsyncGenerator<${item}> {
+    yield* this.${id}(query);
+  }`;
   if (style === "page") {
-    return `${doc}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
@@ -738,9 +770,11 @@ function tsListAll(
       if (rows.length < Number(limit)) break;
       pageNo += 1;
     }
-  }`;
   }
-  return `${doc}  async *${id}(query: ${queryType ?? "Record<string, string | number | boolean | undefined>"} = {}): AsyncGenerator<${item}> {
+
+${pageWrap}`;
+  }
+  return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
     const limit = query[${JSON.stringify(limitKey)}] ?? 100;
     for (;;) {
@@ -751,11 +785,14 @@ function tsListAll(
       if (!next || rows.length === 0) break;
       cursor = next;
     }
-  }`;
+  }
+
+${pageWrap}`;
 }
 
 function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean, asyncMode = false): string {
-  const id = listAllId(op, "py", sanitize, ids, resourceName);
+  const id = pagerMethodId(op, "py", sanitize, ids, resourceName, "primary");
+  const deprecatedId = pagerMethodId(op, "py", sanitize, ids, resourceName, "deprecated");
   const list = methodId(op, "py", sanitize, ids, resourceName);
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
@@ -772,17 +809,39 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
     const pad = " ".repeat(indent);
     return asyncMode ? `${pad}for row in rows:\n${pad}    yield row` : `${pad}yield from rows`;
   };
+  const noQuery = !op.pagination && !op.queryParams.length;
+  const wrap = noQuery
+    ? asyncMode
+      ? `
+
+    ${def} ${deprecatedId}(self):
+        async for row in self.${id}():
+            yield row`
+      : `
+
+    ${def} ${deprecatedId}(self):
+        yield from self.${id}()`
+    : asyncMode
+      ? `
+
+    ${def} ${deprecatedId}(self, ${queryArg}):
+        async for row in self.${id}(query):
+            yield row`
+      : `
+
+    ${def} ${deprecatedId}(self, ${queryArg}):
+        yield from self.${id}(query)`;
   if (!op.pagination) {
     if (!op.queryParams.length) {
       return `    ${def} ${id}(self):
         page = ${awaitList}self.${list}()
         rows = ${rows}
-${yieldRows(8)}`;
+${yieldRows(8)}${wrap}`;
     }
     return `    ${def} ${id}(self, ${queryArg}):
         page = ${awaitList}self.${list}(query)
         rows = ${rows}
-${yieldRows(8)}`;
+${yieldRows(8)}${wrap}`;
   }
   if (style === "page") {
     return `    ${def} ${id}(self, ${queryArg}):
@@ -795,7 +854,7 @@ ${yieldRows(8)}`;
 ${yieldRows(12)}
             if len(rows) < int(limit):
                 break
-            page_no += 1`;
+            page_no += 1${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
@@ -808,7 +867,7 @@ ${yieldRows(12)}
             nxt = (page.get("next_cursor") or page.get("cursor")) if isinstance(page, dict) else None
             if not nxt or not rows:
                 break
-            cursor = nxt`;
+            cursor = nxt${wrap}`;
 }
 
 function tsQueryType(
@@ -867,12 +926,15 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): s
       if (lists.length === 1 && lists[0]) {
         const item = tsListItemType(lists[0].op, api, typeAliases);
         const queryType = lists[0].op.queryParams.length ? tsQueryType(lists[0].op.queryParams, sanitize, typeAliases) : undefined;
+        const sig = (alias: string) =>
+          queryType
+            ? `    ${alias}: (query?: ${queryType}) => AsyncGenerator<${item}>;`
+            : `    ${alias}: () => AsyncGenerator<${item}>;`;
         fields.push(
-          `${tsListAllDoc(api, ns, lists[0].op).replace(/^  /gm, "    ")}${
-            queryType
-              ? `    listAll: (query?: ${queryType}) => AsyncGenerator<${item}>;`
-              : `    listAll: () => AsyncGenerator<${item}>;`
-          }`,
+          `${tsPagerDoc(api, ns, lists[0].op, PAGER_PRIMARY.js).replace(/^  /gm, "    ")}${sig(PAGER_PRIMARY.js)}`,
+        );
+        fields.push(
+          `${tsPagerDoc(api, ns, lists[0].op, PAGER_DEPRECATED.js, true).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
         );
       }
       return `  ${jsIdent(ns)}: {\n${fields.join("\n")}\n  };`;
@@ -893,13 +955,21 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): s
     const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
       const queryType = lists[0].op.queryParams.length ? tsQueryType(lists[0].op.queryParams, sanitize, typeAliases) : undefined;
-      const listId = listAllId(lists[0].op, "js", sanitize, ids, lists[0].resource.name);
-      const local = uniqueIdent(`${listId}Fn`, used);
-      binds.push(`    const ${local} = ${className}.prototype.${listId}.bind(this);`);
+      const primaryId = pagerMethodId(lists[0].op, "js", sanitize, ids, lists[0].resource.name, "primary");
+      const deprecatedId = pagerMethodId(lists[0].op, "js", sanitize, ids, lists[0].resource.name, "deprecated");
+      const primaryLocal = uniqueIdent(`${primaryId}Fn`, used);
+      const deprecatedLocal = uniqueIdent(`${deprecatedId}Fn`, used);
+      binds.push(`    const ${primaryLocal} = ${className}.prototype.${primaryId}.bind(this);`);
+      binds.push(`    const ${deprecatedLocal} = ${className}.prototype.${deprecatedId}.bind(this);`);
       fields.push(
         queryType
-          ? `    listAll: (query?: ${queryType}) => ${local}(query),`
-          : `    listAll: () => ${local}(),`,
+          ? `    ${PAGER_PRIMARY.js}: (query?: ${queryType}) => ${primaryLocal}(query),`
+          : `    ${PAGER_PRIMARY.js}: () => ${primaryLocal}(),`,
+      );
+      fields.push(
+        queryType
+          ? `    ${PAGER_DEPRECATED.js}: (query?: ${queryType}) => ${deprecatedLocal}(query),`
+          : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
       );
     }
     return `${binds.join("\n")}\n    this.${jsIdent(ns)} = {\n${fields.join("\n")}\n    };`;
@@ -1206,7 +1276,10 @@ ${lie}        return data`;
     });
     const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (lists.length === 1 && lists[0]) {
-      fields.push(`            list_all=self.${listAllId(lists[0].op, "py", sanitize, ids, lists[0].resource.name)}`);
+      const primaryId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "primary");
+      const deprecatedId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "deprecated");
+      fields.push(`            ${PAGER_PRIMARY.py}=self.${primaryId}`);
+      fields.push(`            ${PAGER_DEPRECATED.py}=self.${deprecatedId}`);
     }
     return `        self.${pyIdent(ns)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });

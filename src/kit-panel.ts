@@ -571,7 +571,7 @@ export function vendorRoot(repo: string, npm: string): string {
   return join(repo, "experiments/dx-score/vendor/node_modules", ...npm.split("/"));
 }
 
-function pairWinsOurs(panel: K14PanelScore[], id: string, oursFirst: boolean): boolean {
+export function pairWinsOurs(panel: K14PanelScore[], id: string, oursFirst: boolean): boolean {
   const votes = panel.filter((row) => row.pair === id).map((row) => decodeK14Ship(row.ship, oursFirst));
   const ours = votes.filter((vote) => vote === "ours").length;
   const theirs = votes.filter((vote) => vote === "theirs").length;

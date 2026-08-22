@@ -14,6 +14,7 @@ describe("regenerate after a spec change", () => {
     const sdk = report.files.find((file) => file.file === "sdk.ts");
     expect(sdk?.status).toBe("changed");
     expect(sdk?.added).toContain("listShipments");
+    expect(sdk?.added).toContain("paginateShipments");
     expect(sdk?.added).toContain("listAllShipments");
   });
 

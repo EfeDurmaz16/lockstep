@@ -173,7 +173,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       if (has(src, /after\s*=\s*last|last_id|rows\.at\(-1\)|rows\[-1\]\.id/)) return { id: rule.id, ok: false, detail: "last-id-as-after" };
       if (has(src, /class Next\b|HasMore\.from_dict|Next\.from_dict/)) return { id: rule.id, ok: false, detail: "pagination $ref became a model" };
       const lists = kit.ir.resources.flatMap((resource) => resource.operations.filter((op) => op.kind === "list" || op.pagination));
-      if (lists.length && !has(kit.ts, /async \*listAll|AsyncGenerator/) && !has(kit.py, /def list_all|yield from/)) {
+      if (lists.length && !has(kit.ts, /async \*paginate|async \*listAll|AsyncGenerator/) && !has(kit.py, /def paginate|def list_all|yield from/)) {
         return { id: rule.id, ok: false, detail: "list ops have no pager" };
       }
       return { id: rule.id, ok: true, detail: "cursor pager" };

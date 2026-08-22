@@ -1,0 +1,113 @@
+{
+  "assignment": {
+    "oursFirst": false,
+    "ours": "B",
+    "theirs": "A",
+    "rule": "sha1(\"stripe\")[0] % 2"
+  },
+  "tasks": [
+    {
+      "kind": "read",
+      "ask": "Read one customers record.",
+      "operationId": "GetCustomersCustomer",
+      "ours": [
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.retrieve"
+      ],
+      "adapt": [
+        "customers.retrieve"
+      ]
+    },
+    {
+      "kind": "list-filter",
+      "ask": "List customers with a filter.",
+      "operationId": "GetCustomers",
+      "ours": [
+        "customers.list"
+      ],
+      "theirs": [
+        "customers.list"
+      ],
+      "adapt": [
+        "customers.list"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "ask": "Follow the cursor to the next page of customers.",
+      "operationId": "GetCustomers",
+      "ours": [
+        "customers.list"
+      ],
+      "theirs": [
+        "customers.list"
+      ],
+      "adapt": [
+        "customers.list"
+      ]
+    },
+    {
+      "kind": "nested",
+      "ask": "Fetch the nested accept collection.",
+      "operationId": "PostQuotesQuoteAccept",
+      "ours": [
+        "quotes.accept"
+      ],
+      "theirs": [
+        "quotes.accept"
+      ],
+      "adapt": [
+        "quotes.accept"
+      ]
+    },
+    {
+      "kind": "create-read",
+      "ask": "Create a customers record then read it back.",
+      "operationId": "PostCustomers",
+      "createGetOperationId": "GetCustomersCustomer",
+      "ours": [
+        "customers.create",
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.create",
+        "customers.retrieve"
+      ],
+      "adapt": [
+        "customerSessions.create",
+        "customers.retrieve"
+      ],
+      "adaptNote": "adapt mapped create to customerSessions.create; grade uses CustomerResource.create from the excerpt"
+    },
+    {
+      "kind": "missing",
+      "ask": "Read a customers id that does not exist.",
+      "operationId": "GetCustomersCustomer",
+      "ours": [
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.retrieve"
+      ],
+      "adapt": [
+        "customers.retrieve"
+      ]
+    },
+    {
+      "kind": "rate-limit",
+      "ask": "Call a customers read that is rate limited.",
+      "operationId": "GetCustomersCustomer",
+      "ours": [
+        "customers.get"
+      ],
+      "theirs": [
+        "customers.retrieve"
+      ],
+      "adapt": [
+        "customers.retrieve"
+      ]
+    }
+  ]
+}

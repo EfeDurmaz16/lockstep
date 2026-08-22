@@ -1,0 +1,28 @@
+{
+  "id": "openapi-generator-ts",
+  "spec": "harbor",
+  "specPath": "examples/harbor/openapi.yaml",
+  "firstResource": "customers",
+  "oursFirst": true,
+  "ours": "A",
+  "theirs": "B",
+  "rule": "sha1(\"openapi-generator-ts\")[0] % 2",
+  "generatorCommand": "java -jar /tmp/lockstep-compare-openapi-generator-cli-7.19.0.jar generate -g typescript-fetch -i <spec> -o experiments/compare/openapi-ts/<id>",
+  "categoryLines": {
+    "oursResource": 30,
+    "oursError": 30,
+    "theirsResource": 30,
+    "theirsError": 27
+  },
+  "shortfall": {
+    "oursResource": 0,
+    "oursError": 0,
+    "theirsResource": 0,
+    "theirsError": 3
+  },
+  "lineCount": 61,
+  "theirsLineCount": 58,
+  "theirsErrorFile": "experiments/compare/openapi-ts/harbor/models/ModelError.ts",
+  "theirsResourceFile": "experiments/compare/openapi-ts/harbor/models/Customer.js",
+  "resourceFallback": false
+}

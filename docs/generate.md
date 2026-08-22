@@ -10,7 +10,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 
 | File | Role |
 | --- | --- |
-| `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `listAll` |
+| `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `paginate` (`listAll` deprecated alias) |
 | `sdk.py` | Python client. TypedDicts and return annotations |
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
