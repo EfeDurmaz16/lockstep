@@ -6,7 +6,7 @@ import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, type NamingOverlay } from "./semantic-name.js";
-import type { Lockfile } from "./lockfile.js";
+import { buildLockfile, formatLockfile, LOCKFILE_NAME, namingFromLock, type Lockfile } from "./lockfile.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
@@ -2614,9 +2614,11 @@ dependencies = [
 export function generateSurfaces(api: ApiIR, options?: GenerateOptions): GenerateResult {
   const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
+  const naming = namingFromLock(api, options?.lockfile, options?.naming);
+  const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
   const files: Record<string, string> = {
-    "sdk.ts": generateTsSdk(api, sanitize, options?.naming, options?.style),
-    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, options?.naming, options?.style),
+    "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style),
+    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style),
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
@@ -2626,15 +2628,16 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "README.md": generateDocs(api),
     "AGENTS.md": generateAgentsMd(api),
     "ci/lockstep.yml": renderCi(),
+    [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
     files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor);
   }
-  if (options?.naming?.errors) {
+  if (naming.errors) {
     for (const key of ["sdk.ts", "sdk.py"] as const) {
       const src = files[key];
-      if (src) files[key] = applyErrorNames(src, options.naming.errors);
+      if (src) files[key] = applyErrorNames(src, naming.errors);
     }
   }
   try {
@@ -2645,7 +2648,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
   const skillIds = methodIds(api, "js", sanitize);
-  const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds);
+  const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds, naming);
   if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
     files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api);
   } else {

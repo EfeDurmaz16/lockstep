@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { formatInspect } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
+import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { writeGenerated } from "./write.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
@@ -183,6 +184,8 @@ async function generate(argv: string[]): Promise<void> {
   }
   const specText = readFileSync(file, "utf8");
   const ir = parseOpenApi(file, specText, project?.overlay);
+  const lockPath = join(out, LOCKFILE_NAME);
+  const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),
@@ -190,6 +193,7 @@ async function generate(argv: string[]): Promise<void> {
     specText,
     naming: project?.naming,
     style: project?.style,
+    lockfile,
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);

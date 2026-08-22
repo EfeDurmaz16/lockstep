@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import type { ApiIR, Operation } from "./ir.js";
+import { nameOperation, type NamingOverlay } from "./semantic-name.js";
 
 export const LOCKFILE_NAME = "lockstep.lock";
 export const LOCKFILE_FORMAT = 1 as const;
@@ -156,4 +158,102 @@ export function lookupUnit(lock: Lockfile | undefined, key: string, sourceHash: 
   const unit = lock.units[key];
   if (!unit) return undefined;
   return shouldReuse(unit, sourceHash) ? unit : undefined;
+}
+
+export function operationSourceHash(op: Operation): string {
+  return hashSource({
+    method: op.method,
+    path: op.path,
+    id: op.id,
+    params: [
+      ...op.pathParams.map((param) => ({ n: param.name, r: param.required, d: param.description ?? "" })),
+      ...op.queryParams.map((param) => ({ n: param.name, r: param.required, d: param.description ?? "" })),
+    ],
+    body: Boolean(op.body),
+    successStatus: op.successStatus,
+    description: op.description ?? "",
+    successDescription: op.successDescription ?? "",
+  });
+}
+
+export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverlay): NamingOverlay {
+  const methods = { ...policy?.methods };
+  const resources = { ...policy?.resources };
+  if (lock) {
+    for (const resource of api.resources) {
+      for (const op of resource.operations) {
+        const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+        if (!unit) continue;
+        if (unit.method) {
+          methods[`${op.method.toUpperCase()} ${op.path}`] = unit.method;
+          methods[op.id] = unit.method;
+        }
+        if (unit.resource) {
+          const current = nameOperation(op, policy).resource;
+          resources[current] = unit.resource;
+          resources[op.id] = unit.resource;
+        }
+      }
+    }
+  }
+  return { resources, methods, errors: policy?.errors };
+}
+
+export function buildLockfile(api: ApiIR, options?: { naming?: NamingOverlay; lockfile?: Lockfile }): Lockfile {
+  const naming = namingFromLock(api, options?.lockfile, options?.naming);
+  const next = emptyLockfile();
+  if (options?.lockfile) {
+    next.polishVersion = options.lockfile.polishVersion;
+    next.modelId = options.lockfile.modelId;
+    next.promptHash = options.lockfile.promptHash;
+  }
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      const key = operationUnitKey(op.method, op.path, op.id);
+      const hash = operationSourceHash(op);
+      const reused = lookupUnit(options?.lockfile, key, hash);
+      if (reused) {
+        next.units[key] = reused;
+        continue;
+      }
+      const named = nameOperation(op, naming);
+      next.units[key] = {
+        kind: "operation",
+        key,
+        sourceHash: hash,
+        resource: named.resource,
+        method: named.method,
+        httpMethod: op.method.toUpperCase(),
+        path: op.path,
+        docs: {
+          summary: op.summary ?? op.name,
+          description: op.description,
+          params: Object.fromEntries(
+            [...op.pathParams, ...op.queryParams]
+              .filter((param) => param.description)
+              .map((param) => [param.name, param.description!]),
+          ),
+          returns: op.successDescription ?? "The operation response.",
+        },
+        ...emptyPolishFields(),
+      };
+    }
+  }
+  for (const name of Object.keys(api.schemas).sort()) {
+    const key = typeUnitKey(name);
+    const hash = hashSource(api.schemas[name]);
+    const reused = lookupUnit(options?.lockfile, key, hash);
+    next.units[key] = reused ?? { kind: "type", key, sourceHash: hash, ...emptyPolishFields() };
+  }
+  return next;
+}
+
+export function methodSurvival(before: Lockfile, after: Lockfile): { survived: number; total: number; rate: number } {
+  const ops = Object.values(before.units).filter((unit) => unit.kind === "operation" && unit.method);
+  let survived = 0;
+  for (const unit of ops) {
+    const next = after.units[unit.key];
+    if (next && next.method === unit.method && next.resource === unit.resource) survived += 1;
+  }
+  return { survived, total: ops.length, rate: ops.length === 0 ? 1 : survived / ops.length };
 }
