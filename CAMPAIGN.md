@@ -723,8 +723,8 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MR | spec richness (desc / param desc / schema example) | unmeasured | unmeasured | measured per spec |
-| MQ | generated doc completeness | unmeasured | unmeasured | measured per kit |
+| MR | spec richness (desc / param desc / schema example) | unmeasured | corpus 74.1% / 78.2% / 6.6% (n=98) | measured per spec |
+| MQ | generated doc completeness | unmeasured | all-four 0.0% (returns 0.0%, example 50.1%) | measured per kit |
 | MDLT | three addition hypotheses | unmeasured | unmeasured | keep what moves MQ or MD |
 | MPOL | polish vs W4 instrument and MQ | unmeasured | unmeasured | reported |
 | MSTAB | names and doc keys after a naming bump | unmeasured | unmeasured | 100% with lockfile |
@@ -734,8 +734,8 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 | Gate | Status | Exit |
 | --- | --- | --- |
-| W0 DECISIONS freeze | open | amendment and lockfile contract test |
-| W1 input richness | open | RICHNESS.md with MR, MQ, and the relationship |
+| W0 DECISIONS freeze | closed | amendment and lockfile contract test |
+| W1 input richness | closed | RICHNESS.md with MR, MQ, and the relationship |
 | W2 three additions | open | three measured results, kept set named |
 | W3 lockfile without a model | open | MSTAB 100% with lockfile, lower without |
 | W4 new instrument | open | polish-spec.md and a baseline |
@@ -763,9 +763,11 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 ### Attempt
 
-W0 is open. Record the freeze, then measure the input.
+W1 is closed. W2 is the three additions.
 
 ### Work log
 
 - polish-start: Rival closed. W0 opens the lockfile contract before any polish code.
+- W0: DECISIONS polish freeze. `src/lockfile.ts` contract. No polish module. Hash `7bdb60d`.
+- W1: declared 98 corpus specs plus C1; anthropic skipped (no local OpenAPI). MR ops 74.1%, params 78.2%, schema examples 6.6%. Vendor-authored 85.4% vs community 48.0%. MQ all-four 0.0% on n=98 because returns are never emitted. Ceiling: output first. Hash pending.
 

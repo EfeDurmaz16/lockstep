@@ -1,0 +1,1252 @@
+[
+  {
+    "id": "widget",
+    "group": "corpus",
+    "provenance": "fixture",
+    "path": "/Users/efebarandurmaz/oss/lockstep/examples/widget/openapi.yaml",
+    "mr": {
+      "ops": {
+        "have": 0,
+        "total": 5,
+        "rate": 0
+      },
+      "params": {
+        "have": 0,
+        "total": 3,
+        "rate": 0
+      },
+      "schemas": {
+        "have": 0,
+        "total": 2,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 7,
+        "total": 7,
+        "rate": 1
+      },
+      "params": {
+        "have": 7,
+        "total": 7,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 7,
+        "rate": 0
+      },
+      "example": {
+        "have": 4,
+        "total": 7,
+        "rate": 0.5714285714285714
+      },
+      "allFour": {
+        "have": 0,
+        "total": 7,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "harbor",
+    "group": "corpus",
+    "provenance": "fixture",
+    "path": "/Users/efebarandurmaz/oss/lockstep/examples/harbor/openapi.yaml",
+    "mr": {
+      "ops": {
+        "have": 0,
+        "total": 12,
+        "rate": 0
+      },
+      "params": {
+        "have": 0,
+        "total": 10,
+        "rate": 0
+      },
+      "schemas": {
+        "have": 0,
+        "total": 11,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 16,
+        "total": 16,
+        "rate": 1
+      },
+      "params": {
+        "have": 16,
+        "total": 16,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 16,
+        "rate": 0
+      },
+      "example": {
+        "have": 10,
+        "total": 16,
+        "rate": 0.625
+      },
+      "allFour": {
+        "have": 0,
+        "total": 16,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "customer",
+    "group": "corpus",
+    "provenance": "fixture",
+    "path": "/Users/efebarandurmaz/oss/lockstep/examples/customer/openapi.yaml",
+    "mr": {
+      "ops": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "params": {
+        "have": 0,
+        "total": 0,
+        "rate": 0
+      },
+      "schemas": {
+        "have": 0,
+        "total": 0,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 3,
+        "total": 3,
+        "rate": 1
+      },
+      "params": {
+        "have": 3,
+        "total": 3,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 3,
+        "rate": 0
+      },
+      "example": {
+        "have": 3,
+        "total": 3,
+        "rate": 1
+      },
+      "allFour": {
+        "have": 0,
+        "total": 3,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "jikan",
+    "group": "corpus",
+    "provenance": "fixture",
+    "path": "/Users/efebarandurmaz/oss/lockstep/examples/jikan/openapi.yaml",
+    "mr": {
+      "ops": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "params": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "schemas": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 1,
+        "total": 1,
+        "rate": 1
+      },
+      "params": {
+        "have": 1,
+        "total": 1,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "example": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "allFour": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "whop",
+    "group": "corpus",
+    "provenance": "fixture",
+    "path": "/Users/efebarandurmaz/oss/lockstep/examples/whop/openapi.yaml",
+    "mr": {
+      "ops": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "params": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "schemas": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 1,
+        "total": 1,
+        "rate": 1
+      },
+      "params": {
+        "have": 1,
+        "total": 1,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "example": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      },
+      "allFour": {
+        "have": 0,
+        "total": 1,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "digitalocean-split",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/corpus/snapshots/digitalocean/DigitalOcean-public.v2.yaml",
+    "mr": {
+      "ops": {
+        "have": 659,
+        "total": 659,
+        "rate": 1
+      },
+      "params": {
+        "have": 1025,
+        "total": 1028,
+        "rate": 0.9970817120622568
+      },
+      "schemas": {
+        "have": 0,
+        "total": 0,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 953,
+        "total": 953,
+        "rate": 1
+      },
+      "params": {
+        "have": 953,
+        "total": 953,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 953,
+        "rate": 0
+      },
+      "example": {
+        "have": 531,
+        "total": 953,
+        "rate": 0.5571878279118573
+      },
+      "allFour": {
+        "have": 0,
+        "total": 953,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "digitalocean",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/digitalocean.yaml",
+    "mr": {
+      "ops": {
+        "have": 659,
+        "total": 659,
+        "rate": 1
+      },
+      "params": {
+        "have": 1025,
+        "total": 1028,
+        "rate": 0.9970817120622568
+      },
+      "schemas": {
+        "have": 69,
+        "total": 902,
+        "rate": 0.07649667405764966
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 953,
+        "total": 953,
+        "rate": 1
+      },
+      "params": {
+        "have": 953,
+        "total": 953,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 953,
+        "rate": 0
+      },
+      "example": {
+        "have": 531,
+        "total": 953,
+        "rate": 0.5571878279118573
+      },
+      "allFour": {
+        "have": 0,
+        "total": 953,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "openfoodfacts",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/corpus/snapshots/off-api-v2.yaml",
+    "mr": {
+      "ops": {
+        "have": 13,
+        "total": 13,
+        "rate": 1
+      },
+      "params": {
+        "have": 4,
+        "total": 48,
+        "rate": 0.08333333333333333
+      },
+      "schemas": {
+        "have": 0,
+        "total": 17,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 27,
+        "total": 27,
+        "rate": 1
+      },
+      "params": {
+        "have": 27,
+        "total": 27,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 27,
+        "rate": 0
+      },
+      "example": {
+        "have": 26,
+        "total": 27,
+        "rate": 0.9629629629629629
+      },
+      "allFour": {
+        "have": 0,
+        "total": 27,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "coingecko",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/corpus/snapshots/coingecko-demo.json",
+    "mr": {
+      "ops": {
+        "have": 61,
+        "total": 61,
+        "rate": 1
+      },
+      "params": {
+        "have": 219,
+        "total": 219,
+        "rate": 1
+      },
+      "schemas": {
+        "have": 0,
+        "total": 52,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 111,
+        "total": 111,
+        "rate": 1
+      },
+      "params": {
+        "have": 111,
+        "total": 111,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 111,
+        "rate": 0
+      },
+      "example": {
+        "have": 76,
+        "total": 111,
+        "rate": 0.6846846846846847
+      },
+      "allFour": {
+        "have": 0,
+        "total": 111,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "discourse",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/corpus/snapshots/discourse-2026-07-29-openapi.yml",
+    "mr": {
+      "ops": {
+        "have": 9,
+        "total": 93,
+        "rate": 0.0967741935483871
+      },
+      "params": {
+        "have": 35,
+        "total": 149,
+        "rate": 0.2348993288590604
+      },
+      "schemas": {
+        "have": 0,
+        "total": 0,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 129,
+        "total": 129,
+        "rate": 1
+      },
+      "params": {
+        "have": 129,
+        "total": 129,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 129,
+        "rate": 0
+      },
+      "example": {
+        "have": 73,
+        "total": 129,
+        "rate": 0.5658914728682171
+      },
+      "allFour": {
+        "have": 0,
+        "total": 129,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "cloudflare",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/cloudflare.json",
+    "mr": {
+      "ops": {
+        "have": 3315,
+        "total": 3334,
+        "rate": 0.9943011397720456
+      },
+      "params": {
+        "have": 5379,
+        "total": 10668,
+        "rate": 0.5042182227221598
+      },
+      "schemas": {
+        "have": 2043,
+        "total": 6660,
+        "rate": 0.30675675675675673
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 3798,
+        "total": 3798,
+        "rate": 1
+      },
+      "params": {
+        "have": 3798,
+        "total": 3798,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 3798,
+        "rate": 0
+      },
+      "example": {
+        "have": 716,
+        "total": 3798,
+        "rate": 0.1885202738283307
+      },
+      "allFour": {
+        "have": 0,
+        "total": 3798,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "klaviyo",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/klaviyo.json",
+    "mr": {
+      "ops": {
+        "have": 345,
+        "total": 345,
+        "rate": 1
+      },
+      "params": {
+        "have": 1114,
+        "total": 1167,
+        "rate": 0.9545844044558698
+      },
+      "schemas": {
+        "have": 0,
+        "total": 1302,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 435,
+        "total": 435,
+        "rate": 1
+      },
+      "params": {
+        "have": 435,
+        "total": 435,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 435,
+        "rate": 0
+      },
+      "example": {
+        "have": 206,
+        "total": 435,
+        "rate": 0.4735632183908046
+      },
+      "allFour": {
+        "have": 0,
+        "total": 435,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "kubernetes",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/kubernetes.json",
+    "mr": {
+      "ops": {
+        "have": 1188,
+        "total": 1190,
+        "rate": 0.9983193277310924
+      },
+      "params": {
+        "have": 9495,
+        "total": 10067,
+        "rate": 0.9431806893811463
+      },
+      "schemas": {
+        "have": 0,
+        "total": 862,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 1690,
+        "total": 1690,
+        "rate": 1
+      },
+      "params": {
+        "have": 1690,
+        "total": 1690,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 1690,
+        "rate": 0
+      },
+      "example": {
+        "have": 844,
+        "total": 1690,
+        "rate": 0.49940828402366866
+      },
+      "allFour": {
+        "have": 0,
+        "total": 1690,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "gitea",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/gitea.json",
+    "mr": {
+      "ops": {
+        "have": 21,
+        "total": 535,
+        "rate": 0.03925233644859813
+      },
+      "params": {
+        "have": 1532,
+        "total": 1668,
+        "rate": 0.9184652278177458
+      },
+      "schemas": {
+        "have": 0,
+        "total": 224,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 637,
+        "total": 637,
+        "rate": 1
+      },
+      "params": {
+        "have": 637,
+        "total": 637,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 637,
+        "rate": 0
+      },
+      "example": {
+        "have": 177,
+        "total": 637,
+        "rate": 0.2778649921507064
+      },
+      "allFour": {
+        "have": 0,
+        "total": 637,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "harbor-cncf",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/harbor-cncf.yaml",
+    "mr": {
+      "ops": {
+        "have": 202,
+        "total": 202,
+        "rate": 1
+      },
+      "params": {
+        "have": 686,
+        "total": 705,
+        "rate": 0.9730496453900709
+      },
+      "schemas": {
+        "have": 4,
+        "total": 153,
+        "rate": 0.026143790849673203
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 298,
+        "total": 298,
+        "rate": 1
+      },
+      "params": {
+        "have": 273,
+        "total": 298,
+        "rate": 0.9161073825503355
+      },
+      "returns": {
+        "have": 0,
+        "total": 298,
+        "rate": 0
+      },
+      "example": {
+        "have": 173,
+        "total": 298,
+        "rate": 0.5805369127516778
+      },
+      "allFour": {
+        "have": 0,
+        "total": 298,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "sentry",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/sentry.json",
+    "mr": {
+      "ops": {
+        "have": 223,
+        "total": 223,
+        "rate": 1
+      },
+      "params": {
+        "have": 819,
+        "total": 819,
+        "rate": 1
+      },
+      "schemas": {
+        "have": 0,
+        "total": 188,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 227,
+        "total": 227,
+        "rate": 1
+      },
+      "params": {
+        "have": 227,
+        "total": 227,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 227,
+        "rate": 0
+      },
+      "example": {
+        "have": 7,
+        "total": 227,
+        "rate": 0.030837004405286344
+      },
+      "allFour": {
+        "have": 0,
+        "total": 227,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "snyk",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/snyk.json",
+    "mr": {
+      "ops": {
+        "have": 290,
+        "total": 290,
+        "rate": 1
+      },
+      "params": {
+        "have": 1311,
+        "total": 1312,
+        "rate": 0.9992378048780488
+      },
+      "schemas": {
+        "have": 129,
+        "total": 843,
+        "rate": 0.15302491103202848
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 312,
+        "total": 312,
+        "rate": 1
+      },
+      "params": {
+        "have": 312,
+        "total": 312,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 312,
+        "rate": 0
+      },
+      "example": {
+        "have": 34,
+        "total": 312,
+        "rate": 0.10897435897435898
+      },
+      "allFour": {
+        "have": 0,
+        "total": 312,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "n8n",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/fixtures/n8n/openapi.yml",
+    "mr": {
+      "ops": {
+        "have": 97,
+        "total": 98,
+        "rate": 0.9897959183673469
+      },
+      "params": {
+        "have": 128,
+        "total": 132,
+        "rate": 0.9696969696969697
+      },
+      "schemas": {
+        "have": 0,
+        "total": 18,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 132,
+        "total": 132,
+        "rate": 1
+      },
+      "params": {
+        "have": 132,
+        "total": 132,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 132,
+        "rate": 0
+      },
+      "example": {
+        "have": 72,
+        "total": 132,
+        "rate": 0.5454545454545454
+      },
+      "allFour": {
+        "have": 0,
+        "total": 132,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "grafana",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/grafana.json",
+    "mr": {
+      "ops": {
+        "have": 188,
+        "total": 314,
+        "rate": 0.5987261146496815
+      },
+      "params": {
+        "have": 129,
+        "total": 488,
+        "rate": 0.26434426229508196
+      },
+      "schemas": {
+        "have": 0,
+        "total": 472,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 460,
+        "total": 460,
+        "rate": 1
+      },
+      "params": {
+        "have": 460,
+        "total": 460,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 460,
+        "rate": 0
+      },
+      "example": {
+        "have": 279,
+        "total": 460,
+        "rate": 0.6065217391304348
+      },
+      "allFour": {
+        "have": 0,
+        "total": 460,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "petstore-expanded",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/petstore-expanded.yaml",
+    "mr": {
+      "ops": {
+        "have": 19,
+        "total": 19,
+        "rate": 1
+      },
+      "params": {
+        "have": 16,
+        "total": 17,
+        "rate": 0.9411764705882353
+      },
+      "schemas": {
+        "have": 0,
+        "total": 6,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 29,
+        "total": 29,
+        "rate": 1
+      },
+      "params": {
+        "have": 29,
+        "total": 29,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 29,
+        "rate": 0
+      },
+      "example": {
+        "have": 20,
+        "total": 29,
+        "rate": 0.6896551724137931
+      },
+      "allFour": {
+        "have": 0,
+        "total": 29,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "noaa-weather",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/noaa-weather.json",
+    "mr": {
+      "ops": {
+        "have": 69,
+        "total": 69,
+        "rate": 1
+      },
+      "params": {
+        "have": 185,
+        "total": 185,
+        "rate": 1
+      },
+      "schemas": {
+        "have": 1,
+        "total": 108,
+        "rate": 0.009259259259259259
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 101,
+        "total": 101,
+        "rate": 1
+      },
+      "params": {
+        "have": 101,
+        "total": 101,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 101,
+        "rate": 0
+      },
+      "example": {
+        "have": 48,
+        "total": 101,
+        "rate": 0.4752475247524752
+      },
+      "allFour": {
+        "have": 0,
+        "total": 101,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "wikipedia-rest",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/wikipedia-rest.json",
+    "mr": {
+      "ops": {
+        "have": 49,
+        "total": 49,
+        "rate": 1
+      },
+      "params": {
+        "have": 81,
+        "total": 90,
+        "rate": 0.9
+      },
+      "schemas": {
+        "have": 0,
+        "total": 21,
+        "rate": 0
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 53,
+        "total": 53,
+        "rate": 1
+      },
+      "params": {
+        "have": 53,
+        "total": 53,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 53,
+        "rate": 0
+      },
+      "example": {
+        "have": 14,
+        "total": 53,
+        "rate": 0.2641509433962264
+      },
+      "allFour": {
+        "have": 0,
+        "total": 53,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "met-norway",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/met-norway.json",
+    "mr": {
+      "ops": {
+        "have": 12,
+        "total": 12,
+        "rate": 1
+      },
+      "params": {
+        "have": 22,
+        "total": 22,
+        "rate": 1
+      },
+      "schemas": {
+        "have": 1,
+        "total": 9,
+        "rate": 0.1111111111111111
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 26,
+        "total": 26,
+        "rate": 1
+      },
+      "params": {
+        "have": 26,
+        "total": 26,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 26,
+        "rate": 0
+      },
+      "example": {
+        "have": 22,
+        "total": 26,
+        "rate": 0.8461538461538461
+      },
+      "allFour": {
+        "have": 0,
+        "total": 26,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "typesense",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/typesense.yaml",
+    "mr": {
+      "ops": {
+        "have": 76,
+        "total": 79,
+        "rate": 0.9620253164556962
+      },
+      "params": {
+        "have": 64,
+        "total": 72,
+        "rate": 0.8888888888888888
+      },
+      "schemas": {
+        "have": 5,
+        "total": 78,
+        "rate": 0.0641025641025641
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 113,
+        "total": 113,
+        "rate": 1
+      },
+      "params": {
+        "have": 113,
+        "total": 113,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 113,
+        "rate": 0
+      },
+      "example": {
+        "have": 66,
+        "total": 113,
+        "rate": 0.584070796460177
+      },
+      "allFour": {
+        "have": 0,
+        "total": 113,
+        "rate": 0
+      }
+    }
+  },
+  {
+    "id": "algolia-search",
+    "group": "corpus",
+    "provenance": "vendor-authored",
+    "path": "/Users/efebarandurmaz/oss/lockstep/experiments/generation/specs/algolia-search.yaml",
+    "mr": {
+      "ops": {
+        "have": 78,
+        "total": 78,
+        "rate": 1
+      },
+      "params": {
+        "have": 140,
+        "total": 140,
+        "rate": 1
+      },
+      "schemas": {
+        "have": 52,
+        "total": 247,
+        "rate": 0.21052631578947367
+      }
+    },
+    "mq": {
+      "description": {
+        "have": 124,
+        "total": 124,
+        "rate": 1
+      },
+      "params": {
+        "have": 124,
+        "total": 124,
+        "rate": 1
+      },
+      "returns": {
+        "have": 0,
+        "total": 124,
+        "rate": 0
+      },
+      "example": {
+        "have": 82,
+        "total": 124,
+        "rate": 0.6612903225806451
+      },
+      "allFour": {
+        "have": 0,
+        "total": 124,
+        "rate": 0
+      }
+    }
+  }
+]
