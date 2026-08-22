@@ -841,5 +841,5 @@ Dogfood D1–D8 is closed. Do not reopen the aesthetic panel.
 - D5: `experiments/dogfood/FRICTION.md`. FRIC 29. Hash `0ece5f0`.
 - D6: F01 F02 F03 F05 F08. DFK after 1 min / 0 interventions. Check green. Hash `38fcb64`.
 - D7: `experiments/dogfood/LANGUAGE.md`. Go cheapest execute, Rust most valuable. Implement nothing. Hash `bfbb9c4`.
-- D8: `experiments/dogfood/REPORT.md`. FIXED 5/13. Would not use it tomorrow: no product API, and Grain names are unshippable. Hash pending.
+- D8: `experiments/dogfood/REPORT.md`. FIXED 5/13. Would not use it tomorrow: no product API, and Grain names are unshippable. Hash `fbcd61a`.
 
