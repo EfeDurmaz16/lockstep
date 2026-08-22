@@ -726,7 +726,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | MR | spec richness (desc / param desc / schema example) | unmeasured | corpus 74.1% / 78.2% / 6.6% (n=98) | measured per spec |
 | MQ | generated doc completeness | unmeasured | all-four 0.0% (returns 0.0%, example 50.1%) | measured per kit |
 | MDLT | three addition hypotheses | unmeasured | fullDocs kept (MQ 0→64.3%); order and rhythm reverted | keep what moves MQ or MD |
-| MPOL | polish vs W4 instrument and MQ | unmeasured | unmeasured | reported |
+| MPOL | polish vs W4 instrument and MQ | unmeasured | W4 baseline ours 4/7/4/7/4/7 (mean 4.0); vendor cal 6/7 | reported |
 | MSTAB | names and doc keys after a naming bump | unmeasured | 100% with lockfile; lower without | 100% with lockfile |
 | MU2 / MN / MD / M3C / MI / DET / M4 | no regress | held | held | no regress |
 
@@ -738,7 +738,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 | W1 input richness | closed | RICHNESS.md with MR, MQ, and the relationship |
 | W2 three additions | closed | three measured results, kept set named |
 | W3 lockfile without a model | closed | MSTAB 100% with lockfile, lower without |
-| W4 new instrument | open | polish-spec.md and a baseline |
+| W4 new instrument | closed | polish-spec.md and a baseline |
 | W5 polish step | open | Harbor plus two specs, rejection tests, DET |
 | W6 measure polish | open | MPOL and a keep-or-drop call |
 | W7 regression and honest page | open | nothing regressed, knobs documented |
@@ -763,7 +763,7 @@ Law: `docs/polish-campaign-prompt.md`. Rival R6 is closed. The blind aesthetic p
 
 ### Attempt
 
-W3 is closed. W4 is the new completeness instrument.
+W4 is closed. W5 is the polish step.
 
 ### Work log
 
@@ -771,5 +771,6 @@ W3 is closed. W4 is the new completeness instrument.
 - W0: DECISIONS polish freeze. `src/lockfile.ts` contract. No polish module. Hash `7bdb60d`.
 - W1: declared 98 corpus specs plus C1; anthropic skipped (no local OpenAPI). MR ops 74.1%, params 78.2%, schema examples 6.6%. Vendor-authored 85.4% vs community 48.0%. MQ all-four 0.0% on n=98 because returns are never emitted. Ceiling: output first. Hash `f668aa9`.
 - W2: fullDocs kept, default on. MQ all-four 0.0% → 64.3% on the declared seven. MD stayed 86.9. conventionalOrder and blankLineRhythm moved neither MQ nor MD and stay off. DET held. Hash `ea52276`.
-- W3: `lockstep.lock` freezes names and doc keys. Harbor MSTAB 100% with the lockfile after a get→retrieve bump (17/17); without the lockfile 16/17 and `get` becomes `retrieve`. DET holds with the lockfile. Hash pending.
+- W3: `lockstep.lock` freezes names and doc keys. Harbor MSTAB 100% with the lockfile after a get→retrieve bump (17/17); without the lockfile 16/17 and `get` becomes `retrieve`. DET holds with the lockfile. Hash `8d06052`.
+- W4: new instrument in `docs/polish-spec.md` (no opponent, no ship vote). Declared harbor, polar-slice, pokeapi-slice plus one frozen vendor file for calibration. Ours 4, 4, 4 unanswered of 7. Vendor cal 6. Hash pending.
 
