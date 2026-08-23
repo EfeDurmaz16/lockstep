@@ -1009,3 +1009,54 @@ O6 closed. Report corrected again: pagerduty 0/465 is convention, zero by constr
 - O6 correction: opening sentence drops 0/73 and states the MU3 denominator next to MU2. Seventh measurement defect recorded: the first six flattered us; this one damned us. Hash `1636901`.
 - O6 relabel: 0/465 is convention agreement, zero because `normalizeName` does not fold word order. Role 349/465 promoted. Name quality unanswered. `namesAgree` unchanged. Recurring shape named (pager rename, MN blended denominator, httpbin MHARD, pagerduty MHARD).
 
+## Scale campaign
+
+Law: `docs/scale-campaign-prompt.md`. Size may be a proxy for features. Test that before fixing. Generator, harness, and spec columns stay separate.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| M3CFULL | four claims on every corpus spec over 100 ops | 7/10 sample (41 unrun) | unset | reported over 51 |
+| MCLASS | failures split generator / harness / spec | unset | unset | three counts before any fix |
+| MFEAT | failure rate by declared feature axis vs size | unset | unset | a sentence naming which explains more |
+| MCOST | generate and check wall clock and peak memory | unset | unset | curve plus a working limit |
+| Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at S6 |
+
+M3CFULL stands in for: the generated kit passes four claims against a reference server from this spec. Looks wrong if a timeout or a seed miss is counted as a product miss.
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| S1 run the forty-one | open | M3CFULL over the whole band, every spec accounted for |
+| S2 classify | open | CLASS.md, three counts, generator column is the product |
+| S3 test the proxy | open | FEATURES.md, size vs features, n next to any rate |
+| S4 largest generator cluster | open | M3CFULL re-measured, generator column reduced |
+| S5 cost | open | MCOST table and a documented limit |
+| S6 report | open | experiments/scale/REPORT.md; limitations and getting-started match |
+
+### STEERING
+
+- Read kit STEERING. No live third-party traffic. No credentials.
+- Declare every subset before it runs. The 51 ids are in `experiments/scale/DECLARE.json`.
+- Classify before any fix. A harness fix is not a product gain.
+- Do not retune `namesAgree`.
+- One writer for this file. Subagents return data.
+- Every instrument states the judgement and how it looks wrong.
+
+### BLOCKED
+
+- Publishing, opening the repository, or adding an execution language.
+- Any live third-party traffic or any credential.
+- Dropping a spec from the denominator because it fails badly.
+- Reporting a harness fix as evidence about the generated client.
+
+### Attempt
+
+S1: run four-claim check on the 51 declared specs over 100 operations and report M3CFULL.
+
+### Work log
+
+- scale-start: this section. 51 ids declared from `results.json` operation_count > 100 before any check. Old 7/10 annotated as the first ten in corpus-index order. Axes declared in `FEATURES.md`. Local files only.
+

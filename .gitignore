@@ -49,3 +49,5 @@ experiments/compare/lockstep/
 experiments/compare/raw-ts/
 experiments/compare/raw-py/
 experiments/compare/slices/
+experiments/scale/shards/
+experiments/scale/out/
