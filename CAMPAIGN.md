@@ -956,7 +956,9 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | MLIE | live third-party spec vs wire, classified | unset | 1 confirmed / 0 refuted | counted, each proven |
-| MHARD | naming vs authored operationId, same helper as MN | unset | NOT MEASURED (httpbin); 0/465 (pagerduty) | reported |
+| MHARD | convention vs authored operationId (`namesAgree`) | unset | NOT MEASURED (httpbin); 0/465 convention (pagerduty) | reported, not a quality score |
+| MHARD-role | oursKind vs impliedRoleFromMethod | unset | 349/465 | the number that leg earned |
+| Hard-spec name quality | would an owner ship the name | unset | unanswered | no instrument |
 | FRESH2 | blind cold install, no net beyond registry, no token | FRESH 5 | 6 | counted |
 | MU3 | blind B-model on a spec we do not own | MU2 47/48 | 7/9 | next to MU2 / Stripe / Slack |
 | Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held (`pnpm check` 461 passed, 3 skipped) | re-measured at O6; suite re-run after this correction |
@@ -968,7 +970,7 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 | O0 criteria and housekeeping | closed | criterion and table published; R2–R6 abandoned; PokeAPI gated; F23/F29 costed; offline `pnpm check` green |
 | O1 live oracle | closed | MLIE counted with request, response, spec line |
 | O2 refute | closed | MLIE split confirmed / refuted |
-| O3 hard input | closed | MHARD and unshippable names; spec stays off git if uncleared |
+| O3 hard input | closed | convention and role reported; quality unanswered; spec stays off git if uncleared |
 | O4 blind cold install | closed | FRESH2 vs FRESH |
 | O5 blind usability | closed | MU3 next to MU2 |
 | O6 report | closed | `experiments/outside/REPORT.md` |
@@ -989,7 +991,7 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 
 ### Attempt
 
-O6 closed. Report corrected: httpbin MHARD is NOT MEASURED; pagerduty MHARD is 0/465. Collision integers fixed. MU3 7/9 stays a three-task cell, not a drop from MU2 47/48.
+O6 closed. Report corrected again: pagerduty 0/465 is convention, zero by construction. Role 349/465 is the earned cell. Hard-spec name quality is unanswered. `namesAgree` was not retuned.
 
 ### Work log
 
@@ -1002,5 +1004,6 @@ O6 closed. Report corrected: httpbin MHARD is NOT MEASURED; pagerduty MHARD is 0
 - O5: declaration first (`MU3-DECLARE.md`). Three derived tasks, three models, naming only. MU3 7/9. Grok missed `cookiesSet.list` and the create-read get. Sol hit all three. Opus listed the truth names and still marked two tasks incomplete because the methods cannot do the English job. The mapped key counts those as complete. Hash `0624bff`.
 - O4: tarball plus Grain spec, no token. Import yes. Check PASS. FRESH2 6 (0 / 2 / 4) vs FRESH 5. N02 blocker gone. New items: pnpm `devEngines` range (not ours); init stub when the spec is outside the project dir; repo-first docs; token hint when auth is none. Costs written, not fixed.
 - O6: `experiments/outside/REPORT.md`. limitations updated. Sweep is the suite, not a new M3C corpus run. Sentence: the GitHub finding and the tarball Grain check do not depend on us choosing the judge. Hash `5586571`.
-- O6 correction: opening sentence drops 0/73 and states the MU3 denominator next to MU2. Seventh measurement defect recorded: the first six flattered us; this one damned us.
+- O6 correction: opening sentence drops 0/73 and states the MU3 denominator next to MU2. Seventh measurement defect recorded: the first six flattered us; this one damned us. Hash `1636901`.
+- O6 relabel: 0/465 is convention agreement, zero because `normalizeName` does not fold word order. Role 349/465 promoted. Name quality unanswered. `namesAgree` unchanged. Recurring shape named (pager rename, MN blended denominator, httpbin MHARD, pagerduty MHARD).
 

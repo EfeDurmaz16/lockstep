@@ -1,6 +1,6 @@
 # MHARD
 
-Declared in `MHARD-DECLARE.md` before this re-run. Human name is the authored `operationId`. A missing id is no ground truth.
+Declared in `MHARD-DECLARE.md` before the re-run. Human name is the authored `operationId`. A missing id is no ground truth.
 
 ## Httpbin (O0 winner): NOT MEASURED
 
@@ -16,21 +16,35 @@ Hardness is unchanged. MHARD requires authored ids on at least half the operatio
 
 Attio is second on hardness and has zero authored ids. It is not eligible.
 
-Highest hardness among eligible scored files: **pagerduty** (465 ops, 465 ids, mash 4.1%, hardness 2.341). GitHub is eligible and lower hardness. The snapshot is local only.
+Highest hardness among eligible scored files: **pagerduty** (465 ops, 465 ids, mash 4.1%, hardness 2.341). GitHub is eligible and lower hardness. The snapshot is local only. The pick was not changed after the number.
 
-## Score (pagerduty)
+## Convention agreement (pagerduty)
 
-| Metric | Value | Method |
+`namesAgree` lowercases and strips `[_-./]`. It does not touch word order.
+
+```
+normalizeName("abilities.list")  === "abilitieslist"
+normalizeName("listAbilities")   === "listabilities"
+normalizeName("abilities_list")  === "abilitieslist"
+namesAgree("abilities.list", "listAbilities")  === false
+namesAgree("abilities.list", "abilities_list") === true
+```
+
+Pagerduty authors verb-first. We emit resource-first. No operation on that spec can agree, no matter how good either name is. The arithmetic is 0/465. The question it answers is convention, not quality. The helper is the MN helper. It was not retuned.
+
+| Metric | Value | What it is |
 | --- | --- | --- |
-| MHARD | **0/465** | `namesAgree(resource.method, authored operationId)` |
-| MHARD-role | 349/465 | `oursKind === impliedRoleFromMethod(operationId)` |
+| MHARD-role | **349/465** | we identify what the operation does three times in four |
+| convention (`namesAgree`) | 0/465 | resource-first vs verb-first, by construction |
 | MN held-out (unchanged) | 125/2451 | not rewritten |
-
-0/465 is a real score. Every operation has an authored id. The ids are verb-first (`listAbilities`, `getAbility`, `postAlertGroupingSettings`). Ours are `resource.method` (`abilities.list`, `abilities.get`, `alertGroupingSettings.create`). `namesAgree` does not treat those as the same string. MN uses the same helper. Do not retune it for this cell.
 
 Role hits because `listAbilities` implies list and we emit list. Role misses when the id is the HTTP verb (`postAlertGroupingSettings` implies action; we emit create).
 
 Replay: `pnpm build && node experiments/outside/score-mhard.mjs`. Snapshot stays off git. Compact record: `mhard.json`.
+
+## Name quality: unanswered
+
+Neither string equality nor role match tells us whether pagerduty's owner would ship `abilities.list`. That needs a reader, not two strings. A new instrument was not defined here. Defining one after seeing the names would be another proxy declared after the look. The hard-input quality question stays unanswered.
 
 ## Collision leftovers versus playground artifacts
 
@@ -48,4 +62,4 @@ These are not that defect and were not used to tune the namer:
 
 ## What this says
 
-Httpbin cannot host MHARD. Pagerduty can, and the house style does not match verb-first operationIds under the MN helper. Collision integers are a fixed leak, measured on a spec that is not httpbin. None of that is a ship vote, and none of it is the old 0/73.
+Httpbin cannot host a naming score. Pagerduty can host convention and role. Role is 349/465. Convention is zero by construction. Whether the names are shippable on a hard spec is unanswered. Collision integers are a fixed leak, measured on a spec that is not httpbin. None of that is the old 0/73.

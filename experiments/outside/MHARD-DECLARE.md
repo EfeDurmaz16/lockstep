@@ -22,7 +22,7 @@ Applying that rule to the published O0 table, without a MHARD score: httpbin and
 
 ## How it is scored
 
-Same functions as MN:
+Same functions as MN. The method is not edited after the score. The label is.
 
 - generated name = `nameOperation` → `resource.method` (`src/semantic-name.ts`)
 - agreement = `namesAgree` (`src/semantic.ts`)
@@ -30,7 +30,11 @@ Same functions as MN:
 - no train/test split
 - MN held-out baseline stays 125/2451
 
-Role check beside it: `oursKind === impliedRoleFromMethod(operationId)`. That is MHARD-role. It is not MN.
+`namesAgree` is convention agreement. It stands in for "do we spell the operation the same way the author did, after punctuation fold." It looks wrong when both names are fine and differ only by word order. Do not widen it. MN uses this helper on 2451 held-out pairs.
+
+Role check beside it: `oursKind === impliedRoleFromMethod(operationId)`. That is MHARD-role. It stands in for "did we identify what the operation does." It looks wrong when the authored id is the HTTP verb (`postX` implies action) and we correctly emit create.
+
+Neither cell stands in for "would the owner ship our name." That judgement has no instrument yet.
 
 ## After generate
 

@@ -42,6 +42,8 @@ describe("semantic S1 contract", () => {
 
   it("scores MN and MNR on a tiny pair set", () => {
     expect(namesAgree("customers.list", "customers.list")).toBe(true);
+    expect(namesAgree("abilities.list", "listAbilities")).toBe(false);
+    expect(namesAgree("abilities.list", "abilities_list")).toBe(true);
     expect(namesAgree("paymentIntents.run", "paymentIntents.capture")).toBe(false);
     expect(impliedRoleFromMethod("paymentIntents.capture")).toBe("action");
     expect(impliedRoleFromMethod("customers.retrieve")).toBe("get");

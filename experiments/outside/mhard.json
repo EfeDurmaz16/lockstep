@@ -10,8 +10,10 @@
   "measured": true,
   "authored": 465,
   "totalOps": 465,
-  "mhard": { "agree": 0, "total": 465 },
-  "role": { "agree": 349, "total": 465 },
+  "convention": { "agree": 0, "total": 465, "label": "namesAgree spelling after punctuation fold; zero by construction on verb-first ids" },
+  "mhard": { "agree": 0, "total": 465, "label": "convention, not quality" },
+  "role": { "agree": 349, "total": 465, "label": "identified what the operation does" },
+  "quality": { "status": "unanswered" },
   "numberedAliases": [],
   "inventedIds": [],
   "examples": [

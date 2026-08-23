@@ -2,7 +2,9 @@
 
 Declared before any candidate was scored. Reviewer proposal kept. Thresholds and the rank formula are written here so the table cannot be tuned after a look.
 
-A hard input is a spec that forces the naming and shape passes to invent, not copy. Four signals, all required:
+A hard input is a spec that forces the naming and shape passes to invent, not copy. This table stands in for that judgement. It looks wrong when mash is 100 percent only because every operationId is missing, which is no ground truth for a later naming score.
+
+Four signals, all required:
 
 1. **Few reusable schemas.** `components.schemas` (or Swagger `definitions`) count under 15, or schemas per operation is 0.25 or less. Named components are the easy case. Inline-only bodies make every type name ours.
 2. **Mashed operation ids.** At least 40 percent of operations have an id that is the path with punctuation stripped, or that contains three or more static path segments in order. A missing operation id counts as mashed for hardness. It does not make the spec eligible for MHARD. MHARD needs an authored `operationId` as ground truth. See `MHARD-DECLARE.md`. Verb-style ids (`listCustomers`, `customers.get`) do not count as mashed.

@@ -81,6 +81,7 @@ export function rolesMatch(ours: OperationKind, implied: ImpliedRole): boolean {
   return false;
 }
 
+/** Spelling after punctuation fold. Not quality. Word order is load-bearing. */
 export function namesAgree(ours: string, human: string): boolean {
   return normalizeName(ours) === normalizeName(human);
 }
