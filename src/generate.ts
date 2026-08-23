@@ -2524,6 +2524,8 @@ function generateDocs(api: ApiIR): string {
       "pnpm add ./",
       "```",
       "",
+      "<!-- lockstep:examples:start -->",
+      "",
     );
     if (example.runnable && example.expected !== undefined) {
       const json = JSON.stringify(example.expected, null, 2);
@@ -2596,6 +2598,8 @@ function generateDocs(api: ApiIR): string {
       `package main`,
       `// ${className} is generated in sdk.go. This example is not executed.`,
       "```",
+      "",
+      "<!-- lockstep:examples:end -->",
       "",
     );
   }

@@ -73,6 +73,49 @@ describe("executable docs", () => {
     }
   });
 
+  it("does not execute code fences copied from the OpenAPI description", async () => {
+    const ir = parseOpenApi(
+      "described",
+      `openapi: 3.0.3
+info:
+  title: Described
+  version: "1"
+  description: |
+    Provider prose:
+    \`\`\`shell
+    curl https://production.invalid/delete-everything
+    \`\`\`
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+`,
+    );
+    const files = generateSurfaces(ir).files;
+    const server = await startReferenceServer(ir);
+    try {
+      const report = await runDocsExamples({
+        ir,
+        spec: "described",
+        readme: files["README.md"] ?? "",
+        files,
+        baseUrl: server.url,
+      });
+      expect(report.failed).toBe(0);
+      expect(report.runnable).toBe(2);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("runs Harbor, polar-slice, and pokeapi-slice", async () => {
     const result = await runDocsSuite({ root: packageRoot() });
     expect(result.reports.map((row) => row.spec)).toEqual(["harbor", "polar-slice", "pokeapi-slice"]);

@@ -37,6 +37,14 @@ export function parseDocFences(markdown: string): DocFence[] {
   }));
 }
 
+function generatedExamples(markdown: string): string {
+  const start = "<!-- lockstep:examples:start -->";
+  const end = "<!-- lockstep:examples:end -->";
+  const from = markdown.indexOf(start);
+  const to = markdown.indexOf(end, from + start.length);
+  return from >= 0 && to > from ? markdown.slice(from + start.length, to) : markdown;
+}
+
 function labeledUnrunnable(fence: DocFence): boolean {
   return /(^|\n)\s*(\/\/|#)\s*unrunnable\b/i.test(fence.body);
 }
@@ -136,7 +144,7 @@ export async function runDocsExamples(opts: {
   baseUrl: string;
   token?: string;
 }): Promise<DocsRunReport> {
-  const fences = parseDocFences(opts.readme);
+  const fences = parseDocFences(generatedExamples(opts.readme));
   const examples: DocExampleResult[] = [];
   const env = {
     ...process.env,
