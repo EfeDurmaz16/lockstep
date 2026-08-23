@@ -904,5 +904,5 @@ DONE. F1–F7 closed. FRIC2 7. N02 remains. Do not pad.
 - F5: Harbor, Grain, apple-asc (252). FRIC2 7 (N01 N02 F02 F08 F20 F23 F29). DFK2 under 1 min, 0 interventions, import ok, check FAIL on all three. DFM2 0/0/10. Notes `experiments/friction/F5-NOTES.md`.
 - F6: docs-only subagent on Grain. FRESH 5. Blocker is N02. Notes `experiments/friction/F6-NOTES.md`.
 - leftover: N01 empty-token Python; F02 invocation `--out`; F08 hyphen pick; F20 classless harness. Tests land with the fixes. N02 F23 F29 written. Hash `2c52ed6`.
-- F7: `experiments/friction/REPORT.md`. limitations and cli.md match. Would not use it tomorrow: Grain check still red.
+- F7: `experiments/friction/REPORT.md`. limitations and cli.md match. Would not use it tomorrow: Grain check still red. Hash `fab4368`.
 
