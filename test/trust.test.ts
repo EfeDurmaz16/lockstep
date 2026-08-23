@@ -7,6 +7,7 @@ import { startReferenceServer } from "../src/serve.js";
 import { runTrust, trustVerdict, writeTrustFolder } from "../src/trust.js";
 import { formatHelp } from "../src/help.js";
 import { defaultRegistryPath } from "../src/adapt.js";
+import { liveHostReachable, warnOfflineSkip } from "./helpers/live-host.js";
 
 describe("lockstep trust", () => {
   it("writes a Polar slice folder against a real HTTP server", async () => {
@@ -30,7 +31,11 @@ describe("lockstep trust", () => {
     }
   });
 
-  it("writes a PokeAPI folder from live GET", async () => {
+  it("writes a PokeAPI folder from live GET", async ({ skip }) => {
+    if (!(await liveHostReachable("pokeapi.co"))) {
+      warnOfflineSkip("pokeapi.co", "paginate walk; trust live GET");
+      skip();
+    }
     const ir = parseOpenApi("pokeapi", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
     const out = mkdtempSync(join(tmpdir(), "lockstep-trust-poke-"));
     const report = await runTrust(ir, { baseUrl: ir.baseUrl, limit: 2 });

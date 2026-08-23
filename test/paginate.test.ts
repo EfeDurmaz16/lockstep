@@ -12,6 +12,7 @@ import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { detectionRates } from "../src/detect.js";
+import { liveHostReachable, warnOfflineSkip } from "./helpers/live-host.js";
 
 async function serve(
   handler: (url: URL, res: import("node:http").ServerResponse) => void,
@@ -118,7 +119,11 @@ describe("pagination walk", () => {
     }
   });
 
-  it("walks two PokeAPI list pages without duplicates", async () => {
+  it("walks two PokeAPI list pages without duplicates", async ({ skip }) => {
+    if (!(await liveHostReachable("pokeapi.co"))) {
+      warnOfflineSkip("pokeapi.co", "paginate walk; trust live GET");
+      skip();
+    }
     const walk = await walkGetPages("https://pokeapi.co/api/v2/pokemon?limit=2", {
       maxPages: 2,
       itemsPath: "$.results",

@@ -31,13 +31,17 @@ Differs from the prompt hint as written in `CLUSTERS.md`: adapt is two clusters;
 | Id | Baseline | Now | Target |
 | --- | --- | --- | --- |
 | **FRIC2** | 29 (13 blocker / 4 workaround / 12 annoyance) | **7** (5 / 1 / 1) at F5 | every blocker gone |
-| **DFK2** | after D6: 1 min, 0 interventions, one spec | Harbor 0.3 / Grain 0.1 / apple-asc 0.2; 0 interventions; import ok on all three | measured on three specs |
+| **DFK2** | after D6: 1 min, 0 interventions, one spec | Harbor 0.16 PASS / Grain 0.07 PASS / apple-asc 0.36 PASS; 0 interventions; import ok on all three | measured on three specs |
 | **DFM2** | 0 client / 4 spec / 9 harness | **0 / 0 / 10** on honest empty adapters, headline "harness could not drive this client" | harness column honest |
 | **FRESH** | unset | **5** (1 blocker / 1 workaround / 3 annoyances) | counted |
 
 Four claims, M3C, MD, MN, MU2, MSTAB, MI, DET: no regress claimed beyond what F2–F4 already measured (MN held-out 125/2451; Grain names `productCatalog` / `checkout`).
 
-Target "every blocker gone" is not met. N02 remains.
+FRIC2 blockers from F5 are closed. F23 and F29 remain (workaround and annoyance).
+
+This is the second regression the semantic work caused that a metric did not catch. The first was the pager rename, still unreverted. Both were found by using the product, not by measuring it.
+
+Our measurement environment is not the user's environment. A fresh offline clone used to fail two live PokeAPI tests that every campaign run passed because we had the internet. Every friction campaign from here on runs at least one pass under the conditions a stranger would have: no network beyond the package registry, and no ambient token.
 
 ### FRIC2 = 7
 
@@ -55,18 +59,20 @@ Counted the same way as `experiments/dogfood/FRICTION.md`. Only what the F5 run 
 
 F14 host 404 is leftover, not in FRIC2.
 
-After F5, leftover patches closed N01, F02, F08, and F20 on those same steps (`2c52ed6`). Tests: Harbor check with ambient token; `resolveInvocationOut`; hyphen-opid fixture; classless classify. Open from this list: N02, F23, F29.
+After F5, leftover patches closed N01, F02, F08, and F20 on those same steps (`2c52ed6`). Tests: Harbor check with ambient token; `resolveInvocationOut`; hyphen-opid fixture; classless classify. N02 closed after that: action fallback calls `shapeSuccess`; kinds-loop guard in `test/serve.test.ts`. Open from this list: F23, F29.
 
 ### DFK2
 
+F5 measured check FAIL on all three, before leftover `2c52ed6`. Re-measured on this tree (inspect → generate → check → Node 22 import, 0 hand-edits):
+
 | | before D6 | after D6 | Harbor | Grain | apple-asc |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| minutes | 15 | 1 | 0.3 | 0.1 | 0.2 |
+| minutes | 15 | 1 | 0.16 | 0.07 | 0.36 |
 | interventions | 8 | 0 | 0 | 0 | 0 |
 | import | no | yes | yes | yes | yes |
-| check | FAIL | PASS | FAIL | FAIL | FAIL (`--limit 5`) |
+| check | FAIL | PASS | **PASS** | **PASS** | **PASS** (`--limit 5`; also PASS at 20) |
 
-Cold start is faster than the D6 one-spec minute. Check is not green on any of the three.
+Harbor is the reference environment and is green. Grain check is green after N02 (0.07 min, check only). apple-asc hyphen pick is gone.
 
 ### DFM2
 
@@ -76,13 +82,12 @@ Harness 10 is the truth when the adapter is empty. The F2 defect was selling tha
 
 ### FRESH
 
-Docs-only subagent on the Grain fixture. Import yes. Verify no. Blocker is N02. Workaround: no `servers`, fill `baseUrl`. Annoyances: two install stories; `run` missing from `docs/cli.md` (added in this report pass); kit README `pnpm add ./` is from inside `generated/`.
+Docs-only subagent on the Grain fixture. Import yes. Verify was no; the blocker was N02. That check is now PASS. Workaround: no `servers`, fill `baseUrl`. Annoyances: two install stories; `run` missing from `docs/cli.md` (added in this report pass); kit README `pnpm add ./` is from inside `generated/`.
 
 ## Unfixed, with reason and size
 
 | Id | Why it stays | Size |
 | --- | --- | --- |
-| N02 | Reference server cannot synthesize Cart / CartAddResult on action POSTs with no examples. Inventing those fields is one fixture shape, not a generator fix. After D6 this Grain check was green on mashed names and different scenarios. Not a generated-client wire lie. | A week of example synthesis if we want check green on this fixture |
 | F23 | `symbol` has no example, enum, or default. Inventing `AAPL` is one-spec taste. Check already skips `needsHuman`. | Hours, one playground field |
 | F29 | Collection GET with no verb leaf stays kind `list`. A singular/plural heuristic is a new naming rule and was refused in F3. | A week if we want kind from content-type / SSE |
 | F14 | Host 404 `NoSuchKey`. We do not own `402.surfnet.dev`. Fixing it means editing pay-kit, which is blocked. | Blocked. Other repo |
@@ -101,6 +106,8 @@ Recorded in `DECISIONS.md`.
 
 No.
 
+N02 is gone. `lockstep check` is green on Harbor, Grain, and apple-asc (`--limit 5`). That was the stated single blocker.
+
 After this campaign he can generate Grain names he would ship (`productCatalog`, `checkout`, not mashed path junk) and import a kit in under a minute on three specs. Adapt no longer writes a false PayKit map.
 
-The single thing that stops him now is that `lockstep check` is still red on the Grain-shaped spec that stands in for his compiler (N02, also the FRESH blocker). He gets an importable client and a failed proof. Harbor green is not that proof. He still has no founder-owned public HTTP API.
+He still has no founder-owned public HTTP API. Harbor is a reference environment. F23 (`TODO_symbol`) and F29 (fortune / joke / stream kind `list`) remain. Those are not a red Grain check.

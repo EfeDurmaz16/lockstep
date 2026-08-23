@@ -441,11 +441,11 @@ Law: `docs/report-campaign-prompt.md`. Kit campaign law still binds. Kit gates s
 | Gate | Status | Exit |
 | --- | --- | --- |
 | R1 report contract | closed | `docs/report-spec.md`: five sections, each with claim, measure, public source, non-claim, reproduce |
-| R2 one command | open | `lockstep report` writes a complete folder from a cold public API |
-| R3 IR-derived tasks | open | task scoring on three specs, no hand-written tasks, rule in report-spec.md |
-| R4 the page | open | standalone page, every number sourced, seeded fake finding caught |
-| R5 three real targets | open | three folders from the frozen panel list, skips recorded |
-| R6 limits and pitch | open | limitations and gtm copy match the folder |
+| R2 one command | abandoned | report product was rejected; this campaign does not run those gates |
+| R3 IR-derived tasks | abandoned | report product was rejected; this campaign does not run those gates |
+| R4 the page | abandoned | report product was rejected; this campaign does not run those gates |
+| R5 three real targets | abandoned | report product was rejected; this campaign does not run those gates |
+| R6 limits and pitch | abandoned | report product was rejected; this campaign does not run those gates |
 
 ### STEERING
 
@@ -469,6 +469,7 @@ R1: write `docs/report-spec.md` before any report command, with five sections th
 
 - report-start: appended this section. Kit campaign paused. RS unset. RF 0. R1 open.
 - R1: `docs/report-spec.md` written before any report command. Five sections (surface, catalog, tasks, spec-wire, coverage). Each names claim, measure, public source, non-claim, reproduce. No public spec is a finding and stops. Tasks are a reference server, not their production API. Spec truth is GET only, cap 8, no credentials. Coverage runs only with `--sdk`. No composite score. Parser rejects a dropped field and a login-dependent source. Four-claim tests that flake at 20s under load now share Harbor's 40s budget. RS 5/5. RF 0. M4 291. `bba034f`.
+- R2–R6 abandoned. The report product was rejected. Open gates that nobody intends to run are closed on this page. Kit ranking stays paused until a human reopens it.
 
 ## Semantic campaign
 
@@ -932,4 +933,53 @@ DONE. F1–F7 closed. N02 closed. Grain check PASS. F23 and F29 remain. Do not p
 - F7: `experiments/friction/REPORT.md`. limitations and cli.md match. Would not use it tomorrow: Grain check still red. Hash `fab4368`.
 - DFK2 remasure after `2c52ed6`: Harbor PASS 0.16 min, Grain FAIL 0.09 min (N02), apple-asc PASS 0.36 min (`--limit 5`). F5 "check FAIL on all three" is stale. N02 is case 3: action fallback `{ok: true}`, not missing synthesis. `experiments/friction/N02-DIAG.md`.
 - N02: action fallback shapes from the declared success schema. Kinds-loop guard in `test/serve.test.ts`. Grain check PASS 0.07 min. Harbor and apple-asc stay PASS. Founder single-blocker sentence updated.
+
+## Outside campaign
+
+Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gate discipline. GET only. No credentials. Declare before measure.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| MLIE | live third-party spec vs wire, classified | unset | unset | counted, each proven |
+| MHARD | naming on the O0 hard spec, same as MN | unset | unset | reported |
+| FRESH2 | blind cold install, no net beyond registry, no token | FRESH 5 | unset | counted |
+| MU3 | blind B-model on a spec we do not own | MU2 47/48 | unset | next to MU2 / Stripe / Slack |
+| Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at O6 |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| O0 criteria and housekeeping | open | criterion and table published; R2–R6 abandoned; PokeAPI gated; F23/F29 costed; offline `pnpm check` green |
+| O1 live oracle | open | MLIE counted with request, response, spec line |
+| O2 refute | open | MLIE split confirmed / refuted |
+| O3 hard input | open | MHARD and unshippable names; spec stays off git if uncleared |
+| O4 blind cold install | open | FRESH2 vs FRESH |
+| O5 blind usability | open | MU3 next to MU2 |
+| O6 report | open | `experiments/outside/REPORT.md` |
+
+### STEERING
+
+- Read kit STEERING. GET only. No credentials. Cached fetcher before the first live request.
+- Declare every slice before it runs.
+- One writer for this file. Subagents return data.
+- Blind O4 and O5 agents do not read this brief.
+
+### BLOCKED
+
+- Any write to a third-party API.
+- Any credential, including one already on the machine.
+- Publishing, opening the repository, or adding an execution language.
+- Committing a spec the founder has not cleared.
+
+### Attempt
+
+O0 closed. Criterion first. 117 specs. Winner httpbin. R2-R6 abandoned. PokeAPI gated. Offline check 451 passed, 2 skipped.
+
+### Work log
+
+- outside-start: this section. Criterion written before the score.
+- O0: `experiments/outside/CRITERION.md` then `SCORING.md`. 117 unique files. One row meets all four: httpbin (73 ops, 0 schemas, mash 100%, desc 15.5%, hardness 2.991). Attio is second and misses few-schemas (20 > 15). GitHub does not meet (1220 ops, 969 schemas, mash 8.2%). R2-R6 abandoned. Live PokeAPI tests skip when the host is unreachable and print one line. F23 still hours (one playground field). F29 still a week if kind comes from content-type. Offline `pnpm check` 451 passed, 2 skipped. N02 code hash `67d2ecb`.
 

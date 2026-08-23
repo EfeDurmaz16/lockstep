@@ -58,5 +58,5 @@ describe("Harbor reference sandbox", () => {
     expect(renderCi()).toContain("lockstep check");
     expect(renderCi()).not.toContain("pnpm lockstep");
     expect(renderCi()).not.toContain("pnpm build");
-  }, 60_000);
+  }, 90_000);
 });

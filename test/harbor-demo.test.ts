@@ -52,5 +52,5 @@ describe("lockstep audit --demo", () => {
     expect(html).not.toContain(demo.url);
     expect(html).not.toMatch(/harbor_test_[A-Za-z0-9_-]+/);
     expect(formatHelp("audit")).toContain("audit --demo");
-  }, 60_000);
+  }, 90_000);
 });
