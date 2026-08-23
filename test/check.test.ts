@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
-import { runLocalCheck } from "../src/check.js";
+import { formatCheck, runLocalCheck } from "../src/check.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -41,6 +41,14 @@ describe("local check", () => {
     const report = await runLocalCheck(ir, 8);
     expect(report.ok).toBe(true);
     expect(report.findings).toBe(0);
+  });
+
+  it("says a green check is not a published-client audit", async () => {
+    const ir = loadSpec("customer", "examples/customer/openapi.yaml");
+    const report = await runLocalCheck(ir, 8);
+    expect(report.ok).toBe(true);
+    expect(report.lines.join("\n")).toContain("That is not a published-client audit. Use audit for that.");
+    expect(formatCheck(report)).toContain("That is not a published-client audit. Use audit for that.");
   });
 
   it("walks Harbor listAll across pages", async () => {
@@ -152,10 +160,12 @@ describe("local check", () => {
     expect(report.claims.find((row) => row.id === "1")?.ok).toBe(true);
   }, 20_000);
 
-  it("keeps leftover CI on lockstep check", () => {
+  it("emits a customer-kit CI workflow", () => {
     const yml = renderCi();
-    expect(yml).toContain("pnpm lockstep check");
-    expect(yml).toContain("Four claims");
+    expect(yml).toContain("lockstep check");
+    expect(yml).toContain("Install the Lockstep CLI, then this workflow proves the four claims.");
+    expect(yml).not.toContain("pnpm lockstep");
+    expect(yml).not.toContain("pnpm build");
     expect(readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8")).toBe(yml);
   });
 });

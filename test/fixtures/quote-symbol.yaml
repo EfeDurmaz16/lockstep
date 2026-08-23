@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Quote Symbol
+  version: "1"
+paths:
+  /quote/{symbol}:
+    get:
+      operationId: getQuote
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+            example: AAPL
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [symbol, price]
+                properties:
+                  symbol:
+                    type: string
+                  price:
+                    type: number
+        "402":
+          description: Payment Required

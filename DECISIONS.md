@@ -200,3 +200,11 @@ The model may only change prose: doc comments and descriptions. It may never cha
 The lockfile records, per unit, the source hash, the polish version, the model id, and the prompt hash. A unit whose source hash is unchanged is reused verbatim and is immutable. A changed unit is re-polished alone. Upgrading the polish version is opt-in and produces a reviewable diff.
 
 The model is never shown a competitor's source, comments, or documentation prose. It is shown our own IR, our own dx-spec rules, and statistics derived from the naming corpus. Lessons, never text.
+
+## Source-only TypeScript kits (2026-08-23)
+
+Generated kits ship `sdk.ts` as the public entry. The `package.json` `exports` map points `types` and `default` at `./sdk.ts`. Node 22+ strip-types is the supported consumer. There is no kit `dist` and no `tsx` dependency. PKG-01 scores that contract: the export path is `./sdk.ts`, and the constructor does not use parameter properties.
+
+## Python import name is sdk (2026-08-23)
+
+The wheel and project name is the slug. The import name is `sdk`. That is intentional: the import stays stable when the title or slug changes. `generatePyProject` keeps `py-modules = ["sdk"]`. Do not rename `sdk.py` to the slug. Generated README and examples say `from sdk import ...`. The README names the pip slug and the import.

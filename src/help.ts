@@ -20,7 +20,7 @@ Provider loop
   run <openapi-or-url>                      generate into lockstep-out
 
 Integrator
-  trust [openapi] [--base-url url]          spec vs live GET, plus published-SDK lag
+  trust [openapi] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
 
 Also
   analyze [openapi] [--out ir.json]
@@ -142,12 +142,13 @@ Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omi
 Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  trust: `lockstep trust [openapi] [--base-url url] [--out dir] [--limit N]
+  trust: `lockstep trust [openapi] [--base-url url] [--out dir] [--limit N] [--registry file]
 
 Integrator report. GET only against the live base URL (or the spec server).
 Writes a folder with VERDICT.md, spec-vs-wire findings, and published-client
-surface lag from the adapter registry. No accounts. Token from LOCKSTEP_TOKEN
-only, never written to disk.
+surface lag from the adapter registry. --registry selects that file.
+Without it, trust reads experiments/adapt/registry.json.
+No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]

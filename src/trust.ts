@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ApiIR, Operation } from "./ir.js";
 import { compare, runHttp, type Step } from "./harness.js";
 import { buyerImpact, type Severity } from "./severity.js";
@@ -71,6 +71,27 @@ export function trustGets(ir: ApiIR, limit = MAX_GETS): Step[] {
   });
 }
 
+function failedGetLabel(item: TrustProbe): string {
+  const status = item.status;
+  if (status === 402) return "402 payment required";
+  if (status === 401 || status === 403) return `${status} auth`;
+  if (status === 404) return "404 missing";
+  if (status !== undefined) return String(status);
+  return "failed";
+}
+
+function failedGetReason(failed: TrustProbe[]): string {
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  for (const item of failed) {
+    const label = failedGetLabel(item);
+    if (seen.has(label)) continue;
+    seen.add(label);
+    labels.push(label);
+  }
+  return labels.join(", ");
+}
+
 export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag" | "probed">): string {
   const blocking = report.findings.filter((item) => item.severity !== "informational");
   const lag = report.surfaceLag.filter((item) => item.uncovered.length);
@@ -79,7 +100,7 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
     return `The spec does not match live GET on ${blocking.length} point${blocking.length === 1 ? "" : "s"}. Do not treat the spec as a complete claim.`;
   }
   if (failed.length && !report.findings.length) {
-    return `Live GET failed on ${failed.length} path${failed.length === 1 ? "" : "s"} (auth or missing). Spec-vs-wire ran on the responses that returned.`;
+    return `Live GET failed on ${failed.length} path${failed.length === 1 ? "" : "s"} (${failedGetReason(failed)}). Spec-vs-wire ran on the responses that returned.`;
   }
   if (lag.length) {
     return `Required fields held on the GETs we ran. Published client coverage lags the spec.`;
@@ -92,7 +113,7 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
 
 export async function runTrust(
   ir: ApiIR,
-  options: { baseUrl: string; token?: string; limit?: number },
+  options: { baseUrl: string; token?: string; limit?: number; registry?: string },
 ): Promise<TrustReport> {
   const steps = trustGets(ir, options.limit);
   const http = steps.length
@@ -112,7 +133,8 @@ export async function runTrust(
       ok: row.ok,
     };
   });
-  const surfaceLags = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath())).map((entry) =>
+  const registryPath = options.registry ? resolve(options.registry) : defaultRegistryPath();
+  const surfaceLags = matchingRegistryPackages(ir, loadRegistry(registryPath)).map((entry) =>
     surfaceLag(ir, entry.mappings, entry.package, entry.language),
   );
   const draft: TrustReport = {

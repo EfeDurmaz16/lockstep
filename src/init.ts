@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { parse as parseYaml } from "yaml";
 import { customerTemplateDir } from "./project.js";
 
 export interface InitResult {
@@ -8,8 +9,68 @@ export interface InitResult {
   skipped: string[];
 }
 
-const ALWAYS = ["lockstep.yaml", "adapters/typescript.ts", "adapters/python.py"] as const;
 const IF_MISSING = ["openapi.yaml", "scenarios/proposed.yaml"] as const;
+
+const ADAPTER_TS = `// Empty adapter. Wire a published TypeScript SDK here before lockstep audit.
+`;
+
+const ADAPTER_PY = `# Empty adapter. Wire a published Python SDK here before lockstep audit.
+`;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function specRelFor(root: string): string {
+  return existsSync(join(root, "openapi.json")) && !existsSync(join(root, "openapi.yaml"))
+    ? "./openapi.json"
+    : "./openapi.yaml";
+}
+
+function specHints(specPath: string): { title?: string; server?: string } {
+  if (!existsSync(specPath)) return {};
+  try {
+    const text = readFileSync(specPath, "utf8");
+    const raw = specPath.endsWith(".json") || text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    if (!isRecord(raw)) return {};
+    const info = isRecord(raw.info) ? raw.info : {};
+    const title = typeof info.title === "string" && info.title.trim() ? info.title.trim() : undefined;
+    const first = Array.isArray(raw.servers) && isRecord(raw.servers[0]) ? raw.servers[0].url : undefined;
+    const server = typeof first === "string" && first.trim() ? first.trim() : undefined;
+    return { title, server };
+  } catch {
+    return {};
+  }
+}
+
+function kitYaml(specRel: string, hints: { title?: string; server?: string }): string {
+  const name = hints.title ?? "API";
+  const base = hints.server
+    ? `  baseUrl: ${JSON.stringify(hints.server)}\n`
+    : "  # Fill api.baseUrl if the spec has no servers.\n";
+  return `# Kit project. Do not put secrets in this file.
+# Token comes from the environment named in api.tokenEnv.
+
+name: ${JSON.stringify(name)}
+
+api:
+  spec: ${specRel}
+${base}  tokenEnv: LOCKSTEP_TOKEN
+
+generate:
+  out: ./generated
+
+python:
+  floor: "3.9"
+
+evolve:
+  before: ${specRel}
+  after: ./openapi-next.yaml
+  scenarios: ./scenarios/proposed.yaml
+
+scenarios: ./scenarios/proposed.yaml
+`;
+}
 
 export function initProject(outYaml: string, options?: { force?: boolean }): InitResult {
   const destYaml = resolve(outYaml);
@@ -23,11 +84,15 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
   mkdirSync(join(root, "adapters"), { recursive: true });
   mkdirSync(join(root, "scenarios"), { recursive: true });
 
-  for (const rel of ALWAYS) {
-    const dest = rel === "lockstep.yaml" ? destYaml : join(root, rel);
-    writeFileSync(dest, readFileSync(join(template, rel), "utf8"));
+  for (const [rel, body] of [
+    ["adapters/typescript.ts", ADAPTER_TS],
+    ["adapters/python.py", ADAPTER_PY],
+  ] as const) {
+    const dest = join(root, rel);
+    writeFileSync(dest, body);
     written.push(dest);
   }
+
   const hasJson = existsSync(join(root, "openapi.json"));
   for (const rel of IF_MISSING) {
     const dest = join(root, rel);
@@ -46,9 +111,10 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     writeFileSync(dest, readFileSync(join(template, rel), "utf8"));
     written.push(dest);
   }
-  if (hasJson && !existsSync(join(root, "openapi.yaml"))) {
-    writeFileSync(destYaml, readFileSync(destYaml, "utf8").replace("spec: ./openapi.yaml", "spec: ./openapi.json"));
-  }
+
+  const specRel = specRelFor(root);
+  writeFileSync(destYaml, kitYaml(specRel, specHints(join(root, specRel))));
+  written.push(destYaml);
 
   return { yaml: destYaml, written, skipped };
 }
@@ -63,7 +129,7 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
     if (!existsSync(path)) continue;
     lines.push(`  kept ${rel(path)}`);
   }
-  lines.push("Next: set api.spec if needed, set LOCKSTEP_TOKEN, then:");
+  lines.push("Next: set api.baseUrl if the spec has no servers, set LOCKSTEP_TOKEN, then:");
   lines.push("  lockstep inspect");
   lines.push("  lockstep generate");
   lines.push("  lockstep check");

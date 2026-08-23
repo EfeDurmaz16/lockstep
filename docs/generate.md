@@ -18,7 +18,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |
-| `ci/lockstep.yml` | Leftover workflow: inspect, generate, check, diff --observe, audit |
+| `ci/lockstep.yml` | Customer-kit workflow: `lockstep inspect`, `lockstep generate`, `lockstep check` |
 | `openapi.yaml` | Copy of the input spec when generate is given a file |
 | `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
 | `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |

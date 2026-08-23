@@ -11,6 +11,8 @@ coverage/
 !.env.example
 .DS_Store
 generated/
+!experiments/dogfood/**/generated/
+!experiments/dogfood/**/generated/**
 experiments/corpus/snapshots/
 experiments/generation/out/
 experiments/generation/specs/

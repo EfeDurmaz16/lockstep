@@ -1,11 +1,12 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
-import { runTrust, writeTrustFolder } from "../src/trust.js";
+import { runTrust, trustVerdict, writeTrustFolder } from "../src/trust.js";
 import { formatHelp } from "../src/help.js";
+import { defaultRegistryPath } from "../src/adapt.js";
 
 describe("lockstep trust", () => {
   it("writes a Polar slice folder against a real HTTP server", async () => {
@@ -43,6 +44,63 @@ describe("lockstep trust", () => {
 
   it("shows trust in default help", () => {
     expect(formatHelp()).toContain("trust [openapi]");
+    expect(formatHelp()).toContain("--registry");
     expect(formatHelp("trust")).toContain("GET only");
+    expect(formatHelp("trust")).toContain("--registry");
+  });
+
+  it("uses --registry for surface lag instead of the default adapter registry", async () => {
+    const ir = parseOpenApi("c10-scratch", readFileSync(resolve("test/fixtures/c10-scratch.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-trust-registry-"));
+    const registry = join(dir, "registry.json");
+    writeFileSync(
+      registry,
+      `${JSON.stringify({
+        version: 1,
+        updated: "2026-08-23",
+        packages: {
+          "@tmp/scratch-sdk": {
+            package: "@tmp/scratch-sdk",
+            language: "ts",
+            mappings: [
+              {
+                operationId: "listWidgets",
+                method: "GET",
+                path: "/c10/widgets",
+                target: "widgets.list",
+                confidence: "high",
+                pathParams: [],
+              },
+            ],
+          },
+        },
+      })}\n`,
+    );
+    try {
+      expect(registry).not.toBe(defaultRegistryPath());
+      const withRegistry = await runTrust(ir, { baseUrl: server.url, token: server.token, registry });
+      expect(withRegistry.surfaceLag.map((lag) => lag.package)).toContain("@tmp/scratch-sdk");
+      const house = await runTrust(ir, { baseUrl: server.url, token: server.token });
+      expect(house.surfaceLag.map((lag) => lag.package)).not.toContain("@tmp/scratch-sdk");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("labels a 402 failed GET as payment required, not auth or missing", () => {
+    const payment = trustVerdict({
+      findings: [],
+      surfaceLag: [],
+      probed: [{ operationId: "getQuote", method: "GET", path: "/quote/{symbol}", status: 402, ok: false }],
+    });
+    expect(payment).not.toMatch(/auth or missing/i);
+    expect(payment).toMatch(/402|payment/i);
+    const auth = trustVerdict({
+      findings: [],
+      surfaceLag: [],
+      probed: [{ operationId: "listWidgets", method: "GET", path: "/c10/widgets", status: 401, ok: false }],
+    });
+    expect(auth).toMatch(/auth/i);
   });
 });

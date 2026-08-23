@@ -35,9 +35,33 @@ function opsByKind(resource: Resource, kind: Operation["kind"]): Operation[] {
   return resource.operations.filter((op) => op.kind === kind);
 }
 
+function isScalarHint(value: unknown): value is string | number | boolean {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
+function schemaHint(schema: Schema): unknown {
+  const extra = schema as Schema & { example?: unknown; default?: unknown };
+  if (isScalarHint(extra.example)) return extra.example;
+  if (schema.kind === "string" && schema.enum?.[0] !== undefined) return schema.enum[0];
+  if (isScalarHint(extra.default)) return extra.default;
+  return undefined;
+}
+
+function pathArg(param: { name: string; schema: Schema; example?: unknown; default?: unknown }): unknown {
+  if (isScalarHint(param.example)) return param.example;
+  const fromSchema = schemaHint(param.schema);
+  if (fromSchema !== undefined) return fromSchema;
+  if (isScalarHint(param.default)) return param.default;
+  return `TODO_${param.name}`;
+}
+
+function isTodoArg(value: unknown): boolean {
+  return typeof value === "string" && value.startsWith("TODO_");
+}
+
 function todoArgs(op: Operation): Record<string, unknown> {
   const args: Record<string, unknown> = {};
-  for (const param of op.pathParams) args[param.name] = `TODO_${param.name}`;
+  for (const param of op.pathParams) args[param.name] = pathArg(param);
   return args;
 }
 
@@ -58,7 +82,7 @@ function todoBody(op: Operation): unknown {
 
 function needsFrom(op: Operation, extra: string[] = []): string[] {
   const needs = [
-    ...op.pathParams.map((param) => `path.${param.name}`),
+    ...op.pathParams.filter((param) => isTodoArg(pathArg(param))).map((param) => `path.${param.name}`),
     ...(op.body ? ["body"] : []),
     ...extra,
   ];

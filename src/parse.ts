@@ -28,6 +28,21 @@ function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
+function scalarHint(value: unknown): string | number | boolean | undefined {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  return undefined;
+}
+
+function paramHints(param: Json): { example?: string | number | boolean; default?: string | number | boolean } {
+  const schema = isRecord(param.schema) ? param.schema : {};
+  const example = scalarHint(param.example) ?? scalarHint(schema.example);
+  const fallback = scalarHint(param.default) ?? scalarHint(schema.default);
+  return {
+    ...(example !== undefined ? { example } : {}),
+    ...(fallback !== undefined ? { default: fallback } : {}),
+  };
+}
+
 function decodePointer(part: string): string {
   return part.replace(/~1/g, "/").replace(/~0/g, "~");
 }
@@ -411,6 +426,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
           schema,
           required: param.required === true || loc === "path",
           description: asString(param.description) || undefined,
+          ...paramHints(param),
         };
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);

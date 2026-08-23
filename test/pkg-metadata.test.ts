@@ -31,12 +31,21 @@ describe("W8 package metadata", () => {
     expect(pkg.exports?.["."]?.default).toBe("./sdk.ts");
     expect(pkg.types).toBe("./sdk.ts");
     expect(pkg.sideEffects).toBe(false);
-    expect(pkg.engines?.node).toBe(">=18");
+    expect(pkg.engines?.node).toBe(">=22");
     expect(files["py.typed"]).toBe("");
     expect(files["pyproject.toml"]).toContain("[build-system]");
     expect(files["pyproject.toml"]).toContain("setuptools");
     expect(files["pyproject.toml"]).toContain('py-modules = ["sdk"]');
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
+    expect(files["README.md"]).toContain('from "./sdk.ts"');
+    expect(files["README.md"]).not.toMatch(/\btsx\b/i);
+    expect(files["README.md"]).toContain("from sdk import");
+    expect(files["README.md"]).toContain(`The pip name is \`${pkg.name}\`. The import is \`sdk\`.`);
+    expect(files["cli.ts"]).toContain('from "./sdk.ts"');
+    expect(files["mcp.ts"]).toContain('from "./sdk.ts"');
+    expect(files["cli.ts"]).not.toContain('from "./sdk.js"');
+    expect(files["mcp.ts"]).not.toContain('from "./sdk.js"');
+    expect(files["README.md"]).not.toContain('from "./sdk.js"');
   });
 
   it("passes PKG-01 through PKG-08 on a generated Harbor kit", () => {
@@ -56,6 +65,26 @@ describe("W8 package metadata", () => {
       "PKG-08",
     ]);
     expect(pkg.filter((row) => row.status !== "pass").map((row) => `${row.id} ${row.status} ${row.detail}`)).toEqual([]);
+    expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("exports default and types are ./sdk.ts");
+  });
+
+  it("fails PKG-01 when a kit exports compiled js", () => {
+    const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
+    const root = mkdtempSync(join(tmpdir(), "lockstep-pkg-js-"));
+    const files = generateSurfaces(ir).files;
+    const pkg = JSON.parse(files["package.json"] ?? "{}") as {
+      exports?: { "."?: { types?: string; default?: string } };
+      types?: string;
+    };
+    pkg.exports = { ".": { types: "./sdk.js", default: "./sdk.js" } };
+    pkg.types = "./sdk.js";
+    files["package.json"] = `${JSON.stringify(pkg, null, 2)}\n`;
+    writeGenerated(root, files);
+    const report = scoreDirectory(root, { house: true });
+    expect(report.results.find((row) => row.id === "PKG-01")).toMatchObject({
+      status: "fail",
+      detail: "kit exports must point at ./sdk.ts",
+    });
   });
 
   it("emits a constructor Node can import from sdk.ts", () => {
@@ -65,10 +94,16 @@ describe("W8 package metadata", () => {
     const sdk = readFileSync(join(root, "sdk.ts"), "utf8");
     expect(sdk).not.toMatch(/constructor\(private readonly options/);
     expect(sdk).toContain("this.options = options");
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+      exports?: { "."?: { types?: string; default?: string } };
+    };
+    const entry = pkg.exports?.["."]?.default;
+    expect(entry).toBe("./sdk.ts");
+    if (entry !== "./sdk.ts") throw new Error("expected ./sdk.ts export");
     const cls = clientClassName(ir);
     const result = spawnSync(
       process.execPath,
-      ["--input-type=module", "-e", `import { ${cls} } from ${JSON.stringify(pathToFileURL(join(root, "sdk.ts")).href)}; console.log(typeof ${cls})`],
+      ["--input-type=module", "-e", `import { ${cls} } from ${JSON.stringify(pathToFileURL(join(root, entry.replace(/^\.\//, ""))).href)}; console.log(typeof ${cls})`],
       { encoding: "utf8" },
     );
     expect(result.stderr, result.stderr).not.toMatch(/ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX/);

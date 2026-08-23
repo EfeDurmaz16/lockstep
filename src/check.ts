@@ -273,6 +273,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
     "",
     `Result: ${ok ? "PASS" : "FAIL"}`,
+    "",
+    "That is not a published-client audit. Use audit for that.",
   ];
 
   return {

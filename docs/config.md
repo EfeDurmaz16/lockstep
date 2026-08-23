@@ -77,7 +77,7 @@ scenarios: ./scenarios/proposed.yaml
 | `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched. A rewritten path that leaves the spec directory is refused | unset |
 | `scenarios` | Audit scenario file or directory | unset |
 
-`lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST.
+`lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST. `lockstep trust --registry` selects the adapter registry file. Without it, trust reads `experiments/adapt/registry.json`.
 
 `lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.
 

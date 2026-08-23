@@ -821,6 +821,7 @@ async function main(): Promise<void> {
       baseUrl,
       token,
       limit: limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined,
+      registry: arg("--registry", argv),
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));

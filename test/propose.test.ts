@@ -143,6 +143,17 @@ describe("propose", () => {
     expect(get?.pathParams.map((param) => param.name)).toEqual(["anything"]);
   });
 
+  it("fills a path param from the schema example instead of TODO_symbol", () => {
+    const ir = parseOpenApi("quote-symbol", readFileSync(resolve("test/fixtures/quote-symbol.yaml"), "utf8"));
+    const symbol = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "getQuote")?.pathParams[0];
+    expect(symbol?.example).toBe("AAPL");
+    const proposed = proposeScenarios(ir, 20);
+    const get = proposed.find((item) => item.steps.some((step) => step.args && "symbol" in step.args));
+    expect(get?.steps.some((step) => step.args?.symbol === "AAPL")).toBe(true);
+    expect(JSON.stringify(proposed)).not.toContain("TODO_symbol");
+    expect(get?.needsHuman ?? []).not.toContain("path.symbol");
+  });
+
   it("captures the get path field from a wrapped list, not $.0.id", () => {
     const ir = parseOpenApi("from-list-title", readFileSync(resolve("test/fixtures/from-list-title.yaml"), "utf8"));
     const proposed = proposeScenarios(ir, 20);

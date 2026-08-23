@@ -124,6 +124,18 @@ describe("reference server", () => {
     }
   });
 
+  it("does not treat 402 as not-found when the spec lists payment required", async () => {
+    const ir = parseOpenApi("quote-symbol", readFileSync(resolve("test/fixtures/quote-symbol.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const missing = await fetch(`${server.url}/quote/MISSING`);
+      expect(missing.status).toBe(404);
+      expect(missing.status).not.toBe(402);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("returns 404 for a missing id even when 400 or 401 are listed first", async () => {
     const ir = parseOpenApi("missing-4xx", readFileSync(resolve("test/fixtures/missing-4xx.yaml"), "utf8"));
     const server = await startReferenceServer(ir);

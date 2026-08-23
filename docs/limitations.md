@@ -47,4 +47,4 @@ Harbor code-mode MCP completed 20/20 bakeoff tasks. That is not a paid-LLM sessi
 - `lockstep init` keeps an existing `openapi.json` and points `api.spec` at it. It does not write a stub `openapi.yaml` on top
 - Python check looks up dotted operation ids (`ProductCatalog.list` → `ProductCatalog_list`)
 - This machine has no founder-owned public HTTP API with a checked-in OpenAPI that does not already ship an SDK. Dogfood used a Grain codegen fixture (5 ops) and pay-kit. pay-kit SDKs are payment-gate libraries, not HTTP clients of the playground. `lockstep adapt` will still invent list/get mappings onto unrelated methods
-- Generated `ci/lockstep.yml` assumes this repository's `pnpm lockstep` scripts. Copying it into a kit folder does not give that folder a Lockstep install
+- Generated `ci/lockstep.yml` runs `lockstep inspect`, `lockstep generate`, and `lockstep check`. Install the Lockstep CLI first. It does not run this compiler's `pnpm lockstep` or `pnpm build`

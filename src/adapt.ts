@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import type { ApiIR, Operation } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { packageRoot } from "./project.js";
+import { pythonArgv, spawnSyncPython } from "./python-floor.js";
 
 export const ADAPT_REGISTRY_VERSION = 1;
 
@@ -381,23 +382,41 @@ export function scrubbedEnv(): Record<string, string> {
   return out;
 }
 
+export function adaptPythonCommand(scriptArgs: string[]): { command: string; args: string[] } {
+  const { command, args } = pythonArgv();
+  return { command, args: [...args, ...scriptArgs] };
+}
+
+const MISSING_DISTRIBUTION = /No matching distribution|from versions:\s*none|404 Not Found|E404|not in this registry|No matching version/i;
+
+export function publishedInstallError(output: string, language: "ts" | "py"): Error {
+  if (MISSING_DISTRIBUTION.test(output)) {
+    return new Error("package is not on the registry. Use --from-dir with a local checkout.");
+  }
+  if (language === "py") {
+    return new Error(output.trim() || "pip install failed (adapt installs wheels only; no sdist builds)");
+  }
+  return new Error(output.trim() || "npm install failed");
+}
+
+function installOutput(result: { stderr?: string | Buffer | null; stdout?: string | Buffer | null }): string {
+  return `${result.stderr?.toString() ?? ""}\n${result.stdout?.toString() ?? ""}`;
+}
+
 export function installPublished(pkg: string, language: "ts" | "py", sandbox = join(tmpdir(), `lockstep-adapt-${process.pid}-${Date.now()}`)): string {
   refuseRemotePackage(pkg);
   mkdirSync(sandbox, { recursive: true });
   if (language === "py") {
-    const result = spawnSync(
-      "python3",
-      ["-m", "pip", "install", "--target", sandbox, "--disable-pip-version-check", "--only-binary=:all:", pkg],
-      { encoding: "utf8", env: scrubbedEnv() },
-    );
-    if (result.status !== 0) throw new Error(result.stderr || result.stdout || "pip install failed (adapt installs wheels only; no sdist builds)");
+    const pipArgs = ["-m", "pip", "install", "--target", sandbox, "--disable-pip-version-check", "--only-binary=:all:", pkg];
+    const result = spawnSyncPython(pipArgs, { encoding: "utf8", env: scrubbedEnv() });
+    if (result.status !== 0) throw publishedInstallError(installOutput(result), "py");
     return sandbox;
   }
   const result = spawnSync("npm", ["install", "--prefix", sandbox, "--omit=dev", "--no-fund", "--no-audit", "--ignore-scripts", pkg], {
     encoding: "utf8",
     env: scrubbedEnv(),
   });
-  if (result.status !== 0) throw new Error(result.stderr || result.stdout || "npm install failed");
+  if (result.status !== 0) throw publishedInstallError(installOutput(result), "ts");
   return sandbox;
 }
 
@@ -432,12 +451,65 @@ console.log(JSON.stringify([...seen]));
 `;
 
 function runtimeNpmTree(sandbox: string, pkg: string): ExportTree {
-  const result = spawnSync(process.execPath, ["-e", NPM_WALK_SCRIPT, sandbox, pkg], {
+  const pkgDir = resolveAdaptPackageDir(sandbox, pkg) ?? sandbox;
+  const result = spawnSync(process.execPath, ["-e", NPM_WALK_SCRIPT, pkgDir, "."], {
     encoding: "utf8",
     env: scrubbedEnv(),
   });
-  if (result.status !== 0) throw new Error(result.stderr || "npm introspect failed");
+  if (result.status !== 0) throw wrapNpmIntrospectError(result.stderr || "npm introspect failed");
   return treeFromPaths(JSON.parse(result.stdout) as string[]);
+}
+
+export const UNBUILT_PACKAGE_ERROR =
+  "unbuilt package: no dist and no usable TypeScript declarations. Use a built install or --from-dir with .d.ts files.";
+
+function wrapNpmIntrospectError(text: string): Error {
+  if (/MODULE_NOT_FOUND|Cannot find module/i.test(text)) {
+    return new Error(UNBUILT_PACKAGE_ERROR);
+  }
+  return new Error(text);
+}
+
+function resolveAdaptPackageDir(sandbox: string, pkg: string): string | undefined {
+  const nested = join(sandbox, "node_modules", ...pkg.split("/"));
+  if (existsSync(nested)) return nested;
+  if (existsSync(join(sandbox, "package.json"))) return sandbox;
+  return undefined;
+}
+
+function exportTarget(value: unknown): string | undefined {
+  if (typeof value === "string") return value.endsWith(".d.ts") ? undefined : value;
+  if (!isRecord(value)) return undefined;
+  for (const key of ["default", "require", "import", "node"]) {
+    const inner = exportTarget(value[key]);
+    if (inner) return inner;
+  }
+  return undefined;
+}
+
+function packageJsEntry(pkgDir: string): string | undefined {
+  try {
+    const manifest = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as Record<string, unknown>;
+    if (typeof manifest.exports === "string") {
+      return manifest.exports.endsWith(".d.ts") ? undefined : manifest.exports;
+    }
+    if (isRecord(manifest.exports)) {
+      const root = manifest.exports["."] ?? manifest.exports;
+      const target = exportTarget(root);
+      if (target) return target;
+    }
+    if (typeof manifest.main === "string") return manifest.main;
+    if (typeof manifest.module === "string") return manifest.module;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function jsEntryExists(pkgDir: string): boolean {
+  const entry = packageJsEntry(pkgDir);
+  if (!entry) return existsSync(join(pkgDir, "index.js"));
+  return existsSync(join(pkgDir, entry));
 }
 
 export function flattenExportTree(tree: ExportTree): string[] {
@@ -445,15 +517,20 @@ export function flattenExportTree(tree: ExportTree): string[] {
 }
 
 export function introspectNpm(sandbox: string, pkg: string): ExportTree {
-  const pkgDir = join(sandbox, "node_modules", ...pkg.split("/"));
-  const declared = existsSync(pkgDir) ? treeFromPaths(declarationPathsForPackage(pkgDir, sandbox)) : {};
+  const pkgDir = resolveAdaptPackageDir(sandbox, pkg);
+  const declared = pkgDir ? treeFromPaths(declarationPathsForPackage(pkgDir, sandbox)) : {};
   const declaredCount = flattenTree(declared).length;
   if (declaredCount >= 8) return declared;
+  if (!pkgDir || !jsEntryExists(pkgDir)) {
+    if (declaredCount > 0) return declared;
+    throw new Error(UNBUILT_PACKAGE_ERROR);
+  }
   try {
     const runtime = runtimeNpmTree(sandbox, pkg);
     return flattenTree(runtime).length > declaredCount ? runtime : declared;
   } catch (error) {
     if (declaredCount > 0) return declared;
+    if (error instanceof Error) throw wrapNpmIntrospectError(error.message);
     throw error;
   }
 }
@@ -483,9 +560,9 @@ export function introspectPython(sandbox: string, moduleName: string): ExportTre
     "walk(mod, '', 0)",
     "print(json.dumps(out))",
   ].join("\n");
-  const result = spawnSync("python3", ["-c", script, sandbox, moduleName], { encoding: "utf8", env: scrubbedEnv() });
-  if (result.status !== 0) throw new Error(result.stderr || "python introspect failed");
-  return treeFromPaths(JSON.parse(result.stdout) as string[]);
+  const result = spawnSyncPython(["-c", script, sandbox, moduleName], { encoding: "utf8", env: scrubbedEnv() });
+  if (result.status !== 0) throw new Error(String(result.stderr || "python introspect failed"));
+  return treeFromPaths(JSON.parse(String(result.stdout)) as string[]);
 }
 
 export function guessLanguage(pkg: string, explicit?: string): "ts" | "py" {

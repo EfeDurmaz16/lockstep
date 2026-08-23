@@ -491,7 +491,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** `dist/internal` is not a supported API.
 **Exemplar.** Node [packages](https://nodejs.org/docs/latest/api/packages.html). Square, Polar, Cloudflare, OpenAI, Clerk, Linear ship `exports`. Adyen 32 uses `main` only (`lib/src/index.js`).
 **Kind.** standard
-**Check.** auto: `exports` exists. auto: an unlisted path does not resolve.
+**Check.** auto: `exports` exists. auto (kit): `.` `types` and `default` are `./sdk.ts`, and `sdk.ts` has no parameter properties. auto: an unlisted path does not resolve.
 
 ### PKG-02 Types on every export leaf
 

@@ -7,7 +7,11 @@ describe("ci leftover workflow", () => {
   it("matches the recorded Harbor fail/pass proof", () => {
     const yml = readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8");
     expect(yml).toBe(renderCi());
-    expect(yml).toContain("pnpm lockstep audit --out lockstep-audit");
+    expect(yml).toContain("lockstep inspect");
+    expect(yml).toContain("lockstep generate");
+    expect(yml).toContain("lockstep check");
+    expect(yml).not.toContain("pnpm lockstep");
+    expect(yml).not.toContain("pnpm build");
     const lie = readFileSync(resolve("experiments/ci/lie.txt"), "utf8");
     const pass = readFileSync(resolve("experiments/ci/pass.txt"), "utf8");
     expect(lie).toContain("exit 1");

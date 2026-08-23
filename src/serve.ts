@@ -95,7 +95,9 @@ function firstError(op: Operation, fallback: number): number {
 }
 
 function notFoundStatus(op: Operation): number {
-  return op.errorStatuses.includes(404) ? 404 : firstError(op, 404);
+  if (op.errorStatuses.includes(404)) return 404;
+  const clientError = op.errorStatuses.find((status) => status >= 400 && status < 500 && status !== 402);
+  return clientError ?? 404;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

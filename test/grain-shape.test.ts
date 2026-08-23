@@ -148,6 +148,35 @@ describe("C4 shape pass", () => {
     expect(source).not.toContain("client.list.paginate");
   });
 
+  it("names the pip slug and keeps the import as sdk", () => {
+    const readme = files["README.md"] ?? "";
+    const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string };
+    expect(pkg.name).toBe("grain-generated-api-seed");
+    expect(files["pyproject.toml"]).toContain('name = "grain-generated-api-seed"');
+    expect(files["pyproject.toml"]).toContain('py-modules = ["sdk"]');
+    expect(readme).toContain("from sdk import");
+    expect(readme).toContain("The pip name is `grain-generated-api-seed`. The import is `sdk`.");
+    expect(readme).not.toContain("from grain_generated_api_seed import");
+  });
+
+  it("lists addToCart body fields and uses a Grain execute example", () => {
+    const mcp = files["mcp.ts"] ?? "";
+    const catalogMatch = mcp.match(/export const catalog = (\[[\s\S]*?\]) as const/);
+    expect(catalogMatch?.[1], "catalog json").toBeTruthy();
+    const catalog = JSON.parse(catalogMatch![1] ?? "[]") as Array<{
+      verb?: string;
+      resource?: string;
+      body?: string[];
+      queryParams?: string[];
+    }>;
+    const add = catalog.find((row) => row.verb === "addToCart");
+    expect(add?.resource).toBe("productCatalog");
+    expect(add?.body).toContain("quantity");
+    expect(add?.body).toContain("productId");
+    expect(mcp).not.toContain("client.customers.list()");
+    expect(mcp).toMatch(/client\.productCatalog\./);
+  });
+
   it("keeps Harbor customers.list and customers.get", () => {
     const harbor = parseOpenApi("harbor", HARBOR);
     const listed = nameOperation({ method: "get", path: "/v1/customers", kind: "list", id: "listCustomers" });

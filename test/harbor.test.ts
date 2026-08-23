@@ -55,6 +55,8 @@ describe("Harbor reference sandbox", () => {
     expect(publishedTs).toHaveLength(0);
     expect(after.findings).toHaveLength(0);
     expect(readFileSync(join(beforeDir, "ci/lockstep.yml"), "utf8")).toBe(renderCi());
-    expect(renderCi()).toContain("pnpm lockstep audit --out lockstep-audit");
+    expect(renderCi()).toContain("lockstep check");
+    expect(renderCi()).not.toContain("pnpm lockstep");
+    expect(renderCi()).not.toContain("pnpm build");
   }, 60_000);
 });

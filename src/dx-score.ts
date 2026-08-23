@@ -465,8 +465,16 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         return bad("runnable examples have no documented output");
       }
       return ok("examples labeled or documented");
-    case "PKG-01":
-      return ctx.pkg && isRecord(ctx.pkg.exports) ? ok("exports map") : bad("no exports map");
+    case "PKG-01": {
+      if (!ctx.pkg || !isRecord(ctx.pkg.exports)) return bad("no exports map");
+      if (!ctx.kit) return ok("exports map");
+      const leaf = ctx.pkg.exports["."];
+      const types = isRecord(leaf) && typeof leaf.types === "string" ? leaf.types : undefined;
+      const def = isRecord(leaf) && typeof leaf.default === "string" ? leaf.default : undefined;
+      if (types !== "./sdk.ts" || def !== "./sdk.ts") return bad("kit exports must point at ./sdk.ts");
+      if (has(ctx.ts, /constructor\s*\(\s*private readonly/)) return bad("sdk.ts uses parameter properties");
+      return ok("exports default and types are ./sdk.ts");
+    }
     case "PKG-02":
       if (!ctx.pkg) return bad("no package.json");
       return typeof ctx.pkg.types === "string" || JSON.stringify(ctx.pkg.exports ?? {}).includes("types")

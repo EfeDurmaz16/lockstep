@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info:
+  title: C10 Scratch
+  version: "1"
+paths:
+  /c10/widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id:
+                      type: string

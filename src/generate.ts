@@ -1967,7 +1967,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   });
 
   return `#!/usr/bin/env node
-import { ${className} } from "./sdk.js";
+import { ${className} } from "./sdk.ts";
 
 function print(value: unknown, jsonl: boolean, compact: boolean) {
   if (jsonl) {
@@ -2179,12 +2179,25 @@ ${methods.join("\n\n")}
 `;
 }
 
+function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): string[] {
+  if (!op.body) return [];
+  const object = asObject(op.body, schemas);
+  return object ? Object.keys(object.properties) : [];
+}
+
+function executeExample(api: ApiIR): string {
+  const picked = pickExample(api);
+  if (!picked) return "async () => undefined";
+  return `async () => ${toKitCall(api, picked.resource, picked.op).tsExpr}`;
+}
+
 function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSchema: object }[] {
   const className = clientClassName(api);
+  const example = executeExample(api);
   return [
     {
       name: "search",
-      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
+      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2199,7 +2212,7 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
       inputSchema: {
         type: "object",
         properties: {
-          code: { type: "string", description: "JavaScript async arrow function. Example: async () => client.customers.list()" },
+          code: { type: "string", description: `JavaScript async arrow function. Example: ${example}` },
         },
         required: ["code"],
       },
@@ -2225,12 +2238,14 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
       path: op.path,
       summary: op.summary ?? `${resource.name} ${aliasName(aliasesMap, resource, op)}`,
       pathParams: op.pathParams.map((param) => param.name),
+      queryParams: op.queryParams.map((param) => param.name),
+      body: catalogBodyFields(op, api.schemas),
     })),
   );
   const tools = mcpMetaTools(api);
 
   return `import { runInNewContext } from "node:vm";
-import { ${className} } from "./sdk.js";
+import { ${className} } from "./sdk.ts";
 
 export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
 
@@ -2430,6 +2445,8 @@ function generateDocs(api: ApiIR): string {
     `- Auth: ${authLabel(api)}`,
     `- Operations: ${api.source.operationCount}`,
     "",
+    `The pip name is \`${packageSlug(api)}\`. The import is \`sdk\`.`,
+    "",
   ];
   if (example) {
     const fallback = `process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)}`;
@@ -2449,7 +2466,7 @@ function generateDocs(api: ApiIR): string {
         "### TypeScript",
         "",
         "```ts",
-        `import { ${className} } from "./sdk.js";`,
+        `import { ${className} } from "./sdk.ts";`,
         "",
         `const client = new ${className}({`,
         `  baseUrl: ${fallback},`,
@@ -2489,7 +2506,7 @@ function generateDocs(api: ApiIR): string {
         "",
         "```ts",
         "// unrunnable",
-        `import { ${className} } from "./sdk.js";`,
+        `import { ${className} } from "./sdk.ts";`,
         example.ts,
         "```",
         "",
@@ -2607,11 +2624,11 @@ Do not load every endpoint into context. This API has ${api.source.operationCoun
 
 Two tools. Token is \`LOCKSTEP_TOKEN\`.
 
-1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, operationId}). Return only matching rows.
+1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
 2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
 
 Example search: \`async () => spec.filter((op) => op.resource === "customers")\`
-Example execute: \`async () => client.customers.list()\`
+Example execute: \`${executeExample(api)}\`
 
 ## CLI
 
@@ -2681,7 +2698,7 @@ function generatePackageJson(api: ApiIR): string {
       },
       types: "./sdk.ts",
       sideEffects: false,
-      engines: { node: ">=18" },
+      engines: { node: ">=22" },
     },
     null,
     2,

@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess, type SpawnOptions, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
 
 export const DEFAULT_PYTHON_FLOOR = "3.9";
 export const PYTHON_CEILING = "3.13";
@@ -77,4 +77,13 @@ export function spawnPython(
   const { floor, ...spawnOpts } = options;
   const { command, args } = pythonArgv(floor);
   return spawn(command, [...args, ...scriptArgs], { stdio: ["pipe", "pipe", "pipe"], ...spawnOpts });
+}
+
+export function spawnSyncPython(
+  scriptArgs: string[],
+  options: SpawnSyncOptions & { floor?: PythonFloor | string } = {},
+): SpawnSyncReturns<string | Buffer> {
+  const { floor, ...spawnOpts } = options;
+  const { command, args } = pythonArgv(floor);
+  return spawnSync(command, [...args, ...scriptArgs], spawnOpts);
 }

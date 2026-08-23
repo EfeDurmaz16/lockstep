@@ -1,16 +1,19 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   adaptPublished,
+  adaptPythonCommand,
   defaultRegistryPath,
+  flattenExportTree,
   installPublished,
   introspectNpm,
   loadRegistry,
   mapOpsToExports,
   formatAdapt,
   matchingRegistryPackages,
+  publishedInstallError,
   surfaceLagFromMappings,
   officialPolarRoutes,
   polarRouteFromOperationId,
@@ -211,6 +214,71 @@ describe("adapt draft", () => {
     const text = formatAdapt("@solana/pay-kit", result.mappings);
     expect(text).toContain("0/5 mapped");
     expect(text).toContain("suggested GET /api/v1/fortune → cli.sessions.store.list (low)");
+  });
+
+  it("spawns Python through the floor helper, never bare python3 (F16)", () => {
+    const install = adaptPythonCommand(["-m", "pip", "install", "solana-pay-kit"]);
+    const introspect = adaptPythonCommand(["-c", "print(1)"]);
+    expect(install.command).not.toBe("python3");
+    expect(introspect.command).not.toBe("python3");
+    expect(install.command).toBe("uv");
+    expect(install.args[0]).toBe("run");
+    expect(install.args).toContain("--python");
+    expect(introspect.command).toBe("uv");
+    expect(introspect.args).toContain("--python");
+  });
+
+  it("introspects --from-dir from declarations when dist is missing (F15)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-unbuilt-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({
+        name: "unbuilt-sdk",
+        exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
+      }),
+    );
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "src", "index.d.ts"),
+      `export declare class Widgets {
+  get(id: string): Promise<unknown>;
+  list(): Promise<unknown>;
+}
+`,
+    );
+    const tree = introspectNpm(dir, "unbuilt-sdk");
+    expect(flattenExportTree(tree)).toEqual(expect.arrayContaining(["widgets.get", "widgets.list"]));
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("names an unbuilt checkout when there is no dist and no declarations (F15)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-nodist-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({
+        name: "empty-sdk",
+        exports: { ".": "./dist/index.js" },
+      }),
+    );
+    expect(() => introspectNpm(dir, "empty-sdk")).toThrow(/unbuilt|no dist|declaration/i);
+    try {
+      introspectNpm(dir, "empty-sdk");
+    } catch (error) {
+      expect(String(error)).not.toMatch(/MODULE_NOT_FOUND/);
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("points at --from-dir when the registry has no matching distribution (F17)", () => {
+    const pip = publishedInstallError(
+      "ERROR: No matching distribution found for solana-pay-kit (from versions: none)\n" + "hint\n".repeat(40),
+      "py",
+    );
+    expect(pip.message).toMatch(/--from-dir|not on the registry/);
+    expect(pip.message.length).toBeLessThan(200);
+    expect(pip.message).not.toMatch(/from versions/);
+    const npm = publishedInstallError("npm ERR! code E404\nnpm ERR! 404 Not Found - GET https://registry.npmjs.org/nope", "ts");
+    expect(npm.message).toMatch(/--from-dir|not on the registry/);
   });
 
   it("keeps honest PayKit static exports at 0/5 (F19)", () => {
