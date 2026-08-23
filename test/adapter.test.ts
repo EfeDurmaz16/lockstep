@@ -14,6 +14,22 @@ describe("published client adapter", () => {
     expect(list?.altMethods).toContain("customers_list");
   });
 
+  it("uses the same semantic resource and method names as generated clients", () => {
+    const grain = parseOpenApi(
+      "grain",
+      readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8"),
+    );
+    const routes = routesFromIr(grain);
+    expect(routes.find((route) => route.operationId === "ProductCatalog.list")).toMatchObject({
+      resource: "productCatalog",
+      method: "list",
+    });
+    expect(routes.find((route) => route.operationId === "ProductCatalog.addToCart")).toMatchObject({
+      resource: "productCatalog",
+      method: "addToCart",
+    });
+  });
+
   it("calls a kwargs SDK the way Polar and Stripe do", async () => {
     const seen: unknown[] = [];
     const client = {

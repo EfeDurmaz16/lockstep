@@ -1,11 +1,13 @@
 import type { ApiIR, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
+import { nameOperation } from "./semantic-name.js";
 
 export type CallStyle = "lockstep" | "kwargs";
 
 export interface AdapterRoute {
   operationId: string;
   resource: string;
+  altResources?: string[];
   method: string;
   altMethods: string[];
   pathParams: string[];
@@ -37,12 +39,18 @@ function camelTail(id: string): string {
 export function routesFromIr(api: ApiIR): AdapterRoute[] {
   return api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const method = uniqueKind(resource, op);
+      const legacyResource = jsIdent(resource.name);
+      const legacyMethod = uniqueKind(resource, op);
+      const named = nameOperation(op);
+      const method = named.method;
       const tail = camelTail(op.id);
-      const alts = [...new Set([method, tail, jsIdent(op.id), pyIdent(op.id)].filter((name) => name && name !== method))];
+      const alts = [
+        ...new Set([legacyMethod, tail, jsIdent(op.id), pyIdent(op.id)].filter((name) => name && name !== method)),
+      ];
       return {
         operationId: op.id,
-        resource: jsIdent(resource.name),
+        resource: named.resource,
+        altResources: legacyResource === named.resource ? [] : [legacyResource],
         method,
         altMethods: alts,
         pathParams: op.pathParams.map((param) => param.name),
@@ -79,12 +87,14 @@ export function pickFunction(client: Record<string, unknown>, route: AdapterRout
   for (const root of clientRoots(client)) {
     const direct = root[route.operationId] ?? root[jsIdent(route.operationId)];
     if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(root);
-    const ns = root[route.resource];
-    if (ns && typeof ns === "object") {
-      const record = ns as Record<string, unknown>;
-      for (const name of [route.method, ...route.altMethods]) {
-        const fn = record[name];
-        if (typeof fn === "function") return (fn as (...args: unknown[]) => unknown).bind(ns);
+    for (const resource of [route.resource, ...(route.altResources ?? [])]) {
+      const ns = root[resource];
+      if (ns && typeof ns === "object") {
+        const record = ns as Record<string, unknown>;
+        for (const name of [route.method, ...route.altMethods]) {
+          const fn = record[name];
+          if (typeof fn === "function") return (fn as (...args: unknown[]) => unknown).bind(ns);
+        }
       }
     }
   }

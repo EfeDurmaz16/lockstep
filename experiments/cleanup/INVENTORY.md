@@ -4,7 +4,7 @@ Law: `docs/cleanup-campaign-prompt.md`. This list was frozen before the first cl
 
 KNOWN stands in for "an unfixed Lockstep defect already named by a campaign." It looks wrong if two corpus rows with one cause are silently collapsed after a fix, or if an external defect is counted as ours.
 
-KNOWN baseline: **22**. Not ours: **3**. The five scale generator rows and eight scale harness rows stay separate so M3CFULL can be reconciled to 38/51.
+KNOWN baseline: **22**. Discovered after C1: **3**. Not ours: **3**. The five scale generator rows and eight scale harness rows stay separate so M3CFULL can be reconciled to 38/51.
 
 | Id | Class | Defect | Source | Evidence | Written size |
 | --- | --- | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ KNOWN baseline: **22**. Not ours: **3**. The five scale generator rows and eight
 | GEN-08 | generator | The SSE Python kit fails PY-05 streaming iteration. | `experiments/polish/REPORT.md` | The frozen SSE DX row still reports PY-05 as fail. | Not written |
 | GEN-09 | generator | SSE and content type do not inform operation kind, so stream-like GETs stay `list`. | `experiments/friction/REPORT.md` | F29 leaves fortune, joke, and stream as kind `list`. | A week |
 | GEN-10 | generator | `lockstep init` writes a Customer API stub when the real spec is outside the project directory. | `experiments/outside/FRESH2.md` | A blind tarball install had to copy the parent `openapi.json` and edit `api.spec`. | Hours |
+| GEN-11 | generator | A Zoom resource and operation both named `accounts` collide in the generated TypeScript client. | `experiments/cleanup/C2.md` | After HAR-08 closed, Claim 2 exits with `client.accounts is not a function`. | Not written |
 | HAR-01 | harness | Pagination schema checking rejects nullable `next` and `previous`. | `experiments/scale/CLASS.md` | Buttondown Claim 1 expected a union and observed null. | Not written |
 | HAR-02 | harness | The docs runner counts an unlabeled executable fence as a failed example instead of executing it. | `experiments/scale/CLASS.md` | Hetzner Claims 1 to 3 pass; Claim 4 reports an unlabeled example was skipped. | Not written |
 | HAR-03 | harness | Incident.io has no published-adapter lookup for Custom Fields V1 Create. | `experiments/scale/CLASS.md` | Claim 1 says the published client did not execute because no adapter was found. | Not written |
@@ -27,6 +28,8 @@ KNOWN baseline: **22**. Not ours: **3**. The five scale generator rows and eight
 | HAR-07 | harness | GitHub adapter lookup misses `users/check-blocked`. | `experiments/scale/CLASS.md` | The post-S4 row compiles, then Claim 1 reports no adapter. | Not written |
 | HAR-08 | harness | Zoom adapter lookup misses `accounts`. | `experiments/scale/CLASS.md` | The post-S4 row compiles, then Claim 1 reports no adapter. | Not written |
 | HAR-09 | harness | `lockstep propose` leaves `TODO_symbol` when a path parameter has no example, enum, or default. | `experiments/friction/REPORT.md` | F23 produces a needs-human quote scenario and trust receives a 404. | Hours |
+| HAR-10 | harness | Python check dispatch picks a different operation when semantic names collide across API versions or route groups. | `experiments/cleanup/C2.md` | After adapter lookup closed, incident-io, GitHub, and Zoom Python calls hit valid but wrong paths. | Not written |
+| HAR-11 | harness | GitHub lifecycle replay disagrees on request content type after the adapter lookup fix. | `experiments/cleanup/C2.md` | Claim 1 expects no content type and generated Python sends `application/json` on get-updated. | Not written |
 | DOC-01 | docs | The top-level README and getting-started page begin with the compiler-repository install instead of the tarball consumer path. | `experiments/outside/FRESH2.md` | A blind tarball user had to find `docs/install.md` to install. | Hours |
 | DOC-02 | docs | The cold-install docs pack omits pages linked by README and getting-started. | `experiments/outside/FRESH2.md` | `ci.md`, `security.md`, `limitations.md`, and `change-impact.md` were linked but absent. | Hours |
 | DOC-03 | docs | Init and generated docs mention `LOCKSTEP_TOKEN` even when the spec declares no authentication. | `experiments/outside/FRESH2.md` | Grain says auth none but its next step, README, and sample still request the token. | Hours |
@@ -38,10 +41,10 @@ KNOWN baseline: **22**. Not ours: **3**. The five scale generator rows and eight
 
 | Class | Open |
 | --- | ---: |
-| generator | 10 |
-| harness | 9 |
+| generator | 11 |
+| harness | 11 |
 | docs | 3 |
-| **KNOWN** | **22** |
+| **tracked Lockstep defects** | **25** |
 | not-ours | 3 |
 
 `GEN-01` and `GEN-02` are one suspected cause but two measured corpus rows. `GEN-04` and `GEN-05` are two symptoms that C3 must prove share a cause before choosing one or two fixes.
