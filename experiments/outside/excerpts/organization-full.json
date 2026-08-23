@@ -1,0 +1,46 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GitHub organization-full excerpt for O2",
+    "version": "0"
+  },
+  "paths": {
+    "/orgs/{org}": {
+      "get": {
+        "operationId": "orgs/get",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/organization-full" }
+              }
+            }
+          },
+          "404": { "description": "not found" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "organization-full": {
+        "type": "object",
+        "properties": {
+          "login": { "type": "string", "example": "github" },
+          "company": { "type": "string", "example": "GitHub" },
+          "email": { "type": "string", "format": "email", "example": "octocat@github.com" },
+          "twitter_username": { "type": "string", "nullable": true }
+        }
+      }
+    }
+  }
+}
