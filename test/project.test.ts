@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { customerTemplatePath, findProject, isCompilerTree, loadProjectFile, packageRoot, resolveProject, resolveUserPath } from "../src/project.js";
+import { customerTemplatePath, findProject, isCompilerTree, loadProjectFile, packageRoot, resolveInvocationOut, resolveProject, resolveUserPath } from "../src/project.js";
 
 describe("project config", () => {
   it("loads api.spec, generate.out, and evolve paths from lockstep.yaml", () => {
@@ -93,5 +93,13 @@ describe("project config", () => {
     const spec = join(invoked, "openapi.json");
     writeFileSync(spec, "{}\n");
     expect(resolveUserPath("./openapi.json", packageRoot(), invoked)).toBe(spec);
+  });
+
+  it("writes a missing relative out path into the invoked directory (F02)", () => {
+    const invoked = mkdtempSync(join(tmpdir(), "lockstep-out-"));
+    const compiler = packageRoot();
+    expect(resolveInvocationOut("./scenarios/proposed.yaml", compiler, invoked)).toBe(join(invoked, "scenarios/proposed.yaml"));
+    expect(resolveInvocationOut("./adapters/typescript.ts", compiler, invoked)).toBe(join(invoked, "adapters/typescript.ts"));
+    expect(resolveUserPath("./scenarios/proposed.yaml", compiler, invoked)).toBe(resolve(compiler, "scenarios/proposed.yaml"));
   });
 });

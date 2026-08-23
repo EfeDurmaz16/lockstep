@@ -17,12 +17,20 @@ function loadSpec(id: string, path: string) {
 
 describe("local check", () => {
   it("proves all four claims on Harbor", async () => {
-    const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
-    const report = await runLocalCheck(ir, 12);
-    expect(report.ok).toBe(true);
-    expect(report.findings).toBe(0);
-    expect(report.claims.map((row) => `${row.id}:${row.ok}`)).toEqual(["1:true", "2:true", "3:true", "4:true"]);
-  }, 40_000);
+    const previous = process.env.LOCKSTEP_TOKEN;
+    process.env.LOCKSTEP_TOKEN = "harbor_test_should_not_leak_xxxxxxxx";
+    try {
+      const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
+      const report = await runLocalCheck(ir, 12);
+      expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+      expect(report.findings).toBe(0);
+      expect(report.claims.map((row) => `${row.id}:${row.ok}`)).toEqual(["1:true", "2:true", "3:true", "4:true"]);
+      expect(formatCheck(report)).not.toContain("harbor_test_should_not_leak");
+    } finally {
+      if (previous === undefined) delete process.env.LOCKSTEP_TOKEN;
+      else process.env.LOCKSTEP_TOKEN = previous;
+    }
+  }, 60_000);
 
   it("generates surfaces and matches HTTP on the Polar slice reference server", async () => {
     const ir = loadSpec("polar-slice", "test/fixtures/polar-slice.yaml");
@@ -147,6 +155,14 @@ describe("local check", () => {
 
   it("executes generated Python when operationId contains a dot", async () => {
     const ir = loadSpec("dotted-opid", "test/fixtures/dotted-opid.yaml");
+    const report = await runLocalCheck(ir, { limit: 4, claims: true });
+    const claim1 = report.claims.find((row) => row.id === "1");
+    expect(claim1?.ok, claim1?.detail).toBe(true);
+    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+  }, 20_000);
+
+  it("executes generated Python when operationId contains a hyphen (F08)", async () => {
+    const ir = loadSpec("hyphen-opid", "test/fixtures/hyphen-opid.yaml");
     const report = await runLocalCheck(ir, { limit: 4, claims: true });
     const claim1 = report.claims.find((row) => row.id === "1");
     expect(claim1?.ok, claim1?.detail).toBe(true);

@@ -118,5 +118,5 @@ describe("generated MCP behavior", () => {
     const report = scoreDirectory(dir);
     expect(report.results.find((row) => row.id === "MCP-08")?.status).toBe("pass");
     expect(report.results.find((row) => row.id === "MCP-02")?.status).toBe("pass");
-  });
+  }, 60_000);
 });

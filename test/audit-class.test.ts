@@ -57,6 +57,11 @@ describe("classifyFindingClass", () => {
     );
     expect(classifyFindingClass("cannot load adapter")).toBe("harness");
     expect(classifyFindingClass("empty adapter")).toBe("harness");
+    expect(
+      classifyFindingClass(
+        "AttributeError: adapter does not define class PayKitPlaygroundPublished; found: no classes. Set clients[].className in lockstep.yaml.",
+      ),
+    ).toBe("harness");
   });
 
   it("labels a request path lie as a client defect", () => {

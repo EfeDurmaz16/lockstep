@@ -21,7 +21,7 @@ export type Surface = "http" | "ts" | "py" | "cli";
 export type FindingClass = "client" | "spec" | "harness";
 
 const HARNESS_CLASS_RE =
-  /importerror|modulenotfounderror|cannot load|no adapter|empty adapter|did not execute/i;
+  /importerror|modulenotfounderror|cannot load|no adapter|empty adapter|did not execute|does not define class|no classes/i;
 const HARNESS_DID_NOT_RUN_RE =
   /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i;
 
@@ -427,7 +427,7 @@ if Client is None:
         Client = _cands[0]
     else:
         raise AttributeError("adapter does not define class ${className}; found: " + (", ".join(c.__name__ for c in _cands) or "no classes") + ". Set clients[].className in lockstep.yaml.")
-token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
+token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
 client = Client(${JSON.stringify(options.baseUrl)}, token)
 routes = json.loads(${JSON.stringify(JSON.stringify(Object.fromEntries(routesFromIr(api).map((route) => [route.operationId, route]))))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
@@ -436,7 +436,11 @@ out = []
 
 def pick(route):
     op = route["operationId"]
-    for key in (op, op.replace(":", "_"), op.replace(".", "_"), op.replace(":", "_").replace(".", "_")):
+    keys = [op]
+    for sep in (":", ".", "-"):
+        keys.append(op.replace(sep, "_"))
+    keys.append(op.replace(":", "_").replace(".", "_").replace("-", "_"))
+    for key in dict.fromkeys(keys):
         fn = getattr(client, key, None)
         if callable(fn):
             return fn
@@ -511,6 +515,7 @@ print(json.dumps(out, default=as_jsonable))
       env: {
         ...process.env,
         LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
+        ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
       },
     });
     let stdout = "";

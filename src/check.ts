@@ -13,6 +13,7 @@ import { coverageOf, proposeScenarios, type ProposedScenario } from "./propose.j
 import { startReferenceServer } from "./serve.js";
 import { executeScenario, type ClientTarget } from "./scenario.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
+import { redactString } from "./redact.js";
 
 export interface ClaimResult {
   id: "1" | "2" | "3" | "4";
@@ -167,7 +168,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const run = await executeScenario(ir, scenario, { baseUrl: server.url, token: server.token }, clients);
       findings += run.report.mismatches.length;
       for (const mismatch of run.report.mismatches) {
-        causes.push(`${scenario.name} / ${mismatch.label ?? mismatch.surface} / ${mismatch.step}: ${mismatch.cause}`);
+        causes.push(redactString(`${scenario.name} / ${mismatch.label ?? mismatch.surface} / ${mismatch.step}: ${mismatch.cause}`));
       }
     }
     claims.push({

@@ -347,6 +347,8 @@ paths:
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
     expect(files["AGENTS.md"]).toContain("lockstep check");
     expect(files["AGENTS.md"]).toContain("lockstep generate");
+    expect(files["sdk.py"]).toContain('self.token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)');
+    expect(files["sdk.py"]).not.toContain("self.token = token if token is not None else os.environ.get(\"LOCKSTEP_TOKEN\")");
   });
 
   it("python lie nulls email on get", () => {

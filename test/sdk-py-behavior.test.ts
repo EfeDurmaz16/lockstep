@@ -78,6 +78,32 @@ describe("generated Python client behavior", () => {
     expect(generateSurfaces(ir).files["pyproject.toml"]).toContain("httpx");
   });
 
+  it("does not take LOCKSTEP_TOKEN when the caller passed an empty token (N01)", async () => {
+    const dir = writeHarborPy();
+    const seen: string[] = [];
+    const server = await listen((req, res) => {
+      seen.push(String(req.headers.authorization ?? ""));
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A" }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `
+client = Client(${JSON.stringify(server.url)}, "")
+client.customers.get("c1")
+print(json.dumps({"auth": (client.last_request or {}).get("headers", {}).get("authorization")}))
+`,
+        { LOCKSTEP_TOKEN: "harbor_test_should_not_leak_xxxxxxxx" },
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({ auth: null });
+      expect(seen).toEqual([""]);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("throws NotFoundError on 404 against a real HTTP status", async () => {
     const dir = writeHarborPy();
     const missing = await listen((_req, res) => {

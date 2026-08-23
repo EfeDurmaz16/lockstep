@@ -30,7 +30,7 @@ import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatri
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
-import { findProject, invocationCwd, isCompilerTree, packageRoot, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
+import { findProject, invocationCwd, isCompilerTree, packageRoot, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
 import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
@@ -163,6 +163,19 @@ function loadProjectApi(argv: string[]): ApiIR {
   return loadOpenApi(specFrom(argv, project), project?.overlay);
 }
 
+function userFile(file: string): string {
+  return resolveUserPath(file, process.cwd(), invocationCwd());
+}
+
+function userOut(file: string): string {
+  return resolveInvocationOut(file, process.cwd(), invocationCwd());
+}
+
+function generateOutOf(argv: string[], project?: ProjectConfig): string {
+  const outFlag = arg("--out", argv);
+  return outFlag ? userOut(outFlag) : (project?.generateOut ?? userOut("generated"));
+}
+
 function writeJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
@@ -182,7 +195,7 @@ async function ingest(argv: string[]): Promise<void> {
 async function generate(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
-  const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
+  const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
@@ -206,7 +219,7 @@ async function generate(argv: string[]): Promise<void> {
 async function polish(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
-  const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
+  const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
@@ -245,7 +258,7 @@ async function polish(argv: string[]): Promise<void> {
 async function upgrade(argv: string[]): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
-  const out = resolve(arg("--out", argv) ?? project?.generateOut ?? "generated");
+  const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
@@ -647,7 +660,7 @@ async function main(): Promise<void> {
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
-    const out = resolve(arg("--out", argv) ?? "scenarios/proposed.yaml");
+    const out = userOut(arg("--out", argv) ?? "scenarios/proposed.yaml");
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, proposedYaml(ir, limit));
     const coverage = coverageOf(ir, proposeScenarios(ir, limit));
@@ -673,18 +686,19 @@ async function main(): Promise<void> {
     if (!pkg) usage();
     refuseRemotePackage(pkg);
     const project = projectOf(argv);
-    const specPath = arg("--spec", argv) ?? project?.spec;
+    const specPath = arg("--spec", argv) ? userFile(arg("--spec", argv)!) : project?.spec;
     if (!specPath) missingSpec();
     const language = guessLanguage(pkg, arg("--language", argv));
-    const ir = loadOpenApi(resolve(specPath), project?.overlay);
+    const ir = loadOpenApi(specPath, project?.overlay);
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
     let tree: ExportTree = {};
     if (exportsPath) {
-      tree = JSON.parse(readFileSync(resolve(exportsPath), "utf8")) as ExportTree;
+      tree = JSON.parse(readFileSync(userFile(exportsPath), "utf8")) as ExportTree;
     } else if (fromDir) {
-      tree = language === "py" ? introspectPython(resolve(fromDir), arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(resolve(fromDir), pkg);
+      const loaded = userFile(fromDir);
+      tree = language === "py" ? introspectPython(loaded, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(loaded, pkg);
     } else {
       const sandbox = installPublished(pkg, language, arg("--sandbox", argv));
       tree = language === "py" ? introspectPython(sandbox, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(sandbox, pkg);
@@ -698,10 +712,11 @@ async function main(): Promise<void> {
       importName: arg("--import", argv),
       ctor: arg("--ctor", argv),
     });
-    const out = resolve(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
+    const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, result.source);
-    upsertRegistry(resolve(arg("--registry", argv) ?? defaultRegistryPath()), result.entry);
+    const registryFlag = arg("--registry", argv);
+    upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
     process.stdout.write(formatAdapt(pkg, result.mappings, out));
     return;
   }

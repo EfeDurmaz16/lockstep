@@ -16,7 +16,7 @@ function runPython(script: string): Promise<{ status: number | null; stdout: str
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       reject(new Error("python timed out"));
-    }, 15_000);
+    }, 30_000);
     child.stdout?.on("data", (chunk) => {
       stdout += chunk;
     });

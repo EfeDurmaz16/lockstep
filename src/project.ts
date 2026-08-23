@@ -98,6 +98,13 @@ export function resolveUserPath(file: string, cwd: string, invoked: string): str
   return resolve(cwd, file);
 }
 
+export function resolveInvocationOut(file: string, cwd: string, invoked: string): string {
+  if (!file) return file;
+  if (file.startsWith("/") || /^[A-Za-z]:[\\/]/.test(file)) return resolve(file);
+  if (isCompilerTree(cwd) && resolve(invoked) !== resolve(cwd)) return resolve(invoked, file);
+  return resolve(cwd, file);
+}
+
 export function loadProjectFile(path: string): ProjectConfig {
   const resolved = resolve(path);
   const text = readFileSync(resolved, "utf8");

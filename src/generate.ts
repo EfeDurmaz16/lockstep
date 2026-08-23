@@ -1690,7 +1690,7 @@ def _retry_delay(attempt: int, headers: object) -> float:
 class ${className}:
     def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
         self.base_url = base_url.rstrip("/")
-        self.token = token if token is not None else os.environ.get("LOCKSTEP_TOKEN")
+        self.token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
@@ -1787,7 +1787,7 @@ ${pyListAll.join("\n\n")}
 class ${asyncClassName}:
     def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
         self.base_url = base_url.rstrip("/")
-        self.token = token if token is not None else os.environ.get("LOCKSTEP_TOKEN")
+        self.token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
