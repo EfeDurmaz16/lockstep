@@ -94,7 +94,7 @@ describe("P3 cluster A surface", () => {
     expect(a).not.toMatch(/^\s+\* operationId:/m);
     const corpus = JSON.parse(readFileSync("experiments/semantic/pairs.json", "utf8")) as { pairs: SemanticPair[] };
     const scored = scoreNamedPairs(corpus.pairs);
-    expect(scored.heldOut.agree).toBeGreaterThan(39);
+    expect(scored.heldOut.agree).toBeGreaterThanOrEqual(125);
     const named = nameOperation(
       { method: "get", path: "/v1/customers/{id}", kind: "get", id: "x" },
       { methods: { "GET /v1/customers/{id}": "retrieve" } },

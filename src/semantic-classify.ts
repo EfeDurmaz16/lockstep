@@ -1,5 +1,13 @@
 import type { ApiIR, HttpMethod, Operation, OperationKind } from "./ir.js";
-import { isNoiseSegment, isVersionSegment } from "./shape.js";
+import {
+  pathForNaming,
+  roleFromVerbLeaf,
+  shapeSegments,
+  skipContainers,
+  staticPathSegments,
+} from "./shape.js";
+
+export { pathForNaming, staticPathSegments };
 
 /** Closed list from the S1 train split. Roles under ~30 train pairs stay thin. */
 export const CLOSED_ROLES = ["list", "get", "create", "update", "delete", "action"] as const;
@@ -31,23 +39,6 @@ export interface ClassifyReport {
   residual: Array<{ path: string; method: string; reason: string }>;
 }
 
-export function pathForNaming(path: string): string {
-  return path.split("#")[0]?.split("?")[0] ?? path;
-}
-
-export function staticPathSegments(path: string): string[] {
-  const raw = pathForNaming(path).replace(/^\//, "").split("/").filter(Boolean);
-  const out: string[] = [];
-  for (const part of raw) {
-    if (part.startsWith("{") && part.endsWith("}")) continue;
-    for (const bit of part.split(".")) {
-      if (!bit || isVersionSegment(bit) || isNoiseSegment(bit)) continue;
-      out.push(bit);
-    }
-  }
-  return out;
-}
-
 export function isRpcPath(path: string): boolean {
   const clean = pathForNaming(path);
   return !clean.includes("{") && clean.includes(".");
@@ -59,6 +50,8 @@ function lastIsParam(path: string): boolean {
 }
 
 export function roleFromHttp(method: HttpMethod, path: string): ClosedRole {
+  const shaped = shapeSegments(path);
+  if (shaped.peeled && shaped.leaf) return roleFromVerbLeaf(shaped.leaf);
   if (/health|ready|livez|readyz/i.test(path)) return "action";
   const hasId = /\{[^}]+\}/.test(path);
   if (method === "get" && (!hasId || !lastIsParam(path))) return "list";
@@ -87,18 +80,29 @@ export function classify(op: Pick<Operation, "method" | "path" | "kind" | "id">)
       residual: implied === "action",
     };
   }
+  const shaped = shapeSegments(op.path);
+  if (shaped.peeled) {
+    const implied = shaped.leaf ? roleFromVerbLeaf(shaped.leaf) : role;
+    return {
+      role: implied,
+      entity: shaped.entity,
+      parent: shaped.parents.length ? shaped.parents.join(".") : undefined,
+      action: implied === "action" ? shaped.leaf : undefined,
+      confidence: implied === op.kind ? "high" : "medium",
+      residual: implied === "action",
+    };
+  }
   if (role === "action" && segments.length >= 2) {
-    const action = segments.at(-1) ?? "run";
-    const entity = segments.at(-2) ?? action;
-    const parent = segments.length > 2 ? segments.slice(0, -2).join(".") : undefined;
+    const usable = skipContainers(segments);
+    const action = usable.at(-1) ?? "run";
+    const entity = usable.length >= 2 ? (usable.at(-2) ?? action) : action;
+    const parent = usable.length > 2 ? usable.slice(0, -2).join(".") : undefined;
     return { role: "action", entity, parent, action, confidence: "high", residual: true };
   }
-  const entity = segments.at(-1) ?? "root";
-  const parent = segments.length > 1 ? segments.slice(0, -1).join(".") : undefined;
   return {
     role,
-    entity,
-    parent,
+    entity: shaped.entity,
+    parent: shaped.parents.length ? shaped.parents.join(".") : undefined,
     confidence: role === op.kind ? "high" : "medium",
     residual: role === "action",
   };

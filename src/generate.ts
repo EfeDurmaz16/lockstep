@@ -838,8 +838,7 @@ function tsSurfaceDoc(
         : "The operation response.";
     lines.push(`${indent} * @returns ${ret}`);
   }
-  const pager = alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js;
-  const ns = pager ? resource.name : surfaceNs(op, "js");
+  const ns = surfaceNs(op, "js") || resource.name;
   const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
   if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
   lines.push(`${indent} */`);
@@ -1940,7 +1939,12 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
       };
     }),
   );
-  const resourceHelp = Object.fromEntries(api.resources.map((resource) => [resource.name, cliResourceHelp(resource, aliasesMap)]));
+  const resourceHelp = Object.fromEntries(
+    api.resources.map((resource) => [
+      resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name,
+      cliResourceHelp(resource, aliasesMap),
+    ]),
+  );
   const rootHelp = cliRootHelp(api, aliasesMap);
 
   const switchCases = commands.map((cmd) => {
@@ -1994,7 +1998,7 @@ function parseArgs(argv: string[]) {
 
 const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
 const ROOT_HELP = ${JSON.stringify(rootHelp)};
-const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(api.resources.map((resource) => [resource.name, resource.operations.map((op) => aliasName(aliasesMap, resource, op))])))};
+const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(api.resources.map((resource) => [resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name, resource.operations.map((op) => aliasName(aliasesMap, resource, op))])))};
 const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
 
 function writeCompletion(shell: string) {

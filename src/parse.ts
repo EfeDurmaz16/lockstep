@@ -13,7 +13,7 @@ import type {
   Schema,
 } from "./ir.js";
 import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from "./schema.js";
-import { firstUsableTag, resourceName, sortResources, tagShares } from "./shape.js";
+import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
 const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
@@ -222,17 +222,7 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
 }
 
 function inferKind(method: HttpMethod, path: string): OperationKind {
-  if (/health|ready|livez|readyz/i.test(path)) return "action";
-  const parts = path.split("/").filter(Boolean);
-  const last = parts.at(-1) ?? "";
-  const lastIsParam = last.startsWith("{");
-  const hasId = /\{[^}]+\}/.test(path);
-  if (method === "get" && (!hasId || !lastIsParam)) return "list";
-  if (method === "get") return "get";
-  if (method === "post" && (!hasId || !lastIsParam)) return "create";
-  if (method === "patch" || method === "put") return "update";
-  if (method === "delete") return "delete";
-  return "action";
+  return kindFromPath(method, path);
 }
 
 function singularize(name: string): string {
@@ -463,7 +453,13 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
   const grouped = new Map<string, Resource>();
   pending.forEach((item, index) => {
     const tag = firstUsableTag(item.tags);
-    const resName = resourceName(item.path, item.tags, tag ? shares.get(tag) ?? 0 : 0, pending.length);
+    const resName = resourceName(
+      item.path,
+      item.tags,
+      tag ? shares.get(tag) ?? 0 : 0,
+      pending.length,
+      asString(item.op.operationId) || undefined,
+    );
     const resource = grouped.get(resName) ?? {
       name: resName,
       singular: singularize(resName),

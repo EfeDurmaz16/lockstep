@@ -127,6 +127,6 @@ describe("S3 naming policy", () => {
     const corpus = JSON.parse(readFileSync("experiments/semantic/pairs.json", "utf8")) as { pairs: SemanticPair[] };
     const scored = scoreNamedPairs(corpus.pairs);
     expect(scored.heldOut.total).toBe(2451);
-    expect(scored.heldOut.agree).toBeGreaterThan(39);
+    expect(scored.heldOut.agree).toBeGreaterThanOrEqual(125);
   });
 });

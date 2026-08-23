@@ -1,4 +1,5 @@
 import type { Operation } from "./ir.js";
+import { authoredMethodField, authoredResourceField } from "./shape.js";
 import { classify, staticPathSegments, type ClosedRole } from "./semantic-classify.js";
 import { namesAgree, type SemanticPair } from "./semantic.js";
 
@@ -47,9 +48,18 @@ export function joinResource(segments: string[]): string {
 export function nameOperation(op: Pick<Operation, "method" | "path" | "kind" | "id">, overlay?: NamingOverlay): NamedOperation {
   const row = classify(op);
   const parentSegs = row.parent ? row.parent.split(".") : [];
-  const resource = joinResource([...parentSegs, row.entity]);
+  const authoredResource = authoredResourceField(row.entity, op.id);
+  const resource =
+    authoredResource && parentSegs.length === 0
+      ? authoredResource
+      : joinResource([...parentSegs, row.entity]);
   const segments = staticPathSegments(op.path);
-  let method = row.role === "action" ? camelSeg(row.action ?? segments.at(-1) ?? "run") : ROLE_LEAF[row.role];
+  const leaf = row.action ?? segments.at(-1) ?? "run";
+  let method = row.role === "action" ? camelSeg(leaf) : ROLE_LEAF[row.role];
+  if (row.role === "action") {
+    const authoredMethod = authoredMethodField(row.entity, leaf, op.id);
+    if (authoredMethod) method = authoredMethod;
+  }
   if (row.role === "action" && segments.length <= 1 && (op.method === "get" || op.method === "delete")) {
     method = op.method;
   }

@@ -1,0 +1,171 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { formatInspect } from "../src/adapter.js";
+import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { classify } from "../src/semantic-classify.js";
+import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
+import { kindFromPath, pathResourceName, shapeSegments } from "../src/shape.js";
+import type { SemanticPair } from "../src/semantic.js";
+
+const GRAIN = readFileSync("test/fixtures/grain-commerce.openapi.json", "utf8");
+const HARBOR = readFileSync("examples/harbor/openapi.yaml", "utf8");
+
+const PAGER_LOCK = `
+openapi: 3.0.3
+info: { title: Pager Lock, version: "1" }
+paths:
+  /__fw/resources/catalog/list:
+    get:
+      operationId: Catalog.list
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: object } }
+                  cursor: { type: string }
+`;
+
+describe("C4 shape pass", () => {
+  const ir = parseOpenApi("grain", GRAIN);
+  const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+  const ts = files["sdk.ts"] ?? "";
+  const cli = files["cli.ts"] ?? "";
+  const byPath = new Map(ir.resources.flatMap((resource) => resource.operations.map((op) => [op.path, { resource, op }])));
+
+  it("keeps the Grain fixture as a committed spec", () => {
+    expect(GRAIN).toContain("/__grain/resources/productcatalog/list");
+    expect(GRAIN).toContain("ProductCatalog.addToCart");
+    expect(GRAIN).not.toContain("x-lockstep");
+  });
+
+  it("peels verb leaves and skips group prefixes without a Grain-only branch", () => {
+    const list = shapeSegments("/__fw/resources/productcatalog/list");
+    expect(list).toMatchObject({ entity: "productcatalog", peeled: true, leaf: "list", parents: [] });
+    expect(shapeSegments("/__fw/resources/checkout/start")).toMatchObject({
+      entity: "checkout",
+      leaf: "start",
+      peeled: true,
+    });
+    expect(shapeSegments("/v1/resources")).toMatchObject({ entity: "resources", peeled: false, parents: [] });
+    expect(shapeSegments("/v1/customers")).toMatchObject({ entity: "customers", peeled: false });
+    expect(kindFromPath("get", "/v1/customers")).toBe("list");
+    expect(kindFromPath("get", "/__fw/resources/productcatalog/read")).toBe("get");
+    expect(kindFromPath("get", "/api/v1/fortune")).toBe("list");
+  });
+
+  it("names Grain ops as a commerce client", () => {
+    const expectOp = (
+      path: string,
+      resource: string,
+      method: string,
+      kind: string,
+      clientMethod?: string,
+    ) => {
+      const row = byPath.get(path);
+      expect(row, path).toBeTruthy();
+      expect(row?.resource.name).toBe(resource);
+      expect(row?.op.kind).toBe(kind);
+      const named = nameOperation(row!.op);
+      expect(named.resource).toBe(resource);
+      expect(named.method).toBe(clientMethod ?? method);
+      expect(named.resource).not.toContain("grainResources");
+    };
+
+    expectOp("/__grain/resources/productcatalog/list", "productCatalog", "list", "list");
+    expectOp("/__grain/resources/productcatalog/read", "productCatalog", "get", "get");
+    expectOp("/__grain/resources/productcatalog/search", "productCatalog", "search", "action");
+    expectOp("/__grain/resources/productcatalog/addtocart", "productCatalog", "addToCart", "action");
+    expectOp("/__grain/resources/checkout/start", "checkout", "start", "action");
+
+    expect(ir.resources.map((resource) => resource.name).sort()).toEqual(["checkout", "productCatalog"]);
+    expect(ir.resources.some((resource) => ["addtocart", "list", "read", "search", "start"].includes(resource.name))).toBe(
+      false,
+    );
+  });
+
+  it("classifies Grain verb leaves from the path, not x-grain-resource", () => {
+    expect(
+      classify({ method: "get", path: "/__grain/resources/productcatalog/read", kind: "get", id: "ProductCatalog.read" }),
+    ).toMatchObject({ role: "get", entity: "productcatalog", residual: false });
+    expect(
+      classify({
+        method: "post",
+        path: "/__grain/resources/productcatalog/addtocart",
+        kind: "action",
+        id: "ProductCatalog.addToCart",
+      }),
+    ).toMatchObject({ role: "action", entity: "productcatalog", action: "addtocart" });
+    expect(pathResourceName("/__grain/resources/productcatalog/list", "ProductCatalog.list")).toBe("productCatalog");
+    expect(pathResourceName("/__grain/resources/productcatalog/list")).toBe("productcatalog");
+  });
+
+  it("emits client fields without mashed path junk", () => {
+    expect(ts).toContain("this.productCatalog =");
+    expect(ts).toContain("this.checkout =");
+    expect(ts).toMatch(/addToCart:\s*\(/);
+    expect(ts).toMatch(/\blist:\s*\(/);
+    expect(ts).toMatch(/\bget:\s*\(/);
+    expect(ts).toMatch(/\bsearch:\s*\(/);
+    expect(ts).toMatch(/\bstart:\s*\(/);
+    expect(ts).not.toContain("grainResources");
+    expect(ts).not.toContain("client.list.listAll");
+    expect(ts).not.toContain("this.list =");
+    expect(ts).not.toContain("this.addtocart =");
+    expect(ts).not.toContain("this.read =");
+  });
+
+  it("keys CLI help on the client namespace for addToCart", () => {
+    expect(cli).toContain('"productCatalog"');
+    expect(cli).toMatch(/RESOURCE_HELP[\s\S]*productCatalog/);
+    expect(cli).toContain("addToCart");
+    expect(cli).not.toContain("grainResources");
+    const helpBlock = cli.slice(cli.indexOf("const RESOURCE_HELP"), cli.indexOf("const ROOT_HELP"));
+    expect(helpBlock).toMatch(/"productCatalog":/);
+    expect(helpBlock).toContain("addToCart");
+    expect(helpBlock).not.toMatch(/"addtocart":/);
+    expect(helpBlock).not.toMatch(/"list":/);
+    const completion = cli.slice(cli.indexOf("const COMPLETION"), cli.indexOf("const BIN"));
+    expect(completion).toContain("productCatalog");
+    expect(completion).toContain("addToCart");
+    expect(completion).not.toMatch(/"addtocart":/);
+  });
+
+  it("points pager JSDoc at the surface namespace", () => {
+    const pager = parseOpenApi("pager-lock", PAGER_LOCK);
+    const source = generateSurfaces(pager).files["sdk.ts"] ?? "";
+    expect(source).toContain("client.catalog.paginate");
+    expect(source).toContain("client.catalog.listAll");
+    expect(source).not.toContain("client.list.listAll");
+    expect(source).not.toContain("client.list.paginate");
+  });
+
+  it("keeps Harbor customers.list and customers.get", () => {
+    const harbor = parseOpenApi("harbor", HARBOR);
+    const listed = nameOperation({ method: "get", path: "/v1/customers", kind: "list", id: "listCustomers" });
+    const got = nameOperation({ method: "get", path: "/v1/customers/{id}", kind: "get", id: "getCustomer" });
+    expect(listed).toEqual(expect.objectContaining({ resource: "customers", method: "list" }));
+    expect(got).toEqual(expect.objectContaining({ resource: "customers", method: "get" }));
+    expect(harbor.resources.find((resource) => resource.name === "customers")).toBeTruthy();
+    const inspect = formatInspect(ir);
+    expect(inspect).toContain("| productCatalog |");
+    expect(inspect).toContain("| checkout |");
+    expect(inspect).not.toContain("| addtocart |");
+    expect(inspect).not.toMatch(/^\| (list|read|search|start) \|/m);
+  });
+
+  it("does not regress held-out MN", () => {
+    const corpus = JSON.parse(readFileSync("experiments/semantic/pairs.json", "utf8")) as { pairs: SemanticPair[] };
+    const scored = scoreNamedPairs(corpus.pairs);
+    expect(scored.heldOut.total).toBe(2451);
+    expect(scored.heldOut.agree).toBeGreaterThanOrEqual(125);
+  });
+});
