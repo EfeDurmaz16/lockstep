@@ -1066,3 +1066,53 @@ Scale campaign closed. Do not reopen S1-S6. Remaining generator names are pagerd
 - S5: MCOST from s4.json. Cloudflare 3334: 115 s, 1.9 GB. Stripe peak 2.1 GB. No exhaustion. Limit: usable through 3334 ops.
 - S6: `experiments/scale/REPORT.md`. Public copy now quotes 38/51 and names 7/10 as the old sample.
 
+## Cleanup campaign
+
+Law: `docs/cleanup-campaign-prompt.md`. This campaign measures no new target. It closes or explicitly accepts every known defect.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| KNOWN | sourced open Lockstep defects | 22 | 22 | zero, or every survivor has a reason and size |
+| M3CFULL | four claims on every corpus spec over 100 ops | 38/51 | 38/51 | re-measured with generator and harness contributions separate |
+| MD | generated-kit DX rubric | 98.8 | 98.8 | SSE rules pass or carry a written scope decision |
+| Four claims / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at C6 |
+
+KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It looks wrong if duplicate corpus rows are silently collapsed after a fix, or if an external defect is counted as ours.
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| C1 inventory | closed | `experiments/cleanup/INVENTORY.md`; KNOWN 22, not-ours 3 |
+| C2 harness eight | open | harness column zero or reasoned; blocked specs re-run |
+| C3 generator defects | open | generator column zero or reasoned; M3CFULL re-run |
+| C4 SSE DX | open | TS-07, PY-03, PY-05 pass or scope decision recorded |
+| C5 cold install and friction | open | every remaining row fixed or decided |
+| C6 zero state | open | regression metrics, report, limitations, and pushed `v0.2.0` |
+
+### STEERING
+
+- Read every prior STEERING section. No live third-party traffic. No credentials. No other repository.
+- Every change traces to an inventory row and lands with a test that fails without it.
+- Never weaken a check to close a row.
+- Keep generator, harness, docs, and not-ours separate.
+- Run `pnpm check` before every commit. Commit and push every cluster.
+- One writer for this file. Subagents return data.
+
+### BLOCKED
+
+- Publishing, opening the repository, or adding an execution language.
+- Any live third-party traffic, credential, or other repository.
+- Closing a row by weakening its check.
+- Adding capability no inventory row requests.
+
+### Attempt
+
+C2: fix HAR-01 through HAR-08, then re-run their eight M3CFULL rows. HAR-09 belongs to C5.
+
+### Work log
+
+- cleanup-start / C1: sourced 22 Lockstep defects and 3 not-ours rows before any fix. Five scale generator rows and eight scale harness rows stay separate for reconciliation. Test: `test/cleanup-inventory.test.ts`.
+
