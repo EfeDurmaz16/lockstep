@@ -35,4 +35,23 @@ describe("scale S1 declaration", () => {
     expect(s1.rows).toHaveLength(declared.ids.length);
     expect(s1.rows.every((row) => row.claims_status === "pass" || row.claims_status === "fail")).toBe(true);
   });
+
+  it("classifies every S1 miss before any fix and keeps three columns", () => {
+    const s1 = JSON.parse(readFileSync(resolve("experiments/scale/s1.json"), "utf8")) as {
+      rows: Array<{ id: string; claims_status: string }>;
+    };
+    const klass = JSON.parse(readFileSync(resolve("experiments/scale/CLASS.json"), "utf8")) as {
+      counts: { generator: number; harness: number; spec: number };
+      rows: Array<{ id: string; column: string }>;
+    };
+    const fails = s1.rows.filter((row) => row.claims_status !== "pass").map((row) => row.id);
+    expect(klass.rows.map((row) => row.id).sort()).toEqual([...fails].sort());
+    expect(klass.counts.generator + klass.counts.harness + klass.counts.spec).toBe(fails.length);
+    expect(klass.rows.filter((row) => row.column === "generator")).toHaveLength(klass.counts.generator);
+    expect(klass.rows.filter((row) => row.column === "harness")).toHaveLength(klass.counts.harness);
+    expect(klass.rows.filter((row) => row.column === "spec")).toHaveLength(klass.counts.spec);
+    expect(klass.counts.generator).toBe(14);
+    expect(klass.counts.harness).toBe(6);
+    expect(klass.counts.spec).toBe(0);
+  });
 });

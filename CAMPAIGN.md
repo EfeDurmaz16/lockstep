@@ -1018,7 +1018,7 @@ Law: `docs/scale-campaign-prompt.md`. Size may be a proxy for features. Test tha
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | M3CFULL | four claims on every corpus spec over 100 ops | 7/10 sample (41 unrun) | 31/51 | reported over 51 |
-| MCLASS | failures split generator / harness / spec | unset | unset | three counts before any fix |
+| MCLASS | failures split generator / harness / spec | unset | 14 / 6 / 0 | three counts before any fix |
 | MFEAT | failure rate by declared feature axis vs size | unset | unset | a sentence naming which explains more |
 | MCOST | generate and check wall clock and peak memory | unset | unset | curve plus a working limit |
 | Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at S6 |
@@ -1030,7 +1030,7 @@ M3CFULL stands in for: the generated kit passes four claims against a reference 
 | Gate | Status | Exit |
 | --- | --- | --- |
 | S1 run the forty-one | closed | M3CFULL 31/51; cannot-run 0; old sample re-run 6/10 |
-| S2 classify | open | CLASS.md, three counts, generator column is the product |
+| S2 classify | closed | 14 generator / 6 harness / 0 spec; largest cluster G-interface-union n=11 |
 | S3 test the proxy | open | FEATURES.md, size vs features, n next to any rate |
 | S4 largest generator cluster | open | M3CFULL re-measured, generator column reduced |
 | S5 cost | open | MCOST table and a documented limit |
@@ -1054,10 +1054,11 @@ M3CFULL stands in for: the generated kit passes four claims against a reference 
 
 ### Attempt
 
-S2: classify the 20 S1 misses into generator / harness / spec before any fix.
+S3: compute declared feature-axis failure rates against S1 and say whether size or features explains more.
 
 ### Work log
 
 - scale-start: this section. 51 ids declared from `results.json` operation_count > 100 before any check. Old 7/10 annotated as the first ten in corpus-index order. Axes declared in `FEATURES.md`. Local files only.
 - S1: M3CFULL 31/51. Local snapshots only. No fetch. Every declared id has a row in `experiments/scale/s1.json`. Old sample on this run is 6/10 (cloudflare now fails TypeScript compile). posthog 1945, gitlab 1752, and kubernetes 1190 passed.
+- S2: 14 generator / 6 harness / 0 spec. Largest generator cluster is G-interface-union (11). Page: `experiments/scale/CLASS.md`. No fix yet.
 
