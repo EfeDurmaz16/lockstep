@@ -54,4 +54,19 @@ describe("scale S1 declaration", () => {
     expect(klass.counts.harness).toBe(6);
     expect(klass.counts.spec).toBe(0);
   });
+
+  it("s4.json remasures every declared id after the interface-union fix", () => {
+    const declared = JSON.parse(readFileSync(resolve("experiments/scale/DECLARE.json"), "utf8")) as {
+      ids: string[];
+    };
+    const s4 = JSON.parse(readFileSync(resolve("experiments/scale/s4.json"), "utf8")) as {
+      summary: { pass: number; declared: number; cannot_run: number };
+      rows: Array<{ id: string; claims_status: string }>;
+    };
+    expect(s4.rows.map((row) => row.id)).toEqual(declared.ids);
+    expect(s4.summary.declared).toBe(51);
+    expect(s4.summary.cannot_run).toBe(0);
+    expect(s4.summary.pass).toBe(38);
+    expect(s4.rows.filter((row) => row.claims_status === "pass")).toHaveLength(38);
+  });
 });

@@ -64,6 +64,14 @@ A harness fix is worth making. It is not a product gain.
 | zendesk | 629 | generator | G-interface-union | 1 | `} \| {` after an interface body |
 | zoom | 373 | generator | G-interface-union | 1 | Expression expected, then `,` expected inside the union object |
 
+## After S4 (G-interface-union)
+
+M3CFULL 38/51. Generator 5. Harness 8. Spec 0.
+
+The interface-union emission is gone. Seven of the eleven cluster specs now pass four claims: cloudflare, confluence, intercom, okta, vercel, workos, zendesk. digitalocean and digitalocean-split compile and fail on Python path encoding (`%3Cupload_url%3E`). github and zoom compile and fail in the harness adapter (`no adapter for users/check-blocked`, `no adapter for accounts`). Those four are not counted as the union cluster any more.
+
+Remaining generator: digitalocean, digitalocean-split (G-path-encode), gitea (G-param-collision), pagerduty and square (G-python-name).
+
 ## What this is not
 
-31/51 is not 70% product quality. Six of the twenty misses are our harness. Eleven of the fourteen product misses are one TypeScript emission rule.
+31/51 was not 70% product quality. Six of the twenty S1 misses were our harness. Eleven of the fourteen product misses were one TypeScript emission rule. The S4 move to 38/51 is seven more kits compiling and passing claims. It is not a harness win.

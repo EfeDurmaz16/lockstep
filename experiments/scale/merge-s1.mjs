@@ -6,13 +6,15 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const DECLARE = JSON.parse(readFileSync(join(ROOT, "experiments/scale/DECLARE.json"), "utf8"));
-const outPath = join(ROOT, "experiments/scale/s1.json");
+const outPath = process.argv.includes("--out")
+  ? join(ROOT, process.argv[process.argv.indexOf("--out") + 1])
+  : join(ROOT, "experiments/scale/s1.json");
 const shardDir = join(ROOT, "experiments/scale/shards");
 
 const byId = new Map();
 const files = [];
 if (existsSync(shardDir)) {
-  for (const name of readdirSync(shardDir).filter((n) => n.endsWith(".json"))) {
+  for (const name of readdirSync(shardDir).filter((n) => n.endsWith(".json") && !n.startsWith("group-"))) {
     files.push(join(shardDir, name));
   }
 }
@@ -28,7 +30,7 @@ for (const file of files) {
   } catch {
     continue;
   }
-  const rows = Array.isArray(doc) ? doc : doc.rows ?? doc.results ?? [];
+  const rows = Array.isArray(doc) ? doc : doc.id ? [doc] : doc.rows ?? doc.results ?? [];
   for (const row of rows) {
     if (!row?.id) continue;
     byId.set(row.id, { ...row, shard: file.replace(`${ROOT}/`, "") });

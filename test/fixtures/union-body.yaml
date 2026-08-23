@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info: { title: Union Body, version: "1" }
+paths:
+  /restrictions:
+    put:
+      operationId: replaceRestrictions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [results]
+                  properties:
+                    results:
+                      type: array
+                      items:
+                        type: object
+                        required: [id]
+                        properties:
+                          id: { type: string }
+                    size: { type: integer }
+                - type: array
+                  items:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /optional-note:
+    post:
+      operationId: createNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              nullable: true
+              properties:
+                text: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }

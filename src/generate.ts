@@ -244,7 +244,7 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
     if (!schema) continue;
     const ident = aliases.get(name) ?? schemaTypeName(name);
     const body = tsType(schema, aliases, 0, true);
-    if (schema.kind === "object" && body.startsWith("{") && !schema.nullable) {
+    if (schema.kind === "object" && isPureObjectType(body) && !schema.nullable) {
       parts.push(`export interface ${ident} ${body}`);
     } else {
       parts.push(`export type ${ident} = ${schema.kind === "object" && schema.nullable && body.startsWith("{") ? `${body} | null` : body};`);
@@ -702,6 +702,40 @@ function tsPropKey(key: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
 }
 
+/** True only when the TypeScript type is a single object literal, not `{...} | T`. */
+function isPureObjectType(body: string): boolean {
+  const trimmed = body.trim();
+  if (!trimmed.startsWith("{")) return false;
+  let depth = 0;
+  let quote: '"' | "'" | "`" | null = null;
+  let escape = false;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i] ?? "";
+    if (quote) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") depth += 1;
+    if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return i === trimmed.length - 1;
+    }
+  }
+  return false;
+}
+
 function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>): string {
   const success = resolveSchema(op.success, api.schemas);
   const itemsPath = op.pagination?.itemsPath ?? (success.kind === "array" ? "$" : "$.data");
@@ -1080,7 +1114,7 @@ function emitParamTypes(types: Map<string, string>): string {
   if (!types.size) return "";
   const parts = [...types.entries()].map(([name, body]) => {
     const trimmed = body.trim();
-    if (trimmed.startsWith("{")) return `export interface ${name} ${trimmed}`;
+    if (isPureObjectType(trimmed)) return `export interface ${name} ${trimmed}`;
     return `export type ${name} = ${trimmed};`;
   });
   return `${parts.join("\n\n")}\n\n`;
