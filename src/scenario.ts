@@ -125,13 +125,14 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
 export async function executeScenario(
   ir: ApiIR,
   scenario: Scenario,
-  options: RunOptions,
+  options: RunOptions & { reset?: () => void | Promise<void> },
   clients: ClientTarget[],
 ): Promise<ScenarioRun> {
   const bindings: Record<string, unknown> = {};
   const resolved: Step[] = [];
   const http: Observation[] = [];
 
+  await options.reset?.();
   for (const step of scenario.steps) {
     const token = step.auth === false || scenario.auth === false ? undefined : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
@@ -150,6 +151,7 @@ export async function executeScenario(
 
   const others: Observation[] = [];
   for (const client of clients) {
+    await options.reset?.();
     const runOpts = {
       ...options,
       token: scenario.auth === false ? undefined : options.token,

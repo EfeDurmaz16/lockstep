@@ -71,6 +71,7 @@ function retrieveArgs(op: Operation, idBinding: string): Record<string, unknown>
 }
 
 function todoBody(op: Operation): unknown {
+  if (op.method === "get") return undefined;
   if (!op.body) return undefined;
   if (op.body.kind === "object") {
     const body: Record<string, unknown> = {};
@@ -83,7 +84,7 @@ function todoBody(op: Operation): unknown {
 function needsFrom(op: Operation, extra: string[] = []): string[] {
   const needs = [
     ...op.pathParams.filter((param) => isTodoArg(pathArg(param))).map((param) => `path.${param.name}`),
-    ...(op.body ? ["body"] : []),
+    ...(todoBody(op) !== undefined ? ["body"] : []),
     ...extra,
   ];
   return [...new Set(needs)];

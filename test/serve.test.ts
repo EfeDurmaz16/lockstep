@@ -136,6 +136,38 @@ describe("reference server", () => {
     expect(json).not.toMatch(/"customer":\{/);
   });
 
+  it("uses null for nested nullable fields", () => {
+    const value = exampleValue(
+      {
+        kind: "object",
+        name: "Invoice",
+        properties: {
+          error: {
+            kind: "union",
+            variants: [{ kind: "ref", name: "ApiError" }],
+            nullable: true,
+          },
+        },
+        required: ["error"],
+        additional: false,
+        nullable: false,
+      },
+      "invoice",
+      1,
+      {
+        ApiError: {
+          kind: "object",
+          name: "ApiError",
+          properties: { message: { kind: "string", nullable: false } },
+          required: ["message"],
+          additional: false,
+          nullable: false,
+        },
+      },
+    );
+    expect(value).toEqual({ error: null });
+  });
+
   it("seeds PokeAPI pokemon ids as integers", () => {
     const ir = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
     const pokemon = ir.resources.find((row) => row.name === "pokemon");

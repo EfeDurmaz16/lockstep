@@ -165,7 +165,12 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const claims: ClaimResult[] = [];
   try {
     for (const scenario of scenarios) {
-      const run = await executeScenario(ir, scenario, { baseUrl: server.url, token: server.token }, clients);
+      const run = await executeScenario(
+        ir,
+        scenario,
+        { baseUrl: server.url, token: server.token, reset: server.reset },
+        clients,
+      );
       findings += run.report.mismatches.length;
       for (const mismatch of run.report.mismatches) {
         causes.push(redactString(`${scenario.name} / ${mismatch.label ?? mismatch.surface} / ${mismatch.step}: ${mismatch.cause}`));

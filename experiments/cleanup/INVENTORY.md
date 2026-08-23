@@ -4,7 +4,7 @@ Law: `docs/cleanup-campaign-prompt.md`. This list was frozen before the first cl
 
 KNOWN stands in for "an unfixed Lockstep defect already named by a campaign." It looks wrong if two corpus rows with one cause are silently collapsed after a fix, or if an external defect is counted as ours.
 
-KNOWN baseline: **22**. Discovered after C1: **3**. Not ours: **3**. The five scale generator rows and eight scale harness rows stay separate so M3CFULL can be reconciled to 38/51.
+KNOWN baseline: **22**. Discovered after C1: **2**. Not ours: **3**. The five scale generator rows and eight scale harness rows stay separate so M3CFULL can be reconciled to 38/51.
 
 | Id | Class | Defect | Source | Evidence | Written size |
 | --- | --- | --- | --- | --- | --- |
@@ -29,7 +29,6 @@ KNOWN baseline: **22**. Discovered after C1: **3**. Not ours: **3**. The five sc
 | HAR-08 | harness | Zoom adapter lookup misses `accounts`. | `experiments/scale/CLASS.md` | The post-S4 row compiles, then Claim 1 reports no adapter. | Not written |
 | HAR-09 | harness | `lockstep propose` leaves `TODO_symbol` when a path parameter has no example, enum, or default. | `experiments/friction/REPORT.md` | F23 produces a needs-human quote scenario and trust receives a 404. | Hours |
 | HAR-10 | harness | Python check dispatch picks a different operation when semantic names collide across API versions or route groups. | `experiments/cleanup/C2.md` | After adapter lookup closed, incident-io, GitHub, and Zoom Python calls hit valid but wrong paths. | Not written |
-| HAR-11 | harness | GitHub lifecycle replay disagrees on request content type after the adapter lookup fix. | `experiments/cleanup/C2.md` | Claim 1 expects no content type and generated Python sends `application/json` on get-updated. | Not written |
 | DOC-01 | docs | The top-level README and getting-started page begin with the compiler-repository install instead of the tarball consumer path. | `experiments/outside/FRESH2.md` | A blind tarball user had to find `docs/install.md` to install. | Hours |
 | DOC-02 | docs | The cold-install docs pack omits pages linked by README and getting-started. | `experiments/outside/FRESH2.md` | `ci.md`, `security.md`, `limitations.md`, and `change-impact.md` were linked but absent. | Hours |
 | DOC-03 | docs | Init and generated docs mention `LOCKSTEP_TOKEN` even when the spec declares no authentication. | `experiments/outside/FRESH2.md` | Grain says auth none but its next step, README, and sample still request the token. | Hours |
@@ -37,14 +36,16 @@ KNOWN baseline: **22**. Discovered after C1: **3**. Not ours: **3**. The five sc
 | EXT-02 | not-ours | The pay-kit playground OpenAPI URL returns 404 `NoSuchKey`. | `experiments/friction/REPORT.md` | F14 is hosted in another repository and cannot be fixed here. | Blocked, other repo |
 | EXT-03 | not-ours | GitHub's published organization schema issue remains with GitHub maintainers. | `CAMPAIGN.md` | `github/rest-api-description#7058` is open; steering forbids chasing it. | External decision |
 
-## Count
+## Current open count
 
 | Class | Open |
 | --- | ---: |
 | generator | 11 |
-| harness | 11 |
+| harness | 1 |
 | docs | 3 |
-| **tracked Lockstep defects** | **25** |
+| **tracked Lockstep defects** | **15** |
 | not-ours | 3 |
+
+The table retains closed rows as campaign history. HAR-01 through HAR-08 and HAR-10 closed in C2. The apparent HAR-11 content-type mismatch disappeared when HAR-10 dispatched the intended operation, so it was removed rather than counted as another defect.
 
 `GEN-01` and `GEN-02` are one suspected cause but two measured corpus rows. `GEN-04` and `GEN-05` are two symptoms that C3 must prove share a cause before choosing one or two fixes.

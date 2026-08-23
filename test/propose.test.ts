@@ -161,4 +161,31 @@ describe("propose", () => {
     expect(fromList?.steps[0]?.capture).toEqual({ page_id: "$.results.0.title" });
     expect(fromList?.steps[1]?.args).toEqual({ title: "$page_id" });
   });
+
+  it("does not put a JSON body on GET scenarios", () => {
+    const ir = parseOpenApi(
+      "get-body",
+      `openapi: 3.0.3
+info: { title: Get Body, version: "1" }
+paths:
+  /items/search:
+    get:
+      operationId: GetItemsSearch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+      responses: { "200": { description: ok } }
+`,
+    );
+    const step = proposeScenarios(ir, 20)
+      .flatMap((scenario) => scenario.steps)
+      .find((item) => item.operation === "GetItemsSearch");
+    expect(step).toBeTruthy();
+    expect(step?.body).toBeUndefined();
+  });
 });

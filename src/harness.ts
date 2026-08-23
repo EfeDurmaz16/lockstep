@@ -436,11 +436,13 @@ out = []
 
 def pick(route):
     op = route["operationId"]
-    keys = [op]
+    keys = [route.get("directMethods", {}).get("py"), op]
     for sep in (":", ".", "-"):
         keys.append(op.replace(sep, "_"))
     keys.append(op.replace(":", "_").replace(".", "_").replace("-", "_"))
     for key in dict.fromkeys(keys):
+        if not key:
+            continue
         fn = getattr(client, key, None)
         if callable(fn):
             return fn

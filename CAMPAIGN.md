@@ -1074,8 +1074,8 @@ Law: `docs/cleanup-campaign-prompt.md`. This campaign measures no new target. It
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| KNOWN | sourced open Lockstep defects | 22 | 22 | zero, or every survivor has a reason and size |
-| M3CFULL | four claims on every corpus spec over 100 ops | 38/51 | 38/51 | re-measured with generator and harness contributions separate |
+| KNOWN | sourced open Lockstep defects | 22 | 15 | zero, or every survivor has a reason and size |
+| M3CFULL | four claims on every corpus spec over 100 ops | 38/51 | 45/51 | re-measured with generator and harness contributions separate |
 | MD | generated-kit DX rubric | 98.8 | 98.8 | SSE rules pass or carry a written scope decision |
 | Four claims / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at C6 |
 
@@ -1086,7 +1086,7 @@ KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It l
 | Gate | Status | Exit |
 | --- | --- | --- |
 | C1 inventory | closed | `experiments/cleanup/INVENTORY.md`; KNOWN 22, not-ours 3 |
-| C2 harness eight | open | harness column zero or reasoned; blocked specs re-run |
+| C2 harness eight | closed | nine harness rows closed; HAR-09 assigned to C5; seven blocked specs now pass |
 | C3 generator defects | open | generator column zero or reasoned; M3CFULL re-run |
 | C4 SSE DX | open | TS-07, PY-03, PY-05 pass or scope decision recorded |
 | C5 cold install and friction | open | every remaining row fixed or decided |
@@ -1110,7 +1110,7 @@ KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It l
 
 ### Attempt
 
-C2: fix HAR-04 and HAR-06 plus the newly exposed HAR-10 and HAR-11. HAR-01, HAR-02, and HAR-05 pass. Adapter lookup HAR-03, HAR-07, and HAR-08 is fixed; their reruns exposed new rows rather than passes. HAR-09 belongs to C5.
+C3: fix GEN-01 through GEN-05 and the Zoom collision GEN-11. Prove whether the two Python undefined-name rows share a cause. HAR-09 belongs to C5.
 
 ### Work log
 
@@ -1118,4 +1118,6 @@ C2: fix HAR-04 and HAR-06 plus the newly exposed HAR-10 and HAR-11. HAR-01, HAR-
 - C2 adapter lookup: `routesFromIr` now uses the same semantic resource and method names as generated clients, with legacy names as fallbacks. HAR-03, HAR-07, and HAR-08 no longer fail as `no adapter`. Exact reruns exposed wrong Python dispatch paths on incident-io, github, and zoom; GitHub request content-type drift; and a Zoom CLI `accounts` collision. These remain open and are not product gains.
 - C2 pagination: HAR-01 and HAR-05 closed. OpenAPI 3.1 null union members remain nullable in IR without widening other values. Union item shaping keeps stored ids across pages. Buttondown and Polar now pass all four claims. These are harness contributions.
 - C2 docs: HAR-02 closed. Claim 4 runs only generated example fences, while the unlabeled generated-Go guard remains strict. Hetzner now passes all four claims. This is a harness contribution.
+- C2 replay and request shape: HAR-04 and HAR-06 closed. Every client replay starts from the same seeded server state. GET proposals omit JSON bodies, and nullable nested examples stay null. Mastodon and Stripe now pass all four claims.
+- C2 dispatch: HAR-10 closed by carrying exact generated method ids in adapter routes. Incident.io and GitHub now pass all four claims. The apparent HAR-11 content-type mismatch was wrong-operation fallout and was removed, not counted as a separate fix. Zoom now reaches the kit and remains GEN-11. Harness contribution: seven rows, M3CFULL 38/51 to 45/51.
 

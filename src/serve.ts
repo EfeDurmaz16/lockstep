@@ -46,6 +46,7 @@ export interface ServeHandle {
   armRateLimit: (method: string, path: string) => void;
   armConflict: (method: string, path: string) => void;
   armHang: (method: string, path: string) => void;
+  reset: () => void;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -143,6 +144,7 @@ export function exampleValue(
   seen: Set<string> = new Set(),
 ): unknown {
   const resolved = resolveSchema(schema, schemas);
+  if ("nullable" in resolved && resolved.nullable && depth > 0) return null;
   if (depth > EXAMPLE_DEPTH) {
     if (resolved.kind === "array") return [];
     if (resolved.kind === "object") {
@@ -445,18 +447,26 @@ export async function startReferenceServer(
   let pending409: { method: string; path: string } | undefined;
   let pendingHang: { method: string; path: string } | undefined;
 
-  for (const resource of ir.resources) {
-    const store = new Map<string, Record<string, unknown>>();
-    stores.set(resource.name, store);
-    counters.set(resource.name, 0);
-    if (options?.seed !== false) {
-      for (let i = 1; i <= 5; i += 1) {
-        const record = seedRecord(resource, i, ir.schemas);
-        store.set(String(record.id), record);
-        counters.set(resource.name, i);
+  const reset = () => {
+    stores.clear();
+    counters.clear();
+    pending429 = undefined;
+    pending409 = undefined;
+    pendingHang = undefined;
+    for (const resource of ir.resources) {
+      const store = new Map<string, Record<string, unknown>>();
+      stores.set(resource.name, store);
+      counters.set(resource.name, 0);
+      if (options?.seed !== false) {
+        for (let i = 1; i <= 5; i += 1) {
+          const record = seedRecord(resource, i, ir.schemas);
+          store.set(String(record.id), record);
+          counters.set(resource.name, i);
+        }
       }
     }
-  }
+  };
+  reset();
 
   const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
@@ -627,6 +637,7 @@ export async function startReferenceServer(
     armHang: (method, path) => {
       pendingHang = { method, path };
     },
+    reset,
     close: () =>
       new Promise((resolve, reject) => {
         for (const socket of sockets) socket.destroy();

@@ -1,5 +1,12 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { captureValue, getPath, parseScenarioDoc, substitute } from "../src/scenario.js";
+import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { captureValue, executeScenario, getPath, parseScenarioDoc, substitute } from "../src/scenario.js";
+import { startReferenceServer } from "../src/serve.js";
+import { writeGenerated } from "../src/write.js";
 
 describe("scenario language", () => {
   it("parses yaml and substitutes captures", () => {
@@ -36,4 +43,49 @@ scenarios:
     expect(captureValue({ results: [{ title: "Home" }] }, "$.0.id")).toBeUndefined();
     expect(captureValue({ data: [{ id: "p1" }] }, "$.0.id")).toBe("p1");
   });
+
+  it("replays each lifecycle client from the same reference state", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-lifecycle-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const server = await startReferenceServer(ir);
+    try {
+      const run = await executeScenario(
+        ir,
+        {
+          name: "lifecycle",
+          steps: [
+            {
+              name: "create",
+              operation: "createCustomer",
+              body: { email: "created@example.com", name: "Created" },
+              capture: { customer_id: "$.id" },
+            },
+            { name: "get created", operation: "getCustomer", args: { id: "$customer_id" } },
+            {
+              name: "update",
+              operation: "updateCustomer",
+              args: { id: "$customer_id" },
+              body: { name: "Updated" },
+            },
+            { name: "get updated", operation: "getCustomer", args: { id: "$customer_id" } },
+          ],
+        },
+        { baseUrl: server.url, token: server.token, reset: server.reset },
+        [
+          {
+            id: "generated-ts",
+            label: "generated TypeScript",
+            language: "ts",
+            path: join(dir, "sdk.ts"),
+            className: clientClassName(ir),
+            kind: "generated",
+          },
+        ],
+      );
+      expect(run.report.ok, run.report.mismatches.map((row) => row.cause).join("; ")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  }, 20_000);
 });

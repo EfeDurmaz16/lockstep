@@ -30,6 +30,28 @@ describe("published client adapter", () => {
     });
   });
 
+  it("disambiguates generated methods when operation ids collide", () => {
+    const duplicate = parseOpenApi(
+      "duplicate",
+      `openapi: 3.0.3
+info: { title: Duplicate, version: "1" }
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      responses: { "200": { description: ok } }
+  /v2/items:
+    get:
+      operationId: listItems
+      responses: { "200": { description: ok } }
+`,
+    );
+    expect(routesFromIr(duplicate).map((route) => route.directMethods)).toEqual([
+      { ts: "listItems", py: "listItems" },
+      { ts: "listItems_2", py: "listItems_2" },
+    ]);
+  });
+
   it("calls a kwargs SDK the way Polar and Stripe do", async () => {
     const seen: unknown[] = [];
     const client = {

@@ -9,6 +9,7 @@ export interface AdapterRoute {
   resource: string;
   altResources?: string[];
   method: string;
+  directMethods?: { ts: string; py: string };
   altMethods: string[];
   pathParams: string[];
   hasBody: boolean;
@@ -37,6 +38,18 @@ function camelTail(id: string): string {
 }
 
 export function routesFromIr(api: ApiIR): AdapterRoute[] {
+  const usedTs = new Set<string>();
+  const usedPy = new Set<string>();
+  const unique = (base: string, used: Set<string>): string => {
+    let name = base || "op";
+    let suffix = 2;
+    while (used.has(name)) {
+      name = `${base}_${suffix}`;
+      suffix += 1;
+    }
+    used.add(name);
+    return name;
+  };
   return api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const legacyResource = jsIdent(resource.name);
@@ -52,6 +65,10 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
         resource: named.resource,
         altResources: legacyResource === named.resource ? [] : [legacyResource],
         method,
+        directMethods: {
+          ts: unique(jsIdent(op.id), usedTs),
+          py: unique(pyIdent(op.id), usedPy),
+        },
         altMethods: alts,
         pathParams: op.pathParams.map((param) => param.name),
         hasBody: Boolean(op.body) && op.method !== "get",
@@ -85,8 +102,11 @@ export function unwrapPublished(value: unknown): unknown {
 
 export function pickFunction(client: Record<string, unknown>, route: AdapterRoute): ((...args: unknown[]) => unknown) | undefined {
   for (const root of clientRoots(client)) {
-    const direct = root[route.operationId] ?? root[jsIdent(route.operationId)];
-    if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(root);
+    for (const name of [route.directMethods?.ts, route.operationId, jsIdent(route.operationId)]) {
+      if (!name) continue;
+      const direct = root[name];
+      if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(root);
+    }
     for (const resource of [route.resource, ...(route.altResources ?? [])]) {
       const ns = root[resource];
       if (ns && typeof ns === "object") {
