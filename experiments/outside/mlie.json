@@ -1,0 +1,455 @@
+{
+  "networkRequests": 16,
+  "rows": [
+    {
+      "operationId": "emojis/get",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/emojis",
+        "fill": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/emojis",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "meta/get",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/meta",
+        "fill": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/meta",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "rate-limit/get",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/rate_limit",
+        "fill": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/rate_limit",
+        "successStatus": 200,
+        "errorStatuses": [
+          404
+        ],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "gitignore/get-all-templates",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/gitignore/templates",
+        "fill": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/gitignore/templates",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "array"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "gitignore/get-template",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/gitignore/templates/Node",
+        "fill": {
+          "name": "Node"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/gitignore/templates/{name}",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "licenses/get-all-commonly-used",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/licenses",
+        "fill": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/licenses",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "array"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "licenses/get",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/licenses/mit",
+        "fill": {
+          "license": "mit"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/licenses/{license}",
+        "successStatus": 200,
+        "errorStatuses": [
+          403,
+          404
+        ],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "users/get-by-username",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/users/octocat",
+        "fill": {
+          "username": "octocat"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/users/{username}",
+        "successStatus": 200,
+        "errorStatuses": [
+          404
+        ],
+        "successName": "union"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "users/get-by-username",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/users/defunkt",
+        "fill": {
+          "username": "defunkt"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/users/{username}",
+        "successStatus": 200,
+        "errorStatuses": [
+          404
+        ],
+        "successName": "union"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "repos/list-for-user",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/users/octocat/repos?per_page=2",
+        "fill": {
+          "username": "octocat"
+        },
+        "query": {
+          "per_page": "2"
+        }
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/users/{username}/repos",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "array"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "repos/get",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octocat/Hello-World",
+        "fill": {
+          "owner": "octocat",
+          "repo": "Hello-World"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/repos/{owner}/{repo}",
+        "successStatus": 200,
+        "errorStatuses": [
+          403,
+          404
+        ],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "repos/list-languages",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octocat/Hello-World/languages",
+        "fill": {
+          "owner": "octocat",
+          "repo": "Hello-World"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/repos/{owner}/{repo}/languages",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "repos/list-commits",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octocat/Hello-World/commits?per_page=2",
+        "fill": {
+          "owner": "octocat",
+          "repo": "Hello-World"
+        },
+        "query": {
+          "per_page": "2"
+        }
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/repos/{owner}/{repo}/commits",
+        "successStatus": 200,
+        "errorStatuses": [
+          400,
+          404,
+          409,
+          500
+        ],
+        "successName": "array"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "repos/list-contributors",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/octocat/Hello-World/contributors?per_page=2",
+        "fill": {
+          "owner": "octocat",
+          "repo": "Hello-World"
+        },
+        "query": {
+          "per_page": "2"
+        }
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/repos/{owner}/{repo}/contributors",
+        "successStatus": 200,
+        "errorStatuses": [
+          403,
+          404
+        ],
+        "successName": "array"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    },
+    {
+      "operationId": "orgs/get",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/orgs/github",
+        "fill": {
+          "org": "github"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/orgs/{org}",
+        "successStatus": 200,
+        "errorStatuses": [
+          404
+        ],
+        "successName": "object"
+      },
+      "statusUndeclared": false,
+      "findings": [
+        {
+          "kind": "type",
+          "path": "$.company",
+          "detail": "expected string, observed null"
+        },
+        {
+          "kind": "type",
+          "path": "$.email",
+          "detail": "expected string, observed null"
+        }
+      ],
+      "extras": 0,
+      "candidate": true
+    },
+    {
+      "operationId": "orgs/list",
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/organizations?per_page=2",
+        "fill": {},
+        "query": {
+          "per_page": "2"
+        }
+      },
+      "response": {
+        "status": 200,
+        "cached": false,
+        "contentType": "application/json; charset=utf-8"
+      },
+      "spec": {
+        "path": "/organizations",
+        "successStatus": 200,
+        "errorStatuses": [],
+        "successName": "array"
+      },
+      "statusUndeclared": false,
+      "findings": [],
+      "extras": 0,
+      "candidate": false
+    }
+  ],
+  "candidates": 1
+}

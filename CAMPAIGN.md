@@ -942,7 +942,7 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| MLIE | live third-party spec vs wire, classified | unset | unset | counted, each proven |
+| MLIE | live third-party spec vs wire, classified | unset | 1 candidate / 16 | counted, each proven |
 | MHARD | naming on the O0 hard spec, same as MN | unset | unset | reported |
 | FRESH2 | blind cold install, no net beyond registry, no token | FRESH 5 | unset | counted |
 | MU3 | blind B-model on a spec we do not own | MU2 47/48 | unset | next to MU2 / Stripe / Slack |
@@ -952,8 +952,8 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 
 | Gate | Status | Exit |
 | --- | --- | --- |
-| O0 criteria and housekeeping | open | criterion and table published; R2–R6 abandoned; PokeAPI gated; F23/F29 costed; offline `pnpm check` green |
-| O1 live oracle | open | MLIE counted with request, response, spec line |
+| O0 criteria and housekeeping | closed | criterion and table published; R2–R6 abandoned; PokeAPI gated; F23/F29 costed; offline `pnpm check` green |
+| O1 live oracle | closed | MLIE counted with request, response, spec line |
 | O2 refute | open | MLIE split confirmed / refuted |
 | O3 hard input | open | MHARD and unshippable names; spec stays off git if uncleared |
 | O4 blind cold install | open | FRESH2 vs FRESH |
@@ -963,7 +963,7 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 ### STEERING
 
 - Read kit STEERING. GET only. No credentials. Cached fetcher before the first live request.
-- Declare every slice before it runs.
+- Declare every slice before it runs. Do not retune the O0 criterion to pick GitHub. GitHub is the O1 host. httpbin is the O3 input.
 - One writer for this file. Subagents return data.
 - Blind O4 and O5 agents do not read this brief.
 
@@ -976,10 +976,11 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 
 ### Attempt
 
-O0 closed. Criterion first. 117 specs. Winner httpbin. R2-R6 abandoned. PokeAPI gated. Offline check 451 passed, 2 skipped.
+O1 closed. Sixteen declared GitHub GETs. One MLIE candidate: orgs/get company and email are null on a non-nullable string.
 
 ### Work log
 
 - outside-start: this section. Criterion written before the score.
-- O0: `experiments/outside/CRITERION.md` then `SCORING.md`. 117 unique files. One row meets all four: httpbin (73 ops, 0 schemas, mash 100%, desc 15.5%, hardness 2.991). Attio is second and misses few-schemas (20 > 15). GitHub does not meet (1220 ops, 969 schemas, mash 8.2%). R2-R6 abandoned. Live PokeAPI tests skip when the host is unreachable and print one line. F23 still hours (one playground field). F29 still a week if kind comes from content-type. Offline `pnpm check` 451 passed, 2 skipped. N02 code hash `67d2ecb`.
+- O0: `experiments/outside/CRITERION.md` then `SCORING.md`. 117 unique files. One row meets all four: httpbin (73 ops, 0 schemas, mash 100%, desc 15.5%, hardness 2.991). Attio is second and misses few-schemas (20 > 15). GitHub does not meet (1220 ops, 969 schemas, mash 8.2%). R2-R6 abandoned. Live PokeAPI tests skip when the host is unreachable and print one line. F23 still hours (one playground field). F29 still a week if kind comes from content-type. Offline `pnpm check` 451 passed, 2 skipped. N02 code hash `67d2ecb`. Criterion commit `e7e1404`.
+- O1: slice in `experiments/outside/SLICE.md` before the first live request. Cached fetcher in `src/cached-fetch.ts`. Sixteen GETs, sixteen cache files. MLIE 1/16: `GET /orgs/github` returns `company: null` and `email: null` against `organization-full` `type: string` without `nullable`. `twitter_username` is nullable and correctly not a candidate.
 
