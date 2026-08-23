@@ -227,6 +227,10 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- THE PAGER REVERT IS WITHDRAWN. The reviewer steered it three times and now withdraws it, because the calculus changed after it was first written. Reverting `paginate` to `listAll` would recover about four points on handwritten naming (21/27 to roughly 25/27) and change nothing against the commercial generators, but nine test files reference the pager names and two of them (`rival-scorecard`, `parity-cluster`) hold results measured with `paginate`. The revert now invalidates recorded measurements, which is a real cost that did not exist when it was first proposed.
+  Weighed against that: handwritten SDKs are not the target segment, the lockfile freezes names per kit so a real customer's choice is theirs and stable either way, and a fourth steer on a four-point metric is the number-chasing this project forbids everyone else.
+  Record it as a closed decision, not an open debt: the auto-paging method is `paginate`, `listAll` and `list_all` remain deprecated aliases, and the cost is four measured points on handwritten naming agreement, stated wherever MN is reported. Do not revisit without a new reason that is not the metric.
+- N02 CLOSED AND THE GUARD IS THE RIGHT SHAPE. Shaping the declared success in the action fallback was the one-line fix the diagnosis predicted, and the exhaustive `OperationKind` map means a new kind will not compile until it is handled. That is a compile-time guard, which is stronger than the runtime test that was asked for. Grain, Harbor and apple-asc are all PASS.
 - N02 DIAGNOSIS ACCEPTED, CASE 3, AND IT IS A REGRESSION. The action fallback in `src/serve.ts` returns `{ok: true}` plus an echo of the request body and never calls `shapeSuccess`, while create, get, update and delete already shape properly. Grain check was green at D6 and red at F5 because the shape pass started classifying `Checkout.start` and `ProductCatalog.addToCart` as `action`, which routed them into that shortcut. The semantic campaign introduced it and only dogfooding surfaced it. An hour of diagnosis replaced a week of estimated work.
   Fix it, and fix the class rather than the branch:
   1. The action fallback shapes from the declared success schema, exactly like the other kinds. `{ok: true}` remains only where the spec declares no usable success body, and the echo of the request body goes away unless the schema asks for it.
@@ -909,7 +913,7 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 
 ### Attempt
 
-DONE. F1–F7 closed. FRIC2 7. N02 remains. Do not pad.
+DONE. F1–F7 closed. N02 closed. Grain check PASS. F23 and F29 remain. Do not pad.
 
 ### Work log
 
@@ -922,4 +926,5 @@ DONE. F1–F7 closed. FRIC2 7. N02 remains. Do not pad.
 - leftover: N01 empty-token Python; F02 invocation `--out`; F08 hyphen pick; F20 classless harness. Tests land with the fixes. N02 F23 F29 written. Hash `2c52ed6`.
 - F7: `experiments/friction/REPORT.md`. limitations and cli.md match. Would not use it tomorrow: Grain check still red. Hash `fab4368`.
 - DFK2 remasure after `2c52ed6`: Harbor PASS 0.16 min, Grain FAIL 0.09 min (N02), apple-asc PASS 0.36 min (`--limit 5`). F5 "check FAIL on all three" is stale. N02 is case 3: action fallback `{ok: true}`, not missing synthesis. `experiments/friction/N02-DIAG.md`.
+- N02: action fallback shapes from the declared success schema. Kinds-loop guard in `test/serve.test.ts`. Grain check PASS 0.07 min. Harbor and apple-asc stay PASS. Founder single-blocker sentence updated.
 
