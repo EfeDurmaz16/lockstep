@@ -1110,10 +1110,11 @@ KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It l
 
 ### Attempt
 
-C2: fix HAR-01, HAR-02, HAR-04, HAR-05, and HAR-06. Adapter lookup HAR-03, HAR-07, and HAR-08 is fixed; their reruns exposed new rows rather than passes. HAR-09 belongs to C5.
+C2: fix HAR-02, HAR-04, and HAR-06 plus the newly exposed HAR-10 and HAR-11. HAR-01 and HAR-05 pass. Adapter lookup HAR-03, HAR-07, and HAR-08 is fixed; their reruns exposed new rows rather than passes. HAR-09 belongs to C5.
 
 ### Work log
 
 - cleanup-start / C1: sourced 22 Lockstep defects and 3 not-ours rows before any fix. Five scale generator rows and eight scale harness rows stay separate for reconciliation. Test: `test/cleanup-inventory.test.ts`.
 - C2 adapter lookup: `routesFromIr` now uses the same semantic resource and method names as generated clients, with legacy names as fallbacks. HAR-03, HAR-07, and HAR-08 no longer fail as `no adapter`. Exact reruns exposed wrong Python dispatch paths on incident-io, github, and zoom; GitHub request content-type drift; and a Zoom CLI `accounts` collision. These remain open and are not product gains.
+- C2 pagination: HAR-01 and HAR-05 closed. OpenAPI 3.1 null union members remain nullable in IR without widening other values. Union item shaping keeps stored ids across pages. Buttondown and Polar now pass all four claims. These are harness contributions.
 

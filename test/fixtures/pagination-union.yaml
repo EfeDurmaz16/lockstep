@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info: { title: Pagination Union, version: "1" }
+components:
+  schemas:
+    Cat:
+      type: object
+      required: [id, kind, name]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [cat] }
+        name: { type: string }
+    Dog:
+      type: object
+      required: [id, kind, name]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [dog] }
+        name: { type: string }
+    Animal:
+      oneOf:
+        - $ref: "#/components/schemas/Cat"
+        - $ref: "#/components/schemas/Dog"
+      discriminator:
+        propertyName: kind
+        mapping:
+          cat: "#/components/schemas/Cat"
+          dog: "#/components/schemas/Dog"
+paths:
+  /animals:
+    get:
+      operationId: listAnimals
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next, previous]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Animal"
+                  next:
+                    anyOf:
+                      - { type: string }
+                      - { type: "null" }
+                  previous:
+                    anyOf:
+                      - { type: string }
+                      - { type: "null" }

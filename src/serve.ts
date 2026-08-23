@@ -222,10 +222,11 @@ function mergeCompatible(
   if (!isRecord(overlay)) {
     return specWireFindings(resolved, overlay, schemas).some((finding) => finding.kind === "type") ? base : overlay;
   }
-  if (resolved.kind !== "object") return base;
+  const object = asObject(resolved, schemas, overlay);
+  if (!object) return base;
   const out = isRecord(base) ? { ...base } : {};
   for (const [key, value] of Object.entries(overlay)) {
-    const field = resolved.properties[key];
+    const field = object.properties[key];
     if (!field) continue;
     const fieldResolved = resolveSchema(field, schemas);
     if (fieldResolved.kind === "object" && isRecord(value) && isRecord(out[key])) {

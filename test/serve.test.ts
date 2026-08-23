@@ -81,6 +81,30 @@ describe("reference server", () => {
     }
   });
 
+  it("keeps stored ids when paginating discriminated-union items", async () => {
+    const ir = parseOpenApi(
+      "pagination-union",
+      readFileSync(resolve("test/fixtures/pagination-union.yaml"), "utf8"),
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const page1 = await fetch(`${server.url}/animals?page=1&limit=2`).then((row) => row.json()) as {
+        items: Array<{ id: string; kind: string }>;
+      };
+      const page2 = await fetch(`${server.url}/animals?page=2&limit=2`).then((row) => row.json()) as {
+        items: Array<{ id: string; kind: string }>;
+      };
+      expect(page1.items.map((item) => item.id)).toEqual(["animal_1", "animal_2"]);
+      expect(page2.items.map((item) => item.id)).toEqual(["animal_3", "animal_4"]);
+      expect(new Set([...page1.items, ...page2.items].map((item) => item.id))).toHaveLength(4);
+      expect(
+        [...page1.items, ...page2.items].every((item) => item.kind === "cat" || item.kind === "dog"),
+      ).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("fills required fields the spec names but does not define", () => {
     const value = exampleValue(
       {

@@ -149,11 +149,16 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     return { kind: "ref", name };
   }
 
-  const nullable = raw.nullable === true || raw.type === "null";
+  const choices = (raw.oneOf ?? raw.anyOf) as unknown;
+  const nullable =
+    raw.nullable === true ||
+    raw.type === "null" ||
+    (Array.isArray(raw.type) && raw.type.includes("null")) ||
+    (Array.isArray(choices) && choices.some((item) => isRecord(item) && item.type === "null"));
   if (Array.isArray(raw.oneOf) || Array.isArray(raw.anyOf)) {
-    const variants = ((raw.oneOf ?? raw.anyOf) as unknown[]).map((v) =>
-      schemaFromOpenApi(doc, v, seen),
-    );
+    const variants = ((raw.oneOf ?? raw.anyOf) as unknown[])
+      .filter((item) => !isRecord(item) || item.type !== "null")
+      .map((v) => schemaFromOpenApi(doc, v, seen));
     const discriminator = discriminatorFrom(raw, variants);
     return {
       kind: "union",

@@ -95,6 +95,29 @@ describe("spec vs wire", () => {
     }
   });
 
+  it("accepts OpenAPI 3.1 null members without weakening other union types", () => {
+    const ir = parseOpenApi(
+      "pagination-union",
+      readFileSync(resolve("test/fixtures/pagination-union.yaml"), "utf8"),
+    );
+    const success = ir.resources[0]?.operations[0]?.success;
+    expect(success).toBeTruthy();
+    expect(
+      specWireFindings(success!, {
+        items: [{ id: "animal_1", kind: "cat", name: "Cat 1" }],
+        next: null,
+        previous: null,
+      }, ir.schemas),
+    ).toEqual([]);
+    expect(
+      specWireFindings(success!, {
+        items: [{ id: "animal_1", kind: "cat", name: "Cat 1" }],
+        next: 42,
+        previous: null,
+      }, ir.schemas),
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ path: "$.next", kind: "type" })]));
+  });
+
   it("names Polar Organization extras from the 2026-04 schema, not a hardcoded list", () => {
     const schema = polarOrganizationSchema();
     const wire = {
