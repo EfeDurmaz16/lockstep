@@ -366,6 +366,10 @@ function hasProp(schema: Schema | undefined, key: string, schemas: Record<string
   return Boolean(schema && asObject(schema, schemas)?.properties[key]);
 }
 
+function usableSuccess(schema: Schema, schemas: Record<string, Schema>): boolean {
+  return resolveSchema(schema, schemas).kind !== "any";
+}
+
 export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
   if (op.stream) return undefined;
   if (op.kind === "get") {
@@ -585,9 +589,16 @@ export async function startReferenceServer(
 
       const record = lookup(id);
       if (id && !record) return send(notFoundStatus(op), { error: "not_found" });
+      if (op.successStatus === 204) return send(204);
       const raw = req.method === "GET" ? "{}" : (await readBody(req)) || "{}";
       const body = JSON.parse(raw) as Record<string, unknown>;
-      return send(op.successStatus || 200, { ...(record ?? {}), ...body, ok: true });
+      if (!usableSuccess(op.success, ir.schemas)) {
+        return send(op.successStatus || 200, { ok: true });
+      }
+      return send(
+        op.successStatus || 200,
+        shapeSuccess(op.success, ir.schemas, { index: 1, overlay: { ...(record ?? {}), ...body } }),
+      );
     } catch {
       send(500, { error: "server" });
     }

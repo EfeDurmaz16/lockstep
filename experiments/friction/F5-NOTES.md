@@ -93,7 +93,20 @@ Client fields are `checkout` / `productCatalog`. CLI help keys are the same. MCP
 | import | unreached | yes | yes | yes | yes |
 | check | FAIL | PASS | FAIL | FAIL | FAIL (`--limit 5`) |
 
-Kit import is reached on all three. Check is not green on any of the three.
+Kit import is reached on all three. Check at F5 was red on all three. That line is stale after `2c52ed6`.
+
+## DFK2 remasure (after `2c52ed6`)
+
+Same three scratches. Inspect → generate → check → Node 22 import. 0 hand-edits. Date 2026-08-23.
+
+| | Harbor | Grain | apple-asc |
+| --- | ---: | ---: | ---: |
+| minutes | 0.16 | 0.09 | 0.36 |
+| interventions | 0 | 0 | 0 |
+| import | ok | ok | ok |
+| check | **PASS** | FAIL (N02) | **PASS** (`--limit 5`) |
+
+Harbor four claims green. apple-asc hyphen pick gone. Grain Claim 1 still fails on Checkout.start / addToCart. See `N02-DIAG.md`.
 
 ## Maintenance (D4 once)
 
@@ -310,5 +323,15 @@ Closed on the same steps, with a test that fails if the fix is removed:
 | F08 | Python `pick()` also replaces `-`. | `test/fixtures/hyphen-opid.yaml` + `test/check.test.ts` |
 | F20 | `does not define class` / `no classes` classify as harness. | `test/audit-class.test.ts` |
 
-Still open from this count: N02, F23, F29. F14 stays leftover, not in FRIC2. Product commit `2c52ed6`.
+Still open from this count after leftover `2c52ed6`: N02, F23, F29. F14 stays leftover, not in FRIC2. Product commit `2c52ed6`.
+
+## N02 remasure
+
+Action fallback now calls `shapeSuccess`. Kinds-loop guard in `test/serve.test.ts`. Grain check after the fix:
+
+```
+pnpm lockstep check --config experiments/friction/scratch-grain/lockstep.yaml
+```
+
+Result: PASS. 0.07 min. Claims 1 to 4 green. Harbor and apple-asc stay PASS from the post-`2c52ed6` remasure.
 

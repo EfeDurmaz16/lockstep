@@ -1,8 +1,20 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { OperationKind } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
+import { resolveSchema } from "../src/schema.js";
 import { exampleValue, seedRecord, startReferenceServer } from "../src/serve.js";
+import { specWireFindings } from "../src/spec-wire.js";
+
+const SERVER_KINDS: Record<OperationKind, true> = {
+  list: true,
+  get: true,
+  create: true,
+  update: true,
+  delete: true,
+  action: true,
+};
 
 describe("reference server", () => {
   it("serves Harbor list, create, get, and 401 without a token", async () => {
@@ -177,5 +189,52 @@ describe("reference server", () => {
     const rec = seedRecord(pages!, 1, ir.schemas);
     expect(rec.id).toBe("page_1");
     expect(rec.title).toBe("page_1");
+  });
+
+  it("shapes every operation kind against the declared success schema", async () => {
+    const ir = parseOpenApi("kind-guard", readFileSync(resolve("test/fixtures/kind-guard.yaml"), "utf8"));
+    const ops = ir.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
+    const seen = new Set(ops.map((row) => row.op.kind));
+    expect([...seen].sort()).toEqual(Object.keys(SERVER_KINDS).sort());
+
+    const server = await startReferenceServer(ir);
+    try {
+      const seed = seedRecord(ops.find((row) => row.op.kind === "get")!.resource, 1, ir.schemas);
+      const id = String(seed.id);
+      const order: OperationKind[] = ["list", "get", "create", "update", "action", "delete"];
+      for (const kind of order) {
+        const row = ops.find(
+          (item) => item.op.kind === kind && resolveSchema(item.op.success, ir.schemas).kind !== "any",
+        );
+        expect(row, `missing usable ${kind}`).toBeTruthy();
+        const { op } = row!;
+        const path = op.path.replace(/\{[^}]+\}/g, encodeURIComponent(id));
+        const method = op.method.toUpperCase();
+        const init: RequestInit = { method };
+        if (method !== "GET" && method !== "DELETE") {
+          init.headers = { "content-type": "application/json" };
+          init.body = JSON.stringify(
+            kind === "create" || kind === "update" ? { name: "kind-guard" } : { reason: "echo-must-drop" },
+          );
+        }
+        const res = await fetch(`${server.url}${path}`, init);
+        expect(res.status, `${kind} ${method} ${path}`).toBe(op.successStatus || (kind === "create" ? 201 : 200));
+        if (res.status === 204) {
+          expect(await res.text()).toBe("");
+          continue;
+        }
+        const body = await res.json();
+        expect(specWireFindings(op.success, body, ir.schemas), `${kind} ${op.id}`).toEqual([]);
+        if (kind === "action" && body && typeof body === "object" && !Array.isArray(body)) {
+          expect(body).not.toHaveProperty("reason");
+          expect(body).not.toHaveProperty("ok");
+        }
+      }
+
+      const ready = await fetch(`${server.url}/readyz`).then((row) => row.json());
+      expect(ready).toEqual({ ok: true });
+    } finally {
+      await server.close();
+    }
   });
 });
