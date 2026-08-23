@@ -483,6 +483,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
     };
     resource.operations.push({
       id: asString(item.op.operationId, `${resName}_${item.kind}_${index + 1}`),
+      idAuthored: Boolean(asString(item.op.operationId)),
       name: opName(item.kind, resName),
       kind: item.kind,
       method: item.method,

@@ -1,27 +1,37 @@
 # MHARD declaration
 
-Written before generate. Do not edit the method after a score.
+Written before the re-run. Do not edit the method after a score.
 
-Hard spec: the O0 winner, httpbin. Local file `experiments/corpus/snapshots/httpbin.json`. Upstream `https://httpbin.org/spec.json`. The spec stays off git.
+## Precondition
 
-## How MHARD is scored
+MHARD needs a human operation name. That name is the OpenAPI `operationId`.
+
+A missing id is not mashed ground truth. It is no ground truth. Httpbin scored mash 100 percent because every id was absent. Comparing `resource.method` to our own parser fallback is a null measurement, not 0/73.
+
+MHARD runs only when at least half the operations carry an authored `operationId`. Only those operations are scored. If the spec fails that bar, the cell is NOT MEASURED.
+
+Hardness is unchanged. Missing ids still count as mashed for the O0 table. "Has operation ids" is a precondition of MHARD, not a fifth hardness signal and not a retune of the O0 winner.
+
+## Which spec
+
+Among scored files that pass the precondition, take the highest hardness. Same formula, same table, no look-ahead after the number.
+
+Attio was second on hardness and has zero authored ids. It is not eligible.
+
+Applying that rule to the published O0 table, without a MHARD score: httpbin and Attio fail the precondition. The highest hardness among remaining scored files is pagerduty. That is the MHARD spec. GitHub is eligible and lower hardness. Do not switch after the number. The snapshot stays off git.
+
+## How it is scored
 
 Same functions as MN:
 
 - generated name = `nameOperation` → `resource.method` (`src/semantic-name.ts`)
 - agreement = `namesAgree` (`src/semantic.ts`)
+- human = authored `operationId`
+- no train/test split
+- MN held-out baseline stays 125/2451
 
-Human name on MN is a published-SDK method. Httpbin is not in the semantic vendor list and has no published SDK we map. The only human-authored operation name on this spec is the OpenAPI `operationId`.
-
-So:
-
-- human = `operationId`
-- MHARD = agree / total over every operation
-- no train/test split (one spec, not a vendor family)
-- MN held-out baseline stays 125/2451 and is not rewritten
-
-Role check is reported beside it, same helper as MNR: `oursKind === impliedRoleFromMethod(operationId)`. That is MHARD-role. It is not MN.
+Role check beside it: `oursKind === impliedRoleFromMethod(operationId)`. That is MHARD-role. It is not MN.
 
 ## After generate
 
-Read every generated `resource.method` by hand. List each name an owner would not ship, with the reason. That list is not a score and does not change MHARD.
+Read collision names by hand on this spec. Integer suffixes that exist only because the namer collided are a generator defect. Playground artifacts (`/anything` → `anything.anything`) are not.

@@ -5,7 +5,7 @@ import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } fro
 import { asObject, pickUnionVariant, resolveSchema } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
-import { nameOperation, type NamingOverlay } from "./semantic-name.js";
+import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
   buildLockfile,
   formatLockfile,
@@ -517,17 +517,52 @@ function interpolatePath(path: string, names: Map<string, string>, sanitize: boo
 }
 
 function resourceAlias(
-  resource: Resource,
   op: Operation,
   lang: "js" | "py",
-  sanitize: boolean,
-  ids?: Map<string, string>,
   naming?: NamingOverlay,
 ): string {
   const named = nameOperation(op, naming);
-  const same = resource.operations.filter((item) => nameOperation(item, naming).method === named.method && nameOperation(item, naming).resource === named.resource);
-  if (same.length === 1) return lang === "py" ? pyIdent(named.method) : named.method;
-  return methodId(op, lang, sanitize, ids, resource.name);
+  return lang === "py" ? pyIdent(named.method) : named.method;
+}
+
+function lastPathHint(op: Operation): string {
+  const lastSeg = op.path.split("/").filter(Boolean).at(-1) ?? "";
+  if (lastSeg.startsWith("{") && lastSeg.endsWith("}")) return lastSeg.slice(1, -1);
+  return lastSeg.replace(/[{}]/g, "");
+}
+
+function compactPathIdent(path: string): string {
+  return path
+    .split("/")
+    .filter(Boolean)
+    .map((seg) => pascalSeg(seg.replace(/[{}]/g, "")))
+    .join("");
+}
+
+function aliasIdent(raw: string, lang: "js" | "py"): string {
+  return lang === "py" ? pyIdent(raw) : jsIdent(raw);
+}
+
+/** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
+function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
+  const hint = lastPathHint(op);
+  const candidates = [
+    preferred,
+    op.method,
+    hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
+    hint ? `${op.method}${pascalSeg(hint)}` : "",
+    `${op.method}${compactPathIdent(op.path)}`,
+  ].filter(Boolean);
+  for (const raw of candidates) {
+    const name = raw === preferred ? preferred : aliasIdent(raw, lang);
+    if (name && !used.has(name)) {
+      used.add(name);
+      return name;
+    }
+  }
+  const last = aliasIdent(`${op.method}${compactPathIdent(op.path)}${op.pathParams.map((param) => pascalSeg(param.name)).join("")}`, lang);
+  used.add(last);
+  return last;
 }
 
 function uniqueIdent(base: string, used: Set<string>): string {
@@ -574,8 +609,8 @@ function opKey(resource: Resource, op: Operation): string {
 function resourceAliasMaps(
   api: ApiIR,
   lang: "js" | "py",
-  sanitize: boolean,
-  ids: Map<string, string>,
+  _sanitize: boolean,
+  _ids: Map<string, string>,
   naming?: NamingOverlay,
 ): Map<string, string> {
   const out = new Map<string, string>();
@@ -596,13 +631,9 @@ function resourceAliasMaps(
   }
   for (const { resource, op, ns } of rows) {
     const used = usedByNs.get(ns) ?? new Set<string>();
-    let base = resourceAlias(resource, op, lang, sanitize, ids, naming);
-    if (lang === "py") base = pyIdent(base);
-    if (used.has(base)) {
-      const fallback = methodId(op, lang, sanitize, ids, resource.name);
-      base = lang === "py" ? pyIdent(fallback) : fallback;
-    }
-    out.set(opKey(resource, op), uniqueIdent(base, used));
+    let preferred = resourceAlias(op, lang, naming);
+    if (lang === "py") preferred = pyIdent(preferred);
+    out.set(opKey(resource, op), takeResourceAlias(op, preferred, used, lang));
   }
   return out;
 }

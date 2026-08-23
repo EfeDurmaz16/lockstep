@@ -950,10 +950,10 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | MLIE | live third-party spec vs wire, classified | unset | 1 confirmed / 0 refuted | counted, each proven |
-| MHARD | naming on the O0 hard spec, same as MN | unset | 0/73 | reported |
+| MHARD | naming vs authored operationId, same helper as MN | unset | NOT MEASURED (httpbin); 0/465 (pagerduty) | reported |
 | FRESH2 | blind cold install, no net beyond registry, no token | FRESH 5 | 6 | counted |
 | MU3 | blind B-model on a spec we do not own | MU2 47/48 | 7/9 | next to MU2 / Stripe / Slack |
-| Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held (`pnpm check` 458 passed, 3 skipped) | re-measured at O6 |
+| Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held (`pnpm check` 461 passed, 3 skipped) | re-measured at O6; suite re-run after this correction |
 
 ### Gates
 
@@ -983,7 +983,7 @@ Law: `docs/outside-campaign-prompt.md`. The oracle changes three times. Same gat
 
 ### Attempt
 
-O6 closed. Report is `experiments/outside/REPORT.md`. Confirmed GitHub nullability lie. FRESH2 6, check PASS. MU3 7/9. MHARD 0/73.
+O6 closed. Report corrected: httpbin MHARD is NOT MEASURED; pagerduty MHARD is 0/465. Collision integers fixed. MU3 7/9 stays a three-task cell, not a drop from MU2 47/48.
 
 ### Work log
 
@@ -991,8 +991,10 @@ O6 closed. Report is `experiments/outside/REPORT.md`. Confirmed GitHub nullabili
 - O0: `experiments/outside/CRITERION.md` then `SCORING.md`. 117 unique files. One row meets all four: httpbin (73 ops, 0 schemas, mash 100%, desc 15.5%, hardness 2.991). Attio is second and misses few-schemas (20 > 15). GitHub does not meet (1220 ops, 969 schemas, mash 8.2%). R2-R6 abandoned. Live PokeAPI tests skip when the host is unreachable and print one line. F23 still hours (one playground field). F29 still a week if kind comes from content-type. Offline `pnpm check` 451 passed, 2 skipped. N02 code hash `67d2ecb`. Criterion commit `e7e1404`.
 - O1: slice in `experiments/outside/SLICE.md` before the first live request. Cached fetcher in `src/cached-fetch.ts`. Sixteen GETs, sixteen cache files. MLIE 1/16: `GET /orgs/github` returns `company: null` and `email: null` against `organization-full` `type: string` without `nullable`. `twitter_username` is nullable and correctly not a candidate. Hash `70368a2`.
 - O2: five disqualifiers applied. Parser kept `twitter_username` nullable so that null is not a finding. Request is the documented GET. Fields are present as null, not absent. Accept was `application/vnd.github+json`. Account state does not make `type: string` accept null. Confirmed 1, refuted 0. Offline test `test/outside-o2.test.ts` uses ceiling 0 and a fetch that throws. Hash `902a3d3`.
-- O3: declaration first (`MHARD-DECLARE.md`). Httpbin has 73 ops and 0 operationIds. MHARD 0/73. MHARD-role 4/73. Kit written to `/tmp/lockstep-httpbin` only. Unshippable: numbered collision leftovers, `anything.anything`, `list` plus pager on singleton GETs, `delete_.delete`. Spec stays off git. Hash `a5fa388`.
+- O3: declaration first (`MHARD-DECLARE.md`). First cell 0/73 on httpbin was a null measurement (no authored ids; compared to parser fallbacks). Retracted. Hash `a5fa388`.
+- O3 correction: MHARD requires authored operationIds. Httpbin NOT MEASURED. Attio ineligible (0 ids). Pagerduty declared from the published table, then scored 0/465, role 349/465. Public aliases no longer take collision integers (`test/fixtures/collision-widgets.yaml`). `anything.anything` and `delete_.delete` left as artifacts. Specs stay off git.
 - O5: declaration first (`MU3-DECLARE.md`). Three derived tasks, three models, naming only. MU3 7/9. Grok missed `cookiesSet.list` and the create-read get. Sol hit all three. Opus listed the truth names and still marked two tasks incomplete because the methods cannot do the English job. The mapped key counts those as complete. Hash `0624bff`.
 - O4: tarball plus Grain spec, no token. Import yes. Check PASS. FRESH2 6 (0 / 2 / 4) vs FRESH 5. N02 blocker gone. New items: pnpm `devEngines` range (not ours); init stub when the spec is outside the project dir; repo-first docs; token hint when auth is none. Costs written, not fixed.
-- O6: `experiments/outside/REPORT.md`. limitations updated. Sweep is the suite, not a new M3C corpus run. Sentence: the GitHub finding and the tarball Grain check do not depend on us choosing the judge. MHARD 0/73 and MU3 7/9 stay in the same page.
+- O6: `experiments/outside/REPORT.md`. limitations updated. Sweep is the suite, not a new M3C corpus run. Sentence: the GitHub finding and the tarball Grain check do not depend on us choosing the judge. Hash `5586571`.
+- O6 correction: opening sentence drops 0/73 and states the MU3 denominator next to MU2. Seventh measurement defect recorded: the first six flattered us; this one damned us.
 

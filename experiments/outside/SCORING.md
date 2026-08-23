@@ -3,6 +3,11 @@
 Scored 117 unique OpenAPI files. Criterion: `experiments/outside/CRITERION.md`.
 Rows that meet all four: 1. Winner: **httpbin** (hardness 2.991).
 
+MHARD eligibility is not a hardness signal. A spec is eligible when at least half its operations have an authored operationId. Missing ids still count as mashed for this table.
+O0 winner **httpbin** is not eligible for MHARD (idRate 0.0%).
+Attio is second on hardness and not eligible (idRate 0.0%).
+Highest hardness among eligible specs: **pagerduty** (hardness 2.341, idRate 100.0%, 465 ops).
+
 | Rank | Id | Source | Ops | Schemas | Mash | Desc | Meet | Hardness | Path |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | --- | ---: | --- |
 | 1 | httpbin | corpus-snapshot | 73 | 0 | 100.0% | 15.5% | yes | 2.991 | experiments/corpus/snapshots/httpbin.json |

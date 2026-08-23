@@ -63,6 +63,8 @@ export interface Pagination {
 
 export interface Operation {
   id: string;
+  /** False when parse invented the id because the spec omitted operationId. */
+  idAuthored?: boolean;
   name: string;
   kind: OperationKind;
   method: HttpMethod;

@@ -79,6 +79,7 @@ function scoreDoc(doc) {
   const paths = asRecord(doc.paths);
   let ops = 0;
   let mashed = 0;
+  let authored = 0;
   let params = 0;
   let described = 0;
   for (const [path, raw] of Object.entries(paths)) {
@@ -88,6 +89,7 @@ function scoreDoc(doc) {
       if (!METHODS.has(method)) continue;
       const op = asRecord(opRaw);
       ops += 1;
+      if (typeof op.operationId === "string" && op.operationId.trim()) authored += 1;
       if (isMashed(typeof op.operationId === "string" ? op.operationId : "", path)) mashed += 1;
       for (const param of [...shared, ...(Array.isArray(op.parameters) ? op.parameters : [])]) {
         const row = asRecord(param);
@@ -102,6 +104,7 @@ function scoreDoc(doc) {
   }
   const schemas = Object.keys(asRecord(asRecord(doc.components).schemas ?? doc.definitions)).length;
   const mashedRate = ops ? mashed / ops : 0;
+  const idRate = ops ? authored / ops : 0;
   const descRate = params ? described / params : 0;
   const schemaRatio = ops ? schemas / ops : 0;
   const fewSchemas = schemas < 15 || schemaRatio <= 0.25;
@@ -109,6 +112,7 @@ function scoreDoc(doc) {
   const fifty = ops >= 50;
   const sparse = descRate <= 0.4;
   const meets = fewSchemas && mashedEnough && fifty && sparse;
+  const mhardEligible = ops > 0 && idRate >= 0.5;
   const hardness =
     mashedRate + (1 - Math.min(schemaRatio, 1)) + (1 - descRate) + Math.min(ops / 500, 1);
   return {
@@ -116,6 +120,9 @@ function scoreDoc(doc) {
     schemas,
     mashed,
     mashedRate,
+    authored,
+    idRate,
+    mhardEligible,
     params,
     described,
     descRate,
@@ -174,6 +181,11 @@ rows.sort((a, b) => {
 const meeting = rows.filter((row) => row.meets);
 const mid = rows.filter((row) => row.fifty);
 const winner = meeting[0] ?? mid[0];
+const eligible = rows
+  .filter((row) => row.mhardEligible)
+  .slice()
+  .sort((a, b) => b.hardness - a.hardness || b.ops - a.ops || a.id.localeCompare(b.id));
+const mhardSpec = eligible[0];
 
 const pct = (n) => `${(n * 100).toFixed(1)}%`;
 const lines = [
@@ -183,6 +195,17 @@ const lines = [
   meeting.length
     ? `Rows that meet all four: ${meeting.length}. Winner: **${winner.id}** (hardness ${winner.hardness.toFixed(3)}).`
     : `No row meets all four. Winner among ops >= 50: **${winner?.id ?? "none"}**.`,
+  "",
+  "MHARD eligibility is not a hardness signal. A spec is eligible when at least half its operations have an authored operationId. Missing ids still count as mashed for this table.",
+  winner && !winner.mhardEligible
+    ? `O0 winner **${winner.id}** is not eligible for MHARD (idRate ${pct(winner.idRate ?? 0)}).`
+    : undefined,
+  rows.find((row) => row.id === "attio")
+    ? `Attio is second on hardness and not eligible (idRate ${pct(rows.find((row) => row.id === "attio").idRate ?? 0)}).`
+    : undefined,
+  mhardSpec
+    ? `Highest hardness among eligible specs: **${mhardSpec.id}** (hardness ${mhardSpec.hardness.toFixed(3)}, idRate ${pct(mhardSpec.idRate)}, ${mhardSpec.ops} ops).`
+    : "No scored spec is eligible for MHARD.",
   "",
   "| Rank | Id | Source | Ops | Schemas | Mash | Desc | Meet | Hardness | Path |",
   "| ---: | --- | --- | ---: | ---: | ---: | ---: | --- | ---: | --- |",
@@ -199,7 +222,7 @@ rows.forEach((row, i) => {
 });
 
 lines.push("");
-writeFileSync(join(ROOT, "experiments/outside/SCORING.md"), `${lines.join("\n")}\n`);
-writeFileSync(join(ROOT, "experiments/outside/scoring.json"), `${JSON.stringify({ winner, meeting: meeting.map((row) => row.id), rows }, null, 2)}\n`);
+writeFileSync(join(ROOT, "experiments/outside/SCORING.md"), `${lines.filter((line) => line !== undefined).join("\n")}\n`);
+writeFileSync(join(ROOT, "experiments/outside/scoring.json"), `${JSON.stringify({ winner, mhardSpec, meeting: meeting.map((row) => row.id), rows }, null, 2)}\n`);
 process.stdout.write(`${lines.slice(0, 8).join("\n")}\n`);
 process.stdout.write(`wrote experiments/outside/SCORING.md (${rows.length} rows)\n`);

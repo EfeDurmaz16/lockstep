@@ -5,7 +5,7 @@ Declared before any candidate was scored. Reviewer proposal kept. Thresholds and
 A hard input is a spec that forces the naming and shape passes to invent, not copy. Four signals, all required:
 
 1. **Few reusable schemas.** `components.schemas` (or Swagger `definitions`) count under 15, or schemas per operation is 0.25 or less. Named components are the easy case. Inline-only bodies make every type name ours.
-2. **Mashed operation ids.** At least 40 percent of operations have an id that is the path with punctuation stripped, or that contains three or more static path segments in order. A missing operation id counts as mashed. Verb-style ids (`listCustomers`, `customers.get`) do not.
+2. **Mashed operation ids.** At least 40 percent of operations have an id that is the path with punctuation stripped, or that contains three or more static path segments in order. A missing operation id counts as mashed for hardness. It does not make the spec eligible for MHARD. MHARD needs an authored `operationId` as ground truth. See `MHARD-DECLARE.md`. Verb-style ids (`listCustomers`, `customers.get`) do not count as mashed.
 3. **Fifty or more operations.** Below that the kit already has a green small-band curve. Fifty is the reviewer's floor and the first mid band in M3C.
 4. **Sparse parameter descriptions.** At most 40 percent of path, query, and header parameters carry a non-empty description. Zero parameters meets this (there is nothing to copy).
 

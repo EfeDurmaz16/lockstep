@@ -1,73 +1,51 @@
-# MHARD (O3)
+# MHARD
 
-Declared in `MHARD-DECLARE.md` before generate. Spec: local httpbin snapshot. Spec is not in git. Generate ran offline to `/tmp/lockstep-httpbin`.
+Declared in `MHARD-DECLARE.md` before this re-run. Human name is the authored `operationId`. A missing id is no ground truth.
 
-Httpbin has 73 operations and **zero** `operationId`s. The human name in the declared method is therefore the parser fallback id (`anything_list_2`, …). That is not a name an author wrote.
+## Httpbin (O0 winner): NOT MEASURED
 
-## Score
+Httpbin has 73 operations and zero `operationId`s. Mash is 100 percent because a missing id counts as mashed for hardness. That is the opposite of MHARD ground truth.
+
+The first O3 cell compared `resource.method` to the parser fallback (`anything_list_2`). That is a null measurement, not 0/73. The cell is **NOT MEASURED**.
+
+The spec stays off git.
+
+## Eligible spec
+
+Hardness is unchanged. MHARD requires authored ids on at least half the operations.
+
+Attio is second on hardness and has zero authored ids. It is not eligible.
+
+Highest hardness among eligible scored files: **pagerduty** (465 ops, 465 ids, mash 4.1%, hardness 2.341). GitHub is eligible and lower hardness. The snapshot is local only.
+
+## Score (pagerduty)
 
 | Metric | Value | Method |
 | --- | --- | --- |
-| MHARD | **0/73** | `namesAgree(resource.method, operationId)` |
-| MHARD-role | 4/73 | `oursKind === impliedRoleFromMethod(operationId)` |
+| MHARD | **0/465** | `namesAgree(resource.method, authored operationId)` |
+| MHARD-role | 349/465 | `oursKind === impliedRoleFromMethod(operationId)` |
 | MN held-out (unchanged) | 125/2451 | not rewritten |
 
-0/73 is what the declared method produces when every operationId is invented and then compared to `resource.method`. It is not a claim that every generated name is empty. The names exist. They do not match the fallback ids.
+0/465 is a real score. Every operation has an authored id. The ids are verb-first (`listAbilities`, `getAbility`, `postAlertGroupingSettings`). Ours are `resource.method` (`abilities.list`, `abilities.get`, `alertGroupingSettings.create`). `namesAgree` does not treat those as the same string. MN uses the same helper. Do not retune it for this cell.
 
-## Generated names (hand read)
+Role hits because `listAbilities` implies list and we emit list. Role misses when the id is the HTTP verb (`postAlertGroupingSettings` implies action; we emit create).
 
-Nested TypeScript from the offline kit. An owner of httpbin.org would not ship the names below.
+Replay: `pnpm build && node experiments/outside/score-mhard.mjs`. Snapshot stays off git. Compact record: `mhard.json`.
 
-### Numbered collision leftovers
+## Collision leftovers versus playground artifacts
 
-PUT and PATCH both want `.update`. The second keeps the invented id.
+Numbered suffixes that exist only because two operations wanted the same alias were a generator defect. The public alias now takes the HTTP method or a path segment. It never takes an invented `widgets_update_4` and it never appends `_2`.
 
-| Name | Path | Why unshippable |
-| --- | --- | --- |
-| `anything.anything_update_4` | PUT /anything | numbered leftover |
-| `anything.anything_update_5` | PATCH /anything | numbered leftover |
-| `anything.anything_delete_6` | DELETE /anything | numbered leftover; pair of `/anything` and `/anything/{anything}` |
-| `anything.anything_update_9` | PUT /anything/{anything} | numbered leftover |
-| `anything.anything_update_10` | PATCH /anything/{anything} | numbered leftover |
-| `anything.anything_delete_11` | DELETE /anything/{anything} | numbered leftover |
-| `digestAuth.auth_get_31` | GET /digest-auth/{qop}/{user}/{passwd} | three digest variants, all want `.get` |
-| `digestAuth.auth_get_32` | GET /digest-auth/…/{algorithm} | same |
-| `digestAuth.auth_get_33` | GET /digest-auth/…/{stale_after} | same |
-| `delay.dynamic_data_update_26` | PUT /delay/{delay} | numbered leftover |
-| `delay.dynamic_data_update_27` | PATCH /delay/{delay} | numbered leftover |
-| `redirectTo.redirects_update_56` | PUT /redirect-to | numbered leftover |
-| `redirectTo.redirects_update_57` | PATCH /redirect-to | numbered leftover |
-| `status.status_codes_update_66` | PUT /status/{codes} | numbered leftover |
-| `status.status_codes_update_67` | PATCH /status/{codes} | numbered leftover |
+Proof is not httpbin. Fixture: `test/fixtures/collision-widgets.yaml` (authored ids `replaceWidget` / `patchWidget` / `getWidget` / `getWidgetAlgorithm`). Nested names are `update`, `patch`, `get`, and `getAlgorithm`. No `/_\d+$/`.
 
-### Method named after the resource
+On the pagerduty kit the same generate pass left **0** numbered aliases and **0** invented `*_update_N` ids.
 
-| Name | Path | Why unshippable |
-| --- | --- | --- |
-| `anything.anything` | POST /anything/{anything} | `client.anything.anything(id)` |
-| `delay.delay` | POST /delay/{delay} | same class |
-| `status.status` | POST /status/{codes} | same class |
+These are not that defect and were not used to tune the namer:
 
-### `list` and pager on a singleton GET
-
-These are not collections. The classifier still marks them `list` and emits `paginate` / `listAll`.
-
-`bearer.list`, `get.list`, `uuid.list`, `drip.list`, `image.list`, `imageJpeg.list`, `imagePng.list`, `imageSvg.list`, `imageWebp.list`, `headers.list`, `ip.list`, `userAgent.list`, `brotli.list`, `deflate.list`, `deny.list`, `encodingUtf8.list`, `gzip.list`, `html.list`, `root.list`, `xml.list`, `cache.list`, `cookiesSet.list` (this **sets** cookies), `redirectTo.list`.
-
-Each of those also ships `paginate` and deprecated `listAll`.
-
-### Reserved-word escape
-
-| Name | Path | Why unshippable |
-| --- | --- | --- |
-| `delete_.delete` | DELETE /delete | underscore escape of a keyword |
-
-### Names an owner might ship
-
-`anything.list` / `create` / `get` are readable if you accept `/anything` as a resource. `cookies.list`, `cookies.delete`, `basicAuth.get`, `hiddenBasicAuth.get`, `post.create`, `put.update`, `patch.update`, `robots.txt` (`client.robots.txt()`), `base64.get`, `bytes.get`, `stream.get` are the least embarrassing.
-
-They are a minority.
+- `anything.anything` on path `/anything`
+- `delete_.delete` (keyword escape)
+- `list` plus pager on singleton GETs (classifier on a playground spec)
 
 ## What this says
 
-The hard spec did what the criterion asked: no reusable schemas, no authored ids. The naming pass invents a resource and a verb, then the generate pass collides and falls back to the invented id. MHARD 0/73 is the mechanical score. The numbered leftovers and singleton pagers are the names a stranger would see.
+Httpbin cannot host MHARD. Pagerduty can, and the house style does not match verb-first operationIds under the MN helper. Collision integers are a fixed leak, measured on a spec that is not httpbin. None of that is a ship vote, and none of it is the old 0/73.
