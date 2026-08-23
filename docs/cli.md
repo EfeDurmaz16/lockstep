@@ -25,6 +25,7 @@ pnpm lockstep help --all
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |
 | `trust` | Integrator folder: spec vs live GET, plus published-SDK lag |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
+| `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL |
 | `init` | Write `lockstep.yaml` |
 
 Lab commands stay behind `lockstep help --all`.

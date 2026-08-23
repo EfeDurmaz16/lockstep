@@ -858,10 +858,10 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| FRIC2 | dogfood flow re-run, same counting | 29 (13/4/12) | pending F5 | every blocker gone; new friction is new |
-| DFK2 | cold start minutes + interventions, three specs | after D6: 1 min / 0 / one spec | pending F5 | measured on Harbor, Grain, one >100-op |
-| DFM2 | audit findings client / spec / harness | 0 / 4 / 9 | pending F2 | harness near zero |
-| FRESH | first-time subagent, docs only | unset | pending F6 | counted and classified |
+| FRIC2 | dogfood flow re-run, same counting | 29 (13/4/12) | 7 (5/1/1) at F5 | every blocker gone; new friction is new |
+| DFK2 | cold start minutes + interventions, three specs | after D6: 1 min / 0 / one spec | 0.3 / 0.1 / 0.2 min, 0 interventions, import ok, check FAIL | measured on Harbor, Grain, one >100-op |
+| DFM2 | audit findings client / spec / harness | 0 / 4 / 9 | 0 / 0 / 10 honest empty adapters | harness column honest |
+| FRESH | first-time subagent, docs only | unset | 5 (1/1/3) | counted and classified |
 | Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | no regress |
 
 ### Gates
@@ -872,9 +872,9 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 | F2 false-mapping | closed | C7; DFM2 0/0/10; F18 not emitted |
 | F3 naming | closed | C4; Grain productCatalog; MN 125/2451 |
 | F4 remaining | closed | C2 C3 C5 C6 C8 C9 C10 C11 C12; two DECISIONS |
-| F5 re-run | open | FRIC2 and DFK2 next to baselines |
-| F6 fresh eyes | open | FRESH counted |
-| F7 report | open | REPORT.md, limitations, config |
+| F5 re-run | closed | FRIC2 7; DFK2 three specs; survivors named |
+| F6 fresh eyes | closed | FRESH 5; blocker is N02 |
+| F7 report | closed | `experiments/friction/REPORT.md`, limitations, cli.md |
 
 ### STEERING
 
@@ -893,12 +893,16 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 
 ### Attempt
 
-F4 closed. Next is F5 re-run (Harbor, Grain, one >100-op corpus spec).
+DONE. F1–F7 closed. FRIC2 7. N02 remains. Do not pad.
 
 ### Work log
 
 - friction-start: F1. `experiments/friction/CLUSTERS.md`. 13 clusters. 2+3+3+4+1+2+3+3+1+4+1+1+1 = 29. Differs from the prompt hint as written there. Hash `27a012d`.
 - F2: C7. Path/verb-only maps are `low` suggestions, never written. Audit classifies client/spec/harness. Never-drove run prints "harness could not drive this client". DFM2 tool 0/0/10. F18 fortune→store.list not emitted. Honest 0/5 held. Hash `add5e5c`.
 - F3: C4. Shared shape pass peels verb leaves and skips group prefixes. Grain is productCatalog/checkout. MN held-out 125/2451 held. Fixture `test/fixtures/grain-commerce.openapi.json`. F29 leftover: fortune stays kind list. Hash `796b611`.
-- F4: remaining clusters. Init writes a kit yaml. Trust reads --registry. 402 is payment required. Propose uses schema examples. Check names itself not an audit. Adapt load uses declarations and uv. Source-only TS and import `sdk` decided. MCP catalog has body fields. CI is `lockstep check`, not `pnpm lockstep`. F14 host 404 written. F27 gitignore exception.
+- F4: remaining clusters. Init writes a kit yaml. Trust reads --registry. 402 is payment required. Propose uses schema examples. Check names itself not an audit. Adapt load uses declarations and uv. Source-only TS and import `sdk` decided. MCP catalog has body fields. CI is `lockstep check`, not `pnpm lockstep`. F14 host 404 written. F27 gitignore exception. Hash `71d09f6`.
+- F5: Harbor, Grain, apple-asc (252). FRIC2 7 (N01 N02 F02 F08 F20 F23 F29). DFK2 under 1 min, 0 interventions, import ok, check FAIL on all three. DFM2 0/0/10. Notes `experiments/friction/F5-NOTES.md`.
+- F6: docs-only subagent on Grain. FRESH 5. Blocker is N02. Notes `experiments/friction/F6-NOTES.md`.
+- leftover: N01 empty-token Python; F02 invocation `--out`; F08 hyphen pick; F20 classless harness. Tests land with the fixes. N02 F23 F29 written. Hash `2c52ed6`.
+- F7: `experiments/friction/REPORT.md`. limitations and cli.md match. Would not use it tomorrow: Grain check still red.
 
