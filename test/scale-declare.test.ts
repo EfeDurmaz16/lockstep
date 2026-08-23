@@ -20,4 +20,19 @@ describe("scale S1 declaration", () => {
     expect(declared.old_sample.ids).toHaveLength(10);
     expect(declared.old_sample.ids.every((id) => declared.ids.includes(id))).toBe(true);
   });
+
+  it("s1.json accounts for every declared id and drops none", () => {
+    const declared = JSON.parse(readFileSync(resolve("experiments/scale/DECLARE.json"), "utf8")) as {
+      ids: string[];
+    };
+    const s1 = JSON.parse(readFileSync(resolve("experiments/scale/s1.json"), "utf8")) as {
+      summary: { declared: number; present: number; cannot_run: number };
+      rows: Array<{ id: string; claims_status: string }>;
+    };
+    expect(s1.rows.map((row) => row.id)).toEqual(declared.ids);
+    expect(s1.summary.declared).toBe(declared.ids.length);
+    expect(s1.summary.present).toBe(declared.ids.length);
+    expect(s1.rows).toHaveLength(declared.ids.length);
+    expect(s1.rows.every((row) => row.claims_status === "pass" || row.claims_status === "fail")).toBe(true);
+  });
 });
