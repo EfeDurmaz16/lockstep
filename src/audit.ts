@@ -11,7 +11,7 @@ import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { pythonImportArgs, spawnPython } from "./python-floor.js";
 import { formatFailures } from "./format.js";
-import type { Mismatch } from "./harness.js";
+import { classifyFindingClass, type FindingClass, type Mismatch } from "./harness.js";
 import { executeScenario, parseScenarioDoc, type ClientTarget, type Scenario, type ScenarioDoc, type ScenarioRun } from "./scenario.js";
 import { lookupNpm, lookupPypi, type PackageVersion } from "./packages.js";
 import { buyerImpact, type Severity } from "./severity.js";
@@ -52,6 +52,7 @@ export interface AuditFinding {
   id: string;
   title: string;
   severity: Severity;
+  class: FindingClass;
   client: string;
   step: string;
   cause: string;
@@ -169,6 +170,7 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
         id,
         title: `${mismatch.label ?? mismatch.surface} disagrees on ${mismatch.step}`,
         severity: mismatch.severity,
+        class: mismatch.class ?? classifyFindingClass(mismatch.cause, mismatch.observed),
         client: mismatch.label ?? mismatch.surface,
         step: mismatch.step,
         cause: mismatch.cause,
@@ -392,6 +394,31 @@ function counts(findings: AuditFinding[]): Record<Severity, number> {
   return out;
 }
 
+export function classCounts(findings: AuditFinding[]): Record<FindingClass, number> {
+  const out: Record<FindingClass, number> = { client: 0, spec: 0, harness: 0 };
+  for (const finding of findings) out[finding.class] += 1;
+  return out;
+}
+
+function publishedClientProducedWire(runs: ScenarioRun[]): boolean {
+  return runs.some((run) =>
+    run.report.observations.some((obs) => obs.surface !== "http" && Boolean(obs.wire && obs.wire.length > 0)),
+  );
+}
+
+export function harnessCouldNotDrive(result: Pick<AuditResult, "findings" | "runs">): boolean {
+  if (!result.findings.length) return false;
+  if (!result.findings.every((finding) => finding.class === "harness")) return false;
+  return !publishedClientProducedWire(result.runs);
+}
+
+export function formatAuditHeadline(result: Pick<AuditResult, "name" | "findings" | "runs" | "mode">): string {
+  const lead = harnessCouldNotDrive(result)
+    ? "harness could not drive this client"
+    : `${result.findings.length} findings`;
+  return `${result.name}: ${lead}, ${result.runs.length} scenarios, mode ${result.mode}\n`;
+}
+
 function renderReadme(result: AuditResult): string {
   return [
     `# Lockstep audit: ${result.name}`,
@@ -452,8 +479,10 @@ function findingEvidence(result: AuditResult, finding: AuditFinding): string {
   return lines.join("\n");
 }
 
-function renderExecutive(result: AuditResult): string {
+export function renderExecutive(result: AuditResult): string {
   const tally = counts(result.findings);
+  const classes = classCounts(result.findings);
+  const neverDrove = harnessCouldNotDrive(result);
   const top = result.findings[0];
   const tested = result.runs.length;
   const clients = new Set(result.runs.flatMap((run) => run.report.observations.map((item) => item.label ?? item.surface)));
@@ -476,7 +505,10 @@ function renderExecutive(result: AuditResult): string {
     "",
     "## What we found",
     "",
-    `- ${result.findings.length} client/API mismatches`,
+    ...(neverDrove
+      ? ["- harness could not drive this client"]
+      : [`- ${classes.client} client/API mismatches`]),
+    `- ${classes.client} client, ${classes.spec} spec, ${classes.harness} harness`,
     `- ${tally.critical} critical, ${tally.high} high, ${tally.medium} medium, ${tally.low} low, ${tally.informational} informational`,
     ...surfaceLagBullets(result),
     "",
@@ -502,14 +534,16 @@ function renderExecutive(result: AuditResult): string {
     "",
     "## Recommended plan",
     "",
-    result.findings.length
-      ? [
-          "P0. Fix critical and high findings. Rerun the suite.",
-          "P1. Keep the leftover `ci/lockstep.yml` in the client repo.",
-          "P2. Add scenarios for the next release, not more languages.",
-          "",
-        ].join("\n")
-      : "Keep the suite in CI. Add scenarios when the API changes.\n",
+    neverDrove
+      ? "Do not treat these as client defects. The harness could not drive this client.\n"
+      : result.findings.length
+        ? [
+            "P0. Fix critical and high findings. Rerun the suite.",
+            "P1. Keep the leftover `ci/lockstep.yml` in the client repo.",
+            "P2. Add scenarios for the next release, not more languages.",
+            "",
+          ].join("\n")
+        : "Keep the suite in CI. Add scenarios when the API changes.\n",
   ].join("\n");
 }
 
@@ -520,6 +554,7 @@ function renderFindings(result: AuditResult): string {
     lines.push(`## ${finding.id} ${finding.title}`);
     lines.push("");
     lines.push(`Severity: ${finding.severity}`);
+    lines.push(`Class: ${finding.class}`);
     lines.push(`Client: ${finding.client}`);
     lines.push(`Step: ${finding.step}`);
     lines.push(`Cause: ${finding.cause}`);
@@ -544,6 +579,7 @@ function renderFinding(finding: AuditFinding, result: AuditResult): string {
     `| Field | Value |`,
     `| --- | --- |`,
     `| Severity | ${finding.severity} |`,
+    `| Class | ${finding.class} |`,
     `| Client | ${finding.client} |`,
     `| Step | ${finding.step} |`,
     `| Confidence | ${finding.confidence} |`,

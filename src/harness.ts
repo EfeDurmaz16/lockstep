@@ -18,6 +18,13 @@ import { compareEvents, parseSseEvents } from "./sse.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
+export type FindingClass = "client" | "spec" | "harness";
+
+const HARNESS_CLASS_RE =
+  /importerror|modulenotfounderror|cannot load|no adapter|empty adapter|did not execute/i;
+const HARNESS_DID_NOT_RUN_RE =
+  /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i;
+
 export interface Step {
   name: string;
   operationId: string;
@@ -78,6 +85,7 @@ export interface Mismatch {
   observedStatus?: number;
   label?: string;
   clientId?: string;
+  class: FindingClass;
 }
 
 export interface ConformanceReport {
@@ -658,6 +666,7 @@ export function compare(
         expectedStatus: http.status,
         observedStatus: http.status,
         label: "spec",
+        class: "spec",
       });
     }
   }
@@ -757,6 +766,7 @@ function makeMismatch(expected: Observation, observed: Observation, cause: strin
     observedStatus: observed.status,
     label: observed.label,
     clientId: observed.clientId,
+    class: classifyFindingClass(cause, values.observed),
   };
 }
 
@@ -798,10 +808,26 @@ function firstErrorLine(text: string): string {
   return useful || text.trim() || "python3 failed";
 }
 
+function observedText(observed: unknown): string {
+  if (typeof observed === "string") return observed;
+  if (observed && typeof observed === "object" && "error" in observed) {
+    const error = (observed as { error?: unknown }).error;
+    if (typeof error === "string") return error;
+  }
+  return "";
+}
+
+export function classifyFindingClass(cause: string, observed?: unknown): FindingClass {
+  const blob = `${cause}\n${observedText(observed)}`;
+  if (HARNESS_CLASS_RE.test(cause) || HARNESS_CLASS_RE.test(blob)) return "harness";
+  if (/^spec:/.test(cause) || /\bmissing required\b|\bdocumented status missing\b/i.test(cause)) return "spec";
+  return "client";
+}
+
 function clientDidNotRun(observed: Observation): boolean {
   if (observed.wire && observed.wire.length > 0) return false;
   const error = observed.error ?? "";
-  return /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i.test(error);
+  return HARNESS_DID_NOT_RUN_RE.test(error);
 }
 
 export function formatReport(report: ConformanceReport): string {

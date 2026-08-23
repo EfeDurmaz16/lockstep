@@ -869,7 +869,7 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 | Gate | Status | Exit |
 | --- | --- | --- |
 | F1 cluster | closed | 29 ids, 13 clusters, arithmetic shown |
-| F2 false-mapping | open | C7; DFM2; F18 map gone |
+| F2 false-mapping | closed | C7; DFM2 0/0/10; F18 not emitted |
 | F3 naming | open | C4; Grain fixture; MN before/after |
 | F4 remaining | open | descending count; two DECISIONS |
 | F5 re-run | open | FRIC2 and DFK2 next to baselines |
@@ -893,9 +893,10 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 
 ### Attempt
 
-F1 published. Next is F2 (C7: F18 F19 F20).
+F2 closed. Next is F3 (C4: F09 F25 F26 F29).
 
 ### Work log
 
-- friction-start: F1. `experiments/friction/CLUSTERS.md`. 13 clusters. 2+3+3+4+1+2+3+3+1+4+1+1+1 = 29. Differs from the prompt hint as written there.
+- friction-start: F1. `experiments/friction/CLUSTERS.md`. 13 clusters. 2+3+3+4+1+2+3+3+1+4+1+1+1 = 29. Differs from the prompt hint as written there. Hash `27a012d`.
+- F2: C7. Path/verb-only maps are `low` suggestions, never written. Audit classifies client/spec/harness. Never-drove run prints "harness could not drive this client". DFM2 tool 0/0/10. F18 fortune→store.list not emitted. Honest 0/5 held.
 

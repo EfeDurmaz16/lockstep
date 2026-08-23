@@ -11,6 +11,7 @@ import {
   mapOpsToExports,
   formatAdapt,
   matchingRegistryPackages,
+  surfaceLagFromMappings,
   officialPolarRoutes,
   polarRouteFromOperationId,
   polarRoutesFromIds,
@@ -43,6 +44,7 @@ describe("adapt draft", () => {
     });
     const mapped = result.mappings.find((row) => row.operationId === "getAnime");
     expect(mapped?.target).toBe("Jikan.anime");
+    expect(mapped?.confidence).not.toBe("low");
     expect(mapped?.method).toBe("GET");
     expect(mapped?.path).toBe("/v4/anime/{id}");
     expect(result.source).toBe(readFileSync(resolve("examples/jikan/adapters/python.py"), "utf8"));
@@ -56,8 +58,12 @@ describe("adapt draft", () => {
       customers: { get: "fn", list: "fn" },
       products: { get: "fn", list: "fn" },
     }, "ts");
-    expect(mappings.find((row) => row.operationId === "customers:get")?.target).toBe("customers.get");
-    expect(mappings.find((row) => row.operationId === "customers:list")?.target).toBe("customers.list");
+    const get = mappings.find((row) => row.operationId === "customers:get");
+    const list = mappings.find((row) => row.operationId === "customers:list");
+    expect(get?.target).toBe("customers.get");
+    expect(list?.target).toBe("customers.list");
+    expect(get?.confidence).not.toBe("low");
+    expect(list?.confidence).not.toBe("low");
   });
 
   it("regenerates the Polar official route tables from the registry", () => {
@@ -85,6 +91,8 @@ describe("adapt draft", () => {
     const mappings = mapOpsToExports(ir, tree, "ts");
     expect(mappings.find((row) => row.operationId === "widgets:get")?.target).toBe("widgets.get");
     expect(mappings.find((row) => row.operationId === "widgets:list")?.target).toBe("widgets.list");
+    expect(mappings.find((row) => row.operationId === "widgets:get")?.confidence).not.toBe("low");
+    expect(mappings.find((row) => row.operationId === "widgets:list")?.confidence).not.toBe("low");
     rmSync(sandbox, { recursive: true, force: true });
   }, 60_000);
 
@@ -170,5 +178,48 @@ describe("adapt draft", () => {
     expect(lag.total).toBe(ir.source.operationCount);
     expect(lag.covered).toBeLessThan(lag.total);
     expect(lag.uncovered.some((row) => row.path === "/v1/health")).toBe(true);
+  });
+
+  it("does not write a path/verb-only fortune map into the adapter (F18)", () => {
+    const ir = parseOpenApi("paykit", readFileSync(resolve("experiments/dogfood/scratch-maint/openapi.json"), "utf8"));
+    const tree = {
+      cli: { sessions: { store: { list: "fn" as const, get: "fn" as const } } },
+      store: { get: "fn" as const, list: "fn" as const },
+    };
+    const result = adaptPublished({
+      ir,
+      pkg: "@solana/pay-kit",
+      language: "ts",
+      className: "PayKitPlaygroundPublished",
+      tree,
+    });
+    const byPath = new Map(result.mappings.map((row) => [row.path, row]));
+    for (const path of ["/api/v1/fortune", "/api/v1/joke", "/api/v1/stream", "/api/v1/quote/{symbol}"]) {
+      const row = byPath.get(path);
+      expect(row?.target).toBe("");
+      expect(row?.confidence).toBe("low");
+      expect(row?.suggestion).toBeTruthy();
+    }
+    expect(byPath.get("/api/v1/fortune")?.suggestion).toBe("cli.sessions.store.list");
+    expect(result.source).not.toContain("store.list");
+    expect(result.source).not.toContain("store.get");
+    const lag = surfaceLagFromMappings("@solana/pay-kit", result.mappings);
+    expect(lag.covered).toBe(0);
+    expect(lag.total).toBe(5);
+    const summarize = result.mappings.find((row) => row.path === "/api/v1/summarize");
+    expect(summarize?.target).toBe("");
+    const text = formatAdapt("@solana/pay-kit", result.mappings);
+    expect(text).toContain("0/5 mapped");
+    expect(text).toContain("suggested GET /api/v1/fortune → cli.sessions.store.list (low)");
+  });
+
+  it("keeps honest PayKit static exports at 0/5 (F19)", () => {
+    const ir = parseOpenApi("paykit", readFileSync(resolve("experiments/dogfood/scratch-maint/openapi.json"), "utf8"));
+    const tree = JSON.parse(readFileSync(resolve("experiments/dogfood/scratch-maint/static-exports-ts.json"), "utf8"));
+    const mappings = mapOpsToExports(ir, tree, "ts");
+    expect(mappings.filter((row) => row.target).length).toBe(0);
+    expect(surfaceLagFromMappings("@solana/pay-kit", mappings)).toEqual(
+      expect.objectContaining({ covered: 0, total: 5 }),
+    );
   });
 });

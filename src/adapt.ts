@@ -19,7 +19,8 @@ export interface AdaptMapping {
   method: string;
   path: string;
   target: string;
-  confidence: "high" | "medium";
+  confidence: "high" | "medium" | "low";
+  suggestion?: string;
   pathParams?: AdaptPathParam[];
 }
 
@@ -138,6 +139,64 @@ export function synthesizeColonTarget(operationId: string, language: "ts" | "py"
   return `${resource}.${verb}`;
 }
 
+const VERB_LEAVES = new Set([
+  "list",
+  "get",
+  "create",
+  "update",
+  "delete",
+  "retrieve",
+  "read",
+  "write",
+  "fetch",
+  "find",
+  "search",
+  "post",
+  "put",
+  "patch",
+  "head",
+  "options",
+  "trace",
+]);
+
+function staticPathSegments(path: string): string[] {
+  return path.split("/").filter((part) => part && !part.startsWith("{") && !part.includes("=") && !/^v\d+$/i.test(part));
+}
+
+function exportNonVerbSegments(target: string): string[] {
+  return target.split(".").filter((part) => part && !VERB_LEAVES.has(normalizeKey(part)));
+}
+
+export function modulePathCorroborated(op: Operation, target: string, resourceName: string): boolean {
+  const hints = [...staticPathSegments(op.path), resourceName]
+    .map(normalizeKey)
+    .filter((hint) => hint && !VERB_LEAVES.has(hint));
+  const segs = exportNonVerbSegments(target).map(normalizeKey).filter(Boolean);
+  return hints.some((hint) => segs.includes(hint));
+}
+
+function targetExists(targets: string[], candidate: string): boolean {
+  return targets.some((item) => item === candidate || normalizeKey(item) === normalizeKey(candidate));
+}
+
+export function mappingCorroborated(
+  op: Operation,
+  target: string,
+  resourceName: string,
+  synthesized: string,
+  targets: string[],
+): boolean {
+  if (!target) return false;
+  if (normalizeKey(target) === normalizeKey(op.id)) return true;
+  if (synthesized && targetExists(targets, synthesized) && normalizeKey(target) === normalizeKey(synthesized)) return true;
+  return modulePathCorroborated(op, target, resourceName);
+}
+
+export function mappedTarget(row: AdaptMapping): string {
+  if (row.confidence === "low") return "";
+  return row.target || "";
+}
+
 function scoreTarget(op: Operation, target: string): number {
   const leaf = target.split(".").at(-1)?.toLowerCase() ?? "";
   const ns = target.split(".")[0]?.toLowerCase() ?? "";
@@ -164,16 +223,25 @@ export function mapOpsToExports(ir: ApiIR, tree: ExportTree, language: "ts" | "p
       const ranked = targets
         .map((target) => ({ target, score: scoreTarget(op, target) }))
         .sort((a, b) => b.score - a.score);
-      const best = ranked[0];
+      const best = ranked[0] && ranked[0].score >= 3 ? ranked[0] : undefined;
       const synthesized = synthesizeColonTarget(op.id, language);
-      const target = (best && best.score >= 3 ? best.target : synthesized) || "";
-      const confidence = (best && best.score >= 6) || (Boolean(synthesized) && (!best || best.score < 3)) ? "high" : "medium";
+      const synthesizedInTree = Boolean(synthesized) && targetExists(targets, synthesized);
+      const candidate = best?.target || (synthesizedInTree ? synthesized : "");
+      const corroborated = mappingCorroborated(op, candidate, resource.name, synthesized, targets);
+      const confidence = !candidate
+        ? "medium"
+        : !corroborated
+          ? "low"
+          : (best && best.score >= 6) || (synthesizedInTree && !best)
+            ? "high"
+            : "medium";
       return {
         operationId: op.id,
         method: op.method.toUpperCase(),
         path: op.path,
-        target,
-        confidence: target ? confidence : "medium",
+        target: corroborated ? candidate : "",
+        confidence,
+        ...(corroborated || !candidate ? {} : { suggestion: candidate }),
         pathParams: pathParamsOf(op),
       };
     }),
@@ -256,7 +324,7 @@ export function emitPythonAdapter(opts: {
   mappings: AdaptMapping[];
 }): string {
   const methods = opts.mappings
-    .filter((row) => row.target)
+    .filter((row) => mappedTarget(row))
     .map((row) => {
       const args = pythonCallArgs(row);
       return `    def ${jsIdent(row.operationId)}(self${args.sig}):\n        return self.client.${clientCall(row.target)}(${args.call})`;
@@ -280,7 +348,7 @@ ${methods.join("\n\n")}
 
 export function emitTypescriptAdapter(opts: { className: string; mappings: AdaptMapping[] }): string {
   const methods = opts.mappings
-    .filter((row) => row.target)
+    .filter((row) => mappedTarget(row))
     .map((row) => {
       const needsId = (row.pathParams ?? []).length > 0 || row.path.includes("{");
       const names = (row.pathParams ?? []).map((param) => jsIdent(param.name));
@@ -455,10 +523,14 @@ export function adaptPublished(opts: {
 }
 
 export function formatAdapt(pkg: string, mappings: AdaptMapping[], out?: string): string {
-  const mapped = mappings.filter((row) => row.target);
+  const mapped = mappings.filter((row) => mappedTarget(row));
+  const suggestions = mappings.filter((row) => !mappedTarget(row) && row.suggestion);
   const lines = [`adapt ${pkg}: ${mapped.length}/${mappings.length} mapped`];
   for (const row of mapped) {
     lines.push(`  ${row.method} ${row.path} → ${row.target} (${row.confidence})`);
+  }
+  for (const row of suggestions) {
+    lines.push(`  suggested ${row.method} ${row.path} → ${row.suggestion} (${row.confidence})`);
   }
   const lag = surfaceLagFromMappings(pkg, mappings);
   if (lag.uncovered.length) {
@@ -491,7 +563,7 @@ export function opKey(method: string, path: string): string {
 }
 
 export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): SurfaceLag {
-  const uncovered = mappings.filter((row) => !row.target).map((row) => ({
+  const uncovered = mappings.filter((row) => !mappedTarget(row)).map((row) => ({
     operationId: row.operationId,
     method: row.method.toUpperCase(),
     path: row.path,
@@ -505,7 +577,7 @@ export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): S
 }
 
 export function surfaceLag(ir: ApiIR, mappings: AdaptMapping[], pkg = "published", language?: "ts" | "py"): SurfaceLag {
-  const covered = new Set(mappings.filter((row) => row.target).map((row) => opKey(row.method, row.path)));
+  const covered = new Set(mappings.filter((row) => mappedTarget(row)).map((row) => opKey(row.method, row.path)));
   const uncovered: SurfaceLagOp[] = [];
   for (const resource of ir.resources) {
     for (const op of resource.operations) {
@@ -524,7 +596,7 @@ export function matchingRegistryPackages(ir: ApiIR, registry: AdaptRegistry): Ad
     for (const op of resource.operations) keys.add(opKey(op.method, op.path));
   }
   return Object.values(registry.packages).filter((entry) =>
-    entry.mappings.some((row) => row.target && keys.has(opKey(row.method, row.path))),
+    entry.mappings.some((row) => mappedTarget(row) && keys.has(opKey(row.method, row.path))),
   );
 }
 

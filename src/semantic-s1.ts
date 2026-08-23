@@ -143,7 +143,7 @@ export async function runVendorJob(vendor: DeclaredVendor, repo = packageRoot())
   const oursByOp = new Map(ours.map((row) => [`${row.method} ${row.path} ${row.operationId}`, row]));
   const pairs: VendorJobResult["pairs"] = [];
   for (const mapping of adapted.mappings) {
-    if (!mapping.target) continue;
+    if (!mapping.target || mapping.confidence === "low") continue;
     const generated = oursByOp.get(`${mapping.method} ${mapping.path} ${mapping.operationId}`);
     if (!generated) continue;
     pairs.push({

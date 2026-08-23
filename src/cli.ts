@@ -16,7 +16,7 @@ import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
-import { loadAuditConfig, runAudit } from "./audit.js";
+import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
 import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
@@ -736,7 +736,7 @@ async function main(): Promise<void> {
       headers: parseHeaders(argv),
       out: resolve(arg("--out", argv) ?? "lockstep-audit"),
     });
-    process.stdout.write(`${result.name}: ${result.findings.length} findings, ${result.runs.length} scenarios, mode ${result.mode}\n`);
+    process.stdout.write(formatAuditHeadline(result));
     for (const finding of result.findings) {
       process.stdout.write(`  ${finding.severity} ${finding.id} ${finding.cause}\n`);
     }
