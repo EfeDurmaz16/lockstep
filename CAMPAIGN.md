@@ -850,3 +850,52 @@ Dogfood D1–D8 is closed. Do not reopen the aesthetic panel.
 - D7: `experiments/dogfood/LANGUAGE.md`. Go cheapest execute, Rust most valuable. Implement nothing. Hash `bfbb9c4`.
 - D8: `experiments/dogfood/REPORT.md`. FIXED 5/13. Would not use it tomorrow: no product API, and Grain names are unshippable. Hash `fbcd61a`.
 
+## Friction campaign
+
+Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaign fixes the 29 frictions by cluster. Cluster table before any product code. One writer for this file.
+
+### Metrics
+
+| Id | Metric | Baseline | Now | Target |
+| --- | --- | --- | --- | --- |
+| FRIC2 | dogfood flow re-run, same counting | 29 (13/4/12) | pending F5 | every blocker gone; new friction is new |
+| DFK2 | cold start minutes + interventions, three specs | after D6: 1 min / 0 / one spec | pending F5 | measured on Harbor, Grain, one >100-op |
+| DFM2 | audit findings client / spec / harness | 0 / 4 / 9 | pending F2 | harness near zero |
+| FRESH | first-time subagent, docs only | unset | pending F6 | counted and classified |
+| Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | no regress |
+
+### Gates
+
+| Gate | Status | Exit |
+| --- | --- | --- |
+| F1 cluster | closed | 29 ids, 13 clusters, arithmetic shown |
+| F2 false-mapping | open | C7; DFM2; F18 map gone |
+| F3 naming | open | C4; Grain fixture; MN before/after |
+| F4 remaining | open | descending count; two DECISIONS |
+| F5 re-run | open | FRIC2 and DFK2 next to baselines |
+| F6 fresh eyes | open | FRESH counted |
+| F7 report | open | REPORT.md, limitations, config |
+
+### STEERING
+
+- Read kit STEERING. Adapt false-maps first, naming second. The panel stays closed. Do not quote MB as a goal.
+- Cluster before code. This page's F1 row closed only after `experiments/friction/CLUSTERS.md` exists.
+- Every fix lands with a test that fails when the fix is removed.
+- `pnpm check` after every cluster.
+- Never modify another repository. Scratch only. GET only. No secrets.
+- One writer for this file. Subagents return data.
+
+### BLOCKED
+
+- Modifying any repository other than this one.
+- Adding an execution language, publishing, or opening the repository.
+- Any live write to any API.
+
+### Attempt
+
+F1 published. Next is F2 (C7: F18 F19 F20).
+
+### Work log
+
+- friction-start: F1. `experiments/friction/CLUSTERS.md`. 13 clusters. 2+3+3+4+1+2+3+3+1+4+1+1+1 = 29. Differs from the prompt hint as written there.
+
