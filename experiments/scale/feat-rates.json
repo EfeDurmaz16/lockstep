@@ -1,0 +1,277 @@
+{
+  "byAxis": {
+    "oneof_anyof_response": {
+      "present": {
+        "any": {
+          "n": 28,
+          "fails": 16,
+          "rate": 0.5714285714285714
+        },
+        "generator": {
+          "n": 28,
+          "fails": 11,
+          "rate": 0.39285714285714285
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 23,
+          "fails": 4,
+          "rate": 0.17391304347826086
+        },
+        "generator": {
+          "n": 23,
+          "fails": 3,
+          "rate": 0.13043478260869565
+        }
+      }
+    },
+    "allof_depth_gt2": {
+      "present": {
+        "any": {
+          "n": 3,
+          "fails": 2,
+          "rate": 0.6666666666666666
+        },
+        "generator": {
+          "n": 3,
+          "fails": 2,
+          "rate": 0.6666666666666666
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 48,
+          "fails": 18,
+          "rate": 0.375
+        },
+        "generator": {
+          "n": 48,
+          "fails": 12,
+          "rate": 0.25
+        }
+      }
+    },
+    "multi_security": {
+      "present": {
+        "any": {
+          "n": 36,
+          "fails": 14,
+          "rate": 0.3888888888888889
+        },
+        "generator": {
+          "n": 36,
+          "fails": 10,
+          "rate": 0.2777777777777778
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 15,
+          "fails": 6,
+          "rate": 0.4
+        },
+        "generator": {
+          "n": 15,
+          "fails": 4,
+          "rate": 0.26666666666666666
+        }
+      }
+    },
+    "multipart_form": {
+      "present": {
+        "any": {
+          "n": 30,
+          "fails": 11,
+          "rate": 0.36666666666666664
+        },
+        "generator": {
+          "n": 30,
+          "fails": 8,
+          "rate": 0.26666666666666666
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 21,
+          "fails": 9,
+          "rate": 0.42857142857142855
+        },
+        "generator": {
+          "n": 21,
+          "fails": 6,
+          "rate": 0.2857142857142857
+        }
+      }
+    },
+    "webhooks_callbacks": {
+      "present": {
+        "any": {
+          "n": 5,
+          "fails": 3,
+          "rate": 0.6
+        },
+        "generator": {
+          "n": 5,
+          "fails": 1,
+          "rate": 0.2
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 46,
+          "fails": 17,
+          "rate": 0.3695652173913043
+        },
+        "generator": {
+          "n": 46,
+          "fails": 13,
+          "rate": 0.2826086956521739
+        }
+      }
+    },
+    "recursive_ref": {
+      "present": {
+        "any": {
+          "n": 23,
+          "fails": 12,
+          "rate": 0.5217391304347826
+        },
+        "generator": {
+          "n": 23,
+          "fails": 8,
+          "rate": 0.34782608695652173
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 28,
+          "fails": 8,
+          "rate": 0.2857142857142857
+        },
+        "generator": {
+          "n": 28,
+          "fails": 6,
+          "rate": 0.21428571428571427
+        }
+      }
+    },
+    "vendor_extension_semantics": {
+      "present": {
+        "any": {
+          "n": 6,
+          "fails": 3,
+          "rate": 0.5
+        },
+        "generator": {
+          "n": 6,
+          "fails": 2,
+          "rate": 0.3333333333333333
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 45,
+          "fails": 17,
+          "rate": 0.37777777777777777
+        },
+        "generator": {
+          "n": 45,
+          "fails": 12,
+          "rate": 0.26666666666666666
+        }
+      }
+    },
+    "status_varies": {
+      "present": {
+        "any": {
+          "n": 22,
+          "fails": 8,
+          "rate": 0.36363636363636365
+        },
+        "generator": {
+          "n": 22,
+          "fails": 6,
+          "rate": 0.2727272727272727
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 29,
+          "fails": 12,
+          "rate": 0.41379310344827586
+        },
+        "generator": {
+          "n": 29,
+          "fails": 8,
+          "rate": 0.27586206896551724
+        }
+      }
+    },
+    "param_style": {
+      "present": {
+        "any": {
+          "n": 20,
+          "fails": 10,
+          "rate": 0.5
+        },
+        "generator": {
+          "n": 20,
+          "fails": 7,
+          "rate": 0.35
+        }
+      },
+      "absent": {
+        "any": {
+          "n": 31,
+          "fails": 10,
+          "rate": 0.3225806451612903
+        },
+        "generator": {
+          "n": 31,
+          "fails": 7,
+          "rate": 0.22580645161290322
+        }
+      }
+    }
+  },
+  "byBand": {
+    "101-300": {
+      "any": {
+        "n": 26,
+        "fails": 8,
+        "rate": 0.3076923076923077
+      },
+      "generator": {
+        "n": 26,
+        "fails": 3,
+        "rate": 0.11538461538461539
+      }
+    },
+    "301-600": {
+      "any": {
+        "n": 13,
+        "fails": 5,
+        "rate": 0.38461538461538464
+      },
+      "generator": {
+        "n": 13,
+        "fails": 5,
+        "rate": 0.38461538461538464
+      }
+    },
+    "601+": {
+      "any": {
+        "n": 12,
+        "fails": 7,
+        "rate": 0.5833333333333334
+      },
+      "generator": {
+        "n": 12,
+        "fails": 6,
+        "rate": 0.5
+      }
+    }
+  },
+  "inventory_n": 51
+}
