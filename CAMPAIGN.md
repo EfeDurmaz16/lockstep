@@ -227,6 +227,12 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- N02 DIAGNOSIS ACCEPTED, CASE 3, AND IT IS A REGRESSION. The action fallback in `src/serve.ts` returns `{ok: true}` plus an echo of the request body and never calls `shapeSuccess`, while create, get, update and delete already shape properly. Grain check was green at D6 and red at F5 because the shape pass started classifying `Checkout.start` and `ProductCatalog.addToCart` as `action`, which routed them into that shortcut. The semantic campaign introduced it and only dogfooding surfaced it. An hour of diagnosis replaced a week of estimated work.
+  Fix it, and fix the class rather than the branch:
+  1. The action fallback shapes from the declared success schema, exactly like the other kinds. `{ok: true}` remains only where the spec declares no usable success body, and the echo of the request body goes away unless the schema asks for it.
+  2. Add the general guard, because this will happen again the next time a kind is added: for every operation kind the reference server handles, assert that the response validates against the declared success schema. One test that loops over the kinds, not one test per kind. That guard would have caught this the day the shape pass landed.
+  3. Re-run Grain check and report it next to Harbor and apple-asc. If Grain goes green, the founder's stated single blocker is gone and that sentence should be updated in the report rather than left standing.
+  Also worth one line in the report: this is the second regression the semantic work caused that a metric did not catch (the first was the pager rename, which is still unreverted). Both were found by using the product, not by measuring it.
 - FRICTION CAMPAIGN ACCEPTED: 29 to 7, every id assigned to exactly one cluster with the arithmetic shown, and the three survivors named with reasons. The false-mapping class is genuinely closed: DFM2 reports 0 client / 0 spec / 10 harness and the headline now says the harness could not drive this client. My "harness column near zero" target conflated two things; the column being 10 is the true state now that it is labeled honestly, and that is the outcome that mattered.
   Two corrections before anything else:
   1. The report says check FAIL on all three specs in DFK2. That is stale, measured before `2c52ed6`. Harbor check is PASS right now and the suite is 450/450. Re-measure DFK2 on the current tree and correct the line; a report that says our own reference environment fails is the worst possible stale sentence to leave in writing.
@@ -869,7 +875,7 @@ Law: `docs/friction-campaign-prompt.md`. Dogfood D1–D8 is closed. This campaig
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
 | FRIC2 | dogfood flow re-run, same counting | 29 (13/4/12) | 7 (5/1/1) at F5 | every blocker gone; new friction is new |
-| DFK2 | cold start minutes + interventions, three specs | after D6: 1 min / 0 / one spec | 0.3 / 0.1 / 0.2 min, 0 interventions, import ok, check FAIL | measured on Harbor, Grain, one >100-op |
+| DFK2 | cold start minutes + interventions, three specs | after D6: 1 min / 0 / one spec | Harbor 0.16 PASS / Grain 0.09 FAIL / apple-asc 0.36 PASS; 0 interventions; import ok | measured on Harbor, Grain, one >100-op |
 | DFM2 | audit findings client / spec / harness | 0 / 4 / 9 | 0 / 0 / 10 honest empty adapters | harness column honest |
 | FRESH | first-time subagent, docs only | unset | 5 (1/1/3) | counted and classified |
 | Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | no regress |
@@ -915,4 +921,5 @@ DONE. F1–F7 closed. FRIC2 7. N02 remains. Do not pad.
 - F6: docs-only subagent on Grain. FRESH 5. Blocker is N02. Notes `experiments/friction/F6-NOTES.md`.
 - leftover: N01 empty-token Python; F02 invocation `--out`; F08 hyphen pick; F20 classless harness. Tests land with the fixes. N02 F23 F29 written. Hash `2c52ed6`.
 - F7: `experiments/friction/REPORT.md`. limitations and cli.md match. Would not use it tomorrow: Grain check still red. Hash `fab4368`.
+- DFK2 remasure after `2c52ed6`: Harbor PASS 0.16 min, Grain FAIL 0.09 min (N02), apple-asc PASS 0.36 min (`--limit 5`). F5 "check FAIL on all three" is stale. N02 is case 3: action fallback `{ok: true}`, not missing synthesis. `experiments/friction/N02-DIAG.md`.
 
