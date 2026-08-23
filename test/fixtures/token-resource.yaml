@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info: { title: Token Resource, version: "1" }
+components:
+  securitySchemes:
+    token:
+      type: apiKey
+      in: query
+      name: access_token
+security:
+  - token: []
+paths:
+  /token:
+    get:
+      operationId: getCurrentToken
+      tags: [miscellaneous]
+      responses:
+        "200":
+          description: token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+    delete:
+      operationId: deleteCurrentToken
+      tags: [miscellaneous]
+      responses:
+        "200":
+          description: deleted

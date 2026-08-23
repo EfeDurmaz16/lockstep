@@ -1074,10 +1074,10 @@ Law: `docs/cleanup-campaign-prompt.md`. This campaign measures no new target. It
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| KNOWN | sourced open Lockstep defects | 22 | 15 | zero, or every survivor has a reason and size |
-| M3CFULL | four claims on every corpus spec over 100 ops | 38/51 | 45/51 | re-measured with generator and harness contributions separate |
-| MD | generated-kit DX rubric | 98.8 | 98.8 | SSE rules pass or carry a written scope decision |
-| Four claims / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at C6 |
+| KNOWN | sourced open Lockstep defects | 22 | 1 | zero, or every survivor has a reason and size |
+| M3CFULL | four claims on every corpus spec over 100 ops | 38/51 | 51/51 | re-measured with generator and harness contributions separate |
+| MD | generated-kit DX rubric | 98.8 | 100 | SSE rules pass or carry a written scope decision |
+| Four claims / MN / MU2 / MSTAB / MI / DET | no regress | pass; 125/2451; 47/48 tie; 100%; 60/60 and 10/10; pass | held | re-measured at C6 |
 
 KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It looks wrong if duplicate corpus rows are silently collapsed after a fix, or if an external defect is counted as ours.
 
@@ -1087,10 +1087,10 @@ KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It l
 | --- | --- | --- |
 | C1 inventory | closed | `experiments/cleanup/INVENTORY.md`; KNOWN 22, not-ours 3 |
 | C2 harness eight | closed | nine harness rows closed; HAR-09 assigned to C5; seven blocked specs now pass |
-| C3 generator defects | open | generator column zero or reasoned; M3CFULL re-run |
-| C4 SSE DX | open | TS-07, PY-03, PY-05 pass or scope decision recorded |
-| C5 cold install and friction | open | every remaining row fixed or decided |
-| C6 zero state | open | regression metrics, report, limitations, and pushed `v0.2.0` |
+| C3 generator defects | closed | six generator rows closed; HAR-12 found and closed; M3CFULL 51/51 |
+| C4 SSE DX | closed | TS-07, PY-03, and PY-05 pass; MD 100 |
+| C5 cold install and friction | closed | five rows fixed; GEN-09 declined with reason and size; no-token Grain path passes |
+| C6 zero state | closed | full regression sweep, report, short limitations page, and pushed `v0.2.0` |
 
 ### STEERING
 
@@ -1110,7 +1110,7 @@ KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It l
 
 ### Attempt
 
-C3: fix GEN-01 through GEN-05 and the Zoom collision GEN-11. Prove whether the two Python undefined-name rows share a cause. HAR-09 belongs to C5.
+Cleanup campaign closed. Next work is outside this prompt.
 
 ### Work log
 
@@ -1120,4 +1120,10 @@ C3: fix GEN-01 through GEN-05 and the Zoom collision GEN-11. Prove whether the t
 - C2 docs: HAR-02 closed. Claim 4 runs only generated example fences, while the unlabeled generated-Go guard remains strict. Hetzner now passes all four claims. This is a harness contribution.
 - C2 replay and request shape: HAR-04 and HAR-06 closed. Every client replay starts from the same seeded server state. GET proposals omit JSON bodies, and nullable nested examples stay null. Mastodon and Stripe now pass all four claims.
 - C2 dispatch: HAR-10 closed by carrying exact generated method ids in adapter routes. Incident.io and GitHub now pass all four claims. The apparent HAR-11 content-type mismatch was wrong-operation fallout and was removed, not counted as a separate fix. Zoom now reaches the kit and remains GEN-11. Harness contribution: seven rows, M3CFULL 38/51 to 45/51.
+- C3 generator: GEN-01 through GEN-05 and GEN-11 closed. Python encodes literal angle-bracket paths, keeps auth separate from resource namespaces, and falls back to dictionary types for refs absent from the emitted schema table. Method ids reserve resource namespaces. DigitalOcean, its split duplicate, Gitea, PagerDuty, Square, and Zoom pass all four claims. Generator contribution: six rows, M3CFULL 45/51 to 51/51.
+- C3 exposed harness row HAR-12: list shaping chose a metadata object before the actual item array. Array fields now win. PagerDuty's post-generator rerun passes. This closure is recorded separately from generator progress.
+- C4 SSE DX: generated TypeScript exposes an `AsyncIterable` stream iterator. Generated Python exposes sync and async item iteration plus context-managed stream helpers. TS-07, PY-03, and PY-05 pass on the frozen SSE kit. MD 98.8 to 100; ME remains 82.2.
+- C5 cold install and friction: HAR-09, GEN-10, and DOC-01 through DOC-03 closed. The original F23 proposal is 5/5 runnable with no `TODO_*`. Init finds a parent spec, auth-free docs omit token instructions, consumer docs lead and ship in the tarball. A no-token Grain install reached import and all four claims in 7.816 seconds with zero interventions. GEN-09 survives by written decision: one week of naming work for an annoyance was declined. EXT-01 is documented as pnpm-owned.
+- C6 regression sweep: HAR-13 through HAR-16 were found and closed with failing-before-fix tests. Appwrite no longer treats `$id` resources as envelopes. Asana accepts null through a nullable union member. Hetzner distinguishes nested schemas that share a name. DOC-01 now checks the real auth contract instead of requiring a fake token from auth-free kits.
+- C6 final state: KNOWN 22 to 1, with 7 defects discovered after C1 and 28 of 29 tracked Lockstep defects closed. Fresh M3CFULL shards pass 7/7, 13/13, 13/13, 13/13, and 5/5. MD 100; MN 125/2451; mapped MU2 47/48 vs 47/48; MSTAB 100%; MI 60/60 incidents and 10/10 rules; DET pass. The no-token Grain cold start passed in 8.36 seconds with zero interventions. Report: `experiments/cleanup/REPORT.md`. Release: `v0.2.0`.
 

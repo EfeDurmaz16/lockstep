@@ -4,7 +4,7 @@ Law: `docs/cleanup-campaign-prompt.md`. This list was frozen before the first cl
 
 KNOWN stands in for "an unfixed Lockstep defect already named by a campaign." It looks wrong if two corpus rows with one cause are silently collapsed after a fix, or if an external defect is counted as ours.
 
-KNOWN baseline: **22**. Discovered after C1: **2**. Not ours: **3**. The five scale generator rows and eight scale harness rows stay separate so M3CFULL can be reconciled to 38/51.
+KNOWN baseline: **22**. Discovered after C1: **7**. Not ours: **3**. The five scale generator rows and eight scale harness rows stay separate so M3CFULL can be reconciled to 38/51.
 
 | Id | Class | Defect | Source | Evidence | Written size |
 | --- | --- | --- | --- | --- | --- |
@@ -29,6 +29,11 @@ KNOWN baseline: **22**. Discovered after C1: **2**. Not ours: **3**. The five sc
 | HAR-08 | harness | Zoom adapter lookup misses `accounts`. | `experiments/scale/CLASS.md` | The post-S4 row compiles, then Claim 1 reports no adapter. | Not written |
 | HAR-09 | harness | `lockstep propose` leaves `TODO_symbol` when a path parameter has no example, enum, or default. | `experiments/friction/REPORT.md` | F23 produces a needs-human quote scenario and trust receives a 404. | Hours |
 | HAR-10 | harness | Python check dispatch picks a different operation when semantic names collide across API versions or route groups. | `experiments/cleanup/C2.md` | After adapter lookup closed, incident-io, GitHub, and Zoom Python calls hit valid but wrong paths. | Not written |
+| HAR-12 | harness | List shaping chooses a sibling metadata envelope before the response item array. | `experiments/cleanup/C3.md` | PagerDuty generated valid Python after GEN-04 closed, then Claim 1 received metadata rows without required audit fields. | Not written |
+| HAR-13 | harness | Envelope detection treats Appwrite resource objects keyed by `$id` as response wrappers. | `experiments/cleanup/C6.md` | Appwrite create shaped the full stored user into `hashOptions`, producing an invalid empty union object. | Not written |
+| HAR-14 | harness | Spec-wire validation rejects null when a union member, rather than the union itself, is nullable. | `experiments/cleanup/C6.md` | Asana's `enum_value` example was null through a nullable union member and failed Claim 1. | Not written |
+| HAR-15 | harness | Reference example cycle detection collapses distinct nested schemas that share a name. | `experiments/cleanup/C6.md` | Hetzner's nested `FirewallResponse` lost required `rules` and `applied_to` arrays. | Not written |
+| HAR-16 | harness | DOC-01 requires a token environment variable from an auth-free quickstart. | `experiments/cleanup/C6.md` | The corrected SSE docs omitted fake token setup, then the DX instrument reduced MD to 99.6. | Not written |
 | DOC-01 | docs | The top-level README and getting-started page begin with the compiler-repository install instead of the tarball consumer path. | `experiments/outside/FRESH2.md` | A blind tarball user had to find `docs/install.md` to install. | Hours |
 | DOC-02 | docs | The cold-install docs pack omits pages linked by README and getting-started. | `experiments/outside/FRESH2.md` | `ci.md`, `security.md`, `limitations.md`, and `change-impact.md` were linked but absent. | Hours |
 | DOC-03 | docs | Init and generated docs mention `LOCKSTEP_TOKEN` even when the spec declares no authentication. | `experiments/outside/FRESH2.md` | Grain says auth none but its next step, README, and sample still request the token. | Hours |
@@ -40,12 +45,12 @@ KNOWN baseline: **22**. Discovered after C1: **2**. Not ours: **3**. The five sc
 
 | Class | Open |
 | --- | ---: |
-| generator | 11 |
-| harness | 1 |
-| docs | 3 |
-| **tracked Lockstep defects** | **15** |
+| generator | 1 |
+| harness | 0 |
+| docs | 0 |
+| **tracked Lockstep defects** | **1** |
 | not-ours | 3 |
 
-The table retains closed rows as campaign history. HAR-01 through HAR-08 and HAR-10 closed in C2. The apparent HAR-11 content-type mismatch disappeared when HAR-10 dispatched the intended operation, so it was removed rather than counted as another defect.
+The table retains closed rows as campaign history. HAR-01 through HAR-08 and HAR-10 closed in C2. GEN-01 through GEN-05 and GEN-11 closed in C3. GEN-06 through GEN-08 closed in C4. HAR-09, GEN-10, and DOC-01 through DOC-03 closed in C5. HAR-13 through HAR-16 were found and closed during the C6 sweep. GEN-09 is the one reasoned survivor: a week-sized naming rule for an annoyance was declined and recorded in `docs/limitations.md`. HAR-12 was found and closed during the C3 rerun. The apparent HAR-11 content-type mismatch disappeared when HAR-10 dispatched the intended operation, so it was removed rather than counted as another defect.
 
 `GEN-01` and `GEN-02` are one suspected cause but two measured corpus rows. `GEN-04` and `GEN-05` are two symptoms that C3 must prove share a cause before choosing one or two fixes.

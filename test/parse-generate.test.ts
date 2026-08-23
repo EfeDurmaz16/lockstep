@@ -101,7 +101,7 @@ describe("generate", () => {
     expect(files["mcp.ts"]).not.toContain("list_resources");
     expect(files["skills/users/SKILL.md"]).toContain("users get");
     expect(files["README.md"]).toContain("import { WidgetClient }");
-    expect(files["README.md"]).toContain("LOCKSTEP_TOKEN");
+    expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["README.md"]).toContain("new WidgetClient");
     expect(files["README.md"]).toContain('client.users.get("user_1")');
     expect(files["README.md"]).toContain("```json");
@@ -132,7 +132,7 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("list=self.customers_list");
     expect(files["sdk.py"]).not.toContain("organizations:list");
     expect(files["sdk.ts"]).toContain("async customers_list");
-    expect(files["sdk.ts"]).toContain(".prototype.health.bind(this)");
+    expect(files["sdk.ts"]).toContain(".prototype.health_2.bind(this)");
     expect(files["sdk.ts"]).not.toMatch(/async customers:list/);
     const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
     expect(raw["sdk.py"]).toContain("def customers:list");
@@ -347,8 +347,8 @@ paths:
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
     expect(files["AGENTS.md"]).toContain("lockstep check");
     expect(files["AGENTS.md"]).toContain("lockstep generate");
-    expect(files["sdk.py"]).toContain('self.token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)');
-    expect(files["sdk.py"]).not.toContain("self.token = token if token is not None else os.environ.get(\"LOCKSTEP_TOKEN\")");
+    expect(files["sdk.py"]).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)');
+    expect(files["sdk.py"]).not.toContain("self._token = token if token is not None else os.environ.get(\"LOCKSTEP_TOKEN\")");
   });
 
   it("python lie nulls email on get", () => {
@@ -399,6 +399,48 @@ paths:
       expect.arrayContaining(["customers", "invoices", "products", "orders"]),
     );
     expect(ir.resources.length).toBeGreaterThan(8);
+  });
+
+  it("encodes literal angle brackets in generated Python paths", () => {
+    const ir = parseOpenApi(
+      "literal-angle-path",
+      readFileSync(resolve("test/fixtures/literal-angle-path.yaml"), "utf8"),
+    );
+    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    expect(py).toContain('f"/%3Cupload_url%3E"');
+    expect(py).not.toContain('f"/<upload_url>"');
+  });
+
+  it("keeps the Python auth token separate from a token resource", () => {
+    const ir = parseOpenApi(
+      "token-resource",
+      readFileSync(resolve("test/fixtures/token-resource.yaml"), "utf8"),
+    );
+    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
+    expect(py).toContain('if self._token:');
+    expect(py).toContain("self.token = SimpleNamespace(");
+    expect(py).not.toContain("if self.token:");
+  });
+
+  it("omits token instructions from a generated kit with no authentication", () => {
+    const text = readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8");
+    const files = generateSurfaces(parseOpenApi("grain", text), { specText: text }).files;
+    expect(files["README.md"]).toContain("does not declare authentication");
+    expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
+    expect(files["AGENTS.md"]).not.toContain("LOCKSTEP_TOKEN");
+    expect(files["lockstep.yaml"]).not.toContain("tokenEnv:");
+    expect(files["cli.ts"]).not.toContain("LOCKSTEP_BASE_URL  LOCKSTEP_TOKEN");
+  });
+
+  it("falls back to a dictionary for unresolved Python type names", () => {
+    const ir = parseOpenApi(
+      "unresolved-python-ref",
+      readFileSync(resolve("test/fixtures/unresolved-python-ref.yaml"), "utf8"),
+    );
+    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    expect(py).toContain("allocations: NotRequired[list[dict[str, object]]]");
+    expect(py).not.toContain("list[AppFeeAllocation]");
   });
 
   it("sends api keys in the declared header, not Bearer", () => {

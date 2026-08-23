@@ -38,8 +38,8 @@ function camelTail(id: string): string {
 }
 
 export function routesFromIr(api: ApiIR): AdapterRoute[] {
-  const usedTs = new Set<string>();
-  const usedPy = new Set<string>();
+  const usedTs = new Set(api.resources.flatMap((resource) => resource.operations.map((op) => jsIdent(nameOperation(op).resource))));
+  const usedPy = new Set(api.resources.flatMap((resource) => resource.operations.map((op) => pyIdent(nameOperation(op).resource))));
   const unique = (base: string, used: Set<string>): string => {
     let name = base || "op";
     let suffix = 2;

@@ -1,19 +1,19 @@
 # DX score baseline
 
-Generated 2026-08-21 by dx-score-0.1. Same checkers for kits and exemplars.
+Generated 2026-08-23 by dx-score-0.1. Same checkers for kits and exemplars.
 
-MD (Lockstep kits, standard plus house, auto): **86.9** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
+MD (Lockstep kits, standard plus house, auto): **100** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
 ME (exemplar packages, standard, auto): **82.2** over 5 of 5 vendors.
 
 ## Kits
 
 | Spec | Score | Fail |
 | --- | ---: | --- |
-| harbor | 88.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| widget | 88.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| polar-slice | 88.2 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| pokeapi-slice | 88 | PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
-| sse | 82 | TS-07 PY-03 PY-05 PKG-01 PKG-02 PKG-03 PKG-04 PKG-05 PKG-08 |
+| harbor | 100 | none |
+| widget | 100 | none |
+| polar-slice | 100 | none |
+| pokeapi-slice | 100 | none |
+| sse | 100 | none |
 
 ## Exemplars
 
@@ -29,12 +29,7 @@ ME (exemplar packages, standard, auto): **82.2** over 5 of 5 vendors.
 
 Rules Lockstep fails on Harbor, in surface order. This is the close list, not a suggestion to change the rubric.
 
-- PKG-01
-- PKG-02
-- PKG-03
-- PKG-04
-- PKG-05
-- PKG-08
+- none
 
 
 ## Gap by rule
@@ -91,14 +86,14 @@ Rules Lockstep fails on Harbor, in surface order. This is the close list, not a 
 | DOC-06 | human | human | human | human | human | human |
 | DOC-07 | pass | na | na | na | na | na |
 | DOC-08 | pass | na | na | na | na | na |
-| PKG-01 | fail | pass | pass | pass | pass | fail |
-| PKG-02 | fail | pass | pass | pass | pass | pass |
-| PKG-03 | fail | fail | pass | pass | pass | fail |
-| PKG-04 | fail | pass | fail | fail | pass | pass |
-| PKG-05 | fail | na | na | na | na | na |
+| PKG-01 | pass | pass | pass | pass | pass | fail |
+| PKG-02 | pass | pass | pass | pass | pass | pass |
+| PKG-03 | pass | fail | pass | pass | pass | fail |
+| PKG-04 | pass | pass | fail | fail | pass | pass |
+| PKG-05 | pass | na | na | na | na | na |
 | PKG-06 | pass | pass | pass | pass | pass | pass |
 | PKG-07 | pass | pass | pass | pass | fail | pass |
-| PKG-08 | fail | fail | pass | pass | fail | fail |
+| PKG-08 | pass | fail | pass | pass | fail | fail |
 
 ## Notes
 

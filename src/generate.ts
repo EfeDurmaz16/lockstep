@@ -61,21 +61,21 @@ function tsApplyAuth(api: ApiIR): string {
 function pyApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return `        if self.token:\n            headers["authorization"] = f"Bearer {self.token}"`;
+    return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return `        if self.token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self.token})`;
+    return `        if self._token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self._token})`;
   }
   if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return `        if self.token:\n            headers["cookie"] = f"${auth.name}={self.token}"`;
+    return `        if self._token:\n            headers["cookie"] = f"${auth.name}={self._token}"`;
   }
   if (auth.kind === "apiKey" && auth.name) {
-    return `        if self.token:\n            headers[${JSON.stringify(auth.name)}] = self.token`;
+    return `        if self._token:\n            headers[${JSON.stringify(auth.name)}] = self._token`;
   }
   if (auth.kind === "basic") {
-    return `        if self.token:\n            import base64\n            raw = self.token if ":" in self.token else f"{self.token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
+    return `        if self._token:\n            import base64\n            raw = self._token if ":" in self._token else f"{self._token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
   }
-  return `        if self.token:\n            headers["authorization"] = f"Bearer {self.token}"`;
+  return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
 }
 
 function goApplyAuth(api: ApiIR): string {
@@ -284,7 +284,8 @@ function pyNamedType(
   defining?: string,
 ): string | undefined {
   if (schema.kind === "ref") {
-    const ident = aliases.get(schema.name) ?? pyIdent(schema.name.replace(/\.(ya?ml|json)$/i, ""));
+    const ident = aliases.get(schema.name);
+    if (!ident) return undefined;
     return quoteIdent(ident, quoteRefs || ident === defining);
   }
   if (schema.kind === "object" && schema.name && aliases.has(schema.name)) {
@@ -576,8 +577,12 @@ function uniqueIdent(base: string, used: Set<string>): string {
   return ident;
 }
 
-function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean): Map<string, string> {
-  const used = new Set<string>();
+function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean, naming?: NamingOverlay): Map<string, string> {
+  const used = new Set(
+    api.resources.flatMap((resource) =>
+      resource.operations.map((op) => surfaceNs(op, lang, naming)),
+    ),
+  );
   const ids = new Map<string, string>();
   for (const resource of api.resources) {
     for (const op of resource.operations) {
@@ -1128,9 +1133,17 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   const resolved = resolveStyle(style);
   const className = clientClassName(api);
   const typeAliases = schemaAliases(api);
-  const ids = methodIds(api, "js", sanitize);
+  const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const stream = hasStreamOps(api);
+  const streamUsed = new Set(ids.values());
+  const streamIds = new Map<Operation, string>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      if (!op.stream) continue;
+      streamIds.set(op, uniqueIdent(`${methodId(op, "js", sanitize, ids, resource.name)}Iterator`, streamUsed));
+    }
+  }
   const paramUsed = new Set<string>([...typeAliases.values(), "RequestOptions", "ApiError", className, "T"]);
   const paramTypes = new Map<string, string>();
   const queryByOp = new Map<string, string>();
@@ -1193,6 +1206,17 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
         return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock);
       }),
   );
+  const streamIterators = api.resources.flatMap((resource) =>
+    resource.operations.filter((op) => op.stream).map((op) => {
+      const alias = aliasName(aliasesMap, resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+      return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
+    const events = await this.${methodId(op, "js", sanitize, ids, resource.name)}(${contract.names.join(", ")});
+    if (!Array.isArray(events)) return;
+    for (const event of events) yield event;
+  }`;
+    }),
+  );
 
   const memberGap = resolved.blankLineRhythm ? "\n\n" : "\n";
   const resourceFields = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder)
@@ -1217,6 +1241,12 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
         fields.push(
           `${tsPagerDoc(ns, lists[0].op, PAGER_DEPRECATED.js, true, resolved).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
         );
+      }
+      const streams = rows.filter(({ op }) => op.stream);
+      if (streams.length === 1 && streams[0]) {
+        const alias = aliasName(aliasesMap, streams[0].resource, streams[0].op);
+        const contract = tsOpContract(streams[0].op, sanitize, typeAliases, namedFor(streams[0].resource, streams[0].op, alias));
+        fields.push(`    iterate: (${contract.params}) => AsyncIterable<unknown>;`);
       }
       return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
     })
@@ -1253,6 +1283,15 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
           ? `    ${PAGER_DEPRECATED.js}: (query?: ${queryType}) => ${deprecatedLocal}(query),`
           : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
       );
+    }
+    const streams = rows.filter(({ op }) => op.stream);
+    if (streams.length === 1 && streams[0]) {
+      const alias = aliasName(aliasesMap, streams[0].resource, streams[0].op);
+      const contract = tsOpContract(streams[0].op, sanitize, typeAliases, namedFor(streams[0].resource, streams[0].op, alias));
+      const iteratorId = streamIds.get(streams[0].op)!;
+      const iteratorLocal = uniqueIdent(`${iteratorId}Fn`, used);
+      binds.push(`    const ${iteratorLocal} = ${className}.prototype.${iteratorId}.bind(this);`);
+      fields.push(`    iterate: (${contract.names.join(", ")}) => ${iteratorLocal}(${contract.names.join(", ")}),`);
     }
     return `${binds.join("\n")}\n    this.${jsIdent(ns)} = {\n${fields.join("\n")}\n    };`;
   });
@@ -1494,6 +1533,8 @@ ${okBody}
 ${methods.join("\n\n")}
 
 ${listAll.join("\n\n")}
+
+${streamIterators.join("\n\n")}
 }
 `;
 }
@@ -1505,9 +1546,21 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const opt = (inner: string) => pyOptional(inner, pep604);
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
-  const ids = methodIds(api, "py", sanitize);
+  const ids = methodIds(api, "py", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
   const stream = hasStreamOps(api);
+  const streamUsed = new Set(ids.values());
+  const pyStreamIds = new Map<Operation, { stream: string; iterate: string }>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      if (!op.stream) continue;
+      const base = methodId(op, "py", sanitize, ids, resource.name);
+      pyStreamIds.set(op, {
+        stream: uniqueIdent(`${base}_stream`, streamUsed),
+        iterate: uniqueIdent(`${base}_iter`, streamUsed),
+      });
+    }
+  }
   const emitOps = (asyncMode: boolean) =>
     api.resources.flatMap((resource) =>
       orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
@@ -1522,7 +1575,10 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
         ];
-        const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
+        const path = op.path
+          .replace(/</g, "%3C")
+          .replace(/>/g, "%3E")
+          .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${pathNameMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
         const lie = buggyEmail && op.kind === "get"
           ? `
         if isinstance(data, dict) and "email" in data:
@@ -1553,6 +1609,53 @@ ${lie}        return data`;
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
+  const pyStreamHelpers = (asyncMode: boolean) =>
+    api.resources.flatMap((resource) =>
+      resource.operations.filter((op) => op.stream).map((op) => {
+        const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((param) => param.name);
+        const args = [
+          "self",
+          ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
+          ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+          ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+          ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
+          `max_retries: ${opt("int")} = None`,
+          `timeout: ${opt("float")} = None`,
+          `idempotency_key: ${opt("str")} = None`,
+        ];
+        const names = [
+          ...pathNames,
+          ...(op.body ? ["body"] : []),
+          ...(op.queryParams.length ? ["query"] : []),
+          ...(op.headerParams.length ? ["headers"] : []),
+          ...(op.cookieParams.length ? ["cookies"] : []),
+          "max_retries",
+          "timeout",
+          "idempotency_key",
+        ];
+        const helper = pyStreamIds.get(op)!;
+        const operation = methodId(op, "py", sanitize, ids, resource.name);
+        const call = `self.${operation}(${names.join(", ")})`;
+        if (asyncMode) {
+          return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
+        return _AsyncSseStream(lambda: ${call})
+
+    async def ${helper.iterate}(${args.join(", ")}):
+        async with self.${helper.stream}(${names.join(", ")}) as stream:
+            async for event in stream:
+                yield event`;
+        }
+        return `    def ${helper.stream}(${args.join(", ")}) -> _SseStream:
+        return _SseStream(lambda: ${call})
+
+    def ${helper.iterate}(${args.join(", ")}):
+        with self.${helper.stream}(${names.join(", ")}) as stream:
+            yield from stream`;
+      }),
+    );
+  const syncStreamHelpers = pyStreamHelpers(false);
+  const asyncStreamHelpers = pyStreamHelpers(true);
 
   const pyAliases = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder).map(([ns, rows]) => {
     const fields = rows.map(({ resource, op }) => {
@@ -1565,6 +1668,12 @@ ${lie}        return data`;
       const deprecatedId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "deprecated");
       fields.push(`            ${PAGER_PRIMARY.py}=self.${primaryId}`);
       fields.push(`            ${PAGER_DEPRECATED.py}=self.${deprecatedId}`);
+    }
+    const streams = rows.filter(({ op }) => op.stream);
+    if (streams.length === 1 && streams[0]) {
+      const helper = pyStreamIds.get(streams[0].op)!;
+      fields.push(`            stream=self.${helper.stream}`);
+      fields.push(`            iterate=self.${helper.iterate}`);
     }
     return `        self.${pyIdent(ns)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
@@ -1629,6 +1738,59 @@ ${types}${stream
             return events
     flush()
     return events[:32]
+
+
+class _SseStream:
+    def __init__(self, load) -> None:
+        self._load = load
+        self._events = None
+
+    def __enter__(self):
+        self._events = iter(self._load())
+        return self
+
+    def __iter__(self):
+        if self._events is None:
+            self.__enter__()
+        return self
+
+    def __next__(self):
+        if self._events is None:
+            self.__enter__()
+        return next(self._events)
+
+    def close(self) -> None:
+        self._events = iter(())
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close()
+
+
+class _AsyncSseStream:
+    def __init__(self, load) -> None:
+        self._load = load
+        self._events = None
+
+    async def __aenter__(self):
+        self._events = iter(await self._load())
+        return self
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        if self._events is None:
+            await self.__aenter__()
+        try:
+            return next(self._events)
+        except StopIteration:
+            raise StopAsyncIteration
+
+    async def aclose(self) -> None:
+        self._events = iter(())
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        await self.aclose()
 
 
 `
@@ -1755,7 +1917,7 @@ def _retry_delay(attempt: int, headers: object) -> float:
 class ${className}:
     def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
         self.base_url = base_url.rstrip("/")
-        self.token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
+        self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
@@ -1848,11 +2010,13 @@ ${methods.join("\n\n")}
 
 ${pyListAll.join("\n\n")}
 
+${syncStreamHelpers.join("\n\n")}
+
 
 class ${asyncClassName}:
     def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
         self.base_url = base_url.rstrip("/")
-        self.token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
+        self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
@@ -1924,6 +2088,8 @@ ${pyApplyAuth(api)}
 ${asyncMethods.join("\n\n")}
 
 ${asyncListAll.join("\n\n")}
+
+${asyncStreamHelpers.join("\n\n")}
 `;
 }
 
@@ -1968,7 +2134,7 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
     "  completion <bash|zsh|fish|powershell>",
     "",
     "Env",
-    "  LOCKSTEP_BASE_URL  LOCKSTEP_TOKEN",
+    `  LOCKSTEP_BASE_URL${authOf(api).kind === "none" ? "" : "  LOCKSTEP_TOKEN"}`,
     "",
     "Exit",
     "  0 ok",
@@ -2259,6 +2425,7 @@ function executeExample(api: ApiIR): string {
 function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSchema: object }[] {
   const className = clientClassName(api);
   const example = executeExample(api);
+  const auth = authOf(api).kind !== "none";
   return [
     {
       name: "search",
@@ -2273,7 +2440,7 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. Compose calls, paginate, and return only the data the user asked for. Token is LOCKSTEP_TOKEN. For a different token or no token, construct new Client({ baseUrl: options.baseUrl, token }).`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. Compose calls, paginate, and return only the data the user asked for.${auth ? " Token is LOCKSTEP_TOKEN. For a different token or no token, construct new Client({ baseUrl: options.baseUrl, token })." : ""}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2337,8 +2504,7 @@ export async function search(code: string): Promise<unknown> {
 export async function execute(code: string): Promise<unknown> {
   const options = {
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-    token: process.env.LOCKSTEP_TOKEN,
-  };
+${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}  };
   const client = new ${className}(options);
   return runAgentCode(code, { client, spec: catalog, Client: ${className}, ${className}, options });
 }
@@ -2383,8 +2549,7 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 - Published clients: \`lockstep audit\`
 
 On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
-
-Token is \`LOCKSTEP_TOKEN\`. Never write it into this folder, reports, or traces.
+${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 `;
 }
 
@@ -2498,6 +2663,7 @@ export function kitCalls(api: ApiIR): KitCall[] {
 function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
   const example = exampleCall(api);
+  const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids);
   const lines = [
@@ -2518,7 +2684,9 @@ function generateDocs(api: ApiIR): string {
     lines.push(
       "## Use",
       "",
-      "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file.",
+      auth
+        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file."
+        : "Install from this folder. This API does not declare authentication.",
       "",
       "```bash",
       "pnpm add ./",
@@ -2537,7 +2705,7 @@ function generateDocs(api: ApiIR): string {
         "",
         `const client = new ${className}({`,
         `  baseUrl: ${fallback},`,
-        "  token: process.env.LOCKSTEP_TOKEN,",
+        ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
         "});",
         example.ts,
         "```",
@@ -2554,7 +2722,7 @@ function generateDocs(api: ApiIR): string {
         "import os",
         `from sdk import ${className}`,
         "",
-        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}, token=os.environ.get("LOCKSTEP_TOKEN"))`,
+        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
         example.py,
         "```",
         "",
@@ -2606,7 +2774,9 @@ function generateDocs(api: ApiIR): string {
   lines.push(
     "## Ownership",
     "",
-    "You own this folder. Nothing here requires calling Lockstep. Token is `LOCKSTEP_TOKEN`. Do not commit it.",
+    auth
+      ? "You own this folder. Nothing here requires calling Lockstep. Token is `LOCKSTEP_TOKEN`. Do not commit it."
+      : "You own this folder. Nothing here requires calling Lockstep. This API does not declare authentication.",
     "",
     "## Regenerate",
     "",
@@ -2691,7 +2861,7 @@ Do not load every endpoint into context. This API has ${api.source.operationCoun
 
 ## MCP
 
-Two tools. Token is \`LOCKSTEP_TOKEN\`.
+Two tools.${authOf(api).kind === "none" ? " This API does not declare authentication." : " Token is `LOCKSTEP_TOKEN`."}
 
 1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
 2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
@@ -2722,14 +2892,15 @@ function applyErrorNames(source: string, errors: Record<string, string>): string
 }
 
 function generateKitProject(api: ApiIR, floor: string): string {
+  const auth = authOf(api).kind !== "none";
   return `# ${api.name} kit. You own this folder.
-# Token comes from the environment named in api.tokenEnv. Do not commit it.
+${auth ? "# Token comes from the environment named in api.tokenEnv. Do not commit it.\n" : ""}
 
 name: ${JSON.stringify(api.name)}
 
 api:
   spec: ./openapi.yaml
-  tokenEnv: LOCKSTEP_TOKEN
+${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
 
 generate:
   out: .

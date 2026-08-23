@@ -666,7 +666,8 @@ async function main(): Promise<void> {
     const coverage = coverageOf(ir, proposeScenarios(ir, limit));
     process.stdout.write(`${formatCoverage(coverage)}\n`);
     process.stdout.write(`wrote ${out}\n`);
-    process.stdout.write("Replace TODO_* values. Review delete steps. Do not run them on a shared sandbox without a human.\n");
+    if (coverage.needsHuman) process.stdout.write("Replace placeholder values before running those scenarios.\n");
+    process.stdout.write("Review delete steps. Do not run them on a shared sandbox without a human.\n");
     return;
   }
   if (command === "serve") {

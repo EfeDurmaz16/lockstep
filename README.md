@@ -21,6 +21,20 @@ UNDERSTAND → GENERATE → VERIFY → EVOLVE
 
 Node 22 or newer. pnpm via Corepack.
 
+For an API repository, pack Lockstep from a built checkout, then install the tarball:
+
+```bash
+pnpm add -D /path/to/lockstep-0.2.0.tgz
+pnpm exec lockstep init
+pnpm exec lockstep inspect
+pnpm exec lockstep generate
+pnpm exec lockstep check
+```
+
+See `docs/install.md` for the full consumer path.
+
+If you are changing Lockstep itself:
+
 ```bash
 pnpm install
 pnpm test
@@ -29,8 +43,6 @@ pnpm lockstep help
 ```
 
 After `pnpm build`, `pnpm lockstep` is the product command. You do not need `node dist/src/cli.js` unless you are changing Lockstep itself.
-
-To install Lockstep into another repository, pack it and add the tarball. See `docs/install.md`.
 
 ```bash
 pnpm lockstep audit --demo
@@ -53,7 +65,7 @@ pnpm lockstep audit
 pnpm lockstep trust
 ```
 
-`lockstep.yaml` is the project file. After init, most commands can omit the spec path. Tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
+`lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
 
 `lockstep generate` writes the kit: TypeScript, Python, CLI, code-mode MCP, docs, skills, `ci/lockstep.yml`, `package.json`, `py.typed`, `lockstep.lock`, and (when you pass a spec) `openapi.yaml` plus `lockstep.yaml`. A stranger can run `lockstep generate` again from that folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
 

@@ -29,7 +29,7 @@ function collect(
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "any" || resolved.kind === "ref") return;
   if (resolved.nullable && value === null) return;
-  if (value === null) {
+  if (value === null && resolved.kind !== "union") {
     out.push({ kind: "type", path, detail: `expected ${resolved.kind}, observed null` });
     return;
   }

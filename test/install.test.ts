@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -25,10 +25,34 @@ describe("tarball install", () => {
     expect(config).toContain("audit --demo");
   });
 
+  it("ships the linked consumer docs and leads with the tarball install", () => {
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { files: string[] };
+    for (const path of [
+      "docs/getting-started.md",
+      "docs/install.md",
+      "docs/config.md",
+      "docs/generate.md",
+      "docs/verification.md",
+      "docs/cli.md",
+      "docs/ci.md",
+      "docs/security.md",
+      "docs/limitations.md",
+      "docs/change-impact.md",
+    ]) {
+      expect(pkg.files).toContain(path);
+    }
+    const readme = readFileSync(resolve("README.md"), "utf8");
+    const gettingStarted = readFileSync(resolve("docs/getting-started.md"), "utf8");
+    expect(readme.indexOf("pnpm add -D")).toBeGreaterThan(0);
+    expect(readme.indexOf("pnpm add -D")).toBeLessThan(readme.indexOf("pnpm install"));
+    expect(gettingStarted.indexOf("pnpm add -D")).toBeGreaterThan(0);
+    expect(gettingStarted.indexOf("pnpm add -D")).toBeLessThan(gettingStarted.indexOf("pnpm install"));
+  });
+
   it("reaches lockstep check green from docs/install.md only", () => {
     const install = readFileSync(resolve("docs/install.md"), "utf8");
     expect(install).toContain("pnpm pack");
-    expect(install).toContain("pnpm add -D /path/to/lockstep-0.1.0.tgz");
+    expect(install).toContain("pnpm add -D /path/to/lockstep-0.2.0.tgz");
     expect(install).toContain("pnpm exec lockstep init");
     expect(install).toContain("pnpm exec lockstep check");
 
@@ -58,6 +82,54 @@ describe("tarball install", () => {
       const check = spawnSync("pnpm", ["exec", "lockstep", "check"], { cwd: dir, encoding: "utf8" });
       expect(check.status, check.stderr + check.stdout).toBe(0);
       expect(check.stdout).toMatch(/PASS|0 findings|ok/i);
+    } finally {
+      if (existsSync(tarball)) unlinkSync(tarball);
+    }
+  }, 180_000);
+
+  it("discovers a parent Grain spec with no token and imports the generated kit", () => {
+    const started = Date.now();
+    const build = spawnSync("pnpm", ["build"], { cwd: ROOT, encoding: "utf8" });
+    expect(build.status, build.stderr).toBe(0);
+    const pack = spawnSync("pnpm", ["pack"], { cwd: ROOT, encoding: "utf8" });
+    expect(pack.status, pack.stderr).toBe(0);
+    const tgz = pack.stdout
+      .trim()
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.endsWith(".tgz"));
+    expect(tgz).toBeTruthy();
+    const tarball = resolve(ROOT, tgz!);
+    const parent = mkdtempSync(join(tmpdir(), "lockstep-cold-grain-"));
+    const app = join(parent, "app");
+    mkdirSync(app);
+    writeFileSync(join(parent, "openapi.json"), readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8"));
+    writeFileSync(join(app, "package.json"), JSON.stringify({ name: "grain-api", private: true, version: "0.0.0" }));
+    const env = { ...process.env };
+    delete env.LOCKSTEP_TOKEN;
+    try {
+      for (const [command, args] of [
+        ["pnpm", ["add", "-D", tarball]],
+        ["pnpm", ["exec", "lockstep", "init"]],
+        ["pnpm", ["exec", "lockstep", "inspect"]],
+        ["pnpm", ["exec", "lockstep", "generate"]],
+        ["pnpm", ["exec", "lockstep", "check"]],
+      ] as const) {
+        const run = spawnSync(command, args, { cwd: app, env, encoding: "utf8" });
+        expect(run.status, `${command} ${args.join(" ")}\n${run.stdout}\n${run.stderr}`).toBe(0);
+        if (args.join(" ") === "exec lockstep check") expect(run.stdout).toMatch(/PASS|0 findings|ok/i);
+      }
+      const yaml = readFileSync(join(app, "lockstep.yaml"), "utf8");
+      expect(yaml).toContain("spec: ../openapi.json");
+      expect(yaml).not.toContain("tokenEnv:");
+      expect(existsSync(join(app, "openapi.yaml"))).toBe(false);
+      const imported = spawnSync(
+        "node",
+        ["-e", "import('./generated/sdk.ts').then((m) => { if (!m.GrainGeneratedAPISeedClient) process.exit(1) })"],
+        { cwd: app, env, encoding: "utf8" },
+      );
+      expect(imported.status, imported.stderr + imported.stdout).toBe(0);
+      console.log(`cold Grain install ${(Date.now() - started) / 1000}s, interventions 0, import pass, four claims pass`);
     } finally {
       if (existsSync(tarball)) unlinkSync(tarball);
     }

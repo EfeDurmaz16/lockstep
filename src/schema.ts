@@ -153,7 +153,7 @@ export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): 
 export function envelopeItemKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
   const object = asObject(schema, schemas);
   if (!object) return undefined;
-  if (object.properties.id) return undefined;
+  if (object.properties.id || object.properties.$id) return undefined;
   for (const key of ["data", "payment", "customer", "order", "object"]) {
     const field = object.properties[key];
     if (field && asObject(field, schemas)) return key;

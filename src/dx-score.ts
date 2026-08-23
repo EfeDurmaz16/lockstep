@@ -433,9 +433,12 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
     case "MCP-08":
       return has(ctx.mcp, /isError:\s*true/) ? ok("isError tool result") : bad("no isError on tool failure");
     case "DOC-01":
-      return has(ctx.docs, /npm |pnpm |pip |import /) && has(ctx.docs, /TOKEN|api[_-]?key|process\.env/i)
-        ? ok("install and env in first page")
-        : bad("quickstart missing install or env");
+      // This proxy stands in for a first page that teaches install and the API's real auth contract.
+      // It would be wrong if an auth-free API had to invent an environment variable to pass.
+      return has(ctx.docs, /npm |pnpm |pip |import /) &&
+        has(ctx.docs, /TOKEN|api[_-]?key|process\.env|does not declare authentication/i)
+        ? ok("install and auth in first page")
+        : bad("quickstart missing install or auth");
     case "DOC-02": {
       const fences = [...ctx.docs.matchAll(/```[\s\S]*?```/g)].map((row) => row[0]).join("\n");
       return has(fences, /YOUR_VALUE_HERE|: *["']string["']/) ? bad("YOUR_VALUE_HERE or JSON string sentinels") : ok("no dummy sentinels");

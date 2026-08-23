@@ -44,7 +44,40 @@ describe("lockstep init", () => {
     expect(yaml).not.toContain("sandbox.example.com");
     expect(yaml).not.toContain("8788");
     expect(yaml).not.toContain("baseUrl:");
+    expect(yaml).not.toContain("tokenEnv:");
+    expect(formatInit(result, dir)).not.toContain("LOCKSTEP_TOKEN");
     assertKitYaml(yaml);
+  });
+
+  it("uses an OpenAPI file in the parent directory instead of writing the Customer stub", () => {
+    const parent = mkdtempSync(join(tmpdir(), "lockstep-init-parent-"));
+    const dir = join(parent, "app");
+    writeFileSync(join(parent, "openapi.json"), readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).toContain("spec: ../openapi.json");
+    expect(yaml).toContain('name: "Grain Generated API Seed"');
+    expect(yaml).not.toContain("Customer API");
+    expect(yaml).not.toContain("tokenEnv:");
+    expect(existsSync(join(dir, "openapi.yaml"))).toBe(false);
+    expect(formatInit(result, dir)).not.toContain("LOCKSTEP_TOKEN");
+  });
+
+  it("keeps the token hint when the selected spec requires auth", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-auth-"));
+    writeFileSync(
+      join(dir, "openapi.json"),
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Private API", version: "1" },
+        security: [{ bearer: [] }],
+        components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+        paths: {},
+      }),
+    );
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(readFileSync(join(dir, "lockstep.yaml"), "utf8")).toContain("tokenEnv: LOCKSTEP_TOKEN");
+    expect(formatInit(result, dir)).toContain("LOCKSTEP_TOKEN");
   });
 
   it("fills name and server from a Grain-shaped spec and omits published clients", () => {

@@ -118,6 +118,17 @@ describe("spec vs wire", () => {
     ).toEqual(expect.arrayContaining([expect.objectContaining({ path: "$.next", kind: "type" })]));
   });
 
+  it("accepts null when a union member is nullable", () => {
+    expect(specWireFindings({
+      kind: "union",
+      variants: [
+        { kind: "string", nullable: false },
+        { kind: "object", properties: {}, required: [], additional: true, nullable: true },
+      ],
+      nullable: false,
+    }, null)).toEqual([]);
+  });
+
   it("names Polar Organization extras from the 2026-04 schema, not a hardcoded list", () => {
     const schema = polarOrganizationSchema();
     const wire = {

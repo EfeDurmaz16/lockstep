@@ -52,7 +52,14 @@ function pathArg(param: { name: string; schema: Schema; example?: unknown; defau
   const fromSchema = schemaHint(param.schema);
   if (fromSchema !== undefined) return fromSchema;
   if (isScalarHint(param.default)) return param.default;
-  return `TODO_${param.name}`;
+  const scalar = param.schema.kind === "union"
+    ? param.schema.variants.find((variant) =>
+        variant.kind === "string" || variant.kind === "integer" || variant.kind === "number" || variant.kind === "boolean",
+      )
+    : param.schema;
+  if (scalar?.kind === "integer" || scalar?.kind === "number") return 1;
+  if (scalar?.kind === "boolean") return true;
+  return `${param.name}_1`;
 }
 
 function isTodoArg(value: unknown): boolean {
@@ -549,7 +556,7 @@ export function proposedYaml(ir: ApiIR, limit = 20): string {
   const coverage = coverageOf(ir, scenarios);
   const doc: ScenarioDoc & { note?: string } = {
     name: ir.name,
-    note: `Proposed from the IR. ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources. Replace TODO_* values. Review destructive steps.`,
+    note: `Proposed from the IR. ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources.${coverage.needsHuman ? " Replace placeholder values." : ""} Review destructive steps.`,
     scenarios: scenarios.map((item) => ({
       name: item.name,
       description: `${item.reason}. ${item.needsHuman.length ? `Needs human: ${item.needsHuman.join(", ")}` : "Runnable if captured ids resolve."}`,

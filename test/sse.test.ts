@@ -42,7 +42,14 @@ describe("sse stream", () => {
     const stream = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "streamEvents");
     expect(stream?.stream).toBe(true);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    const files = generateSurfaces(ir).files;
+    expect(files["sdk.ts"]).toContain("iterate: (opts?: RequestOptions) => AsyncIterable<unknown>");
+    expect(files["sdk.ts"]).toContain("async *streamEventsIterator(opts?: RequestOptions): AsyncIterable<unknown>");
+    expect(files["sdk.py"]).toContain("class _SseStream:");
+    expect(files["sdk.py"]).toContain("def __enter__(self):");
+    expect(files["sdk.py"]).toContain("stream=self.streamEvents_stream");
+    expect(files["sdk.py"]).toContain("iterate=self.streamEvents_iter");
+    writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     try {
       const steps: Step[] = [{ name: "stream", operationId: "streamEvents", args: {} }];

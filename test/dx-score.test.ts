@@ -72,6 +72,17 @@ export class Client {
     expect(report.results.find((item) => item.id === "DOC-05")?.status).toBe("pass");
   });
 
+  it("passes DOC-01 when an installable auth-free kit says no authentication is declared", () => {
+    const root = mkdtempSync(join(tmpdir(), "dx-auth-free-"));
+    writeTree(root, {
+      "package.json": JSON.stringify({ name: "auth-free", types: "sdk.ts", main: "sdk.js" }),
+      "sdk.ts": "export class Client {}\n",
+      "README.md": "```bash\npnpm add auth-free\n```\n\nThis API does not declare authentication.\n",
+    });
+    const report = scoreDirectory(root, { specPath: SPEC, house: true });
+    expect(report.results.find((item) => item.id === "DOC-01")?.status).toBe("pass");
+  });
+
   it("allows named YOUR_API_KEY placeholders in docs", () => {
     const root = mkdtempSync(join(tmpdir(), "dx-docs-"));
     writeTree(root, {

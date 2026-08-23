@@ -27,4 +27,18 @@ describe("resource alias collisions", () => {
     expect(py).not.toMatch(/widgets_update_\d/);
     expect(py).not.toMatch(/=\s*self\.\w+_\d+/);
   });
+
+  it("binds namespace aliases when an operation id has the namespace name", () => {
+    const ir = parseOpenApi(
+      "resource-op-collision",
+      readFileSync(resolve("test/fixtures/resource-op-collision.yaml"), "utf8"),
+    );
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const py = files["sdk.py"] ?? "";
+    const cli = files["cli.ts"] ?? "";
+
+    expect(py).toContain("list=self.exchanges_2");
+    expect(cli).toContain("client.exchanges_2(");
+    expect(cli).not.toContain("client.exchanges(");
+  });
 });

@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info: { title: Literal Angle Path, version: "1" }
+paths:
+  /<upload_url>:
+    put:
+      operationId: uploadFile
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }

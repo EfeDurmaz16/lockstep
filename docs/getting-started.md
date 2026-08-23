@@ -2,6 +2,22 @@
 
 Prerequisites: Node 22+, Python 3 for the generated Python client, pnpm via Corepack.
 
+## Your API repository
+
+Pack Lockstep from a built checkout, then install the tarball in your API repository:
+
+```bash
+pnpm add -D /path/to/lockstep-0.2.0.tgz
+pnpm exec lockstep init
+pnpm exec lockstep inspect
+pnpm exec lockstep generate
+pnpm exec lockstep check
+```
+
+See `docs/install.md` for the full consumer path.
+
+## This repository
+
 ```bash
 pnpm install
 pnpm test
@@ -9,7 +25,7 @@ pnpm build
 pnpm lockstep help
 ```
 
-`pnpm lockstep` runs the built CLI. That is the install path for this repository. To install into another project, see `docs/install.md`.
+`pnpm lockstep` runs the built CLI. That is the development path for this repository.
 
 ## Reference demo
 
@@ -39,7 +55,7 @@ pnpm lockstep diff --observe
 pnpm lockstep init
 ```
 
-`init` writes adapters and a stub spec if `./openapi.yaml` is missing. Fill `api.baseUrl`. Draft official SDK adapters with `lockstep adapt <package>` and review them. Set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
+`init` uses `openapi.yaml` or `openapi.json` from the project or its parent directory. It writes a stub only when none exists. Fill `api.baseUrl`. Draft official SDK adapters with `lockstep adapt <package>` and review them. If the spec declares authentication, set `LOCKSTEP_TOKEN`. Do not put the token in the yaml file.
 
 Finished adapters live in `examples/jikan` and `examples/whop`. Both are external validation, not customers.
 

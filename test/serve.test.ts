@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { OperationKind } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { resolveSchema } from "../src/schema.js";
-import { exampleValue, seedRecord, startReferenceServer } from "../src/serve.js";
+import { exampleValue, seedRecord, shapeSuccess, startReferenceServer } from "../src/serve.js";
 import { specWireFindings } from "../src/spec-wire.js";
 
 const SERVER_KINDS: Record<OperationKind, true> = {
@@ -124,6 +124,30 @@ describe("reference server", () => {
     expect(value).toEqual(expect.objectContaining({ status: expect.any(String), risk_level: "HIGH" }));
   });
 
+  it("does not confuse distinct nested schemas that share a name", () => {
+    const value = exampleValue({
+      kind: "object",
+      name: "FirewallResponse",
+      properties: {
+        firewall: {
+          kind: "object",
+          name: "FirewallResponse",
+          properties: {
+            id: { kind: "integer", nullable: false },
+            rules: { kind: "array", items: { kind: "string", nullable: false }, nullable: false },
+          },
+          required: ["id", "rules"],
+          additional: false,
+          nullable: false,
+        },
+      },
+      required: ["firewall"],
+      additional: false,
+      nullable: false,
+    }, "response", 1);
+    expect(value).toEqual({ firewall: { id: 1, rules: ["rules_1"] } });
+  });
+
   it("uses the id side of expandable string|object unions", () => {
     const ir = parseOpenApi("expandable", readFileSync(resolve("test/fixtures/expandable.yaml"), "utf8"));
     const customer = ir.schemas.Customer;
@@ -166,6 +190,108 @@ describe("reference server", () => {
       },
     );
     expect(value).toEqual({ error: null });
+  });
+
+  it("uses a list array before a sibling metadata envelope", async () => {
+    const ir = parseOpenApi(
+      "records-with-metadata",
+      `openapi: 3.0.3
+info: { title: Records With Metadata, version: "1" }
+paths:
+  /audit/records:
+    get:
+      operationId: listAuditRecords
+      responses:
+        "200":
+          description: records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records]
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, action]
+                      properties:
+                        id: { type: string }
+                        action: { type: string }
+                  response_metadata:
+                    type: object
+                    properties:
+                      messages:
+                        type: array
+                        items: { type: string }
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const body = await fetch(`${server.url}/audit/records`).then((response) => response.json()) as {
+        records: Array<{ id?: string; action?: string }>;
+      };
+      expect(body.records[0]).toMatchObject({ id: expect.any(String), action: expect.any(String) });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("does not treat a $id resource object as an envelope", async () => {
+    const ir = parseOpenApi(
+      "dollar-id",
+      `openapi: 3.1.0
+info: { title: Dollar Id, version: "1" }
+paths:
+  /users:
+    post:
+      operationId: usersCreate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        "201":
+          description: user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [$id, hashOptions]
+                properties:
+                  $id: { type: string }
+                  hashOptions:
+                    oneOf:
+                      - type: object
+                        required: [type]
+                        properties:
+                          type: { type: string, enum: [argon2] }
+                      - type: "null"
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const response = await fetch(`${server.url}/users`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "user@example.com" }),
+      });
+      const body = await response.json();
+      const op = ir.resources.flatMap((resource) => resource.operations).find((operation) => operation.id === "usersCreate");
+      expect(response.status).toBe(201);
+      expect(specWireFindings(op!.success, body, ir.schemas)).toEqual([]);
+      const shaped = shapeSuccess(op!.success, ir.schemas, {
+        overlay: { $id: "user_1", hashOptions: null },
+      });
+      expect(specWireFindings(op!.success, shaped, ir.schemas)).toEqual([]);
+    } finally {
+      await server.close();
+    }
   });
 
   it("seeds PokeAPI pokemon ids as integers", () => {

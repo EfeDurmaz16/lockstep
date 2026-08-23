@@ -7,6 +7,7 @@ export interface InitResult {
   yaml: string;
   written: string[];
   skipped: string[];
+  authRequired: boolean;
 }
 
 const IF_MISSING = ["openapi.yaml", "scenarios/proposed.yaml"] as const;
@@ -21,41 +22,58 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function specRelFor(root: string): string {
-  return existsSync(join(root, "openapi.json")) && !existsSync(join(root, "openapi.yaml"))
-    ? "./openapi.json"
-    : "./openapi.yaml";
+function existingSpecRel(root: string): string | undefined {
+  const localYaml = join(root, "openapi.yaml");
+  const localJson = join(root, "openapi.json");
+  if (existsSync(localYaml)) return "./openapi.yaml";
+  if (existsSync(localJson)) return "./openapi.json";
+  const parent = dirname(root);
+  for (const name of ["openapi.yaml", "openapi.json"]) {
+    const path = join(parent, name);
+    if (existsSync(path)) return relative(root, path);
+  }
+  return undefined;
 }
 
-function specHints(specPath: string): { title?: string; server?: string } {
-  if (!existsSync(specPath)) return {};
+function specHints(specPath: string): { title?: string; server?: string; authRequired: boolean } {
+  if (!existsSync(specPath)) return { authRequired: false };
   try {
     const text = readFileSync(specPath, "utf8");
     const raw = specPath.endsWith(".json") || text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
-    if (!isRecord(raw)) return {};
+    if (!isRecord(raw)) return { authRequired: false };
     const info = isRecord(raw.info) ? raw.info : {};
     const title = typeof info.title === "string" && info.title.trim() ? info.title.trim() : undefined;
     const first = Array.isArray(raw.servers) && isRecord(raw.servers[0]) ? raw.servers[0].url : undefined;
     const server = typeof first === "string" && first.trim() ? first.trim() : undefined;
-    return { title, server };
+    const security = Array.isArray(raw.security) && raw.security.some((entry) => isRecord(entry) && Object.keys(entry).length > 0);
+    const paths = isRecord(raw.paths) ? Object.values(raw.paths) : [];
+    const operationSecurity = paths.some((path) =>
+      isRecord(path) && Object.values(path).some((operation) =>
+        isRecord(operation) &&
+        Array.isArray(operation.security) &&
+        operation.security.some((entry) => isRecord(entry) && Object.keys(entry).length > 0),
+      ),
+    );
+    return { title, server, authRequired: security || operationSecurity };
   } catch {
-    return {};
+    return { authRequired: false };
   }
 }
 
-function kitYaml(specRel: string, hints: { title?: string; server?: string }): string {
+function kitYaml(specRel: string, hints: { title?: string; server?: string; authRequired: boolean }): string {
   const name = hints.title ?? "API";
   const base = hints.server
     ? `  baseUrl: ${JSON.stringify(hints.server)}\n`
     : "  # Fill api.baseUrl if the spec has no servers.\n";
+  const auth = hints.authRequired ? "  tokenEnv: LOCKSTEP_TOKEN\n" : "";
   return `# Kit project. Do not put secrets in this file.
-# Token comes from the environment named in api.tokenEnv.
+${hints.authRequired ? "# Token comes from the environment named in api.tokenEnv.\n" : ""}
 
 name: ${JSON.stringify(name)}
 
 api:
   spec: ${specRel}
-${base}  tokenEnv: LOCKSTEP_TOKEN
+${base}${auth}
 
 generate:
   out: ./generated
@@ -83,6 +101,7 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
   const skipped: string[] = [];
   mkdirSync(join(root, "adapters"), { recursive: true });
   mkdirSync(join(root, "scenarios"), { recursive: true });
+  const foundSpec = existingSpecRel(root);
 
   for (const [rel, body] of [
     ["adapters/typescript.ts", ADAPTER_TS],
@@ -93,10 +112,9 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     written.push(dest);
   }
 
-  const hasJson = existsSync(join(root, "openapi.json"));
   for (const rel of IF_MISSING) {
     const dest = join(root, rel);
-    if (rel === "openapi.yaml" && hasJson && !existsSync(dest)) {
+    if (rel === "openapi.yaml" && foundSpec && !existsSync(dest)) {
       skipped.push(dest);
       continue;
     }
@@ -112,11 +130,12 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     written.push(dest);
   }
 
-  const specRel = specRelFor(root);
-  writeFileSync(destYaml, kitYaml(specRel, specHints(join(root, specRel))));
+  const specRel = foundSpec ?? "./openapi.yaml";
+  const hints = specHints(resolve(root, specRel));
+  writeFileSync(destYaml, kitYaml(specRel, hints));
   written.push(destYaml);
 
-  return { yaml: destYaml, written, skipped };
+  return { yaml: destYaml, written, skipped, authRequired: hints.authRequired };
 }
 
 export function formatInit(result: InitResult, cwd = process.cwd()): string {
@@ -129,7 +148,7 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
     if (!existsSync(path)) continue;
     lines.push(`  kept ${rel(path)}`);
   }
-  lines.push("Next: set api.baseUrl if the spec has no servers, set LOCKSTEP_TOKEN, then:");
+  lines.push(`Next: set api.baseUrl if the spec has no servers${result.authRequired ? ", set LOCKSTEP_TOKEN" : ""}, then:`);
   lines.push("  lockstep inspect");
   lines.push("  lockstep generate");
   lines.push("  lockstep check");

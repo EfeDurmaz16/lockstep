@@ -23,9 +23,9 @@ pnpm pack
 Then in the API repository:
 
 ```bash
-pnpm add -D /path/to/lockstep-0.1.0.tgz
+pnpm add -D /path/to/lockstep-0.2.0.tgz
 pnpm exec lockstep init
-# put OpenAPI at ./openapi.yaml, or edit api.spec
+# put OpenAPI in this directory or its parent, or edit api.spec
 pnpm exec lockstep inspect
 pnpm exec lockstep generate
 pnpm exec lockstep check
@@ -37,10 +37,14 @@ pnpm exec lockstep check
 
 `pnpm exec lockstep audit --demo` runs the Harbor reference before/after from the installed package and writes `harbor-demo.html`. Harbor is not a customer. It does not need Harbor files in your repo.
 
-`lockstep init` writes `lockstep.yaml`, `adapters/`, a stub `openapi.yaml` if you do not already have one, and `scenarios/proposed.yaml`.
+`lockstep init` writes `lockstep.yaml`, `adapters/`, and `scenarios/proposed.yaml`. It uses `openapi.yaml` or `openapi.json` from this directory or its parent. It writes a stub only when none exists.
 
 The package is private. There is no npm latest tag yet. The tarball is the install we have tested from a clean directory. A source checkout or `pnpm add /path/to/lockstep` builds on first `lockstep` if `dist/` is missing. There is no public GitHub remote for this repository yet.
 
-Do not put tokens in `lockstep.yaml`. Use `LOCKSTEP_TOKEN`.
+Do not put tokens in `lockstep.yaml`. If the spec declares authentication, use `LOCKSTEP_TOKEN`. Auth-free specs omit the token setting and token examples.
+
+## pnpm 11 environment note
+
+Some pnpm 11 releases write a `devEngines.packageManager.version` range during `pnpm init`, then reject that range during `pnpm add` because they expect one exact version. That file is produced by pnpm, not Lockstep. If installation fails with `Invalid package manager specification`, fix the generated package-manager version before installing the tarball.
 
 External validation, not a customer: `examples/jikan` compares published `jikanpy` 4.3.2 to live HTTP.

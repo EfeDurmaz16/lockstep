@@ -12,7 +12,6 @@ paths:
           required: true
           schema:
             type: string
-            example: AAPL
       responses:
         "200":
           description: ok

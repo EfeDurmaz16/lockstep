@@ -141,7 +141,7 @@ export function exampleValue(
   index: number,
   schemas: Record<string, Schema> = {},
   depth = 0,
-  seen: Set<string> = new Set(),
+  seen: Set<Schema> = new Set(),
 ): unknown {
   const resolved = resolveSchema(schema, schemas);
   if ("nullable" in resolved && resolved.nullable && depth > 0) return null;
@@ -181,8 +181,7 @@ export function exampleValue(
     return inner;
   }
   if (resolved.kind === "object") {
-    const name = resolved.name ?? `anon:${key}`;
-    if (seen.has(name) && depth > 0) {
+    if (seen.has(resolved) && depth > 0) {
       const stub: Record<string, unknown> = {};
       for (const field of resolved.required) {
         const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
@@ -193,7 +192,7 @@ export function exampleValue(
       return stub;
     }
     const next = new Set(seen);
-    next.add(name);
+    next.add(resolved);
     const record: Record<string, unknown> = {};
     for (const [field, fieldSchema] of Object.entries(resolved.properties)) {
       const fieldKind = resolveSchema(fieldSchema, schemas).kind;
@@ -305,15 +304,15 @@ function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>)
       const inner = resolveSchema(field, schemas);
       if (inner.kind === "array") return resolveSchema(inner.items, schemas);
     }
-    const wrap = envelopeItemKey(object, schemas);
-    if (wrap) {
-      const field = object.properties[wrap];
-      if (field) return asObject(field, schemas) ?? resolveSchema(field, schemas);
-    }
     for (const [key, field] of Object.entries(object.properties)) {
       if (ENVELOPE_SKIP.has(key)) continue;
       const inner = resolveSchema(field, schemas);
       if (inner.kind === "array") return resolveSchema(inner.items, schemas);
+    }
+    const wrap = envelopeItemKey(object, schemas);
+    if (wrap) {
+      const field = object.properties[wrap];
+      if (field) return asObject(field, schemas) ?? resolveSchema(field, schemas);
     }
   }
   return resolved;

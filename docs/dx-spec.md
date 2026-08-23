@@ -418,10 +418,11 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 
 ## Docs
 
-### DOC-01 Quickstart is install, env, one call
+### DOC-01 Quickstart is install, auth, one call
 
-**Statement.** The first page is under 15 lines: install, env var, construct, one domain call.
+**Statement.** The first page is under 15 lines: install, the real auth contract, construct, one domain call. An auth-free API says that it does not declare authentication instead of inventing an environment variable.
 **Why.** Readers and agents copy the first block.
+**Proxy.** The auto check stands in for teaching install and auth truth on the first page. It would look wrong if an auth-free API needed a fake token instruction to pass.
 **Exemplar.** Resend [send-with-nodejs](https://resend.com/docs/send-with-nodejs). Polar [TS quickstart](https://polar.sh/docs/integrate/sdk/typescript). Twilio README "Test your installation". Vercel write-api-reference skill: show working code immediately.
 **Kind.** standard
 **Check.** human: is the first code block a complete request? auto: snippet names the install package and the env var.
