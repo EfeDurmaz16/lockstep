@@ -1,0 +1,515 @@
+{
+  "source": "experiments/scale/s4.json",
+  "rows": [
+    {
+      "id": "etsy",
+      "ops": 105,
+      "claims_status": "pass",
+      "parse_ms": 33,
+      "generate_ms": 132,
+      "check_ms": 6102,
+      "wall_ms": 6267,
+      "peak_rss_bytes": 279117824
+    },
+    {
+      "id": "launchdarkly",
+      "ops": 105,
+      "claims_status": "pass",
+      "parse_ms": 24,
+      "generate_ms": 112,
+      "check_ms": 9058,
+      "wall_ms": 9194,
+      "peak_rss_bytes": 271450112
+    },
+    {
+      "id": "docker",
+      "ops": 106,
+      "claims_status": "pass",
+      "parse_ms": 173,
+      "generate_ms": 89,
+      "check_ms": 12013,
+      "wall_ms": 12275,
+      "peak_rss_bytes": 321552384
+    },
+    {
+      "id": "netlify",
+      "ops": 120,
+      "claims_status": "pass",
+      "parse_ms": 25,
+      "generate_ms": 107,
+      "check_ms": 21674,
+      "wall_ms": 21806,
+      "peak_rss_bytes": 217595904
+    },
+    {
+      "id": "mastodon",
+      "ops": 127,
+      "claims_status": "fail",
+      "parse_ms": 31,
+      "generate_ms": 93,
+      "check_ms": 8475,
+      "wall_ms": 8599,
+      "peak_rss_bytes": 295944192
+    },
+    {
+      "id": "confluence",
+      "ops": 130,
+      "claims_status": "pass",
+      "parse_ms": 81,
+      "generate_ms": 246,
+      "check_ms": 13921,
+      "wall_ms": 14248,
+      "peak_rss_bytes": 341098496
+    },
+    {
+      "id": "buttondown",
+      "ops": 133,
+      "claims_status": "fail",
+      "parse_ms": 46,
+      "generate_ms": 110,
+      "check_ms": 13936,
+      "wall_ms": 14092,
+      "peak_rss_bytes": 317325312
+    },
+    {
+      "id": "neon",
+      "ops": 169,
+      "claims_status": "pass",
+      "parse_ms": 135,
+      "generate_ms": 589,
+      "check_ms": 35025,
+      "wall_ms": 35749,
+      "peak_rss_bytes": 268271616
+    },
+    {
+      "id": "slack",
+      "ops": 174,
+      "claims_status": "pass",
+      "parse_ms": 35,
+      "generate_ms": 129,
+      "check_ms": 9884,
+      "wall_ms": 10048,
+      "peak_rss_bytes": 330809344
+    },
+    {
+      "id": "column",
+      "ops": 177,
+      "claims_status": "pass",
+      "parse_ms": 474,
+      "generate_ms": 427,
+      "check_ms": 45110,
+      "wall_ms": 46011,
+      "peak_rss_bytes": 258932736
+    },
+    {
+      "id": "polar",
+      "ops": 186,
+      "claims_status": "fail",
+      "parse_ms": 146,
+      "generate_ms": 308,
+      "check_ms": 16259,
+      "wall_ms": 16713,
+      "peak_rss_bytes": 320258048
+    },
+    {
+      "id": "hetzner",
+      "ops": 189,
+      "claims_status": "fail",
+      "parse_ms": 50,
+      "generate_ms": 144,
+      "check_ms": 11751,
+      "wall_ms": 11945,
+      "peak_rss_bytes": 396394496
+    },
+    {
+      "id": "twilio",
+      "ops": 197,
+      "claims_status": "pass",
+      "parse_ms": 45,
+      "generate_ms": 290,
+      "check_ms": 3975,
+      "wall_ms": 4310,
+      "peak_rss_bytes": 299188224
+    },
+    {
+      "id": "harbor-cncf",
+      "ops": 202,
+      "claims_status": "pass",
+      "parse_ms": 170,
+      "generate_ms": 144,
+      "check_ms": 12620,
+      "wall_ms": 12934,
+      "peak_rss_bytes": 271187968
+    },
+    {
+      "id": "clerk",
+      "ops": 212,
+      "claims_status": "pass",
+      "parse_ms": 133,
+      "generate_ms": 111,
+      "check_ms": 6685,
+      "wall_ms": 6929,
+      "peak_rss_bytes": 366968832
+    },
+    {
+      "id": "incident-io",
+      "ops": 216,
+      "claims_status": "fail",
+      "parse_ms": 96,
+      "generate_ms": 200,
+      "check_ms": 10610,
+      "wall_ms": 10906,
+      "peak_rss_bytes": 340312064
+    },
+    {
+      "id": "workos",
+      "ops": 217,
+      "claims_status": "pass",
+      "parse_ms": 483,
+      "generate_ms": 238,
+      "check_ms": 15678,
+      "wall_ms": 16399,
+      "peak_rss_bytes": 455081984
+    },
+    {
+      "id": "sentry",
+      "ops": 223,
+      "claims_status": "pass",
+      "parse_ms": 68,
+      "generate_ms": 238,
+      "check_ms": 7454,
+      "wall_ms": 7760,
+      "peak_rss_bytes": 473956352
+    },
+    {
+      "id": "intercom",
+      "ops": 231,
+      "claims_status": "pass",
+      "parse_ms": 448,
+      "generate_ms": 214,
+      "check_ms": 12423,
+      "wall_ms": 13085,
+      "peak_rss_bytes": 470384640
+    },
+    {
+      "id": "discord",
+      "ops": 242,
+      "claims_status": "pass",
+      "parse_ms": 114,
+      "generate_ms": 244,
+      "check_ms": 15983,
+      "wall_ms": 16341,
+      "peak_rss_bytes": 325238784
+    },
+    {
+      "id": "ramp",
+      "ops": 247,
+      "claims_status": "pass",
+      "parse_ms": 139,
+      "generate_ms": 306,
+      "check_ms": 12815,
+      "wall_ms": 13260,
+      "peak_rss_bytes": 435961856
+    },
+    {
+      "id": "asana",
+      "ops": 249,
+      "claims_status": "pass",
+      "parse_ms": 389,
+      "generate_ms": 190,
+      "check_ms": 10398,
+      "wall_ms": 10977,
+      "peak_rss_bytes": 473497600
+    },
+    {
+      "id": "apple-asc",
+      "ops": 252,
+      "claims_status": "pass",
+      "parse_ms": 109,
+      "generate_ms": 245,
+      "check_ms": 9859,
+      "wall_ms": 10213,
+      "peak_rss_bytes": 354172928
+    },
+    {
+      "id": "openai",
+      "ops": 288,
+      "claims_status": "pass",
+      "parse_ms": 965,
+      "generate_ms": 525,
+      "check_ms": 33229,
+      "wall_ms": 34719,
+      "peak_rss_bytes": 503906304
+    },
+    {
+      "id": "snyk",
+      "ops": 290,
+      "claims_status": "pass",
+      "parse_ms": 91,
+      "generate_ms": 227,
+      "check_ms": 12723,
+      "wall_ms": 13041,
+      "peak_rss_bytes": 385892352
+    },
+    {
+      "id": "box",
+      "ops": 294,
+      "claims_status": "pass",
+      "parse_ms": 60,
+      "generate_ms": 169,
+      "check_ms": 7069,
+      "wall_ms": 7298,
+      "peak_rss_bytes": 384974848
+    },
+    {
+      "id": "grafana",
+      "ops": 314,
+      "claims_status": "pass",
+      "parse_ms": 51,
+      "generate_ms": 262,
+      "check_ms": 14881,
+      "wall_ms": 15194,
+      "peak_rss_bytes": 340590592
+    },
+    {
+      "id": "trello",
+      "ops": 324,
+      "claims_status": "pass",
+      "parse_ms": 73,
+      "generate_ms": 199,
+      "check_ms": 11730,
+      "wall_ms": 12002,
+      "peak_rss_bytes": 362741760
+    },
+    {
+      "id": "vimeo",
+      "ops": 326,
+      "claims_status": "pass",
+      "parse_ms": 48,
+      "generate_ms": 258,
+      "check_ms": 18958,
+      "wall_ms": 19264,
+      "peak_rss_bytes": 335527936
+    },
+    {
+      "id": "bitbucket",
+      "ops": 331,
+      "claims_status": "pass",
+      "parse_ms": 50,
+      "generate_ms": 210,
+      "check_ms": 4157,
+      "wall_ms": 4417,
+      "peak_rss_bytes": 430735360
+    },
+    {
+      "id": "square",
+      "ops": 334,
+      "claims_status": "fail",
+      "parse_ms": 197,
+      "generate_ms": 464,
+      "check_ms": 2778,
+      "wall_ms": 3439,
+      "peak_rss_bytes": 366739456
+    },
+    {
+      "id": "klaviyo",
+      "ops": 345,
+      "claims_status": "pass",
+      "parse_ms": 185,
+      "generate_ms": 431,
+      "check_ms": 17412,
+      "wall_ms": 18028,
+      "peak_rss_bytes": 803307520
+    },
+    {
+      "id": "plaid",
+      "ops": 351,
+      "claims_status": "pass",
+      "parse_ms": 1043,
+      "generate_ms": 456,
+      "check_ms": 22838,
+      "wall_ms": 24337,
+      "peak_rss_bytes": 568999936
+    },
+    {
+      "id": "zoom",
+      "ops": 373,
+      "claims_status": "fail",
+      "parse_ms": 100,
+      "generate_ms": 306,
+      "check_ms": 13396,
+      "wall_ms": 13802,
+      "peak_rss_bytes": 624754688
+    },
+    {
+      "id": "elevenlabs",
+      "ops": 378,
+      "claims_status": "pass",
+      "parse_ms": 141,
+      "generate_ms": 303,
+      "check_ms": 9298,
+      "wall_ms": 9742,
+      "peak_rss_bytes": 696188928
+    },
+    {
+      "id": "vercel",
+      "ops": 396,
+      "claims_status": "pass",
+      "parse_ms": 481,
+      "generate_ms": 1018,
+      "check_ms": 60961,
+      "wall_ms": 62460,
+      "peak_rss_bytes": 542408704
+    },
+    {
+      "id": "pagerduty",
+      "ops": 465,
+      "claims_status": "fail",
+      "parse_ms": 118,
+      "generate_ms": 439,
+      "check_ms": 2338,
+      "wall_ms": 2895,
+      "peak_rss_bytes": 332496896
+    },
+    {
+      "id": "auth0",
+      "ops": 469,
+      "claims_status": "pass",
+      "parse_ms": 192,
+      "generate_ms": 396,
+      "check_ms": 12899,
+      "wall_ms": 13487,
+      "peak_rss_bytes": 743407616
+    },
+    {
+      "id": "gitea",
+      "ops": 535,
+      "claims_status": "fail",
+      "parse_ms": 48,
+      "generate_ms": 311,
+      "check_ms": 16249,
+      "wall_ms": 16608,
+      "peak_rss_bytes": 383926272
+    },
+    {
+      "id": "jira",
+      "ops": 617,
+      "claims_status": "pass",
+      "parse_ms": 141,
+      "generate_ms": 566,
+      "check_ms": 15912,
+      "wall_ms": 16619,
+      "peak_rss_bytes": 686637056
+    },
+    {
+      "id": "stripe",
+      "ops": 621,
+      "claims_status": "fail",
+      "parse_ms": 3270,
+      "generate_ms": 8782,
+      "check_ms": 23253,
+      "wall_ms": 35305,
+      "peak_rss_bytes": 2122809344
+    },
+    {
+      "id": "zendesk",
+      "ops": 629,
+      "claims_status": "pass",
+      "parse_ms": 534,
+      "generate_ms": 596,
+      "check_ms": 19231,
+      "wall_ms": 20361,
+      "peak_rss_bytes": 544505856
+    },
+    {
+      "id": "digitalocean",
+      "ops": 659,
+      "claims_status": "fail",
+      "parse_ms": 924,
+      "generate_ms": 726,
+      "check_ms": 40619,
+      "wall_ms": 42269,
+      "peak_rss_bytes": 690749440
+    },
+    {
+      "id": "digitalocean-split",
+      "ops": 659,
+      "claims_status": "fail",
+      "parse_ms": 2058,
+      "generate_ms": 650,
+      "check_ms": 25507,
+      "wall_ms": 28215,
+      "peak_rss_bytes": 1126350848
+    },
+    {
+      "id": "okta",
+      "ops": 734,
+      "claims_status": "pass",
+      "parse_ms": 813,
+      "generate_ms": 471,
+      "check_ms": 12458,
+      "wall_ms": 13742,
+      "peak_rss_bytes": 639746048
+    },
+    {
+      "id": "appwrite",
+      "ops": 779,
+      "claims_status": "pass",
+      "parse_ms": 65,
+      "generate_ms": 287,
+      "check_ms": 11389,
+      "wall_ms": 11741,
+      "peak_rss_bytes": 558383104
+    },
+    {
+      "id": "kubernetes",
+      "ops": 1190,
+      "claims_status": "pass",
+      "parse_ms": 200,
+      "generate_ms": 1141,
+      "check_ms": 22731,
+      "wall_ms": 24072,
+      "peak_rss_bytes": 952696832
+    },
+    {
+      "id": "github",
+      "ops": 1220,
+      "claims_status": "fail",
+      "parse_ms": 328,
+      "generate_ms": 1352,
+      "check_ms": 21750,
+      "wall_ms": 23430,
+      "peak_rss_bytes": 1010925568
+    },
+    {
+      "id": "gitlab",
+      "ops": 1752,
+      "claims_status": "pass",
+      "parse_ms": 1334,
+      "generate_ms": 1387,
+      "check_ms": 25678,
+      "wall_ms": 28399,
+      "peak_rss_bytes": 1167245312
+    },
+    {
+      "id": "posthog",
+      "ops": 1945,
+      "claims_status": "pass",
+      "parse_ms": 2780,
+      "generate_ms": 3010,
+      "check_ms": 26263,
+      "wall_ms": 32053,
+      "peak_rss_bytes": 1639874560
+    },
+    {
+      "id": "cloudflare",
+      "ops": 3334,
+      "claims_status": "pass",
+      "parse_ms": 2113,
+      "generate_ms": 8339,
+      "check_ms": 104968,
+      "wall_ms": 115420,
+      "peak_rss_bytes": 1870610432
+    }
+  ]
+}

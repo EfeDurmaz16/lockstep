@@ -1017,10 +1017,10 @@ Law: `docs/scale-campaign-prompt.md`. Size may be a proxy for features. Test tha
 
 | Id | Metric | Baseline | Now | Target |
 | --- | --- | --- | --- | --- |
-| M3CFULL | four claims on every corpus spec over 100 ops | 7/10 sample (41 unrun) | 31/51 | reported over 51 |
+| M3CFULL | four claims on every corpus spec over 100 ops | 7/10 sample (41 unrun) | 38/51 | reported over 51 |
 | MCLASS | failures split generator / harness / spec | unset | 14 / 6 / 0 | three counts before any fix |
 | MFEAT | failure rate by declared feature axis vs size | unset | features, with caveat | a sentence naming which explains more |
-| MCOST | generate and check wall clock and peak memory | unset | unset | curve plus a working limit |
+| MCOST | generate and check wall clock and peak memory | unset | cloudflare 115s / 1.9GB; no cutoff below 3334 | curve plus a working limit |
 | Four claims / M3C / MD / MN / MU2 / MSTAB / MI / DET | no regress | held | held | re-measured at S6 |
 
 M3CFULL stands in for: the generated kit passes four claims against a reference server from this spec. Looks wrong if a timeout or a seed miss is counted as a product miss.
@@ -1032,9 +1032,9 @@ M3CFULL stands in for: the generated kit passes four claims against a reference 
 | S1 run the forty-one | closed | M3CFULL 31/51; cannot-run 0; old sample re-run 6/10 |
 | S2 classify | closed | 14 generator / 6 harness / 0 spec; largest cluster G-interface-union n=11 |
 | S3 test the proxy | closed | features explain more than size; oneOf 11/28 vs 3/23 generator; 601+ is not sufficient |
-| S4 largest generator cluster | open | M3CFULL re-measured, generator column reduced |
-| S5 cost | open | MCOST table and a documented limit |
-| S6 report | open | experiments/scale/REPORT.md; limitations and getting-started match |
+| S4 largest generator cluster | closed | G-interface-union fixed; M3CFULL 31/51 to 38/51; generator 14 to 5 |
+| S5 cost | closed | MCOST.md; usable through 3334 ops; no smaller cutoff |
+| S6 report | closed | experiments/scale/REPORT.md; limitations and getting-started quote 38/51 |
 
 ### STEERING
 
@@ -1054,7 +1054,7 @@ M3CFULL stands in for: the generated kit passes four claims against a reference 
 
 ### Attempt
 
-S4: fix G-interface-union (11 specs) with a test that fails if the interface-union emission returns.
+Scale campaign closed. Do not reopen S1-S6. Remaining generator names are pagerduty, square, gitea, and DigitalOcean path encoding.
 
 ### Work log
 
@@ -1062,4 +1062,7 @@ S4: fix G-interface-union (11 specs) with a test that fails if the interface-uni
 - S1: M3CFULL 31/51. Local snapshots only. No fetch. Every declared id has a row in `experiments/scale/s1.json`. Old sample on this run is 6/10 (cloudflare now fails TypeScript compile). posthog 1945, gitlab 1752, and kubernetes 1190 passed.
 - S2: 14 generator / 6 harness / 0 spec. Largest generator cluster is G-interface-union (11). Page: `experiments/scale/CLASS.md`. No fix yet.
 - S3: Features explain more than size. oneof_anyof_response generator fail 11/28 vs 3/23. Size 601+ is 6/12 but posthog 1945 passed. No axis added after the score.
+- S4: `export interface` only for a pure object type. Test: `test/union-interface.test.ts`. Cluster 11: 7 now pass, 2 path-encode, 2 harness adapter. M3CFULL 38/51. Generator 5. Harness fixes not in this commit.
+- S5: MCOST from s4.json. Cloudflare 3334: 115 s, 1.9 GB. Stripe peak 2.1 GB. No exhaustion. Limit: usable through 3334 ops.
+- S6: `experiments/scale/REPORT.md`. Public copy now quotes 38/51 and names 7/10 as the old sample.
 

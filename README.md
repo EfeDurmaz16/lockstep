@@ -59,7 +59,7 @@ pnpm lockstep trust
 
 `lockstep check` proves four claims against a reference server built from the spec: SDK equals HTTP, CLI `--json` equals the SDK, MCP execute equals the SDK, and documented examples match that JSON. That is not a published-client audit.
 
-M3C is 22/24 on the 24 corpus specs with 30 or fewer operations, 18/23 on the 23 specs with 31 to 100 operations, and 7/10 on a deterministic sample of the first 10 corpus specs over 100 operations. 41 specs over 100 were not in that sample. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass those claims on a 16-operation slice. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15, parity MB2 0/5, family 3 0/2. Those used a mismatched picker. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48, a tie. We do not claim we beat a commercial generator on taste. Pages: `experiments/parity/REPORT.md`, `experiments/rival/SCORECARD.md`.
+M3C is 22/24 on the 24 corpus specs with 30 or fewer operations, 18/23 on the 23 specs with 31 to 100 operations, and 38/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass those claims on a 16-operation slice. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15, parity MB2 0/5, family 3 0/2. Those used a mismatched picker. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48, a tie. We do not claim we beat a commercial generator on taste. Pages: `experiments/parity/REPORT.md`, `experiments/rival/SCORECARD.md`.
 
 Generated Python targets `python.floor` (default `3.9`). Sync is the default import. The async client uses httpx and is covered by `lockstep check`. Go is generated only and is not executed.
 
@@ -73,7 +73,7 @@ Measured evidence lives in `experiments/`. Compile success is not API compatibil
 
 ## What we do not do
 
-We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). We do not hide M3C 22/24 on the easy band, 18/23 on the 31 to 100 band, or 7/10 on the 100-plus sample. We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
+We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). We do not hide M3C 22/24 on the easy band, 18/23 on the 31 to 100 band, or 38/51 on every spec over 100 operations (the old 7/10 cell was a sample). We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
 
 ## License
 
