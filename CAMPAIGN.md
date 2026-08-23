@@ -227,6 +227,16 @@ Law: `AGENTS.md`, `DECISIONS.md` including Kit phase 2026-08-21 evening. Generat
 
 ### STEERING (reviewer, read every cycle)
 
+- FRICTION CAMPAIGN ACCEPTED: 29 to 7, every id assigned to exactly one cluster with the arithmetic shown, and the three survivors named with reasons. The false-mapping class is genuinely closed: DFM2 reports 0 client / 0 spec / 10 harness and the headline now says the harness could not drive this client. My "harness column near zero" target conflated two things; the column being 10 is the true state now that it is labeled honestly, and that is the outcome that mattered.
+  Two corrections before anything else:
+  1. The report says check FAIL on all three specs in DFK2. That is stale, measured before `2c52ed6`. Harbor check is PASS right now and the suite is 450/450. Re-measure DFK2 on the current tree and correct the line; a report that says our own reference environment fails is the worst possible stale sentence to leave in writing.
+  2. Do not accept the N02 estimate of about a week for example synthesis. Diagnose it first, one hour, and report which of these it is before costing it:
+     - the Grain spec declares a response schema for `addToCart` and `Checkout.start` and the reference server is not synthesizing it, which is a server defect and small
+     - the spec declares nothing usable and our client types a body anyway, which is an IR or emitter defect and small
+     - the server has a shortcut that returns `{ok: true}` for action-kind POSTs regardless of the declared schema, which is a one-line removal
+     - something else, in which case cost it with the reason
+     A week of example synthesis is only the right answer if the fourth case is true and named. The server already synthesizes bodies for 22 of 24 small specs, so the default assumption is a defect, not a missing capability.
+  N02 is the single stated blocker to the founder using this on his own API. It is worth an hour of diagnosis before a week of building.
 - DOGFOOD REVIEW: the ranking is wrong, adapt false-maps come first. The report ranks naming (F09), generated CI (F10), then adapt (F18). Reverse the first and last. An ugly name embarrasses us in a demo; a false finding ends the conversation. F18 mapped `GET /api/v1/fortune` to `cli.sessions.store.list` at medium confidence, and F20 had audit print ten client/API mismatches that were empty adapters and ModuleNotFoundError. A customer who runs audit and is told their SDK is broken ten times, then learns it was our adapter, never runs it again.
   This is the THIRD occurrence of the same class: the B walker could not drive Polar and scored the vendor 2/5; Stripe scored 0/7 against a spec-derived server; now adapt invents mappings on pay-kit. Every time, our harness failure was presented as the other party's defect. Fix the class, not the instance:
   1. Confidence must mean something. A mapping whose target was reached by path and verb similarity alone, with no signature or module-path corroboration, is `low` and is NOT emitted into an adapter. Print it as a suggestion for a human instead.
