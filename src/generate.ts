@@ -373,6 +373,7 @@ function pyType(
   pep604 = false,
   quoteRefs = false,
   defining?: string,
+  hoist?: Hoist,
 ): string {
   if (!expand) {
     const named = pyNamedType(schema, aliases, pep604, quoteRefs, defining);
@@ -395,12 +396,29 @@ function pyType(
       inner = "bool";
       break;
     case "array":
-      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining)}]`;
+      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining, hoist && nestHoist(hoist, "Item"))}]`;
       break;
-    case "object":
-      inner = "dict[str, object]";
+    case "object": {
+      const entries = Object.entries(schema.properties);
+      const open = hoist?.reg.open.get(schema);
+      if (open) {
+        inner = quoteIdent(open, quoteRefs);
+        break;
+      }
+      // Same rule as TypeScript: an inline shape with properties earns a name at module level.
+      if (!hoist?.name || !entries.length) {
+        inner = "dict[str, object]";
+        break;
+      }
+      const ident = takeTypeName(hoist.reg, hoist.name);
+      hoist.reg.open.set(schema, ident);
+      hoist.reg.types.set(ident, pyTypedDict(ident, schema, aliases, pep604, hoist.reg));
+      hoist.reg.open.delete(schema);
+      inner = quoteIdent(ident, quoteRefs);
       break;
+    }
     case "union":
+      // Variants stay inline: a union member has no property name to be named after.
       inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining)), pep604);
       break;
     case "ref": {
@@ -415,6 +433,30 @@ function pyType(
       break;
   }
   return withPyNone(schema, inner, pep604);
+}
+
+/**
+ * Renders one TypedDict. The functional form is evaluated at import time, so it quotes
+ * every reference; the class form is under `from __future__ import annotations` and does
+ * not need to. Either way a declaration may sit anywhere in the file.
+ */
+function pyTypedDict(
+  ident: string,
+  schema: Extract<Schema, { kind: "object" }>,
+  aliases: Map<string, string>,
+  pep604: boolean,
+  reg: TypeRegistry,
+): string {
+  const entries = Object.entries(schema.properties);
+  const classOk = entries.every(([key]) => pyIdent(key) === key);
+  const fields = entries.map(([key, value]) => {
+    const ty = pyType(value, aliases, false, pep604, !classOk, undefined, { name: `${ident}${pascalTypeName(key)}`, reg });
+    const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
+    return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
+  });
+  return classOk
+    ? `class ${ident}(TypedDict):\n${fields.join("\n")}`
+    : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`;
 }
 
 function collectSchemaRefs(schema: Schema | undefined, into: Set<string>, root?: string): void {
@@ -461,29 +503,18 @@ function orderSchemaNames(api: ApiIR): string[] {
   return ordered;
 }
 
-function emitPyTypes(api: ApiIR, aliases: Map<string, string>, pep604: boolean): string {
+function emitPyTypes(api: ApiIR, aliases: Map<string, string>, pep604: boolean, reg: TypeRegistry): string {
   const parts: string[] = [];
   for (const name of orderSchemaNames(api)) {
     const schema = api.schemas[name];
     if (!schema) continue;
     const ident = aliases.get(name) ?? pyIdent(name);
     if (schema.kind === "object") {
-      const entries = Object.entries(schema.properties);
-      if (!entries.length || entries.length > 48) {
+      if (!Object.keys(schema.properties).length) {
         parts.push(`${ident} = dict[str, object]`);
         continue;
       }
-      const classOk = entries.every(([key]) => pyIdent(key) === key);
-      const fields = entries.map(([key, value]) => {
-        const ty = pyType(value, aliases, false, pep604, !classOk);
-        const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
-        return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
-      });
-      parts.push(
-        classOk
-          ? `class ${ident}(TypedDict):\n${fields.join("\n")}`
-          : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`,
-      );
+      parts.push(pyTypedDict(ident, schema, aliases, pep604, reg));
     } else {
       parts.push(`${ident} = ${pyType(schema, aliases, true, pep604, true, ident)}`);
     }
@@ -1812,6 +1843,11 @@ ${pyApplyAuth(api)}
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
+  const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
+  // Rendered first so a component's nested shapes claim their names before any operation does.
+  const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
+  const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming))}${pascalTypeName(alias)}`;
+  const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
   const stream = hasStreamOps(api);
   const streamUsed = new Set(ids.values());
   const pyStreamIds = new Map<Operation, { stream: string; iterate: string }>();
@@ -1829,12 +1865,13 @@ ${pyApplyAuth(api)}
     api.resources.flatMap((resource) =>
       orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
         const id = methodId(op, "py", sanitize, ids, resource.name);
+        const opAlias = aliasName(aliasesMap, resource, op);
         const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((p) => p.name);
         const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
         const args = [
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"))}${op.method === "get" ? " = None" : ""}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -1861,7 +1898,7 @@ ${pyApplyAuth(api)}
         const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
-        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604);
+        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
@@ -1959,7 +1996,10 @@ ${lie}        return data`;
     return `        self.${pyIdent(ns)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
 
-  const types = emitPyTypes(api, typeAliases, pep604);
+  // Hoisted shapes come after the component types. Nothing here is order sensitive: a
+  // class body annotation is a string, and the functional form quotes what it names.
+  const hoisted = [...reg.types.values()];
+  const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}`;
   const extras = ["Any"];
   if (!pep604) extras.push("Optional", "Union");
   if (types.includes("Literal[")) extras.push("Literal");

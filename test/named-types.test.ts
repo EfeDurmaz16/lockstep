@@ -56,8 +56,12 @@ function spec(options: { properties?: number; depth?: number; extraOp?: boolean 
   return JSON.stringify({ openapi: "3.0.3", info: { title: "Named Types", version: "1" }, paths });
 }
 
+function filesOf(text: string): Record<string, string> {
+  return generateSurfaces(parseOpenApi("named-types", text), { sanitizeIds: true }).files;
+}
+
 function sdkOf(text: string): string {
-  return generateSurfaces(parseOpenApi("named-types", text), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+  return filesOf(text)["sdk.ts"] ?? "";
 }
 
 describe("hoisted response types", () => {
@@ -91,5 +95,14 @@ describe("hoisted response types", () => {
     }
     expect(after).not.toMatch(/export (?:interface|type) \w+_\d+\b/);
     expect(sdkOf(spec())).toBe(before);
+  });
+
+  it("names the same shapes in Python instead of returning an open dict", () => {
+    const py = filesOf(spec())["sdk.py"] ?? "";
+    expect(py).toContain("class PaymentsListResponse(TypedDict):");
+    expect(py).toContain("class PaymentsListResponseDataItem(TypedDict):");
+    expect(py).toContain("class PaymentsListResponseDataItemAttributes(TypedDict):");
+    expect(py).toMatch(/def listPayments\([^)]*\) -> PaymentsListResponse:/);
+    expect(py).not.toMatch(/-> dict\[str, object\]:/);
   });
 });
