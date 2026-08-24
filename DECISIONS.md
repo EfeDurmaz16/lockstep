@@ -443,3 +443,50 @@ an advisory field does not earn an IR field plus four emitters plus a reference 
 If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
 `CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
 and read by `pageExhausted` so the oracle and the client agree.
+
+## Code-mode MCP runs untrusted execute out of process (2026-08-25)
+
+The generated code-mode MCP evaluated caller JavaScript with `node:vm` and `timeout: 4000`,
+handing the code a live `client`, the `Client` class, and an `options` object that carried the
+bearer token. That is not a sandbox. Three reachable paths returned the token for the kit's live
+payments API: `options.token` and `client.options.token` were in the sandbox directly (TypeScript
+`private` is erased at runtime, and the field is enumerable, so `JSON.stringify(client)` leaked it
+too), and `this.constructor.constructor('return process')().env.LOCKSTEP_TOKEN` walked the
+sandbox global's host prototype to the host `Function` and read the environment. The timeout
+bounded duration, not access, and does not even bound async work: an escaped `async` function
+returns immediately.
+
+`node:vm` cannot be made a boundary while the sandbox holds a live client. In-vm literals are
+confined to the vm realm, but any host object placed in the sandbox reopens the host realm through
+`x.constructor.constructor`, and code mode exists to hand the code a live `client`. A membrane over
+every reachable object is the abandoned `vm2` design; blocking the one quoted escape while leaving
+`options.token` readable would look fixed and not be.
+
+Rejected: keep `vm` and remove the token from the same realm. False. Even with the token gone from
+the sandbox, the host escape yields the whole `process` (`fs`, `net`, `child_process`), which is
+worse than the token, so an in-process design cannot survive an attacker who knows it.
+
+Rejected: drop the sandbox and make `execute` refuse arbitrary source for a constrained call form
+the server validates against the IR. That gives up the composition that makes code mode worth
+having, and AGENTS.md holds code mode as a mode. Classic mode already is the validated-call answer
+and stays opt in.
+
+Chosen: run `search` and `execute` in a `worker_threads` worker whose environment carries no token.
+The worker's `fetch` is forwarded to the parent, which holds the token, attaches auth only when the
+request origin is the API's own, and performs the call. The default client is constructed with a
+public ambient marker (`__lockstep_ambient_credential__`) that the parent swaps for the real token;
+a client the caller builds without a token carries no marker and stays unauthenticated, so a
+deliberate 401 is still reachable and claim 3 still holds on the wire. An escape reaches a worker
+whose env and realm hold no credential, and the origin gate stops an escaped call from posting even
+the marker to another host. The environment is read per call, not at import, so the token is never
+captured in a module constant. The worker is created with `eval: true` from a static source and
+imports the generated `./sdk.ts`; the kit adds no dependency.
+
+Residual, stated plainly: the worker is a full Node realm, so escaped code can still read the
+machine's disk and open sockets under the same user, and can drive same-origin authenticated
+requests through the proxy during the 4s window. What it cannot do is read or exfiltrate the bearer
+token, which is the asset that moves money and persists. Containing filesystem and network reach
+needs OS-level sandboxing a portable generated kit cannot assume. A per-call worker costs a spawn
+plus an SDK import; a pool is the upgrade if throughput matters. SSE inside `execute` is buffered by
+the proxy, which the 4s cap already precluded for long streams. Classic mode never evaluated caller
+source and is unchanged.

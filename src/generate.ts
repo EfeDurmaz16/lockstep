@@ -2801,7 +2801,7 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. Compose calls, paginate, and return only the data the user asked for.${auth ? " Token is LOCKSTEP_TOKEN. For a different token or no token, construct new Client({ baseUrl: options.baseUrl, token })." : ""}`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. Compose calls, paginate, and return only the data the user asked for.${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -2815,6 +2815,102 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
 
 export function mcpToolsListJson(api: ApiIR): string {
   return JSON.stringify(mcpMetaTools(api));
+}
+
+/**
+ * Parent-side auth swap for the code-mode proxy. The worker's default client carries a
+ * non-secret ambient marker in the credential position; here, on a same-origin request,
+ * that marker is replaced with the real token. A client the caller built without a token
+ * carries no marker and stays unauthenticated, so a deliberate 401 is still reachable.
+ * The token never enters the worker, so this is the only place it is attached.
+ */
+function mcpProxyAuthBody(api: ApiIR): string {
+  const auth = authOf(api);
+  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+    const name = JSON.stringify(auth.name);
+    return `  const u = new URL(url); if (u.searchParams.get(${name}) === AMBIENT) { u.searchParams.set(${name}, token); return u.toString(); } return url;`;
+  }
+  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+    const marker = JSON.stringify(`${auth.name}=`);
+    return `  const from = ${marker} + AMBIENT; if (headers.cookie && headers.cookie.includes(from)) headers.cookie = headers.cookie.replace(from, ${marker} + token); return url;`;
+  }
+  if (auth.kind === "apiKey" && auth.name) {
+    const name = JSON.stringify(auth.name.toLowerCase());
+    return `  if (headers[${name}] === AMBIENT) headers[${name}] = token; return url;`;
+  }
+  if (auth.kind === "basic") {
+    return `  const from = "Basic " + Buffer.from(AMBIENT + ":").toString("base64"); if (headers.authorization === from) headers.authorization = "Basic " + Buffer.from(token.includes(":") ? token : token + ":").toString("base64"); return url;`;
+  }
+  return `  if (headers.authorization === "Bearer " + AMBIENT) headers.authorization = "Bearer " + token; return url;`;
+}
+
+/**
+ * The worker that runs caller-supplied JavaScript. It is created with `eval: true`, so
+ * this is its whole program. It never receives the token: its `fetch` is forwarded to the
+ * parent, which attaches auth. An escape here reaches a process whose env and realm hold
+ * no credential. Static: every value it needs arrives on `workerData`.
+ */
+// ponytail: one worker spawn + one SDK import per execute call; pool the workers if MCP call throughput matters.
+function mcpWorkerSource(): string {
+  return [
+    'const { parentPort, workerData } = require("node:worker_threads");',
+    'const vm = require("node:vm");',
+    "let seq = 0;",
+    "const pending = new Map();",
+    "globalThis.fetch = function (input, init) {",
+    "  init = init || {};",
+    "  const id = ++seq;",
+    '  const url = typeof input === "string" ? input : (input && input.url) ? input.url : String(input);',
+    "  const headers = {};",
+    "  const h = init.headers;",
+    "  if (h) {",
+    '    if (typeof h.forEach === "function" && typeof h.entries === "function") { h.forEach(function (v, k) { headers[k] = v; }); }',
+    "    else if (Array.isArray(h)) { for (const pair of h) headers[pair[0]] = pair[1]; }",
+    "    else { for (const k of Object.keys(h)) headers[k] = h[k]; }",
+    "  }",
+    "  return new Promise(function (resolve, reject) {",
+    "    pending.set(id, { resolve: resolve, reject: reject });",
+    '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: (init.method || "GET").toUpperCase(), headers: headers, body: typeof init.body === "string" ? init.body : (init.body == null ? undefined : String(init.body)) });',
+    "  });",
+    "};",
+    'parentPort.on("message", function (msg) {',
+    '  if (msg.kind === "fetchResult") {',
+    "    const p = pending.get(msg.id);",
+    "    if (!p) return;",
+    "    pending.delete(msg.id);",
+    "    if (msg.error) { p.reject(new Error(msg.error)); return; }",
+    "    const nullBody = msg.status === 204 || msg.status === 205 || msg.status === 304;",
+    '    p.resolve(new Response(nullBody ? null : msg.body, { status: msg.status, statusText: msg.statusText || "", headers: msg.headers }));',
+    "    return;",
+    "  }",
+    '  if (msg.kind !== "start") return;',
+    "  (async function () {",
+    "    try {",
+    "      const trimmed = String(msg.code).trim();",
+    '      const source = trimmed.startsWith("async") || trimmed.startsWith("(") ? "(" + trimmed + ")" : "(async () => { " + trimmed + "\\n })";',
+    "      let sandbox;",
+    '      if (msg.mode === "search") {',
+    "        sandbox = { spec: workerData.spec };",
+    "      } else {",
+    "        const mod = await import(workerData.sdkUrl);",
+    "        const Client = mod[workerData.className];",
+    "        const options = { baseUrl: workerData.baseUrl };",
+    "        const client = new Client({ baseUrl: workerData.baseUrl, token: workerData.ambient });",
+    "        sandbox = { client: client, spec: workerData.spec, Client: Client, options: options };",
+    "        sandbox[workerData.className] = Client;",
+    "      }",
+    "      const fn = vm.runInNewContext(source, sandbox, { timeout: 4000 });",
+    '      if (typeof fn !== "function") throw new Error("code must be a function");',
+    "      const value = await Promise.resolve(fn());",
+    '      parentPort.postMessage({ kind: "result", ok: true, json: value === undefined ? undefined : JSON.stringify(value) });',
+    "    } catch (error) {",
+    '      const status = error && typeof error === "object" && "status" in error ? Number(error.status) : undefined;',
+    "      const message = error instanceof Error ? error.message : String(error);",
+    '      parentPort.postMessage({ kind: "result", ok: false, message: message, status: status });',
+    "    }",
+    "  })();",
+    "});",
+  ].join("\n");
 }
 
 function generateMcp(api: ApiIR, sanitize: boolean): string {
@@ -2836,9 +2932,9 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
     })),
   );
   const tools = mcpMetaTools(api);
+  const hasAuth = authOf(api).kind !== "none";
 
-  return `import { runInNewContext } from "node:vm";
-import { ${className} } from "./sdk.ts";
+  return `import { Worker } from "node:worker_threads";
 
 export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
 
@@ -2850,24 +2946,97 @@ export function listTools() {
   return tools;
 }
 
-function runAgentCode(code: string, sandbox: Record<string, unknown>): Promise<unknown> {
-  const trimmed = code.trim();
-  const source = trimmed.startsWith("async") || trimmed.startsWith("(") ? \`(\${trimmed})\` : \`(async () => { \${trimmed}\\n })\`;
-  const fn = runInNewContext(source, sandbox, { timeout: 4000 });
-  if (typeof fn !== "function") throw new Error("code must be a function");
-  return Promise.resolve(fn());
+// node:vm is not a security boundary: any host object in the sandbox reopens the real
+// process through \`constructor\` chains, and the token also sat in the sandbox directly.
+// So caller code runs in a worker that holds no token. The worker's fetch is forwarded
+// here; auth is attached only for the API's own origin, so an escaped call cannot post
+// the token to another host. The token never enters the worker's env or realm.
+const DEFAULT_BASE_URL = ${JSON.stringify(api.baseUrl)};
+const SDK_URL = new URL("./sdk.ts", import.meta.url).href;
+const CLASS_NAME = ${JSON.stringify(className)};
+// A public, non-secret stand-in for the ambient credential. The default client carries
+// it; the parent swaps it for the real token on same-origin requests. Reading it back
+// reveals nothing worth stealing.
+const AMBIENT = ${hasAuth ? JSON.stringify("__lockstep_ambient_credential__") : "undefined"};
+const WORKER_SOURCE = ${JSON.stringify(mcpWorkerSource())};
+
+type WorkerMessage = {
+  kind: string;
+  id?: number;
+  url?: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  ok?: boolean;
+  json?: string;
+  message?: string;
+  status?: number;
+};
+
+function addAuth(url: string, headers: Record<string, string>, token: string | undefined, origin: string): string {
+  if (!token) return url;
+  try { if (new URL(url).origin !== origin) return url; } catch { return url; }
+${mcpProxyAuthBody(api)}
+}
+
+function runInWorker(mode: "search" | "execute", code: string): Promise<unknown> {
+  // Read the environment per call, not at import: the token and base URL may be set
+  // after this module loads, and the token must never be captured in a module constant.
+  const baseUrl = process.env.LOCKSTEP_BASE_URL ?? DEFAULT_BASE_URL;
+  const token = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
+  let origin = "";
+  try { origin = new URL(baseUrl).origin; } catch { origin = ""; }
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(WORKER_SOURCE, {
+      eval: true,
+      env: { LOCKSTEP_BASE_URL: baseUrl },
+      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, ambient: token === undefined ? undefined : AMBIENT },
+    });
+    let settled = false;
+    const stop = () => { clearTimeout(timer); void worker.terminate(); };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      stop();
+      reject(new Error("execution timed out"));
+    }, 4000);
+    worker.on("message", async (msg: WorkerMessage) => {
+      if (msg?.kind === "fetch") {
+        try {
+          const headers = msg.headers ?? {};
+          const url = addAuth(msg.url ?? "", headers, token, origin);
+          const res = await fetch(url, { method: msg.method, headers, body: msg.body });
+          const body = await res.text();
+          worker.postMessage({ kind: "fetchResult", id: msg.id, status: res.status, statusText: res.statusText, headers: [...res.headers.entries()], body });
+        } catch (error) {
+          worker.postMessage({ kind: "fetchResult", id: msg.id, error: error instanceof Error ? error.message : String(error) });
+        }
+        return;
+      }
+      if (msg?.kind === "result") {
+        if (settled) return;
+        settled = true;
+        stop();
+        if (msg.ok) resolve(msg.json === undefined ? undefined : JSON.parse(msg.json));
+        else reject(Object.assign(new Error(msg.message), msg.status === undefined ? {} : { status: msg.status }));
+      }
+    });
+    worker.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      stop();
+      reject(error);
+    });
+    worker.postMessage({ kind: "start", mode, code });
+  });
 }
 
 export async function search(code: string): Promise<unknown> {
-  return runAgentCode(code, { spec: catalog });
+  return runInWorker("search", code);
 }
 
 export async function execute(code: string): Promise<unknown> {
-  const options = {
-    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}  };
-  const client = new ${className}(options);
-  return runAgentCode(code, { client, spec: catalog, Client: ${className}, ${className}, options });
+  return runInWorker("execute", code);
 }
 
 export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
