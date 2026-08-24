@@ -4,6 +4,12 @@ import { describe, expect, it } from "vitest";
 import { renderCi } from "../src/audit.js";
 
 describe("ci leftover workflow", () => {
+  it("allows the esbuild install script under pnpm 11", () => {
+    const workspace = readFileSync(resolve("pnpm-workspace.yaml"), "utf8");
+    expect(workspace).toContain("allowBuilds:\n  esbuild: true");
+    expect(workspace).not.toContain("onlyBuiltDependencies:");
+  });
+
   it("matches the recorded Harbor fail/pass proof", () => {
     const yml = readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8");
     expect(yml).toBe(renderCi());
