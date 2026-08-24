@@ -338,6 +338,10 @@ function pageCursor(value: unknown): unknown {
   return cursorFromPage(unwrap(value));
 }
 
+function samePage(first: unknown, second: unknown): boolean {
+  return JSON.stringify(listRows(first)) === JSON.stringify(listRows(second));
+}
+
 async function oneCall(fn: CompareMethod["fn"], shape: unknown[]): Promise<{ value?: unknown; error?: unknown }> {
   try {
     return { value: await fn(...shape) };
@@ -460,8 +464,12 @@ export async function walkSurface(methods: CompareMethod[], task: CompareTask): 
       if (!first) continue;
       if (first.error && listRows(first.value).length === 0 && unwrap(first.value) === undefined) continue;
       const cursor = pageCursor(first.value);
+      // No cursor on page one means this surface never proved it paginates.
+      if (cursor === undefined) continue;
       const second = await oneCall(method.fn, [{ ...query, [task.cursorParam ?? "cursor"]: cursor }]);
-      const detail = checkTask(task, second, second.value ?? first.value);
+      // A page two that replays page one is a surface ignoring the cursor.
+      if (samePage(first.value, second.value)) continue;
+      const detail = checkTask(task, second, second.value);
       if (!detail) return { ok: true, detail: "ok", wrongGuesses: guesses.length - 1, sourceReads: 0, guesses };
     }
     return { ok: false, detail: "cursor failed", wrongGuesses: mappedOnly ? 0 : guesses.length, sourceReads: 0, guesses };

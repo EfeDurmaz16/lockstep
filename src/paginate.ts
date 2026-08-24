@@ -62,8 +62,7 @@ function asCursor(value: unknown): string | undefined {
 
 export function cursorFromPage(body: unknown, cursorPath?: string): string | undefined {
   if (cursorPath) {
-    const named = asCursor(readPath(body, cursorPath));
-    if (named) return named;
+    return asCursor(readPath(body, cursorPath));
   }
   if (!isRecord(body)) return undefined;
   // The spec may not declare its cursor. CURSOR_KEYS is the one list of names we guess
