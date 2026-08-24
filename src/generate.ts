@@ -844,7 +844,7 @@ function tsOpContract(
     names,
     pathNames,
     pathNameMap,
-    ret: tsType(op.success, typeAliases),
+    ret: op.stream ? "unknown[]" : tsType(op.success, typeAliases),
   };
 }
 
@@ -1220,9 +1220,16 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
+      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts)`;
+      const bodyLines = op.stream
+        ? `    const response = await ${call};
+    const events: unknown[] = [];
+    for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
+    return events;`
+        : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
-    return this.request<${contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
+${bodyLines}
   }`;
     }),
   );
@@ -1238,10 +1245,14 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     resource.operations.filter((op) => op.stream).map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+      const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
+      const queryArg = op.queryParams.length ? "query" : "undefined";
+      const headerArg = op.headerParams.length ? "headers" : "undefined";
+      const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
-    const events = await this.${methodId(op, "js", sanitize, ids, resource.name)}(${contract.names.join(", ")});
-    if (!Array.isArray(events)) return;
-    for (const event of events) yield event;
+    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number>;
+    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, undefined, ${queryArg}, false, ${headerArg}, ${cookieArg}, opts);
+    yield* readSseStream(response, (id) => { this.lastEventId = id; });
   }`;
     }),
   );
@@ -1325,23 +1336,52 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   });
 
   const sseHelper = stream
-    ? `function parseSseEvents(text: string): unknown[] {
-  const events: unknown[] = [];
-  let buf: string[] = [];
-  const flush = () => {
-    if (!buf.length) return;
-    const raw = buf.join("\\n");
-    buf = [];
-    if (!raw || raw === "[DONE]") return;
-    try { events.push(JSON.parse(raw)); } catch { events.push(raw); }
+    ? `async function* readSseStream(response: Response, onId: (id: string) => void): AsyncGenerator<unknown> {
+  const body = response.body;
+  if (!body) return;
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  let data: string[] = [];
+  let eventId: string | undefined;
+  const parse = (raw: string): unknown => {
+    try { return JSON.parse(raw); } catch { return raw; }
   };
-  for (const line of text.split(/\\r?\\n/)) {
-    if (line.startsWith("data:")) buf.push(line.slice(5).replace(/^ /, ""));
-    else if (line === "") flush();
-    if (events.length >= 32) return events;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value) pending += decoder.decode(value, { stream: true });
+      if (done) pending += decoder.decode();
+      let cut = pending.indexOf("\\n");
+      while (cut >= 0) {
+        const line = pending.slice(0, cut).replace(/\\r$/, "");
+        pending = pending.slice(cut + 1);
+        if (line === "") {
+          const raw = data.join("\\n");
+          data = [];
+          if (raw && raw !== "[DONE]") {
+            // Committed at dispatch, as EventSource does, so a resume asks for what comes after.
+            if (eventId !== undefined) onId(eventId);
+            yield parse(raw);
+          }
+          eventId = undefined;
+        } else if (line.startsWith("data:")) {
+          data.push(line.slice(5).replace(/^ /, ""));
+        } else if (line.startsWith("id:")) {
+          eventId = line.slice(3).trim();
+        }
+        cut = pending.indexOf("\\n");
+      }
+      if (done) break;
+    }
+    const tail = data.join("\\n");
+    if (tail && tail !== "[DONE]") {
+      if (eventId !== undefined) onId(eventId);
+      yield parse(tail);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
   }
-  flush();
-  return events.slice(0, 32);
 }
 
 `
@@ -1349,7 +1389,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   const okBody = stream
     ? `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
-        if (ctype.includes("text/event-stream")) return parseSseEvents(await response.text()) as T;
+        if (ctype.includes("text/event-stream")) return response as T;
         return await response.json() as T;`
     : `        if (response.status === 204) return {} as T;
         return await response.json() as T;`;
@@ -1474,7 +1514,7 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
 export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string };
-${resourceFields}
+${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
   private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number };
   constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
     this.options = options;
