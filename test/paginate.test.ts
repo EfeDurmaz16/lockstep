@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compare, runHttp, runTs, type Observation, type Step } from "../src/harness.js";
-import { compareWalks, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
+import { compareWalks, cursorFromPage, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { spawnPython } from "../src/python-floor.js";
@@ -88,6 +88,33 @@ function walkObs(step: string, walk: { ids: string[]; pages: number }, surface: 
     response: { status: 200, headers: { "content-type": "application/json" }, body: {} },
     walk,
   };
+}
+
+function runGeneratedPython(
+  dir: string,
+  className: string,
+  baseUrl: string,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const script = join(dir, "_cursor_probe.py");
+  writeFileSync(script, `import json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+import sdk
+client = sdk.${className}(${JSON.stringify(baseUrl)})
+print(json.dumps(list(client.things.paginate({"limit": 1}))))
+`);
+  return new Promise((resolvePromise, reject) => {
+    const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (status) => resolvePromise({ status, stdout, stderr }));
+  });
 }
 
 describe("pagination walk", () => {
@@ -388,4 +415,112 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
       await server.close();
     }
   }, 60_000);
+});
+
+describe("cursor field names", () => {
+  it("reads a camelCase cursor the spec did not declare", () => {
+    expect(cursorFromPage({ data: [], nextCursor: "abc" })).toBe("abc");
+    expect(cursorFromPage({ data: [], nextPageToken: "tok" })).toBe("tok");
+    expect(cursorFromPage({ data: [], pagination: { nextCursor: "nested" } })).toBe("nested");
+  });
+
+  it("still prefers the path the spec names", () => {
+    expect(cursorFromPage({ nextCursor: "guessed", after: "named" }, "$.after")).toBe("named");
+  });
+
+  it("treats a terminal declared cursor as final instead of guessing", () => {
+    expect(cursorFromPage({ after: null, nextCursor: "guessed" }, "$.after")).toBeUndefined();
+    expect(cursorFromPage({ after: "", nextCursor: "guessed" }, "$.after")).toBeUndefined();
+  });
+
+  it("keeps reading the snake_case envelopes it always read", () => {
+    expect(cursorFromPage({ next_cursor: "snake" })).toBe("snake");
+    expect(cursorFromPage({ cursor: "bare" })).toBe("bare");
+    expect(cursorFromPage({ pagination: { next: "link" } })).toBe("link");
+  });
+
+  it("walks an undeclared shared cursor name in generated TypeScript and Python", async () => {
+    const seen: string[] = [];
+    const server = await serve((url, res) => {
+      const after = url.searchParams.get("after");
+      seen.push(after ?? "");
+      const second = after === "tok";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        data: [{ id: second ? "two" : "one" }],
+        nextPageToken: second ? null : "tok",
+      }));
+    });
+    const ir = parseOpenApi("cursor-contract.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Cursor Contract", version: "1.0.0" },
+      servers: [{ url: "https://cursor-contract.example" }],
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { in: "query", name: "after", schema: { type: "string" } },
+              { in: "query", name: "limit", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: { id: { type: "string" } },
+                            required: ["id"],
+                          },
+                        },
+                      },
+                      required: ["data"],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-cursor-contract-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+    const js = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: "sdk.ts",
+    }).outputText;
+    writeFileSync(join(dir, "sdk.js"), js);
+    try {
+      const className = clientClassName(ir);
+      const mod = await import(pathToFileURL(join(dir, "sdk.js")).href) as Record<
+        string,
+        new (opts: { baseUrl: string }) => {
+          things: { paginate: (query: { limit: number }) => AsyncIterable<{ id: string }> };
+        }
+      >;
+      const Client = mod[className];
+      if (!Client) throw new Error(`missing ${className}`);
+      const client = new Client({ baseUrl: server.url });
+      const tsRows: Array<{ id: string }> = [];
+      for await (const row of client.things.paginate({ limit: 1 })) tsRows.push(row);
+      const py = await runGeneratedPython(dir, className, server.url);
+      expect(py.status, py.stderr).toBe(0);
+      const pyRows = JSON.parse(py.stdout) as Array<{ id: string }>;
+      expect({ tsRows, pyRows }).toEqual({
+        tsRows: [{ id: "one" }, { id: "two" }],
+        pyRows: [{ id: "one" }, { id: "two" }],
+      });
+      expect(seen).toEqual(["", "tok", "", "tok"]);
+    } finally {
+      await server.close();
+    }
+  }, 20_000);
 });
