@@ -2,10 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { generateSurfaces } from "./generate.js";
+import { HTTP_METHODS } from "./ir.js";
 import { loadCorpus, type CorpusEntry } from "./generation-lab.js";
 import { parseOpenApi, bundleExternalRefs } from "./parse.js";
 
-const METHODS = ["get", "put", "post", "delete", "patch"] as const;
 const SCORED_IDS = [
   "widget",
   "harbor",
@@ -224,7 +224,7 @@ export function measureSpecRichness(text: string, filePath?: string): SpecRichne
     const item = deref(doc, rawItem);
     if (!isRecord(item)) continue;
     const pathParams = Array.isArray(item.parameters) ? item.parameters : [];
-    for (const method of METHODS) {
+    for (const method of HTTP_METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
       ops += 1;

@@ -11,7 +11,7 @@ import { runLocalCheck } from "./check.js";
 import { needsSanitizing } from "./ident.js";
 import { groupingKind, largestResource } from "./shape.js";
 import { countIrDiscriminators } from "./schema.js";
-import type { ApiIR } from "./ir.js";
+import { HTTP_METHODS, type ApiIR } from "./ir.js";
 import type { SpecOverlay } from "./overlay.js";
 import { pythonArgv, pythonImportArgs } from "./python-floor.js";
 
@@ -20,7 +20,6 @@ export const BENCHMARK_VERSION = "2026-08-21";
 
 const USER_AGENT = "lockstep-generation-lab/0.2 (+https://github.com/EfeDurmaz16)";
 const MAX_BYTES = 32 * 1024 * 1024;
-const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
 export interface CorpusEntry {
   id: string;
@@ -230,7 +229,7 @@ export function inventorySpec(text: string): SpecInventory {
   };
   for (const item of Object.values(paths)) {
     if (!isRecord(item)) continue;
-    for (const method of METHODS) {
+    for (const method of HTTP_METHODS) {
       if (isRecord(item[method])) inv.operations += 1;
     }
     walk(item);

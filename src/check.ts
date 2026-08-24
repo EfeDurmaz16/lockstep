@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { operationRef, type ApiIR } from "./ir.js";
+import { omissionLine } from "./adapter.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -268,6 +269,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "",
     "API",
     `✓ ${ir.name} ${ir.version}, ${ir.source.operationCount} operations, ${ir.resources.length} resources`,
+    ...(ir.omitted?.length
+      ? [`  ${ir.omitted.length} spec operations omitted`, ...ir.omitted.map((row) => `  - ${omissionLine(row)}`)]
+      : []),
     "",
     "Generation",
     `✓ ${written.join(", ")}`,
