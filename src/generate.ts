@@ -2,7 +2,7 @@ import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Sche
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind } from "./schema.js";
+import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -20,6 +20,11 @@ import {
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
+
+/** Classic mode emits one tool per operation, so the operation count is the tool count. */
+export const MCP_CLASSIC_MAX = 15;
+
+export type McpMode = "code" | "classic";
 
 /** Handwritten auto-pager name from C1 pins. Semantic pairs have none. */
 export const PAGER_PRIMARY = { js: "paginate", py: "paginate" } as const;
@@ -127,6 +132,8 @@ export interface GenerateOptions {
   naming?: NamingOverlay;
   style?: GenerateStyle;
   lockfile?: Lockfile;
+  /** Default `code`: search plus execute. `classic` emits one tool per operation. */
+  mcpMode?: McpMode;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -176,7 +183,7 @@ function schemaAliases(api: ApiIR): Map<string, string> {
 }
 
 function namedType(schema: Schema, aliases: Map<string, string>): string | undefined {
-  if (schema.kind === "ref") return aliases.get(schema.name) ?? schemaTypeName(schema.name);
+  if (schema.kind === "ref") return aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
   if (schema.kind === "object" && schema.name && aliases.has(schema.name)) {
     const ident = aliases.get(schema.name);
     if (!ident) return undefined;
@@ -228,7 +235,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
       inner = schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
       break;
     case "ref":
-      inner = aliases.get(schema.name) ?? schemaTypeName(schema.name);
+      inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
       break;
     case "any":
       inner = "unknown";
@@ -341,8 +348,10 @@ function pyType(
       inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining)), pep604);
       break;
     case "ref": {
-      const ident = aliases.get(schema.name) ?? "dict[str, object]";
-      inner = quoteIdent(ident, (quoteRefs || ident === defining) && ident !== "dict[str, object]");
+      const ident = aliases.get(schema.name);
+      inner = ident === undefined
+        ? UNRESOLVED_REF_TYPE.py
+        : quoteIdent(ident, quoteRefs || ident === defining);
       break;
     }
     case "any":
@@ -747,12 +756,13 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   if (itemsPath === "$") {
     return success.kind === "array" ? tsType(success.items, aliases) : "unknown";
   }
-  const key = itemsPath.replace(/^\$\./, "").split(".")[0];
-  if (!key) return "unknown";
-  const field = asObject(success, api.schemas)?.properties[key];
-  if (!field) return "unknown";
-  const resolved = resolveSchema(field, api.schemas);
-  return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
+  let current = success;
+  for (const segment of pathSegments(itemsPath)) {
+    const field = asObject(current, api.schemas)?.properties[segment];
+    if (!field) return "unknown";
+    current = resolveSchema(field, api.schemas);
+  }
+  return current.kind === "array" ? tsType(current.items, aliases) : "unknown";
 }
 
 function docText(raw: string): string {
@@ -938,21 +948,21 @@ function tsPagerDoc(
 }
 
 /** "$.pagination.next_cursor" -> "page?.pagination?.next_cursor" */
-function tsCursorRead(cursorPath: string): string {
-  return cursorSegments(cursorPath).reduce((expr, part) => `${expr}?.${part}`, "page");
+function tsPathRead(path: string): string {
+  return pathSegments(path).reduce((expr, part) => `${expr}?.${part}`, "page");
 }
 
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
-function pyCursorRead(cursorPath: string): string {
-  const parts = cursorSegments(cursorPath);
+function pyPathRead(path: string): string {
+  const parts = pathSegments(path);
   const last = parts.pop();
   if (!last) return "None";
   const base = parts.reduce((expr, part) => `(${expr}.get(${JSON.stringify(part)}) or {})`, "page");
   return `${base}.get(${JSON.stringify(last)})`;
 }
 
-function cursorSegments(cursorPath: string): string[] {
-  return cursorPath.replace(/^\$\.?/, "").split(".").filter(Boolean);
+function pathSegments(path: string): string[] {
+  return path.replace(/^\$\.?/, "").split(".").filter(Boolean);
 }
 
 function hasPaginatedOps(api: ApiIR): boolean {
@@ -983,7 +993,9 @@ function tsListAll(
   const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const item = tsListItemType(op, api, aliases);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
-  const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
+  // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
+  // and yields nothing, which looks like an empty API rather than a generator bug.
+  const rows = items === "$" ? "Array.isArray(page) ? page : []" : `${tsPathRead(items)} ?? []`;
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1003,7 +1015,7 @@ function tsListAll(
 
 ${wrap}`;
   }
-  const named = op.pagination?.cursorPath ? tsCursorRead(op.pagination.cursorPath) : undefined;
+  const named = op.pagination?.cursorPath ? tsPathRead(op.pagination.cursorPath) : undefined;
   // When the spec names the cursor we read exactly that. Guessing a second field would
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
@@ -1058,12 +1070,11 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
   const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const pyNextCursor = op.pagination?.cursorPath
-    ? pyCursorRead(op.pagination.cursorPath)
+    ? pyPathRead(op.pagination.cursorPath)
     : "_loose_cursor(page)";
-  const itemKey = items.replace(/^\$\./, "");
   const rows = items === "$"
     ? "page if isinstance(page, list) else []"
-    : `page.get(${JSON.stringify(itemKey)}, []) if isinstance(page, dict) else []`;
+    : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
   const awaitList = asyncMode ? "await " : "";
@@ -2859,12 +2870,172 @@ export async function callTool(name: string, args: { code?: string }): Promise<T
 `;
 }
 
-function generateAgentsMd(api: ApiIR): string {
+/** JSON Schema for one IR schema. A named ref is inlined once; a cycle stops at `{}`. */
+function jsonSchemaOf(schema: Schema, schemas: Record<string, Schema>, seen: ReadonlySet<string> = new Set()): Record<string, unknown> {
+  const nullable = "nullable" in schema && schema.nullable;
+  const typed = (kind: string, rest: Record<string, unknown> = {}) => ({ type: nullable ? [kind, "null"] : kind, ...rest });
+  switch (schema.kind) {
+    case "ref": {
+      if (seen.has(schema.name)) return {};
+      const target = schemas[schema.name];
+      return target ? jsonSchemaOf(target, schemas, new Set([...seen, schema.name])) : {};
+    }
+    case "any":
+      return {};
+    case "string":
+      return typed("string", {
+        ...(schema.enum ? { enum: schema.enum } : {}),
+        ...(schema.format ? { format: schema.format } : {}),
+      });
+    case "number":
+    case "integer":
+    case "boolean":
+      return typed(schema.kind);
+    case "array":
+      return typed("array", { items: jsonSchemaOf(schema.items, schemas, seen) });
+    case "object":
+      return typed("object", {
+        properties: Object.fromEntries(
+          Object.entries(schema.properties).map(([name, property]) => [name, jsonSchemaOf(property, schemas, seen)]),
+        ),
+        ...(schema.required.length ? { required: schema.required } : {}),
+        ...(schema.additional ? {} : { additionalProperties: false }),
+      });
+    case "union":
+      return {
+        anyOf: [
+          ...schema.variants.map((variant) => jsonSchemaOf(variant, schemas, seen)),
+          ...(nullable ? [{ type: "null" }] : []),
+        ],
+      };
+  }
+}
+
+/** Path, query, header, and cookie params sit at the top level. A request body sits under `body`. */
+function classicToolSchema(op: Operation, schemas: Record<string, Schema>): { schema: Record<string, unknown>; required: string[] } {
+  const properties: Record<string, unknown> = {};
+  const required: string[] = [];
+  const add = (param: Param, always: boolean) => {
+    if (param.name in properties) return;
+    properties[param.name] = {
+      ...jsonSchemaOf(param.schema, schemas),
+      ...(param.description ? { description: param.description } : {}),
+    };
+    if (always || param.required) required.push(param.name);
+  };
+  for (const param of op.pathParams) add(param, true);
+  for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) add(param, false);
+  if (op.body && !("body" in properties)) {
+    properties.body = jsonSchemaOf(op.body, schemas);
+    // The generated TypeScript takes the body positionally on every method that is not a GET.
+    if (op.method !== "get") required.push("body");
+  }
+  return {
+    schema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
+    required,
+  };
+}
+
+function classicToolName(ns: string, verb: string, taken: Set<string>): string {
+  const base = `${ns}_${verb}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
+  let name = base;
+  for (let i = 2; taken.has(name); i += 1) name = `${base.slice(0, 61)}_${i}`;
+  taken.add(name);
+  return name;
+}
+
+function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[] }[] {
+  const ids = methodIds(api, "js", sanitize);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+  const taken = new Set<string>();
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const verb = aliasName(aliasesMap, resource, op);
+      const { schema, required } = classicToolSchema(op, api.schemas);
+      const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
+      const args = [
+        ...op.pathParams.map((param) => `arg(args, ${JSON.stringify(param.name)})`),
+        ...(op.body ? [`arg(args, "body")`] : []),
+        ...(op.queryParams.length ? [`pick(args, ${names(op.queryParams)})`] : []),
+        ...(op.headerParams.length ? [`pick(args, ${names(op.headerParams)})`] : []),
+        ...(op.cookieParams.length ? [`pick(args, ${names(op.cookieParams)})`] : []),
+      ].join(", ");
+      return {
+        tool: {
+          name: classicToolName(surfaceNs(op, "js"), verb, taken),
+          description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${op.deprecated ? " Deprecated." : ""}`,
+          inputSchema: schema,
+        },
+        call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
+        required,
+      };
+    }),
+  );
+}
+
+function generateClassicMcp(api: ApiIR, sanitize: boolean): string {
+  const className = clientClassName(api);
+  const rows = classicRows(api, sanitize);
+  const branches = rows.map(
+    (row) => `  if (name === ${JSON.stringify(row.tool.name)}) {
+${row.required.length ? `    requireAll(args, ${JSON.stringify(row.required)});\n` : ""}    return () => ${row.call};
+  }`,
+  );
+
+  return `import { ${className} } from "./sdk.ts";
+
+export const tools = ${JSON.stringify(rows.map((row) => row.tool), null, 2)} as const;
+
+export function listTools() {
+  return tools;
+}
+
+export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+/** Tool arguments arrive as JSON, so the SDK's typed slots are cast at this boundary. */
+function arg<T>(args: Record<string, unknown>, name: string): T {
+  return args[name] as T;
+}
+
+function pick<T>(args: Record<string, unknown>, names: readonly string[]): T {
+  return Object.fromEntries(names.map((name) => [name, args[name]]).filter(([, value]) => value !== undefined && value !== null)) as T;
+}
+
+function requireAll(args: Record<string, unknown>, names: readonly string[]): void {
+  for (const name of names) {
+    const value = args[name];
+    if (value === undefined || value === null || value === "") throw new Error(\`\${name} is required\`);
+  }
+}
+
+function plan(client: ${className}, name: string, args: Record<string, unknown>): () => Promise<unknown> {
+${branches.join("\n")}
+  throw new Error(\`unknown tool: \${name}\`);
+}
+
+export async function callTool(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+  const client = new ${className}({
+    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
+${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}  });
+  const call = plan(client, name, args ?? {});
+  try {
+    const value = await call();
+    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+  } catch (error) {
+    const status = error && typeof error === "object" && "status" in error ? Number((error as { status: unknown }).status) : undefined;
+    const message = error instanceof Error ? error.message : String(error);
+    return { content: [{ type: "text", text: JSON.stringify({ message, status }) }], isError: true };
+  }
+}
+`;
+}
+
+function generateAgentsMd(api: ApiIR, mode: McpMode): string {
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or MCP \`search\` then \`execute\`. Do not invent operations. The catalog lives in process, not in the model context. Cap is 15 tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or MCP. ${mode === "classic" ? `MCP is classic mode: one tool per operation, ${api.source.operationCount} tools.` : "MCP is code mode: `search` then `execute`. The catalog lives in process, not in the model context."} Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -2955,6 +3126,9 @@ export interface KitCall {
   pathCount: number;
   tsExpr: string;
   cliArgs: string[];
+  /** Classic MCP mode addresses the same operation by tool name and JSON arguments. */
+  toolName: string;
+  toolArgs: Record<string, string | number | boolean>;
 }
 
 function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): KitCall {
@@ -2971,6 +3145,8 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
     pathCount: op.pathParams.length,
     tsExpr: `client.${ns}.${verb}(${args})`,
     cliArgs: [ns, verb, ...flags, "--json"],
+    toolName: classicToolName(ns, verb, new Set()),
+    toolArgs: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
   };
 }
 
@@ -3239,7 +3415,7 @@ function applyErrorNames(source: string, errors: Record<string, string>): string
   return out;
 }
 
-function generateKitProject(api: ApiIR, floor: string): string {
+function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
   const auth = authOf(api).kind !== "none";
   return `# ${api.name} kit. You own this folder.
 ${auth ? "# Token comes from the environment named in api.tokenEnv. Do not commit it.\n" : ""}
@@ -3252,7 +3428,7 @@ ${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
 
 generate:
   out: .
-
+${mode === "classic" ? "  mcp: classic\n" : ""}
 python:
   floor: ${JSON.stringify(floor)}
 
@@ -3320,6 +3496,12 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       throw new Error(`GET SSE operation ${op.id} cannot declare a request body`);
     }
   }
+  const mode: McpMode = options?.mcpMode ?? "code";
+  if (mode === "classic" && api.source.operationCount > MCP_CLASSIC_MAX) {
+    throw new Error(
+      `classic MCP mode refuses ${api.source.operationCount} operations: the cap is ${MCP_CLASSIC_MAX} tools. Use code mode, which is the default, for an API this size.`,
+    );
+  }
   const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
@@ -3332,17 +3514,17 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
-    "mcp.ts": generateMcp(api, sanitize),
+    "mcp.ts": mode === "classic" ? generateClassicMcp(api, sanitize) : generateMcp(api, sanitize),
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
     "README.md": generateDocs(api),
-    "AGENTS.md": generateAgentsMd(api),
+    "AGENTS.md": generateAgentsMd(api, mode),
     "ci/lockstep.yml": renderCi(),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
     files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
-    files["lockstep.yaml"] = generateKitProject(api, pythonFloor);
+    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
   }
   if (naming.errors) {
     for (const key of ["sdk.ts", "sdk.py"] as const) {

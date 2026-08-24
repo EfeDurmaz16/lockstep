@@ -1,10 +1,31 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces, validateValue } from "../src/generate.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+
+/** Strict-compile a generated sdk.ts as a real program, not a transpile. */
+function strictSdkErrors(sdk: string): string[] {
+  const file = join(mkdtempSync(join(tmpdir(), "lockstep-unresolved-ref-")), "sdk.ts");
+  writeFileSync(file, sdk);
+  const program = ts.createProgram([file], {
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    noEmit: true,
+    skipLibCheck: true,
+    strict: true,
+    target: ts.ScriptTarget.ES2022,
+    typeRoots: [resolve("node_modules/@types")],
+    types: ["node"],
+  });
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+}
 
 describe("parse widget OpenAPI", () => {
   const ir = parseOpenApi("examples/widget/openapi.yaml", spec);
@@ -475,6 +496,29 @@ paths:
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
     expect(py).toContain("allocations: NotRequired[list[dict[str, object]]]");
     expect(py).not.toContain("list[AppFeeAllocation]");
+  });
+
+  it("falls back to an open record for unresolved TypeScript type names", () => {
+    const ir = parseOpenApi(
+      "unresolved-python-ref",
+      readFileSync(resolve("test/fixtures/unresolved-python-ref.yaml"), "utf8"),
+    );
+    const sdk = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    expect(strictSdkErrors(sdk)).toEqual([]);
+    expect(sdk).toContain("allocations?: Array<Record<string, unknown>>;");
+    expect(sdk).not.toContain("AppFeeAllocation");
+  });
+
+  it("falls back the same way for a $ref the parser refused to follow", () => {
+    const escaped = parseOpenApi(
+      resolve("test/fixtures/multifile/escape.yaml"),
+      readFileSync(resolve("test/fixtures/multifile/escape.yaml"), "utf8"),
+    );
+    const files = generateSurfaces(escaped).files;
+    const sdk = files["sdk.ts"] ?? "";
+    expect(strictSdkErrors(sdk)).toEqual([]);
+    expect(sdk).toContain("async getX(opts?: RequestOptions): Promise<Record<string, unknown>>");
+    expect(files["sdk.py"]).toContain("idempotency_key: Optional[str] = None) -> dict[str, object]:");
   });
 
   it("sends api keys in the declared header, not Bearer", () => {

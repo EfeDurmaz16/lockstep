@@ -92,7 +92,7 @@ Generated CLI help is grouped by resource. A single-action GET resource uses `ge
 
 Resource names come from a compiler shape pass, not the first path segment. Version prefixes (`v1`, dates) and noise tags (`core`, `api`) are skipped. A tag that covers most of a large API is ignored. OpenAPI stays input. The IR stays the public shape.
 
-Generated MCP is code mode: `search` plus `execute`. The agent writes JavaScript against the catalog and the generated client. Do not emit one tool per endpoint. Cap remains 15. Job-grouped CRUD tools (`list_resources`, get, list, create, update, delete, run) were rejected for large APIs after Cloudflare Code Mode: a 2500-endpoint catalog is about a million tokens.
+Generated MCP is code mode by default: `search` plus `execute`. The agent writes JavaScript against the catalog and the generated client. Cap remains 15. Job-grouped CRUD tools (`list_resources`, get, list, create, update, delete, run) were rejected for large APIs after Cloudflare Code Mode: a 2500-endpoint catalog is about a million tokens. One tool per endpoint is refused above the cap. Under it, see classic mode below.
 
 `diff --observe` without a base URL probes request failures on the after-spec reference server. `diff --observe --base-url` GETs predicted `field-removed` and removed GET operations. Path params come from `--scenarios`. Live field checks walk the change path (`categories[].allowed_tags`), not the last segment alone. A sibling `name` is not `required_tag_groups[].name`. A removed GET is observed on 404 and spec-ahead on 200. 401 is uncertain. It does not POST. It does not send `LOCKSTEP_TOKEN` unless `--token` is set.
 
@@ -120,7 +120,7 @@ Name: keep **Lockstep**.
 
 CLI is resource-oriented: `lockstep <resource> <verb>`. JSON and JSONL are first-class.
 
-MCP is code mode: `search` and `execute` over the generated SDK. Not one tool per endpoint. Cap remains 15.
+MCP is code mode by default: `search` and `execute` over the generated SDK. Classic mode, one tool per operation, is opt in. Cap remains 15 in both.
 
 ## Depth phase (2026-08-21)
 
@@ -208,6 +208,16 @@ Generated kits ship `sdk.ts` as the public entry. The `package.json` `exports` m
 ## Python import name is sdk (2026-08-23)
 
 The wheel and project name is the slug. The import name is `sdk`. That is intentional: the import stays stable when the title or slug changes. `generatePyProject` keeps `py-modules = ["sdk"]`. Do not rename `sdk.py` to the slug. Generated README and examples say `from sdk import ...`. The README names the pip slug and the import.
+
+## Classic MCP mode is opt in (2026-08-24). This narrows the code mode rule
+
+Earlier this file said code mode is the mode. That reasoning came from a 2500-endpoint vendor, where a flat tool list is about a million tokens before the agent has done anything. It does not hold for a twelve-operation API. There, a plain tool list is the more direct call: the model reads the tools it already has instead of writing JavaScript to find them.
+
+Code mode stays the default. Classic mode is selected explicitly, by `generate.mcp: classic` in the project file or `--mcp classic` on generate. The generated kit records the mode in its own `lockstep.yaml`, so a stranger regenerating from that folder gets the surface that shipped.
+
+The cap decides which mode an API may use. Classic mode refuses a spec with more than 15 operations at generation time and names the count and the cap. It does not truncate: a kit that quietly drops operations is a lie about the SDK. Above the cap, code mode is the only mode.
+
+Classic tools are real tools. Input schemas come from the IR, with path, query, header, and cookie params at the top level and the request body under `body`. Every tool calls the same generated SDK method the CLI and code mode call. Claim 3 follows the mode: on a classic kit, `lockstep check` compares tool JSON to SDK JSON.
 
 ## Generated streams do not reconnect (2026-08-24)
 
