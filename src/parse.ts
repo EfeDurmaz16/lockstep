@@ -378,7 +378,7 @@ function webhooksFromDoc(doc: Json): Webhook[] {
   for (const [name, rawItem] of Object.entries(raw)) {
     const item = deref(doc, rawItem);
     if (!isRecord(item)) continue;
-    for (const method of METHODS) {
+    for (const method of HTTP_METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
       const requestBody = deref(doc, op.requestBody);
