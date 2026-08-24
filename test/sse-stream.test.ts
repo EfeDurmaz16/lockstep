@@ -254,3 +254,69 @@ print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
     }
   }, 60_000);
 });
+
+/** Fails the first open with a retryable status, then streams. */
+async function flakyOpen(): Promise<{ url: string; opens: () => number; close: () => Promise<void> }> {
+  const held: ServerResponse[] = [];
+  let opens = 0;
+  const server: Server = createServer((_req, res) => {
+    opens += 1;
+    if (opens === 1) {
+      res.writeHead(503, { "content-type": "application/json", "retry-after-ms": "0" });
+      res.end(JSON.stringify({ error: { code: "busy", message: "try again" } }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write("id: 1\ndata: {\"seq\":1}\n\n");
+    held.push(res);
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no port");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    opens: () => opens,
+    close: async () => {
+      for (const res of held) res.destroy();
+      await new Promise<void>((ok) => server.close(() => ok()));
+    },
+  };
+}
+
+describe("SSE opens follow the retry policy", () => {
+  it("retries a retryable open in sync and async Python", async () => {
+    const dir = writeKit();
+    // One server each, because both count their opens.
+    const syncServer = await flakyOpen();
+    const asyncServer = await flakyOpen();
+    try {
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+client = TickerClient(base_url=${JSON.stringify(syncServer.url)})
+for event in client.ticksStream.iterate():
+    sync = event
+    break
+
+async def run_async():
+    aclient = AsyncTickerClient(base_url=${JSON.stringify(asyncServer.url)})
+    async with aclient.ticksStream.stream() as stream:
+        async for event in stream:
+            return event
+    return None
+
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.stdout.trim())).toEqual({ sync: { seq: 1 }, async: { seq: 1 } });
+      expect(syncServer.opens()).toBe(2);
+      expect(asyncServer.opens()).toBe(2);
+    } finally {
+      await syncServer.close();
+      await asyncServer.close();
+    }
+  }, 60_000);
+});

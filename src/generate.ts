@@ -2221,23 +2221,30 @@ ${stream
         if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(self.last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
-        session = httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=True)
-        try:
-            response = await session.send(session.build_request(method, url, content=data, headers=headers), stream=True)
-        except BaseException:
-            await session.aclose()
-            raise
-        if response.status_code >= 400:
-            raw_error = await response.aread()
-            await response.aclose()
-            await session.aclose()
+        last: ${opt("ApiError")} = None
+        for attempt in range(retries + 1):
+            session = httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=True)
             try:
-                parsed = json.loads(raw_error.decode()) if raw_error else None
-            except Exception:
-                parsed = raw_error.decode() if raw_error else None
-            raise _error_from_status(response.status_code, parsed, response.headers.get("X-Request-Id"), response.headers)
-        self.last_response = {"status": int(response.status_code), "headers": dict(response.headers), "request_id": response.headers.get("X-Request-Id")}
-        return session, response
+                response = await session.send(session.build_request(method, url, content=data, headers=headers), stream=True)
+            except BaseException:
+                await session.aclose()
+                raise
+            if response.status_code >= 400:
+                raw_error = await response.aread()
+                await response.aclose()
+                await session.aclose()
+                try:
+                    parsed = json.loads(raw_error.decode()) if raw_error else None
+                except Exception:
+                    parsed = raw_error.decode() if raw_error else None
+                last = _error_from_status(response.status_code, parsed, response.headers.get("X-Request-Id"), response.headers)
+                if not (retry or unsafe) or (response.status_code != 429 and response.status_code < 500) or attempt >= retries:
+                    raise last
+                await asyncio.sleep(_retry_delay(attempt, response.headers))
+                continue
+            self.last_response = {"status": int(response.status_code), "headers": dict(response.headers), "request_id": response.headers.get("X-Request-Id")}
+            return session, response
+        raise last if last else ApiError(0)
 
 `
     : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json"):
