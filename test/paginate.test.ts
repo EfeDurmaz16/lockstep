@@ -524,3 +524,159 @@ describe("cursor field names", () => {
     }
   }, 20_000);
 });
+
+describe("declared items path", () => {
+  const transpile = (dir: string): string => {
+    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+    const js = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: "sdk.ts",
+    }).outputText;
+    writeFileSync(join(dir, ".sdk.js"), js);
+    return join(dir, ".sdk.js");
+  };
+
+  it("yields the rows PokeAPI declares under $.results", async () => {
+    const ir = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
+    expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$.results");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-items-path-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    // One complete page: PokeAPI ends a walk with next null, and the generated client
+    // does not read a top-level next as a cursor. This pins the row read, not the advance.
+    const server = await serve((_url, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [
+          { name: "bulbasaur", url: "https://pokeapi.co/api/v2/pokemon/1/" },
+          { name: "ivysaur", url: "https://pokeapi.co/api/v2/pokemon/2/" },
+        ],
+      }));
+    });
+    try {
+      const className = clientClassName(ir);
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
+        string,
+        new (opts: { baseUrl: string }) => {
+          pokemon: { paginate: (query: { limit: number }) => AsyncIterable<{ name: string }> };
+        }
+      >;
+      const Client = mod[className];
+      if (!Client) throw new Error(`missing ${className}`);
+      const tsRows: string[] = [];
+      for await (const row of new Client({ baseUrl: server.url }).pokemon.paginate({ limit: 2 })) tsRows.push(row.name);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def sync_rows():
+    client = sdk.${className}(${JSON.stringify(server.url)})
+    return [row["name"] for row in client.paginate_pokemon({"limit": 2})]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [row["name"] async for row in client.paginate_pokemon({"limit": 2})]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect({ ts: tsRows, ...JSON.parse(python.stdout) }).toEqual({
+        ts: ["bulbasaur", "ivysaur"],
+        sync: ["bulbasaur", "ivysaur"],
+        async: ["bulbasaur", "ivysaur"],
+      });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("walks a nested items path in TypeScript and Python", async () => {
+    const ir = parseOpenApi("nested-items.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Nested Items", version: "1.0.0" },
+      paths: {
+        "/entries": {
+          get: {
+            operationId: "listEntries",
+            parameters: [{ in: "query", name: "cursor", schema: { type: "string" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["page"],
+                      properties: {
+                        page: {
+                          type: "object",
+                          required: ["entries"],
+                          properties: {
+                            entries: {
+                              type: "array",
+                              items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                            },
+                          },
+                        },
+                        next_cursor: { type: "string", nullable: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    // The shape pass only names top-level arrays today. The IR carries a path, so the
+    // emitter has to honour a nested one instead of guessing a key.
+    const listEntries = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listEntries");
+    if (!listEntries?.pagination) throw new Error("listEntries is not paginated");
+    listEntries.pagination.itemsPath = "$.page.entries";
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-nested-items-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+    const server = await serve((url, res) => {
+      const second = url.searchParams.get("cursor") === "tok";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        page: { entries: [{ id: second ? "two" : "one" }] },
+        next_cursor: second ? null : "tok",
+      }));
+    });
+    try {
+      const className = clientClassName(ir);
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
+        string,
+        new (opts: { baseUrl: string }) => {
+          entries: { paginate: (query?: Record<string, string>) => AsyncIterable<{ id: string }> };
+        }
+      >;
+      const Client = mod[className];
+      if (!Client) throw new Error(`missing ${className}`);
+      const tsRows: string[] = [];
+      for await (const row of new Client({ baseUrl: server.url }).entries.paginate()) tsRows.push(row.id);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def sync_rows():
+    client = sdk.${className}(${JSON.stringify(server.url)})
+    return [row["id"] for row in client.paginate_entries()]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [row["id"] async for row in client.paginate_entries()]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect({ ts: tsRows, ...JSON.parse(python.stdout) }).toEqual({
+        ts: ["one", "two"],
+        sync: ["one", "two"],
+        async: ["one", "two"],
+      });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});

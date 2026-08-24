@@ -59,9 +59,12 @@ function corpusSpecs(): { id: string; path: string }[] {
 
 // Known red on main. Owned by other fixes, not by this gate. Each entry must name the bug.
 // When the fix lands the fixture goes green and this test fails until its entry is deleted.
+// A red fixture fails this suite, and so does a listed fixture that starts compiling,
+// so this record forces its own cleanup rather than rotting. The unresolved ref entry
+// is already gone that way. What remains on pokeapi-slice is the cursor variable, not
+// the items path the paginator fix closed.
 const KNOWN_STRICT_FAILURES: Record<string, string> = {
-  "pokeapi-slice": "paginator reads $.results as $.data and assigns string|number to number",
-  "unresolved-python-ref": "an unresolved $ref emits a TypeScript name that is never declared",
+  "pokeapi-slice": "the offset cursor is typed number | undefined while looseNext returns string | number",
 };
 
 describe("generated TypeScript is typechecked, not transpiled", () => {
