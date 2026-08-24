@@ -4,7 +4,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import type { ApiIR, Operation, Schema } from "./ir.js";
+import {
+  operationForRef,
+  operationMatchesRef,
+  operationRef,
+  operationRouteRef,
+  operationsOf,
+  type ApiIR,
+  type Operation,
+  type Schema,
+} from "./ir.js";
 import { validateValue } from "./generate.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { jsIdent, pyIdent } from "./ident.js";
@@ -109,7 +118,7 @@ async function walkGeneratedListAll(
   op: Operation,
   step: Step,
 ): Promise<PageWalk | undefined> {
-  const resource = api.resources.find((item) => item.operations.some((row) => row.id === op.id));
+  const resource = api.resources.find((item) => item.operations.includes(op));
   if (!resource) return undefined;
   const handle = client[jsIdent(resource.name)];
   if (!handle || typeof handle !== "object") return undefined;
@@ -130,12 +139,9 @@ async function walkGeneratedListAll(
   return { ids, pages: Math.max(1, Math.ceil(ids.length / pageSize)) };
 }
 
-function findOp(api: ApiIR, id: string): Operation {
-  for (const resource of api.resources) {
-    const op = resource.operations.find((item) => item.id === id);
-    if (op) return op;
-  }
-  throw new Error(`unknown operation ${id}`);
+function routeFor(api: ApiIR, op: Operation): ReturnType<typeof routesFromIr>[number] | undefined {
+  const index = operationsOf(api).indexOf(op);
+  return index < 0 ? undefined : routesFromIr(api)[index];
 }
 
 function fillPath(path: string, args: Record<string, unknown>): string {
@@ -192,7 +198,7 @@ export async function runHttp(
   const options = asRunOptions(baseUrlOrOptions);
   const out: Observation[] = [];
   for (const step of steps) {
-    const op = findOp(api, step.operationId);
+    const op = operationForRef(api, step.operationId);
     const path = fillPath(op.path, step.args);
     const url = joinUrl(options.baseUrl, path);
     if (step.query) {
@@ -276,7 +282,7 @@ function loadableSdk(sdkPath: string): string {
 }
 
 function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTrace {
-  const op = findOp(api, step.operationId);
+  const op = operationForRef(api, step.operationId);
   const path = fillPath(op.path, step.args);
   const url = joinUrl(options.baseUrl, path);
   if (step.query) {
@@ -325,10 +331,10 @@ export async function runTs(
   const client = new Client({ baseUrl: options.baseUrl, token: options.token });
   const out: Observation[] = [];
   for (const step of steps) {
-    const op = findOp(api, step.operationId);
+    const op = operationForRef(api, step.operationId);
     const request = plannedRequest(api, step, options);
     try {
-      const route = routesFromIr(api).find((item) => item.operationId === step.operationId);
+      const route = routeFor(api, op);
       const { value, traces } = await withFetchTrace(async () => {
         if (route) {
           return invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep");
@@ -403,6 +409,18 @@ export async function runPython(
   baseUrlOrOptions: string | RunOptions,
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
+  const operations = operationsOf(api);
+  const routeMap = Object.fromEntries(
+    routesFromIr(api).flatMap((route, index) => {
+      const op = operations[index]!;
+      const entries: Array<[string, typeof route]> = [
+        [operationRef(api, op), route],
+        [operationRouteRef(op), route],
+        [op.id, route],
+      ];
+      return entries.filter(([ref]) => operationMatchesRef(api, op, ref));
+    }),
+  );
   const script = `
 import asyncio, importlib.util, inspect, json, os, sys
 ${PYTHON_WIRE_PRELUDE}
@@ -429,7 +447,7 @@ if Client is None:
         raise AttributeError("adapter does not define class ${className}; found: " + (", ".join(c.__name__ for c in _cands) or "no classes") + ". Set clients[].className in lockstep.yaml.")
 token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
 client = Client(${JSON.stringify(options.baseUrl)}, token)
-routes = json.loads(${JSON.stringify(JSON.stringify(Object.fromEntries(routesFromIr(api).map((route) => [route.operationId, route]))))})
+routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
 steps = json.loads(sys.stdin.read())
 out = []

@@ -93,6 +93,43 @@ describe("lockstep trust", () => {
     }
   });
 
+  it("probes GET routes whose operation ids collide", async () => {
+    const ir = parseOpenApi(
+      "duplicate-get-ids",
+      `openapi: 3.0.3
+info: { title: Duplicate Get Ids, version: "1" }
+paths:
+  /alpha:
+    get:
+      operationId: get
+      responses:
+        "200":
+          description: alpha
+          content:
+            application/json:
+              schema: { type: object }
+  /beta:
+    get:
+      operationId: get
+      responses:
+        "200":
+          description: beta
+          content:
+            application/json:
+              schema: { type: object }
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const report = await runTrust(ir, { baseUrl: server.url, limit: 2 });
+      expect(report.probed).toHaveLength(2);
+      expect(report.probed.map((row) => row.path)).toEqual(["/alpha", "/beta"]);
+      expect(report.probed.every((row) => row.ok)).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("labels a 402 failed GET as payment required, not auth or missing", () => {
     const payment = trustVerdict({
       findings: [],

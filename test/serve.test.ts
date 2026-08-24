@@ -64,6 +64,46 @@ describe("reference server", () => {
     }
   });
 
+  it("does not apply a query api key as a list filter", async () => {
+    const ir = parseOpenApi(
+      "query-apikey",
+      `openapi: 3.0.3
+info: { title: Query API Key, version: "1" }
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: query
+      name: api_key
+security:
+  - ApiKey: []
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties: { id: { type: string } }
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const rows = await fetch(`${server.url}/items?api_key=${encodeURIComponent(server.token)}`)
+        .then((response) => response.json()) as unknown[];
+      expect(rows).toHaveLength(5);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("pages Polar-style items without inventing next_cursor", async () => {
     const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
@@ -76,6 +116,131 @@ describe("reference server", () => {
       expect(page1.items).toHaveLength(2);
       expect(page1.pagination.max_page).toBe(2);
       expect("next_cursor" in page1).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("writes cursor pagination into a nested pagination object", async () => {
+    const ir = parseOpenApi(
+      "nested-cursor",
+      `openapi: 3.0.3
+info: { title: Nested Cursor, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { in: query, name: limit, schema: { type: integer } }
+        - { in: query, name: cursor, schema: { type: string } }
+      responses:
+        "200":
+          description: items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id]
+                      properties: { id: { type: string } }
+                  pagination:
+                    type: object
+                    required: [next_cursor]
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const page = await fetch(`${server.url}/items?limit=2`).then((response) => response.json()) as {
+        pagination: { next_cursor: string | null };
+      };
+      expect(page.pagination.next_cursor).toBe("2");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("keeps a required non-null nested cursor schema-valid on the last page", async () => {
+    const ir = parseOpenApi(
+      "required-nested-cursor",
+      `openapi: 3.0.3
+info: { title: Required Nested Cursor, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pagination]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id]
+                      properties: { id: { type: string } }
+                  pagination:
+                    type: object
+                    required: [next_cursor]
+                    properties:
+                      next_cursor: { type: string }
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const page = await fetch(`${server.url}/items?limit=10`).then((response) => response.json()) as {
+        pagination: { next_cursor: string };
+      };
+      expect(page.pagination.next_cursor).toBe("");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("uses the child path parameter when a parent parameter is named id", async () => {
+    const ir = parseOpenApi(
+      "nested-parent-id",
+      `openapi: 3.0.3
+info: { title: Nested Parent Id, version: "1" }
+paths:
+  /accounts/{id}/agents/{agent_id}:
+    get:
+      operationId: getAgent
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: path, name: agent_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, agent_id]
+                properties:
+                  id: { type: string }
+                  agent_id: { type: string }
+        "404": { description: missing }
+`,
+    );
+    const server = await startReferenceServer(ir);
+    try {
+      const response = await fetch(`${server.url}/accounts/account_1/agents/agent_1`);
+      expect(response.status).toBe(200);
     } finally {
       await server.close();
     }

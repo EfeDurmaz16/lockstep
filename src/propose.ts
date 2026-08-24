@@ -1,4 +1,12 @@
-import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import {
+  identityPathParam,
+  operationRef,
+  pathParamNames,
+  type ApiIR,
+  type Operation,
+  type Resource,
+  type Schema,
+} from "./ir.js";
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
 import { asObject, createdIdPath, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
 import { stringify as stringifyYaml } from "yaml";
@@ -33,6 +41,20 @@ function isProbe(op: Operation): boolean {
 
 function opsByKind(resource: Resource, kind: Operation["kind"]): Operation[] {
   return resource.operations.filter((op) => op.kind === kind);
+}
+
+function lifecycleCreate(operations: Operation[], get: Operation | undefined): Operation | undefined {
+  const creates = operations.filter((op) => op.kind === "create");
+  if (!get) return creates[0];
+  return creates.find((create) =>
+    get.path.startsWith(`${create.path.replace(/\/$/, "")}/{`) &&
+    pathParamNames(create).every((name) => pathParamNames(get).includes(name)),
+  ) ?? creates[0];
+}
+
+function lifecycleUpdate(operations: Operation[], get: Operation | undefined): Operation | undefined {
+  const updates = operations.filter((op) => op.kind === "update");
+  return (get ? updates.find((update) => update.path === get.path) : undefined) ?? updates[0];
 }
 
 function isScalarHint(value: unknown): value is string | number | boolean {
@@ -73,8 +95,32 @@ function todoArgs(op: Operation): Record<string, unknown> {
 }
 
 function retrieveArgs(op: Operation, idBinding: string): Record<string, unknown> {
-  const idField = op.pathParams[0]?.name ?? "id";
+  const idField = identityPathParam(op) ?? "id";
   return { ...todoArgs(op), [idField]: idBinding };
+}
+
+function schemaAtPath(schema: Schema, path: string, schemas: Record<string, Schema>): Schema | undefined {
+  let current: Schema | undefined = schema;
+  for (const segment of path.replace(/^\$\./, "").split(".")) {
+    if (!current) return undefined;
+    current = asObject(current, schemas)?.properties[segment];
+  }
+  return current;
+}
+
+function lifecycleIdPath(resource: Resource, create: Operation, get: Operation, ir: ApiIR): string {
+  const base = createdIdPath(create.success, ir.schemas);
+  const idObject = schemaAtPath(create.success, base, ir.schemas);
+  const properties = idObject ? asObject(idObject, ir.schemas)?.properties : undefined;
+  if (!properties) return base;
+  const pathName = identityPathParam(get);
+  const candidates = [
+    pathName,
+    pathName ? `${pathName}_id` : undefined,
+    `${resource.singular}_id`,
+  ].filter((name): name is string => Boolean(name));
+  const nested = candidates.find((name) => properties[name]);
+  return nested ? `${base}.${nested}` : base;
 }
 
 function todoBody(op: Operation): unknown {
@@ -132,7 +178,7 @@ function fromListCapturePath(list: Operation, idField: string, ir: ApiIR): strin
 
 function schemaAtoms(op: Operation, ir: ApiIR): string[] {
   const risk = schemaRisk(op.success, ir.schemas) + (op.body ? schemaRisk(op.body, ir.schemas) : 0);
-  const atoms = [`op:${op.id}`, `kind:${op.kind}`];
+  const atoms = [`op:${operationRef(ir, op)}`, `kind:${op.kind}`];
   if (risk >= 3) atoms.push("schema:complex");
   if (op.deprecated) atoms.push("deprecated");
   return atoms;
@@ -160,7 +206,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         needsHuman: [],
         reason: "authentication",
         atoms: ["feature:auth", `resource:${resourceOf(ir, list)}`, "kind:list"],
-        steps: [{ operation: list.id, name: "list without token", auth: false }],
+        steps: [{ operation: operationRef(ir, list), name: "list without token", auth: false }],
       }));
     }
   }
@@ -169,8 +215,8 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
     if (SKIP_RESOURCE.test(resource.name)) continue;
     const list = opsByKind(resource, "list").find((op) => !op.pathParams.length);
     const get = opsByKind(resource, "get")[0];
-    const create = opsByKind(resource, "create")[0];
-    const update = opsByKind(resource, "update")[0];
+    const create = lifecycleCreate(resource.operations, get);
+    const update = lifecycleUpdate(resource.operations, get);
     const del = opsByKind(resource, "delete")[0];
     const action = opsByKind(resource, "action")[0];
     const core = CORE_RESOURCE.test(resource.name) ? 1 : 0;
@@ -183,11 +229,11 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         reason: "list",
         ignore: ["id", "created_at"],
         atoms: [`resource:${resource.name}`, ...schemaAtoms(list, ir), "feature:list"],
-        steps: [{ operation: list.id, name: `list ${resource.name}` }],
+        steps: [{ operation: operationRef(ir, list), name: `list ${resource.name}` }],
       }));
 
       if (list.pagination) {
-        out.push(paginationScenario(resource, list, core));
+        out.push(paginationScenario(resource, list, core, operationRef(ir, list)));
       }
 
       const filter = list.queryParams.find((param) => !PAGE_QUERY.has(param.name));
@@ -200,7 +246,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           atoms: [`resource:${resource.name}`, "feature:filter", `kind:list`],
           steps: [
             {
-              operation: list.id,
+              operation: operationRef(ir, list),
               name: `filter ${resource.name} by ${filter.name}`,
               query: { [filter.name]: `TODO_${filter.name}` },
             },
@@ -209,9 +255,9 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       }
 
       if (get && get.pathParams.length) {
-        const idField = get.pathParams[0]?.name ?? "id";
+        const idField = identityPathParam(get) ?? "id";
         const props = listItemProperties(list, ir) ?? {};
-        const extras = get.pathParams.slice(1);
+        const extras = get.pathParams.filter((param) => param.name !== idField);
         const extrasMissing = extras.filter((param) => !props[param.name]);
         if (!extrasMissing.length) {
           const capture: Record<string, string> = {
@@ -231,12 +277,12 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
             atoms: [`resource:${resource.name}`, "kind:list", "kind:get", "feature:from-list", ...schemaAtoms(get, ir)],
             steps: [
               {
-                operation: list.id,
+                operation: operationRef(ir, list),
                 name: `list ${resource.name} for id`,
                 capture,
               },
               {
-                operation: get.id,
+                operation: operationRef(ir, get),
                 name: `get ${resource.singular} from list`,
                 args,
               },
@@ -256,7 +302,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         atoms: [`resource:${resource.name}`, "kind:get", "feature:error", "status:404"],
         steps: [
           {
-            operation: get.id,
+            operation: operationRef(ir, get),
             name: `missing ${resource.singular}`,
             args: { [idField]: "00000000-0000-4000-8000-000000000000" },
             expect: { status: 404 },
@@ -266,17 +312,17 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
     }
 
     if (create && get) {
-      const capture = createdIdPath(create.success, ir.schemas);
+      const capture = lifecycleIdPath(resource, create, get, ir);
       const steps: ScenarioStep[] = [
         {
-          operation: create.id,
+          operation: operationRef(ir, create),
           name: `create ${resource.singular}`,
           args: todoArgs(create),
           body: todoBody(create),
           capture: { [`${resource.singular}_id`]: capture },
         },
         {
-          operation: get.id,
+          operation: operationRef(ir, get),
           name: `get created ${resource.singular}`,
           args: retrieveArgs(get, `$${resource.singular}_id`),
         },
@@ -289,13 +335,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       ];
       if (update) {
         steps.push({
-          operation: update.id,
+          operation: operationRef(ir, update),
           name: `update ${resource.singular}`,
           args: retrieveArgs(update, `$${resource.singular}_id`),
           body: todoBody(update),
         });
         steps.push({
-          operation: get.id,
+          operation: operationRef(ir, get),
           name: `get updated ${resource.singular}`,
           args: retrieveArgs(get, `$${resource.singular}_id`),
         });
@@ -320,7 +366,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         atoms: [`resource:${resource.name}`, ...schemaAtoms(create, ir)],
         steps: [
           {
-            operation: create.id,
+            operation: operationRef(ir, create),
             name: `create ${resource.singular}`,
             args: todoArgs(create),
             body: todoBody(create),
@@ -337,7 +383,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         atoms: [`resource:${resource.name}`, ...schemaAtoms(get, ir)],
         steps: [
           {
-            operation: get.id,
+            operation: operationRef(ir, get),
             name: `get ${resource.singular}`,
             args: todoArgs(get),
           },
@@ -355,7 +401,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         atoms: [`resource:${resource.name}`, ...schemaAtoms(update, ir)],
         steps: [
           {
-            operation: update.id,
+            operation: operationRef(ir, update),
             name: `update ${resource.singular}`,
             args: todoArgs(update),
             body: todoBody(update),
@@ -373,7 +419,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         atoms: [`resource:${resource.name}`, ...schemaAtoms(action, ir), "feature:action"],
         steps: [
           {
-            operation: action.id,
+            operation: operationRef(ir, action),
             name: action.summary ?? action.name,
             args: todoArgs(action),
             body: todoBody(action),
@@ -391,7 +437,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         atoms: [`resource:${resource.name}`, ...schemaAtoms(del, ir), "feature:destructive"],
         steps: [
           {
-            operation: del.id,
+            operation: operationRef(ir, del),
             name: `delete ${resource.singular}`,
             args: todoArgs(del),
           },
@@ -407,6 +453,7 @@ function paginationScenario(
   resource: Resource,
   list: Operation,
   core: number,
+  operation: string,
 ): ProposedScenario {
   const paging = list.pagination!;
   const limitKey = paging.limitParam ?? "limit";
@@ -420,13 +467,13 @@ function paginationScenario(
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
       steps: [
         {
-          operation: list.id,
+          operation,
           name: `list ${resource.name} page 1`,
           query: { [limitKey]: 2, [paging.param]: 1 },
           walkPages: 3,
         },
         {
-          operation: list.id,
+          operation,
           name: `list ${resource.name} page 2`,
           query: { [limitKey]: 2, [paging.param]: 2 },
         },
@@ -442,14 +489,14 @@ function paginationScenario(
     atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
     steps: [
       {
-        operation: list.id,
+        operation,
         name: `list ${resource.name} page 1`,
         query: { [limitKey]: 2 },
         capture: paging.cursorPath ? { cursor: paging.cursorPath } : undefined,
         walkPages: 3,
       },
       {
-        operation: list.id,
+        operation,
         name: `list ${resource.name} page 2`,
         query: { [limitKey]: 2, [paging.param]: "$cursor" },
       },
@@ -458,7 +505,7 @@ function paginationScenario(
 }
 
 function resourceOf(ir: ApiIR, op: Operation): string {
-  return ir.resources.find((resource) => resource.operations.some((item) => item.id === op.id))?.name ?? "api";
+  return ir.resources.find((resource) => resource.operations.includes(op))?.name ?? "api";
 }
 
 function novelScore(candidate: ProposedScenario, covered: Set<string>): number {

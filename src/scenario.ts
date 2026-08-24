@@ -87,6 +87,11 @@ function firstItemRows(value: unknown): unknown[] {
 export function captureValue(value: unknown, path: string): unknown {
   const direct = getPath(value, path);
   if (direct !== undefined) return direct;
+  const segments = path.split(".").filter((part) => part && part !== "$");
+  if (segments.length > 1 && segments.at(-2) === "id") {
+    const parent = getPath(value, `$.${segments.slice(0, -1).join(".")}`);
+    if (typeof parent === "string" || typeof parent === "number" || typeof parent === "boolean") return parent;
+  }
   const field = path.split(".").filter((part) => part && part !== "$").at(-1);
   const row = firstItemRows(value)[0];
   if (!row || typeof row !== "object" || row === null || !field) return undefined;

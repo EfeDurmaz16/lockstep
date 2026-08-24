@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import type { ApiIR } from "./ir.js";
+import { operationRef, type ApiIR } from "./ir.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -303,7 +303,7 @@ export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string)
   writeGenerated(dir, files.files);
   const list = ir.resources.flatMap((resource) => resource.operations).find((op) => op.kind === "list" && !op.pathParams.length);
   if (!list) return 0;
-  const steps = [{ name: "list", operationId: list.id, args: {} }];
+  const steps = [{ name: "list", operationId: operationRef(ir, list), args: {} }];
   const http = await runHttp(ir, steps, { baseUrl, token });
   const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl, token });
   const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, { baseUrl, token });

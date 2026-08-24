@@ -4,7 +4,16 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { loadScenarios } from "../src/audit.js";
-import { diffIr, fieldPathFromChange, formatImpact, impactExitCode, observeDiff, valueHasField, valueHasPath } from "../src/impact.js";
+import {
+  diffIr,
+  fieldPathFromChange,
+  formatImpact,
+  impactExitCode,
+  observeDiff,
+  responseProbeFor,
+  valueHasField,
+  valueHasPath,
+} from "../src/impact.js";
 import { generateSurfaces } from "../src/generate.js";
 
 const RATE_BEFORE = `openapi: 3.0.3
@@ -205,6 +214,115 @@ paths:
     } finally {
       await live.close();
     }
+  });
+
+  it("keeps scenario impact and probe args when operation ids collide", () => {
+    const before = parseOpenApi(
+      "duplicate-before",
+      `openapi: 3.0.3
+info: { title: Duplicate Before, version: "1" }
+paths:
+  /projects/{project_id}/agents/{agent_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+        - { in: path, name: agent_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: agent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  extra: { type: string }
+  /users/{user_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: user_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: user
+          content:
+            application/json:
+              schema: { type: object }
+`,
+    );
+    const after = parseOpenApi(
+      "duplicate-after",
+      `openapi: 3.0.3
+info: { title: Duplicate After, version: "2" }
+paths:
+  /projects/{project_id}/agents/{agent_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+        - { in: path, name: agent_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: agent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+  /users/{user_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: user_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: user
+          content:
+            application/json:
+              schema: { type: object }
+`,
+    );
+    const scenarios = [{
+      name: "get agent",
+      steps: [{
+        operation: "GET /projects/{project_id}/agents/{agent_id}",
+        args: { project_id: "project_1", agent_id: "agent_1" },
+      }],
+    }];
+    const report = diffIr(before, after, scenarios);
+    const extra = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".extra"));
+    expect(extra?.surfaces).toContainEqual({ surface: "scenarios", name: "get agent" });
+    expect(responseProbeFor(after, extra!, scenarios)).toMatchObject({
+      operationId: "GET /projects/{project_id}/agents/{agent_id}",
+      args: { project_id: "project_1", agent_id: "agent_1" },
+    });
+  });
+
+  it("pairs unique operation ids before paths when routes move", () => {
+    const make = (version: string, paths: Record<string, string>) =>
+      parseOpenApi(
+        `route-swap-${version}`,
+        JSON.stringify({
+          openapi: "3.0.3",
+          info: { title: "Route Swap", version },
+          paths: Object.fromEntries(
+            Object.entries(paths).map(([operationId, path]) => [
+              path,
+              { get: { operationId, responses: { "200": { description: "ok" } } } },
+            ]),
+          ),
+        }),
+      );
+    const before = make("1", { getA: "/a", getB: "/b" });
+    const after = make("2", { getA: "/b", getB: "/a" });
+    const report = diffIr(before, after);
+    const moved = report.changes.filter((change) => change.category === "path-change");
+    expect(moved).toHaveLength(2);
+    expect(moved.map((change) => change.operationId).sort()).toEqual(["getA", "getB"]);
+    expect(report.changes.some((change) => change.category === "added-operation")).toBe(false);
+    expect(report.changes.some((change) => change.category === "removed-operation")).toBe(false);
   });
 
   it("marks a live field removal as spec-ahead when the wire still has it", async () => {

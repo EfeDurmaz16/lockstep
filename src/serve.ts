@@ -1,6 +1,14 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { Socket } from "node:net";
-import type { ApiIR, AuthScheme, Operation, Resource, Schema } from "./ir.js";
+import {
+  identityPathParam,
+  schemaNullable,
+  type ApiIR,
+  type AuthScheme,
+  type Operation,
+  type Resource,
+  type Schema,
+} from "./ir.js";
 import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, schemaName } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
@@ -354,7 +362,8 @@ export function seedRecord(resource: Resource, index: number, schemas: Record<st
   }
   const object = item ? asObject(item, schemas, record) : undefined;
   record.id = id;
-  const pathKey = resource.operations.find((op) => op.kind === "get")?.pathParams[0]?.name;
+  const get = resource.operations.find((op) => op.kind === "get");
+  const pathKey = get ? identityPathParam(get) : undefined;
   if (pathKey && pathKey !== "id") record[pathKey] = id;
   if (object?.properties.created_at && record.created_at === undefined) {
     record.created_at = CLOCK;
@@ -386,6 +395,17 @@ export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): 
   return undefined;
 }
 
+function cursorValue(
+  next: string | null,
+  schema: Schema,
+  schemas: Record<string, Schema>,
+): string | null | undefined {
+  if (next !== null) return next;
+  const resolved = resolveSchema(schema, schemas);
+  if (schemaNullable(resolved)) return null;
+  return resolved.kind === "string" ? "" : undefined;
+}
+
 function wrapList(
   op: Operation,
   rows: Record<string, unknown>[],
@@ -399,13 +419,32 @@ function wrapList(
     : rows;
   const page = shapeSuccess(op.success, schemas, { index: 0, itemsPath, items });
   if (!isRecord(page)) return page;
-  if (hasProp(op.success, "next_cursor", schemas)) page.next_cursor = next;
+  const successShape = asObject(op.success, schemas);
+  const nextCursorSchema = successShape?.properties.next_cursor;
+  if (nextCursorSchema) {
+    const value = cursorValue(next, nextCursorSchema, schemas);
+    if (value !== undefined) page.next_cursor = value;
+  }
   if (hasProp(op.success, "count", schemas)) page.count = rows.length;
-  if (hasProp(op.success, "next", schemas)) page.next = next;
+  const nextSchema = successShape?.properties.next;
+  if (nextSchema) {
+    const value = cursorValue(next, nextSchema, schemas);
+    if (value !== undefined) page.next = value;
+  }
   if (hasProp(op.success, "previous", schemas)) page.previous = null;
   if (hasProp(op.success, "pagination", schemas) && isRecord(page.pagination)) {
     const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
     const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;
+    const nestedNextCursor = paginationShape?.properties.next_cursor;
+    if (nestedNextCursor) {
+      const value = cursorValue(next, nestedNextCursor, schemas);
+      if (value !== undefined) page.pagination.next_cursor = value;
+    }
+    const nestedNext = paginationShape?.properties.next;
+    if (nestedNext) {
+      const value = cursorValue(next, nestedNext, schemas);
+      if (value !== undefined) page.pagination.next = value;
+    }
     if (paginationShape?.properties.total_count) page.pagination.total_count = rows.length;
     if (paginationShape?.properties.max_page) page.pagination.max_page = next ? 2 : 1;
   }
@@ -517,8 +556,8 @@ export async function startReferenceServer(
       }
 
       const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();
-      const idField = op.pathParams[0]?.name ?? "id";
-      const id = args.id ?? args[idField];
+      const idField = identityPathParam(op) ?? "id";
+      const id = args[idField];
       const lookup = (value: unknown) => {
         if (value === undefined || value === null) return undefined;
         const key = String(value);
@@ -539,6 +578,7 @@ export async function startReferenceServer(
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
         for (const [key, value] of url.searchParams.entries()) {
           if (key === op.pagination?.param || key === op.pagination?.limitParam) continue;
+          if (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name) continue;
           rows = rows.filter((row) => String(row[key] ?? "") === value);
         }
         const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);

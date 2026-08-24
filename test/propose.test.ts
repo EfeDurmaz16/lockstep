@@ -163,6 +163,143 @@ describe("propose", () => {
     expect(fromList?.steps[1]?.args).toEqual({ title: "$page_id" });
   });
 
+  it("keeps parent path args and binds a created id to the child path", () => {
+    const ir = parseOpenApi(
+      "nested-lifecycle",
+      `openapi: 3.0.3
+info: { title: Nested Lifecycle, version: "1" }
+paths:
+  /projects/{project_id}/agents/query:
+    post:
+      operationId: create
+      parameters:
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: query results
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+  /projects/{project_id}/agents:
+    post:
+      operationId: create
+      parameters:
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string } }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+  /projects/{project_id}/agents/{agent_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: agent_id, required: true, schema: { type: string } }
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+  /users:
+    post:
+      operationId: create
+      responses: { "201": { description: created } }
+  /users/{user_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: user_id, required: true, schema: { type: string } }
+      responses: { "200": { description: found } }
+`,
+    );
+    const agents = ir.resources.find((resource) => resource.name === "agents");
+    const realCreate = agents?.operations.find((operation) => operation.path === "/projects/{project_id}/agents");
+    if (!agents || !realCreate) throw new Error("agent create operation missing");
+    agents.operations.unshift({
+      ...realCreate,
+      id: "queryAgents",
+      path: "/projects/{project_id}/agents/query",
+      success: { kind: "array", items: { kind: "any" }, nullable: false },
+    });
+    const lifecycle = proposeScenarios(ir, 20).find((item) => item.name === "agent-lifecycle");
+    expect(lifecycle?.steps[0]?.operation).toBe("POST /projects/{project_id}/agents");
+    expect(lifecycle?.steps[1]?.operation).toBe("GET /projects/{project_id}/agents/{agent_id}");
+    expect(lifecycle?.steps[1]?.args).toEqual({
+      project_id: "project_id_1",
+      agent_id: "$agent_id",
+    });
+  });
+
+  it("captures the matching nested field from an expandable object id", () => {
+    const ir = parseOpenApi(
+      "expandable-id",
+      `openapi: 3.1.0
+info: { title: Expandable Id, version: "1" }
+paths:
+  /objects/{object_id}/attributes:
+    post:
+      operationId: createAttribute
+      parameters:
+        - { in: path, name: object_id, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    oneOf:
+                      - { type: string }
+                      - type: object
+                        required: [workspace_id, object_id, attribute_id]
+                        properties:
+                          workspace_id: { type: string }
+                          object_id: { type: string }
+                          attribute_id: { type: string }
+  /objects/{object_id}/attributes/{attribute_id}:
+    get:
+      operationId: getAttribute
+      parameters:
+        - { in: path, name: object_id, required: true, schema: { type: string } }
+        - { in: path, name: attribute_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema: { type: object }
+`,
+    );
+    const lifecycle = proposeScenarios(ir, 20).find((item) => item.name === "attribute-lifecycle");
+    expect(lifecycle?.steps[0]?.capture).toEqual({ attribute_id: "$.id.attribute_id" });
+  });
+
   it("does not put a JSON body on GET scenarios", () => {
     const ir = parseOpenApi(
       "get-body",

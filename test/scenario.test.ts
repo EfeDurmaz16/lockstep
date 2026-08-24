@@ -44,6 +44,12 @@ scenarios:
     expect(captureValue({ data: [{ id: "p1" }] }, "$.0.id")).toBe("p1");
   });
 
+  it("captures either form of an expandable id", () => {
+    expect(captureValue({ id: { attribute_id: "attr_1" } }, "$.id.attribute_id")).toBe("attr_1");
+    expect(captureValue({ id: "attr_1" }, "$.id.attribute_id")).toBe("attr_1");
+    expect(captureValue({ user: "alice" }, "$.user.id")).toBeUndefined();
+  });
+
   it("replays each lifecycle client from the same reference state", async () => {
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-lifecycle-"));
@@ -82,6 +88,58 @@ scenarios:
             kind: "generated",
           },
         ],
+      );
+      expect(run.report.ok, run.report.mismatches.map((row) => row.cause).join("; ")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  }, 20_000);
+
+  it("runs a route-form reference through generated Python for a unique operation id", async () => {
+    const ir = parseOpenApi(
+      "route-form-python",
+      `openapi: 3.0.3
+info: { title: Route Form Python, version: "1" }
+paths:
+  /items/{item_id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: item_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+`,
+    );
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-route-ref-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const server = await startReferenceServer(ir);
+    try {
+      const run = await executeScenario(
+        ir,
+        {
+          name: "route ref",
+          steps: [{
+            name: "get item",
+            operation: "GET /items/{item_id}",
+            args: { item_id: "item_1" },
+          }],
+        },
+        { baseUrl: server.url, token: server.token, reset: server.reset },
+        [{
+          id: "generated-py",
+          label: "generated Python",
+          language: "py",
+          path: join(dir, "sdk.py"),
+          className: clientClassName(ir),
+          kind: "generated",
+        }],
       );
       expect(run.report.ok, run.report.mismatches.map((row) => row.cause).join("; ")).toBe(true);
     } finally {

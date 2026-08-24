@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { ApiIR, Operation } from "./ir.js";
+import { operationForRef, operationRef, type ApiIR, type Operation } from "./ir.js";
 import { compare, runHttp, type Step } from "./harness.js";
 import { buyerImpact, type Severity } from "./severity.js";
 import {
@@ -64,7 +64,7 @@ export function trustGets(ir: ApiIR, limit = MAX_GETS): Step[] {
     }
     return {
       name: op.id,
-      operationId: op.id,
+      operationId: operationRef(ir, op),
       args,
       query: Object.keys(query).length ? query : undefined,
     };
@@ -124,7 +124,8 @@ export async function runTrust(
     .filter((item) => item.label === "spec")
     .map((item) => ({ step: item.step, cause: item.cause, severity: item.severity }));
   const probed: TrustProbe[] = http.map((row, index) => {
-    const op = ir.resources.flatMap((resource) => resource.operations).find((item) => item.id === steps[index]?.operationId);
+    const ref = steps[index]?.operationId;
+    const op = ref ? operationForRef(ir, ref) : undefined;
     return {
       operationId: steps[index]?.operationId ?? row.step,
       method: "GET",

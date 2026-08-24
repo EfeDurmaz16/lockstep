@@ -51,6 +51,69 @@ describe("local check", () => {
     expect(report.findings).toBe(0);
   });
 
+  it("checks nested lifecycles when operation ids collide", async () => {
+    const ir = parseOpenApi(
+      "nested-collisions",
+      `openapi: 3.0.3
+info: { title: Nested Collisions, version: "1" }
+paths:
+  /projects/{project_id}/agents:
+    post:
+      operationId: create
+      parameters:
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string } }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+  /projects/{project_id}/agents/{agent_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: project_id, required: true, schema: { type: string } }
+        - { in: path, name: agent_id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+  /users:
+    post:
+      operationId: create
+      responses: { "201": { description: created } }
+  /users/{user_id}:
+    get:
+      operationId: get
+      parameters:
+        - { in: path, name: user_id, required: true, schema: { type: string } }
+      responses: { "200": { description: found } }
+`,
+    );
+    const report = await runLocalCheck(ir, 12);
+    expect(report.ok, report.claims.filter((claim) => !claim.ok).map((claim) => claim.detail).join("; ")).toBe(true);
+  }, 40_000);
+
   it("says a green check is not a published-client audit", async () => {
     const ir = loadSpec("customer", "examples/customer/openapi.yaml");
     const report = await runLocalCheck(ir, 8);

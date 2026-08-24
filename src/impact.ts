@@ -1,4 +1,13 @@
-import type { ApiIR, Operation, Resource, Schema } from "./ir.js";
+import {
+  operationForRef,
+  operationMatchesRef,
+  operationRef,
+  operationsOf,
+  type ApiIR,
+  type Operation,
+  type Resource,
+  type Schema,
+} from "./ir.js";
 import { goIdent, jsIdent, pyIdent } from "./ident.js";
 import type { Scenario } from "./scenario.js";
 import { asObject, resolveSchema } from "./schema.js";
@@ -74,27 +83,35 @@ function resolve(schema: Schema, schemas: Record<string, Schema>, seen = new Set
 }
 
 function ops(api: ApiIR): Operation[] {
-  return api.resources.flatMap((resource) => resource.operations);
+  return operationsOf(api);
 }
 
 function findResource(api: ApiIR, op: Operation): Resource | undefined {
-  return api.resources.find((resource) => resource.operations.some((item) => item.id === op.id));
+  return api.resources.find((resource) => resource.operations.includes(op));
 }
 
 function pairOps(before: ApiIR, after: ApiIR): { left?: Operation; right?: Operation }[] {
   const lefts = ops(before);
   const rights = ops(after);
-  const used = new Set<string>();
+  const leftIdCounts = new Map<string, number>();
+  const rightIdCounts = new Map<string, number>();
+  for (const op of lefts) leftIdCounts.set(op.id, (leftIdCounts.get(op.id) ?? 0) + 1);
+  for (const op of rights) rightIdCounts.set(op.id, (rightIdCounts.get(op.id) ?? 0) + 1);
+  const used = new Set<Operation>();
   const pairs: { left?: Operation; right?: Operation }[] = [];
   for (const left of lefts) {
-    const byId = rights.find((item) => item.id === left.id);
-    const byPath = rights.find((item) => item.method === left.method && item.path === left.path);
-    const right = byId ?? byPath;
-    if (right) used.add(right.id);
+    const uniqueId =
+      leftIdCounts.get(left.id) === 1 && rightIdCounts.get(left.id) === 1
+        ? rights.find((item) => !used.has(item) && item.id === left.id)
+        : undefined;
+    const byPath = rights.find((item) => !used.has(item) && item.method === left.method && item.path === left.path);
+    const idMatches = rights.filter((item) => !used.has(item) && item.id === left.id);
+    const right = uniqueId ?? byPath ?? (idMatches.length === 1 ? idMatches[0] : undefined);
+    if (right) used.add(right);
     pairs.push({ left, right });
   }
   for (const right of rights) {
-    if (!used.has(right.id)) pairs.push({ right });
+    if (!used.has(right)) pairs.push({ right });
   }
   return pairs;
 }
@@ -114,7 +131,7 @@ function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): Surface
   ];
   if (resource) hits.push({ surface: "skills", name: resource.name });
   for (const scenario of scenarios) {
-    if (scenario.steps.some((step) => step.operation === op.id)) {
+    if (scenario.steps.some((step) => operationMatchesRef(api, op, step.operation))) {
       hits.push({ surface: "scenarios", name: scenario.name });
     }
   }
@@ -302,7 +319,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
       push(changes, {
         kind: "breaking",
         category: "removed-operation",
-        operationId: left.id,
+        operationId: operationRef(before, left),
         path: `${left.method.toUpperCase()} ${left.path}`,
         before: left.id,
         surfaces: hitsFor(before, left, scenarios),
@@ -313,7 +330,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
       push(changes, {
         kind: "safe",
         category: "added-operation",
-        operationId: right.id,
+        operationId: operationRef(after, right),
         path: `${right.method.toUpperCase()} ${right.path}`,
         after: right.id,
         surfaces: hitsFor(after, right, scenarios),
@@ -322,11 +339,12 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
     }
     if (!left || !right) continue;
     const surfaces = hitsFor(after, right, scenarios);
+    const ref = operationRef(after, right);
     if (left.path !== right.path) {
       push(changes, {
         kind: "breaking",
         category: "path-change",
-        operationId: left.id,
+        operationId: ref,
         path: left.id,
         before: left.path,
         after: right.path,
@@ -337,7 +355,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
       push(changes, {
         kind: "breaking",
         category: "method-change",
-        operationId: left.id,
+        operationId: ref,
         path: left.id,
         before: left.method,
         after: right.method,
@@ -348,7 +366,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
       push(changes, {
         kind: "warning",
         category: "status-change",
-        operationId: left.id,
+        operationId: ref,
         path: left.id,
         before: left.successStatus,
         after: right.successStatus,
@@ -359,7 +377,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
       push(changes, {
         kind: "warning",
         category: "deprecated",
-        operationId: left.id,
+        operationId: ref,
         path: left.id,
         after: true,
         surfaces,
@@ -370,7 +388,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
         push(changes, {
           kind: "warning",
           category: "error-status-removed",
-          operationId: left.id,
+          operationId: ref,
           path: left.id,
           before: status,
           surfaces,
@@ -382,7 +400,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
         push(changes, {
           kind: "safe",
           category: "error-status-added",
-          operationId: left.id,
+          operationId: ref,
           path: left.id,
           after: status,
           surfaces,
@@ -390,9 +408,9 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
       }
     }
     if (left.body && right.body) {
-      compareSchemas(`op.${left.id}.body`, left.body, right.body, before.schemas, after.schemas, surfaces, left.id, changes);
+      compareSchemas(`op.${left.id}.body`, left.body, right.body, before.schemas, after.schemas, surfaces, ref, changes);
     }
-    compareSchemas(`op.${left.id}.success`, left.success, right.success, before.schemas, after.schemas, surfaces, left.id, changes);
+    compareSchemas(`op.${left.id}.success`, left.success, right.success, before.schemas, after.schemas, surfaces, ref, changes);
   }
 
   const unique: Change[] = [];
@@ -455,11 +473,11 @@ function preferOperationId(
 
 function findOp(api: ApiIR, id: string | undefined): Operation | undefined {
   if (!id) return undefined;
-  for (const resource of api.resources) {
-    const op = resource.operations.find((item) => item.id === id);
-    if (op) return op;
+  try {
+    return operationForRef(api, id);
+  } catch {
+    return undefined;
   }
-  return undefined;
 }
 
 function exampleScalar(schema: Schema, key: string): unknown {
@@ -532,12 +550,14 @@ export function removedGetProbe(before: ApiIR, change: Change, scenarios: Scenar
   if (change.category !== "removed-operation") return undefined;
   const op = findOp(before, change.operationId);
   if (!op || op.method !== "get") return undefined;
-  const fromScenario = scenarios.flatMap((scenario) => scenario.steps).find((step) => step.operation === op.id);
+  const fromScenario = scenarios
+    .flatMap((scenario) => scenario.steps)
+    .find((step) => operationMatchesRef(before, op, step.operation));
   const args = { ...(fromScenario?.args ?? {}) };
   if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
   return {
     name: `probe-removed ${change.id}`,
-    operationId: op.id,
+    operationId: operationRef(before, op),
     args,
     query: fromScenario?.query,
   };
@@ -547,12 +567,14 @@ export function responseProbeFor(after: ApiIR, change: Change, scenarios: Scenar
   if (change.category !== "field-removed") return undefined;
   const op = findOp(after, change.operationId);
   if (!op || op.method !== "get") return undefined;
-  const fromScenario = scenarios.flatMap((scenario) => scenario.steps).find((step) => step.operation === op.id);
+  const fromScenario = scenarios
+    .flatMap((scenario) => scenario.steps)
+    .find((step) => operationMatchesRef(after, op, step.operation));
   const args = { ...(fromScenario?.args ?? {}) };
   if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
   return {
     name: `probe-field ${change.id}`,
-    operationId: op.id,
+    operationId: operationRef(after, op),
     args,
     query: fromScenario?.query,
   };
@@ -573,12 +595,12 @@ function probeFor(after: ApiIR, change: Change): Step | undefined {
   if (change.category === "required-added" && field) {
     const body = exampleBody(op, after.schemas, [field], {});
     if (!body) return undefined;
-    return { name: `probe ${change.id}`, operationId: op.id, args: {}, body };
+    return { name: `probe ${change.id}`, operationId: operationRef(after, op), args: {}, body };
   }
   if (change.category === "enum-removed" && field && change.before !== undefined) {
     const body = exampleBody(op, after.schemas, [], { [field]: change.before });
     if (!body) return undefined;
-    return { name: `probe ${change.id}`, operationId: op.id, args: {}, body };
+    return { name: `probe ${change.id}`, operationId: operationRef(after, op), args: {}, body };
   }
   return undefined;
 }

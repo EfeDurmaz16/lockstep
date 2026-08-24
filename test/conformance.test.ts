@@ -8,10 +8,83 @@ import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { operationForRef, operationRef } from "../src/ir.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
 describe("conformance harness", () => {
+  it("rejects a reference that is both an operation id and another route", () => {
+    const ir = parseOpenApi(
+      "reference-collision",
+      `openapi: 3.0.3
+info: { title: Reference Collision, version: "1" }
+paths:
+  /jobs:
+    post:
+      operationId: GET /users/{id}
+      responses: { "200": { description: ok } }
+  /users/{id}:
+    get:
+      operationId: getUser
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { "200": { description: ok } }
+`,
+    );
+    expect(() => operationForRef(ir, "GET /users/{id}")).toThrow(/ambiguous operation/);
+  });
+
+  it("round-trips canonical refs through an id-route collision cycle", () => {
+    const ir = parseOpenApi(
+      "reference-cycle",
+      `openapi: 3.0.3
+info: { title: Reference Cycle, version: "1" }
+paths:
+  /a:
+    get:
+      operationId: GET /b
+      responses: { "200": { description: a } }
+  /b:
+    get:
+      operationId: GET /a
+      responses: { "200": { description: b } }
+  /c:
+    get:
+      operationId: route:GET /a
+      responses: { "200": { description: c } }
+  /d:
+    get:
+      operationId: route:GET /a
+      responses: { "200": { description: d } }
+`,
+    );
+    for (const op of ir.resources.flatMap((resource) => resource.operations)) {
+      expect(operationForRef(ir, operationRef(ir, op))).toBe(op);
+    }
+  });
+
+  it("resolves canonical refs in linear time after indexing an API", () => {
+    const paths = Object.fromEntries(
+      Array.from({ length: 400 }, (_, index) => [
+        `/items/${index}`,
+        {
+          get: {
+            operationId: `getItem${index}`,
+            responses: { "200": { description: "ok" } },
+          },
+        },
+      ]),
+    );
+    const ir = parseOpenApi(
+      "many-operations",
+      JSON.stringify({ openapi: "3.0.3", info: { title: "Many Operations", version: "1" }, paths }),
+    );
+    const operations = ir.resources.flatMap((resource) => resource.operations);
+    const started = performance.now();
+    for (const op of operations) expect(operationForRef(ir, operationRef(ir, op))).toBe(op);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("passes when both clients agree with HTTP, then catches a Python email lie", async () => {
     const server = await startWidgetServer(0);
     const ir = parseOpenApi("widget", spec);

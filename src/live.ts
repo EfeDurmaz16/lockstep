@@ -4,7 +4,7 @@ import { parseOpenApi } from "./parse.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs, type Step } from "./harness.js";
-import type { ApiIR, Operation } from "./ir.js";
+import { operationRef, type ApiIR, type Operation } from "./ir.js";
 
 export interface LiveCase {
   id: string;
@@ -30,7 +30,7 @@ export const LIVE_CASES: LiveCase[] = [
     baseUrl: "https://httpbin.org/",
     pick: (ir) => {
       const op = findOp(ir, (item) => item.method === "get" && item.path.replace(/\/$/, "") === "/get");
-      return op ? { name: "get", operationId: op.id, args: {} } : undefined;
+      return op ? { name: "get", operationId: operationRef(ir, op), args: {} } : undefined;
     },
   },
   {
@@ -42,7 +42,7 @@ export const LIVE_CASES: LiveCase[] = [
       const op = findOp(ir, (item) => item.method === "get" && item.path.includes("/posts/") && item.pathParams.length === 1);
       if (!op) return undefined;
       const name = op.pathParams[0]?.name ?? "id";
-      return { name: "get post", operationId: op.id, args: { [name]: 1 } };
+      return { name: "get post", operationId: operationRef(ir, op), args: { [name]: 1 } };
     },
   },
   {
@@ -55,7 +55,7 @@ export const LIVE_CASES: LiveCase[] = [
       if (!op) return undefined;
       const args: Record<string, unknown> = {};
       for (const param of op.pathParams) args[param.name] = "1";
-      return { name: "get pokemon", operationId: op.id, args };
+      return { name: "get pokemon", operationId: operationRef(ir, op), args };
     },
   },
   {
@@ -68,7 +68,7 @@ export const LIVE_CASES: LiveCase[] = [
       if (!op) return undefined;
       return {
         name: "forecast",
-        operationId: op.id,
+        operationId: operationRef(ir, op),
         args: {},
         query: { latitude: 52.52, longitude: 13.41 },
       };
@@ -81,7 +81,7 @@ export const LIVE_CASES: LiveCase[] = [
     baseUrl: "https://petstore3.swagger.io/api/v3/",
     pick: (ir) => {
       const op = findOp(ir, (item) => item.method === "get" && item.path === "/pet/{petId}");
-      return op ? { name: "get pet", operationId: op.id, args: { petId: 1 } } : undefined;
+      return op ? { name: "get pet", operationId: operationRef(ir, op), args: { petId: 1 } } : undefined;
     },
   },
 ];
