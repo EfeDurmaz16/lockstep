@@ -237,6 +237,120 @@ scope must be exited by the task that entered it, which an abandoned async
 generator cannot promise. Python `stream()` objects must be consumed inside
 `with` or `async with`; `iterate()` supplies that managed scope for callers.
 
+## GraphQL is a second input format, and it stops before generation (2026-08-24)
+
+OpenAPI stays input. So is GraphQL SDL now. The IR stays the public shape: `src/graphql.ts`
+reads SDL and produces the same `ApiIR` the OpenAPI front end produces. There is no second
+IR and there will not be one.
+
+What landed: SDL to IR, naming, Relay pagination read into `Pagination`, and a reference
+server that answers a single POST. What did not land: generation. `lockstep generate` refuses
+a `.graphql` file by name rather than failing as a YAML parse error. The two vendors that
+were skipped for being GraphQL-only, Linear and Shopify, are still skipped, because a
+published-client audit needs a kit and there is no kit.
+
+### The one IR extension
+
+`Operation.graphql` is `{ document, field }`. It is the only field added, and it is added
+because the IR could not express the thing that makes GraphQL GraphQL: the request is a
+document, not a route. Everything else bent without breaking.
+
+- `resource` fits. It is read off the type graph, not off the field name.
+- `operation` fits. Method is `post`, path is the endpoint, kind comes from the shape pass.
+- `Schema` fits. Non-null is `nullable: false`, a list is an array, an input object is an
+  object, a union is a union with `__typename` as the discriminator.
+- `Pagination` half fits. See below.
+
+The document could have been smuggled in as a body property typed with a one-value enum.
+That was rejected: it makes the caller pass the query text, which is a bend, not a fit.
+
+### Selection depth is one, and the document and the schema come from one walk
+
+A GraphQL response carries exactly the fields the document asked for. The response type is
+therefore a property of the document, not of the schema. So the compiler emits both from one
+walk: scalars and enums are selected, a nested entity is selected by `id`, and a nested
+connection is left alone. Every operation that touches a type sees the same shape, so the
+shape keeps the type's name and lands in `ir.schemas` once. `Issue.children` is dropped from
+the canonical `Issue`, because selecting it reopens the cycle through a page of issues.
+
+Objects are `additional: false`. A GraphQL response cannot carry a field nobody asked for.
+
+The cost is real and is not hidden: `IssuePayload.issue` is `{ id }`, so a create tells you
+what it made but not what it looks like. A selection depth knob is the next lever, not a
+second IR.
+
+### Naming reads the type graph, then falls back to the shape pass
+
+A resource is named after the entity a field returns. A connection is read through to its
+node type, and a mutation payload is read through to the one entity it wraps, so `issues`,
+`issue`, and `issueCreate` all land on the `issues` resource. Only a payload that carries
+nothing but `success` has no entity, and only then does the field name decide.
+
+When the field name decides, the shape pass peels the verb the way it peels a verb leaf off
+a path, and then reads the head from the front. That direction is the difference between the
+two formats: a REST path runs parent to child left to right, so its entity is the last
+segment, while a GraphQL field runs `entityQualifierVerb`, so its entity is the first.
+`organizationCancelDelete` is an organization operation. Reading it from the back produced a
+resource called `cancels`. On Linear's full published schema this rule is the difference
+between 183 resources and 118.
+
+### Relay pagination fits the request and not the response
+
+`Pagination` records a Relay connection without a new style: `style: "cursor"`,
+`param: "after"`, `limitParam: "first"`, `itemsPath: "$.nodes"`,
+`cursorPath: "$.pageInfo.endCursor"`. The fields are right. The consumer is not, and three
+things break, all in `src/paginate.ts`:
+
+1. `itemsFromPage` matches a fixed list of envelope keys and ignores any other `itemsPath`,
+   so `$.nodes` reads as zero items and a first page looks like the last one.
+2. `pageExhausted` stops when the cursor is empty. A Relay `endCursor` stays non-null on the
+   final page. The stop condition is `pageInfo.hasNextPage`, which the IR has no field for.
+3. `nextPageUrl` writes the cursor into the query string. A GraphQL cursor is a variable in
+   the request body, and a query string cursor is ignored by the server.
+
+So: cursor is the right style, and the second style is not needed. What is needed is a
+termination signal on `Pagination` (a `donePath`, read as "more pages" rather than "cursor
+present") and a pager that puts the cursor where the transport says. An `edges`-only
+connection is a fourth gap: its items sit at `$.edges[].node`, and `itemsPath` is a dotted
+string that cannot say that.
+
+### The reference server dispatches on the body
+
+`matchOp` reads method and path. Every GraphQL operation is `POST /graphql`, so on a GraphQL
+IR the server reads the document's root field instead, with the same lexer the parser uses,
+and answers 200 with `errors` for an unknown field the way a GraphQL server does. Transport
+failures stay transport failures: no token is 401, wrong route is 404, unparseable body is
+400. The REST path is untouched.
+
+SDL declares no endpoint and no security scheme. The endpoint defaults to `/graphql` and auth
+defaults to `bearer`. Both are defaults, not readings, and both are options.
+
+### The four claims
+
+Three of the four are reachable and one is not, and none of them are claimed today, because
+none of the generated surfaces send a GraphQL request. The blocker is one shape: every
+emitter builds `method, path, body` and sends `body` as the whole payload, where GraphQL
+needs `{ query: document, variables: body }` on the way out and `data[field]` on the way
+back. Until TypeScript, Python, the CLI, and MCP all do that, "SDK equals HTTP" has nothing
+to compare.
+
+"Documented examples run" is the one that does not simply fall out. A GraphQL error arrives
+as HTTP 200 with an `errors` array and a partial `data`, so an example that "ran" and an
+example that failed are the same status code. Either the generated clients raise on `errors`,
+which is a house rule the four claims must then state, or the docs check has to read the body.
+
+Generated GraphQL surfaces sit where Go sits until that work is done: outside the conformance
+guarantee. Naming that is better than shipping a kit whose suite does not run.
+
+### No parser dependency
+
+`graphql-js` was not added. The type system grammar is small, this repository keeps two
+runtime dependencies, and a lockfile change is not worth a second front end. `src/graphql.ts`
+carries its own lexer and parser and reads Linear's full published schema, 51k lines and
+1.28 MB, into 541 operations and 118 resources in under 100 ms. If executable documents or
+schema directives ever have to be interpreted rather than skipped, that is when the
+dependency earns its weight.
+
 ## Webhooks are in the IR (2026-08-24). This reverses the depth-phase line
 
 The depth phase said webhooks stay out until a decision revisits them. This is that decision: the owner asked for inbound webhooks and a generated signature verifier, so the deferral ends.

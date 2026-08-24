@@ -12,6 +12,7 @@ import {
 import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
+import { lexSdl } from "./graphql.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
@@ -487,6 +488,81 @@ function wrapList(
   return page;
 }
 
+
+/* --------------------------------------------------------------- graphql */
+
+/** The root field of a document is the dispatch key: one endpoint, one POST, and
+ *  the body says which operation this is. Read with the SDL lexer so a client that
+ *  reformats or renames the document still lands on the same operation. */
+export function rootFieldOf(query: string): string | undefined {
+  const tokens = lexSdl(query);
+  let parens = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const value = tokens[i]!.value;
+    if (value === "(") parens += 1;
+    else if (value === ")") parens -= 1;
+    else if (value === "{" && parens === 0) {
+      const next = tokens[i + 1];
+      return next?.kind === "name" ? next.value : undefined;
+    }
+  }
+  return undefined;
+}
+
+function graphqlIndexOf(ir: ApiIR): Map<string, { resource: Resource; op: Operation }> {
+  const index = new Map<string, { resource: Resource; op: Operation }>();
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.graphql) index.set(op.graphql.field, { resource, op });
+    }
+  }
+  return index;
+}
+
+function scalarVariables(variables: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(variables)) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[key] = String(value);
+  }
+  return out;
+}
+
+/** A connection page. The cursor lives under `pageInfo`, and `hasNextPage` is the
+ *  signal that a page is not the last one; a Relay `endCursor` stays non-null on
+ *  the final page, so cursor emptiness cannot be the stop condition. */
+function wrapConnection(op: Operation, rows: Record<string, unknown>[], next: string | null, schemas: Record<string, Schema>): unknown {
+  const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
+  const itemType = itemSchema(op.success, schemas);
+  const items = itemType
+    ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
+    : rows;
+  const page = shapeSuccess(op.success, schemas, { index: 0, itemsPath, items });
+  if (!isRecord(page)) return page;
+  const shape = asObject(op.success, schemas);
+  const pageInfoKey = op.pagination?.cursorPath?.replace(/^\$\./, "").split(".")[0] ?? "pageInfo";
+  const pageInfoShape = shape?.properties[pageInfoKey] ? asObject(shape.properties[pageInfoKey]!, schemas) : undefined;
+  if (pageInfoShape) {
+    const info: Record<string, unknown> = {};
+    if (pageInfoShape.properties.endCursor) info.endCursor = next ?? String(rows.length);
+    if (pageInfoShape.properties.startCursor) info.startCursor = "0";
+    if (pageInfoShape.properties.hasNextPage) info.hasNextPage = next !== null;
+    if (pageInfoShape.properties.hasPreviousPage) info.hasPreviousPage = false;
+    page[pageInfoKey] = info;
+  }
+  return page;
+}
+
+/** The object-typed property a mutation payload carries its subject in. */
+function payloadSubjectKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
+  const object = asObject(schema, schemas);
+  if (!object) return undefined;
+  for (const [key, field] of Object.entries(object.properties)) {
+    if (ENVELOPE_SKIP.has(key)) continue;
+    if (asObject(field, schemas)) return key;
+  }
+  return undefined;
+}
+
 function matchOp(
   ir: ApiIR,
   method: string,
@@ -542,6 +618,113 @@ export async function startReferenceServer(
   };
   reset();
 
+  const graphql = graphqlIndexOf(ir);
+  const graphqlPath = [...graphql.values()][0]?.op.path ?? "/graphql";
+
+  /**
+   * One endpoint, one verb. Everything that distinguishes two operations is in the
+   * body, so dispatch reads the document rather than the route, and a resolver
+   * failure answers 200 with `errors` the way a GraphQL server does.
+   */
+  const serveGraphqlRequest = async (
+    req: IncomingMessage,
+    url: URL,
+    send: (status: number, body?: unknown) => void,
+  ): Promise<void> => {
+    if ((req.method ?? "GET").toUpperCase() !== "POST" || url.pathname !== graphqlPath) {
+      return send(404, { errors: [{ message: `no GraphQL endpoint at ${url.pathname}` }] });
+    }
+    if (ir.auth !== "none" && !authorized(req, url, ir, token)) {
+      return send(401, { errors: [{ message: "unauthorized" }] });
+    }
+    const raw = (await readBody(req)) || "{}";
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return send(400, { errors: [{ message: "malformed request body" }] });
+    }
+    if (!isRecord(parsed) || typeof parsed.query !== "string") {
+      return send(400, { errors: [{ message: "must provide a query string" }] });
+    }
+    const field = rootFieldOf(parsed.query);
+    const found = field ? graphql.get(field) : undefined;
+    if (!found) {
+      return send(200, { errors: [{ message: `Cannot query field "${field ?? ""}" on type "Query".` }] });
+    }
+    const { resource, op } = found;
+    const variables = isRecord(parsed.variables) ? parsed.variables : {};
+    const store = stores.get(resource.name) ?? new Map<string, Record<string, unknown>>();
+    const notFound = (message: string) => send(200, { data: { [field!]: null }, errors: [{ message }] });
+    const lookup = (value: unknown) => (value === undefined || value === null ? undefined : store.get(String(value)));
+
+    if (op.kind === "list") {
+      let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
+      for (const [key, value] of Object.entries(scalarVariables(variables))) {
+        if (skip.has(key)) continue;
+        rows = rows.filter((row) => String(row[key] ?? "") === value);
+      }
+      const limitRaw = Number(variables[op.pagination?.limitParam ?? "first"] ?? 10);
+      const pageSize = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
+      const start = Math.max(0, Number(variables[op.pagination?.param ?? "after"] ?? 0) || 0);
+      const slice = rows.slice(start, start + pageSize);
+      const hasMore = start + pageSize < rows.length;
+      return send(200, { data: { [field!]: wrapConnection(op, slice, hasMore ? String(start + pageSize) : null, ir.schemas) } });
+    }
+
+    if (op.kind === "get") {
+      if (!op.body) {
+        return send(200, { data: { [field!]: shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) }) } });
+      }
+      const record = lookup(variables.id);
+      if (!record) return notFound(`Entity not found: ${resource.singular}`);
+      return send(200, { data: { [field!]: shapeSuccess(op.success, ir.schemas, { index: 1, overlay: record }) } });
+    }
+
+    if (op.kind === "create") {
+      const input = isRecord(variables.input) ? variables.input : variables;
+      const n = (counters.get(resource.name) ?? 0) + 1;
+      counters.set(resource.name, n);
+      const entity = { ...seedRecord(resource, n, ir.schemas), ...input };
+      store.set(String(entity.id), entity);
+      return send(200, { data: { [field!]: mutationPayload(op, entity) } });
+    }
+
+    if (op.kind === "update") {
+      const record = lookup(variables.id);
+      if (!record) return notFound(`Entity not found: ${resource.singular}`);
+      const input = isRecord(variables.input) ? variables.input : variables;
+      const next = { ...record, ...input, id: record.id };
+      store.set(String(next.id), next);
+      return send(200, { data: { [field!]: mutationPayload(op, next) } });
+    }
+
+    if (op.kind === "delete") {
+      const record = lookup(variables.id);
+      if (!record) return notFound(`Entity not found: ${resource.singular}`);
+      store.delete(String(record.id));
+      return send(200, { data: { [field!]: mutationPayload(op, record) } });
+    }
+
+    const record = lookup(variables.id);
+    return send(200, { data: { [field!]: mutationPayload(op, record ?? {}) } });
+  };
+
+  /** A mutation answers with a payload wrapper, not with the entity. */
+  const mutationPayload = (op: Operation, entity: Record<string, unknown>): unknown => {
+    const shaped = shapeSuccess(op.success, ir.schemas, { index: 1 });
+    if (!isRecord(shaped)) return shaped;
+    if ("success" in shaped) shaped.success = true;
+    // exampleValue nulls a nullable object, and a payload subject is usually nullable.
+    // The subject is the one field a caller needs after a mutation, so fill it.
+    const key = payloadSubjectKey(op.success, ir.schemas);
+    if (key && entity.id !== undefined) {
+      shaped[key] = { ...(isRecord(shaped[key]) ? shaped[key] : {}), id: entity.id };
+    }
+    return shaped;
+  };
+
   const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -556,6 +739,7 @@ export async function startReferenceServer(
     };
 
     try {
+      if (graphql.size) return await serveGraphqlRequest(req, url, send);
       const hit = matchOp(ir, req.method ?? "GET", url.pathname);
       if (!hit) return send(404, { error: "not_found" });
       const { resource, op, args } = hit;
