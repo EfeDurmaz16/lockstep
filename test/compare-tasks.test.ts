@@ -180,6 +180,53 @@ describe("surface walker", () => {
     expect(result.guesses[0]).toBe("customers.get");
     expect(result.sourceReads).toBe(0);
   });
+
+  it("does not score pagination when the first page has no cursor", async () => {
+    const task = deriveCompareTasks(harbor).find((row) => row.kind === "cursor");
+    if (!task) throw new Error("missing cursor task");
+    const result = await walkSurface(
+      [{ name: "orders.list", operationId: task.operationId, fn: async () => ({ data: [{ id: "one" }] }) }],
+      task,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.detail).toBe("cursor failed");
+  });
+
+  it("does not score pagination when page two replays page one", async () => {
+    const task = deriveCompareTasks(harbor).find((row) => row.kind === "cursor");
+    if (!task) throw new Error("missing cursor task");
+    const result = await walkSurface(
+      [{
+        name: "orders.list",
+        operationId: task.operationId,
+        fn: async () => ({ data: [{ id: "one" }], nextCursor: "tok" }),
+      }],
+      task,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.detail).toBe("cursor failed");
+  });
+
+  it("scores pagination only when a real cursor returns a different page", async () => {
+    const task = deriveCompareTasks(harbor).find((row) => row.kind === "cursor");
+    if (!task) throw new Error("missing cursor task");
+    const result = await walkSurface(
+      [{
+        name: "orders.list",
+        operationId: task.operationId,
+        fn: async (query?: unknown) => {
+          const cursor = query && typeof query === "object"
+            ? (query as Record<string, unknown>)[task.cursorParam ?? "cursor"]
+            : undefined;
+          return cursor === "tok"
+            ? { data: [{ id: "two" }], nextCursor: null }
+            : { data: [{ id: "one" }], nextCursor: "tok" };
+        },
+      }],
+      task,
+    );
+    expect(result.ok).toBe(true);
+  });
 });
 
 describe("compare B runner", () => {
