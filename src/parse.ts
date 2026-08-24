@@ -11,6 +11,8 @@ import type {
   Pagination,
   Resource,
   Schema,
+  Webhook,
+  WebhookSignature,
 } from "./ir.js";
 import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares } from "./shape.js";
@@ -366,7 +368,39 @@ function collectParams(doc: Json, pathItem: Json, op: Json): Json[] {
   return [...byKey.values()];
 }
 
-export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay): ApiIR {
+/** OpenAPI 3.1 keys webhooks by name at the document root. Each value is a path item. */
+function webhooksFromDoc(doc: Json): Webhook[] {
+  const raw = isRecord(doc.webhooks) ? doc.webhooks : {};
+  const events: Webhook[] = [];
+  for (const [name, rawItem] of Object.entries(raw)) {
+    const item = deref(doc, rawItem);
+    if (!isRecord(item)) continue;
+    for (const method of METHODS) {
+      const op = item[method];
+      if (!isRecord(op)) continue;
+      const requestBody = deref(doc, op.requestBody);
+      const content = isRecord(requestBody) && isRecord(requestBody.content)
+        ? requestBody.content["application/json"] ?? Object.values(requestBody.content)[0]
+        : undefined;
+      events.push({
+        name,
+        method,
+        body: isRecord(content) ? schemaFromOpenApi(doc, content.schema) : { kind: "any" },
+        summary: asString(op.summary) || undefined,
+        description: asString(op.description) || undefined,
+      });
+      break;
+    }
+  }
+  return events;
+}
+
+export function parseOpenApi(
+  source: string,
+  text: string,
+  overlay?: SpecOverlay,
+  webhookSignature?: WebhookSignature,
+): ApiIR {
   let doc = parseDoc(text) as Json;
   if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   const entry = existsSync(source) ? resolve(source) : "";
@@ -513,6 +547,7 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
   });
 
   const authScheme = detectAuth(doc);
+  const webhooks = webhooksFromDoc(doc);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
     version: asString(info.version, "0.0.0"),
@@ -521,6 +556,9 @@ export function parseOpenApi(source: string, text: string, overlay?: SpecOverlay
     auth: authScheme.kind,
     authScheme,
     resources: sortResources([...grouped.values()]),
+    ...(webhooks.length || webhookSignature
+      ? { webhooks: { events: webhooks, ...(webhookSignature ? { signature: webhookSignature } : {}) } }
+      : {}),
     schemas,
     source: {
       openapi: asString(doc.openapi, asString(doc.swagger, "unknown")),

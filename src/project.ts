@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { webhookSignatureFrom, type WebhookSignature } from "./ir.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./semantic-name.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
@@ -26,6 +27,8 @@ export interface ProjectConfig {
   overlay?: SpecOverlay;
   naming?: NamingOverlay;
   style?: GenerateStyle;
+  /** OpenAPI cannot describe how a delivery is signed, so the project file does. */
+  webhookSignature?: WebhookSignature;
 }
 
 type RawProject = {
@@ -40,6 +43,7 @@ type RawProject = {
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
   naming?: NamingOverlay;
+  webhooks?: { signature?: unknown };
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -129,6 +133,7 @@ export function loadProjectFile(path: string): ProjectConfig {
         }
       : undefined,
     overlay: overlayFromUnknown(raw.overlay),
+    webhookSignature: webhookSignatureFrom(raw.webhooks?.signature),
     naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
     style: {
       fullDocs: raw.generate?.fullDocs,

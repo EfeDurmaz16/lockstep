@@ -5,6 +5,7 @@ Lockstep is a compiler plus a conformance harness. The product is an opinionated
 - OpenAPI is input. `src/ir.ts` is the source of truth. Resource names come from a compiler shape pass, not the first path segment. Version prefixes and noise tags are skipped.
 - Do not collapse Lockstep into an SDK generator, an audit consultancy, or a hosted control plane. Understand, generate, verify, and evolve are one loop. One house style, configurable at the edges. Do not clone a customer's chosen SDK style.
 - Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go is generated output only and sits outside the conformance guarantee. No new language until a customer requires one.
+- OpenAPI 3.1 `webhooks` are inbound. They live in `ApiIR.webhooks`, never in `resources`, because the customer receives them and never calls them. The signature scheme is declared in `lockstep.yaml` under `webhooks.signature` and is never guessed per vendor. The generated verifier fails closed, compares in constant time, and never logs the secret or the signature. TypeScript and Python get one. Go does not.
 - MCP is code mode: `search` plus `execute` over the generated SDK. Cap remains 15. Do not emit one tool per endpoint.
 - Harbor is a reference environment, not a customer. Polar, Jikan, and Whop are external validation, not customers.
 - Never write tokens into reports, traces, logs, or screenshots. Use `LOCKSTEP_TOKEN`.
