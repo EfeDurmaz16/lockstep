@@ -14,7 +14,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `sdk.py` | Python client. TypedDicts and return annotations |
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
-| `mcp.ts` | Job-grouped MCP. Cap 15 tools |
+| `mcp.ts` | MCP server. Code mode `search` plus `execute` by default, or one tool per operation with `generate.mcp: classic`. Cap 15 tools |
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |

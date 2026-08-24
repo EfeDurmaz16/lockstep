@@ -29,6 +29,7 @@ overlay:
 
 generate:
   out: ./generated
+  mcp: code
   fullDocs: true
   conventionalOrder: false
   blankLineRhythm: false
@@ -71,6 +72,7 @@ scenarios: ./scenarios/proposed.yaml
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
+| `generate.mcp` | MCP surface: `code` is `search` plus `execute`, `classic` is one tool per operation and is refused above 15 operations | `code` |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |

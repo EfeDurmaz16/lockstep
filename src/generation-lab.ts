@@ -2,12 +2,11 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
 import { parse as parseYaml } from "yaml";
 import { parseOpenApi } from "./parse.js";
 import { generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
-import { runLocalCheck } from "./check.js";
+import { runLocalCheck, strictTypeErrors, type KitTypeError } from "./check.js";
 import { needsSanitizing } from "./ident.js";
 import { groupingKind, largestResource } from "./shape.js";
 import { countIrDiscriminators } from "./schema.js";
@@ -241,24 +240,26 @@ export function inventorySpec(text: string): SpecInventory {
   return inv;
 }
 
-function compileTs(source: string, fileName: string): { ok: boolean; detail: string } {
-  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-  const scans = (file as unknown as { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? [];
-  const result = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, strict: true },
-    reportDiagnostics: true,
-    fileName,
-  });
-  const diagnostics = [...scans, ...(result.diagnostics ?? [])].filter(
-    (item) => item.category === ts.DiagnosticCategory.Error,
-  );
-  if (diagnostics.length) {
-    const first = diagnostics[0];
-    const message = first ? ts.flattenDiagnosticMessageText(first.messageText, "\n") : "ts error";
-    return { ok: false, detail: message.slice(0, 240) };
+/**
+ * One surface's share of a strict typecheck. A surface fails on its own type errors and on
+ * `sdk.ts` errors, because `cli.ts` and `mcp.ts` both import the SDK and inherit its types.
+ */
+function compileTs(
+  source: string,
+  fileName: string,
+  errors: KitTypeError[] | undefined,
+): { ok: boolean; detail: string } {
+  if (!source.trim()) return { ok: false, detail: `${fileName} is empty` };
+  if (!errors) return { ok: false, detail: "node types are not installed, strict typecheck unavailable" };
+  const mine = errors.filter((error) => error.file === fileName || error.file === "sdk.ts");
+  const first = mine[0];
+  if (first) {
+    return {
+      ok: false,
+      detail: `${mine.length} type error${mine.length === 1 ? "" : "s"}: ${first.file}:${first.line} ${first.message}`.slice(0, 240),
+    };
   }
-  if (!result.outputText.trim()) return { ok: false, detail: "empty transpile" };
-  return { ok: true, detail: `${source.length} bytes` };
+  return { ok: true, detail: `${source.length} bytes, strict typecheck clean` };
 }
 
 function runCommand(cmd: string, args: string[]): Promise<{ ok: boolean; detail: string }> {
@@ -703,9 +704,10 @@ export async function processLabApi(
   const outDir = resolve(opts.root, "experiments/generation/out", entry.id);
   writeGenerated(outDir, files);
 
-  const ts = compileTs(files["sdk.ts"] ?? "", "sdk.ts");
-  const cli = compileTs(files["cli.ts"] ?? "", "cli.ts");
-  const mcp = compileTs(files["mcp.ts"] ?? "", "mcp.ts");
+  const typeErrors = strictTypeErrors(outDir, ["sdk.ts", "cli.ts", "mcp.ts"]);
+  const ts = compileTs(files["sdk.ts"] ?? "", "sdk.ts", typeErrors);
+  const cli = compileTs(files["cli.ts"] ?? "", "cli.ts", typeErrors);
+  const mcp = compileTs(files["mcp.ts"] ?? "", "mcp.ts", typeErrors);
   const pyCmd = pythonArgv();
   const py = await runCommand(pyCmd.command, [...pyCmd.args, ...pythonImportArgs(join(outDir, "sdk.py"))]);
   result.ts_status = ts.ok ? "pass" : "fail";
