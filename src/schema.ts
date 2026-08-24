@@ -13,6 +13,15 @@ export function resolveSchema(
   return resolveSchema(target, schemas, seen);
 }
 
+/** What a `$ref` the document never declares compiles to. `resolveSchema` hands such a ref
+ * back unresolved, and an undeclared schema says nothing about its fields, so neither
+ * emitter may claim any and both must still compile. One source read by the TypeScript and
+ * the Python emitter, so a kit cannot type-check in one language and fail in the other. */
+export const UNRESOLVED_REF_TYPE = {
+  ts: "Record<string, unknown>",
+  py: "dict[str, object]",
+} as const;
+
 export function walkSchema(schema: Schema, visit: (node: Schema) => void): void {
   visit(schema);
   if (schema.kind === "array") walkSchema(schema.items, visit);

@@ -5,7 +5,7 @@ import { parseOpenApi } from "./parse.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import { formatInspect } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
-import { clientClassName, generateSurfaces } from "./generate.js";
+import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
@@ -31,7 +31,7 @@ import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatri
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
-import { findProject, invocationCwd, isCompilerTree, packageRoot, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
+import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
 import type { SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
@@ -182,6 +182,12 @@ function userOut(file: string): string {
   return resolveInvocationOut(file, process.cwd(), invocationCwd());
 }
 
+/** `--mcp` beats the project file, the way `--out` beats `generate.out`. */
+function mcpModeOf(argv: string[], project?: ProjectConfig): McpMode {
+  const flag = arg("--mcp", argv);
+  return flag ? parseMcpMode(flag) : (project?.mcpMode ?? "code");
+}
+
 function generateOutOf(argv: string[], project?: ProjectConfig): string {
   const outFlag = arg("--out", argv);
   return outFlag ? userOut(outFlag) : (project?.generateOut ?? userOut("generated"));
@@ -223,6 +229,7 @@ async function generate(argv: string[]): Promise<void> {
     naming: project?.naming,
     style: project?.style,
     lockfile,
+    mcpMode: mcpModeOf(argv, project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -262,6 +269,7 @@ async function polish(argv: string[]): Promise<void> {
     naming: project?.naming,
     style: project?.style,
     lockfile: result.lock,
+    mcpMode: mcpModeOf(argv, project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(formatPolishReview(result, argv.includes("--review") ? lockfile : undefined));
@@ -295,6 +303,7 @@ async function upgrade(argv: string[]): Promise<void> {
     naming: project?.naming,
     style: project?.style,
     lockfile: result.lock,
+    mcpMode: mcpModeOf(argv, project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -493,7 +502,7 @@ async function main(): Promise<void> {
     const project = projectOf(argv);
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
-    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming }).files;
+    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     const report = await runLocalCheck(ir, { limit: limitRaw ? Number(limitRaw) : 20, files });
     process.stdout.write(formatCheck(report));
     process.exit(report.ok ? 0 : 1);
