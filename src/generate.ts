@@ -1012,14 +1012,21 @@ ${wrap}`;
     yield* this.${id}(query);
   }`;
   if (style === "page") {
+    const advance = named
+      ? `      const nextValue = ${named};
+      if (rows.length === 0 || nextValue == null) break;
+      const nextPage = Number(nextValue);
+      if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
+      pageNo = nextPage;`
+      : `      if (${limitKey ? "rows.length < Number(limit)" : "rows.length === 0"}) break;
+      pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
 ${limitRead}    for (;;) {
       const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
-      if (${limitKey ? "rows.length < Number(limit)" : "rows.length === 0"}) break;
-      pageNo += 1;
+${advance}
     }
   }
 
@@ -1099,6 +1106,20 @@ ${yieldRows(8)}${wrap}`;
 ${yieldRows(8)}${wrap}`;
   }
   if (style === "page") {
+    const advance = op.pagination?.cursorPath
+      ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            if not rows or nxt is None:
+                break
+            try:
+                next_page = int(nxt)
+            except (TypeError, ValueError):
+                break
+            if next_page <= page_no:
+                break
+            page_no = next_page`
+      : `            if ${limitKey ? "len(rows) < int(limit)" : "not rows"}:
+                break
+            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         page_no = 1
@@ -1106,9 +1127,7 @@ ${pyLimitRead}        while True:
             page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}})
             rows = ${rows}
 ${yieldRows(12)}
-            if ${limitKey ? "len(rows) < int(limit)" : "not rows"}:
-                break
-            page_no += 1${wrap}`;
+${advance}${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})

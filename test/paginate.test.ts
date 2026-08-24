@@ -9,6 +9,7 @@ import { compare, runHttp, runTs, type Observation, type Step } from "../src/har
 import { compareWalks, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { detectionRates } from "../src/detect.js";
@@ -27,6 +28,53 @@ async function serve(
     url: `http://127.0.0.1:${address.port}`,
     close: () => new Promise((ok) => server.close(() => ok())),
   };
+}
+
+function strictCompile(file: string): void {
+  const program = ts.createProgram({
+    rootNames: [file],
+    options: {
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      noEmit: true,
+      skipLibCheck: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  expect(
+    diagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")),
+  ).toEqual([]);
+}
+
+function runPythonProbe(dir: string, code: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawnPython(["-c", code], {
+      cwd: dir,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error("python pagination probe timed out"));
+    }, 30_000);
+    child.stdout?.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
 }
 
 function walkObs(step: string, walk: { ids: string[]; pages: number }, surface: Observation["surface"] = "http"): Observation {
@@ -201,4 +249,143 @@ describe("paginator query shape", () => {
     expect(files["sdk.ts"]).toContain('"limit": limit');
     expect(files["sdk.py"]).toContain('"limit": limit');
   });
+
+  it("terminates no-limit page paginators from declared continuations without losing progress", async () => {
+    const pageOperation = (operationId: string, nextField: "nextPage" | "next_page") => ({
+      get: {
+        operationId,
+        parameters: [{ in: "query", name: "page", schema: { type: "integer" } }],
+        responses: {
+          "200": {
+            description: "ok",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { id: { type: "string" } },
+                        required: ["id"],
+                      },
+                    },
+                    [nextField]: { type: "integer", nullable: true },
+                  },
+                  required: ["data", nextField],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Page pagination", version: "1.0.0" },
+      paths: {
+        "/camel-things": pageOperation("listCamelThings", "nextPage"),
+        "/snake-things": pageOperation("listSnakeThings", "next_page"),
+        "/stuck-things": pageOperation("listStuckThings", "nextPage"),
+      },
+    });
+    const ir = parseOpenApi("page-pagination.json", spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-no-limit-page-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    const calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.toString());
+      if (url.searchParams.has("limit")) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end('{"error":"phantom limit"}');
+        return;
+      }
+      const page = Number(url.searchParams.get("page"));
+      const snake = url.pathname === "/snake-things";
+      const stuck = url.pathname === "/stuck-things";
+      if (!stuck && page > 2) {
+        res.writeHead(409, { "content-type": "application/json" });
+        res.end('{"error":"requested past declared terminal page"}');
+        return;
+      }
+      const next = stuck ? page : page === 1 ? 2 : null;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: `${url.pathname}:${page}` }], [snake ? "next_page" : "nextPage"]: next }));
+    });
+
+    const expectedCalls = [
+      "/camel-things?page=1",
+      "/camel-things?page=2",
+      "/snake-things?page=1",
+      "/snake-things?page=2",
+      "/stuck-things?page=1",
+    ];
+    try {
+      const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+      const js = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+        fileName: "sdk.ts",
+      }).outputText;
+      writeFileSync(join(dir, ".sdk.js"), js);
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: server.url });
+      const collect = async (rows: AsyncIterable<{ id: string }>): Promise<string[]> => {
+        const ids: string[] = [];
+        for await (const row of rows) ids.push(row.id);
+        return ids;
+      };
+      expect(await collect(client.paginateCamelThings())).toEqual(["/camel-things:1", "/camel-things:2"]);
+      expect(await collect(client.paginateSnakeThings())).toEqual(["/snake-things:1", "/snake-things:2"]);
+      expect(await collect(client.paginateStuckThings())).toEqual(["/stuck-things:1"]);
+      expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual(expectedCalls);
+
+      calls.length = 0;
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(
+        dir,
+        `import asyncio, json, sdk
+
+def sync_rows():
+    client = sdk.${className}(${JSON.stringify(server.url)})
+    return [
+        [row["id"] for row in client.paginate_camel_things()],
+        [row["id"] for row in client.paginate_snake_things()],
+        [row["id"] for row in client.paginate_stuck_things()],
+    ]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [
+        [row["id"] async for row in client.paginate_camel_things()],
+        [row["id"] async for row in client.paginate_snake_things()],
+        [row["id"] async for row in client.paginate_stuck_things()],
+    ]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`,
+      );
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync: [
+          ["/camel-things:1", "/camel-things:2"],
+          ["/snake-things:1", "/snake-things:2"],
+          ["/stuck-things:1"],
+        ],
+        async: [
+          ["/camel-things:1", "/camel-things:2"],
+          ["/snake-things:1", "/snake-things:2"],
+          ["/stuck-things:1"],
+        ],
+      });
+      expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual([
+        ...expectedCalls,
+        ...expectedCalls,
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 });
