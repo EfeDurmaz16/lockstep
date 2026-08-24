@@ -128,7 +128,7 @@ The product is redefined as a two-sided truth engine. One machine answers both s
 
 The spec is no longer trusted input. It is a claim under test. HTTP stays the only oracle. Three comparison axes: published client vs wire (built), spec vs wire (build now; closes the thin-client blind spot), surface lag via adapt's unmapped operations (build now; catches SDK-behind-API).
 
-Order for the next weeks: technical depth first, adoption second, revenue third. Target: 40 percent full detection on the 70-incident corpus, every point with a runnable repro. Streaming is in scope this phase. Webhooks stay out until a decision revisits them.
+Order for the next weeks: technical depth first, adoption second, revenue third. Target: 40 percent full detection on the 70-incident corpus, every point with a runnable repro. Streaming is in scope this phase. Webhooks were out here; the webhook section dated 2026-08-24 revisits and reverses that.
 
 Distribution stays closed for now. Full OSS is not decided; the open question is core-OSS with the corpus and adapter registry kept private. Revisit when the depth phase ends. npm stays unpublished.
 
@@ -237,6 +237,136 @@ scope must be exited by the task that entered it, which an abandoned async
 generator cannot promise. Python `stream()` objects must be consumed inside
 `with` or `async with`; `iterate()` supplies that managed scope for callers.
 
+## GraphQL is a second input format, and it stops before generation (2026-08-24)
+
+OpenAPI stays input. So is GraphQL SDL now. The IR stays the public shape: `src/graphql.ts`
+reads SDL and produces the same `ApiIR` the OpenAPI front end produces. There is no second
+IR and there will not be one.
+
+What landed: SDL to IR, naming, Relay pagination read into `Pagination`, and a reference
+server that answers a single POST. What did not land: generation. `lockstep generate` refuses
+a `.graphql` file by name rather than failing as a YAML parse error. The two vendors that
+were skipped for being GraphQL-only, Linear and Shopify, are still skipped, because a
+published-client audit needs a kit and there is no kit.
+
+### The one IR extension
+
+`Operation.graphql` is `{ document, field }`. It is the only field added, and it is added
+because the IR could not express the thing that makes GraphQL GraphQL: the request is a
+document, not a route. Everything else bent without breaking.
+
+- `resource` fits. It is read off the type graph, not off the field name.
+- `operation` fits. Method is `post`, path is the endpoint, kind comes from the shape pass.
+- `Schema` fits. Non-null is `nullable: false`, a list is an array, an input object is an
+  object, a union is a union with `__typename` as the discriminator.
+- `Pagination` half fits. See below.
+
+The document could have been smuggled in as a body property typed with a one-value enum.
+That was rejected: it makes the caller pass the query text, which is a bend, not a fit.
+
+### Selection depth is one, and the document and the schema come from one walk
+
+A GraphQL response carries exactly the fields the document asked for. The response type is
+therefore a property of the document, not of the schema. So the compiler emits both from one
+walk: scalars and enums are selected, a nested entity is selected by `id`, and a nested
+connection is left alone. Every operation that touches a type sees the same shape, so the
+shape keeps the type's name and lands in `ir.schemas` once. `Issue.children` is dropped from
+the canonical `Issue`, because selecting it reopens the cycle through a page of issues.
+
+Objects are `additional: false`. A GraphQL response cannot carry a field nobody asked for.
+
+The cost is real and is not hidden: `IssuePayload.issue` is `{ id }`, so a create tells you
+what it made but not what it looks like. A selection depth knob is the next lever, not a
+second IR.
+
+### Naming reads the type graph, then falls back to the shape pass
+
+A resource is named after the entity a field returns. A connection is read through to its
+node type, and a mutation payload is read through to the one entity it wraps, so `issues`,
+`issue`, and `issueCreate` all land on the `issues` resource. Only a payload that carries
+nothing but `success` has no entity, and only then does the field name decide.
+
+When the field name decides, the shape pass peels the verb the way it peels a verb leaf off
+a path, and then reads the head from the front. That direction is the difference between the
+two formats: a REST path runs parent to child left to right, so its entity is the last
+segment, while a GraphQL field runs `entityQualifierVerb`, so its entity is the first.
+`organizationCancelDelete` is an organization operation. Reading it from the back produced a
+resource called `cancels`. On Linear's full published schema this rule is the difference
+between 183 resources and 118.
+
+### Relay pagination fits the request and not the response
+
+`Pagination` records a Relay connection without a new style: `style: "cursor"`,
+`param: "after"`, `limitParam: "first"`, `itemsPath: "$.nodes"`,
+`cursorPath: "$.pageInfo.endCursor"`. The fields are right. The consumer is not, and three
+things break, all in `src/paginate.ts`:
+
+1. `itemsFromPage` matches a fixed list of envelope keys and ignores any other `itemsPath`,
+   so `$.nodes` reads as zero items and a first page looks like the last one.
+2. `pageExhausted` stops when the cursor is empty. A Relay `endCursor` stays non-null on the
+   final page. The stop condition is `pageInfo.hasNextPage`, which the IR has no field for.
+3. `nextPageUrl` writes the cursor into the query string. A GraphQL cursor is a variable in
+   the request body, and a query string cursor is ignored by the server.
+
+So: cursor is the right style, and the second style is not needed. What is needed is a
+termination signal on `Pagination` (a `donePath`, read as "more pages" rather than "cursor
+present") and a pager that puts the cursor where the transport says. An `edges`-only
+connection is a fourth gap: its items sit at `$.edges[].node`, and `itemsPath` is a dotted
+string that cannot say that.
+
+### The reference server dispatches on the body
+
+`matchOp` reads method and path. Every GraphQL operation is `POST /graphql`, so on a GraphQL
+IR the server reads the document's root field instead, with the same lexer the parser uses,
+and answers 200 with `errors` for an unknown field the way a GraphQL server does. Transport
+failures stay transport failures: no token is 401, wrong route is 404, unparseable body is
+400. The REST path is untouched.
+
+SDL declares no endpoint and no security scheme. The endpoint defaults to `/graphql` and auth
+defaults to `bearer`. Both are defaults, not readings, and both are options.
+
+### The four claims
+
+Three of the four are reachable and one is not, and none of them are claimed today, because
+none of the generated surfaces send a GraphQL request. The blocker is one shape: every
+emitter builds `method, path, body` and sends `body` as the whole payload, where GraphQL
+needs `{ query: document, variables: body }` on the way out and `data[field]` on the way
+back. Until TypeScript, Python, the CLI, and MCP all do that, "SDK equals HTTP" has nothing
+to compare.
+
+"Documented examples run" is the one that does not simply fall out. A GraphQL error arrives
+as HTTP 200 with an `errors` array and a partial `data`, so an example that "ran" and an
+example that failed are the same status code. Either the generated clients raise on `errors`,
+which is a house rule the four claims must then state, or the docs check has to read the body.
+
+Generated GraphQL surfaces sit where Go sits until that work is done: outside the conformance
+guarantee. Naming that is better than shipping a kit whose suite does not run.
+
+### No parser dependency
+
+`graphql-js` was not added. The type system grammar is small, this repository keeps two
+runtime dependencies, and a lockfile change is not worth a second front end. `src/graphql.ts`
+carries its own lexer and parser and reads Linear's full published schema, 51k lines and
+1.28 MB, into 541 operations and 118 resources in under 100 ms. If executable documents or
+schema directives ever have to be interpreted rather than skipped, that is when the
+dependency earns its weight.
+
+## Webhooks are in the IR (2026-08-24). This reverses the depth-phase line
+
+The depth phase said webhooks stay out until a decision revisits them. This is that decision: the owner asked for inbound webhooks and a generated signature verifier, so the deferral ends.
+
+A webhook inverts direction. The customer receives it. So it is not an `Operation` and it does not live under `resources`. `ApiIR.webhooks` is a separate field holding `events` and an optional `signature`. Every pass that walks operations, method emission, CLI verbs, the MCP catalog, pagination, scenarios, and wire compare, assumes something callable, and every one of them would be wrong on a webhook. A separate field keeps them correct by construction instead of by a guard in each. Webhooks are not counted in `source.operationCount`.
+
+OpenAPI describes no signature scheme, so `lockstep.yaml` declares it under `webhooks.signature` and the compiler never guesses per vendor. The project file already holds every fact OpenAPI cannot express, and the secret's environment variable name is a deployment fact rather than an API description. A customer spec is a claim under test; we do not read a security contract out of it. A spec extension was rejected for the same reason it would need a per-vendor allowlist, which is the guessing this rule forbids. The generated kit's `lockstep.yaml` round trips the block so a regenerate from the kit folder keeps the verifier.
+
+The verifier fails closed and never returns a value that means unverified. Missing signature, missing secret, a prefix naming another algorithm, a missing or unreadable or stale or future-skewed timestamp, a digest of the wrong shape, and a digest that does not match are all rejections. Comparison is constant time. The secret and the signature are never logged, and the emitted config carries only the environment variable name.
+
+A signed timestamp is required, not optional. `signedPayload` must name `{timestamp}` and `{body}`. A signature over the body alone replays forever, and a kit whose verifier can be replayed is not proof. GitHub's timestamp-free scheme therefore cannot be expressed today; that opt-out is added when a customer with a fixed legacy scheme asks, not before.
+
+Hex digests only, and one signature per delivery header. Stripe-style structured headers that pack `t=` and several versioned signatures into one value need a per-vendor grammar and are refused rather than half-parsed. Base64 was dropped for the same reason as any unused knob.
+
+TypeScript and Python get a verifier. Go does not. The language freeze is untouched: there is no proof in a language we do not run, and an unexecuted constant-time comparison in a security path is worse than an absent one.
+
 ## HTTP QUERY, and no operation is dropped in silence (2026-08-24)
 
 The compiler models six methods: get, post, put, patch, delete, and query. OpenAPI 3.2
@@ -289,3 +419,27 @@ call the CLI, MCP classic, the pagination wrappers, the scenario runner, and the
 construct. And the surfaces would have to follow: `lockstep check` proves the CLI equals the SDK,
 so a CLI that can still run a keyless write would break claim 2. Revisit as a contract change with
 its own conformance pass, not as a rider on a transport fix.
+
+## A cursor may live inside an envelope, and hasMore is not this fix (2026-08-25)
+
+`meta.pagination.nextCursor` is a shipped fintech shape. Both halves of the reader missed it:
+`listCursorPath` never descended into an envelope, so the IR carried no cursor path, and the
+emitted fallbacks (`looseNext`, `_loose_cursor`) had the identical blind spot, so neither half
+could catch the other. Every paginated list in such a kit ended after page one, with no
+exception and no warning. That is a money bug: a remediation loop that lists payments to see
+whether one landed cannot see a payment on page two, concludes it never happened, and resends.
+
+`CURSOR_ENVELOPES` (`""`, `meta`, `data`) is now the one list of holders a `pagination` block may
+hang under, exported next to `CURSOR_KEYS` and read by the parser, by the harness walker, and by
+both emitted fallbacks. Adding a fourth wire shape means adding a name to that list, not a fourth
+branch in four files.
+
+`hasMore` is deliberately not read. The bug is a reader that never finds the cursor, and a
+stronger termination signal does not fix that; shipping both at once would make the row count
+unattributable. A declared boolean also changes when a loop stops, and a spec that declares
+`hasMore` while the wire omits it would end the walk on page one, which is the same money bug
+from the other side. Fail closed there means "keep walking", which makes the field advisory, and
+an advisory field does not earn an IR field plus four emitters plus a reference server field.
+If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
+`CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
+and read by `pageExhausted` so the oracle and the client agree.

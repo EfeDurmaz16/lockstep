@@ -1127,7 +1127,7 @@ KNOWN stands in for an unfixed Lockstep defect already named by a campaign. It l
 - Publishing, opening the repository, or adding an execution language.
 - Any live third-party traffic, credential, or other repository.
 - Closing a row by weakening its check.
-- Adding capability no inventory row requests.
+- Adding capability no inventory row requests. That bound this closed campaign. Later owner-requested capability is recorded in `DECISIONS.md`; webhooks in the IR, dated 2026-08-24, is the first.
 
 ### Attempt
 

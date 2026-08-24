@@ -117,6 +117,16 @@ print(json.dumps(list(client.things.paginate({"limit": 1}))))
   });
 }
 
+function transpile(dir: string): string {
+  const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    fileName: "sdk.ts",
+  }).outputText;
+  writeFileSync(join(dir, ".sdk.js"), js);
+  return join(dir, ".sdk.js");
+}
+
 describe("pagination walk", () => {
   it("stays quiet when HTTP and the client walk the same ids", () => {
     const walk = { ids: ["blk_6", "blk_5", "blk_4", "blk_3", "blk_2", "blk_1"], pages: 2 };
@@ -526,16 +536,6 @@ describe("cursor field names", () => {
 });
 
 describe("declared items path", () => {
-  const transpile = (dir: string): string => {
-    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: "sdk.ts",
-    }).outputText;
-    writeFileSync(join(dir, ".sdk.js"), js);
-    return join(dir, ".sdk.js");
-  };
-
   it("yields the rows PokeAPI declares under $.results", async () => {
     const ir = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
     expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$.results");
@@ -674,6 +674,164 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
         ts: ["one", "two"],
         sync: ["one", "two"],
         async: ["one", "two"],
+      });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("meta envelope cursor", () => {
+  // Six rows exist on the server. A reader that never descends into `meta` stops at two,
+  // and a remediation loop that lists payments to see whether one landed resends it.
+  const pages: Record<string, { rows: string[]; next: string | null }> = {
+    "": { rows: ["a1", "a2"], next: "b" },
+    b: { rows: ["b1", "b2"], next: "z" },
+    z: { rows: ["z1", "z2"], next: null },
+  };
+  const allRows = ["a1", "a2", "b1", "b2", "z1", "z2"];
+
+  const listOperation = (operationId: string, declareMeta: boolean) => ({
+    get: {
+      operationId,
+      parameters: [
+        { in: "query", name: "cursor", schema: { type: "string" } },
+        { in: "query", name: "limit", schema: { type: "integer" } },
+      ],
+      responses: {
+        "200": {
+          description: "ok",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["data"],
+                properties: {
+                  data: {
+                    type: "array",
+                    items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                  },
+                  ...(declareMeta
+                    ? {
+                        meta: {
+                          type: "object",
+                          required: ["pagination"],
+                          properties: {
+                            pagination: {
+                              type: "object",
+                              required: ["hasMore", "nextCursor"],
+                              properties: {
+                                hasMore: { type: "boolean" },
+                                nextCursor: { type: "string", nullable: true },
+                              },
+                            },
+                          },
+                        },
+                      }
+                    : {}),
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  // `/payments` declares the envelope, so the IR must carry the path. `/refunds` hides it,
+  // so the emitted fallback is the only thing that can find it. Both must walk all six.
+  const specOf = (paths: Record<string, unknown>) => JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Meta Envelope", version: "1.0.0" },
+    paths,
+  });
+  const spec = specOf({
+    "/payments": listOperation("listPayments", true),
+    "/refunds": listOperation("listRefunds", false),
+  });
+
+  const metaServer = () =>
+    serve((url, res) => {
+      const page = pages[url.searchParams.get("cursor") ?? ""];
+      res.writeHead(200, { "content-type": "application/json" });
+      if (!page) {
+        res.end(JSON.stringify({ data: [], meta: { pagination: { hasMore: false, nextCursor: null } } }));
+        return;
+      }
+      res.end(JSON.stringify({
+        data: page.rows.map((id) => ({ id })),
+        meta: { pagination: { hasMore: page.next !== null, nextCursor: page.next } },
+      }));
+    });
+
+  it("names the declared meta envelope cursor on the IR", () => {
+    const ir = parseOpenApi("meta-envelope.json", spec);
+    const ops = ir.resources.flatMap((resource) => resource.operations);
+    expect(ops.find((op) => op.id === "listPayments")?.pagination?.cursorPath).toBe("$.meta.pagination.nextCursor");
+    expect(ops.find((op) => op.id === "listRefunds")?.pagination?.cursorPath).toBeUndefined();
+  });
+
+  it("keeps the declared meta envelope read strict", () => {
+    const ir = parseOpenApi("meta-declared.json", specOf({ "/payments": listOperation("listPayments", true) }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-meta-strict-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+  }, 30_000);
+
+  it("reads a meta envelope cursor off the wire in the harness", () => {
+    expect(cursorFromPage({ data: [], meta: { pagination: { nextCursor: "tok" } } })).toBe("tok");
+    expect(cursorFromPage({ data: [], meta: { pagination: { next_cursor: "snake" } } })).toBe("snake");
+    expect(cursorFromPage({ data: { pagination: { next: "inner" } } })).toBe("inner");
+  });
+
+  it("walks every meta envelope page in TypeScript and both Python clients", async () => {
+    const ir = parseOpenApi("meta-envelope.json", spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-meta-envelope-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const server = await metaServer();
+    try {
+      const className = clientClassName(ir);
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
+        string,
+        new (opts: { baseUrl: string }) => Record<
+          string,
+          { paginate: (query?: { limit: number }) => AsyncIterable<{ id: string }> }
+        >
+      >;
+      const Client = mod[className];
+      if (!Client) throw new Error(`missing ${className}`);
+      const client = new Client({ baseUrl: server.url });
+      const collect = async (rows: AsyncIterable<{ id: string }>): Promise<string[]> => {
+        const ids: string[] = [];
+        for await (const row of rows) ids.push(row.id);
+        return ids;
+      };
+      const tsDeclared = await collect(client.payments!.paginate({ limit: 2 }));
+      const tsLoose = await collect(client.refunds!.paginate({ limit: 2 }));
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def sync_rows():
+    client = sdk.${className}(${JSON.stringify(server.url)})
+    return [
+        [row["id"] for row in client.paginate_payments({"limit": 2})],
+        [row["id"] for row in client.paginate_refunds({"limit": 2})],
+    ]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [
+        [row["id"] async for row in client.paginate_payments({"limit": 2})],
+        [row["id"] async for row in client.paginate_refunds({"limit": 2})],
+    ]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect({ tsDeclared, tsLoose, ...JSON.parse(python.stdout) }).toEqual({
+        tsDeclared: allRows,
+        tsLoose: allRows,
+        sync: [allRows, allRows],
+        async: [allRows, allRows],
       });
     } finally {
       await server.close();

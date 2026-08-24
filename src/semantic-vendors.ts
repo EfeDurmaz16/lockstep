@@ -14,14 +14,14 @@ export const SEMANTIC_SKIPPED: DeclaredVendor[] = [
     npm: "@linear/sdk",
     specUrl: "",
     domain: "devtools",
-    skipReason: "no public REST OpenAPI; Linear is GraphQL-only",
+    skipReason: "no public REST OpenAPI; Linear is GraphQL-only. The SDL now compiles to IR (src/graphql.ts) but not to a kit, so there is still nothing to audit a published client against",
   },
   {
     id: "shopify",
     npm: "@shopify/admin-api-client",
     specUrl: "",
     domain: "commerce",
-    skipReason: "no official bundled OpenAPI; REST Admin is deprecated toward GraphQL",
+    skipReason: "no official bundled OpenAPI; REST Admin is deprecated toward GraphQL. Its SDL would compile to IR but not to a kit",
   },
 ];
 
