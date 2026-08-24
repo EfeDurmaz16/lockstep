@@ -937,6 +937,28 @@ function tsPagerDoc(
   return body.replace("  /**\n", `  /**\n  * @deprecated Use ${PAGER_PRIMARY.js}. Kept for one version.\n`);
 }
 
+/** "$.pagination.next_cursor" -> "page?.pagination?.next_cursor" */
+function tsCursorRead(cursorPath: string): string {
+  return cursorSegments(cursorPath).reduce((expr, part) => `${expr}?.${part}`, "page");
+}
+
+/** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
+function pyCursorRead(cursorPath: string): string {
+  const parts = cursorSegments(cursorPath);
+  const last = parts.pop();
+  if (!last) return "None";
+  const base = parts.reduce((expr, part) => `(${expr}.get(${JSON.stringify(part)}) or {})`, "page");
+  return `${base}.get(${JSON.stringify(last)})`;
+}
+
+function cursorSegments(cursorPath: string): string[] {
+  return cursorPath.replace(/^\$\.?/, "").split(".").filter(Boolean);
+}
+
+function hasPaginatedOps(api: ApiIR): boolean {
+  return api.resources.some((resource) => resource.operations.some((op) => op.pagination));
+}
+
 function tsListAll(
   op: Operation,
   api: ApiIR,
@@ -977,7 +999,10 @@ function tsListAll(
 
 ${wrap}`;
   }
-  const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next_cursor ?? page?.pagination?.next";
+  const named = op.pagination?.cursorPath ? tsCursorRead(op.pagination.cursorPath) : undefined;
+  // When the spec names the cursor we read exactly that. Guessing a second field would
+  // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
+  const next = named ?? "looseNext(page)";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
   const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query?: ${pageQuery}): AsyncGenerator<${item}> {
     yield* this.${id}(query);
@@ -1021,6 +1046,9 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam ?? "limit";
+  const pyNextCursor = op.pagination?.cursorPath
+    ? pyCursorRead(op.pagination.cursorPath)
+    : 'page.get("next_cursor") or page.get("cursor") or (page.get("pagination") or {}).get("next_cursor") or (page.get("pagination") or {}).get("next")';
   const itemKey = items.replace(/^\$\./, "");
   const rows = items === "$"
     ? "page if isinstance(page, list) else []"
@@ -1087,7 +1115,7 @@ ${yieldRows(12)}
             page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
             rows = ${rows}
 ${yieldRows(12)}
-            nxt = (page.get("next_cursor") or page.get("cursor") or (page.get("pagination") or {}).get("next_cursor") or (page.get("pagination") or {}).get("next")) if isinstance(page, dict) else None
+            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             if not nxt or not rows:
                 break
             cursor = nxt${wrap}`;
@@ -1326,7 +1354,19 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     : `        if (response.status === 204) return {} as T;
         return await response.json() as T;`;
 
-  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
+  const cursorHelper = hasPaginatedOps(api)
+    ? `function looseNext(page: unknown): string | number | undefined {
+  if (!page || typeof page !== "object") return undefined;
+  const rec = page as Record<string, unknown>;
+  const nested = rec.pagination && typeof rec.pagination === "object" ? rec.pagination as Record<string, unknown> : {};
+  const value = rec.next_cursor ?? rec.nextCursor ?? rec.cursor ?? nested.next_cursor ?? nested.nextCursor ?? nested.next;
+  return typeof value === "string" || typeof value === "number" ? value : undefined;
+}
+
+`
+    : "";
+
+  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1356,9 +1396,9 @@ function parseRetryAfter(headers: Record<string, string>): number | undefined {
 }
 
 export class ApiError extends Error {
-  readonly status: number;
+  readonly status!: number;
   readonly body: unknown;
-  readonly headers: Record<string, string>;
+  readonly headers!: Record<string, string>;
   readonly code?: string;
   readonly type?: string;
   readonly requestId?: string;
@@ -1441,7 +1481,7 @@ ${resourceFields}
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {

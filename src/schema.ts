@@ -182,16 +182,37 @@ export function createdIdPath(schema: Schema, schemas: Record<string, Schema>): 
   return "$.id";
 }
 
+/** Cursor field names we have seen on the wire, most specific first, both casings. */
+export const CURSOR_KEYS = [
+  "next_cursor",
+  "nextCursor",
+  "next_page_token",
+  "nextPageToken",
+  "next_page",
+  "nextPage",
+  "end_cursor",
+  "endCursor",
+  "cursor",
+];
+
+function firstCursorKey(
+  object: Extract<Schema, { kind: "object" }>,
+  keys: readonly string[],
+): string | undefined {
+  return keys.find((key) => object.properties[key]);
+}
+
 export function listCursorPath(schema: Schema, schemas: Record<string, Schema>): string | undefined {
   const object = asObject(schema, schemas);
   if (!object) return undefined;
-  if (object.properties.next_cursor) return "$.next_cursor";
-  if (object.properties.cursor) return "$.cursor";
+  const top = firstCursorKey(object, CURSOR_KEYS);
+  if (top) return `$.${top}`;
   const pagination = object.properties.pagination;
   if (pagination) {
     const inner = asObject(pagination, schemas);
-    if (inner?.properties.next_cursor) return "$.pagination.next_cursor";
-    if (inner?.properties.next) return "$.pagination.next";
+    // A nested `next` is a cursor here; a top-level `next` is usually a link and is read elsewhere.
+    const nested = inner ? firstCursorKey(inner, [...CURSOR_KEYS, "next"]) : undefined;
+    if (nested) return `$.pagination.${nested}`;
   }
   return undefined;
 }
