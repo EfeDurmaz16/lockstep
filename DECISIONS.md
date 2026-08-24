@@ -259,3 +259,33 @@ Every path item entry the compiler refuses is recorded on the IR as `omitted` an
 `inspect`, by `check`, and in the generated README. `head`, `options`, and `trace` stay
 unsupported, and now they are named. A kit that silently covers less than the spec is a
 fidelity failure, and fidelity is the dominant property.
+
+## An idempotency key is the caller's, never the client's (2026-08-25)
+
+Generated clients used to mint a UUID when a write carried no key. That is worthless and it is
+worse than nothing. A key the SDK invents dies with the process, so the retry that matters, the
+one after a crash or a lost response, arrives with a fresh key and buys a second payment. It also
+converted a server that would have refused a keyless write into one that quietly executed it
+twice. On top of that the lookup was case sensitive, so a caller passing the spelling the spec
+declares, `Idempotency-Key`, got a second header appended next to it. In Python that was worse:
+urllib capitalizes header names, both spellings collapsed to one slot, and the caller's key
+disappeared entirely.
+
+The rule now, written once in `src/generate.ts` and emitted into both languages: find the key the
+caller supplied under any casing, remove that entry, and write it back under one canonical
+`idempotency-key`. With no key, send none and let the server fail closed.
+
+Retries follow from the same rule. Without a key an ambiguous failure on a POST or PATCH must not
+be replayed by us, so the default retry budget for a keyless unsafe request is zero. Methods the
+spec declares idempotent, PUT and DELETE, keep theirs: repeating them is safe by definition.
+
+Not done, and deliberately: making the key a required parameter rather than a required member of
+an optional bag, the way Fern does it. It would catch the omission at compile time, and on the
+Natural spec `Idempotency-Key` is required on 42 of 58 write operations. The cost is not the type.
+It is that `headers` sits after the optional `query` slot in both emitted signatures, so a spec
+with both would emit a required parameter after an optional one, which is illegal in TypeScript
+and in Python. Fixing that means reordering the generated contract, which moves every positional
+call the CLI, MCP classic, the pagination wrappers, the scenario runner, and the docs examples
+construct. And the surfaces would have to follow: `lockstep check` proves the CLI equals the SDK,
+so a CLI that can still run a keyless write would break claim 2. Revisit as a contract change with
+its own conformance pass, not as a rider on a transport fix.

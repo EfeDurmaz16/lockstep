@@ -1,0 +1,241 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { spawnPython } from "../src/python-floor.js";
+import { writeGenerated } from "../src/write.js";
+
+// The spec declares the header the way a payments API declares it: required, and capitalized.
+const BANK_SPEC = `openapi: 3.1.0
+info: { title: Bank, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /payments:
+    post:
+      operationId: createPayment
+      summary: Create a payment
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: integer }
+      responses:
+        "200":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, replayed]
+                properties:
+                  id: { type: string }
+                  replayed: { type: boolean }
+`;
+
+const ir = parseOpenApi("bank", BANK_SPEC);
+
+interface Created {
+  id: string;
+  key?: string;
+}
+
+interface Bank {
+  url: string;
+  created: Created[];
+  hits: () => number;
+  close: () => Promise<void>;
+}
+
+function listen(handler: (req: IncomingMessage, res: ServerResponse) => void): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = createServer(handler);
+  return new Promise((done, fail) => {
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        fail(new Error("need a TCP port"));
+        return;
+      }
+      done({
+        url: `http://127.0.0.1:${address.port}`,
+        close: () => new Promise((finish) => server.close(() => finish())),
+      });
+    });
+  });
+}
+
+/** A real payments server: it dedupes on the key it is given and moves money when it is not. */
+async function startBank(): Promise<Bank> {
+  const seen = new Map<string, string>();
+  const created: Created[] = [];
+  let hits = 0;
+  let counter = 0;
+  const server = await listen(async (req, res) => {
+    hits += 1;
+    for await (const _chunk of req) void _chunk;
+    const key = req.headers["idempotency-key"];
+    res.setHeader("content-type", "application/json");
+    if (typeof key === "string" && seen.has(key)) {
+      res.end(JSON.stringify({ id: seen.get(key), replayed: true }));
+      return;
+    }
+    counter += 1;
+    const id = `pay_${counter}`;
+    if (typeof key === "string") seen.set(key, id);
+    created.push({ id, key: typeof key === "string" ? key : undefined });
+    res.end(JSON.stringify({ id, replayed: false }));
+  });
+  return { url: server.url, created, hits: () => hits, close: server.close };
+}
+
+function generateKit(): string {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-idem-"));
+  writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+  return dir;
+}
+
+type BankClient = {
+  lastRequest?: { headers: Record<string, string> };
+  payments: {
+    create: (
+      body: { amount: number },
+      headers?: Record<string, string>,
+      opts?: { maxRetries?: number; idempotencyKey?: string },
+    ) => Promise<{ id: string; replayed: boolean }>;
+  };
+};
+
+async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; token?: string }) => BankClient> {
+  const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    fileName: "sdk.ts",
+  }).outputText;
+  const out = join(dir, ".sdk.js");
+  writeFileSync(out, js);
+  const mod = (await import(pathToFileURL(out).href)) as Record<string, unknown>;
+  return mod.BankClient as new (opts: { baseUrl: string; token?: string }) => BankClient;
+}
+
+function runPy(dir: string, code: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const script = join(dir, "_idem.py");
+  writeFileSync(script, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\n${code}\n`);
+  return new Promise((done, fail) => {
+    const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error("python timed out"));
+    }, 60_000);
+    child.stdout?.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
+describe("a retried write carries the caller's idempotency key", () => {
+  it("TypeScript replays instead of paying twice", async () => {
+    const dir = generateKit();
+    const Client = await loadTsClient(dir);
+    const bank = await startBank();
+    try {
+      const results = [];
+      for (const _attempt of [1, 2]) {
+        // A fresh client every time: a real retry follows a crash, so nothing is carried in memory.
+        const client = new Client({ baseUrl: bank.url, token: "t" });
+        results.push(await client.payments.create({ amount: 10_00 }, { "Idempotency-Key": "order-42" }));
+      }
+      expect(results[1]?.replayed).toBe(true);
+      expect(results[1]?.id).toBe(results[0]?.id);
+      expect(bank.created).toEqual([{ id: "pay_1", key: "order-42" }]);
+    } finally {
+      await bank.close();
+    }
+  }, 60_000);
+
+  it("both Python clients replay instead of paying twice", async () => {
+    const dir = generateKit();
+    const bank = await startBank();
+    try {
+      const result = await runPy(
+        dir,
+        `out = []
+for key, cls in (("order-sync", sdk.BankClient), ("order-async", sdk.AsyncBankClient)):
+    for _attempt in (1, 2):
+        client = cls(${JSON.stringify(bank.url)}, token="t")
+        call = client.payments.create({"amount": 1000}, {"Idempotency-Key": key})
+        out.append(asyncio.run(call) if cls is sdk.AsyncBankClient else call)
+print(json.dumps(out))`,
+      );
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const rows = JSON.parse(result.stdout.trim()) as { id: string; replayed: boolean }[];
+      expect(rows.map((row) => row.replayed)).toEqual([false, true, false, true]);
+      expect(bank.created).toEqual([
+        { id: "pay_1", key: "order-sync" },
+        { id: "pay_2", key: "order-async" },
+      ]);
+    } finally {
+      await bank.close();
+    }
+  }, 120_000);
+
+  it("sends no key and does not replay a write when the caller supplied none", async () => {
+    const dir = generateKit();
+    const Client = await loadTsClient(dir);
+    // A 500 is the ambiguous answer: the payment may already have happened. Without a key
+    // there is nothing to dedupe on, so the client must hand the failure back, not resend.
+    let hits = 0;
+    const server = await listen((_req, res) => {
+      hits += 1;
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "boom" }));
+    });
+    try {
+      const client = new Client({ baseUrl: server.url, token: "t" });
+      await expect(client.payments.create({ amount: 10_00 })).rejects.toMatchObject({ status: 500 });
+      expect(hits).toBe(1);
+      expect(client.lastRequest?.headers["idempotency-key"]).toBeUndefined();
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("never mints a key in either language, and documents the call that carries one", () => {
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).not.toMatch(/randomUUID/);
+    expect(files["sdk.py"]).not.toMatch(/uuid/);
+    // The JSDoc example is what a caller copies, so it carries the key.
+    expect(files["sdk.ts"]).toContain('await client.payments.create({ ... }, { "Idempotency-Key": "your-stable-request-id" })');
+    const readme = files["README.md"] ?? "";
+    expect(readme).toContain("## Idempotency");
+    expect(readme).toContain("`Idempotency-Key` is required on 1 of the 1 write operations");
+    expect(readme).toContain('await client.payments.create({ ... }, { "Idempotency-Key": orderId });');
+  });
+});

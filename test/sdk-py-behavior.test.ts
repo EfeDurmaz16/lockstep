@@ -231,12 +231,12 @@ print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": ro
     }
   });
 
-  it("keeps one Idempotency-Key per POST and honors a caller key", async () => {
+  it("carries the caller key across a retry and invents none without it", async () => {
     const dir = writeHarborPy();
     const keys: string[] = [];
     const server = await listen((req, res) => {
       keys.push(String(req.headers["idempotency-key"] ?? ""));
-      if (keys.length === 1 || keys.length === 3) {
+      if (keys.length <= 2) {
         res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
         res.end(JSON.stringify({ error: "slow" }));
         return;
@@ -247,14 +247,16 @@ print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": ro
     try {
       const result = await runPy(dir, `
 client = Client(${JSON.stringify(server.url)}, "t")
-client.customers.create({"email": "a@b.c", "name": "A"})
+try:
+    client.customers.create({"email": "a@b.c", "name": "A"})
+    raise SystemExit("keyless POST must not be replayed")
+except sdk.RateLimitError:
+    pass
 client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
 print(json.dumps({"ok": True}))
 `);
       expect(result.stderr, result.stderr).toBe("");
-      expect(keys).toEqual([keys[0], keys[0], "evt-9", "evt-9"]);
-      expect(keys[0]).toMatch(/[0-9a-f-]{8,}/i);
-      expect(keys[0]).not.toBe("evt-9");
+      expect(keys).toEqual(["", "evt-9", "evt-9"]);
     } finally {
       await server.close();
     }
@@ -437,12 +439,12 @@ asyncio.run(_main())
     }
   });
 
-  it("keeps one Idempotency-Key per async POST and honors a caller key", async () => {
+  it("carries the caller key across an async retry and invents none without it", async () => {
     const dir = writeHarborPy();
     const keys: string[] = [];
     const server = await listen((req, res) => {
       keys.push(String(req.headers["idempotency-key"] ?? ""));
-      if (keys.length === 1 || keys.length === 3) {
+      if (keys.length <= 2) {
         res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
         res.end(JSON.stringify({ error: "slow" }));
         return;
@@ -458,16 +460,18 @@ import asyncio
 AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)}, "t")
-    await client.customers.create({"email": "a@b.c", "name": "A"})
+    try:
+        await client.customers.create({"email": "a@b.c", "name": "A"})
+        raise SystemExit("keyless POST must not be replayed")
+    except sdk.RateLimitError:
+        pass
     await client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
     print(json.dumps({"ok": True}))
 asyncio.run(_main())
 `,
       );
       expect(result.stderr, result.stderr).toBe("");
-      expect(keys).toEqual([keys[0], keys[0], "evt-9", "evt-9"]);
-      expect(keys[0]).toMatch(/[0-9a-f-]{8,}/i);
-      expect(keys[0]).not.toBe("evt-9");
+      expect(keys).toEqual(["", "evt-9", "evt-9"]);
     } finally {
       await server.close();
     }
