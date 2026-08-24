@@ -1619,7 +1619,11 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
       if (existing !== undefined) delete headers[existing];
       if (supplied !== undefined) headers[${IDEMPOTENCY_HEADER_JSON}] = String(supplied);
     }
-    const maxRetries = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && headers[${IDEMPOTENCY_HEADER_JSON}] !== undefined) ? 2 : 0);
+    const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && headers[${IDEMPOTENCY_HEADER_JSON}] !== undefined) ? 2 : 0);
+    // The key is a ceiling on the budget, not a default the caller can raise past. An unsafe
+    // write the spec does not call idempotent, sent without a key, has nothing to dedupe on,
+    // so an ambiguous 429 or 5xx is handed back rather than replayed.
+    const maxRetries = unsafe && !retry && headers[${IDEMPOTENCY_HEADER_JSON}] === undefined ? 0 : requested;
     this.lastRequest = { method, url: url.toString(), headers, body: payload };
     const timeoutMs = opts?.timeout ?? this.options.timeout ?? 80_000;
     let last: ApiError | undefined;
@@ -1734,7 +1738,9 @@ ${pyApplyAuth(api)}
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
   const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id)
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))`;
+        requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
+        # The key is a ceiling on the budget, not a default the caller can raise past.
+        retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
