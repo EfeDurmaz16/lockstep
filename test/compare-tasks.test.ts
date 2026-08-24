@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMPARE_FAMILIES } from "../src/compare-spec.js";
@@ -18,12 +18,14 @@ import {
   sliceOpCount,
   walkSurface,
 } from "../src/compare-b.js";
+
 import { packageRoot } from "../src/project.js";
 import { emitCompareRaw, rawFunctionName } from "../src/compare-raw.js";
 import { COMPARE_TASK_KINDS, deriveCompareTasks } from "../src/compare-tasks.js";
 import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 
+const hasPrivateBenchmarkSpecs = existsSync(resolve("experiments/benchmark/specs/stripe.spec"));
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 const polar = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
 const poke = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
@@ -188,7 +190,7 @@ describe("compare B runner", () => {
     expect(COMPARE_B_FAMILY_OPPONENTS["handwritten-mature"]).toBe("stripe");
   });
 
-  it("freezes the five K10 slices and picks the matching vendor opponent", () => {
+  it.skipIf(!hasPrivateBenchmarkSpecs)("freezes the five K10 slices and picks the matching vendor opponent", () => {
     const root = packageRoot();
     expect(COMPARE_B_K10_SPECS.map((row) => row.id)).toEqual(["stripe", "polar", "cloudflare", "square", "adyen"]);
     expect([...COMPARE_B_SPECS, ...COMPARE_B_K10_SPECS].map((row) => row.id)).toHaveLength(8);

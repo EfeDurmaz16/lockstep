@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { k14OursFirst, pairWinsOurs, writeK14Prompt, type K14PanelScore } from "../src/kit-panel.js";
@@ -16,6 +16,8 @@ import {
   parityOursFirst,
   scoreParityPanel,
 } from "../src/parity-panel.js";
+
+const hasPrivateBenchmarkSpecs = existsSync(resolve("experiments/benchmark/specs/stripe.spec"));
 
 describe("P4 family-2 panel freeze", () => {
   it("uses the P1 vendor list, not DigitalOcean", () => {
@@ -139,7 +141,7 @@ describe("P4 family-2 panel freeze", () => {
     expect(readFileSync(resolve("experiments/parity/p5/excerpts/anthropic-a.ts"), "utf8")).not.toContain("ackBetaTrue");
   });
 
-  it("scores the three P6 replies as 0/2 and does not clobber family 2", () => {
+  it.skipIf(!hasPrivateBenchmarkSpecs)("scores the three P6 replies as 0/2 and does not clobber family 2", () => {
     const p4 = readFileSync(resolve("experiments/parity/p4/excerpts/anthropic-a.ts"), "utf8");
     const p5 = readFileSync(resolve("experiments/parity/p5/REPORT.md"), "utf8");
     const report = mergeFamily3Replies();

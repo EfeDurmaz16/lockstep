@@ -14,8 +14,13 @@ import {
   rivalBAssignment,
 } from "../src/rival-b.js";
 
+const hasPrivateRivalFixtures =
+  existsSync(resolve("experiments/benchmark/specs/cloudflare.spec")) &&
+  existsSync(resolve("experiments/benchmark/specs/polar.spec")) &&
+  existsSync(resolve("experiments/corpus/snapshots/elevenlabs.json"));
+
 describe("R2 rival B-model declaration", () => {
-  it("freezes Stainless, Speakeasy, and Fern pairs before a score", () => {
+  it.skipIf(!hasPrivateRivalFixtures)("freezes Stainless, Speakeasy, and Fern pairs before a score", () => {
     expect(RIVAL_B_PAIRS.map((row) => [row.id, row.generator])).toEqual([
       ["cloudflare", "stainless"],
       ["polar", "speakeasy"],
@@ -33,7 +38,7 @@ describe("R2 rival B-model declaration", () => {
     expect(readFileSync(resolve("experiments/rival/b-model/DECLARE.md"), "utf8")).toBe(page);
   });
 
-  it("loads the declared slices and derives tasks before scoring", () => {
+  it.skipIf(!hasPrivateRivalFixtures)("loads the declared slices and derives tasks before scoring", () => {
     const root = process.cwd();
     for (const pair of RIVAL_B_PAIRS) {
       if (pair.specKind === "snapshot") {
@@ -50,7 +55,7 @@ describe("R2 rival B-model declaration", () => {
     }
   });
 
-  it("excerpts the task resource, not the first alphabetical vendor file", () => {
+  it.skipIf(!hasPrivateRivalFixtures)("excerpts the task resource, not the first alphabetical vendor file", () => {
     const root = process.cwd();
     const polar = RIVAL_B_PAIRS.find((row) => row.id === "polar");
     const cloudflare = RIVAL_B_PAIRS.find((row) => row.id === "cloudflare");

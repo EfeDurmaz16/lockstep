@@ -55,6 +55,10 @@ function runPy(
   });
 }
 
+function withoutUvSetup(stderr: string): string {
+  return stderr.replace(/^Installed \d+ packages in \d+ms\n?/gm, "");
+}
+
 function listen(handler: (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => void): Promise<{ url: string; close: () => Promise<void> }> {
   const server = createServer(handler);
   return new Promise((done, fail) => {
@@ -101,7 +105,7 @@ print(json.dumps({"auth": (client.last_request or {}).get("headers", {}).get("au
 `,
         { LOCKSTEP_TOKEN: "harbor_test_should_not_leak_xxxxxxxx" },
       );
-      expect(result.stderr, result.stderr).toBe("");
+      expect(withoutUvSetup(result.stderr), result.stderr).toBe("");
       expect(JSON.parse(result.stdout)).toEqual({ auth: null });
       expect(seen).toEqual([""]);
     } finally {

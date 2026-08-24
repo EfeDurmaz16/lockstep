@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   classifyFailure,
@@ -10,6 +12,8 @@ import {
 import { VENDOR_NOT_COMPARABLE } from "../src/compare-b.js";
 import { COMPARE_OPPONENTS } from "../src/compare-spec.js";
 import { recordedOpenApiGeneratorCommand } from "../src/compare-generator.js";
+
+const hasPrivateBenchmarkSpecs = existsSync(resolve("experiments/benchmark/specs/stripe.spec"));
 
 describe("compare mechanical axes", () => {
   it("pairs specs mechanically and marks vendor proof as absent", () => {
@@ -32,7 +36,7 @@ describe("compare mechanical axes", () => {
     expect(classifyFailure(new Error("boom"))).toBe("raw throw Error");
   });
 
-  it("runs D F G H I for lockstep and raw-fetch on Harbor", async () => {
+  it.skipIf(!hasPrivateBenchmarkSpecs)("runs D F G H I for lockstep and raw-fetch on Harbor", async () => {
     const report = await runCompareMech({
       opponents: ["lockstep", "raw-fetch", "stripe"],
       generator: false,
@@ -60,7 +64,7 @@ describe("compare mechanical axes", () => {
     expect(text).toContain("NOT COMPARABLE");
   }, 60_000);
 
-  it("covers every frozen opponent when the full matrix is requested", async () => {
+  it.skipIf(!hasPrivateBenchmarkSpecs)("covers every frozen opponent when the full matrix is requested", async () => {
     const report = await runCompareMech({
       generator: false,
       install: false,
