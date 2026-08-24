@@ -252,3 +252,26 @@ A signed timestamp is required, not optional. `signedPayload` must name `{timest
 Hex digests only, and one signature per delivery header. Stripe-style structured headers that pack `t=` and several versioned signatures into one value need a per-vendor grammar and are refused rather than half-parsed. Base64 was dropped for the same reason as any unused knob.
 
 TypeScript and Python get a verifier. Go does not. The language freeze is untouched: there is no proof in a language we do not run, and an unexecuted constant-time comparison in a security path is worse than an absent one.
+
+## HTTP QUERY, and no operation is dropped in silence (2026-08-24)
+
+The compiler models six methods: get, post, put, patch, delete, and query. OpenAPI 3.2
+names `query` as a path item operation, and QUERY is a safe, idempotent read that carries
+a request body. That is one method, not a new language and not a new surface, so the
+language freeze is untouched.
+
+QUERY ships across every surface or not at all. A QUERY operation executes on the reference
+server, the generated TypeScript client, both generated Python clients, Go, the CLI `--body`
+flag, and MCP execute. `test/http-query.test.ts` proves TypeScript, sync Python, async
+Python, the CLI, and MCP execute all agree with HTTP for one QUERY call against a real
+server. The generated transports treat QUERY as safe: it carries no idempotency key,
+because a key on a read is a claim about a write that never happens.
+
+A QUERY operation classifies as an action. Pagination is not attached to it, `diff --observe`
+does not probe it, and `trust` does not auto-probe it, because all three would have to send a
+body to read. GET keeps that ground. That is fail closed, not a gap we hid.
+
+Every path item entry the compiler refuses is recorded on the IR as `omitted` and printed by
+`inspect`, by `check`, and in the generated README. `head`, `options`, and `trace` stay
+unsupported, and now they are named. A kit that silently covers less than the spec is a
+fidelity failure, and fidelity is the dominant property.

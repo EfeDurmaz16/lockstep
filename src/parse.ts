@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, normalize, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { HTTP_METHODS } from "./ir.js";
 import type {
   ApiIR,
   AuthScheme,
   Discriminator,
   HttpMethod,
+  Omission,
   Operation,
   OperationKind,
   Pagination,
@@ -18,7 +20,8 @@ import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from ".
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
-const METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete"];
+/** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
+const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 type Json = Record<string, unknown>;
 
@@ -440,10 +443,20 @@ export function parseOpenApi(
     stream: boolean;
   }> = [];
 
+  const omitted: Omission[] = [];
   for (const [path, rawItem] of Object.entries(paths)) {
     const item = deref(doc, rawItem);
-    if (!isRecord(item)) continue;
-    for (const method of METHODS) {
+    if (!isRecord(item)) {
+      omitted.push({ path, reason: "path item is not an object" });
+      continue;
+    }
+    // Spec order, so the omissions read in the order the author wrote them.
+    for (const [method, raw] of Object.entries(item)) {
+      if (!PATH_ITEM_METHODS.includes(method)) continue;
+      if (!isRecord(raw)) omitted.push({ method, path, reason: "operation is not an object" });
+      else if (!(HTTP_METHODS as string[]).includes(method)) omitted.push({ method, path, reason: "method not supported" });
+    }
+    for (const method of HTTP_METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
       const kind = inferKind(method, path);
@@ -535,7 +548,8 @@ export function parseOpenApi(
       success: item.success,
       successStatus: item.successStatus,
       destructive: item.method === "delete",
-      idempotent: item.method === "get" || item.method === "put" || item.method === "delete",
+      idempotent:
+        item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",
       summary: asString(item.op.summary) || undefined,
       description: asString(item.op.description) || undefined,
       successDescription: item.successDescription,
@@ -560,6 +574,7 @@ export function parseOpenApi(
       ? { webhooks: { events: webhooks, ...(webhookSignature ? { signature: webhookSignature } : {}) } }
       : {}),
     schemas,
+    ...(omitted.length ? { omitted } : {}),
     source: {
       openapi: asString(doc.openapi, asString(doc.swagger, "unknown")),
       pathCount: Object.keys(paths).length,

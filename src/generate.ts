@@ -1,6 +1,6 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
-import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
+import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
@@ -1585,7 +1585,7 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
       if (parts.length) headers.cookie = parts.join("; ");
     }
-    const unsafe = method !== "GET";
+    const unsafe = method !== "GET" && method !== "QUERY";
     const maxRetries = opts?.maxRetries ?? this.options.maxRetries ?? (retry || unsafe ? 2 : 0);
     if (unsafe && (maxRetries > 0 || opts?.idempotencyKey)) {
       headers["idempotency-key"] = opts?.idempotencyKey ?? headers["idempotency-key"] ?? globalThis.crypto.randomUUID();
@@ -2147,7 +2147,7 @@ ${stream
 
     def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
-        unsafe = method != "GET"
+        unsafe = method not in ("GET", "QUERY")
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
@@ -2196,13 +2196,13 @@ ${pyApplyAuth(api)}
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
                 headers["cookie"] = cookie
-        if method != "GET" and (retries > 0 or idempotency_key):
+        if method not in ("GET", "QUERY") and (retries > 0 or idempotency_key):
             headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
         return url, headers, data
 
     def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
-        unsafe = method != "GET"
+        unsafe = method not in ("GET", "QUERY")
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "application/json", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
@@ -2287,7 +2287,7 @@ ${stream
     async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
-        unsafe = method != "GET"
+        unsafe = method not in ("GET", "QUERY")
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
@@ -2340,14 +2340,14 @@ ${pyApplyAuth(api)}
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
                 headers["cookie"] = cookie
-        if method != "GET" and (retries > 0 or idempotency_key):
+        if method not in ("GET", "QUERY") and (retries > 0 or idempotency_key):
             headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
         return url, headers, data
 
     async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
         import httpx
-        unsafe = method != "GET"
+        unsafe = method not in ("GET", "QUERY")
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "application/json", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
@@ -3190,6 +3190,15 @@ function generateDocs(api: ApiIR): string {
     `- Base URL: ${api.baseUrl}`,
     `- Auth: ${authLabel(api)}`,
     `- Operations: ${api.source.operationCount}`,
+    ...(api.omitted?.length
+      ? [
+          `- Omitted operations: ${api.omitted.length}`,
+          "",
+          "These are declared in the spec and are not in this kit:",
+          "",
+          ...api.omitted.map((row) => `- ${omissionLine(row)}`),
+        ]
+      : []),
     "",
     `The pip name is \`${packageSlug(api)}\`. The import is \`sdk\`.`,
     "",
