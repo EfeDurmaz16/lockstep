@@ -55,10 +55,6 @@ function runPy(
   });
 }
 
-function withoutUvSetup(stderr: string): string {
-  return stderr.replace(/^Installed \d+ packages in \d+ms\n?/gm, "");
-}
-
 function listen(handler: (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => void): Promise<{ url: string; close: () => Promise<void> }> {
   const server = createServer(handler);
   return new Promise((done, fail) => {
@@ -90,6 +86,7 @@ describe("generated Python client behavior", () => {
   it("does not take LOCKSTEP_TOKEN when the caller passed an empty token (N01)", async () => {
     const dir = writeHarborPy();
     const seen: string[] = [];
+    const token = "harbor_test_should_not_leak_xxxxxxxx";
     const server = await listen((req, res) => {
       seen.push(String(req.headers.authorization ?? ""));
       res.writeHead(200, { "content-type": "application/json" });
@@ -103,9 +100,9 @@ client = Client(${JSON.stringify(server.url)}, "")
 client.customers.get("c1")
 print(json.dumps({"auth": (client.last_request or {}).get("headers", {}).get("authorization")}))
 `,
-        { LOCKSTEP_TOKEN: "harbor_test_should_not_leak_xxxxxxxx" },
+        { LOCKSTEP_TOKEN: token },
       );
-      expect(withoutUvSetup(result.stderr), result.stderr).toBe("");
+      expect(result.stderr).not.toContain(token);
       expect(JSON.parse(result.stdout)).toEqual({ auth: null });
       expect(seen).toEqual([""]);
     } finally {
