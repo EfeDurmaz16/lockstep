@@ -63,10 +63,11 @@ The four claims also pass on Harbor and the frozen local slices. The cold start 
 
 ## Verification
 
-- `pnpm check`: green, 507 passed and 3 skipped.
+- `pnpm check`: green, 513 passed and 3 skipped.
 - M3C small: 24/24 in `experiments/cleanup/m3c-small.json`.
 - M3C mid: 23/23 in `experiments/cleanup/m3c-mid.json`.
 - M3CFULL: 51/51 in `experiments/cleanup/m3c-large-a.json` and `experiments/cleanup/m3c-large-b.json`.
+- Corpus falsification: Widget turns red on a generated Python route defect, Harbor turns red on a harness-observed path mismatch, and Customer turns red on a live response-schema lie.
 - MD 98.8 on the frozen old DOC-01 rule and 100 on the current rule. ME 82.2 after rescoring all five vendors with the current rule.
 - MI incidents 60/60 and rules 10/10.
 - Harbor lockfile stability and deterministic-byte tests pass.
