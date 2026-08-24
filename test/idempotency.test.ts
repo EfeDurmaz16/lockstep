@@ -260,6 +260,43 @@ print(json.dumps(out))`,
     }
   }, 60_000);
 
+  it("refuses an explicit retry budget on a keyless write in both Python clients", async () => {
+    const dir = generateKit();
+    // Same rule as the TypeScript ceiling, and the Python transport is a separate emitter,
+    // so it needs its own proof rather than an argument by symmetry.
+    let hits = 0;
+    const server = await listen((_req, res) => {
+      hits += 1;
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "boom" }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `out = []
+for cls in (sdk.BankClient, sdk.AsyncBankClient):
+    for headers in (None, {"Idempotency-Key": "order-1"}):
+        client = cls(${JSON.stringify(server.url)}, token="t", max_retries=3)
+        try:
+            if cls is sdk.AsyncBankClient:
+                asyncio.run(client.payments.create({"amount": 1000}, headers))
+            else:
+                client.payments.create({"amount": 1000}, headers)
+        except Exception as err:
+            out.append(type(err).__name__)
+print(json.dumps(out))`,
+      );
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      // Four calls: sync keyless, sync keyed, async keyless, async keyed.
+      // 1 + 4 + 1 + 4. The keyless pair ignores the budget, the keyed pair keeps it.
+      expect(JSON.parse(result.stdout.trim()), "every call must surface the 500").toHaveLength(4);
+      expect(hits, "keyless writes ignore the budget, keyed writes keep it").toBe(10);
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
+
   it("never mints a key in either language, and documents the call that carries one", () => {
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     expect(files["sdk.ts"]).not.toMatch(/randomUUID/);
