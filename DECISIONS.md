@@ -443,3 +443,78 @@ an advisory field does not earn an IR field plus four emitters plus a reference 
 If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
 `CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
 and read by `pageExhausted` so the oracle and the client agree.
+
+## A GraphQL `errors` array is a failure, and it carries its partial data (2026-08-25)
+
+The GraphQL entry left one question that the transport work does not answer on its own. A GraphQL
+failure is HTTP 200 with an `errors` array and possibly a usable `data`, so an operation that ran
+and an operation that failed arrive with the same status, and claim 4 has nothing to read.
+
+The rule: a non-empty `errors` array is a failure on every surface, whatever the status code and
+whatever `data` came with it, and the failure carries the partial `data`. `src/graphql.ts` holds
+the one reader, `readGraphqlResponse(body, field)`. It returns `data[field]` or throws
+`GraphqlError`, which carries `errors` and whatever `data` arrived. A `data[field]` of `null` that
+nobody complained about is a value. A `data[field]` that never arrived is a failure. Non-2xx never
+reaches the reader: a transport failure stays a transport failure, as already written.
+
+### Why not leave the client conventional and have the harness read the body
+
+That puts the knowledge in the thing we run and not in the thing the customer runs. The four
+claims exist to test a surface, not to compensate for one. Two of them, "CLI equals SDK JSON" and
+"MCP execute agrees with the SDK", compare surfaces to each other and never see the docs check, so
+a rule that lives only in the harness does not reach them at all. And a shipped client that returns
+a value from a call the server complained about is the quiet lie the rest of this compiler exists
+to prevent. Fidelity is the dominant property. It is not a property of the test bench.
+
+### Why not raise only when the requested field's data is absent
+
+It reads well and it does not survive contact with the code.
+
+The IR cannot answer the question. `wrapLike` re-applies a non-null wrapper only to a schema that
+carries `nullable`, and a named composite compiles to `{ kind: "ref", name }`, which does not. So
+`issue: Issue!` and a nullable `issue: Issue` produce the same `success` schema, and the reference
+server answers a missing entity with `data: { issue: null }` where the spec's null propagation
+wants `data: null`. A verdict that turns on that difference needs a nullability the IR does not
+carry and a propagation the server does not do. That is true on our own server before it is true
+on a customer's.
+
+The data does not carry the answer either. `test/graphql.test.ts` arms a resolver failure on
+`Issue.assignee` and compares the two bodies over real HTTP: the `data` is identical, because a
+nullable field reads null whether nobody was assigned or the resolver threw. Only `errors` differs.
+Separating the two means walking `errors[].path` against the emitted selection in four surfaces to
+answer what `errors.length` already answered.
+
+And it invents a third outcome. The CLI has an exit code and a JSON document. MCP execute has a
+result or an error. Carrying value-with-complaint across four surfaces means a GraphQL-only
+envelope, and then "CLI equals SDK JSON" is comparing a shape that exists for one input format.
+
+Its motive was right and is kept. The data is not discarded, it rides on the error as
+`GraphqlError.data`.
+
+### Raising is not the odd choice it looked like
+
+The premise that raising diverges from the ecosystem is wrong. `graphql-request` throws
+`ClientError` when `result.errors` is a non-empty array and hands the whole response, partial
+`data` included, to the error. Apollo Client's default `errorPolicy` is `none`, which discards the
+partial data and reports the error; keeping it is the opt-in `all`. Python `gql` raises
+`TransportQueryError` carrying both. Returning partial data on a complaint is the configured
+behavior, not the default.
+
+### What stage five must do to honor it
+
+1. Every emitter sends `{ query: document, variables: body }` and unwraps through one reader per
+   language, not four hand-written unwrappers.
+2. TypeScript and Python get the `GraphqlError` equivalent, carrying `errors` and the partial
+   `data`. The CLI exits non-zero and prints both. MCP execute returns an error result carrying
+   both.
+3. `errors` is never mapped onto a synthetic HTTP status. Retries key off status, 200 does not
+   retry, and a resolver failure dressed up as a 500 puts a mutation back on the wire. A lost read
+   is recoverable. A repeated `issueCreate` is not.
+4. "Documented examples run" needs no GraphQL branch. `runDocsExamples` reads the example process's
+   exit status, and under this rule an example that met `errors` exits non-zero.
+
+The reference server already answers the three shapes to test against: `errors` with no `data` for
+a document it refuses, `errors` with the field null for a missing entity, and `errors` beside
+usable data through `armFieldError`, which is fault injection in the same style as `armRateLimit`
+and `armConflict` because a resolver failure has no other way to happen on a server with no
+failing resolvers.
