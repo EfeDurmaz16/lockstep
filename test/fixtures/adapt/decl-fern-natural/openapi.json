@@ -1,0 +1,1473 @@
+{
+ "openapi": "3.1.1",
+ "info": {
+  "title": "Natural API",
+  "version": "0.2.0"
+ },
+ "servers": [
+  {
+   "url": "https://api.natural.com",
+   "description": "Production"
+  }
+ ],
+ "paths": {
+  "/agents": {
+   "post": {
+    "operationId": "agents.create",
+    "tags": [
+     "Agents"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "get": {
+    "operationId": "agents.list",
+    "tags": [
+     "Agents"
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "enum": [
+        "ACTIVE",
+        "REVOKED"
+       ],
+       "type": "string"
+      },
+      "allowEmptyValue": true,
+      "allowReserved": true
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 50
+      },
+      "allowEmptyValue": true,
+      "allowReserved": true
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 1024
+      },
+      "allowEmptyValue": true,
+      "allowReserved": true
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/agents/{agentId}": {
+   "get": {
+    "operationId": "agents.get",
+    "tags": [
+     "Agents"
+    ],
+    "parameters": [
+     {
+      "name": "agentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^agt_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "patch": {
+    "operationId": "agents.update",
+    "tags": [
+     "Agents"
+    ],
+    "parameters": [
+     {
+      "name": "agentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^agt_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "delete": {
+    "operationId": "agents.remove",
+    "tags": [
+     "Agents"
+    ],
+    "parameters": [
+     {
+      "name": "agentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^agt_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/parties/me": {
+   "get": {
+    "operationId": "parties.get",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "patch": {
+    "operationId": "parties.update",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/parties/me/members": {
+   "get": {
+    "operationId": "parties.listMembers",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "maxLength": 1024
+      },
+      "allowEmptyValue": true,
+      "allowReserved": true
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 50
+      },
+      "allowEmptyValue": true,
+      "allowReserved": true
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/parties/{partyId}/compliance": {
+   "get": {
+    "operationId": "parties.getCompliance",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "partyId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^pty_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/parties/me/handle": {
+   "put": {
+    "operationId": "parties.setHandle",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/parties/me/limits": {
+   "get": {
+    "operationId": "parties.getLimits",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "put": {
+    "operationId": "parties.setLimits",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "delete": {
+    "operationId": "parties.disableLimits",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/parties/me/members/{userId}": {
+   "delete": {
+    "operationId": "parties.removeMember",
+    "tags": [
+     "Parties"
+    ],
+    "parameters": [
+     {
+      "name": "userId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^usr_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets": {
+   "get": {
+    "operationId": "wallets.list",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "partyId",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^pty_[0-9a-f]{32}$"
+      },
+      "allowEmptyValue": true,
+      "allowReserved": true
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "post": {
+    "operationId": "wallets.create",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}": {
+   "get": {
+    "operationId": "wallets.get",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "patch": {
+    "operationId": "wallets.update",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}/default": {
+   "post": {
+    "operationId": "wallets.setDefault",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}/freeze": {
+   "post": {
+    "operationId": "wallets.freeze",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}/unfreeze": {
+   "post": {
+    "operationId": "wallets.unfreeze",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}/agents": {
+   "post": {
+    "operationId": "wallets.attachAgent",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   },
+   "get": {
+    "operationId": "wallets.listAgents",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}/agents/{agentId}/default": {
+   "post": {
+    "operationId": "wallets.setAgentDefaultWallet",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "agentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^agt_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  },
+  "/wallets/{walletId}/agents/{agentId}": {
+   "delete": {
+    "operationId": "wallets.detachAgent",
+    "tags": [
+     "Wallets"
+    ],
+    "parameters": [
+     {
+      "name": "walletId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^wal_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "agentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^agt_[0-9a-f]{32}$"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 255
+      }
+     },
+     {
+      "name": "X-Agent-ID",
+      "in": "header",
+      "required": false,
+      "deprecated": true,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 36,
+         "pattern": "^agt_[0-9a-f]{32}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "X-Instance-ID",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 1024
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {}
+    }
+   }
+  }
+ }
+}

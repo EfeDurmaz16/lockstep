@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 
 const SKIP_DIRS = new Set([
@@ -41,6 +41,30 @@ const SKIP_METHODS = new Set([
   "paginate",
   "defaults",
   "endpoint",
+]);
+
+// Plumbing the root client exposes next to its resources. Only skipped at the
+// root: `get` on a sub-resource is a real operation, `client.get(path)` is not.
+const ROOT_PLUMBING = new Set([
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "head",
+  "options",
+  "trace",
+  "fetch",
+  "buildurl",
+  "buildrequest",
+  "withoptions",
+  "withrawresponse",
+  "getapilist",
+  "requestapilist",
+  "passthrough",
+  "credentials",
+  "logger",
+  "log",
 ]);
 
 const FILE_PREFIX_SKIP = new Set([
@@ -231,7 +255,131 @@ export function declarationPathsFromPackage(pkgDir: string, extraRoots: string[]
   return [...new Set(paths)];
 }
 
+function manifestTypeCandidates(value: unknown, out: string[]): void {
+  if (typeof value === "string") {
+    if (value.endsWith(".d.ts") || value.endsWith(".d.mts") || value.endsWith(".d.cts")) out.push(value);
+    return;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+  const record = value as Record<string, unknown>;
+  for (const key of ["types", "typings", "require", "import", "node", "default"]) {
+    if (key in record) manifestTypeCandidates(record[key], out);
+  }
+}
+
+/** The declaration file a consumer's compiler would load for `import pkg from "pkg"`. */
+export function packageTypesEntry(pkgDir: string): string | undefined {
+  const candidates: string[] = [];
+  try {
+    const manifest = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as Record<string, unknown>;
+    const exportsField = manifest.exports;
+    if (exportsField && typeof exportsField === "object" && !Array.isArray(exportsField)) {
+      const root = (exportsField as Record<string, unknown>)["."] ?? exportsField;
+      manifestTypeCandidates(root, candidates);
+    }
+    manifestTypeCandidates(manifest.types, candidates);
+    manifestTypeCandidates(manifest.typings, candidates);
+  } catch {
+    /* no manifest: fall through to the conventional entries */
+  }
+  candidates.push("index.d.ts", "dist/index.d.ts", "dist/cjs/index.d.ts", "dist/esm/index.d.ts");
+  for (const candidate of candidates) {
+    const path = resolve(pkgDir, candidate);
+    if (existsSync(path)) return path;
+  }
+  return undefined;
+}
+
+const ENTRY_COMPILER_OPTIONS: ts.CompilerOptions = {
+  noEmit: true,
+  skipLibCheck: true,
+  skipDefaultLibCheck: true,
+  target: ts.ScriptTarget.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  module: ts.ModuleKind.ESNext,
+  types: [],
+};
+
+interface RootSurface {
+  name: string;
+  aliased: boolean;
+  paths: string[];
+}
+
+/**
+ * Reads the client surface out of a package's shipped declarations. Nothing is
+ * imported and no constructor runs: prototype getters that lazily build a
+ * sub-client are just typed members here, which an instantiated object hides.
+ */
+export function declarationPathsFromEntry(entry: string): string[] {
+  const program = ts.createProgram([entry], ENTRY_COMPILER_OPTIONS);
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry);
+  const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
+  if (!moduleSymbol) return [];
+
+  const shipped = (symbol: ts.Symbol): boolean =>
+    (symbol.declarations ?? []).some((decl) => !program.isSourceFileDefaultLibrary(decl.getSourceFile()));
+
+  const instanceTypeOf = (symbol: ts.Symbol): ts.Type | undefined => {
+    if (symbol.flags & ts.SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
+    // `export = StripeConstructor` and other `new (): Client` factory shapes.
+    const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
+    if (!decl) return undefined;
+    const ctors = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
+    return ctors[0]?.getReturnType();
+  };
+
+  const roots = new Map<ts.Symbol, RootSurface>();
+  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+    const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+    if (roots.has(symbol) || !shipped(symbol)) continue;
+    const instance = instanceTypeOf(symbol);
+    if (!instance) continue;
+    const exportName = exported.getName();
+    const paths: string[] = [];
+    const visited = new Set<ts.Symbol>();
+    const walk = (type: ts.Type, prefix: string, depth: number): void => {
+      if (depth > 4 || paths.length > 4000) return;
+      for (const prop of checker.getPropertiesOfType(type)) {
+        const name = prop.getName();
+        if (name.startsWith("_") || SKIP_METHODS.has(name)) continue;
+        if (depth === 0 && ROOT_PLUMBING.has(name.toLowerCase())) continue;
+        const decl = prop.valueDeclaration ?? prop.declarations?.[0];
+        if (!decl) continue;
+        if (ts.getCombinedModifierFlags(decl) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
+        if (program.isSourceFileDefaultLibrary(decl.getSourceFile())) continue;
+        const propType = checker.getTypeOfSymbolAtLocation(prop, decl);
+        const next = prefix ? `${prefix}.${name}` : name;
+        if (checker.getSignaturesOfType(propType, ts.SignatureKind.Call).length > 0) {
+          paths.push(next);
+          continue;
+        }
+        // Descend only into types the package itself declares. A `number` or a
+        // `Headers` resolves into the default library, and walking one invents
+        // methods the API never had.
+        const propSymbol = propType.getSymbol();
+        if (!propSymbol || visited.has(propSymbol) || !shipped(propSymbol)) continue;
+        visited.add(propSymbol);
+        walk(propType, next, depth + 1);
+      }
+    };
+    walk(instance, "", 0);
+    roots.set(symbol, { name: exportName, aliased: exportName === "default" || exportName === "export=", paths });
+  }
+
+  const ranked = [...roots.values()].sort(
+    (a, b) => b.paths.length - a.paths.length || Number(b.aliased) - Number(a.aliased) || a.name.localeCompare(b.name),
+  );
+  return ranked[0]?.paths ?? [];
+}
+
 export function declarationPathsForPackage(pkgDir: string, sandbox?: string): string[] {
+  const entry = packageTypesEntry(pkgDir);
+  if (entry) {
+    const fromEntry = declarationPathsFromEntry(entry);
+    if (fromEntry.length > 0) return fromEntry;
+  }
   const extras: string[] = [];
   if (sandbox) {
     for (const name of importedPackages(pkgDir)) {
@@ -239,4 +387,10 @@ export function declarationPathsForPackage(pkgDir: string, sandbox?: string): st
     }
   }
   return declarationPathsFromPackage(pkgDir, extras);
+}
+
+/** True when the package ships any .d.ts, so a failure is a read problem and not an absence. */
+export function hasDeclarations(pkgDir: string): boolean {
+  if (packageTypesEntry(pkgDir)) return true;
+  return collectDts(pkgDir, existsSync(join(pkgDir, "esm"))).length > 0;
 }
