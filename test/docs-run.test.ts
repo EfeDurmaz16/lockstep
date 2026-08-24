@@ -74,6 +74,32 @@ describe("executable docs", () => {
     }
   });
 
+  // A type lie the transpiler drops on the floor: the annotation is wrong, the emitted JS is
+  // identical, and the printed JSON still matches the documented output.
+  it("fails when a documented TypeScript example does not typecheck", async () => {
+    const files = generateSurfaces(harbor).files;
+    const lie = (files["README.md"] ?? "").replace(
+      'const row = await client.customers.get("customer_1");',
+      'const row: { id: number } = await client.customers.get("customer_1");',
+    );
+    expect(lie).toContain("{ id: number }");
+    const server = await startReferenceServer(harbor);
+    try {
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-type-lie",
+        readme: lie,
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.ok).toBe(false);
+      expect(report.examples.find((row) => row.lang === "ts")?.detail).toMatch(/does not typecheck/);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("fails when a Go example is unlabeled", async () => {
     const files = generateSurfaces(harbor).files;
     const unlabeled = (files["README.md"] ?? "").replace("// unrunnable\npackage main", "package main");

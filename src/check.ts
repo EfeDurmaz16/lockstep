@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -16,6 +15,9 @@ import { startReferenceServer } from "./serve.js";
 import { executeScenario, type ClientTarget } from "./scenario.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
+import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
+
+export { strictTypeErrors, type KitTypeError } from "./typecheck.js";
 
 export interface ClaimResult {
   id: "1" | "2" | "3" | "4";
@@ -68,54 +70,6 @@ function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
 
 function asOptions(limitOrOptions: number | CheckOptions): CheckOptions {
   return typeof limitOrOptions === "number" ? { limit: limitOrOptions } : limitOrOptions;
-}
-
-export interface KitTypeError {
-  file: string;
-  line: number;
-  message: string;
-}
-
-/** The `node_modules/@types` that holds node's ambient globals, from this install or from the project being checked. */
-function nodeTypeRoot(): string | undefined {
-  for (const anchor of [import.meta.url, join(process.cwd(), "package.json")]) {
-    try {
-      return dirname(dirname(createRequire(anchor).resolve("@types/node/package.json")));
-    } catch {
-      continue;
-    }
-  }
-  return undefined;
-}
-
-/**
- * Strict type errors across the generated TypeScript surfaces in `dir`.
- * Undefined when node's ambient types did not resolve, which callers must report as
- * unverified rather than as clean: a strict program without them cannot tell a real error
- * from a missing global.
- */
-export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
-  const typeRoot = nodeTypeRoot();
-  if (!typeRoot) return undefined;
-  const program = ts.createProgram(
-    names.map((name) => join(dir, name)),
-    {
-      allowImportingTsExtensions: true,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      noEmit: true,
-      skipLibCheck: true,
-      strict: true,
-      target: ts.ScriptTarget.ES2022,
-      typeRoots: [typeRoot],
-      types: ["node"],
-    },
-  );
-  return ts.getPreEmitDiagnostics(program).map((diagnostic) => ({
-    file: diagnostic.file ? basename(diagnostic.file.fileName) : "",
-    line: diagnostic.file && diagnostic.start !== undefined ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1 : 0,
-    message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
-  }));
 }
 
 function formatTypeErrors(errors: KitTypeError[]): string {

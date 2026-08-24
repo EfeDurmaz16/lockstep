@@ -482,3 +482,10 @@ pnpm it stays inside lockstep's own tree. That is the price of a gate that runs.
 Claims 2 and 3 now say `strict typecheck clean` when the gate ran. `test/install.test.ts` asserts
 that string in the packed-install output, so a future change that quietly stops typechecking a
 consumer's kit turns that test red instead of passing.
+
+Claim 4 was the third site of the same disease. `src/docs-run.ts` transpiled each documented
+TypeScript example and ran it, so an example with wrong annotations printed the documented JSON
+and scored green. It typechecks now, against the generated `sdk.ts`, before it runs. Errors inside
+`sdk.ts` are filtered out and left to claims 2 and 3, so one known generator bug is reported by one
+gate rather than by three. `strictTypeErrors` moved to `src/typecheck.ts` for that, because
+`check.ts` already imports `docs-run.ts` and the alternative was an import cycle.
