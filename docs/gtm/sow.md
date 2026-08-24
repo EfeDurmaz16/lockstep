@@ -19,6 +19,6 @@
 
 **Maintenance.** Regenerate plus conformance plus drift on every spec change.
 
-**Not promised.** A green suite on every public spec. M3C is 22/24 on the 24 corpus specs with 30 or fewer operations, 18/23 on the 23 specs with 31 to 100 operations, and 38/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. A blind-panel win against the frozen vendor list (earlier MB 2/13; MBF 0/7 after the shared-resource picker). A taste win over Stainless, Speakeasy, or Fern (mapped B-model is 47/48 vs 47/48). Executed Go.
+**Not promised.** A green suite on every public spec. M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. A blind-panel win against the frozen vendor list (earlier MB 2/13; MBF 0/7 after the shared-resource picker). A taste win over Stainless, Speakeasy, or Fern (mapped B-model is 47/48 vs 47/48). Executed Go.
 
 **Also available.** A $5,000 audit of published clients vs sandbox HTTP. Credit 100% if they buy a kit within 60 days. That SOW is not this one.

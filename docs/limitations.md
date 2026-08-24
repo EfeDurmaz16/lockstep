@@ -23,7 +23,9 @@ This is the only open Lockstep defect in the cleanup inventory.
 ## Evidence boundaries
 
 - M3CFULL is 51/51 on the frozen corpus over 100 operations. Seven rows came from harness repairs and six from generator repairs.
-- Other frozen size bands remain 22/24 at 30 or fewer operations and 18/23 from 31 to 100. The large band started this cleanup at 38/51. The old first-ten sample was 7/10 and is not the full-band metric.
+- The frozen small band is 24/24 at 30 or fewer operations. The mid band is 23/23 from 31 to 100. The large band started this cleanup at 38/51. The old first-ten sample was 7/10 and is not the full-band metric.
+- Current row evidence is in `experiments/cleanup/m3c-small.json`, `m3c-mid.json`, `m3c-large-a.json`, and `m3c-large-b.json`. The older `results.m3c-*` files are the pre-cleanup baseline.
+- The pushed `v0.2.0` tag predates the delayed small and mid-band correction.
 - MD is 100 on the frozen generated-kit DX set.
 - Harbor is a reference environment, not a customer.
 - Polar, Jikan, Whop, GitHub, and the public corpus are external validation, not customers.
