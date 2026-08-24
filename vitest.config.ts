@@ -1,12 +1,16 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
 
-// Conformance tests are not cheap threads. Each one starts a real HTTP server,
-// generates a kit, compiles TypeScript and spawns Python. One worker per logical
-// core oversubscribes the few fast cores underneath and the heaviest files blow
-// their timeout while doing nothing wrong. Half is stable and no slower in wall
-// clock, because the work was never thread-bound.
-const maxWorkers = Math.max(2, Math.floor(availableParallelism() / 2));
+export function maxWorkersFor(available: number): number {
+  const vitestDefault = Math.max(available - 1, 1);
+  const halfAvailable = Math.max(Math.floor(available / 2), 1);
+  return Math.min(vitestDefault, halfAvailable);
+}
+
+// Conformance files start real HTTP servers, generate kits, compile TypeScript
+// and spawn Python. Fewer workers reduce resource contention without claiming
+// that concurrent scheduling is deterministic.
+const maxWorkers = maxWorkersFor(availableParallelism());
 
 export default defineConfig({
   test: {
