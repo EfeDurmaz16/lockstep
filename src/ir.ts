@@ -3,6 +3,12 @@ export type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "query";
 /** The methods the compiler models. Every scan of an OpenAPI path item reads this list, not its own copy. */
 export const HTTP_METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete", "query"];
 
+/** Methods that create nothing, so a generated client never sends an idempotency key on one. */
+export const SAFE_METHODS = ["GET", "QUERY"] as const;
+
+/** The one wire spelling a generated transport writes the key under, whatever casing the caller used. */
+export const IDEMPOTENCY_HEADER = "idempotency-key";
+
 export type OperationKind =
   | "list"
   | "get"

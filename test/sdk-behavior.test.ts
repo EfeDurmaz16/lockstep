@@ -185,12 +185,12 @@ describe("generated TypeScript client behavior", () => {
     }
   });
 
-  it("keeps one Idempotency-Key per call and does not overwrite a caller key (TS-05)", async () => {
+  it("carries the caller key across a retry and invents none without it (TS-05)", async () => {
     const { Client } = await loadHarborClient();
     const keys: string[] = [];
     const server = createServer((req, res) => {
       keys.push(String(req.headers["idempotency-key"] ?? ""));
-      if (keys.length === 1 || keys.length === 3) {
+      if (keys.length <= 2) {
         res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
         res.end(JSON.stringify({ error: "slow" }));
         return;
@@ -203,11 +203,12 @@ describe("generated TypeScript client behavior", () => {
     if (!address || typeof address === "string") throw new Error("need a TCP port");
     try {
       const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t" });
-      await client.customers.create({ email: "a@b.c", name: "A" });
+      // No key means nothing the server could dedupe on, so the POST goes out once and the 429 comes back.
+      await expect(client.customers.create({ email: "a@b.c", name: "A" })).rejects.toMatchObject({ status: 429 });
+      expect(keys).toEqual([""]);
+      // A caller key makes the replay safe, and it is the same key on every attempt.
       await client.customers.create({ email: "b@c.d", name: "B" }, { idempotencyKey: "evt-9" });
-      expect(keys).toEqual([keys[0], keys[0], "evt-9", "evt-9"]);
-      expect(keys[0]).toMatch(/[0-9a-f-]{8,}/i);
-      expect(keys[0]).not.toBe("evt-9");
+      expect(keys).toEqual(["", "evt-9", "evt-9"]);
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
     }

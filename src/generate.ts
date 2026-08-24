@@ -1,4 +1,5 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
+import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
@@ -20,6 +21,11 @@ import {
 
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
+
+/** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
+const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
+const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
+const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
 /** Classic mode emits one tool per operation, so the operation count is the tool count. */
 export const MCP_CLASSIC_MAX = 15;
@@ -858,14 +864,28 @@ function tsOpContract(
   };
 }
 
+/** The example a caller copies, so an operation with required headers is shown with them. */
 function tsSurfaceExample(resourceName: string, alias: string, op: Operation): string | undefined {
   const member = tsMember(resourceName, alias);
   if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
     return `for await (const row of client.${member}()) {}`;
   }
   if (op.pathParams.length) return undefined;
-  if (op.body && op.method !== "get") return `await client.${member}({ ... })`;
-  return `await client.${member}()`;
+  const required = op.headerParams.filter((param) => param.required);
+  if (!required.length) {
+    return op.body && op.method !== "get" ? `await client.${member}({ ... })` : `await client.${member}()`;
+  }
+  // The headers bag sits after body and query in the signature, so hold their places.
+  const args: string[] = [];
+  if (op.body) args.push(op.method === "get" ? "undefined" : "{ ... }");
+  if (op.queryParams.length) args.push("undefined");
+  args.push(`{ ${required.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
+  return `await client.${member}(${args.join(", ")})`;
+}
+
+/** A key must be a stable id the caller owns, so the placeholder is one. */
+function exampleHeaderValue(name: string): string {
+  return name.toLowerCase() === IDEMPOTENCY_HEADER ? '"your-stable-request-id"' : '"..."';
 }
 
 function tsMember(resource: string, alias: string): string {
@@ -1592,11 +1612,14 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
       if (parts.length) headers.cookie = parts.join("; ");
     }
-    const unsafe = method !== "GET" && method !== "QUERY";
-    const maxRetries = opts?.maxRetries ?? this.options.maxRetries ?? (retry || unsafe ? 2 : 0);
-    if (unsafe && (maxRetries > 0 || opts?.idempotencyKey)) {
-      headers["idempotency-key"] = opts?.idempotencyKey ?? headers["idempotency-key"] ?? globalThis.crypto.randomUUID();
+    const unsafe = ${TS_UNSAFE_EXPR};
+    if (unsafe) {
+      const existing = Object.keys(headers).find((key) => key.toLowerCase() === ${IDEMPOTENCY_HEADER_JSON});
+      const supplied = opts?.idempotencyKey ?? (existing === undefined ? undefined : headers[existing]);
+      if (existing !== undefined) delete headers[existing];
+      if (supplied !== undefined) headers[${IDEMPOTENCY_HEADER_JSON}] = String(supplied);
     }
+    const maxRetries = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && headers[${IDEMPOTENCY_HEADER_JSON}] !== undefined) ? 2 : 0);
     this.lastRequest = { method, url: url.toString(), headers, body: payload };
     const timeoutMs = opts?.timeout ?? this.options.timeout ?? 80_000;
     let last: ApiError | undefined;
@@ -1675,6 +1698,43 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const floor = parsePythonFloor(pythonFloor);
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
+  // One transport policy behind two classes, so _prepare is emitted once.
+  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None):
+        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
+        url = self.base_url + path
+        if query:
+            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            if encoded:
+                url = url + ("&" if "?" in url else "?") + encoded
+        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
+${pyApplyAuth(api)}
+        data = None
+        if method not in ("GET", "HEAD") and body is not None:
+            headers["content-type"] = "application/json"
+            data = json.dumps(body).encode()
+        if extra_headers:
+            for key, value in extra_headers.items():
+                if value is not None:
+                    headers[str(key)] = str(value)
+        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
+            headers["Last-Event-ID"] = str(last_event_id)
+        if extra_cookies:
+            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
+            if cookie:
+                headers["cookie"] = cookie
+        if ${PY_UNSAFE_EXPR}:
+            existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
+            supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)
+            if existing is not None:
+                del headers[existing]
+            if supplied is not None:
+                headers[${IDEMPOTENCY_HEADER_JSON}] = str(supplied)
+        self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        return url, headers, data`;
+  // Retries are decided after _prepare: whether a replay is safe depends on the key.
+  const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id)
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))`;
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
@@ -1849,7 +1909,6 @@ import os
 import random
 import socket
 import time
-import uuid
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
@@ -2163,9 +2222,7 @@ ${stream
 
     def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
-        unsafe = method not in ("GET", "QUERY")
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream", last_event_id)
+${pySetup("text/event-stream")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2189,38 +2246,10 @@ ${stream
         raise last if last else ApiError(0)
 
 `
-    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json", last_event_id: ${opt("str")} = None):
-        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
-        url = self.base_url + path
-        if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None})
-            if encoded:
-                url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
-${pyApplyAuth(api)}
-        data = None
-        if method not in ("GET", "HEAD") and body is not None:
-            headers["content-type"] = "application/json"
-            data = json.dumps(body).encode()
-        if extra_headers:
-            for key, value in extra_headers.items():
-                if value is not None:
-                    headers[str(key)] = str(value)
-        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
-            headers["Last-Event-ID"] = str(last_event_id)
-        if extra_cookies:
-            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
-            if cookie:
-                headers["cookie"] = cookie
-        if method not in ("GET", "QUERY") and (retries > 0 or idempotency_key):
-            headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
-        self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
-        return url, headers, data
+    : ""}${pyPrepare}
 
     def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
-        unsafe = method not in ("GET", "QUERY")
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "application/json", last_event_id)
+${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2303,9 +2332,7 @@ ${stream
     async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
-        unsafe = method not in ("GET", "QUERY")
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream", last_event_id)
+${pySetup("text/event-stream")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2333,39 +2360,11 @@ ${stream
         raise last if last else ApiError(0)
 
 `
-    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json", last_event_id: ${opt("str")} = None):
-        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
-        url = self.base_url + path
-        if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None})
-            if encoded:
-                url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
-${pyApplyAuth(api)}
-        data = None
-        if method not in ("GET", "HEAD") and body is not None:
-            headers["content-type"] = "application/json"
-            data = json.dumps(body).encode()
-        if extra_headers:
-            for key, value in extra_headers.items():
-                if value is not None:
-                    headers[str(key)] = str(value)
-        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
-            headers["Last-Event-ID"] = str(last_event_id)
-        if extra_cookies:
-            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
-            if cookie:
-                headers["cookie"] = cookie
-        if method not in ("GET", "QUERY") and (retries > 0 or idempotency_key):
-            headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
-        self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
-        return url, headers, data
+    : ""}${pyPrepare}
 
     async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
         import httpx
-        unsafe = method not in ("GET", "QUERY")
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "application/json", last_event_id)
+${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         timeout_cfg = httpx.Timeout(timeout_s)
@@ -3191,6 +3190,49 @@ export function kitCalls(api: ApiIR): KitCall[] {
   return calls;
 }
 
+/** The README section a caller reads before their first write. */
+function idempotencyDocs(api: ApiIR): string[] {
+  const rows = api.resources.flatMap((resource) =>
+    resource.operations
+      .filter((op) => op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER))
+      .map((op) => ({ resource, op })),
+  );
+  if (!rows.length) return [];
+  const writes = api.resources.flatMap((resource) => resource.operations).filter((op) => !SAFE_METHODS.includes(op.method.toUpperCase() as (typeof SAFE_METHODS)[number]));
+  const lines = [
+    "## Idempotency",
+    "",
+    "A write is only safe to repeat when the server can recognize the repeat. This client sends the key you pass and never invents one, because a key it invented would not survive the crash that makes you retry. With no key, the request goes out once and its failure comes back to you.",
+    "",
+    `\`Idempotency-Key\` is required on ${rows.length} of the ${writes.length} write operations in this spec. Derive the value from something stable in your own system, an order id, not from a value that dies with the process.`,
+    "",
+  ];
+  const picked = rows.find(({ op }) => !op.pathParams.length);
+  if (picked) {
+    const ns = surfaceNs(picked.op, "js") || picked.resource.name;
+    const pyNs = surfaceNs(picked.op, "py") || picked.resource.name;
+    const jsIds = methodIds(api, "js", true);
+    const pyIds = methodIds(api, "py", true);
+    const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), picked.resource, picked.op);
+    const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), picked.resource, picked.op);
+    const body = picked.op.body ? (picked.op.method === "get" ? "undefined, " : "{ ... }, ") : "";
+    const query = picked.op.queryParams.length ? "undefined, " : "";
+    lines.push(
+      "```ts",
+      "// unrunnable",
+      `await client.${tsMember(ns, verb)}(${body}${query}{ "Idempotency-Key": orderId });`,
+      "```",
+      "",
+      "```python",
+      "# unrunnable",
+      `client.${pyIdent(pyNs)}.${pyVerb}(${picked.op.body ? "{...}, " : ""}headers={"Idempotency-Key": order_id})`,
+      "```",
+      "",
+    );
+  }
+  return lines;
+}
+
 function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
   const example = exampleCall(api);
@@ -3311,6 +3353,7 @@ function generateDocs(api: ApiIR): string {
       "",
     );
   }
+  lines.push(...idempotencyDocs(api));
   lines.push(
     "## Ownership",
     "",
