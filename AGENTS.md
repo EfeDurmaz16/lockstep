@@ -5,7 +5,7 @@ Lockstep is a compiler plus a conformance harness. The product is an opinionated
 - OpenAPI is input. `src/ir.ts` is the source of truth. Resource names come from a compiler shape pass, not the first path segment. Version prefixes and noise tags are skipped.
 - Do not collapse Lockstep into an SDK generator, an audit consultancy, or a hosted control plane. Understand, generate, verify, and evolve are one loop. One house style, configurable at the edges. Do not clone a customer's chosen SDK style.
 - Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go is generated output only and sits outside the conformance guarantee. No new language until a customer requires one.
-- MCP is code mode: `search` plus `execute` over the generated SDK. Cap remains 15. Do not emit one tool per endpoint.
+- MCP has two modes and code mode is the default: `search` plus `execute` over the generated SDK. Classic mode is opt in through `generate.mcp: classic` or `--mcp classic` and emits one tool per operation. Code mode is right when a flat tool list would drown the model, classic is right when the API is small enough that a plain list is the more direct call. Cap remains 15 in both. Classic refuses a spec above the cap instead of truncating it.
 - Harbor is a reference environment, not a customer. Polar, Jikan, and Whop are external validation, not customers.
 - Never write tokens into reports, traces, logs, or screenshots. Use `LOCKSTEP_TOKEN`.
 - Customer audits compare published clients to HTTP. Do not default-compare generated replacements.
