@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+
+type Json = Record<string, unknown>;
+
+function jsonBody(schema: Json): Json {
+  return { description: "ok", content: { "application/json": { schema } } };
+}
+
+function wide(count: number): Json {
+  const properties: Json = {};
+  for (let i = 0; i < count; i += 1) properties[`field_${i}`] = { type: "string" };
+  return { type: "object", properties };
+}
+
+function deep(levels: number): Json {
+  let schema: Json = { type: "object", properties: { leaf: { type: "string" } } };
+  for (let level = 1; level <= levels; level += 1) {
+    schema = { type: "object", properties: { [`level_${level}`]: schema } };
+  }
+  return schema;
+}
+
+/** Operations that return inline objects, so nothing is named by the spec itself. */
+function spec(options: { properties?: number; depth?: number; extraOp?: boolean } = {}): string {
+  const item: Json = {
+    type: "object",
+    required: ["id"],
+    properties: { id: { type: "string" }, attributes: wide(options.properties ?? 2) },
+  };
+  const properties: Json = { data: { type: "array", items: item } };
+  if (options.depth) properties.deep = deep(options.depth);
+  const paths: Json = {
+    "/payments": {
+      get: {
+        operationId: "listPayments",
+        responses: { "200": jsonBody({ type: "object", required: ["data"], properties }) },
+      },
+    },
+  };
+  if (options.extraOp) {
+    paths["/audits"] = {
+      get: {
+        operationId: "listAudits",
+        responses: {
+          "200": jsonBody({
+            type: "object",
+            required: ["entries"],
+            properties: { entries: { type: "array", items: { type: "object", properties: { actor: { type: "string" } } } } },
+          }),
+        },
+      },
+    };
+  }
+  return JSON.stringify({ openapi: "3.0.3", info: { title: "Named Types", version: "1" }, paths });
+}
+
+function sdkOf(text: string): string {
+  return generateSurfaces(parseOpenApi("named-types", text), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+}
+
+describe("hoisted response types", () => {
+  it("names the response and every shape under it instead of inlining one expression", () => {
+    const sdk = sdkOf(spec());
+    expect(sdk).not.toMatch(/Promise<\{/);
+    expect(sdk).toContain("export interface PaymentsListResponse {");
+    expect(sdk).toContain("export interface PaymentsListResponseDataItem {");
+    expect(sdk).toContain("export interface PaymentsListResponseDataItemAttributes {");
+    expect(sdk).toMatch(/async listPayments\([^)]*\): Promise<PaymentsListResponse>/);
+  });
+
+  it("keeps every property of a wide object rather than collapsing it to an open map", () => {
+    const sdk = sdkOf(spec({ properties: 60 }));
+    const head = sdk.slice(sdk.indexOf("export interface PaymentsListResponseDataItemAttributes {"));
+    expect(head.slice(0, head.indexOf("\n}"))).toContain("field_59?: string;");
+  });
+
+  it("keeps typing past the depth the old cap cut off", () => {
+    const sdk = sdkOf(spec({ depth: 12 }));
+    const leaf = "PaymentsListResponseDeep" + Array.from({ length: 12 }, (_, i) => `Level${12 - i}`).join("");
+    expect(sdk).toContain(`export interface ${leaf} {\n  leaf?: string;\n}`);
+  });
+
+  it("gives the same names when an unrelated operation is added, because names come from the path", () => {
+    const before = sdkOf(spec());
+    const after = sdkOf(spec({ extraOp: true }));
+    for (const name of ["PaymentsListResponse", "PaymentsListResponseDataItem", "PaymentsListResponseDataItemAttributes"]) {
+      expect(before).toContain(`export interface ${name} {`);
+      expect(after).toContain(`export interface ${name} {`);
+    }
+    expect(after).not.toMatch(/export (?:interface|type) \w+_\d+\b/);
+    expect(sdkOf(spec())).toBe(before);
+  });
+});

@@ -203,12 +203,48 @@ function withTsNull(schema: Schema, inner: string): string {
   return `${inner} | null`;
 }
 
-function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand = false): string {
+/**
+ * Where hoisted interfaces accumulate while one file's types are rendered. `emitParamTypes`
+ * prints them at module level, so a body is written once and referred to by name after that.
+ */
+interface TypeRegistry {
+  types: Map<string, string>;
+  used: Set<string>;
+  /** Wanted name to the name it actually took, so one position always renders as one type. */
+  taken: Map<string, string>;
+  /** Objects open on the current path. A revisit is a cycle, and reuses the open name. */
+  open: Map<Schema, string>;
+}
+
+/** The deterministic name an object at this position takes, plus where to put it. */
+interface Hoist {
+  name: string;
+  reg: TypeRegistry;
+}
+
+function newTypeRegistry(used: Set<string> = new Set()): TypeRegistry {
+  return { types: new Map(), used, taken: new Map(), open: new Map() };
+}
+
+function nestHoist(hoist: Hoist, segment: string): Hoist {
+  return { name: hoist.name ? `${hoist.name}${segment}` : "", reg: hoist.reg };
+}
+
+/** First writer of a wanted name keeps it, so a later regeneration reads the same map. */
+function takeTypeName(reg: TypeRegistry, want: string): string {
+  const held = reg.taken.get(want);
+  if (held) return held;
+  const ident = uniqueIdent(want, reg.used);
+  reg.taken.set(want, ident);
+  return ident;
+}
+
+function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist): string {
   if (!expand) {
     const named = namedType(schema, aliases);
     if (named) return withTsNull(schema, named);
   }
-  if (depth > 8) return withTsNull(schema, "unknown");
+  const ctx: Hoist = hoist ?? { name: "", reg: newTypeRegistry() };
   let inner = "unknown";
   switch (schema.kind) {
     case "string":
@@ -222,23 +258,37 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
       inner = "boolean";
       break;
     case "array":
-      inner = `Array<${tsType(schema.items, aliases, depth + 1)}>`;
+      inner = `Array<${tsType(schema.items, aliases, false, nestHoist(ctx, "Item"))}>`;
       break;
     case "object": {
       const entries = Object.entries(schema.properties);
-      if (entries.length > 48) {
+      if (!entries.length) {
         inner = "Record<string, unknown>";
         break;
       }
+      const open = ctx.reg.open.get(schema);
+      // A schema already open on this path is a cycle. It closes on its own name when it has
+      // one, which is what replaced the depth cap.
+      if (open) return withTsNull(schema, open);
+      // Named at module level when the caller asked for a name, so the body is written once.
+      const ident = expand || !ctx.name ? undefined : takeTypeName(ctx.reg, ctx.name);
+      ctx.reg.open.set(schema, ident ?? "unknown");
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
-        return `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, depth + 1)};`;
+        const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
+        return `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
       });
-      inner = fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
+      ctx.reg.open.delete(schema);
+      inner = `{\n${fields.join("\n")}\n}`;
+      if (ident) {
+        ctx.reg.types.set(ident, inner);
+        inner = ident;
+      }
       break;
     }
     case "union":
-      inner = schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
+      // Variants stay inline: a union member has no property name to be named after.
+      inner = schema.variants.map((variant) => tsType(variant, aliases, false, { name: "", reg: ctx.reg })).join(" | ") || "unknown";
       break;
     case "ref":
       inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
@@ -250,13 +300,13 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
   return withTsNull(schema, inner);
 }
 
-function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
+function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry): string {
   const parts: string[] = [];
   for (const name of Object.keys(api.schemas).sort()) {
     const schema = api.schemas[name];
     if (!schema) continue;
     const ident = aliases.get(name) ?? schemaTypeName(name);
-    const body = tsType(schema, aliases, 0, true);
+    const body = tsType(schema, aliases, true, { name: ident, reg });
     if (schema.kind === "object" && isPureObjectType(body) && !schema.nullable) {
       parts.push(`export interface ${ident} ${body}`);
     } else {
@@ -756,19 +806,21 @@ function isPureObjectType(body: string): boolean {
   return false;
 }
 
-function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>): string {
+function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>, hoist?: Hoist): string {
   const success = resolveSchema(op.success, api.schemas);
   const itemsPath = op.pagination?.itemsPath ?? (success.kind === "array" ? "$" : "$.data");
+  let row = hoist;
   if (itemsPath === "$") {
-    return success.kind === "array" ? tsType(success.items, aliases) : "unknown";
+    return success.kind === "array" ? tsType(success.items, aliases, false, row && nestHoist(row, "Item")) : "unknown";
   }
   let current = success;
   for (const segment of pathSegments(itemsPath)) {
     const field = asObject(current, api.schemas)?.properties[segment];
     if (!field) return "unknown";
     current = resolveSchema(field, api.schemas);
+    row = row && nestHoist(row, pascalTypeName(segment));
   }
-  return current.kind === "array" ? tsType(current.items, aliases) : "unknown";
+  return current.kind === "array" ? tsType(current.items, aliases, false, row && nestHoist(row, "Item")) : "unknown";
 }
 
 function docText(raw: string): string {
@@ -830,7 +882,7 @@ function tsOpContract(
   op: Operation,
   sanitize: boolean,
   typeAliases: Map<string, string>,
-  named?: { query?: string; body?: string },
+  named?: { query?: string; body?: string; response?: string; hoist?: Hoist },
 ): { params: string; names: string[]; pathNames: string[]; pathNameMap: Map<string, string>; ret: string } {
   const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((param) => param.name);
   const pathNameMap = new Map(op.pathParams.map((param, i) => [param.name, pathNames[i] ?? param.name]));
@@ -838,11 +890,11 @@ function tsOpContract(
   const extra: string[] = [];
   const names = [...pathNames];
   if (op.body) {
-    extra.push(`body${op.method === "get" ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases)}`);
+    extra.push(`body${op.method === "get" ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases, false, named?.hoist)}`);
     names.push("body");
   }
   if (op.queryParams.length) {
-    extra.push(`query?: ${named?.query ?? tsQueryType(op.queryParams, sanitize, typeAliases)}`);
+    extra.push(`query?: ${named?.query ?? tsQueryType(op.queryParams, sanitize, typeAliases, named?.hoist)}`);
     names.push("query");
   }
   if (op.headerParams.length) {
@@ -860,7 +912,7 @@ function tsOpContract(
     names,
     pathNames,
     pathNameMap,
-    ret: op.stream ? "unknown[]" : tsType(op.success, typeAliases),
+    ret: op.stream ? "unknown[]" : named?.response ?? tsType(op.success, typeAliases),
   };
 }
 
@@ -999,6 +1051,7 @@ function tsListAll(
   queryTypeName?: string,
   generateStyle?: GenerateStyle,
   lock?: Lockfile,
+  hoist?: Hoist,
 ): string {
   const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
@@ -1011,7 +1064,7 @@ function tsListAll(
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
   const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
-  const item = tsListItemType(op, api, aliases);
+  const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
   // and yields nothing, which looks like an empty API rather than a generator bug.
@@ -1173,24 +1226,26 @@ ${yieldRows(12)}
             cursor = nxt${wrap}`;
 }
 
-function tsParamFieldType(schema: Schema, aliases: Map<string, string>): string {
+function tsParamFieldType(schema: Schema, aliases: Map<string, string>, hoist?: Hoist): string {
   if (schema.kind === "union") {
     const kept = schema.variants.filter((variant) => variant.kind !== "any");
     if (kept.length && kept.length < schema.variants.length) {
-      return tsType({ ...schema, variants: kept }, aliases);
+      return tsType({ ...schema, variants: kept }, aliases, false, hoist);
     }
   }
-  return tsType(schema, aliases);
+  return tsType(schema, aliases, false, hoist);
 }
 
 function tsQueryType(
   params: { name: string; schema: Schema; required: boolean }[],
   sanitize: boolean,
   aliases: Map<string, string>,
+  hoist?: Hoist,
 ): string {
   const fields = params.map((param) => {
     const name = sanitize ? jsIdent(param.name) : param.name;
-    return `${name}${param.required ? "" : "?"}: ${tsParamFieldType(param.schema, aliases)}`;
+    const field = hoist ? nestHoist(hoist, `Params${pascalTypeName(param.name)}`) : undefined;
+    return `${name}${param.required ? "" : "?"}: ${tsParamFieldType(param.schema, aliases, field)}`;
   });
   return `{ ${fields.join("; ")} }`;
 }
@@ -1225,41 +1280,53 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     }
   }
   const paramUsed = new Set<string>([...typeAliases.values(), "RequestOptions", "ApiError", className, "T"]);
-  const paramTypes = new Map<string, string>();
+  const reg = newTypeRegistry(paramUsed);
+  // Rendered first so a component's nested shapes claim their names before any operation does.
+  const schemaTypes = emitTsTypes(api, typeAliases, reg);
+  const paramTypes = reg.types;
   const queryByOp = new Map<string, string>();
   const bodyByOp = new Map<string, string>();
   const opCacheKey = (resource: Resource, op: Operation) => `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
   const rememberType = (name: string, inline: string): string => {
-    const ident = uniqueIdent(name, paramUsed);
+    const ident = takeTypeName(reg, name);
     paramTypes.set(ident, inline);
     return ident;
   };
+  // The surface namespace plus the method alias, because that pair is unique by construction
+  // while the resource name is not. A stranger reading `client.transfers.create` reads the
+  // same words back off `TransfersCreateBody`.
+  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming))}${pascalTypeName(alias)}`;
+  const hoistFor = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${opRoot(op, alias)}${suffix}`, reg });
   const namedQuery = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.queryParams.length) return undefined;
     const key = opCacheKey(resource, op);
     const hit = queryByOp.get(key);
     if (hit) return hit;
     const ident = rememberType(
-      `${pascalTypeName(resource.name)}${pascalTypeName(alias)}Params`,
-      tsQueryType(op.queryParams, sanitize, typeAliases),
+      `${opRoot(op, alias)}Params`,
+      tsQueryType(op.queryParams, sanitize, typeAliases, { name: opRoot(op, alias), reg }),
     );
     queryByOp.set(key, ident);
     return ident;
   };
   const namedBody = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.body) return undefined;
-    const rendered = tsType(op.body, typeAliases);
+    const rendered = tsType(op.body, typeAliases, false, hoistFor(op, alias, "Body"));
     if (!rendered.trim().startsWith("{")) return rendered;
     const key = opCacheKey(resource, op);
     const hit = bodyByOp.get(key);
     if (hit) return hit;
-    const ident = rememberType(`${pascalTypeName(resource.name)}${pascalTypeName(alias)}Body`, rendered);
+    const ident = rememberType(`${opRoot(op, alias)}Body`, rendered);
     bodyByOp.set(key, ident);
     return ident;
   };
+  const namedResponse = (op: Operation, alias: string): string | undefined =>
+    op.stream ? undefined : tsType(op.success, typeAliases, false, hoistFor(op, alias, "Response"));
   const namedFor = (resource: Resource, op: Operation, alias: string) => ({
     query: namedQuery(resource, op, alias),
     body: namedBody(resource, op, alias),
+    response: namedResponse(op, alias),
+    hoist: hoistFor(op, alias, ""),
   });
   const methods = api.resources.flatMap((resource) =>
     orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
@@ -1290,7 +1357,7 @@ ${bodyLines}
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock);
+        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
       }),
   );
   const streamIterators = api.resources.flatMap((resource) =>
@@ -1320,7 +1387,7 @@ ${bodyLines}
       });
       const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
       if (lists.length === 1 && lists[0]) {
-        const item = tsListItemType(lists[0].op, api, typeAliases);
+        const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
         const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
         const sig = (alias: string) =>
@@ -1474,7 +1541,7 @@ ${bodyLines}
 `
     : "";
 
-  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
