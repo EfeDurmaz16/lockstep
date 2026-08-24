@@ -61,6 +61,17 @@ export interface Pagination {
   cursorPath?: string;
 }
 
+/**
+ * The one thing a GraphQL operation carries that REST does not: the request is a
+ * document, not a route. The wire body is `{ query: document, variables }` where
+ * `variables` is `Operation.body`, and the payload sits at `data[field]` while
+ * `Operation.success` describes the payload alone. Absent on OpenAPI operations.
+ */
+export interface GraphqlTransport {
+  document: string;
+  field: string;
+}
+
 export interface Operation {
   id: string;
   /** False when parse invented the id because the spec omitted operationId. */
@@ -85,6 +96,7 @@ export interface Operation {
   errorStatuses: number[];
   pagination?: Pagination;
   stream?: boolean;
+  graphql?: GraphqlTransport;
 }
 
 export interface Resource {
