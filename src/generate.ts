@@ -2,7 +2,7 @@ import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Sche
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, pickUnionVariant, resolveSchema, scalarKind } from "./schema.js";
+import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -976,7 +976,11 @@ function tsListAll(
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
-  const limitKey = op.pagination?.limitParam ?? "limit";
+  const limitKey = op.pagination?.limitParam;
+  // No declared limit param means no limit to send. An undeclared query key is drift
+  // we would be adding ourselves, and some APIs reject it.
+  const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const item = tsListItemType(op, api, aliases);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
@@ -1008,15 +1012,21 @@ ${wrap}`;
     yield* this.${id}(query);
   }`;
   if (style === "page") {
+    const advance = named
+      ? `      const nextValue = ${named};
+      if (rows.length === 0 || nextValue == null) break;
+      const nextPage = Number(nextValue);
+      if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
+      pageNo = nextPage;`
+      : `      if (${limitKey ? "rows.length < Number(limit)" : "rows.length === 0"}) break;
+      pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
-    const limit = query[${JSON.stringify(limitKey)}] ?? 100;
-    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo, ${JSON.stringify(limitKey)}: limit });
+${limitRead}    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
-      if (rows.length < Number(limit)) break;
-      pageNo += 1;
+${advance}
     }
   }
 
@@ -1024,9 +1034,8 @@ ${pageWrap}`;
   }
   return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
-    const limit = query[${JSON.stringify(limitKey)}] ?? 100;
-    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit });
+${limitRead}    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
       const next = ${next};
@@ -1045,10 +1054,12 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
-  const limitKey = op.pagination?.limitParam ?? "limit";
+  const limitKey = op.pagination?.limitParam;
+  const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
+  const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const pyNextCursor = op.pagination?.cursorPath
     ? pyCursorRead(op.pagination.cursorPath)
-    : 'page.get("next_cursor") or page.get("cursor") or (page.get("pagination") or {}).get("next_cursor") or (page.get("pagination") or {}).get("next")';
+    : "_loose_cursor(page)";
   const itemKey = items.replace(/^\$\./, "");
   const rows = items === "$"
     ? "page if isinstance(page, list) else []"
@@ -1095,24 +1106,34 @@ ${yieldRows(8)}${wrap}`;
 ${yieldRows(8)}${wrap}`;
   }
   if (style === "page") {
+    const advance = op.pagination?.cursorPath
+      ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            if not rows or nxt is None:
+                break
+            try:
+                next_page = int(nxt)
+            except (TypeError, ValueError):
+                break
+            if next_page <= page_no:
+                break
+            page_no = next_page`
+      : `            if ${limitKey ? "len(rows) < int(limit)" : "not rows"}:
+                break
+            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         page_no = 1
-        limit = q.get(${JSON.stringify(limitKey)}, 100)
-        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no, ${JSON.stringify(limitKey)}: limit})
+${pyLimitRead}        while True:
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}})
             rows = ${rows}
 ${yieldRows(12)}
-            if len(rows) < int(limit):
-                break
-            page_no += 1${wrap}`;
+${advance}${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
-        limit = q.get(${JSON.stringify(limitKey)}, 100)
-        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
+${pyLimitRead}        while True:
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}})
             rows = ${rows}
 ${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
@@ -1399,8 +1420,16 @@ ${bodyLines}
   if (!page || typeof page !== "object") return undefined;
   const rec = page as Record<string, unknown>;
   const nested = rec.pagination && typeof rec.pagination === "object" ? rec.pagination as Record<string, unknown> : {};
-  const value = rec.next_cursor ?? rec.nextCursor ?? rec.cursor ?? nested.next_cursor ?? nested.nextCursor ?? nested.next;
-  return typeof value === "string" || typeof value === "number" ? value : undefined;
+  const read = (from: Record<string, unknown>, keys: readonly string[]): string | number | undefined => {
+    for (const key of keys) {
+      const value = from[key];
+      if (typeof value === "string" && value) return value;
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+    }
+    return undefined;
+  };
+  // A nested next is a cursor. A top-level next is usually a link.
+  return read(rec, ${JSON.stringify(CURSOR_KEYS)}) ?? read(nested, ${JSON.stringify([...CURSOR_KEYS, "next"])});
 }
 
 `
@@ -1969,6 +1998,26 @@ def _error_from_status(status: int, body: object = None, request_id: ${opt("str"
     if status == 409:
         return ConflictError(status, body, request_id, hdrs)
     return ApiError(status, body, request_id, hdrs)
+
+
+def _loose_cursor(page: dict) -> object:
+    """Read the next cursor from the one shared list of names."""
+    nested = page.get("pagination")
+    nested = nested if isinstance(nested, dict) else {}
+    for key in ${JSON.stringify(CURSOR_KEYS)}:
+        value = page.get(key)
+        if isinstance(value, str) and value:
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+    # A nested next is a cursor. A top-level next is usually a link.
+    for key in ${JSON.stringify([...CURSOR_KEYS, "next"])}:
+        value = nested.get(key)
+        if isinstance(value, str) and value:
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+    return None
 
 
 def _retry_delay(attempt: int, headers: object) -> float:

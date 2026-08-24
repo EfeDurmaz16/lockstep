@@ -6,9 +6,10 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compare, runHttp, runTs, type Observation, type Step } from "../src/harness.js";
-import { compareWalks, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
+import { compareWalks, cursorFromPage, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { detectionRates } from "../src/detect.js";
@@ -29,6 +30,53 @@ async function serve(
   };
 }
 
+function strictCompile(file: string): void {
+  const program = ts.createProgram({
+    rootNames: [file],
+    options: {
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      noEmit: true,
+      skipLibCheck: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  expect(
+    diagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")),
+  ).toEqual([]);
+}
+
+function runPythonProbe(dir: string, code: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawnPython(["-c", code], {
+      cwd: dir,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+    });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error("python pagination probe timed out"));
+    }, 30_000);
+    child.stdout?.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+  });
+}
+
 function walkObs(step: string, walk: { ids: string[]; pages: number }, surface: Observation["surface"] = "http"): Observation {
   return {
     surface,
@@ -40,6 +88,33 @@ function walkObs(step: string, walk: { ids: string[]; pages: number }, surface: 
     response: { status: 200, headers: { "content-type": "application/json" }, body: {} },
     walk,
   };
+}
+
+function runGeneratedPython(
+  dir: string,
+  className: string,
+  baseUrl: string,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const script = join(dir, "_cursor_probe.py");
+  writeFileSync(script, `import json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+import sdk
+client = sdk.${className}(${JSON.stringify(baseUrl)})
+print(json.dumps(list(client.things.paginate({"limit": 1}))))
+`);
+  return new Promise((resolvePromise, reject) => {
+    const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (status) => resolvePromise({ status, stdout, stderr }));
+  });
 }
 
 describe("pagination walk", () => {
@@ -151,4 +226,301 @@ describe("detection headline", () => {
       partialPct: 30,
     });
   });
+});
+
+describe("paginator query shape", () => {
+  const specWithoutLimit = JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Nolimit", version: "1.0.0" },
+    servers: [{ url: "https://nolimit.example" }],
+    paths: {
+      "/things": {
+        get: {
+          operationId: "listThings",
+          parameters: [{ in: "query", name: "after", schema: { type: "string" } }],
+          responses: {
+            "200": {
+              description: "ok",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } },
+                      nextCursor: { type: "string" },
+                    },
+                    required: ["data", "nextCursor"],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  it("does not send a limit the spec never declared", () => {
+    const files = generateSurfaces(parseOpenApi("nolimit.json", specWithoutLimit)).files;
+    expect(files["sdk.ts"]).toContain("paginateThings");
+    expect(files["sdk.ts"]).not.toContain('"limit"');
+    expect(files["sdk.py"]).not.toContain('"limit"');
+  });
+
+  it("still sends the limit the spec does declare", () => {
+    const withLimit = specWithoutLimit.replace(
+      '{"in":"query","name":"after","schema":{"type":"string"}}',
+      '{"in":"query","name":"after","schema":{"type":"string"}},{"in":"query","name":"limit","schema":{"type":"integer"}}',
+    );
+    const files = generateSurfaces(parseOpenApi("limit.json", withLimit)).files;
+    expect(files["sdk.ts"]).toContain('"limit": limit');
+    expect(files["sdk.py"]).toContain('"limit": limit');
+  });
+
+  it("terminates no-limit page paginators from declared continuations without losing progress", async () => {
+    const pageOperation = (operationId: string, nextField: "nextPage" | "next_page") => ({
+      get: {
+        operationId,
+        parameters: [{ in: "query", name: "page", schema: { type: "integer" } }],
+        responses: {
+          "200": {
+            description: "ok",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { id: { type: "string" } },
+                        required: ["id"],
+                      },
+                    },
+                    [nextField]: { type: "integer", nullable: true },
+                  },
+                  required: ["data", nextField],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Page pagination", version: "1.0.0" },
+      paths: {
+        "/camel-things": pageOperation("listCamelThings", "nextPage"),
+        "/snake-things": pageOperation("listSnakeThings", "next_page"),
+        "/stuck-things": pageOperation("listStuckThings", "nextPage"),
+      },
+    });
+    const ir = parseOpenApi("page-pagination.json", spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-no-limit-page-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    const calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.toString());
+      if (url.searchParams.has("limit")) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end('{"error":"phantom limit"}');
+        return;
+      }
+      const page = Number(url.searchParams.get("page"));
+      const snake = url.pathname === "/snake-things";
+      const stuck = url.pathname === "/stuck-things";
+      if (!stuck && page > 2) {
+        res.writeHead(409, { "content-type": "application/json" });
+        res.end('{"error":"requested past declared terminal page"}');
+        return;
+      }
+      const next = stuck ? page : page === 1 ? 2 : null;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: `${url.pathname}:${page}` }], [snake ? "next_page" : "nextPage"]: next }));
+    });
+
+    const expectedCalls = [
+      "/camel-things?page=1",
+      "/camel-things?page=2",
+      "/snake-things?page=1",
+      "/snake-things?page=2",
+      "/stuck-things?page=1",
+    ];
+    try {
+      const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+      const js = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+        fileName: "sdk.ts",
+      }).outputText;
+      writeFileSync(join(dir, ".sdk.js"), js);
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: server.url });
+      const collect = async (rows: AsyncIterable<{ id: string }>): Promise<string[]> => {
+        const ids: string[] = [];
+        for await (const row of rows) ids.push(row.id);
+        return ids;
+      };
+      expect(await collect(client.paginateCamelThings())).toEqual(["/camel-things:1", "/camel-things:2"]);
+      expect(await collect(client.paginateSnakeThings())).toEqual(["/snake-things:1", "/snake-things:2"]);
+      expect(await collect(client.paginateStuckThings())).toEqual(["/stuck-things:1"]);
+      expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual(expectedCalls);
+
+      calls.length = 0;
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(
+        dir,
+        `import asyncio, json, sdk
+
+def sync_rows():
+    client = sdk.${className}(${JSON.stringify(server.url)})
+    return [
+        [row["id"] for row in client.paginate_camel_things()],
+        [row["id"] for row in client.paginate_snake_things()],
+        [row["id"] for row in client.paginate_stuck_things()],
+    ]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [
+        [row["id"] async for row in client.paginate_camel_things()],
+        [row["id"] async for row in client.paginate_snake_things()],
+        [row["id"] async for row in client.paginate_stuck_things()],
+    ]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`,
+      );
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync: [
+          ["/camel-things:1", "/camel-things:2"],
+          ["/snake-things:1", "/snake-things:2"],
+          ["/stuck-things:1"],
+        ],
+        async: [
+          ["/camel-things:1", "/camel-things:2"],
+          ["/snake-things:1", "/snake-things:2"],
+          ["/stuck-things:1"],
+        ],
+      });
+      expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual([
+        ...expectedCalls,
+        ...expectedCalls,
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("cursor field names", () => {
+  it("reads a camelCase cursor the spec did not declare", () => {
+    expect(cursorFromPage({ data: [], nextCursor: "abc" })).toBe("abc");
+    expect(cursorFromPage({ data: [], nextPageToken: "tok" })).toBe("tok");
+    expect(cursorFromPage({ data: [], pagination: { nextCursor: "nested" } })).toBe("nested");
+  });
+
+  it("still prefers the path the spec names", () => {
+    expect(cursorFromPage({ nextCursor: "guessed", after: "named" }, "$.after")).toBe("named");
+  });
+
+  it("treats a terminal declared cursor as final instead of guessing", () => {
+    expect(cursorFromPage({ after: null, nextCursor: "guessed" }, "$.after")).toBeUndefined();
+    expect(cursorFromPage({ after: "", nextCursor: "guessed" }, "$.after")).toBeUndefined();
+  });
+
+  it("keeps reading the snake_case envelopes it always read", () => {
+    expect(cursorFromPage({ next_cursor: "snake" })).toBe("snake");
+    expect(cursorFromPage({ cursor: "bare" })).toBe("bare");
+    expect(cursorFromPage({ pagination: { next: "link" } })).toBe("link");
+  });
+
+  it("walks an undeclared shared cursor name in generated TypeScript and Python", async () => {
+    const seen: string[] = [];
+    const server = await serve((url, res) => {
+      const after = url.searchParams.get("after");
+      seen.push(after ?? "");
+      const second = after === "tok";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        data: [{ id: second ? "two" : "one" }],
+        nextPageToken: second ? null : "tok",
+      }));
+    });
+    const ir = parseOpenApi("cursor-contract.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Cursor Contract", version: "1.0.0" },
+      servers: [{ url: "https://cursor-contract.example" }],
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { in: "query", name: "after", schema: { type: "string" } },
+              { in: "query", name: "limit", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: { id: { type: "string" } },
+                            required: ["id"],
+                          },
+                        },
+                      },
+                      required: ["data"],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-cursor-contract-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
+    const js = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: "sdk.ts",
+    }).outputText;
+    writeFileSync(join(dir, "sdk.js"), js);
+    try {
+      const className = clientClassName(ir);
+      const mod = await import(pathToFileURL(join(dir, "sdk.js")).href) as Record<
+        string,
+        new (opts: { baseUrl: string }) => {
+          things: { paginate: (query: { limit: number }) => AsyncIterable<{ id: string }> };
+        }
+      >;
+      const Client = mod[className];
+      if (!Client) throw new Error(`missing ${className}`);
+      const client = new Client({ baseUrl: server.url });
+      const tsRows: Array<{ id: string }> = [];
+      for await (const row of client.things.paginate({ limit: 1 })) tsRows.push(row);
+      const py = await runGeneratedPython(dir, className, server.url);
+      expect(py.status, py.stderr).toBe(0);
+      const pyRows = JSON.parse(py.stdout) as Array<{ id: string }>;
+      expect({ tsRows, pyRows }).toEqual({
+        tsRows: [{ id: "one" }, { id: "two" }],
+        pyRows: [{ id: "one" }, { id: "two" }],
+      });
+      expect(seen).toEqual(["", "tok", "", "tok"]);
+    } finally {
+      await server.close();
+    }
+  }, 20_000);
 });
