@@ -13,6 +13,26 @@ import { packageRoot } from "../src/project.js";
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
 describe("executable docs", () => {
+  it("keeps every generated runnable example inside the claim-4 boundary", () => {
+    const authFree = parseOpenApi(
+      "auth-free",
+      readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8"),
+    );
+    for (const ir of [harbor, authFree]) {
+      const readme = generateSurfaces(ir).files["README.md"] ?? "";
+      const start = readme.indexOf("<!-- lockstep:examples:start -->");
+      const end = readme.indexOf("<!-- lockstep:examples:end -->");
+      const runnable = [...readme.matchAll(/```(?:ts|typescript|js|javascript|python)\n/g)];
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(end).toBeGreaterThan(start);
+      expect(runnable.length).toBeGreaterThan(0);
+      for (const fence of runnable) {
+        expect(fence.index).toBeGreaterThan(start);
+        expect(fence.index).toBeLessThan(end);
+      }
+    }
+  });
+
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
     const server = await startReferenceServer(harbor);
