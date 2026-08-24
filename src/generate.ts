@@ -1,4 +1,4 @@
-import type { ApiIR, AuthScheme, Operation, OperationKind, Resource, Schema } from "./ir.js";
+import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
@@ -2232,9 +2232,20 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
 }
 
 /** A path param declared as a number or a boolean cannot be handed over as the raw flag string. */
-function cliScalarKind(schema: Schema): "string" | "number" | "boolean" {
-  if (schema.kind === "integer" || schema.kind === "number") return "number";
-  if (schema.kind === "boolean") return "boolean";
+function cliScalarKind(schema: Schema, schemas: Record<string, Schema>): "string" | "number" | "boolean" {
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "integer" || resolved.kind === "number") return "number";
+  if (resolved.kind === "boolean") return "boolean";
+  if (resolved.kind === "union") {
+    // A union is only worth parsing when every member that is not null agrees.
+    const kinds = new Set(
+      resolved.variants
+        .map((variant) => resolveSchema(variant, schemas))
+        .filter((variant) => variant.kind !== "any")
+        .map((variant) => cliScalarKind(variant, schemas)),
+    );
+    if (kinds.size === 1) return [...kinds][0] ?? "string";
+  }
   return "string";
 }
 
@@ -2249,7 +2260,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
         resource: surfaceNs(op, "js"),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
-        pathParams: op.pathParams.map((p) => ({ name: p.name, kind: cliScalarKind(p.schema) })),
+        pathParams: op.pathParams.map((p) => ({ name: p.name, kind: cliScalarKind(p.schema, api.schemas) })),
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
@@ -2305,7 +2316,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     process.stderr.write(\`--\${name} must be true or false\\n\`);
     process.exit(2);
   }
-  if (value === "" || value === "true" || value === "1") return true;
+  if (value === "true" || value === "1") return true;
   if (value === "false" || value === "0") return false;
   process.stderr.write(\`--\${name} must be true or false\\n\`);
   process.exit(2);
@@ -2738,8 +2749,15 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
-  const args = op.pathParams.map(() => JSON.stringify(seedId(resource, 1, api.schemas))).join(", ");
-  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, seed]);
+  // A nested path can mix a string parent with a numeric identity. One seed for both
+  // hands a number to a string-typed parameter.
+  const base = seedId(resource, 1, api.schemas);
+  const seedFor = (param: Param): string | number => {
+    if (cliScalarKind(param.schema, api.schemas) === "number") return typeof base === "number" ? base : 1;
+    return String(base);
+  };
+  const args = op.pathParams.map((param) => JSON.stringify(seedFor(param))).join(", ");
+  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedFor(param))]);
   return {
     resource: ns,
     verb,
