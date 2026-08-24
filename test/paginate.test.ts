@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compare, runHttp, runTs, type Observation, type Step } from "../src/harness.js";
-import { compareWalks, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
+import { compareWalks, cursorFromPage, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
@@ -150,5 +150,23 @@ describe("detection headline", () => {
       fullPct: 43,
       partialPct: 30,
     });
+  });
+});
+
+describe("cursor field names", () => {
+  it("reads a camelCase cursor the spec did not declare", () => {
+    expect(cursorFromPage({ data: [], nextCursor: "abc" })).toBe("abc");
+    expect(cursorFromPage({ data: [], nextPageToken: "tok" })).toBe("tok");
+    expect(cursorFromPage({ data: [], pagination: { nextCursor: "nested" } })).toBe("nested");
+  });
+
+  it("still prefers the path the spec names", () => {
+    expect(cursorFromPage({ nextCursor: "guessed", after: "named" }, "$.after")).toBe("named");
+  });
+
+  it("keeps reading the snake_case envelopes it always read", () => {
+    expect(cursorFromPage({ next_cursor: "snake" })).toBe("snake");
+    expect(cursorFromPage({ cursor: "bare" })).toBe("bare");
+    expect(cursorFromPage({ pagination: { next: "link" } })).toBe("link");
   });
 });

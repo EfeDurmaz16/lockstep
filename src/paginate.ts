@@ -1,4 +1,5 @@
 import type { Pagination } from "./ir.js";
+import { CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
@@ -65,11 +66,19 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
     if (named) return named;
   }
   if (!isRecord(body)) return undefined;
-  return (
-    asCursor(body.next_cursor) ??
-    asCursor(body.cursor) ??
-    (isRecord(body.pagination) ? asCursor(body.pagination.next) : undefined)
-  );
+  // The spec may not declare its cursor. CURSOR_KEYS is the one list of names we guess
+  // from, shared with the parser, so a wire read and a spec read never disagree.
+  for (const key of CURSOR_KEYS) {
+    const value = asCursor(body[key]);
+    if (value) return value;
+  }
+  if (isRecord(body.pagination)) {
+    for (const key of [...CURSOR_KEYS, "next"]) {
+      const value = asCursor(body.pagination[key]);
+      if (value) return value;
+    }
+  }
+  return undefined;
 }
 
 function nextLink(body: unknown): string | undefined {

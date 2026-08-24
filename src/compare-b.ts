@@ -10,6 +10,7 @@ import { generateWithOpenApiGenerator } from "./compare-generator.js";
 import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
+import { cursorFromPage } from "./paginate.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import type { ApiIR } from "./ir.js";
 import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
@@ -334,10 +335,7 @@ function listRows(value: unknown): unknown[] {
 }
 
 function pageCursor(value: unknown): unknown {
-  const inner = unwrap(value);
-  if (!inner || typeof inner !== "object") return undefined;
-  const rec = inner as Record<string, unknown>;
-  return rec.next_cursor ?? rec.cursor ?? (rec.pagination && typeof rec.pagination === "object" ? (rec.pagination as { next?: unknown }).next : undefined);
+  return cursorFromPage(unwrap(value));
 }
 
 async function oneCall(fn: CompareMethod["fn"], shape: unknown[]): Promise<{ value?: unknown; error?: unknown }> {
