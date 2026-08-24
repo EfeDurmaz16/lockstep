@@ -39,6 +39,16 @@ evolve:
   after: ./openapi-next.yaml
   scenarios: ./scenarios/proposed.yaml
 
+webhooks:
+  signature:
+    algorithm: hmac-sha256
+    header: X-Customer-Signature
+    timestampHeader: X-Customer-Timestamp
+    prefix: "sha256="
+    signedPayload: "{timestamp}.{body}"
+    toleranceSeconds: 300
+    secretEnv: CUSTOMER_WEBHOOK_SECRET
+
 clients:
   - id: published-ts
     label: Published TypeScript
@@ -67,6 +77,14 @@ scenarios: ./scenarios/proposed.yaml
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
 | `python.floor` | Lowest Python the generated client must import on. `3.9` emits `Optional`/`Union`; `3.10` and above may emit `X \| None`. The async client needs `httpx` and is tested on this floor and on 3.13 | `3.9` |
+| `webhooks.signature` | How inbound deliveries are signed. OpenAPI cannot say this, so the project file does. Without it a spec with webhooks generates payload types and no verifier | unset |
+| `webhooks.signature.algorithm` | `hmac-sha256` or `hmac-sha512`. Any other value is refused | `hmac-sha256` |
+| `webhooks.signature.header` | Header that carries the hex digest | required |
+| `webhooks.signature.timestampHeader` | Header that carries the signed unix timestamp. Required: a signature over the body alone replays forever | required |
+| `webhooks.signature.prefix` | Literal prefix the header value must carry, such as `sha256=`. A delivery with any other prefix is rejected | unset |
+| `webhooks.signature.signedPayload` | Template over the signed bytes. Must name `{timestamp}` and `{body}` | `{timestamp}.{body}` |
+| `webhooks.signature.toleranceSeconds` | Accepted clock skew in either direction | `300` |
+| `webhooks.signature.secretEnv` | Environment variable that holds the shared secret. Never the secret itself | required |
 | `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` | unset |
 | `evolve.scenarios` | Path params for live observe | unset |
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
@@ -82,5 +100,7 @@ scenarios: ./scenarios/proposed.yaml
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST. `lockstep trust --registry` selects the adapter registry file. Without it, trust reads `experiments/adapt/registry.json`.
 
 `lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.
+
+Do not put a webhook secret in this file either. `webhooks.signature.secretEnv` names the environment variable; the generated verifier reads it at call time and never logs it.
 
 Do not put a token value in this file. Harbor fixtures may name `token` for the local reference key only.
