@@ -152,3 +152,53 @@ describe("detection headline", () => {
     });
   });
 });
+
+describe("paginator query shape", () => {
+  const specWithoutLimit = JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Nolimit", version: "1.0.0" },
+    servers: [{ url: "https://nolimit.example" }],
+    paths: {
+      "/things": {
+        get: {
+          operationId: "listThings",
+          parameters: [{ in: "query", name: "after", schema: { type: "string" } }],
+          responses: {
+            "200": {
+              description: "ok",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } },
+                      nextCursor: { type: "string" },
+                    },
+                    required: ["data", "nextCursor"],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  it("does not send a limit the spec never declared", () => {
+    const files = generateSurfaces(parseOpenApi("nolimit.json", specWithoutLimit)).files;
+    expect(files["sdk.ts"]).toContain("paginateThings");
+    expect(files["sdk.ts"]).not.toContain('"limit"');
+    expect(files["sdk.py"]).not.toContain('"limit"');
+  });
+
+  it("still sends the limit the spec does declare", () => {
+    const withLimit = specWithoutLimit.replace(
+      '{"in":"query","name":"after","schema":{"type":"string"}}',
+      '{"in":"query","name":"after","schema":{"type":"string"}},{"in":"query","name":"limit","schema":{"type":"integer"}}',
+    );
+    const files = generateSurfaces(parseOpenApi("limit.json", withLimit)).files;
+    expect(files["sdk.ts"]).toContain('"limit": limit');
+    expect(files["sdk.py"]).toContain('"limit": limit');
+  });
+});

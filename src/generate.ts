@@ -976,7 +976,11 @@ function tsListAll(
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
-  const limitKey = op.pagination?.limitParam ?? "limit";
+  const limitKey = op.pagination?.limitParam;
+  // No declared limit param means no limit to send. An undeclared query key is drift
+  // we would be adding ourselves, and some APIs reject it.
+  const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const item = tsListItemType(op, api, aliases);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
@@ -1010,12 +1014,11 @@ ${wrap}`;
   if (style === "page") {
     return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
-    const limit = query[${JSON.stringify(limitKey)}] ?? 100;
-    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo, ${JSON.stringify(limitKey)}: limit });
+${limitRead}    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
-      if (rows.length < Number(limit)) break;
+      if (${limitKey ? "rows.length < Number(limit)" : "rows.length === 0"}) break;
       pageNo += 1;
     }
   }
@@ -1024,9 +1027,8 @@ ${pageWrap}`;
   }
   return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
-    const limit = query[${JSON.stringify(limitKey)}] ?? 100;
-    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit });
+${limitRead}    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
       const next = ${next};
@@ -1045,7 +1047,9 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const items = op.pagination?.itemsPath ?? "$";
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
-  const limitKey = op.pagination?.limitParam ?? "limit";
+  const limitKey = op.pagination?.limitParam;
+  const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
+  const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const pyNextCursor = op.pagination?.cursorPath
     ? pyCursorRead(op.pagination.cursorPath)
     : 'page.get("next_cursor") or page.get("cursor") or (page.get("pagination") or {}).get("next_cursor") or (page.get("pagination") or {}).get("next")';
@@ -1098,21 +1102,19 @@ ${yieldRows(8)}${wrap}`;
     return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         page_no = 1
-        limit = q.get(${JSON.stringify(limitKey)}, 100)
-        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no, ${JSON.stringify(limitKey)}: limit})
+${pyLimitRead}        while True:
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}})
             rows = ${rows}
 ${yieldRows(12)}
-            if len(rows) < int(limit):
+            if ${limitKey ? "len(rows) < int(limit)" : "not rows"}:
                 break
             page_no += 1${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
-        limit = q.get(${JSON.stringify(limitKey)}, 100)
-        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
+${pyLimitRead}        while True:
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}})
             rows = ${rows}
 ${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
