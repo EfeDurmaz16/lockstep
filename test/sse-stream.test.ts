@@ -320,3 +320,169 @@ print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
     }
   }, 60_000);
 });
+
+const getBodySpec = JSON.stringify({
+  openapi: "3.1.0",
+  info: { title: "GetBody", version: "1.0.0" },
+  servers: [{ url: "http://127.0.0.1" }],
+  paths: {
+    "/ticks/stream": {
+      get: {
+        operationId: "streamTicks",
+        requestBody: {
+          content: {
+            "application/json": {
+              schema: { type: "object", properties: { prompt: { type: "string" } } },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "ok",
+            content: { "text/event-stream": { schema: { type: "string" } } },
+          },
+        },
+      },
+    },
+  },
+});
+
+describe("SSE request contracts", () => {
+  it("rejects a GET stream request body instead of silently dropping it", () => {
+    const getBodyIr = parseOpenApi("get-body.json", getBodySpec);
+    expect(() => generateSurfaces(getBodyIr)).toThrow(/GET SSE operation streamTicks cannot declare a request body/);
+  });
+});
+
+async function finiteSse(
+  payload: string,
+): Promise<{ url: string; headers: () => string[]; close: () => Promise<void> }> {
+  const lastEventIds: string[] = [];
+  const server: Server = createServer((req, res) => {
+    const value = req.headers["last-event-id"];
+    lastEventIds.push(Array.isArray(value) ? value.join(",") : value ?? "");
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.end(payload);
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no port");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    headers: () => lastEventIds,
+    close: async () => {
+      await new Promise<void>((ok) => server.close(() => ok()));
+    },
+  };
+}
+
+describe("SSE resume state", () => {
+  it("sends an explicit resume id only for the requested stream call in every client", async () => {
+    const dir = writeKit();
+    const server = await finiteSse("id: next\ndata: {\"seq\":1}\n\n");
+    try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: server.url });
+      for await (const _event of client.ticksStream.iterate({ lastEventId: "ts-resume" })) break;
+      for await (const _event of client.ticksStream.iterate()) break;
+
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+client = TickerClient(base_url=${JSON.stringify(server.url)})
+for _event in client.ticksStream.iterate(last_event_id="sync-resume"):
+    break
+for _event in client.ticksStream.iterate():
+    break
+
+async def run_async():
+    client = AsyncTickerClient(base_url=${JSON.stringify(server.url)})
+    async for _event in client.ticksStream.iterate(last_event_id="async-resume"):
+        break
+    async for _event in client.ticksStream.iterate():
+        break
+
+asyncio.run(run_async())
+print(json.dumps({"ok": True}))
+`);
+      expect(result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.stdout.trim())).toEqual({ ok: true });
+      expect(server.headers()).toEqual(["ts-resume", "", "sync-resume", "", "async-resume", ""]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("Python SSE stream ownership", () => {
+  it("requires managed context before direct stream iteration can open resources", async () => {
+    const dir = writeKit();
+    const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+def sync_direct():
+    try:
+        next(iter(TickerClient(base_url="http://127.0.0.1:1").ticksStream.stream()))
+    except Exception as error:
+        return {"type": type(error).__name__, "message": str(error)}
+
+async def async_direct():
+    stream = AsyncTickerClient(base_url="http://127.0.0.1:1").ticksStream.stream()
+    try:
+        await stream.__anext__()
+    except Exception as error:
+        return {"type": type(error).__name__, "message": str(error)}
+
+print(json.dumps({"sync": sync_direct(), "async": asyncio.run(async_direct())}))
+`);
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual({
+      sync: { type: "RuntimeError", message: "use stream inside with" },
+      async: { type: "RuntimeError", message: "use stream inside async with" },
+    });
+  }, 60_000);
+});
+
+describe("SSE field whitespace", () => {
+  it("preserves data whitespace identically in TypeScript and both Python clients", async () => {
+    const dir = writeKit();
+    const server = await finiteSse("data:  leading\n\n");
+    try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: server.url });
+      const tsEvents: unknown[] = [];
+      for await (const event of client.ticksStream.iterate()) tsEvents.push(event);
+
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+sync = list(TickerClient(base_url=${JSON.stringify(server.url)}).ticksStream.iterate())
+
+async def run_async():
+    events = []
+    async for event in AsyncTickerClient(base_url=${JSON.stringify(server.url)}).ticksStream.iterate():
+        events.append(event)
+    return events
+
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      expect({ ts: tsEvents, ...JSON.parse(result.stdout.trim()) }).toEqual({
+        ts: [" leading"],
+        sync: [" leading"],
+        async: [" leading"],
+      });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});

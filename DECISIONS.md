@@ -214,9 +214,15 @@ The wheel and project name is the slug. The import name is `sdk`. That is intent
 Generated SSE clients read the live response incrementally and record the last
 dispatched event id. They do not reconnect after a drop. Retry policy depends on
 whether the caller can tolerate a replayed event, and a generated client cannot
-know that. The caller resumes by passing `Last-Event-ID`.
+know that. Resume state is explicit per call: TypeScript accepts
+`RequestOptions.lastEventId`, and Python accepts `last_event_id`. The recorded
+client property is observational and is never applied to another stream
+automatically. A GET SSE operation with a request body is rejected during
+generation because the TypeScript fetch transport cannot send it without
+breaking cross-surface fidelity.
 
 The async Python client opens its stream with `send(stream=True)` and closes the
 response and session itself. `httpx.AsyncClient.stream` was rejected: its cancel
 scope must be exited by the task that entered it, which an abandoned async
-generator cannot promise.
+generator cannot promise. Python `stream()` objects must be consumed inside
+`with` or `async with`; `iterate()` supplies that managed scope for callers.

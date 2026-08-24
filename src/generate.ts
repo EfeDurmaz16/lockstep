@@ -1407,7 +1407,7 @@ ${bodyLines}
 `
     : "";
 
-  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
+  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1537,6 +1537,9 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
       for (const [key, value] of Object.entries(extraHeaders)) {
         if (value !== undefined) headers[key] = String(value);
       }
+    }
+    if (opts?.lastEventId !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === "last-event-id")) {
+      headers["Last-Event-ID"] = opts.lastEventId;
     }
     if (extraCookies) {
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
@@ -1669,8 +1672,13 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
           : "";
         const bodyArg = op.body ? "body" : "None";
         const queryArg = op.queryParams.length ? "query" : "None";
-        args.push(`max_retries: ${opt("int")} = None`, `timeout: ${opt("float")} = None`, `idempotency_key: ${opt("str")} = None`);
-        const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key`;
+        args.push(
+          `max_retries: ${opt("int")} = None`,
+          `timeout: ${opt("float")} = None`,
+          `idempotency_key: ${opt("str")} = None`,
+          ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
+        );
+        const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604);
@@ -1705,6 +1713,7 @@ ${lie}        return data`;
           `max_retries: ${opt("int")} = None`,
           `timeout: ${opt("float")} = None`,
           `idempotency_key: ${opt("str")} = None`,
+          `last_event_id: ${opt("str")} = None`,
         ];
         const names = [
           ...pathNames,
@@ -1715,6 +1724,7 @@ ${lie}        return data`;
           "max_retries",
           "timeout",
           "idempotency_key",
+          "last_event_id",
         ];
         const helper = pyStreamIds.get(op)!;
         const streamPathMap = new Map(op.pathParams.map((param, index) => [param.name, pathNames[index] ?? param.name]));
@@ -1727,7 +1737,7 @@ ${lie}        return data`;
         const streamHeaders = op.headerParams.length ? "headers" : "None";
         const streamBody = op.body ? "body" : "None";
         const streamCookies = op.cookieParams.length ? "cookies" : "None";
-        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key)`;
+        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id)`;
         if (asyncMode) {
           return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
         return _AsyncSseStream(${open}, self._set_last_event_id)
@@ -1828,7 +1838,8 @@ def _sse_frames(lines, on_id):
                 yield _sse_value(payload)
             event_id = None
         elif line.startswith("data:"):
-            data.append(line[5:].lstrip())
+            value = line[5:]
+            data.append(value[1:] if value.startswith(" ") else value)
         elif line.startswith("id:"):
             event_id = line[3:].strip()
     payload = "\\n".join(data)
@@ -1853,7 +1864,8 @@ async def _asse_frames(lines, on_id):
                 yield _sse_value(payload)
             event_id = None
         elif line.startswith("data:"):
-            data.append(line[5:].lstrip())
+            value = line[5:]
+            data.append(value[1:] if value.startswith(" ") else value)
         elif line.startswith("id:"):
             event_id = line[3:].strip()
     payload = "\\n".join(data)
@@ -1881,17 +1893,17 @@ class _SseStream:
 
     def __iter__(self):
         if self._events is None:
-            self.__enter__()
+            raise RuntimeError("use stream inside with")
         return self
 
     def __next__(self):
         if self._events is None:
-            self.__enter__()
+            raise RuntimeError("use stream inside with")
         return next(self._events)
 
     def close(self) -> None:
         response, self._response = self._response, None
-        self._events = iter(())
+        self._events = None
         if response is not None:
             response.close()
 
@@ -1919,7 +1931,7 @@ class _AsyncSseStream:
 
     async def __anext__(self):
         if self._events is None:
-            await self.__aenter__()
+            raise RuntimeError("use stream inside async with")
         return await self._events.__anext__()
 
     async def aclose(self) -> None:
@@ -2073,13 +2085,11 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
         unsafe = method != "GET"
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream")
-        if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
-            headers["Last-Event-ID"] = str(self.last_event_id)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2103,7 +2113,7 @@ ${stream
         raise last if last else ApiError(0)
 
 `
-    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json"):
+    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json", last_event_id: ${opt("str")} = None):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
@@ -2120,6 +2130,8 @@ ${pyApplyAuth(api)}
             for key, value in extra_headers.items():
                 if value is not None:
                     headers[str(key)] = str(value)
+        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
+            headers["Last-Event-ID"] = str(last_event_id)
         if extra_cookies:
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
@@ -2129,10 +2141,10 @@ ${pyApplyAuth(api)}
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
         return url, headers, data
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
         unsafe = method != "GET"
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "application/json", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2212,14 +2224,12 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None):
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
         unsafe = method != "GET"
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream")
-        if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
-            headers["Last-Event-ID"] = str(self.last_event_id)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2247,7 +2257,7 @@ ${stream
         raise last if last else ApiError(0)
 
 `
-    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json"):
+    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json", last_event_id: ${opt("str")} = None):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
@@ -2264,6 +2274,8 @@ ${pyApplyAuth(api)}
             for key, value in extra_headers.items():
                 if value is not None:
                     headers[str(key)] = str(value)
+        if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
+            headers["Last-Event-ID"] = str(last_event_id)
         if extra_cookies:
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
@@ -2273,11 +2285,11 @@ ${pyApplyAuth(api)}
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
         return url, headers, data
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
         import httpx
         unsafe = method != "GET"
         retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "application/json", last_event_id)
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         timeout_cfg = httpx.Timeout(timeout_s)
@@ -3196,6 +3208,11 @@ py-modules = ["sdk"]
 }
 
 export function generateSurfaces(api: ApiIR, options?: GenerateOptions): GenerateResult {
+  for (const op of api.resources.flatMap((resource) => resource.operations)) {
+    if (op.stream && op.method === "get" && op.body) {
+      throw new Error(`GET SSE operation ${op.id} cannot declare a request body`);
+    }
+  }
   const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
   const naming = namingFromLock(api, options?.lockfile, options?.naming);

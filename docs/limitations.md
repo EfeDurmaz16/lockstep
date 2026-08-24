@@ -9,7 +9,7 @@ Lockstep is usable as a compiler and conformance harness. It is not proof that a
 - `lockstep check` compares generated surfaces to a local HTTP reference server. It is not a published-client audit.
 - Customer audits need an explicit published-SDK adapter. `lockstep adapt` drafts one for human review.
 - Live third-party work is GET only. Observe, trust, and patrol do not POST.
-- Generated SSE helpers read the live response as it arrives, in TypeScript and in both Python clients, with no event ceiling. `lastEventId` / `last_event_id` records the last dispatched event so a caller can resume with `Last-Event-ID`. The clients do not reconnect on their own, and Realtime sockets are still out of scope.
+- Generated SSE helpers read the live response as it arrives, in TypeScript and in both Python clients, with no event ceiling. `lastEventId` / `last_event_id` records the last dispatched event. Resume is explicit per call through `RequestOptions.lastEventId` in TypeScript or `last_event_id` in Python. Python `stream()` requires `with` or `async with`; `iterate()` manages cleanup for callers. GET streams with request bodies are rejected during generation because every executing surface cannot send them faithfully. The clients do not reconnect on their own, and Realtime sockets are still out of scope.
 - Generated MCP stays code mode with `search` and `execute`, capped at 15 catalog results.
 - The npm package is private. Install from this repository or a packed tarball.
 - Generated TypeScript ships source. Its export points at `sdk.ts`; there is no generated build or `dist`.
