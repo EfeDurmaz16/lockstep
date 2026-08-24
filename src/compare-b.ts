@@ -10,6 +10,7 @@ import { generateWithOpenApiGenerator } from "./compare-generator.js";
 import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
+import { cursorFromPage } from "./paginate.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import type { ApiIR } from "./ir.js";
 import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
@@ -334,10 +335,11 @@ function listRows(value: unknown): unknown[] {
 }
 
 function pageCursor(value: unknown): unknown {
-  const inner = unwrap(value);
-  if (!inner || typeof inner !== "object") return undefined;
-  const rec = inner as Record<string, unknown>;
-  return rec.next_cursor ?? rec.cursor ?? (rec.pagination && typeof rec.pagination === "object" ? (rec.pagination as { next?: unknown }).next : undefined);
+  return cursorFromPage(unwrap(value));
+}
+
+function samePage(first: unknown, second: unknown): boolean {
+  return JSON.stringify(listRows(first)) === JSON.stringify(listRows(second));
 }
 
 async function oneCall(fn: CompareMethod["fn"], shape: unknown[]): Promise<{ value?: unknown; error?: unknown }> {
@@ -462,8 +464,12 @@ export async function walkSurface(methods: CompareMethod[], task: CompareTask): 
       if (!first) continue;
       if (first.error && listRows(first.value).length === 0 && unwrap(first.value) === undefined) continue;
       const cursor = pageCursor(first.value);
+      // No cursor on page one means this surface never proved it paginates.
+      if (cursor === undefined) continue;
       const second = await oneCall(method.fn, [{ ...query, [task.cursorParam ?? "cursor"]: cursor }]);
-      const detail = checkTask(task, second, second.value ?? first.value);
+      // A page two that replays page one is a surface ignoring the cursor.
+      if (samePage(first.value, second.value)) continue;
+      const detail = checkTask(task, second, second.value);
       if (!detail) return { ok: true, detail: "ok", wrongGuesses: guesses.length - 1, sourceReads: 0, guesses };
     }
     return { ok: false, detail: "cursor failed", wrongGuesses: mappedOnly ? 0 : guesses.length, sourceReads: 0, guesses };
