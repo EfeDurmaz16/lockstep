@@ -332,6 +332,13 @@ function typedSeedId(item: Schema | undefined, resource: Resource, index: number
     const resolved = resolveSchema(idField, schemas);
     if (resolved.kind === "integer" || resolved.kind === "number") return index;
   }
+  // A path param the spec types as a number cannot be addressed by a synthetic string id,
+  // even when the response body carries no id field to copy the type from.
+  const addressed = resource.operations.find((op) => op.kind === "get")?.pathParams.at(-1);
+  if (addressed) {
+    const resolved = resolveSchema(addressed.schema, schemas);
+    if (resolved.kind === "integer" || resolved.kind === "number") return index;
+  }
   return `${resource.singular}_${index}`;
 }
 
