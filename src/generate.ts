@@ -2752,8 +2752,10 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
   // A nested path can mix a string parent with a numeric identity. One seed for both
   // hands a number to a string-typed parameter.
   const base = seedId(resource, 1, api.schemas);
-  const seedFor = (param: Param): string | number => {
-    if (cliScalarKind(param.schema, api.schemas) === "number") return typeof base === "number" ? base : 1;
+  const seedFor = (param: Param): string | number | boolean => {
+    const kind = cliScalarKind(param.schema, api.schemas);
+    if (kind === "number") return typeof base === "number" ? base : 1;
+    if (kind === "boolean") return true;
     return String(base);
   };
   const args = op.pathParams.map((param) => JSON.stringify(seedFor(param))).join(", ");

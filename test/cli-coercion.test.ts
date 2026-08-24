@@ -104,3 +104,30 @@ describe("CLI argument edge cases", () => {
     expect(call?.tsExpr).toMatch(/\("[^"]+", 1\)$/);
   });
 });
+
+describe("kit seeds match the declared parameter type", () => {
+  it("seeds a boolean path param as a boolean", () => {
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Flagged", version: "1.0.0" },
+      servers: [{ url: "https://flagged.example" }],
+      paths: {
+        "/things/{draft}": {
+          get: {
+            operationId: "getThing",
+            parameters: [{ in: "path", name: "draft", required: true, schema: { type: "boolean" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: { "application/json": { schema: { type: "object", properties: { name: { type: "string" } } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const call = kitCalls(parseOpenApi("flagged.json", spec))[0];
+    expect(call?.tsExpr).toContain("(true)");
+    expect(call?.cliArgs).toContain("true");
+  });
+});
