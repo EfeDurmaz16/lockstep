@@ -68,6 +68,18 @@ const KNOWN_STRICT_FAILURES: Record<string, string> = {
 };
 
 describe("generated TypeScript is typechecked, not transpiled", () => {
+  // The gate is only worth anything where the kit is consumed. A packed install resolves
+  // node's ambient types from lockstep's own dependencies or from nowhere.
+  it("ships node's ambient types as a runtime dependency", () => {
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    expect(pkg.dependencies?.["@types/node"]).toBeDefined();
+    expect(pkg.devDependencies?.["@types/node"]).toBeUndefined();
+  });
+
+
   it("catches a type error that the transpiler emits without complaint", () => {
     const { files } = kit("widget", "examples/widget/openapi.yaml");
     const poisoned = { ...files, "sdk.ts": `${files["sdk.ts"] ?? ""}${PLANTED}` };

@@ -82,6 +82,9 @@ describe("tarball install", () => {
       const check = spawnSync("pnpm", ["exec", "lockstep", "check"], { cwd: dir, encoding: "utf8" });
       expect(check.status, check.stderr + check.stdout).toBe(0);
       expect(check.stdout).toMatch(/PASS|0 findings|ok/i);
+      // The gate has to have run here, not been skipped into a green. A packed install
+      // that cannot resolve node's ambient types reports a red claim 2, never a quiet pass.
+      expect(check.stdout, check.stdout).toContain("strict typecheck clean");
     } finally {
       if (existsSync(tarball)) unlinkSync(tarball);
     }

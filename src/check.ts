@@ -90,8 +90,9 @@ function nodeTypeRoot(): string | undefined {
 
 /**
  * Strict type errors across the generated TypeScript surfaces in `dir`.
- * Undefined when node's ambient types are not installed, where a strict program cannot tell
- * a real error from a missing global and every kit would report the same 24 lies.
+ * Undefined when node's ambient types did not resolve, which callers must report as
+ * unverified rather than as clean: a strict program without them cannot tell a real error
+ * from a missing global.
  */
 export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
   const typeRoot = nodeTypeRoot();
@@ -246,12 +247,16 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     if (withClaims) {
       const calls = kitCalls(ir);
       const surfaces = ["sdk.ts", "cli.ts", "mcp.ts"];
-      // Undefined means node types are missing here, so there is nothing to check against. See docs/limitations.md.
-      const typeErrors = strictTypeErrors(dir, surfaces) ?? [];
+      const typeErrors = strictTypeErrors(dir, surfaces);
 
       const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
       const mcpTitle = classicMcp ? "MCP tools equal SDK" : "MCP execute equals SDK";
-      if (typeErrors.length) {
+      if (!typeErrors) {
+        // An unrunnable gate is an unknown, never a pass. See docs/limitations.md.
+        const detail = "strict typecheck unavailable: node ambient types did not resolve, so the generated TypeScript was not verified. Install @types/node beside lockstep.";
+        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "3", title: mcpTitle, ok: false, detail });
+      } else if (typeErrors.length) {
         const detail = `generated TypeScript does not typecheck: ${formatTypeErrors(typeErrors)}`;
         claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
@@ -299,7 +304,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           id: "2",
           title: "CLI equals SDK",
           ok: cliFails.length === 0,
-          detail: cliFails.length ? cliFails.join("; ") : `${calls.length} CLI --json call${calls.length === 1 ? "" : "s"} matched JSON.stringify of the SDK`,
+          detail: cliFails.length
+            ? cliFails.join("; ")
+            : `${calls.length} CLI --json call${calls.length === 1 ? "" : "s"} matched JSON.stringify of the SDK, strict typecheck clean`,
         });
         claims.push({
           id: "3",
@@ -307,7 +314,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           ok: mcpFails.length === 0,
           detail: mcpFails.length
             ? mcpFails.join("; ")
-            : `${calls.length} ${classicMcp ? "tool" : "execute"} call${calls.length === 1 ? "" : "s"} matched the SDK`,
+            : `${calls.length} ${classicMcp ? "tool" : "execute"} call${calls.length === 1 ? "" : "s"} matched the SDK, strict typecheck clean`,
         });
       }
 

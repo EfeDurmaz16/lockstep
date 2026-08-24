@@ -443,3 +443,42 @@ an advisory field does not earn an IR field plus four emitters plus a reference 
 If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
 `CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
 and read by `pageExhausted` so the oracle and the client agree.
+
+## The strict typecheck runs where the kit is consumed, and an unrunnable gate is a FAIL (2026-08-25)
+
+PR #9 made claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one
+program instead of transpiling them. It shipped with a hole: `strictTypeErrors` returns undefined
+when node's ambient types do not resolve, and `runLocalCheck` read that as an empty error list. So
+the gate protected the development checkout and nobody else. After `pnpm pack`, `@types/node` was a
+devDependency, resolved from neither the installed package nor the consumer root, and a clean
+install reported four green claims with the typecheck never run. Twenty-two `Cannot find name
+'process'` and one unresolved `node:vm` are the whole missing surface; the gate saw none of it
+because it never started.
+
+Two changes, and both are needed. `@types/node` is a dependency now, so the anchor at
+`import.meta.url` resolves it out of lockstep's own tree in a packed install and the gate runs
+where the kit is actually consumed. And undefined fails closed: claims 2 and 3 report `strict
+typecheck unavailable`, the result is FAIL, and the command exits 1. `generation-lab.ts` already
+treated undefined that way. `check.ts` was the one caller that did not, which is why the false
+green existed at all.
+
+Only the dependency would have been a narrower hole, not a closed one: a vendored install, a
+bundler, or a stripped tree still yields undefined, and undefined would still have read as clean.
+Only the loud skip would have left every packed install permanently reporting an unknown, which
+trains a reader to scroll past the one line that matters. Together the skip is rare and honest.
+
+Shipping our own ambient declarations was refused. The missing surface is not only `process`: the
+generated MCP imports `node:vm` and the generated webhook verifier imports `createHmac` and
+`timingSafeEqual` from `node:crypto`. Hand-writing those means hand-writing `Buffer`, in the one
+path where a constant-time comparison has to be right, and a declaration we wrote wrong makes a
+genuinely wrong call typecheck clean. That is the disease the gate exists to cure, reintroduced
+one layer down, and it drifts every time the generator emits a node import nobody added to the
+shim.
+
+The cost is real and is written in `docs/limitations.md`: every consumer installs `@types/node`,
+and under npm's flat layout that can hoist node globals into a project that declared none. Under
+pnpm it stays inside lockstep's own tree. That is the price of a gate that runs.
+
+Claims 2 and 3 now say `strict typecheck clean` when the gate ran. `test/install.test.ts` asserts
+that string in the packed-install output, so a future change that quietly stops typechecking a
+consumer's kit turns that test red instead of passing.

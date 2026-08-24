@@ -14,7 +14,7 @@ Lockstep is usable as a compiler and conformance harness. It is not proof that a
 - Generated MCP defaults to code mode with `search` and `execute`, capped at 15 catalog results. `generate.mcp: classic` emits one tool per operation and is refused above 15 operations.
 - The npm package is private. Install from this repository or a packed tarball.
 - Generated TypeScript ships source. Its export points at `sdk.ts`; there is no generated build or `dist`.
-- Claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one TypeScript program. That needs node's ambient types on the machine running the check. A project without `@types/node` gets the older transpile-only path instead of a wall of missing-global errors, so the type gate is reported there, not enforced.
+- Claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one TypeScript program. That needs node's ambient types, so `@types/node` is a runtime dependency of lockstep and resolves from the installed package rather than from the project being checked. A packed install runs the same gate the development checkout runs, and claims 2 and 3 say `strict typecheck clean` when it ran. Where the types do not resolve at all, claims 2 and 3 report `strict typecheck unavailable`, the result is FAIL, and `lockstep check` exits 1. The gate never reports green on TypeScript it did not compile. The cost is that installing lockstep puts `@types/node` in the consumer's tree; under npm's flat layout that can hoist node globals into a project that declared none.
 
 ## Chosen survivor
 
