@@ -119,7 +119,7 @@ type BankClient = {
   };
 };
 
-async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; token?: string }) => BankClient> {
+async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; token?: string; maxRetries?: number }) => BankClient> {
   const source = readFileSync(join(dir, "sdk.ts"), "utf8");
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -128,7 +128,7 @@ async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; 
   const out = join(dir, ".sdk.js");
   writeFileSync(out, js);
   const mod = (await import(pathToFileURL(out).href)) as Record<string, unknown>;
-  return mod.BankClient as new (opts: { baseUrl: string; token?: string }) => BankClient;
+  return mod.BankClient as new (opts: { baseUrl: string; token?: string; maxRetries?: number }) => BankClient;
 }
 
 function runPy(dir: string, code: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
@@ -226,6 +226,76 @@ print(json.dumps(out))`,
       await server.close();
     }
   }, 60_000);
+
+  it("refuses an explicit retry budget on a keyless write", async () => {
+    const dir = generateKit();
+    const Client = await loadTsClient(dir);
+    // A caller who sets maxRetries is asking for resilience, not for a second payment. The
+    // key decides whether a replay is safe, so it is a ceiling on the budget, not a default
+    // the caller can raise past it.
+    let hits = 0;
+    const server = await listen((_req, res) => {
+      hits += 1;
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "boom" }));
+    });
+    try {
+      const perRequest = new Client({ baseUrl: server.url, token: "t" });
+      await expect(perRequest.payments.create({ amount: 10_00 }, undefined, { maxRetries: 3 }))
+        .rejects.toMatchObject({ status: 500 });
+      expect(hits, "per request budget on a keyless write").toBe(1);
+
+      hits = 0;
+      const clientWide = new Client({ baseUrl: server.url, token: "t", maxRetries: 3 });
+      await expect(clientWide.payments.create({ amount: 10_00 })).rejects.toMatchObject({ status: 500 });
+      expect(hits, "client wide budget on a keyless write").toBe(1);
+
+      hits = 0;
+      const keyed = new Client({ baseUrl: server.url, token: "t", maxRetries: 3 });
+      await expect(keyed.payments.create({ amount: 10_00 }, { "Idempotency-Key": "order-1" }))
+        .rejects.toMatchObject({ status: 500 });
+      expect(hits, "a keyed write keeps its budget").toBe(4);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("refuses an explicit retry budget on a keyless write in both Python clients", async () => {
+    const dir = generateKit();
+    // Same rule as the TypeScript ceiling, and the Python transport is a separate emitter,
+    // so it needs its own proof rather than an argument by symmetry.
+    let hits = 0;
+    const server = await listen((_req, res) => {
+      hits += 1;
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "boom" }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `out = []
+for cls in (sdk.BankClient, sdk.AsyncBankClient):
+    for headers in (None, {"Idempotency-Key": "order-1"}):
+        client = cls(${JSON.stringify(server.url)}, token="t", max_retries=3)
+        try:
+            if cls is sdk.AsyncBankClient:
+                asyncio.run(client.payments.create({"amount": 1000}, headers))
+            else:
+                client.payments.create({"amount": 1000}, headers)
+        except Exception as err:
+            out.append(type(err).__name__)
+print(json.dumps(out))`,
+      );
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      // Four calls: sync keyless, sync keyed, async keyless, async keyed.
+      // 1 + 4 + 1 + 4. The keyless pair ignores the budget, the keyed pair keeps it.
+      expect(JSON.parse(result.stdout.trim()), "every call must surface the 500").toHaveLength(4);
+      expect(hits, "keyless writes ignore the budget, keyed writes keep it").toBe(10);
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
 
   it("never mints a key in either language, and documents the call that carries one", () => {
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
