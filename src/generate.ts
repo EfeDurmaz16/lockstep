@@ -2,7 +2,7 @@ import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Sche
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind } from "./schema.js";
+import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -176,7 +176,7 @@ function schemaAliases(api: ApiIR): Map<string, string> {
 }
 
 function namedType(schema: Schema, aliases: Map<string, string>): string | undefined {
-  if (schema.kind === "ref") return aliases.get(schema.name) ?? schemaTypeName(schema.name);
+  if (schema.kind === "ref") return aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
   if (schema.kind === "object" && schema.name && aliases.has(schema.name)) {
     const ident = aliases.get(schema.name);
     if (!ident) return undefined;
@@ -228,7 +228,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
       inner = schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
       break;
     case "ref":
-      inner = aliases.get(schema.name) ?? schemaTypeName(schema.name);
+      inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
       break;
     case "any":
       inner = "unknown";
@@ -341,8 +341,10 @@ function pyType(
       inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining)), pep604);
       break;
     case "ref": {
-      const ident = aliases.get(schema.name) ?? "dict[str, object]";
-      inner = quoteIdent(ident, (quoteRefs || ident === defining) && ident !== "dict[str, object]");
+      const ident = aliases.get(schema.name);
+      inner = ident === undefined
+        ? UNRESOLVED_REF_TYPE.py
+        : quoteIdent(ident, quoteRefs || ident === defining);
       break;
     }
     case "any":
