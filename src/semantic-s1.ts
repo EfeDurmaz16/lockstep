@@ -1,3 +1,4 @@
+import type { HttpMethod } from "./ir.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -247,7 +248,7 @@ export function mergeCorpus(results: VendorJobResult[]): SemanticCorpus {
 export function rewriteOurs(corpus: SemanticCorpus): SemanticCorpus {
   const pairs = corpus.pairs.map((pair) => {
     const named = nameOperation({
-      method: pair.method.toLowerCase() as "get" | "post" | "put" | "patch" | "delete",
+      method: pair.method.toLowerCase() as HttpMethod,
       path: pair.path,
       kind: pair.oursKind,
       id: pair.operationId,
