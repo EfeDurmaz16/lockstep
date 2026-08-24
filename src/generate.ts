@@ -163,6 +163,12 @@ function schemaTypeName(name: string): string {
   return jsIdent(name.replace(/\.(ya?ml|json)$/i, ""));
 }
 
+/** A status code reads as itself: `Error402`, `Error4XX`, `ErrorDefault`. */
+function statusSeg(code: string): string {
+  const clean = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return /^\d/.test(clean) ? clean : pascalTypeName(clean.toLowerCase());
+}
+
 function pascalTypeName(raw: string): string {
   const ident = jsIdent(raw);
   const pascal = ident.replace(/(^|_)([A-Za-z0-9])/g, (_, __, ch: string) => ch.toUpperCase()).replace(/_/g, "");
@@ -203,12 +209,48 @@ function withTsNull(schema: Schema, inner: string): string {
   return `${inner} | null`;
 }
 
-function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand = false): string {
+/**
+ * Where hoisted interfaces accumulate while one file's types are rendered. `emitParamTypes`
+ * prints them at module level, so a body is written once and referred to by name after that.
+ */
+interface TypeRegistry {
+  types: Map<string, string>;
+  used: Set<string>;
+  /** Wanted name to the name it actually took, so one position always renders as one type. */
+  taken: Map<string, string>;
+  /** Objects open on the current path. A revisit is a cycle, and reuses the open name. */
+  open: Map<Schema, string>;
+}
+
+/** The deterministic name an object at this position takes, plus where to put it. */
+interface Hoist {
+  name: string;
+  reg: TypeRegistry;
+}
+
+function newTypeRegistry(used: Set<string> = new Set()): TypeRegistry {
+  return { types: new Map(), used, taken: new Map(), open: new Map() };
+}
+
+function nestHoist(hoist: Hoist, segment: string): Hoist {
+  return { name: hoist.name ? `${hoist.name}${segment}` : "", reg: hoist.reg };
+}
+
+/** First writer of a wanted name keeps it, so a later regeneration reads the same map. */
+function takeTypeName(reg: TypeRegistry, want: string): string {
+  const held = reg.taken.get(want);
+  if (held) return held;
+  const ident = uniqueIdent(want, reg.used);
+  reg.taken.set(want, ident);
+  return ident;
+}
+
+function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist): string {
   if (!expand) {
     const named = namedType(schema, aliases);
     if (named) return withTsNull(schema, named);
   }
-  if (depth > 8) return withTsNull(schema, "unknown");
+  const ctx: Hoist = hoist ?? { name: "", reg: newTypeRegistry() };
   let inner = "unknown";
   switch (schema.kind) {
     case "string":
@@ -222,23 +264,38 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
       inner = "boolean";
       break;
     case "array":
-      inner = `Array<${tsType(schema.items, aliases, depth + 1)}>`;
+      inner = `Array<${tsType(schema.items, aliases, false, nestHoist(ctx, "Item"))}>`;
       break;
     case "object": {
       const entries = Object.entries(schema.properties);
-      if (entries.length > 48) {
+      if (!entries.length) {
         inner = "Record<string, unknown>";
         break;
       }
+      const open = ctx.reg.open.get(schema);
+      // A schema already open on this path is a cycle. It closes on its own name when it has
+      // one, which is what replaced the depth cap.
+      if (open) return withTsNull(schema, open);
+      // Named at module level when the caller asked for a name, so the body is written once.
+      const ident = expand || !ctx.name ? undefined : takeTypeName(ctx.reg, ctx.name);
+      ctx.reg.open.set(schema, ident ?? "unknown");
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
-        return `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, depth + 1)};`;
+        const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
+        const field = `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
+        return `${tsFieldDoc(schema.descriptions?.[key])}${field}`;
       });
-      inner = fields.length ? `{\n${fields.join("\n")}\n}` : "Record<string, unknown>";
+      ctx.reg.open.delete(schema);
+      inner = `{\n${fields.join("\n")}\n}`;
+      if (ident) {
+        ctx.reg.types.set(ident, inner);
+        inner = ident;
+      }
       break;
     }
     case "union":
-      inner = schema.variants.map((variant) => tsType(variant, aliases, depth + 1)).join(" | ") || "unknown";
+      // Variants stay inline: a union member has no property name to be named after.
+      inner = schema.variants.map((variant) => tsType(variant, aliases, false, { name: "", reg: ctx.reg })).join(" | ") || "unknown";
       break;
     case "ref":
       inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
@@ -250,13 +307,13 @@ function tsType(schema: Schema, aliases: Map<string, string>, depth = 0, expand 
   return withTsNull(schema, inner);
 }
 
-function emitTsTypes(api: ApiIR, aliases: Map<string, string>): string {
+function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry): string {
   const parts: string[] = [];
   for (const name of Object.keys(api.schemas).sort()) {
     const schema = api.schemas[name];
     if (!schema) continue;
     const ident = aliases.get(name) ?? schemaTypeName(name);
-    const body = tsType(schema, aliases, 0, true);
+    const body = tsType(schema, aliases, true, { name: ident, reg });
     if (schema.kind === "object" && isPureObjectType(body) && !schema.nullable) {
       parts.push(`export interface ${ident} ${body}`);
     } else {
@@ -323,6 +380,7 @@ function pyType(
   pep604 = false,
   quoteRefs = false,
   defining?: string,
+  hoist?: Hoist,
 ): string {
   if (!expand) {
     const named = pyNamedType(schema, aliases, pep604, quoteRefs, defining);
@@ -345,12 +403,29 @@ function pyType(
       inner = "bool";
       break;
     case "array":
-      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining)}]`;
+      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining, hoist && nestHoist(hoist, "Item"))}]`;
       break;
-    case "object":
-      inner = "dict[str, object]";
+    case "object": {
+      const entries = Object.entries(schema.properties);
+      const open = hoist?.reg.open.get(schema);
+      if (open) {
+        inner = quoteIdent(open, quoteRefs);
+        break;
+      }
+      // Same rule as TypeScript: an inline shape with properties earns a name at module level.
+      if (!hoist?.name || !entries.length) {
+        inner = "dict[str, object]";
+        break;
+      }
+      const ident = takeTypeName(hoist.reg, hoist.name);
+      hoist.reg.open.set(schema, ident);
+      hoist.reg.types.set(ident, pyTypedDict(ident, schema, aliases, pep604, hoist.reg));
+      hoist.reg.open.delete(schema);
+      inner = quoteIdent(ident, quoteRefs);
       break;
+    }
     case "union":
+      // Variants stay inline: a union member has no property name to be named after.
       inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining)), pep604);
       break;
     case "ref": {
@@ -365,6 +440,30 @@ function pyType(
       break;
   }
   return withPyNone(schema, inner, pep604);
+}
+
+/**
+ * Renders one TypedDict. The functional form is evaluated at import time, so it quotes
+ * every reference; the class form is under `from __future__ import annotations` and does
+ * not need to. Either way a declaration may sit anywhere in the file.
+ */
+function pyTypedDict(
+  ident: string,
+  schema: Extract<Schema, { kind: "object" }>,
+  aliases: Map<string, string>,
+  pep604: boolean,
+  reg: TypeRegistry,
+): string {
+  const entries = Object.entries(schema.properties);
+  const classOk = entries.every(([key]) => pyIdent(key) === key);
+  const fields = entries.map(([key, value]) => {
+    const ty = pyType(value, aliases, false, pep604, !classOk, undefined, { name: `${ident}${pascalTypeName(key)}`, reg });
+    const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
+    return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
+  });
+  return classOk
+    ? `class ${ident}(TypedDict):\n${fields.join("\n")}`
+    : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`;
 }
 
 function collectSchemaRefs(schema: Schema | undefined, into: Set<string>, root?: string): void {
@@ -411,29 +510,18 @@ function orderSchemaNames(api: ApiIR): string[] {
   return ordered;
 }
 
-function emitPyTypes(api: ApiIR, aliases: Map<string, string>, pep604: boolean): string {
+function emitPyTypes(api: ApiIR, aliases: Map<string, string>, pep604: boolean, reg: TypeRegistry): string {
   const parts: string[] = [];
   for (const name of orderSchemaNames(api)) {
     const schema = api.schemas[name];
     if (!schema) continue;
     const ident = aliases.get(name) ?? pyIdent(name);
     if (schema.kind === "object") {
-      const entries = Object.entries(schema.properties);
-      if (!entries.length || entries.length > 48) {
+      if (!Object.keys(schema.properties).length) {
         parts.push(`${ident} = dict[str, object]`);
         continue;
       }
-      const classOk = entries.every(([key]) => pyIdent(key) === key);
-      const fields = entries.map(([key, value]) => {
-        const ty = pyType(value, aliases, false, pep604, !classOk);
-        const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
-        return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
-      });
-      parts.push(
-        classOk
-          ? `class ${ident}(TypedDict):\n${fields.join("\n")}`
-          : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`,
-      );
+      parts.push(pyTypedDict(ident, schema, aliases, pep604, reg));
     } else {
       parts.push(`${ident} = ${pyType(schema, aliases, true, pep604, true, ident)}`);
     }
@@ -718,6 +806,15 @@ function pagerMethodId(
   return `${prefix}_${snake}`;
 }
 
+/** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
+function tsFieldDoc(raw: string | undefined): string {
+  const text = raw ? docText(raw) : "";
+  if (!text) return "";
+  const lines = wrapDocLines(text, "  ");
+  if (lines.length === 1) return `  /** ${text} */\n`;
+  return `  /**\n${lines.join("\n")}\n   */\n`;
+}
+
 function tsPropKey(key: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
 }
@@ -729,8 +826,22 @@ function isPureObjectType(body: string): boolean {
   let depth = 0;
   let quote: '"' | "'" | "`" | null = null;
   let escape = false;
+  let comment = false;
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i] ?? "";
+    // Field docs carry spec prose, and prose carries braces and apostrophes.
+    if (comment) {
+      if (ch === "*" && trimmed[i + 1] === "/") {
+        comment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (!quote && ch === "/" && trimmed[i + 1] === "*") {
+      comment = true;
+      i += 1;
+      continue;
+    }
     if (quote) {
       if (escape) {
         escape = false;
@@ -756,19 +867,21 @@ function isPureObjectType(body: string): boolean {
   return false;
 }
 
-function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>): string {
+function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>, hoist?: Hoist): string {
   const success = resolveSchema(op.success, api.schemas);
   const itemsPath = op.pagination?.itemsPath ?? (success.kind === "array" ? "$" : "$.data");
+  let row = hoist;
   if (itemsPath === "$") {
-    return success.kind === "array" ? tsType(success.items, aliases) : "unknown";
+    return success.kind === "array" ? tsType(success.items, aliases, false, row && nestHoist(row, "Item")) : "unknown";
   }
   let current = success;
   for (const segment of pathSegments(itemsPath)) {
     const field = asObject(current, api.schemas)?.properties[segment];
     if (!field) return "unknown";
     current = resolveSchema(field, api.schemas);
+    row = row && nestHoist(row, pascalTypeName(segment));
   }
-  return current.kind === "array" ? tsType(current.items, aliases) : "unknown";
+  return current.kind === "array" ? tsType(current.items, aliases, false, row && nestHoist(row, "Item")) : "unknown";
 }
 
 function docText(raw: string): string {
@@ -830,7 +943,7 @@ function tsOpContract(
   op: Operation,
   sanitize: boolean,
   typeAliases: Map<string, string>,
-  named?: { query?: string; body?: string },
+  named?: { query?: string; body?: string; response?: string; hoist?: Hoist },
 ): { params: string; names: string[]; pathNames: string[]; pathNameMap: Map<string, string>; ret: string } {
   const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((param) => param.name);
   const pathNameMap = new Map(op.pathParams.map((param, i) => [param.name, pathNames[i] ?? param.name]));
@@ -838,11 +951,11 @@ function tsOpContract(
   const extra: string[] = [];
   const names = [...pathNames];
   if (op.body) {
-    extra.push(`body${op.method === "get" ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases)}`);
+    extra.push(`body${op.method === "get" ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases, false, named?.hoist)}`);
     names.push("body");
   }
   if (op.queryParams.length) {
-    extra.push(`query?: ${named?.query ?? tsQueryType(op.queryParams, sanitize, typeAliases)}`);
+    extra.push(`query?: ${named?.query ?? tsQueryType(op.queryParams, sanitize, typeAliases, named?.hoist)}`);
     names.push("query");
   }
   if (op.headerParams.length) {
@@ -860,7 +973,7 @@ function tsOpContract(
     names,
     pathNames,
     pathNameMap,
-    ret: op.stream ? "unknown[]" : tsType(op.success, typeAliases),
+    ret: op.stream ? "unknown[]" : named?.response ?? tsType(op.success, typeAliases),
   };
 }
 
@@ -900,6 +1013,7 @@ function tsSurfaceDoc(
   indent: string,
   style?: GenerateStyle,
   lockDocs?: LockDocs,
+  errorType?: string,
 ): string {
   const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
@@ -938,6 +1052,7 @@ function tsSurfaceDoc(
         : "The operation response.";
     lines.push(`${indent} * @returns ${ret}`);
   }
+  if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js") || resource.name;
   const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
   if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
@@ -999,6 +1114,7 @@ function tsListAll(
   queryTypeName?: string,
   generateStyle?: GenerateStyle,
   lock?: Lockfile,
+  hoist?: Hoist,
 ): string {
   const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
@@ -1011,7 +1127,7 @@ function tsListAll(
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
   const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
-  const item = tsListItemType(op, api, aliases);
+  const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
   // and yields nothing, which looks like an empty API rather than a generator bug.
@@ -1173,24 +1289,26 @@ ${yieldRows(12)}
             cursor = nxt${wrap}`;
 }
 
-function tsParamFieldType(schema: Schema, aliases: Map<string, string>): string {
+function tsParamFieldType(schema: Schema, aliases: Map<string, string>, hoist?: Hoist): string {
   if (schema.kind === "union") {
     const kept = schema.variants.filter((variant) => variant.kind !== "any");
     if (kept.length && kept.length < schema.variants.length) {
-      return tsType({ ...schema, variants: kept }, aliases);
+      return tsType({ ...schema, variants: kept }, aliases, false, hoist);
     }
   }
-  return tsType(schema, aliases);
+  return tsType(schema, aliases, false, hoist);
 }
 
 function tsQueryType(
   params: { name: string; schema: Schema; required: boolean }[],
   sanitize: boolean,
   aliases: Map<string, string>,
+  hoist?: Hoist,
 ): string {
   const fields = params.map((param) => {
     const name = sanitize ? jsIdent(param.name) : param.name;
-    return `${name}${param.required ? "" : "?"}: ${tsParamFieldType(param.schema, aliases)}`;
+    const field = hoist ? nestHoist(hoist, `Params${pascalTypeName(param.name)}`) : undefined;
+    return `${name}${param.required ? "" : "?"}: ${tsParamFieldType(param.schema, aliases, field)}`;
   });
   return `{ ${fields.join("; ")} }`;
 }
@@ -1225,42 +1343,69 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     }
   }
   const paramUsed = new Set<string>([...typeAliases.values(), "RequestOptions", "ApiError", className, "T"]);
-  const paramTypes = new Map<string, string>();
+  const reg = newTypeRegistry(paramUsed);
+  // Rendered first so a component's nested shapes claim their names before any operation does.
+  const schemaTypes = emitTsTypes(api, typeAliases, reg);
+  const paramTypes = reg.types;
   const queryByOp = new Map<string, string>();
   const bodyByOp = new Map<string, string>();
   const opCacheKey = (resource: Resource, op: Operation) => `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
   const rememberType = (name: string, inline: string): string => {
-    const ident = uniqueIdent(name, paramUsed);
+    const ident = takeTypeName(reg, name);
     paramTypes.set(ident, inline);
     return ident;
   };
+  // The surface namespace plus the method alias, because that pair is unique by construction
+  // while the resource name is not. A stranger reading `client.transfers.create` reads the
+  // same words back off `TransfersCreateBody`.
+  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming))}${pascalTypeName(alias)}`;
+  const hoistFor = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${opRoot(op, alias)}${suffix}`, reg });
   const namedQuery = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.queryParams.length) return undefined;
     const key = opCacheKey(resource, op);
     const hit = queryByOp.get(key);
     if (hit) return hit;
     const ident = rememberType(
-      `${pascalTypeName(resource.name)}${pascalTypeName(alias)}Params`,
-      tsQueryType(op.queryParams, sanitize, typeAliases),
+      `${opRoot(op, alias)}Params`,
+      tsQueryType(op.queryParams, sanitize, typeAliases, { name: opRoot(op, alias), reg }),
     );
     queryByOp.set(key, ident);
     return ident;
   };
   const namedBody = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.body) return undefined;
-    const rendered = tsType(op.body, typeAliases);
+    const rendered = tsType(op.body, typeAliases, false, hoistFor(op, alias, "Body"));
     if (!rendered.trim().startsWith("{")) return rendered;
     const key = opCacheKey(resource, op);
     const hit = bodyByOp.get(key);
     if (hit) return hit;
-    const ident = rememberType(`${pascalTypeName(resource.name)}${pascalTypeName(alias)}Body`, rendered);
+    const ident = rememberType(`${opRoot(op, alias)}Body`, rendered);
     bodyByOp.set(key, ident);
     return ident;
+  };
+  const namedResponse = (op: Operation, alias: string): string | undefined =>
+    op.stream ? undefined : tsType(op.success, typeAliases, false, hoistFor(op, alias, "Response"));
+  // ApiError.body is unknown because one class serves every operation. This is the name a
+  // caller casts it to, and it is where the spec's error schemas finally land.
+  const namedError = (op: Operation, alias: string): string | undefined => {
+    const declared = Object.entries(op.errorBodies ?? {});
+    if (!declared.length) return undefined;
+    const root = `${opRoot(op, alias)}Error`;
+    const rendered = declared.map(([code, schema]) => tsType(schema, typeAliases, false, { name: `${root}${statusSeg(code)}`, reg }));
+    return rememberType(root, [...new Set(rendered)].join(" | "));
   };
   const namedFor = (resource: Resource, op: Operation, alias: string) => ({
     query: namedQuery(resource, op, alias),
     body: namedBody(resource, op, alias),
+    response: namedResponse(op, alias),
+    hoist: hoistFor(op, alias, ""),
   });
+  const errorNames = new Map<string, string | undefined>();
+  const errorTypeFor = (resource: Resource, op: Operation, alias: string): string | undefined => {
+    const key = opCacheKey(resource, op);
+    if (!errorNames.has(key)) errorNames.set(key, namedError(op, alias));
+    return errorNames.get(key);
+  };
   const methods = api.resources.flatMap((resource) =>
     orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
       const id = methodId(op, "js", sanitize, ids, resource.name);
@@ -1279,7 +1424,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
     return events;`
         : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
 ${bodyLines}
   }`;
@@ -1290,7 +1435,7 @@ ${bodyLines}
       .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock);
+        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
       }),
   );
   const streamIterators = api.resources.flatMap((resource) =>
@@ -1316,11 +1461,11 @@ ${bodyLines}
       const fields = rows.map(({ resource, op }) => {
         const alias = aliasName(aliasesMap, resource, op);
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
       const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
       if (lists.length === 1 && lists[0]) {
-        const item = tsListItemType(lists[0].op, api, typeAliases);
+        const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
         const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
         const sig = (alias: string) =>
@@ -1474,7 +1619,7 @@ ${bodyLines}
 `
     : "";
 
-  return `${emitTsTypes(api, typeAliases)}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1745,6 +1890,23 @@ ${pyApplyAuth(api)}
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
+  const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
+  // Rendered first so a component's nested shapes claim their names before any operation does.
+  const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
+  const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming))}${pascalTypeName(alias)}`;
+  const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
+  // The shape ApiError.body carries. Unquoted: a single member alias to a quoted name is a
+  // string at runtime, not a type, and the shapes it names are registered before it.
+  const pyErrorType = (op: Operation, alias: string): string | undefined => {
+    const declared = Object.entries(op.errorBodies ?? {});
+    if (!declared.length) return undefined;
+    const root = `${pyRoot(op, alias)}Error`;
+    const rendered = declared.map(([code, schema]) =>
+      pyType(schema, typeAliases, false, pep604, false, undefined, { name: `${root}${statusSeg(code)}`, reg }));
+    const ident = takeTypeName(reg, root);
+    reg.types.set(ident, `${ident} = ${pyUnion([...new Set(rendered)], pep604)}`);
+    return ident;
+  };
   const stream = hasStreamOps(api);
   const streamUsed = new Set(ids.values());
   const pyStreamIds = new Map<Operation, { stream: string; iterate: string }>();
@@ -1762,12 +1924,13 @@ ${pyApplyAuth(api)}
     api.resources.flatMap((resource) =>
       orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
         const id = methodId(op, "py", sanitize, ids, resource.name);
+        const opAlias = aliasName(aliasesMap, resource, op);
         const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((p) => p.name);
         const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
         const args = [
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"))}${op.method === "get" ? " = None" : ""}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -1794,7 +1957,8 @@ ${pyApplyAuth(api)}
         const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
-        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604);
+        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
+        pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
@@ -1892,7 +2056,10 @@ ${lie}        return data`;
     return `        self.${pyIdent(ns)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
   });
 
-  const types = emitPyTypes(api, typeAliases, pep604);
+  // Hoisted shapes come after the component types. Nothing here is order sensitive: a
+  // class body annotation is a string, and the functional form quotes what it names.
+  const hoisted = [...reg.types.values()];
+  const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}`;
   const extras = ["Any"];
   if (!pep604) extras.push("Optional", "Union");
   if (types.includes("Literal[")) extras.push("Literal");

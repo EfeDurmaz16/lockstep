@@ -32,6 +32,16 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Benefit"
+        "402":
+          description: payment required
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code]
+                properties:
+                  code: { type: string }
+                  retry_after: { type: integer }
 components:
   schemas:
     Benefit:
