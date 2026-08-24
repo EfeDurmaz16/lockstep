@@ -70,7 +70,7 @@ function pyApplyAuth(api: ApiIR): string {
     return `        if self._token:\n            headers["cookie"] = f"${auth.name}={self._token}"`;
   }
   if (auth.kind === "apiKey" && auth.name) {
-    return `        if self._token:\n            headers[${JSON.stringify(auth.name)}] = self._token`;
+    return `        if self._token:\n            headers[${JSON.stringify(auth.name.toLowerCase())}] = self._token`;
   }
   if (auth.kind === "basic") {
     return `        if self._token:\n            import base64\n            raw = self._token if ":" in self._token else f"{self._token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
@@ -977,7 +977,7 @@ function tsListAll(
 
 ${wrap}`;
   }
-  const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next";
+  const next = "page?.next_cursor ?? page?.cursor ?? page?.pagination?.next_cursor ?? page?.pagination?.next";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
   const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query?: ${pageQuery}): AsyncGenerator<${item}> {
     yield* this.${id}(query);
@@ -1087,7 +1087,7 @@ ${yieldRows(12)}
             page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor, ${JSON.stringify(limitKey)}: limit})
             rows = ${rows}
 ${yieldRows(12)}
-            nxt = (page.get("next_cursor") or page.get("cursor")) if isinstance(page, dict) else None
+            nxt = (page.get("next_cursor") or page.get("cursor") or (page.get("pagination") or {}).get("next_cursor") or (page.get("pagination") or {}).get("next")) if isinstance(page, dict) else None
             if not nxt or not rows:
                 break
             cursor = nxt${wrap}`;

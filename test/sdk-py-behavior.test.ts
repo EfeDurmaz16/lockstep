@@ -20,9 +20,14 @@ function writeHarborPy(): string {
   return dir;
 }
 
-function runPy(dir: string, code: string, env: NodeJS.ProcessEnv = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
+function runPy(
+  dir: string,
+  code: string,
+  env: NodeJS.ProcessEnv = {},
+  generatedClass = className,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
   const script = join(dir, "_probe.py");
-  writeFileSync(script, `import json, os, sys, time\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nClient = sdk.${className}\n${code}\n`);
+  writeFileSync(script, `import json, os, sys, time\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nClient = sdk.${generatedClass}\n${code}\n`);
   return new Promise((resolvePromise, reject) => {
     const child = spawnPython([script], {
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...env },
@@ -99,6 +104,35 @@ print(json.dumps({"auth": (client.last_request or {}).get("headers", {}).get("au
       expect(result.stderr, result.stderr).toBe("");
       expect(JSON.parse(result.stdout)).toEqual({ auth: null });
       expect(seen).toEqual([""]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("keeps a query credential when the API also exposes a token resource", async () => {
+    const tokenSpec = readFileSync(resolve("test/fixtures/token-resource.yaml"), "utf8");
+    const tokenIr = parseOpenApi("token-resource", tokenSpec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-py-token-resource-"));
+    writeGenerated(dir, generateSurfaces(tokenIr, { sanitizeIds: true }).files);
+    const seen: string[] = [];
+    const server = await listen((req, res) => {
+      seen.push(req.url ?? "");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "token_1" }));
+    });
+    try {
+      const result = await runPy(
+        dir,
+        `
+client = Client(${JSON.stringify(server.url)}, "SECRET")
+client.token.list()
+`,
+        {},
+        clientClassName(tokenIr),
+      );
+      expect(result.stderr, result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      expect(seen).toEqual(["/token?access_token=SECRET"]);
     } finally {
       await server.close();
     }

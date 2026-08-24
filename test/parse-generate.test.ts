@@ -192,6 +192,40 @@ paths:
     expect(py).not.toMatch(/def paginate_simple_price[\s\S]*"cursor"/);
   });
 
+  it("reads a nested next_cursor in generated pagination helpers", () => {
+    const ir = parseOpenApi(
+      "nested-cursor",
+      `openapi: 3.0.3
+info: { title: Nested Cursor, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { in: query, name: limit, schema: { type: integer } }
+        - { in: query, name: cursor, schema: { type: string } }
+      responses:
+        "200":
+          description: items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { type: object }
+                  pagination:
+                    type: object
+                    properties:
+                      next_cursor: { type: [string, "null"] }
+`,
+    );
+    const files = generateSurfaces(ir).files;
+    expect(files["sdk.ts"]).toContain("page?.pagination?.next_cursor");
+    expect(files["sdk.py"]).toContain('(page.get("pagination") or {}).get("next_cursor")');
+  });
+
   it("folds diacritics so PokéAPI becomes PokeAPIClient", () => {
     expect(clientClassName({
       name: "PokéAPI",
@@ -451,9 +485,34 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain('headers["x-api-key"]');
     expect(files["sdk.ts"]).not.toContain("Bearer ${this.options.token}");
-    expect(files["sdk.py"]).toContain('headers["X-API-Key"]');
+    expect(files["sdk.py"]).toContain('headers["x-api-key"]');
     expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
     expect(files["README.md"]).toContain("apiKey in header X-API-Key");
+  });
+
+  it("replaces the default Python user-agent when it is the api key header", () => {
+    const ir = parseOpenApi(
+      "user-agent-key",
+      `openapi: 3.0.3
+info: { title: User Agent Key, version: "1" }
+components:
+  securitySchemes:
+    UserAgent:
+      type: apiKey
+      in: header
+      name: User-Agent
+security:
+  - UserAgent: []
+paths:
+  /items:
+    get:
+      operationId: listItems
+      responses: { "200": { description: ok } }
+`,
+    );
+    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+    expect(py).toContain('headers["user-agent"] = self._token');
+    expect(py).not.toContain('headers["User-Agent"] = self._token');
   });
 
   it("promotes undeclared {param} segments into path params", () => {

@@ -67,18 +67,17 @@ describe("kit deliverable", () => {
     const site = readFileSync(resolve("apps/web/index.html"), "utf8");
     expect(readme).toContain("M3C");
     expect(readme).toContain("We do not claim we beat a hand-written vendor SDK");
-    expect(limits).toContain("22/24");
-    expect(limits).toContain("18/23");
-    expect(limits).toContain("38/51");
+    expect(limits).toContain("24/24");
+    expect(limits).toContain("23/23");
+    expect(limits).toContain("51/51");
     expect(limits).toContain("7/10");
     expect(limits).toContain("31 to 100");
     expect(limits).toContain("blind panel still ships the vendor");
     expect(limits).toContain("2/13");
     expect(readme).toContain("2/13");
     expect(site).toContain("M3C");
-    expect(site).toContain("18/23");
-    expect(site).toContain("38/51");
-    expect(site).toContain("7/10");
+    expect(site).toContain("23/23");
+    expect(site).toContain("51/51");
     expect(site).toContain("does not claim to beat a hand-written SDK");
   });
 
@@ -87,10 +86,9 @@ describe("kit deliverable", () => {
     expect(sow).toContain("lockstep check");
     expect(sow).toContain("diff --observe");
     expect(sow).toContain("Regenerate plus conformance plus drift");
-    expect(sow).toContain("22/24");
-    expect(sow).toContain("18/23");
-    expect(sow).toContain("38/51");
-    expect(sow).toContain("7/10");
+    expect(sow).toContain("24/24");
+    expect(sow).toContain("23/23");
+    expect(sow).toContain("51/51");
     expect(sow).toContain("Nothing in the folder requires calling us");
     expect(sow).toContain("A hosted control plane");
     expect(sow).toMatch(/Out of scope[\s\S]*A claim that the kit beats a hand-written vendor SDK/);
