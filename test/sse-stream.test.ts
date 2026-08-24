@@ -140,3 +140,117 @@ print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
     }
   }, 60_000);
 });
+
+const postSpec = JSON.stringify({
+  openapi: "3.1.0",
+  info: { title: "Poster", version: "1.0.0" },
+  servers: [{ url: "http://127.0.0.1" }],
+  paths: {
+    "/ticks/stream": {
+      post: {
+        operationId: "streamTicks",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", properties: { prompt: { type: "string" } }, required: ["prompt"] },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "ok",
+            content: { "text/event-stream": { schema: { type: "string" } } },
+          },
+        },
+      },
+    },
+  },
+});
+
+/** Echoes what it received as the first event, so a dropped input is visible. */
+async function echoRequest(): Promise<{ url: string; close: () => Promise<void> }> {
+  const held: ServerResponse[] = [];
+  const server: Server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => { body += String(chunk); });
+    req.on("end", () => {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      res.write(`id: 1\ndata: ${JSON.stringify({ body, accept: req.headers.accept ?? "" })}\n\n`);
+      held.push(res);
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no port");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    close: async () => {
+      for (const res of held) res.destroy();
+      await new Promise<void>((ok) => server.close(() => ok()));
+    },
+  };
+}
+
+describe("SSE operations that carry a request body", () => {
+  const postIr = parseOpenApi("poster.json", postSpec);
+
+  function writePostKit(): string {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-post-"));
+    writeGenerated(dir, generateSurfaces(postIr).files);
+    const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: "sdk.ts",
+    }).outputText;
+    writeFileSync(join(dir, ".sdk.js"), js);
+    return dir;
+  }
+
+  it("sends the body from the TypeScript iterator", async () => {
+    const dir = writePostKit();
+    const server = await echoRequest();
+    try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(postIr)]({ baseUrl: server.url });
+      for await (const event of client.ticksStream.iterate({ prompt: "hi" })) {
+        expect(JSON.parse((event as { body: string }).body)).toEqual({ prompt: "hi" });
+        break;
+      }
+    } finally {
+      await server.close();
+    }
+  }, 20_000);
+
+  it("sends the body from both Python stream helpers", async () => {
+    const dir = writePostKit();
+    const server = await echoRequest();
+    try {
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import PosterClient, AsyncPosterClient
+
+client = PosterClient(base_url=${JSON.stringify(server.url)})
+for event in client.ticksStream.iterate({"prompt": "hi"}):
+    sync = json.loads(event["body"])
+    break
+
+async def run_async():
+    aclient = AsyncPosterClient(base_url=${JSON.stringify(server.url)})
+    async with aclient.ticksStream.stream({"prompt": "hi"}) as stream:
+        async for event in stream:
+            return json.loads(event["body"])
+    return None
+
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      const parsed = JSON.parse(result.stdout.trim());
+      expect(parsed.sync).toEqual({ prompt: "hi" });
+      expect(parsed.async).toEqual({ prompt: "hi" });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});

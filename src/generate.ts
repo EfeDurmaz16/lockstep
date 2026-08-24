@@ -1246,12 +1246,13 @@ ${bodyLines}
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
+      const bodyArg = op.body ? "body" : "undefined";
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
     const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number>;
-    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, undefined, ${queryArg}, false, ${headerArg}, ${cookieArg}, opts);
+    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
     yield* readSseStream(response, (id) => { this.lastEventId = id; });
   }`;
     }),
@@ -1724,7 +1725,9 @@ ${lie}        return data`;
         const streamMethod = JSON.stringify(op.method.toUpperCase());
         const streamQuery = op.queryParams.length ? "query" : "None";
         const streamHeaders = op.headerParams.length ? "headers" : "None";
-        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamQuery}, ${streamHeaders}, timeout)`;
+        const streamBody = op.body ? "body" : "None";
+        const streamCookies = op.cookieParams.length ? "cookies" : "None";
+        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key)`;
         if (asyncMode) {
           return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
         return _AsyncSseStream(${open}, self._set_last_event_id)
@@ -2070,44 +2073,44 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, timeout: ${opt("float")} = None):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
-        url = self.base_url + path
-        if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None})
-            if encoded:
-                url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": "text/event-stream", "user-agent": "lockstep-generated/0.1"}
-${pyApplyAuth(api)}
-        if extra_headers:
-            for key, value in extra_headers.items():
-                if value is not None:
-                    headers[str(key)] = str(value)
+        unsafe = method != "GET"
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream")
         if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(self.last_event_id)
-        self.last_request = {"method": method, "url": url, "headers": headers, "body": None}
-        request = urllib.request.Request(url, headers=headers, method=method)
-        try:
-            response = urllib.request.urlopen(request, timeout=self.timeout if timeout is None else timeout)
-        except urllib.error.HTTPError as error:
-            raw_error = error.read()
+        timeout_s = self.timeout if timeout is None else timeout
+        last: ${opt("ApiError")} = None
+        for attempt in range(retries + 1):
+            request = urllib.request.Request(url, data=data, headers=headers, method=method)
             try:
-                parsed = json.loads(raw_error.decode()) if raw_error else None
-            except Exception:
-                parsed = raw_error.decode() if raw_error else None
-            request_id = error.headers.get("X-Request-Id") if error.headers else None
-            raise _error_from_status(error.code, parsed, request_id, error.headers)
-        self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": response.headers.get("X-Request-Id") if response.headers else None}
-        return response
+                response = urllib.request.urlopen(request, timeout=timeout_s)
+            except urllib.error.HTTPError as error:
+                raw_error = error.read()
+                try:
+                    parsed = json.loads(raw_error.decode()) if raw_error else None
+                except Exception:
+                    parsed = raw_error.decode() if raw_error else None
+                request_id = error.headers.get("X-Request-Id") if error.headers else None
+                last = _error_from_status(error.code, parsed, request_id, error.headers)
+                if not (retry or unsafe) or (error.code != 429 and error.code < 500) or attempt >= retries:
+                    raise last
+                time.sleep(_retry_delay(attempt, error.headers))
+                continue
+            self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": response.headers.get("X-Request-Id") if response.headers else None}
+            return response
+        raise last if last else ApiError(0)
 
 `
-    : ""}    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json"):
+        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
             encoded = urlencode({key: value for key, value in query.items() if value is not None})
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": "application/json", "user-agent": "lockstep-generated/0.1"}
+        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
 ${pyApplyAuth(api)}
         data = None
         if method not in ("GET", "HEAD") and body is not None:
@@ -2121,11 +2124,15 @@ ${pyApplyAuth(api)}
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
                 headers["cookie"] = cookie
-        unsafe = method != "GET"
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        if unsafe and (retries > 0 or idempotency_key):
+        if method != "GET" and (retries > 0 or idempotency_key):
             headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        return url, headers, data
+
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+        unsafe = method != "GET"
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries)
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2205,27 +2212,18 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, timeout: ${opt("float")} = None):
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
-        url = self.base_url + path
-        if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None})
-            if encoded:
-                url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": "text/event-stream", "user-agent": "lockstep-generated/0.1"}
-${pyApplyAuth(api)}
-        if extra_headers:
-            for key, value in extra_headers.items():
-                if value is not None:
-                    headers[str(key)] = str(value)
+        unsafe = method != "GET"
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries, "text/event-stream")
         if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(self.last_event_id)
-        self.last_request = {"method": method, "url": url, "headers": headers, "body": None}
         timeout_s = self.timeout if timeout is None else timeout
         session = httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=True)
         try:
-            response = await session.send(session.build_request(method, url, headers=headers), stream=True)
+            response = await session.send(session.build_request(method, url, content=data, headers=headers), stream=True)
         except BaseException:
             await session.aclose()
             raise
@@ -2242,14 +2240,14 @@ ${pyApplyAuth(api)}
         return session, response
 
 `
-    : ""}    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
-        import httpx
+    : ""}    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, retries: int = 0, accept: str = "application/json"):
+        """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
             encoded = urlencode({key: value for key, value in query.items() if value is not None})
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
-        headers = {"accept": "application/json", "user-agent": "lockstep-generated/0.1"}
+        headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
 ${pyApplyAuth(api)}
         data = None
         if method not in ("GET", "HEAD") and body is not None:
@@ -2263,11 +2261,16 @@ ${pyApplyAuth(api)}
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
                 headers["cookie"] = cookie
-        unsafe = method != "GET"
-        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
-        if unsafe and (retries > 0 or idempotency_key):
+        if method != "GET" and (retries > 0 or idempotency_key):
             headers["idempotency-key"] = idempotency_key or headers.get("idempotency-key") or str(uuid.uuid4())
         self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        return url, headers, data
+
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+        import httpx
+        unsafe = method != "GET"
+        retries = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or unsafe) else 0))
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, retries)
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         timeout_cfg = httpx.Timeout(timeout_s)
