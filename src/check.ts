@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -66,6 +67,60 @@ function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
 
 function asOptions(limitOrOptions: number | CheckOptions): CheckOptions {
   return typeof limitOrOptions === "number" ? { limit: limitOrOptions } : limitOrOptions;
+}
+
+export interface KitTypeError {
+  file: string;
+  line: number;
+  message: string;
+}
+
+/** The `node_modules/@types` that holds node's ambient globals, from this install or from the project being checked. */
+function nodeTypeRoot(): string | undefined {
+  for (const anchor of [import.meta.url, join(process.cwd(), "package.json")]) {
+    try {
+      return dirname(dirname(createRequire(anchor).resolve("@types/node/package.json")));
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Strict type errors across the generated TypeScript surfaces in `dir`.
+ * Undefined when node's ambient types are not installed, where a strict program cannot tell
+ * a real error from a missing global and every kit would report the same 24 lies.
+ */
+export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
+  const typeRoot = nodeTypeRoot();
+  if (!typeRoot) return undefined;
+  const program = ts.createProgram(
+    names.map((name) => join(dir, name)),
+    {
+      allowImportingTsExtensions: true,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      noEmit: true,
+      skipLibCheck: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+      typeRoots: [typeRoot],
+      types: ["node"],
+    },
+  );
+  return ts.getPreEmitDiagnostics(program).map((diagnostic) => ({
+    file: diagnostic.file ? basename(diagnostic.file.fileName) : "",
+    line: diagnostic.file && diagnostic.start !== undefined ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1 : 0,
+    message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
+  }));
+}
+
+function formatTypeErrors(errors: KitTypeError[]): string {
+  return errors
+    .slice(0, 3)
+    .map((error) => `${error.file}:${error.line} ${error.message}`)
+    .join("; ");
 }
 
 function compileJs(dir: string, names: string[]): void {
@@ -189,18 +244,25 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
 
     if (withClaims) {
       const calls = kitCalls(ir);
-      compileJs(dir, ["sdk.ts", "cli.ts", "mcp.ts"]);
-      const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-      const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => SdkClient;
-      const client = new Client({ baseUrl: server.url, token: server.token });
-      const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
+      const surfaces = ["sdk.ts", "cli.ts", "mcp.ts"];
+      // Undefined means node types are missing here, so there is nothing to check against. See docs/limitations.md.
+      const typeErrors = strictTypeErrors(dir, surfaces) ?? [];
 
       const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
       const mcpTitle = classicMcp ? "MCP tools equal SDK" : "MCP execute equals SDK";
-      if (!calls.length) {
+      if (typeErrors.length) {
+        const detail = `generated TypeScript does not typecheck: ${formatTypeErrors(typeErrors)}`;
+        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "3", title: mcpTitle, ok: false, detail });
+      } else if (!calls.length) {
         claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail: "no comparable GET or list" });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail: "no comparable GET or list" });
       } else {
+        compileJs(dir, surfaces);
+        const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
+        const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => SdkClient;
+        const client = new Client({ baseUrl: server.url, token: server.token });
+        const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
         const previousUrl = process.env.LOCKSTEP_BASE_URL;

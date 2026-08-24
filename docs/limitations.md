@@ -13,6 +13,7 @@ Lockstep is usable as a compiler and conformance harness. It is not proof that a
 - Generated MCP defaults to code mode with `search` and `execute`, capped at 15 catalog results. `generate.mcp: classic` emits one tool per operation and is refused above 15 operations.
 - The npm package is private. Install from this repository or a packed tarball.
 - Generated TypeScript ships source. Its export points at `sdk.ts`; there is no generated build or `dist`.
+- Claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one TypeScript program. That needs node's ambient types on the machine running the check. A project without `@types/node` gets the older transpile-only path instead of a wall of missing-global errors, so the type gate is reported there, not enforced.
 
 ## Chosen survivor
 
