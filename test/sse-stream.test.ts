@@ -28,7 +28,7 @@ const spec = JSON.stringify({
   },
 });
 
-async function loadClient(): Promise<new (options: { baseUrl: string }) => Record<string, never>> {
+async function loadClient(): Promise<new (options: { baseUrl: string }) => unknown> {
   const ir = parseOpenApi("ticker.json", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-"));
   writeGenerated(dir, generateSurfaces(ir).files);
