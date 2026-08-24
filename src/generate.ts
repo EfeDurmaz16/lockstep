@@ -1,8 +1,8 @@
-import type { ApiIR, AuthScheme, Operation, OperationKind, Resource, Schema } from "./ir.js";
+import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema } from "./schema.js";
+import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -2441,6 +2441,9 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
   return lines.join("\n");
 }
 
+/** A path param declared as a number or a boolean cannot be handed over as the raw flag string. */
+const CLI_COERCERS = { integer: "cliInteger", number: "cliNumber", boolean: "cliBoolean", string: "" } as const;
+
 function generateCli(api: ApiIR, sanitize: boolean): string {
   const className = clientClassName(api);
   const ids = methodIds(api, "js", sanitize);
@@ -2452,7 +2455,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
         resource: surfaceNs(op, "js"),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
-        pathParams: op.pathParams.map((p) => p.name),
+        pathParams: op.pathParams.map((p) => ({ name: p.name, kind: scalarKind(p.schema, api.schemas) })),
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
@@ -2469,7 +2472,13 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   const rootHelp = cliRootHelp(api, aliasesMap);
 
   const switchCases = commands.map((cmd) => {
-    const args = cmd.pathParams.map((p) => `flags[${JSON.stringify(p)}]`).join(", ");
+    const args = cmd.pathParams
+      .map((p) =>
+        p.kind === "string"
+          ? `flags[${JSON.stringify(p.name)}]`
+          : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
+      )
+      .join(", ");
     const body = cmd.hasBody ? `${args ? ", " : ""}JSON.parse(String(flags.body ?? "{}"))` : "";
     const query = cmd.queryParams.length
       ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
@@ -2487,10 +2496,40 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     }`;
   });
 
+  const usedKinds = new Set(commands.flatMap((cmd) => cmd.pathParams.map((p) => p.kind)));
+  const cliCoercionHelpers = [
+    usedKinds.has("integer") ? `function cliInteger(name: string, value: string | undefined): number {
+  const parsed = Number(value);
+  if (value === undefined || value.trim() === "" || !Number.isInteger(parsed)) {
+    process.stderr.write(\`--\${name} must be an integer\\n\`);
+    process.exit(2);
+  }
+  return parsed;
+}` : "",
+    usedKinds.has("number") ? `function cliNumber(name: string, value: string | undefined): number {
+  const parsed = Number(value);
+  if (value === undefined || value.trim() === "" || !Number.isFinite(parsed)) {
+    process.stderr.write(\`--\${name} must be a number\\n\`);
+    process.exit(2);
+  }
+  return parsed;
+}` : "",
+    usedKinds.has("boolean") ? `function cliBoolean(name: string, value: string | undefined): boolean {
+  if (value === undefined) {
+    process.stderr.write(\`--\${name} must be true or false\\n\`);
+    process.exit(2);
+  }
+  if (value === "true" || value === "1") return true;
+  if (value === "false" || value === "0") return false;
+  process.stderr.write(\`--\${name} must be true or false\\n\`);
+  process.exit(2);
+}` : "",
+  ].filter(Boolean).map((block) => `${block}\n\n`).join("");
+
   return `#!/usr/bin/env node
 import { ${className} } from "./sdk.ts";
 
-function print(value: unknown, jsonl: boolean, compact: boolean) {
+${cliCoercionHelpers}function print(value: unknown, jsonl: boolean, compact: boolean) {
   if (jsonl) {
     const rows = Array.isArray(value) ? value : value && typeof value === "object" ? (value as { data?: unknown[]; items?: unknown[] }).data ?? (value as { items?: unknown[] }).items : undefined;
     if (Array.isArray(rows)) {
@@ -2866,8 +2905,18 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
   return { resource, op };
 }
 
-function exampleArg(api: ApiIR, resource: Resource): string {
-  return JSON.stringify(seedId(resource, 1, api.schemas));
+/** The seed for one path parameter. A nested path can mix a string parent with a
+ * numeric identity, so one seed for every parameter hands a number to a string. */
+function seedArg(api: ApiIR, resource: Resource, param: Param): string | number | boolean {
+  const base = seedId(resource, 1, api.schemas);
+  const kind = scalarKind(param.schema, api.schemas);
+  if (kind === "integer" || kind === "number") return typeof base === "number" ? base : 1;
+  if (kind === "boolean") return typeof base === "boolean" ? base : true;
+  return String(base);
+}
+
+function exampleArg(api: ApiIR, resource: Resource, param: Param): string {
+  return JSON.stringify(seedArg(api, resource, param));
 }
 
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
@@ -2883,11 +2932,11 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const passBody = Boolean(op.body) && op.method !== "get";
   const tsArgs = [
-    ...op.pathParams.map(() => exampleArg(api, resource)),
+    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
     ...(passBody ? ["{ ... }"] : []),
   ].join(", ");
   const pyArgs = [
-    ...op.pathParams.map(() => exampleArg(api, resource)),
+    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
     ...(passBody ? ["{}"] : []),
   ].join(", ");
   const expected = referenceExample(api, resource, op);
@@ -2913,8 +2962,8 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
-  const args = op.pathParams.map(() => JSON.stringify(seedId(resource, 1, api.schemas))).join(", ");
-  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, seed]);
+  const args = op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))).join(", ");
+  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
   return {
     resource: ns,
     verb,
