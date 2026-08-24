@@ -124,6 +124,27 @@ describe("hoisted response types", () => {
     expect(sdk).not.toMatch(/export type PaymentsListResponseDataItemAttributes = \{/);
   });
 
+  it("retires the numeric suffix by naming after the namespace the caller types", () => {
+    // Two writes in one shape pass resource, under two namespaces, both aliased create.
+    // The old root was the resource name, so both wanted ModificationsCreateBody and the
+    // second took ModificationsCreateBody_2. Which one took the suffix depended on emit
+    // order, so adding an operation renamed an exported type.
+    const write = (id: string) => ({
+      tags: ["Modifications"],
+      operationId: id,
+      requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["reference"], properties: { reference: { type: "string" } } } } } },
+      responses: { "200": jsonBody({ type: "object", properties: { status: { type: "string" } } }) },
+    });
+    const sdk = sdkOf(JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "Modifications", version: "1" },
+      paths: { "/cancels": { post: write("cancelAuthorisation") }, "/refunds": { post: write("refundPayment") } },
+    }));
+    expect(sdk).toContain("export interface CancelsCreateBody {");
+    expect(sdk).toContain("export interface RefundsCreateBody {");
+    expect(sdk).not.toMatch(/export (?:interface|type) \w+_\d+\b/);
+  });
+
   it("names the same shapes in Python instead of returning an open dict", () => {
     const py = filesOf(spec())["sdk.py"] ?? "";
     expect(py).toContain("class PaymentsListResponse(TypedDict):");

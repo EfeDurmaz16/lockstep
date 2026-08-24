@@ -443,3 +443,44 @@ an advisory field does not earn an IR field plus four emitters plus a reference 
 If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
 `CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
 and read by `pageExhausted` so the oracle and the client agree.
+
+## Every shape gets a name, and the two truncation caps are gone (2026-08-25)
+
+`tsType` inlined every object into one expression, so it carried two caps whose only job
+was to stop that expression exploding: anything past depth 8 became `unknown`, and an object
+with more than 48 properties became `Record<string, unknown>`. Neither had a test. They were
+not two decisions, they were one design choice showing twice. On Adyen's Checkout spec the
+second cap turned `CreateCheckoutSessionRequest`, a 63 property payment body, into an open
+map. That is not a style problem, that is the request body of a payment being untyped.
+
+An object with at least one property now registers its rendered body in the emitter's type
+registry and returns the name. The root is the surface namespace, plus the method alias,
+plus `Response`, `Body`, `Params`, or `Error`; each step down appends the property name, or
+`Item` through an array, or the status code under `Error`. `PaymentsListResponseDataItem`
+is ugly and unambiguous, which is what a lockfile based product needs.
+
+Names come from the position, never from a counter over the file. The namespace and alias
+pair is unique by construction where the resource name was not, so the
+`TransfersCreateBody_2` family is retired: two writes in one shape pass resource under two
+namespaces now read `CancelsCreateBody` and `RefundsCreateBody`. A suffix that moved when an
+unrelated operation was added would have broken `lockstep.lock` and `diff`. Suffixes that
+remain come from two component schemas in the spec sharing a base name, which we keep,
+because merging them would be a lie about two different types.
+
+Recursion terminates on schema identity rather than on a depth counter. A schema already
+open on the path closes on its own name, so a cycle compiles as a recursive interface
+instead of being cut to `unknown` at an arbitrary depth.
+
+Union variants are not hoisted. A member of a `oneOf` has no property name to be named
+after, and a positional name would move when the spec reorders the union.
+
+Python is the same layer, not a second one. `pyType` takes the same context and registers a
+TypedDict under the same name, so both kits name one shape one way. Placement is not order
+sensitive: a class body annotation is a string under `from __future__ import annotations`,
+and the functional `TypedDict(...)` form, which is evaluated at import, quotes what it names.
+
+Two things follow only because each shape is now written once. `Operation.errorBodies` holds
+the declared 4xx, 5xx, and `default` schemas, so `ApiError.body: unknown` has a name to be
+cast to, and property prose from the spec is emitted as field doc comments. Both would have
+been copied at every use site under the old design. Python gets the error alias and not the
+prose: a TypedDict field has nowhere to put a docstring.
