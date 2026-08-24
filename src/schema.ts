@@ -182,6 +182,32 @@ export function createdIdPath(schema: Schema, schemas: Record<string, Schema>): 
   return "$.id";
 }
 
+/** The scalar family a path param or id field is addressed by. One list, read by the
+ * CLI emitter and by the reference server, so a generated address and a seeded
+ * address can never disagree. */
+export function scalarKind(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+): "string" | "integer" | "number" | "boolean" {
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "integer") return "integer";
+  if (resolved.kind === "number") return "number";
+  if (resolved.kind === "boolean") return "boolean";
+  if (resolved.kind === "union") {
+    // A union is only worth parsing when every member that is not null agrees.
+    const kinds = new Set(
+      resolved.variants
+        .map((variant) => resolveSchema(variant, schemas))
+        .filter((variant) => variant.kind !== "any")
+        .map((variant) => scalarKind(variant, schemas)),
+    );
+    if (kinds.size === 1) return [...kinds][0] ?? "string";
+    // integer and number are one family on the wire. The looser parse wins.
+    if ([...kinds].every((kind) => kind === "integer" || kind === "number")) return "number";
+  }
+  return "string";
+}
+
 /** Cursor field names we have seen on the wire, most specific first, both casings. */
 export const CURSOR_KEYS = [
   "next_cursor",

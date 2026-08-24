@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, schemaName } from "./schema.js";
+import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 
@@ -326,25 +326,38 @@ function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>)
   return resolved;
 }
 
-function typedSeedId(item: Schema | undefined, resource: Resource, index: number, schemas: Record<string, Schema>): string | number {
+function typedSeedId(item: Schema | undefined, resource: Resource, index: number, schemas: Record<string, Schema>): string | number | boolean {
   const idField = item ? asObject(item, schemas)?.properties.id : undefined;
+  const seedForKind = (schema: Schema): string | number | boolean | undefined => {
+    const kind = scalarKind(schema, schemas);
+    if (kind === "integer" || kind === "number") return index;
+    // A boolean address has two values. The seed takes the true side.
+    if (kind === "boolean") return true;
+    return undefined;
+  };
   if (idField) {
-    const resolved = resolveSchema(idField, schemas);
-    if (resolved.kind === "integer" || resolved.kind === "number") return index;
+    const seeded = seedForKind(idField);
+    if (seeded !== undefined) return seeded;
   }
   // A path param the spec types as a number cannot be addressed by a synthetic string id,
-  // even when the response body carries no id field to copy the type from.
-  const addressed = resource.operations.find((op) => op.kind === "get")?.pathParams.at(-1);
+  // even when the response body carries no id field to copy the type from. The identity is
+  // the last parameter in the path, which is not always the last one declared.
+  const get = resource.operations.find((op) => op.kind === "get");
+  const identity = get ? identityPathParam(get) : undefined;
+  const addressed = identity ? get?.pathParams.find((param) => param.name === identity) : undefined;
   if (addressed) {
-    const resolved = resolveSchema(addressed.schema, schemas);
-    if (resolved.kind === "integer" || resolved.kind === "number") return index;
+    const seeded = seedForKind(addressed.schema);
+    if (seeded !== undefined) return seeded;
   }
   return `${resource.singular}_${index}`;
 }
 
-export function seedId(resource: Resource, index: number, schemas: Record<string, Schema>): string | number {
+export function seedId(resource: Resource, index: number, schemas: Record<string, Schema>): string | number | boolean {
   const record = seedRecord(resource, index, schemas);
-  if (record.id !== undefined && (typeof record.id === "string" || typeof record.id === "number")) {
+  if (
+    record.id !== undefined
+    && (typeof record.id === "string" || typeof record.id === "number" || typeof record.id === "boolean")
+  ) {
     return record.id;
   }
   const get = resource.operations.find((op) => op.kind === "get");

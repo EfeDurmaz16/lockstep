@@ -21,7 +21,7 @@ export interface CompareTask {
   resource: string;
   method: string;
   path: string;
-  id?: string | number;
+  id?: string | number | boolean;
   missingId: string;
   filter?: { name: string; value: unknown };
   cursorParam?: string;
@@ -72,7 +72,7 @@ export function isNestedPath(path: string): boolean {
   return false;
 }
 
-function missingIdFor(id: string | number | undefined): string {
+function missingIdFor(id: string | number | boolean | undefined): string {
   if (typeof id === "number") return "999999001";
   return "__lockstep_missing__";
 }
