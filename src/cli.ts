@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
+import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import { formatInspect } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
@@ -155,7 +156,17 @@ function loadOpenApi(path: string, overlay?: SpecOverlay): ApiIR {
   if (!existsSync(path)) {
     throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  return parseOpenApi(path, readFileSync(path, "utf8"), overlay);
+  const text = readFileSync(path, "utf8");
+  return isGraphqlSource(path) ? parseGraphql(path, text) : parseOpenApi(path, text, overlay);
+}
+
+/** Reading a GraphQL schema is landed; compiling a kit from one is not. Say so
+ *  rather than handing a YAML parse error to someone holding a .graphql file. */
+function refuseGraphqlKit(file: string): void {
+  if (!isGraphqlSource(file)) return;
+  throw new Error(
+    `${file} is a GraphQL schema. inspect and serve read it; generate does not compile it yet, because the generated surfaces still send a REST request. See DECISIONS.md, "GraphQL is a second input format".`,
+  );
 }
 
 function loadProjectApi(argv: string[]): ApiIR {
@@ -199,6 +210,7 @@ async function generate(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
+  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
   const ir = parseOpenApi(file, specText, project?.overlay);
   const lockPath = join(out, LOCKFILE_NAME);
@@ -223,6 +235,7 @@ async function polish(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
+  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
   const ir = parseOpenApi(file, specText, project?.overlay);
   const lockPath = join(out, LOCKFILE_NAME);
@@ -262,6 +275,7 @@ async function upgrade(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
+  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
   const ir = parseOpenApi(file, specText, project?.overlay);
   const lockPath = join(out, LOCKFILE_NAME);

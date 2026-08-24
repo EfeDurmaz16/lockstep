@@ -5,6 +5,7 @@ Lockstep is usable as a compiler and conformance harness. It is not proof that a
 ## Supported boundary
 
 - OpenAPI is local input. Remote `$ref` URLs are not fetched.
+- GraphQL SDL is local input to `inspect` and `serve` only. It compiles to IR and to a reference server on one POST endpoint. `generate` refuses it, because the generated surfaces still send a REST request. See DECISIONS.md, "GraphQL is a second input format".
 - TypeScript and Python execute in the four-claim harness. Go is generated output only.
 - `lockstep check` compares generated surfaces to a local HTTP reference server. It is not a published-client audit.
 - Customer audits need an explicit published-SDK adapter. `lockstep adapt` drafts one for human review.
