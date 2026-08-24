@@ -747,12 +747,13 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>)
   if (itemsPath === "$") {
     return success.kind === "array" ? tsType(success.items, aliases) : "unknown";
   }
-  const key = itemsPath.replace(/^\$\./, "").split(".")[0];
-  if (!key) return "unknown";
-  const field = asObject(success, api.schemas)?.properties[key];
-  if (!field) return "unknown";
-  const resolved = resolveSchema(field, api.schemas);
-  return resolved.kind === "array" ? tsType(resolved.items, aliases) : "unknown";
+  let current = success;
+  for (const segment of pathSegments(itemsPath)) {
+    const field = asObject(current, api.schemas)?.properties[segment];
+    if (!field) return "unknown";
+    current = resolveSchema(field, api.schemas);
+  }
+  return current.kind === "array" ? tsType(current.items, aliases) : "unknown";
 }
 
 function docText(raw: string): string {
@@ -938,21 +939,21 @@ function tsPagerDoc(
 }
 
 /** "$.pagination.next_cursor" -> "page?.pagination?.next_cursor" */
-function tsCursorRead(cursorPath: string): string {
-  return cursorSegments(cursorPath).reduce((expr, part) => `${expr}?.${part}`, "page");
+function tsPathRead(path: string): string {
+  return pathSegments(path).reduce((expr, part) => `${expr}?.${part}`, "page");
 }
 
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
-function pyCursorRead(cursorPath: string): string {
-  const parts = cursorSegments(cursorPath);
+function pyPathRead(path: string): string {
+  const parts = pathSegments(path);
   const last = parts.pop();
   if (!last) return "None";
   const base = parts.reduce((expr, part) => `(${expr}.get(${JSON.stringify(part)}) or {})`, "page");
   return `${base}.get(${JSON.stringify(last)})`;
 }
 
-function cursorSegments(cursorPath: string): string[] {
-  return cursorPath.replace(/^\$\.?/, "").split(".").filter(Boolean);
+function pathSegments(path: string): string[] {
+  return path.replace(/^\$\.?/, "").split(".").filter(Boolean);
 }
 
 function hasPaginatedOps(api: ApiIR): boolean {
@@ -983,7 +984,9 @@ function tsListAll(
   const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const item = tsListItemType(op, api, aliases);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
-  const rows = items === "$" ? "Array.isArray(page) ? page : []" : items === "$.items" ? "page?.items ?? []" : "page?.data ?? []";
+  // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
+  // and yields nothing, which looks like an empty API rather than a generator bug.
+  const rows = items === "$" ? "Array.isArray(page) ? page : []" : `${tsPathRead(items)} ?? []`;
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1003,7 +1006,7 @@ function tsListAll(
 
 ${wrap}`;
   }
-  const named = op.pagination?.cursorPath ? tsCursorRead(op.pagination.cursorPath) : undefined;
+  const named = op.pagination?.cursorPath ? tsPathRead(op.pagination.cursorPath) : undefined;
   // When the spec names the cursor we read exactly that. Guessing a second field would
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
@@ -1058,12 +1061,11 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
   const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
   const pyNextCursor = op.pagination?.cursorPath
-    ? pyCursorRead(op.pagination.cursorPath)
+    ? pyPathRead(op.pagination.cursorPath)
     : "_loose_cursor(page)";
-  const itemKey = items.replace(/^\$\./, "");
   const rows = items === "$"
     ? "page if isinstance(page, list) else []"
-    : `page.get(${JSON.stringify(itemKey)}, []) if isinstance(page, dict) else []`;
+    : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
   const awaitList = asyncMode ? "await " : "";

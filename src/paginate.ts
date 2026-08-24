@@ -15,9 +15,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function itemsFromPage(value: unknown, itemsPath = "$"): unknown[] {
   if (itemsPath === "$" && Array.isArray(value)) return value;
   if (!isRecord(value)) return [];
-  if (itemsPath === "$.items" && Array.isArray(value.items)) return value.items;
-  if (itemsPath === "$.results" && Array.isArray(value.results)) return value.results;
-  if (itemsPath === "$.data" && Array.isArray(value.data)) return value.data;
+  const declared = readPath(value, itemsPath);
+  if (Array.isArray(declared)) return declared;
   if (Array.isArray(value.data)) return value.data;
   if (Array.isArray(value.items)) return value.items;
   if (Array.isArray(value.results)) return value.results;
