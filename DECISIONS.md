@@ -259,3 +259,27 @@ Every path item entry the compiler refuses is recorded on the IR as `omitted` an
 `inspect`, by `check`, and in the generated README. `head`, `options`, and `trace` stay
 unsupported, and now they are named. A kit that silently covers less than the spec is a
 fidelity failure, and fidelity is the dominant property.
+
+## A cursor may live inside an envelope, and hasMore is not this fix (2026-08-25)
+
+`meta.pagination.nextCursor` is a shipped fintech shape. Both halves of the reader missed it:
+`listCursorPath` never descended into an envelope, so the IR carried no cursor path, and the
+emitted fallbacks (`looseNext`, `_loose_cursor`) had the identical blind spot, so neither half
+could catch the other. Every paginated list in such a kit ended after page one, with no
+exception and no warning. That is a money bug: a remediation loop that lists payments to see
+whether one landed cannot see a payment on page two, concludes it never happened, and resends.
+
+`CURSOR_ENVELOPES` (`""`, `meta`, `data`) is now the one list of holders a `pagination` block may
+hang under, exported next to `CURSOR_KEYS` and read by the parser, by the harness walker, and by
+both emitted fallbacks. Adding a fourth wire shape means adding a name to that list, not a fourth
+branch in four files.
+
+`hasMore` is deliberately not read. The bug is a reader that never finds the cursor, and a
+stronger termination signal does not fix that; shipping both at once would make the row count
+unattributable. A declared boolean also changes when a loop stops, and a spec that declares
+`hasMore` while the wire omits it would end the walk on page one, which is the same money bug
+from the other side. Fail closed there means "keep walking", which makes the field advisory, and
+an advisory field does not earn an IR field plus four emitters plus a reference server field.
+If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
+`CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
+and read by `pageExhausted` so the oracle and the client agree.
