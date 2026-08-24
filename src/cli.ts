@@ -24,7 +24,7 @@ import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
 import { formatCheck, runLocalCheck } from "./check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
-import type { ApiIR } from "./ir.js";
+import type { ApiIR, WebhookSignature } from "./ir.js";
 import { loadEnv, polarToken } from "./env.js";
 import { firstSafePolarRead, formatPolarMatrix, formatPolarProbe, polarReadMatrix } from "./polar-live.js";
 import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-official.js";
@@ -151,16 +151,16 @@ function parseHeaders(argv: string[]): Record<string, string> {
   return headers;
 }
 
-function loadOpenApi(path: string, overlay?: SpecOverlay): ApiIR {
+function loadOpenApi(path: string, overlay?: SpecOverlay, webhookSignature?: WebhookSignature): ApiIR {
   if (!existsSync(path)) {
     throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  return parseOpenApi(path, readFileSync(path, "utf8"), overlay);
+  return parseOpenApi(path, readFileSync(path, "utf8"), overlay, webhookSignature);
 }
 
 function loadProjectApi(argv: string[]): ApiIR {
   const project = projectOf(argv);
-  return loadOpenApi(specFrom(argv, project), project?.overlay);
+  return loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
 }
 
 function userFile(file: string): string {
@@ -206,7 +206,7 @@ async function generate(argv: string[]): Promise<void> {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay);
+  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
@@ -231,7 +231,7 @@ async function polish(argv: string[]): Promise<void> {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay);
+  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const proposalsPath = arg("--proposals", argv);
@@ -271,7 +271,7 @@ async function upgrade(argv: string[]): Promise<void> {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay);
+  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   if (!existsSync(lockPath)) {
     process.stderr.write("Need lockstep.lock. Run lockstep generate first.\n");

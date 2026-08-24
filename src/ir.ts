@@ -96,6 +96,90 @@ export interface Resource {
   operations: Operation[];
 }
 
+/**
+ * One inbound delivery declared under the OpenAPI 3.1 root `webhooks` map.
+ * The customer receives this. It is not an `Operation` because nothing the
+ * compiler does with an operation is correct here: there is no client method
+ * to call, no CLI verb to run, and no request to compare against the wire.
+ */
+export interface Webhook {
+  name: string;
+  method: HttpMethod;
+  body: Schema;
+  summary?: string;
+  description?: string;
+}
+
+export type WebhookAlgorithm = "hmac-sha256" | "hmac-sha512";
+
+/** How a delivery is signed. OpenAPI cannot say this, so `lockstep.yaml` does. */
+export interface WebhookSignature {
+  algorithm: WebhookAlgorithm;
+  header: string;
+  timestampHeader: string;
+  /** Literal prefix the header value must carry, such as `sha256=`. */
+  prefix?: string;
+  /** Template over the signed bytes. Must name `{timestamp}` and `{body}`. */
+  signedPayload: string;
+  toleranceSeconds: number;
+  /** Environment variable that holds the shared secret. Never the secret. */
+  secretEnv: string;
+}
+
+export interface WebhookIR {
+  events: Webhook[];
+  signature?: WebhookSignature;
+}
+
+const WEBHOOK_ALGORITHMS: WebhookAlgorithm[] = ["hmac-sha256", "hmac-sha512"];
+
+function requiredText(raw: Record<string, unknown>, key: string): string {
+  const value = raw[key];
+  if (typeof value !== "string" || !value.trim()) throw new Error(`webhooks.signature.${key} is required`);
+  return value.trim();
+}
+
+/**
+ * Reads a declared signature scheme. An unreadable field is an error, never a
+ * default that would verify less than the customer asked for.
+ */
+export function webhookSignatureFrom(value: unknown): WebhookSignature | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("webhooks.signature must be a map");
+  const raw = value as Record<string, unknown>;
+  const algorithm = raw.algorithm === undefined ? "hmac-sha256" : raw.algorithm;
+  if (typeof algorithm !== "string" || !WEBHOOK_ALGORITHMS.includes(algorithm as WebhookAlgorithm)) {
+    throw new Error(`webhooks.signature.algorithm must be one of ${WEBHOOK_ALGORITHMS.join(", ")}`);
+  }
+  const header = requiredText(raw, "header");
+  const timestampHeader = requiredText(raw, "timestampHeader");
+  const secretEnv = requiredText(raw, "secretEnv");
+  const signedPayload = raw.signedPayload === undefined ? "{timestamp}.{body}" : raw.signedPayload;
+  if (typeof signedPayload !== "string" || !signedPayload.includes("{body}")) {
+    throw new Error("webhooks.signature.signedPayload must name {body}");
+  }
+  if (!signedPayload.includes("{timestamp}")) {
+    throw new Error(
+      "webhooks.signature.signedPayload must name {timestamp}; a signature over the body alone replays forever",
+    );
+  }
+  const tolerance = raw.toleranceSeconds === undefined ? 300 : raw.toleranceSeconds;
+  if (typeof tolerance !== "number" || !Number.isInteger(tolerance) || tolerance <= 0) {
+    throw new Error("webhooks.signature.toleranceSeconds must be a positive whole number of seconds");
+  }
+  const prefix = raw.prefix;
+  if (prefix !== undefined && typeof prefix !== "string") throw new Error("webhooks.signature.prefix must be a string");
+  return {
+    algorithm: algorithm as WebhookAlgorithm,
+    header,
+    timestampHeader,
+    ...(prefix ? { prefix } : {}),
+    signedPayload,
+    toleranceSeconds: tolerance,
+    secretEnv,
+  };
+}
+
 export type AuthKind = "none" | "bearer" | "basic" | "apiKey";
 
 export type AuthIn = "header" | "query" | "cookie";
@@ -122,6 +206,8 @@ export interface ApiIR {
   auth: AuthKind;
   authScheme?: AuthScheme;
   resources: Resource[];
+  /** Inbound deliveries. Absent when the spec declares none. */
+  webhooks?: WebhookIR;
   schemas: Record<string, Schema>;
   /** Present only when the spec declared something this compiler will not model. */
   omitted?: Omission[];
