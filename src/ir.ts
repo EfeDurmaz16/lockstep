@@ -37,6 +37,8 @@ export type Schema =
       kind: "object";
       name?: string;
       properties: Record<string, Schema>;
+      /** Spec prose for a property, by property name. Emitted as the field's doc comment. */
+      descriptions?: Record<string, string>;
       required: string[];
       additional: boolean;
       nullable: boolean;

@@ -185,14 +185,17 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     const discriminator = discriminatorFrom(raw, parts);
     if (objects.length === parts.length && objects.length > 0) {
       const properties: Record<string, Schema> = {};
+      const descriptions: Record<string, string> = {};
       const required: string[] = [];
       for (const object of objects) {
         Object.assign(properties, object.properties);
+        Object.assign(descriptions, object.descriptions);
         required.push(...object.required);
       }
       return {
         kind: "object",
         properties,
+        ...(Object.keys(descriptions).length ? { descriptions } : {}),
         required: [...new Set(required)],
         additional: objects.some((object) => object.additional),
         nullable,
@@ -218,14 +221,20 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   }
   if (type === "object" || raw.properties) {
     const properties: Record<string, Schema> = {};
+    const descriptions: Record<string, string> = {};
     const props = isRecord(raw.properties) ? raw.properties : {};
     for (const [key, value] of Object.entries(props)) {
       properties[key] = schemaFromOpenApi(doc, value, seen);
+      // Read before deref, then through it: a $ref sibling description wins over the target's.
+      const prose = (isRecord(value) ? asString(value.description) : "")
+        || (isRecord(deref(doc, value)) ? asString((deref(doc, value) as Json).description) : "");
+      if (prose) descriptions[key] = prose;
     }
     return {
       kind: "object",
       name: asString(raw.title) || undefined,
       properties,
+      ...(Object.keys(descriptions).length ? { descriptions } : {}),
       required: Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [],
       additional: raw.additionalProperties !== false,
       nullable,

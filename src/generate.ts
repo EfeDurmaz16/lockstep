@@ -282,7 +282,8 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
         const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
-        return `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
+        const field = `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
+        return `${tsFieldDoc(schema.descriptions?.[key])}${field}`;
       });
       ctx.reg.open.delete(schema);
       inner = `{\n${fields.join("\n")}\n}`;
@@ -805,6 +806,15 @@ function pagerMethodId(
   return `${prefix}_${snake}`;
 }
 
+/** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
+function tsFieldDoc(raw: string | undefined): string {
+  const text = raw ? docText(raw) : "";
+  if (!text) return "";
+  const lines = wrapDocLines(text, "  ");
+  if (lines.length === 1) return `  /** ${text} */\n`;
+  return `  /**\n${lines.join("\n")}\n   */\n`;
+}
+
 function tsPropKey(key: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
 }
@@ -816,8 +826,22 @@ function isPureObjectType(body: string): boolean {
   let depth = 0;
   let quote: '"' | "'" | "`" | null = null;
   let escape = false;
+  let comment = false;
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i] ?? "";
+    // Field docs carry spec prose, and prose carries braces and apostrophes.
+    if (comment) {
+      if (ch === "*" && trimmed[i + 1] === "/") {
+        comment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (!quote && ch === "/" && trimmed[i + 1] === "*") {
+      comment = true;
+      i += 1;
+      continue;
+    }
     if (quote) {
       if (escape) {
         escape = false;

@@ -8,9 +8,15 @@ function jsonBody(schema: Json): Json {
   return { description: "ok", content: { "application/json": { schema } } };
 }
 
-function wide(count: number): Json {
+// The brace and the apostrophe are the point: a doc comment carries spec prose, and the
+// scanner that decides interface versus type alias reads braces.
+const PROSE = "Prefix such as { opens a template, at the shopper's request.";
+
+function wide(count: number, described = false): Json {
   const properties: Json = {};
-  for (let i = 0; i < count; i += 1) properties[`field_${i}`] = { type: "string" };
+  for (let i = 0; i < count; i += 1) {
+    properties[`field_${i}`] = described ? { type: "string", description: PROSE } : { type: "string" };
+  }
   return { type: "object", properties };
 }
 
@@ -23,11 +29,11 @@ function deep(levels: number): Json {
 }
 
 /** Operations that return inline objects, so nothing is named by the spec itself. */
-function spec(options: { properties?: number; depth?: number; extraOp?: boolean; errors?: boolean } = {}): string {
+function spec(options: { properties?: number; depth?: number; extraOp?: boolean; errors?: boolean; described?: boolean } = {}): string {
   const item: Json = {
     type: "object",
     required: ["id"],
-    properties: { id: { type: "string" }, attributes: wide(options.properties ?? 2) },
+    properties: { id: { type: "string" }, attributes: wide(options.properties ?? 2, options.described) },
   };
   const properties: Json = { data: { type: "array", items: item } };
   if (options.depth) properties.deep = deep(options.depth);
@@ -108,6 +114,14 @@ describe("hoisted response types", () => {
     expect(py).toContain("class PaymentsListError402(TypedDict):");
     expect(py).toContain("PaymentsListError = PaymentsListError402");
     expect(py.indexOf("class PaymentsListError402")).toBeLessThan(py.indexOf("PaymentsListError = "));
+  });
+
+  it("carries the spec's property prose onto the field, braces and all", () => {
+    const sdk = sdkOf(spec({ described: true }));
+    expect(sdk).toContain(`  /** ${PROSE} */`);
+    // The brace inside the comment must not read as an open object.
+    expect(sdk).toContain("export interface PaymentsListResponseDataItemAttributes {");
+    expect(sdk).not.toMatch(/export type PaymentsListResponseDataItemAttributes = \{/);
   });
 
   it("names the same shapes in Python instead of returning an open dict", () => {
