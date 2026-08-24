@@ -23,7 +23,7 @@ function deep(levels: number): Json {
 }
 
 /** Operations that return inline objects, so nothing is named by the spec itself. */
-function spec(options: { properties?: number; depth?: number; extraOp?: boolean } = {}): string {
+function spec(options: { properties?: number; depth?: number; extraOp?: boolean; errors?: boolean } = {}): string {
   const item: Json = {
     type: "object",
     required: ["id"],
@@ -31,14 +31,15 @@ function spec(options: { properties?: number; depth?: number; extraOp?: boolean 
   };
   const properties: Json = { data: { type: "array", items: item } };
   if (options.depth) properties.deep = deep(options.depth);
-  const paths: Json = {
-    "/payments": {
-      get: {
-        operationId: "listPayments",
-        responses: { "200": jsonBody({ type: "object", required: ["data"], properties }) },
-      },
-    },
-  };
+  const responses: Json = { "200": jsonBody({ type: "object", required: ["data"], properties }) };
+  if (options.errors) {
+    responses["402"] = jsonBody({
+      type: "object",
+      required: ["code"],
+      properties: { code: { type: "string" }, retry_after: { type: "integer" } },
+    });
+  }
+  const paths: Json = { "/payments": { get: { operationId: "listPayments", responses } } };
   if (options.extraOp) {
     paths["/audits"] = {
       get: {
@@ -95,6 +96,18 @@ describe("hoisted response types", () => {
     }
     expect(after).not.toMatch(/export (?:interface|type) \w+_\d+\b/);
     expect(sdkOf(spec())).toBe(before);
+  });
+
+  it("names the declared error body, which is what ApiError.body can be cast to", () => {
+    const files = filesOf(spec({ errors: true }));
+    const sdk = files["sdk.ts"] ?? "";
+    expect(sdk).toContain("export interface PaymentsListError402 {");
+    expect(sdk).toContain("export type PaymentsListError = PaymentsListError402;");
+    expect(sdk).toContain("@throws {ApiError} `body` is PaymentsListError");
+    const py = files["sdk.py"] ?? "";
+    expect(py).toContain("class PaymentsListError402(TypedDict):");
+    expect(py).toContain("PaymentsListError = PaymentsListError402");
+    expect(py.indexOf("class PaymentsListError402")).toBeLessThan(py.indexOf("PaymentsListError = "));
   });
 
   it("names the same shapes in Python instead of returning an open dict", () => {

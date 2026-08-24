@@ -163,6 +163,12 @@ function schemaTypeName(name: string): string {
   return jsIdent(name.replace(/\.(ya?ml|json)$/i, ""));
 }
 
+/** A status code reads as itself: `Error402`, `Error4XX`, `ErrorDefault`. */
+function statusSeg(code: string): string {
+  const clean = code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return /^\d/.test(clean) ? clean : pascalTypeName(clean.toLowerCase());
+}
+
 function pascalTypeName(raw: string): string {
   const ident = jsIdent(raw);
   const pascal = ident.replace(/(^|_)([A-Za-z0-9])/g, (_, __, ch: string) => ch.toUpperCase()).replace(/_/g, "");
@@ -983,6 +989,7 @@ function tsSurfaceDoc(
   indent: string,
   style?: GenerateStyle,
   lockDocs?: LockDocs,
+  errorType?: string,
 ): string {
   const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
@@ -1021,6 +1028,7 @@ function tsSurfaceDoc(
         : "The operation response.";
     lines.push(`${indent} * @returns ${ret}`);
   }
+  if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js") || resource.name;
   const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
   if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
@@ -1353,12 +1361,27 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   };
   const namedResponse = (op: Operation, alias: string): string | undefined =>
     op.stream ? undefined : tsType(op.success, typeAliases, false, hoistFor(op, alias, "Response"));
+  // ApiError.body is unknown because one class serves every operation. This is the name a
+  // caller casts it to, and it is where the spec's error schemas finally land.
+  const namedError = (op: Operation, alias: string): string | undefined => {
+    const declared = Object.entries(op.errorBodies ?? {});
+    if (!declared.length) return undefined;
+    const root = `${opRoot(op, alias)}Error`;
+    const rendered = declared.map(([code, schema]) => tsType(schema, typeAliases, false, { name: `${root}${statusSeg(code)}`, reg }));
+    return rememberType(root, [...new Set(rendered)].join(" | "));
+  };
   const namedFor = (resource: Resource, op: Operation, alias: string) => ({
     query: namedQuery(resource, op, alias),
     body: namedBody(resource, op, alias),
     response: namedResponse(op, alias),
     hoist: hoistFor(op, alias, ""),
   });
+  const errorNames = new Map<string, string | undefined>();
+  const errorTypeFor = (resource: Resource, op: Operation, alias: string): string | undefined => {
+    const key = opCacheKey(resource, op);
+    if (!errorNames.has(key)) errorNames.set(key, namedError(op, alias));
+    return errorNames.get(key);
+  };
   const methods = api.resources.flatMap((resource) =>
     orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
       const id = methodId(op, "js", sanitize, ids, resource.name);
@@ -1377,7 +1400,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
     return events;`
         : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number>;
 ${bodyLines}
   }`;
@@ -1414,7 +1437,7 @@ ${bodyLines}
       const fields = rows.map(({ resource, op }) => {
         const alias = aliasName(aliasesMap, resource, op);
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
       const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
       if (lists.length === 1 && lists[0]) {
@@ -1848,6 +1871,18 @@ ${pyApplyAuth(api)}
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
   const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming))}${pascalTypeName(alias)}`;
   const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
+  // The shape ApiError.body carries. Unquoted: a single member alias to a quoted name is a
+  // string at runtime, not a type, and the shapes it names are registered before it.
+  const pyErrorType = (op: Operation, alias: string): string | undefined => {
+    const declared = Object.entries(op.errorBodies ?? {});
+    if (!declared.length) return undefined;
+    const root = `${pyRoot(op, alias)}Error`;
+    const rendered = declared.map(([code, schema]) =>
+      pyType(schema, typeAliases, false, pep604, false, undefined, { name: `${root}${statusSeg(code)}`, reg }));
+    const ident = takeTypeName(reg, root);
+    reg.types.set(ident, `${ident} = ${pyUnion([...new Set(rendered)], pep604)}`);
+    return ident;
+  };
   const stream = hasStreamOps(api);
   const streamUsed = new Set(ids.values());
   const pyStreamIds = new Map<Operation, { stream: string; iterate: string }>();
@@ -1899,6 +1934,7 @@ ${pyApplyAuth(api)}
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
+        pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;

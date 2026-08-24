@@ -302,6 +302,30 @@ function responsesHaveSse(responses: unknown): boolean {
   return false;
 }
 
+const ERROR_CODE = /^(default|[45](?:\d\d|XX))$/i;
+
+/**
+ * The declared error bodies. `default` is skipped when no success code is declared, because
+ * there it is the success response and `successFromResponses` already read it.
+ */
+function errorBodiesFrom(doc: Json, responses: unknown): Record<string, Schema> | undefined {
+  if (!isRecord(responses)) return undefined;
+  const hasSuccess = ["200", "201", "204"].some((code) => isRecord(responses[code]));
+  const out: Record<string, Schema> = {};
+  for (const code of Object.keys(responses).sort()) {
+    if (!ERROR_CODE.test(code)) continue;
+    if (code.toLowerCase() === "default" && !hasSuccess) continue;
+    const entry = responses[code];
+    if (!isRecord(entry)) continue;
+    const content = isRecord(entry.content) ? entry.content : {};
+    const json = content["application/json"] ?? content["application/json; charset=utf-8"];
+    const raw = isRecord(json) && json.schema ? json.schema : entry.schema;
+    if (!raw) continue;
+    out[code] = schemaFromOpenApi(doc, raw);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function errorStatusesFrom(responses: unknown): number[] {
   if (!isRecord(responses)) return [];
   return Object.keys(responses)
@@ -440,6 +464,7 @@ export function parseOpenApi(
     successStatus: number;
     successDescription?: string;
     errorStatuses: number[];
+    errorBodies?: Record<string, Schema>;
     stream: boolean;
   }> = [];
 
@@ -512,6 +537,7 @@ export function parseOpenApi(
         successStatus: success.status,
         successDescription: success.description,
         errorStatuses: errorStatusesFrom(op.responses),
+        errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
       });
     }
@@ -555,6 +581,7 @@ export function parseOpenApi(
       successDescription: item.successDescription,
       deprecated: item.op.deprecated === true,
       errorStatuses: item.errorStatuses,
+      errorBodies: item.errorBodies,
       stream: item.stream || undefined,
     });
     grouped.set(resName, resource);

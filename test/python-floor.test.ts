@@ -54,6 +54,7 @@ for name in dir(mod):
     if isinstance(obj, type) and getattr(obj, "__annotations__", None):
         typing.get_type_hints(obj)
 async_name = next(name for name in dir(mod) if name.startswith("Async") and isinstance(getattr(mod, name), type))
+assert mod.BenefitsListError is mod.BenefitsListError402, mod.BenefitsListError
 print("ok", mod.Benefit, async_name)
 `;
 
