@@ -399,9 +399,16 @@ function cursorValue(
   next: string | null,
   schema: Schema,
   schemas: Record<string, Schema>,
-): string | null | undefined {
-  if (next !== null) return next;
+): string | number | null | undefined {
   const resolved = resolveSchema(schema, schemas);
+  if (next !== null) {
+    // The token is a stringified offset. A spec is free to type its cursor as a number.
+    if (resolved.kind === "integer" || resolved.kind === "number") {
+      const numeric = Number(next);
+      return Number.isFinite(numeric) ? numeric : next;
+    }
+    return next;
+  }
   if (schemaNullable(resolved)) return null;
   return resolved.kind === "string" ? "" : undefined;
 }
@@ -420,10 +427,16 @@ function wrapList(
   const page = shapeSuccess(op.success, schemas, { index: 0, itemsPath, items });
   if (!isRecord(page)) return page;
   const successShape = asObject(op.success, schemas);
-  const nextCursorSchema = successShape?.properties.next_cursor;
-  if (nextCursorSchema) {
+  // Honour the cursor field the spec names. Writing only next_cursor left camelCase
+  // envelopes without a cursor, so page two was never reachable from page one.
+  const cursorPath = op.pagination?.cursorPath;
+  const topCursorKey = cursorPath?.startsWith("$.pagination.")
+    ? undefined
+    : (cursorPath?.replace(/^\$\./, "") ?? "next_cursor");
+  const nextCursorSchema = topCursorKey ? successShape?.properties[topCursorKey] : undefined;
+  if (topCursorKey && nextCursorSchema) {
     const value = cursorValue(next, nextCursorSchema, schemas);
-    if (value !== undefined) page.next_cursor = value;
+    if (value !== undefined) page[topCursorKey] = value;
   }
   if (hasProp(op.success, "count", schemas)) page.count = rows.length;
   const nextSchema = successShape?.properties.next;
@@ -435,10 +448,13 @@ function wrapList(
   if (hasProp(op.success, "pagination", schemas) && isRecord(page.pagination)) {
     const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
     const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;
-    const nestedNextCursor = paginationShape?.properties.next_cursor;
+    const nestedCursorKey = cursorPath?.startsWith("$.pagination.")
+      ? cursorPath.slice("$.pagination.".length)
+      : "next_cursor";
+    const nestedNextCursor = paginationShape?.properties[nestedCursorKey];
     if (nestedNextCursor) {
       const value = cursorValue(next, nestedNextCursor, schemas);
-      if (value !== undefined) page.pagination.next_cursor = value;
+      if (value !== undefined) page.pagination[nestedCursorKey] = value;
     }
     const nestedNext = paginationShape?.properties.next;
     if (nestedNext) {
