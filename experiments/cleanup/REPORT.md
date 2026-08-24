@@ -31,7 +31,8 @@ GEN-01 and GEN-02 are one path-encoding cause but remain two corpus rows. GEN-04
 | M3C small | 22/24 | 24/24 |
 | M3C mid | 18/23 | 23/23 |
 | M3CFULL | 38/51 | 51/51 |
-| MD | 98.8 | 100 |
+| MD, frozen old DOC-01 rule | 98.8 | 98.8 |
+| MD, current DOC-01 rule | not comparable | 100 |
 | MN held-out | 125/2451 | 125/2451 |
 | MU2 mapped | 47/48 vs 47/48 | 47/48 vs 47/48 |
 | MSTAB with lockfile | 100% | 100% |
@@ -47,6 +48,8 @@ M3CFULL attribution stays separate:
 - C6 regressions: fixed before the final five-shard 51/51 run, with no product-credit rows added.
 - Delayed C6 follow-up: small 22/24 to 24/24 and mid 18/23 to 23/23. These seven rows were omitted from C1, not newly created credit.
 - Adversarial follow-up: canonical operation references, path-template identity, scalar expandable-id capture, and schema-valid terminal cursors closed before the final rerun.
+
+The old-rule cell scores the final generated kits with DOC-01 frozen to its pre-C6 requirement for an environment variable. It attributes 1.2 points of the final score to the auth-contract rule correction. The aggregate hides real code gains that used unchanged rules: the PKG rows now pass, and SSE moved from 82 to 98 under the old rule because TS-07, PY-03, and PY-05 now pass. The remaining two SSE points come from no longer penalizing a correctly auth-free API.
 
 The four claims also pass on Harbor and the frozen local slices. The cold start used a tarball, a parent Grain spec, and no token. Generated TypeScript imported successfully.
 
@@ -64,7 +67,7 @@ The four claims also pass on Harbor and the frozen local slices. The cold start 
 - M3C small: 24/24 in `experiments/cleanup/m3c-small.json`.
 - M3C mid: 23/23 in `experiments/cleanup/m3c-mid.json`.
 - M3CFULL: 51/51 in `experiments/cleanup/m3c-large-a.json` and `experiments/cleanup/m3c-large-b.json`.
-- MD 100, ME 82.2.
+- MD 98.8 on the frozen old DOC-01 rule and 100 on the current rule. ME 82.2 after rescoring all five vendors with the current rule.
 - MI incidents 60/60 and rules 10/10.
 - Harbor lockfile stability and deterministic-byte tests pass.
 - Grain cold install: 11.233 seconds, zero interventions.

@@ -1,6 +1,6 @@
 # DX score baseline
 
-Generated 2026-08-23 by dx-score-0.1. Same checkers for kits and exemplars.
+Generated 2026-08-24 by dx-score-0.1. Same checkers for kits and exemplars.
 
 MD (Lockstep kits, standard plus house, auto): **100** over 5 specs (harbor, widget, polar-slice, pokeapi-slice, sse).
 ME (exemplar packages, standard, auto): **82.2** over 5 of 5 vendors.

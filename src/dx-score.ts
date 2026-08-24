@@ -181,6 +181,16 @@ function has(text: string, pattern: RegExp): boolean {
   return pattern.test(text);
 }
 
+function declaresNoAuthentication(text: string): boolean {
+  return [
+    /\bno (?:authentication|authorization|credentials?|api[_ -]?keys?|tokens?)(?: is| are)? required\b/i,
+    /\b(?:authentication|authorization)(?: is)?(?:\s*:\s*|\s+)none\b/i,
+    /\b(?:authentication|authorization) is not required\b/i,
+    /\b(?:public\s+)?(?:api|service|endpoint)\s+(?:requires?|uses?)\s+no (?:authentication|credentials?|api[_ -]?keys?|tokens?)\b/i,
+    /\bdoes not (?:declare|require|use) (?:authentication|authorization|credentials?|api[_ -]?keys?|tokens?)\b/i,
+  ].some((pattern) => pattern.test(text));
+}
+
 function loadIr(files: Record<string, string>): ApiIR | undefined {
   const raw = files["ir.json"];
   if (!raw) return undefined;
@@ -436,7 +446,7 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       // This proxy stands in for a first page that teaches install and the API's real auth contract.
       // It would be wrong if an auth-free API had to invent an environment variable to pass.
       return has(ctx.docs, /npm |pnpm |pip |import /) &&
-        has(ctx.docs, /TOKEN|api[_-]?key|process\.env|does not declare authentication/i)
+        (has(ctx.docs, /TOKEN|api[_-]?key|process\.env/i) || declaresNoAuthentication(ctx.docs))
         ? ok("install and auth in first page")
         : bad("quickstart missing install or auth");
     case "DOC-02": {
