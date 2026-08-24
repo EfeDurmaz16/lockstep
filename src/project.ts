@@ -5,7 +5,7 @@ import { parse as parseYaml } from "yaml";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import type { NamingOverlay } from "./semantic-name.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
-import type { GenerateStyle } from "./generate.js";
+import type { GenerateStyle, McpMode } from "./generate.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -26,6 +26,7 @@ export interface ProjectConfig {
   overlay?: SpecOverlay;
   naming?: NamingOverlay;
   style?: GenerateStyle;
+  mcpMode: McpMode;
 }
 
 type RawProject = {
@@ -35,7 +36,7 @@ type RawProject = {
   tokenEnv?: string;
   scenarios?: string;
   api?: { spec?: string; baseUrl?: string; tokenEnv?: string };
-  generate?: { out?: string; fullDocs?: boolean; conventionalOrder?: boolean; blankLineRhythm?: boolean };
+  generate?: { out?: string; mcp?: string; fullDocs?: boolean; conventionalOrder?: boolean; blankLineRhythm?: boolean };
   python?: { floor?: string };
   evolve?: { before?: string; after?: string; scenarios?: string };
   overlay?: unknown;
@@ -129,6 +130,7 @@ export function loadProjectFile(path: string): ProjectConfig {
         }
       : undefined,
     overlay: overlayFromUnknown(raw.overlay),
+    mcpMode: parseMcpMode(raw.generate?.mcp),
     naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
     style: {
       fullDocs: raw.generate?.fullDocs,
@@ -136,6 +138,13 @@ export function loadProjectFile(path: string): ProjectConfig {
       blankLineRhythm: raw.generate?.blankLineRhythm,
     },
   };
+}
+
+/** Opt in to one tool per operation. Anything else is a typo, and a typo must not silently ship code mode. */
+export function parseMcpMode(value: unknown): McpMode {
+  if (value === undefined || value === null) return "code";
+  if (value === "code" || value === "classic") return value;
+  throw new Error(`generate.mcp must be code or classic, got ${JSON.stringify(value)}`);
 }
 
 function isNamingOverlay(value: unknown): value is NamingOverlay {

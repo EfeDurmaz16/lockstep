@@ -68,12 +68,15 @@ const COMMANDS: Record<string, string> = {
 Print resources, operations, and auth from the OpenAPI file.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [openapi] [--out dir] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [openapi] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, MCP, docs, skills,
 ci/lockstep.yml, package.json, py.typed, and when the spec is passed,
 openapi.yaml plus lockstep.yaml.
 Sanitize operation ids by default.
+MCP is code mode by default: search plus execute. --mcp classic (or
+generate.mcp: classic in lockstep.yaml) emits one tool per operation and
+refuses a spec with more than 15 operations.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
 A stranger can run lockstep generate again from that folder.

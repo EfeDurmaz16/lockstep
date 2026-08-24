@@ -195,9 +195,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const client = new Client({ baseUrl: server.url, token: server.token });
       const env = { ...process.env, LOCKSTEP_BASE_URL: server.url, LOCKSTEP_TOKEN: server.token };
 
+      const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
+      const mcpTitle = classicMcp ? "MCP tools equal SDK" : "MCP execute equals SDK";
       if (!calls.length) {
         claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail: "no comparable GET or list" });
-        claims.push({ id: "3", title: "MCP execute equals SDK", ok: false, detail: "no comparable GET or list" });
+        claims.push({ id: "3", title: mcpTitle, ok: false, detail: "no comparable GET or list" });
       } else {
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
@@ -207,15 +209,22 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         process.env.LOCKSTEP_TOKEN = server.token;
         try {
           const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
-            execute: (code: string) => Promise<unknown>;
+            execute?: (code: string) => Promise<unknown>;
+            callTool?: (name: string, args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>;
           };
           for (const call of calls) {
             const got = await sdkValue(client, call);
             const cli = await runProcess(process.execPath, [join(dir, "cli.js"), ...call.cliArgs], env);
             if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
             else if (cli.stdout !== `${JSON.stringify(got)}\n`) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
-            const exec = await mcpMod.execute(`async () => ${call.tsExpr}`);
-            if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);
+            if (classicMcp) {
+              const result = await mcpMod.callTool?.(call.toolName, call.toolArgs);
+              const text = result?.isError ? undefined : result?.content[0]?.text;
+              if (text !== JSON.stringify(got)) mcpFails.push(`${call.toolName} tool JSON did not match the SDK`);
+            } else {
+              const exec = await mcpMod.execute?.(`async () => ${call.tsExpr}`);
+              if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);
+            }
           }
         } finally {
           if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
@@ -231,9 +240,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         });
         claims.push({
           id: "3",
-          title: "MCP execute equals SDK",
+          title: mcpTitle,
           ok: mcpFails.length === 0,
-          detail: mcpFails.length ? mcpFails.join("; ") : `${calls.length} execute call${calls.length === 1 ? "" : "s"} matched the SDK`,
+          detail: mcpFails.length
+            ? mcpFails.join("; ")
+            : `${calls.length} ${classicMcp ? "tool" : "execute"} call${calls.length === 1 ? "" : "s"} matched the SDK`,
         });
       }
 
