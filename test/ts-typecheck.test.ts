@@ -1,0 +1,113 @@
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import { runLocalCheck, strictTypeErrors } from "../src/check.js";
+import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import { writeGenerated } from "../src/write.js";
+
+const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+
+// A property that is not on the type and a string assigned to a number: the two shapes
+// every type level bug in the generated SDK has taken. Neither one changes the emitted JS.
+const PLANTED = `
+interface PlantedRow { id: string }
+const plantedRow: PlantedRow = { id: 42 };
+export const plantedLie = (plantedRow as PlantedRow & Record<string, never>).missing;
+`;
+
+function transpileErrors(source: string, fileName: string): number {
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const scans = (file as unknown as { parseDiagnostics?: ts.Diagnostic[] }).parseDiagnostics ?? [];
+  const result = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, strict: true },
+    reportDiagnostics: true,
+    fileName,
+  });
+  return [...scans, ...(result.diagnostics ?? [])].filter((row) => row.category === ts.DiagnosticCategory.Error).length;
+}
+
+function kit(id: string, path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string> } {
+  const ir = parseOpenApi(id, readFileSync(resolve(path), "utf8"));
+  return { ir, files: generateSurfaces(ir, { sanitizeIds: true }).files };
+}
+
+function written(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-typecheck-"));
+  writeGenerated(dir, files);
+  return dir;
+}
+
+function corpusSpecs(): { id: string; path: string }[] {
+  const out: { id: string; path: string }[] = [];
+  const fixtures = resolve("test/fixtures");
+  for (const name of readdirSync(fixtures).sort()) {
+    const path = join(fixtures, name);
+    if (statSync(path).isDirectory()) continue;
+    if (/\.(ya?ml|json)$/.test(name)) out.push({ id: name.replace(/\.(openapi\.)?(ya?ml|json)$/, ""), path });
+  }
+  for (const name of readdirSync(resolve("examples")).sort()) {
+    for (const file of ["openapi.yaml", "openapi.yml", "openapi.json"]) {
+      const path = resolve("examples", name, file);
+      if (existsSync(path)) out.push({ id: name, path });
+    }
+  }
+  return out;
+}
+
+// Known red on main. Owned by other fixes, not by this gate. Each entry must name the bug.
+// When the fix lands the fixture goes green and this test fails until its entry is deleted.
+const KNOWN_STRICT_FAILURES: Record<string, string> = {
+  "pokeapi-slice": "paginator reads $.results as $.data and assigns string|number to number",
+  "unresolved-python-ref": "an unresolved $ref emits a TypeScript name that is never declared",
+};
+
+describe("generated TypeScript is typechecked, not transpiled", () => {
+  it("catches a type error that the transpiler emits without complaint", () => {
+    const { files } = kit("widget", "examples/widget/openapi.yaml");
+    const poisoned = { ...files, "sdk.ts": `${files["sdk.ts"] ?? ""}${PLANTED}` };
+
+    expect(transpileErrors(poisoned["sdk.ts"] ?? "", "sdk.ts")).toBe(0);
+
+    const errors = strictTypeErrors(written(poisoned), SURFACES);
+    expect(errors, "node types must be installed for this suite").toBeDefined();
+    expect(errors?.map((row) => row.file)).toContain("sdk.ts");
+    expect(errors?.map((row) => row.message).join("\n")).toMatch(/TS2322|TS2339/);
+  });
+
+  it("reports nothing on a kit that typechecks", () => {
+    const { files } = kit("widget", "examples/widget/openapi.yaml");
+    expect(strictTypeErrors(written(files), SURFACES)).toEqual([]);
+  });
+
+  it("turns the local check red when a generated surface does not typecheck", async () => {
+    const { ir, files } = kit("harbor", "examples/harbor/openapi.yaml");
+    const poisoned = { ...files, "sdk.ts": `${files["sdk.ts"] ?? ""}${PLANTED}` };
+    const report = await runLocalCheck(ir, { limit: 4, claims: true, files: poisoned });
+    expect(report.ok).toBe(false);
+    const cli = report.claims.find((row) => row.id === "2");
+    expect(cli?.ok).toBe(false);
+    expect(cli?.detail).toMatch(/does not typecheck/);
+  }, 60_000);
+
+  it("keeps the local check green on a kit that typechecks", async () => {
+    const { ir } = kit("harbor", "examples/harbor/openapi.yaml");
+    const report = await runLocalCheck(ir, { limit: 4, claims: true });
+    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+  }, 60_000);
+
+  it("strict compiles every fixture and example kit except the known failures", () => {
+    const red: string[] = [];
+    const fixed: string[] = [];
+    for (const spec of corpusSpecs()) {
+      const errors = strictTypeErrors(written(generateSurfaces(parseOpenApi(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
+      const known = KNOWN_STRICT_FAILURES[spec.id];
+      if (errors?.length && !known) red.push(`${spec.id}: ${errors[0]?.file}:${errors[0]?.line} ${errors[0]?.message}`);
+      if (!errors?.length && known) fixed.push(`${spec.id} now compiles, drop it from KNOWN_STRICT_FAILURES (${known})`);
+    }
+    expect(red, red.join("\n")).toEqual([]);
+    expect(fixed, fixed.join("\n")).toEqual([]);
+  }, 180_000);
+});

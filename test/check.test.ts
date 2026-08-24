@@ -146,10 +146,12 @@ paths:
     }
   });
 
-  it("proves four claims on polar-slice, pokeapi-slice, and Jikan", async () => {
+  // pokeapi-slice used to sit in this list and score 4/4 while its SDK had two type errors,
+  // because the check transpiled instead of typechecking. It is called out below until the
+  // paginator fix lands, then it belongs back here.
+  it("proves four claims on polar-slice and Jikan", async () => {
     const specs = [
       loadSpec("polar-slice", "test/fixtures/polar-slice.yaml"),
-      loadSpec("pokeapi-slice", "test/fixtures/pokeapi-slice.yaml"),
       loadSpec("jikan", "examples/jikan/openapi.yaml"),
     ];
     for (const ir of specs) {
@@ -159,6 +161,15 @@ paths:
       expect(report.claims).toHaveLength(4);
     }
   }, 60_000);
+
+  // Known red on main: the paginator reads $.results as $.data. Owned by the paginator fix,
+  // not by this gate. When that lands this test fails and pokeapi-slice goes back in the list above.
+  it("names the pokeapi-slice paginator type error instead of scoring it green", async () => {
+    const ir = loadSpec("pokeapi-slice", "test/fixtures/pokeapi-slice.yaml");
+    const report = await runLocalCheck(ir, 12);
+    expect(report.ok).toBe(false);
+    expect(report.claims.find((row) => row.id === "2")?.detail).toMatch(/does not typecheck.*TS2339/s);
+  }, 40_000);
 
   it("names claim 2 when CLI JSON is a lie", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
