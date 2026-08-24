@@ -7,6 +7,7 @@ Lockstep is a compiler plus a conformance harness. The product is an opinionated
 - Do not add a language because it looks good on a landing page. TypeScript and Python execute. Go is generated output only and sits outside the conformance guarantee. No new language until a customer requires one.
 - MCP has two modes and code mode is the default: `search` plus `execute` over the generated SDK. Classic mode is opt in through `generate.mcp: classic` or `--mcp classic` and emits one tool per operation. Code mode is right when a flat tool list would drown the model, classic is right when the API is small enough that a plain list is the more direct call. Cap remains 15 in both. Classic refuses a spec above the cap instead of truncating it.
 - Harbor is a reference environment, not a customer. Polar, Jikan, and Whop are external validation, not customers.
+- The method list is `HTTP_METHODS` in `src/ir.ts`. Nothing else keeps its own copy. A path item entry the compiler refuses is recorded on `ir.omitted` and named by `inspect`, `check`, and the generated README. Do not drop an operation in silence.
 - Never write tokens into reports, traces, logs, or screenshots. Use `LOCKSTEP_TOKEN`.
 - Customer audits compare published clients to HTTP. Do not default-compare generated replacements.
 - No em dashes in product copy.

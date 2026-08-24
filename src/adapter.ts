@@ -1,4 +1,4 @@
-import type { ApiIR, Operation, Resource } from "./ir.js";
+import type { ApiIR, Omission, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { nameOperation } from "./semantic-name.js";
 
@@ -183,6 +183,11 @@ ROUTES = ${JSON.stringify(Object.fromEntries(routes.map((route) => [route.operat
 `;
 }
 
+/** One line a customer can act on: what was in the spec, and why it is not in the kit. */
+export function omissionLine(row: Omission): string {
+  return `${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path} - ${row.reason}`;
+}
+
 export function formatInspect(api: ApiIR): string {
   const lines = [
     `${api.name} ${api.version}`,
@@ -199,6 +204,9 @@ export function formatInspect(api: ApiIR): string {
         `| ${resource.name} | ${op.id} | ${op.kind} | ${op.method.toUpperCase()} | ${op.path} | ${page} |`,
       );
     }
+  }
+  if (api.omitted?.length) {
+    lines.push("", `${api.omitted.length} spec operations omitted`, ...api.omitted.map((row) => `- ${omissionLine(row)}`));
   }
   return `${lines.join("\n")}\n`;
 }

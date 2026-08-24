@@ -1,3 +1,5 @@
+import { HTTP_METHODS } from "./ir.js";
+
 export type Json = Record<string, unknown>;
 
 export interface OverlayAuth {
@@ -87,7 +89,7 @@ function applyOperationIds(doc: Json, ids: Record<string, string>): void {
   const paths = isRecord(doc.paths) ? doc.paths : {};
   for (const [path, raw] of Object.entries(paths)) {
     if (!isRecord(raw)) continue;
-    for (const method of ["get", "post", "put", "patch", "delete"]) {
+    for (const method of HTTP_METHODS) {
       const op = raw[method];
       if (!isRecord(op)) continue;
       const key = `${method.toUpperCase()} ${path}`;

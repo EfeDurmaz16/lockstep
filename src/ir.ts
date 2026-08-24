@@ -1,4 +1,7 @@
-export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+export type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "query";
+
+/** The methods the compiler models. Every scan of an OpenAPI path item reads this list, not its own copy. */
+export const HTTP_METHODS: HttpMethod[] = ["get", "post", "put", "patch", "delete", "query"];
 
 export type OperationKind =
   | "list"
@@ -104,6 +107,13 @@ export interface AuthScheme {
   scheme?: string;
 }
 
+/** A path item entry the compiler refused. Parse records it so no operation is dropped in silence. */
+export interface Omission {
+  path: string;
+  method?: string;
+  reason: string;
+}
+
 export interface ApiIR {
   name: string;
   version: string;
@@ -113,6 +123,8 @@ export interface ApiIR {
   authScheme?: AuthScheme;
   resources: Resource[];
   schemas: Record<string, Schema>;
+  /** Present only when the spec declared something this compiler will not model. */
+  omitted?: Omission[];
   source: {
     openapi: string;
     pathCount: number;
