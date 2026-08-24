@@ -1,5 +1,5 @@
 import type { Pagination } from "./ir.js";
-import { CURSOR_KEYS } from "./schema.js";
+import { CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
@@ -70,9 +70,13 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
     const value = asCursor(body[key]);
     if (value) return value;
   }
-  if (isRecord(body.pagination)) {
-    for (const key of [...CURSOR_KEYS, "next"]) {
-      const value = asCursor(body.pagination[key]);
+  // CURSOR_ENVELOPES is the one list of holders. A `meta.pagination.nextCursor` body is a
+  // full list the walk would otherwise end after page one.
+  for (const envelope of CURSOR_ENVELOPES) {
+    const holder = envelope ? body[envelope] : body;
+    if (!isRecord(holder) || !isRecord(holder.pagination)) continue;
+    for (const key of NESTED_CURSOR_KEYS) {
+      const value = asCursor(holder.pagination[key]);
       if (value) return value;
     }
   }

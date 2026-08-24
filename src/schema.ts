@@ -230,6 +230,16 @@ export const CURSOR_KEYS = [
   "cursor",
 ];
 
+/** Objects a response hangs its `pagination` block under, outermost first. `""` is the
+ * response body itself. One list, read by the parser and by both emitted fallbacks, so a
+ * spec read and a wire read cannot disagree about where a cursor lives. A body that puts
+ * its cursor in `meta.pagination` and a reader that only looks at the top level walk one
+ * page and call it the whole list. */
+export const CURSOR_ENVELOPES = ["", "meta", "data"];
+
+/** A nested `next` is a cursor. A top-level `next` is usually a link and is read elsewhere. */
+export const NESTED_CURSOR_KEYS = [...CURSOR_KEYS, "next"];
+
 function firstCursorKey(
   object: Extract<Schema, { kind: "object" }>,
   keys: readonly string[],
@@ -242,12 +252,12 @@ export function listCursorPath(schema: Schema, schemas: Record<string, Schema>):
   if (!object) return undefined;
   const top = firstCursorKey(object, CURSOR_KEYS);
   if (top) return `$.${top}`;
-  const pagination = object.properties.pagination;
-  if (pagination) {
-    const inner = asObject(pagination, schemas);
-    // A nested `next` is a cursor here; a top-level `next` is usually a link and is read elsewhere.
-    const nested = inner ? firstCursorKey(inner, [...CURSOR_KEYS, "next"]) : undefined;
-    if (nested) return `$.pagination.${nested}`;
+  for (const envelope of CURSOR_ENVELOPES) {
+    const holder = envelope ? asObject(object.properties[envelope] ?? { kind: "any" }, schemas) : object;
+    const block = holder?.properties.pagination;
+    const inner = block ? asObject(block, schemas) : undefined;
+    const nested = inner ? firstCursorKey(inner, NESTED_CURSOR_KEYS) : undefined;
+    if (nested) return `$.${envelope ? `${envelope}.` : ""}pagination.${nested}`;
   }
   return undefined;
 }

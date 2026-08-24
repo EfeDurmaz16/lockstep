@@ -2,7 +2,7 @@ import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Sche
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -1431,7 +1431,8 @@ ${bodyLines}
     ? `function looseNext(page: unknown): string | number | undefined {
   if (!page || typeof page !== "object") return undefined;
   const rec = page as Record<string, unknown>;
-  const nested = rec.pagination && typeof rec.pagination === "object" ? rec.pagination as Record<string, unknown> : {};
+  const obj = (value: unknown): Record<string, unknown> =>
+    value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const read = (from: Record<string, unknown>, keys: readonly string[]): string | number | undefined => {
     for (const key of keys) {
       const value = from[key];
@@ -1440,8 +1441,14 @@ ${bodyLines}
     }
     return undefined;
   };
+  const top = read(rec, ${JSON.stringify(CURSOR_KEYS)});
+  if (top !== undefined) return top;
   // A nested next is a cursor. A top-level next is usually a link.
-  return read(rec, ${JSON.stringify(CURSOR_KEYS)}) ?? read(nested, ${JSON.stringify([...CURSOR_KEYS, "next"])});
+  for (const envelope of ${JSON.stringify(CURSOR_ENVELOPES)}) {
+    const nested = read(obj(obj(envelope ? rec[envelope] : rec).pagination), ${JSON.stringify(NESTED_CURSOR_KEYS)});
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
 }
 
 `
@@ -2087,23 +2094,32 @@ def _error_from_status(status: int, body: object = None, request_id: ${opt("str"
     return ApiError(status, body, request_id, hdrs)
 
 
+def _cursor_value(holder: dict, keys: list) -> object:
+    for key in keys:
+        value = holder.get(key)
+        if isinstance(value, str) and value:
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+    return None
+
+
 def _loose_cursor(page: dict) -> object:
-    """Read the next cursor from the one shared list of names."""
-    nested = page.get("pagination")
-    nested = nested if isinstance(nested, dict) else {}
-    for key in ${JSON.stringify(CURSOR_KEYS)}:
-        value = page.get(key)
-        if isinstance(value, str) and value:
-            return value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return value
+    """Read the next cursor from the one shared list of names and envelopes."""
+    top = _cursor_value(page, ${JSON.stringify(CURSOR_KEYS)})
+    if top is not None:
+        return top
     # A nested next is a cursor. A top-level next is usually a link.
-    for key in ${JSON.stringify([...CURSOR_KEYS, "next"])}:
-        value = nested.get(key)
-        if isinstance(value, str) and value:
-            return value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return value
+    for envelope in ${JSON.stringify(CURSOR_ENVELOPES)}:
+        holder = page if not envelope else page.get(envelope)
+        if not isinstance(holder, dict):
+            continue
+        block = holder.get("pagination")
+        if not isinstance(block, dict):
+            continue
+        nested = _cursor_value(block, ${JSON.stringify(NESTED_CURSOR_KEYS)})
+        if nested is not None:
+            return nested
     return None
 
 
