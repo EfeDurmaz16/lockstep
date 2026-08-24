@@ -1,4 +1,4 @@
-import { createServer, type ServerResponse } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
+import { spawnPython } from "../src/python-floor.js";
 
 const spec = JSON.stringify({
   openapi: "3.1.0",
@@ -28,8 +29,9 @@ const spec = JSON.stringify({
   },
 });
 
-async function loadClient(): Promise<new (options: { baseUrl: string }) => unknown> {
-  const ir = parseOpenApi("ticker.json", spec);
+const ir = parseOpenApi("ticker.json", spec);
+
+function writeKit(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-"));
   writeGenerated(dir, generateSurfaces(ir).files);
   const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
@@ -37,28 +39,49 @@ async function loadClient(): Promise<new (options: { baseUrl: string }) => unkno
     fileName: "sdk.ts",
   }).outputText;
   writeFileSync(join(dir, ".sdk.js"), js);
-  const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
-  return mod[clientClassName(ir)];
+  return dir;
 }
 
-describe("generated SSE iterator", () => {
-  it("yields an event before the stream closes", async () => {
-    let held: ServerResponse | undefined;
-    const server = createServer((_req, res) => {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-      res.write("id: 1\ndata: {\"seq\":1}\n\n");
-      // The response stays open. A client that buffers with response.text() never gets here.
-      held = res;
-    });
-    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("no port");
-    const Client = await loadClient();
-    const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}` }) as {
-      ticksStream: { iterate: () => AsyncIterable<unknown> };
-      lastEventId?: string;
-    };
+/** Sends one event and never closes. A client that buffers the body hangs here. */
+async function holdOpen(): Promise<{ url: string; close: () => Promise<void> }> {
+  const held: ServerResponse[] = [];
+  const server: Server = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write("id: 1\ndata: {\"seq\":1}\n\n");
+    held.push(res);
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no port");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    close: async () => {
+      for (const res of held) res.destroy();
+      await new Promise<void>((ok) => server.close(() => ok()));
+    },
+  };
+}
+
+function runPythonScript(source: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  const file = join(tmpdir(), `lockstep-sse-${process.pid}-${Math.random().toString(16).slice(2)}.py`);
+  writeFileSync(file, source);
+  return new Promise((resolve) => {
+    const child = spawnPython([file]);
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (chunk) => { stdout += String(chunk); });
+    child.stderr?.on("data", (chunk) => { stderr += String(chunk); });
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+describe("generated SSE clients", () => {
+  it("yields a TypeScript event before the stream closes", async () => {
+    const dir = writeKit();
+    const server = await holdOpen();
     try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: server.url });
       const seen: unknown[] = [];
       for await (const event of client.ticksStream.iterate()) {
         seen.push(event);
@@ -67,8 +90,53 @@ describe("generated SSE iterator", () => {
       expect(seen).toEqual([{ seq: 1 }]);
       expect(client.lastEventId).toBe("1");
     } finally {
-      held?.destroy();
-      await new Promise<void>((ok) => server.close(() => ok()));
+      await server.close();
     }
-  }, 15_000);
+  }, 20_000);
+
+  it("yields a Python event before the stream closes, sync and async", async () => {
+    const dir = writeKit();
+    const server = await holdOpen();
+    try {
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+client = TickerClient(base_url=${JSON.stringify(server.url)})
+for event in client.ticksStream.iterate():
+    sync = {"event": event, "last_event_id": client.last_event_id}
+    break
+
+async def run_managed():
+    aclient = AsyncTickerClient(base_url=${JSON.stringify(server.url)})
+    async with aclient.ticksStream.stream() as stream:
+        async for event in stream:
+            return {"event": event, "last_event_id": aclient.last_event_id}
+    return None
+
+async def run_abandoned():
+    # A consumer that walks away mid-iteration. The async generator is finalised
+    # later, possibly in another task, so nothing here may hold a cancel scope.
+    aclient = AsyncTickerClient(base_url=${JSON.stringify(server.url)})
+    async for event in aclient.ticksStream.iterate():
+        return {"event": event, "last_event_id": aclient.last_event_id}
+    return None
+
+async def run_async():
+    return {"managed": await run_managed(), "abandoned": await run_abandoned()}
+
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      const parsed = JSON.parse(result.stdout.trim());
+      const first = { event: { seq: 1 }, last_event_id: "1" };
+      expect(parsed.sync).toEqual(first);
+      expect(parsed.async.managed).toEqual(first);
+      expect(parsed.async.abandoned).toEqual(first);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 });

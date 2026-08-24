@@ -1672,7 +1672,8 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key`;
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
-        return `    ${def} ${id}(${args.join(", ")}) -> ${pyType(op.success, typeAliases, false, pep604)}:
+        const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604);
+        return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
 ${lie}        return data`;
       }),
@@ -1715,11 +1716,18 @@ ${lie}        return data`;
           "idempotency_key",
         ];
         const helper = pyStreamIds.get(op)!;
-        const operation = methodId(op, "py", sanitize, ids, resource.name);
-        const call = `self.${operation}(${names.join(", ")})`;
+        const streamPathMap = new Map(op.pathParams.map((param, index) => [param.name, pathNames[index] ?? param.name]));
+        const streamPath = op.path
+          .replace(/</g, "%3C")
+          .replace(/>/g, "%3E")
+          .replace(/\{([^}]+)\}/g, (_, name: string) => `{_path_seg(${streamPathMap.get(name) ?? (sanitize ? pyIdent(name) : name)})}`);
+        const streamMethod = JSON.stringify(op.method.toUpperCase());
+        const streamQuery = op.queryParams.length ? "query" : "None";
+        const streamHeaders = op.headerParams.length ? "headers" : "None";
+        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamQuery}, ${streamHeaders}, timeout)`;
         if (asyncMode) {
           return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
-        return _AsyncSseStream(lambda: ${call})
+        return _AsyncSseStream(${open}, self._set_last_event_id)
 
     async def ${helper.iterate}(${args.join(", ")}):
         async with self.${helper.stream}(${names.join(", ")}) as stream:
@@ -1727,7 +1735,7 @@ ${lie}        return data`;
                 yield event`;
         }
         return `    def ${helper.stream}(${args.join(", ")}) -> _SseStream:
-        return _SseStream(lambda: ${call})
+        return _SseStream(${open}, self._set_last_event_id)
 
     def ${helper.iterate}(${args.join(", ")}):
         with self.${helper.stream}(${names.join(", ")}) as stream:
@@ -1794,39 +1802,78 @@ def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()/")
 
 ${types}${stream
-    ? `def _parse_sse(text: str) -> list[object]:
-    events: list[object] = []
-    buf: list[str] = []
-    def flush() -> None:
-        nonlocal buf
-        if not buf:
-            return
-        raw = "\\n".join(buf)
-        buf = []
-        if not raw or raw == "[DONE]":
-            return
-        try:
-            events.append(json.loads(raw))
-        except Exception:
-            events.append(raw)
-    for line in text.splitlines():
-        if line.startswith("data:"):
-            buf.append(line[5:].lstrip())
-        elif line == "":
-            flush()
-        if len(events) >= 32:
-            return events
-    flush()
-    return events[:32]
+    ? `def _sse_value(payload: str) -> object:
+    try:
+        return json.loads(payload)
+    except Exception:
+        return payload
+
+
+def _sse_frames(lines, on_id):
+    data = []
+    event_id = None
+    for raw in lines:
+        line = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
+        line = line.rstrip("\\r\\n")
+        if line == "":
+            payload = "\\n".join(data)
+            data = []
+            if payload and payload != "[DONE]":
+                # Committed at dispatch, as EventSource does, so a resume asks for what comes after.
+                if event_id is not None:
+                    on_id(event_id)
+                yield _sse_value(payload)
+            event_id = None
+        elif line.startswith("data:"):
+            data.append(line[5:].lstrip())
+        elif line.startswith("id:"):
+            event_id = line[3:].strip()
+    payload = "\\n".join(data)
+    if payload and payload != "[DONE]":
+        if event_id is not None:
+            on_id(event_id)
+        yield _sse_value(payload)
+
+
+async def _asse_frames(lines, on_id):
+    data = []
+    event_id = None
+    async for raw in lines:
+        line = raw.decode() if isinstance(raw, (bytes, bytearray)) else raw
+        line = line.rstrip("\\r\\n")
+        if line == "":
+            payload = "\\n".join(data)
+            data = []
+            if payload and payload != "[DONE]":
+                if event_id is not None:
+                    on_id(event_id)
+                yield _sse_value(payload)
+            event_id = None
+        elif line.startswith("data:"):
+            data.append(line[5:].lstrip())
+        elif line.startswith("id:"):
+            event_id = line[3:].strip()
+    payload = "\\n".join(data)
+    if payload and payload != "[DONE]":
+        if event_id is not None:
+            on_id(event_id)
+        yield _sse_value(payload)
+
+
+def _parse_sse(text: str) -> list[object]:
+    return list(_sse_frames(text.splitlines(), lambda _event_id: None))
 
 
 class _SseStream:
-    def __init__(self, load) -> None:
-        self._load = load
+    def __init__(self, open_response, on_id) -> None:
+        self._open_response = open_response
+        self._on_id = on_id
+        self._response = None
         self._events = None
 
     def __enter__(self):
-        self._events = iter(self._load())
+        self._response = self._open_response()
+        self._events = _sse_frames(self._response, self._on_id)
         return self
 
     def __iter__(self):
@@ -1840,19 +1887,28 @@ class _SseStream:
         return next(self._events)
 
     def close(self) -> None:
+        response, self._response = self._response, None
         self._events = iter(())
+        if response is not None:
+            response.close()
 
     def __exit__(self, exc_type, exc, traceback) -> None:
         self.close()
 
 
 class _AsyncSseStream:
-    def __init__(self, load) -> None:
-        self._load = load
+    def __init__(self, open_response, on_id) -> None:
+        self._open_response = open_response
+        self._on_id = on_id
+        self._session = None
+        self._response = None
         self._events = None
 
     async def __aenter__(self):
-        self._events = iter(await self._load())
+        session, response = await self._open_response()
+        self._session = session
+        self._response = response
+        self._events = _asse_frames(response.aiter_lines(), self._on_id)
         return self
 
     def __aiter__(self):
@@ -1861,13 +1917,18 @@ class _AsyncSseStream:
     async def __anext__(self):
         if self._events is None:
             await self.__aenter__()
-        try:
-            return next(self._events)
-        except StopIteration:
-            raise StopAsyncIteration
+        return await self._events.__anext__()
 
     async def aclose(self) -> None:
-        self._events = iter(())
+        events, self._events = self._events, None
+        response, self._response = self._response, None
+        session, self._session = self._session, None
+        if events is not None:
+            await events.aclose()
+        if response is not None:
+            await response.aclose()
+        if session is not None:
+            await session.aclose()
 
     async def __aexit__(self, exc_type, exc, traceback) -> None:
         await self.aclose()
@@ -2002,9 +2063,45 @@ class ${className}:
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
         self.last_response = None
+${stream ? "        self.last_event_id = None\n" : ""}
 ${pyAliases.join("\n")}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+${stream
+    ? `    def _set_last_event_id(self, event_id: str) -> None:
+        self.last_event_id = event_id
+
+    def _open_sse(self, method: str, path: str, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, timeout: ${opt("float")} = None):
+        """Open a Server-Sent Events response and hand back the live stream, unread."""
+        url = self.base_url + path
+        if query:
+            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            if encoded:
+                url = url + ("&" if "?" in url else "?") + encoded
+        headers = {"accept": "text/event-stream", "user-agent": "lockstep-generated/0.1"}
+${pyApplyAuth(api)}
+        if extra_headers:
+            for key, value in extra_headers.items():
+                if value is not None:
+                    headers[str(key)] = str(value)
+        if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
+            headers["Last-Event-ID"] = str(self.last_event_id)
+        self.last_request = {"method": method, "url": url, "headers": headers, "body": None}
+        request = urllib.request.Request(url, headers=headers, method=method)
+        try:
+            response = urllib.request.urlopen(request, timeout=self.timeout if timeout is None else timeout)
+        except urllib.error.HTTPError as error:
+            raw_error = error.read()
+            try:
+                parsed = json.loads(raw_error.decode()) if raw_error else None
+            except Exception:
+                parsed = raw_error.decode() if raw_error else None
+            request_id = error.headers.get("X-Request-Id") if error.headers else None
+            raise _error_from_status(error.code, parsed, request_id, error.headers)
+        self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": response.headers.get("X-Request-Id") if response.headers else None}
+        return response
+
+`
+    : ""}    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
         url = self.base_url + path
         if query:
             encoded = urlencode({key: value for key, value in query.items() if value is not None})
@@ -2101,9 +2198,51 @@ class ${asyncClassName}:
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
         self.last_response = None
+${stream ? "        self.last_event_id = None\n" : ""}
 ${pyAliases.join("\n")}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
+${stream
+    ? `    def _set_last_event_id(self, event_id: str) -> None:
+        self.last_event_id = event_id
+
+    async def _open_sse(self, method: str, path: str, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, timeout: ${opt("float")} = None):
+        """Open a Server-Sent Events response and hand back the live session and stream, unread."""
+        import httpx
+        url = self.base_url + path
+        if query:
+            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            if encoded:
+                url = url + ("&" if "?" in url else "?") + encoded
+        headers = {"accept": "text/event-stream", "user-agent": "lockstep-generated/0.1"}
+${pyApplyAuth(api)}
+        if extra_headers:
+            for key, value in extra_headers.items():
+                if value is not None:
+                    headers[str(key)] = str(value)
+        if self.last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
+            headers["Last-Event-ID"] = str(self.last_event_id)
+        self.last_request = {"method": method, "url": url, "headers": headers, "body": None}
+        timeout_s = self.timeout if timeout is None else timeout
+        session = httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=True)
+        try:
+            response = await session.send(session.build_request(method, url, headers=headers), stream=True)
+        except BaseException:
+            await session.aclose()
+            raise
+        if response.status_code >= 400:
+            raw_error = await response.aread()
+            await response.aclose()
+            await session.aclose()
+            try:
+                parsed = json.loads(raw_error.decode()) if raw_error else None
+            except Exception:
+                parsed = raw_error.decode() if raw_error else None
+            raise _error_from_status(response.status_code, parsed, response.headers.get("X-Request-Id"), response.headers)
+        self.last_response = {"status": int(response.status_code), "headers": dict(response.headers), "request_id": response.headers.get("X-Request-Id")}
+        return session, response
+
+`
+    : ""}    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None) -> Any:
         import httpx
         url = self.base_url + path
         if query:
