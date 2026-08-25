@@ -75,6 +75,85 @@ const traversalSpec = {
   },
 };
 
+const cursorSpec = {
+  openapi: "3.0.0",
+  info: { title: "Cursor API", version: "1" },
+  paths: {
+    "/things": {
+      get: {
+        operationId: "listThings",
+        parameters: [
+          { name: "limit", in: "query", schema: { type: "integer" } },
+          { name: "since", in: "query", schema: { type: "integer" } },
+          { name: "until", in: "query", schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "ok",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    things: { type: "array", items: { type: "object", properties: { id: { type: "integer" } } } },
+                    pagination: { type: "object", properties: { next: { type: "integer", nullable: true } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+describe("faz3 bug 2: paginator drives the declared continuation param, not a phantom cursor", () => {
+  it("walks via the spec's declared param and terminates", async () => {
+    const { make } = buildClient("cursor", cursorSpec);
+    // Server pages by `until` (a timestamp). `cursor` is not a declared param and is ignored.
+    // A response cap guards against the pre-fix infinite loop so the test can never hang.
+    const server = await recordingServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      const until = u.searchParams.get("until");
+      let items: number[];
+      let next: number | null;
+      if (until === null) {
+        items = [5, 4];
+        next = 4;
+      } else if (until === "4") {
+        items = [3, 2];
+        next = 2;
+      } else if (until === "2") {
+        items = [1];
+        next = null;
+      } else {
+        items = [];
+        next = null;
+      }
+      // Hard cap: after 10 requests force termination regardless (pre-fix loop guard).
+      if (server.hits.length > 10) {
+        items = [];
+        next = null;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ things: items.map((id) => ({ id })), pagination: { next } }));
+    });
+    try {
+      const client = await make(server.url);
+      const ids: number[] = [];
+      for await (const row of client.things.paginate({ limit: 2 })) ids.push(row.id);
+      // No request may carry a fictional cursor query param.
+      for (const hit of server.hits) expect(hit.url).not.toContain("cursor=");
+      // The walk terminates and yields every row exactly once.
+      expect(ids).toEqual([5, 4, 3, 2, 1]);
+      expect(server.hits.length).toBeLessThanOrEqual(4);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 describe("faz3 bug 1: path parameters keep encoded slashes (no traversal)", () => {
   it("does not let a slash in a path param escape its segment", async () => {
     const { make } = buildClient("trav", traversalSpec);

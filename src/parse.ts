@@ -711,7 +711,24 @@ function stampNamedSchemas(ir: ApiIR): void {
   }
 }
 
-const CURSOR_QUERY = new Set(["cursor", "starting_after", "after"]);
+const CURSOR_QUERY = new Set([
+  "cursor",
+  "starting_after",
+  "after",
+  "page_token",
+  "pageToken",
+  "next_token",
+  "nextToken",
+  "next_cursor",
+  "nextCursor",
+  "continuation",
+  "continuationToken",
+  "next",
+]);
+// Timestamp-style continuation params. Only treated as the cursor when no explicit
+// cursor/page/offset param exists, and only in this order, so a `since`/`before`
+// date *filter* on a page-numbered list (e.g. GitHub /user/repos) never wins over `page`.
+const TIME_CURSOR_QUERY = ["until", "since", "before"];
 const PAGE_QUERY = new Set(["page"]);
 const OFFSET_QUERY = new Set(["offset"]);
 const LIMIT_QUERY = new Set(["limit", "per_page", "page_size", "pageSize"]);
@@ -731,11 +748,19 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
   const page = op.queryParams.find((param) => PAGE_QUERY.has(param.name));
   const offset = op.queryParams.find((param) => OFFSET_QUERY.has(param.name));
   const limit = op.queryParams.find((param) => LIMIT_QUERY.has(param.name));
-  if (!cursor && !page && !offset && !limit) return undefined;
-  const style = cursor ? "cursor" : page ? "page" : offset ? "offset" : "cursor";
+  // A timestamp continuation only counts when nothing more explicit is declared.
+  const timeCursor = cursor || page || offset
+    ? undefined
+    : TIME_CURSOR_QUERY.map((name) => op.queryParams.find((param) => param.name === name)).find(Boolean);
+  const continuation = cursor ?? timeCursor;
+  // No continuation, page, or offset param means there is no declared way to reach page 2.
+  // A limit alone paginates nothing, so emit a single-fetch walker rather than inventing a
+  // `cursor` query key the spec never declared (which loops forever against a real server).
+  if (!continuation && !page && !offset) return undefined;
+  const style = continuation ? "cursor" : page ? "page" : "offset";
   return {
     style,
-    param: (cursor ?? page ?? offset)?.name ?? "cursor",
+    param: (continuation ?? page ?? offset)!.name,
     limitParam: limit?.name,
     itemsPath: listItemsPath(op.success, schemas),
     cursorPath: listCursorPath(op.success, schemas),
