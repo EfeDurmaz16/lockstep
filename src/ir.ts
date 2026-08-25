@@ -9,6 +9,23 @@ export const SAFE_METHODS = ["GET", "QUERY"] as const;
 /** The one wire spelling a generated transport writes the key under, whatever casing the caller used. */
 export const IDEMPOTENCY_HEADER = "idempotency-key";
 
+/** How a request body is serialized on the wire. `json` is the default; `form` is application/x-www-form-urlencoded. */
+export type BodyEncoding = "json" | "form";
+
+/**
+ * The one request-body decision every emitter and the reference server read.
+ * Maps an OpenAPI content-type to the encoding a generated transport can send.
+ * Anything absent here (multipart/form-data, application/octet-stream) is refused
+ * into `ir.omitted` rather than sent as JSON, because a silent wrong Content-Type
+ * is the fidelity bug this table exists to stop.
+ */
+export function bodyEncodingForContentType(contentType: string): BodyEncoding | undefined {
+  const base = (contentType.split(";")[0] ?? "").trim().toLowerCase();
+  if (base === "application/json" || base.endsWith("+json")) return "json";
+  if (base === "application/x-www-form-urlencoded") return "form";
+  return undefined;
+}
+
 export type OperationKind =
   | "list"
   | "get"
@@ -94,6 +111,8 @@ export interface Operation {
   headerParams: Param[];
   cookieParams: Param[];
   body?: Schema;
+  /** Wire serialization for `body`. Absent means `json`. Read by every emitter and the reference server. */
+  bodyEncoding?: BodyEncoding;
   success: Schema;
   successStatus: number;
   destructive: boolean;
