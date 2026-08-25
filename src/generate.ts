@@ -1541,7 +1541,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     return events;`
         : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
-    const params = { ${paramFields} } as Record<string, string | number>;
+    const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
   }`;
     }),
@@ -1564,7 +1564,7 @@ ${bodyLines}
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number>;
+    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
     const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
     yield* readSseStream(response, (id) => { this.lastEventId = id; });
   }`;
