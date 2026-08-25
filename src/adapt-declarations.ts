@@ -338,9 +338,10 @@ export function declarationPathsFromEntry(entry: string): string[] {
     if (!instance) continue;
     const exportName = exported.getName();
     const paths: string[] = [];
-    const visited = new Set<ts.Symbol>();
+    const onPath = new Set<ts.Symbol>();
     const walk = (type: ts.Type, prefix: string, depth: number): void => {
-      if (depth > 4 || paths.length > 4000) return;
+      // 8 levels covers every published SDK measured; deeper than any real client nests.
+      if (depth > 7 || paths.length > 4000) return;
       for (const prop of checker.getPropertiesOfType(type)) {
         const name = prop.getName();
         if (name.startsWith("_") || SKIP_METHODS.has(name)) continue;
@@ -359,9 +360,12 @@ export function declarationPathsFromEntry(entry: string): string[] {
         // `Headers` resolves into the default library, and walking one invents
         // methods the API never had.
         const propSymbol = propType.getSymbol();
-        if (!propSymbol || visited.has(propSymbol) || !shipped(propSymbol)) continue;
-        visited.add(propSymbol);
+        // Track the descent path, not a global set: a shared sub-client type under two
+        // properties must be walked under both, while a real cycle is still cut.
+        if (!propSymbol || onPath.has(propSymbol) || !shipped(propSymbol)) continue;
+        onPath.add(propSymbol);
         walk(propType, next, depth + 1);
+        onPath.delete(propSymbol);
       }
     };
     walk(instance, "", 0);

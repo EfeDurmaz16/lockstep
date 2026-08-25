@@ -207,6 +207,21 @@ describe("adapt draft", () => {
     expect(targets.some((path) => path.startsWith("logger."))).toBe(false);
   });
 
+  it("keeps a shared sub-client type under every property it appears on", () => {
+    // Same PaymentsClient exposed under two properties. A global visited set drops
+    // the second path; a path-stack keeps both.
+    const paths = declarationPathsFromEntry(resolve("test/fixtures/adapt/decl-shared/index.d.ts"));
+    expect(paths).toEqual(expect.arrayContaining(["live.charge", "live.refund", "test.charge", "test.refund"]));
+  });
+
+  it("walks an operation nested six resource levels deep", () => {
+    // The old depth>4 cap dropped anything deeper than five levels without a word,
+    // so the winning root topped out at five segments. Eight levels reaches six.
+    const paths = declarationPathsFromEntry(resolve("test/fixtures/adapt/decl-deep/index.d.ts"));
+    const deepest = Math.max(...paths.map((path) => path.split(".").length));
+    expect(deepest).toBeGreaterThanOrEqual(6);
+  });
+
   it("refuses to draft from a package that ships no declarations", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-untyped-"));
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "untyped-sdk", main: "index.js" }));
