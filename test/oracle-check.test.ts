@@ -54,6 +54,54 @@ paths:
                         name: { type: string }
 `;
 
+// A param-free list plus a GET-by-id on the same resource. Discovery probes the list,
+// seeds an id from its first item, and probes the by-id read with that seeded id.
+const SEED_SPEC = `openapi: 3.1.0
+info: { title: Things, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+  /things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+`;
+
 const servers: Server[] = [];
 
 afterEach(async () => {
@@ -149,6 +197,44 @@ describe("oracle conformance mode", () => {
     const ir = parseOpenApi("parts", SPEC);
     await expect(runOracleCheck(ir, "http://127.0.0.1:1", { limit: 8 })).rejects.toThrow(/unreachable/);
   }, 20_000);
+
+  it("does not return a green pass when a reachable oracle shares zero covered operations", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    // Reachable (it answers every probe) but implements none of the spec: every read 404s.
+    const oracleUrl = await listen(() => ({ status: 404, body: { error: "not_found" } }));
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    // The old behavior was a vacuous green: covered 0, ok true, exit 0. It must now be loud.
+    expect(report.covered).toBe(0);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+    expect(report.lines.join("\n")).toContain("INCONCLUSIVE");
+    // No operation could be verified, so no claim may show a checkmark.
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+  }, 40_000);
+
+  it("broadens coverage to a GET-by-id by seeding an id from a covered collection", async () => {
+    const ir = parseOpenApi("things", SEED_SPEC);
+    const thing = { id: "t1", name: "widget" };
+    const oracleUrl = await listen((path) => {
+      if (path === "/things") return { status: 200, body: { items: [thing] } };
+      if (path === "/things/t1") return { status: 200, body: thing };
+      // A by-id read with any other id would 404; discovery must use the seeded id t1.
+      return { status: 404, body: { error: "not_found" } };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    // Both the collection and the seeded by-id read are covered and the run is green.
+    expect(report.covered).toBe(2);
+    expect(report.gaps).toHaveLength(0);
+    expect(report.ok).toBe(true);
+    const byId = report.votes.find((vote) => vote.operationId.includes("getThing"));
+    expect(byId?.ok).toBe(true);
+    const list = report.votes.find((vote) => vote.operationId.includes("listThings"));
+    expect(list?.ok).toBe(true);
+  }, 40_000);
 
   it("points --emulate at --against when the emulate peer is not installed", async () => {
     await expect(withEmulator("github", async () => undefined)).rejects.toThrow(/not installed[\s\S]*--against/);
