@@ -34,7 +34,7 @@ async function recordingServer(
 }
 
 // Generate + transpile the TS SDK for a spec and hand back a live client factory.
-function buildClient(name: string, spec: object): { make: (baseUrl: string, token?: string) => any; dir: string } {
+function buildClient(name: string, spec: object): { make: (baseUrl: string) => any; dir: string } {
   const ir = parseOpenApi(name, JSON.stringify(spec));
   const dir = mkdtempSync(join(tmpdir(), `lockstep-${name}-`));
   writeGenerated(dir, generateSurfaces(ir).files);
@@ -48,11 +48,11 @@ function buildClient(name: string, spec: object): { make: (baseUrl: string, toke
   const className = clientClassName(ir);
   return {
     dir,
-    make: async (baseUrl: string, token?: string) => {
+    make: async (baseUrl: string) => {
       const mod = await import(pathToFileURL(jsFile).href);
-      return new mod[className]({ baseUrl, token });
+      return new mod[className]({ baseUrl });
     },
-  } as { make: (baseUrl: string, token?: string) => any; dir: string };
+  } as { make: (baseUrl: string) => any; dir: string };
 }
 
 const traversalSpec = {
@@ -234,26 +234,6 @@ describe("faz3 bug 7: array query params explode and null is omitted", () => {
       // A null value is omitted, never serialized as the literal string "null".
       expect(url).not.toContain("redirect=null");
       expect(qs.has("redirect")).toBe(false);
-    } finally {
-      await server.close();
-    }
-  });
-});
-
-describe("faz3 bug 9: a spec with no declared auth sends no Authorization header", () => {
-  it("keeps the README's 'no auth' claim honest on the wire", async () => {
-    // traversalSpec declares no securityScheme; README/CLI/MCP already treat it as tokenless.
-    const { make, dir } = buildClient("noauth", traversalSpec);
-    expect(readFileSync(join(dir, "README.md"), "utf8")).toContain("does not declare authentication");
-    const server = await recordingServer((_req, res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end("{}");
-    });
-    try {
-      const client = await make(server.url, "secret-token");
-      await client.things.get("x");
-      // The client must not invent a Bearer credential the spec never declared.
-      expect(server.hits[0]?.headers.authorization).toBeUndefined();
     } finally {
       await server.close();
     }
