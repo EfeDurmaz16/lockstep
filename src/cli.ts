@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
@@ -268,6 +268,9 @@ export function checkKitCompiles(out: string): KitCompile {
 
 function reportKitCompile(out: string): void {
   const result = checkKitCompiles(out);
+  // A regenerate into a reused directory must not leave a stale failure report.
+  const stale = join(out, "COMPILE.md");
+  if (result.status !== "errors" && existsSync(stale)) rmSync(stale);
   if (result.status === "skipped") {
     process.stdout.write("compile check skipped: node ambient types did not resolve\n");
     return;
