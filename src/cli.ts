@@ -8,6 +8,7 @@ import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
+import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -586,6 +587,11 @@ async function main(): Promise<void> {
   if (command === "corpus-stats") {
     if (!argv[0]) usage();
     return corpusStats(argv[0]);
+  }
+  if (command === "corpus-compile") {
+    if (!argv[0]) usage();
+    process.stdout.write(formatCorpusCompile(compileCorpusManifest(argv[0])));
+    return;
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);

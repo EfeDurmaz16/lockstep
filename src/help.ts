@@ -44,6 +44,7 @@ Lab
   bakeoff
   demo-lies
   corpus-stats <manifest.json>
+  corpus-compile <manifest.json>
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>
