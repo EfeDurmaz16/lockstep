@@ -42,7 +42,6 @@ export function pickUnionVariant(
   schema: Extract<Schema, { kind: "union" }>,
   value: unknown,
   schemas: Record<string, Schema> = {},
-  seen = new Set<string>(),
   depth = 0,
 ): Schema | undefined {
   const disc = schema.discriminator;
@@ -57,10 +56,9 @@ export function pickUnionVariant(
     if (schemas[mapped]) return schemas[mapped];
   }
   for (const variant of schema.variants) {
-    // Inspecting a variant is look-ahead, so guard it with a copy of the path
-    // and carry the depth, or a variant that loops back re-enters with a fresh
-    // budget and overflows.
-    const object = asObject(variant, schemas, undefined, new Set(seen), depth + 1);
+    // Carry the depth so a variant that loops back is stopped by asObject's
+    // ceiling; the guard set stays fresh so non-cyclic resolution is unchanged.
+    const object = asObject(variant, schemas, undefined, new Set(), depth + 1);
     const field = object?.properties[disc.property];
     if (field?.kind === "string" && field.enum?.includes(tag)) return variant;
   }
@@ -108,7 +106,7 @@ export function asObject(
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") return resolved;
   if (resolved.kind === "union") {
-    const picked = pickUnionVariant(resolved, value, schemas, seen, depth + 1);
+    const picked = pickUnionVariant(resolved, value, schemas, depth + 1);
     if (picked) return asObject(picked, schemas, value, seen, depth + 1);
     for (const variant of resolved.variants) {
       const object = asObject(variant, schemas, value, seen, depth + 1);
@@ -116,6 +114,41 @@ export function asObject(
     }
   }
   return undefined;
+}
+
+const TIME_FORMAT = /^(date|date-time|time)$/;
+
+/** Property names the spec types as a date, date-time, or time anywhere in the
+ *  schema, following refs. These drift between two stateful servers, so an
+ *  oracle compare treats them as volatile even when their name looks stable. */
+export function volatileFieldNames(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+  seen = new Set<string>(),
+  out = new Set<string>(),
+  depth = 0,
+): Set<string> {
+  if (depth > MAX_SCHEMA_DEPTH) return out;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "array") return volatileFieldNames(resolved.items, schemas, seen, out, depth + 1);
+  if (resolved.kind === "union") {
+    for (const variant of resolved.variants) volatileFieldNames(variant, schemas, seen, out, depth + 1);
+    return out;
+  }
+  if (resolved.kind === "object") {
+    if (resolved.name) {
+      if (seen.has(resolved.name)) return out;
+      seen.add(resolved.name);
+    }
+    for (const [name, field] of Object.entries(resolved.properties)) {
+      const leaf = resolveSchema(field, schemas);
+      if ((leaf.kind === "string" || leaf.kind === "number") && leaf.format && TIME_FORMAT.test(leaf.format)) {
+        out.add(name);
+      }
+      volatileFieldNames(field, schemas, seen, out, depth + 1);
+    }
+  }
+  return out;
 }
 
 export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema {

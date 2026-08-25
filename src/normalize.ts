@@ -135,8 +135,37 @@ export function stripKeys(value: unknown, keys: string[]): unknown {
   return value;
 }
 
-export function jsonEqual(a: unknown, b: unknown, ignore: string[] = []): boolean {
-  return stableString(normalizeJson(stripKeys(a, ignore))) === stableString(normalizeJson(stripKeys(b, ignore)));
+/** Field names whose value drifts between two independently stateful servers:
+ *  ids, timestamps, counters, etags, cursors. Matched by name at any depth. */
+export const VOLATILE_KEY =
+  /^(id|_id|[a-z0-9]+_id|[a-z0-9]+_at|[a-z][a-z0-9]*At|created|updated|modified|deleted|reset|expires?|expiry|timestamp|etag|last_?modified|request_?id|next_?cursor|cursor|next_?page_?token|start_?time|end_?time)$/i;
+
+export function jsonEqual(a: unknown, b: unknown, ignore: string[] = [], isVolatile?: (key: string) => boolean): boolean {
+  const prep = (value: unknown): string =>
+    stableString(normalizeJson(tagVolatile(stripKeys(value, ignore), isVolatile)));
+  return prep(a) === prep(b);
+}
+
+/** Replace a volatile field's value with a tag of its type, keeping presence and
+ *  type in the compare while ignoring the value. A dropped or retyped volatile
+ *  field still fails; only its drifting value (a timestamp, a counter) is waived. */
+function tagVolatile(value: unknown, isVolatile?: (key: string) => boolean): unknown {
+  if (!isVolatile) return value;
+  if (Array.isArray(value)) return value.map((item) => tagVolatile(item, isVolatile));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = isVolatile(key) ? typeTag(item) : tagVolatile(item, isVolatile);
+    }
+    return out;
+  }
+  return value;
+}
+
+function typeTag(value: unknown): string {
+  if (value === null) return "<volatile:null>";
+  if (Array.isArray(value)) return "<volatile:array>";
+  return `<volatile:${typeof value}>`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
