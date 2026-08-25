@@ -1586,12 +1586,17 @@ ${bodyLines}
 
 `
     : "";
+  // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
+  // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
   const okBody = stream
     ? `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype.includes("text/event-stream")) return response as T;
+        if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
         return await response.json() as T;`
     : `        if (response.status === 204) return {} as T;
+        const ctype = response.headers.get("content-type") ?? "";
+        if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
         return await response.json() as T;`;
 
   const cursorHelper = hasPaginatedOps(api)
@@ -2440,13 +2445,17 @@ ${pySetup("application/json")}
                     self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": request_id}
                     if not raw:
                         return {}
+                    ctype = (response.headers.get("Content-Type") or "").lower()
                     ${stream
                       ? `text = raw.decode()
-                    ctype = response.headers.get("Content-Type") or ""
                     if "text/event-stream" in ctype:
                         return _parse_sse(text)
+                    if ctype and "json" not in ctype:
+                        return text
                     return json.loads(text)`
-                      : `return json.loads(raw.decode())`}
+                      : `if ctype and "json" not in ctype:
+                        return raw.decode()
+                    return json.loads(raw.decode())`}
             except urllib.error.HTTPError as error:
                 raw_error = error.read()
                 parsed: object
@@ -2569,13 +2578,17 @@ ${pySetup("application/json")}
                     raw = response.content
                     if not raw:
                         return {}
+                    ctype = (response.headers.get("Content-Type") or "").lower()
                     ${stream
                       ? `text = raw.decode()
-                    ctype = response.headers.get("Content-Type") or ""
                     if "text/event-stream" in ctype:
                         return _parse_sse(text)
+                    if ctype and "json" not in ctype:
+                        return text
                     return json.loads(text)`
-                      : `return json.loads(raw.decode())`}
+                      : `if ctype and "json" not in ctype:
+                        return raw.decode()
+                    return json.loads(raw.decode())`}
                 except httpx.TimeoutException as error:
                     raise TimeoutError(0, {"error": "timeout"}) from error
         raise last if last else ApiError(0)

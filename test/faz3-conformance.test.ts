@@ -154,6 +154,38 @@ describe("faz3 bug 2: paginator drives the declared continuation param, not a ph
   });
 });
 
+const textSpec = {
+  openapi: "3.0.0",
+  info: { title: "Zen API", version: "1" },
+  paths: {
+    "/zen": {
+      get: {
+        operationId: "getZen",
+        responses: {
+          "200": { description: "ok", content: { "text/plain": { schema: { type: "string" } } } },
+        },
+      },
+    },
+  },
+};
+
+describe("faz3 bug 4: a non-JSON 2xx response is not force-parsed as JSON", () => {
+  it("returns a text/plain body as text instead of throwing", async () => {
+    const { make } = buildClient("zen", textSpec);
+    const server = await recordingServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/plain; charset=UTF-8" });
+      res.end("Speak like a human.");
+    });
+    try {
+      const client = await make(server.url);
+      const body = await client.zen.list();
+      expect(body).toBe("Speak like a human.");
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 describe("faz3 bug 1: path parameters keep encoded slashes (no traversal)", () => {
   it("does not let a slash in a path param escape its segment", async () => {
     const { make } = buildClient("trav", traversalSpec);
