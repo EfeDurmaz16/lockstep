@@ -735,3 +735,37 @@ Two decisions, taken with the owner through a decision session.
 First, a canonical rendered-type layer, `TypeNode` (`src/typenode.ts`), sits between the input `Schema` and the emitted string. `Schema` stays the parser's output, faithful to the spec, untouched. A type is built once as data and rendered once, so a call site moves onto `TypeNode` one at a time. An object node keys its fields by wire name, which makes a whole bug class unrepresentable: three range filters `DateCreated`, `DateCreated<`, `DateCreated>` no longer sanitize onto one identifier, they render as three distinct properties (quoted when not a plain identifier) and each reaches the wire. `Schema` extension was rejected: it would mix the input model with render concerns and dirty parsing. A big-bang emitter rewrite was rejected: no compile gate to catch a regression, which is exactly the failure this fixes.
 
 Second, generation proves the kit it wrote compiles. `generate` strict-compiles the emitted surfaces and says so: a clean kit prints so, a broken one writes `COMPILE.md` naming the count and top codes and exits non-zero. This is the loud-flag half. The census keeps the hard zero-error gate; the customer path stays loud rather than fail-closed until the census reaches zero, because most current errors are cosmetic pagination slips and refusing the kit would make the tool unusable on real specs today. It tightens to fail-closed once the census is green.
+
+## Logical-error response envelopes throw, and versioned Accept is echoed (2026-08-25)
+
+Two response-semantics bugs, both fixed by reading what the spec already declares.
+
+**S5, logical errors swallowed.** Some APIs return HTTP 200 with a body that itself
+reports failure (Slack: `{ "ok": false, "error": "..." }`). Checking only the HTTP status
+hands a failed body back as success. The spec declares the discriminator: a 200 response
+whose schema is an object with a **required boolean property `ok` or `success`**. When it is
+present, the generated client parses the body, and if that discriminator is literally
+`false` it throws a typed `LogicalError` instead of returning. Detected from the spec, never
+hardcoded to Slack: `logicalErrorDiscriminator` in `src/generate.ts` reads `Operation.success`.
+
+The detection rule was loosened from the "required boolean `ok`/`success` **plus** an
+`error`/`errors` field" heuristic to just the required boolean discriminator, because
+slack.json declares `required: ["ok"]` with `ok` a boolean (`enum: [true]`) on every one of
+its 174 success templates and carries **no** `error` property on the success schema (the
+error string only appears on the failure body at runtime). Requiring the error field would
+match zero Slack operations. A required boolean `ok`/`success` on a 2xx response is itself a
+strong, machine-detectable signal; the runtime throw fires only when the value is `false`,
+so an honest `{ ok: true }` still returns. Specs that do not declare the discriminator get
+the unchanged status-only behavior.
+
+**S6, versioned Accept header.** Some APIs serve success under a versioned vendor JSON media
+type (MongoDB Atlas: `application/vnd.atlas.YYYY-MM-DD+json`) and reject bare
+`application/json`. `successFromResponses` in `src/parse.ts` now detects such a key in the
+response content map (a media type ending `+json` that is not plain `application/json`),
+records it on `Operation.successMediaType` (newest dated version wins, ISO dates sort
+lexically), and the client sends that exact media type in the Accept header. Bare-JSON
+operations are unaffected.
+
+One latent crash surfaced on the way: `asObject` (`src/schema.ts`) recursed forever on a
+ref cycle through union variants. It never terminated on large specs like Atlas; a seen-set
+cycle guard closes it, which is what lets the Atlas kit generate at all.

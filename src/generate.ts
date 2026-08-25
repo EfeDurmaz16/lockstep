@@ -29,6 +29,26 @@ const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
+/**
+ * Some APIs return HTTP 200 with a body that itself signals failure (Slack: `{ ok: false,
+ * error: "..." }`). The spec declares this as a success schema whose required discriminator
+ * is a boolean `ok`/`success`. When present, the client throws on a false discriminator
+ * instead of handing back a failed body as success. Detected from the spec, never hardcoded.
+ * See DECISIONS.md.
+ */
+const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
+
+function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Schema>): string | undefined {
+  const object = resolveSchema(success, schemas);
+  if (!object || object.kind !== "object") return undefined;
+  for (const name of LOGICAL_ERROR_DISCRIMINATORS) {
+    if (!object.required.includes(name)) continue;
+    const prop = object.properties[name];
+    if (prop && resolveSchema(prop, schemas)?.kind === "boolean") return name;
+  }
+  return undefined;
+}
+
 /** Classic mode emits one tool per operation, so the operation count is the tool count. */
 export const MCP_CLASSIC_MAX = 15;
 
@@ -1442,8 +1462,15 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      const encArg = op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? `, ${JSON.stringify(op.bodyEncoding)}` : "";
-      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${encArg})`;
+      const disc = logicalErrorDiscriminator(op.success, api.schemas);
+      // Trailing args carry per-op transport hints; trim any that holds its default.
+      const tail = [
+        op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
+        op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
+        disc ? JSON.stringify(disc) : "undefined",
+      ];
+      while (tail.length && (tail[tail.length - 1] === "undefined" || tail[tail.length - 1] === "\"\"")) tail.pop();
+      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${tail.length ? ", " + tail.join(", ") : ""})`;
       const bodyLines = op.stream
         ? `    const response = await ${call};
     const events: unknown[] = [];
@@ -1614,16 +1641,22 @@ ${bodyLines}
     : "";
   // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
   // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
+  // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
+  const logicalReturn = `        const okData = await response.json();
+        if (logicalError && okData !== null && typeof okData === "object" && (okData as Record<string, unknown>)[logicalError] === false) {
+          throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
+        }
+        return okData as T;`;
   const okBody = stream
     ? `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype.includes("text/event-stream")) return response as T;
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
-        return await response.json() as T;`
+${logicalReturn}`
     : `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
-        return await response.json() as T;`;
+${logicalReturn}`;
 
   const cursorHelper = hasPaginatedOps(api)
     ? `function looseNext(page: unknown): string | number | undefined {
@@ -1734,6 +1767,15 @@ export class ConflictError extends ApiError {
   readonly type = "conflict";
 }
 
+/** HTTP was 200 but the declared response envelope reported failure (e.g. { ok: false }). */
+export class LogicalError extends ApiError {
+  readonly type = "logical_error";
+  constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string) {
+    super(status, body, headers, requestId, errorCode(body), "logical_error");
+    this.name = "LogicalError";
+  }
+}
+
 function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
   if (status === 401) {
     const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
@@ -1782,7 +1824,7 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = ""): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -1799,7 +1841,7 @@ ${aliases.join("\n")}
         }
       }
     }
-    const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
+    const headers: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
     const payload = method === "GET" || method === "HEAD" ? undefined : body;
     // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
     const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;

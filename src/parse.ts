@@ -272,7 +272,26 @@ function opName(kind: OperationKind, resource: string): string {
   return `${resource}.${kind}`;
 }
 
-function successFromResponses(doc: Json, responses: unknown): { schema: Schema; status: number; description?: string } {
+/**
+ * A success response can be served under a versioned vendor JSON media type instead of
+ * plain `application/json` (MongoDB Atlas: `application/vnd.atlas.2023-01-01+json`). When
+ * several dated versions are declared, the newest wins (ISO dates sort lexically). The
+ * exact key is returned so the client can echo it verbatim in the Accept header.
+ */
+function pickVersionedJson(content: Record<string, unknown>): string | undefined {
+  const keys = Object.keys(content).filter((key) => {
+    const base = (key.split(";")[0] ?? "").trim().toLowerCase();
+    return base !== "application/json" && /\+json$/.test(base);
+  });
+  if (!keys.length) return undefined;
+  const dateOf = (key: string): string => key.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+  return keys.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+}
+
+function successFromResponses(
+  doc: Json,
+  responses: unknown,
+): { schema: Schema; status: number; description?: string; mediaType?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
   const preferred = ["200", "201", "204", "default"];
   for (const code of preferred) {
@@ -291,6 +310,12 @@ function successFromResponses(doc: Json, responses: unknown): { schema: Schema; 
     const json = content["application/json"] ?? content["application/json; charset=utf-8"];
     if (isRecord(json) && json.schema) {
       return { schema: schemaFromOpenApi(doc, json.schema), status, description };
+    }
+    const versioned = pickVersionedJson(content);
+    if (versioned) {
+      const cv = content[versioned];
+      const schema = isRecord(cv) && cv.schema ? schemaFromOpenApi(doc, cv.schema) : { kind: "any" as const };
+      return { schema, status, description, mediaType: versioned };
     }
     const sse = content["text/event-stream"];
     if (isRecord(sse) && sse.schema) {
@@ -483,6 +508,7 @@ export function parseOpenApi(
     bodyEncoding?: BodyEncoding;
     success: Schema;
     successStatus: number;
+    successMediaType?: string;
     successDescription?: string;
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
@@ -574,6 +600,7 @@ export function parseOpenApi(
         bodyEncoding,
         success: success.schema,
         successStatus: success.status,
+        successMediaType: success.mediaType,
         successDescription: success.description,
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
@@ -613,6 +640,7 @@ export function parseOpenApi(
       bodyEncoding: item.bodyEncoding,
       success: item.success,
       successStatus: item.successStatus,
+      successMediaType: item.successMediaType,
       destructive: item.method === "delete",
       idempotent:
         item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",

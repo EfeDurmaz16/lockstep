@@ -118,6 +118,12 @@ export interface Operation {
   bodyEncoding?: BodyEncoding;
   success: Schema;
   successStatus: number;
+  /**
+   * The exact media type of the success response when the spec declares a versioned
+   * vendor JSON type (e.g. `application/vnd.atlas.2023-01-01+json`) instead of plain
+   * `application/json`. Emitted verbatim in the Accept header. Absent means bare JSON.
+   */
+  successMediaType?: string;
   destructive: boolean;
   idempotent: boolean;
   summary?: string;
