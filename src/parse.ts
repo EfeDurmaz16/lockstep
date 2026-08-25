@@ -272,7 +272,21 @@ function opName(kind: OperationKind, resource: string): string {
   return `${resource}.${kind}`;
 }
 
-function successFromResponses(doc: Json, responses: unknown): { schema: Schema; status: number; description?: string } {
+/** Newest versioned `...+json` media type key (Atlas: application/vnd.atlas.DATE+json), for the Accept header. */
+function pickVersionedJson(content: Record<string, unknown>): string | undefined {
+  const keys = Object.keys(content).filter((key) => {
+    const base = (key.split(";")[0] ?? "").trim().toLowerCase();
+    return base !== "application/json" && /\+json$/.test(base);
+  });
+  if (!keys.length) return undefined;
+  const dateOf = (key: string): string => key.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+  return keys.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+}
+
+function successFromResponses(
+  doc: Json,
+  responses: unknown,
+): { schema: Schema; status: number; description?: string; mediaType?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
   const preferred = ["200", "201", "204", "default"];
   for (const code of preferred) {
@@ -291,6 +305,12 @@ function successFromResponses(doc: Json, responses: unknown): { schema: Schema; 
     const json = content["application/json"] ?? content["application/json; charset=utf-8"];
     if (isRecord(json) && json.schema) {
       return { schema: schemaFromOpenApi(doc, json.schema), status, description };
+    }
+    const versioned = pickVersionedJson(content);
+    if (versioned) {
+      const cv = content[versioned];
+      const schema = isRecord(cv) && cv.schema ? schemaFromOpenApi(doc, cv.schema) : { kind: "any" as const };
+      return { schema, status, description, mediaType: versioned };
     }
     const sse = content["text/event-stream"];
     if (isRecord(sse) && sse.schema) {
@@ -432,26 +452,9 @@ function webhooksFromDoc(doc: Json): Webhook[] {
   return events;
 }
 
-function isScalarSchema(schema: Schema): boolean {
-  return (
-    schema.kind === "string" ||
-    schema.kind === "number" ||
-    schema.kind === "integer" ||
-    schema.kind === "boolean" ||
-    schema.kind === "any"
-  );
-}
-
-/**
- * A form body is flat-encodable when every field is a scalar. Nested objects and
- * arrays need Stripe-style bracket notation (`card[number]=x`), which the emitters
- * do not generate yet, so a nested form body is refused rather than flat-encoded
- * into wrong bytes.
- */
-function isFlatFormBody(schema: Schema): boolean {
-  if (schema.kind === "any") return true;
-  if (schema.kind !== "object") return false;
-  return Object.values(schema.properties).every(isScalarSchema);
+/** Encodable when a named-field object (or any); a top-level array/scalar has no keys to bracket, so it is refused. */
+function isEncodableFormBody(schema: Schema): boolean {
+  return schema.kind === "object" || schema.kind === "any";
 }
 
 export function parseOpenApi(
@@ -495,6 +498,7 @@ export function parseOpenApi(
     bodyEncoding?: BodyEncoding;
     success: Schema;
     successStatus: number;
+    successMediaType?: string;
     successDescription?: string;
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
@@ -565,8 +569,8 @@ export function parseOpenApi(
             continue;
           }
           body = isRecord(media) ? schemaFromOpenApi(doc, media.schema) : { kind: "any" };
-          if (bodyEncoding === "form" && !isFlatFormBody(body)) {
-            omitted.push({ method, path, reason: "form body has nested fields; bracket-notation encoding is not generated yet" });
+          if ((bodyEncoding === "form" || bodyEncoding === "multipart") && !isEncodableFormBody(body)) {
+            omitted.push({ method, path, reason: `${bodyEncoding} body is not a named-field object; nothing to bracket-encode against` });
             continue;
           }
         }
@@ -586,6 +590,7 @@ export function parseOpenApi(
         bodyEncoding,
         success: success.schema,
         successStatus: success.status,
+        successMediaType: success.mediaType,
         successDescription: success.description,
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
@@ -625,6 +630,7 @@ export function parseOpenApi(
       bodyEncoding: item.bodyEncoding,
       success: item.success,
       successStatus: item.successStatus,
+      successMediaType: item.successMediaType,
       destructive: item.method === "delete",
       idempotent:
         item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",

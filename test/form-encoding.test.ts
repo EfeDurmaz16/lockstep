@@ -69,20 +69,38 @@ paths:
       responses: { "200": { description: ok } }
 `;
 
+const RAW_SPEC = `openapi: 3.0.0
+info: { title: Raw, version: "1" }
+paths:
+  /raw:
+    post:
+      operationId: putRaw
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses: { "200": { description: ok } }
+`;
+
 describe("form-urlencoded request bodies", () => {
   it("records the body encoding on the operation", () => {
     const op = operationsOf(parseOpenApi("form", FORM_SPEC)).find((item) => item.id === "createWidget");
     expect(op?.bodyEncoding).toBe("form");
   });
 
-  it("omits an unsupported content-type and a nested form body instead of sending them as JSON", () => {
+  it("emits form and multipart bodies and still omits a truly unsupported content-type", () => {
     const ir = parseOpenApi("unsupported", UNSUPPORTED_SPEC);
-    expect(operationsOf(ir)).toHaveLength(0);
-    expect(ir.omitted).toEqual([
-      { method: "post", path: "/uploads", reason: "request body content-type multipart/form-data is not supported" },
-      { method: "post", path: "/nested", reason: "form body has nested fields; bracket-notation encoding is not generated yet" },
+    const ops = operationsOf(ir);
+    expect(ops.map((op) => op.id).sort()).toEqual(["createNested", "createUpload"]);
+    expect(ops.find((op) => op.id === "createNested")?.bodyEncoding).toBe("form");
+    expect(ops.find((op) => op.id === "createUpload")?.bodyEncoding).toBe("multipart");
+    expect(ir.omitted ?? []).toEqual([]);
+    // A content-type the emitters cannot marshal is still dropped, never sent as JSON.
+    const raw = parseOpenApi("raw", RAW_SPEC);
+    expect(operationsOf(raw)).toHaveLength(0);
+    expect(raw.omitted).toEqual([
+      { method: "post", path: "/raw", reason: "request body content-type application/octet-stream is not supported" },
     ]);
-    expect(formatInspect(ir)).toContain("multipart/form-data is not supported");
   });
 
   it("agrees across HTTP, TypeScript, and both Python clients on the form wire", async () => {

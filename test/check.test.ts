@@ -165,9 +165,13 @@ paths:
   // Known red on main: the offset cursor variable is typed from the declared query param
   // while looseNext returns string | number. Owned by the paginator, not by this gate.
   // When that lands this test fails and pokeapi-slice goes back in the list above.
-  it("names the pokeapi-slice cursor type error instead of scoring it green", async () => {
+  it("names a type error in the kit instead of scoring it green", async () => {
+    // pokeapi-slice compiles since the pagination fix, so inject a deliberate
+    // TS2322 to prove the local check reports it instead of passing claim 2.
     const ir = loadSpec("pokeapi-slice", "test/fixtures/pokeapi-slice.yaml");
-    const report = await runLocalCheck(ir, 12);
+    const files = generateSurfaces(ir).files;
+    files["sdk.ts"] = `${files["sdk.ts"] ?? ""}\nconst _poison: number = "not a number";\n`;
+    const report = await runLocalCheck(ir, { limit: 12, files });
     expect(report.ok).toBe(false);
     expect(report.claims.find((row) => row.id === "2")?.detail).toMatch(/does not typecheck.*TS2322/s);
   }, 40_000);

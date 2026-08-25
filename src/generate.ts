@@ -1,7 +1,8 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
+import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
-import { renderTs, type TypeNode } from "./typenode.js";
+import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
@@ -27,6 +28,20 @@ const COMPACT_DOCS_OPS = 80;
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
+
+/** Wire name of a required boolean ok/success discriminator on a 200 schema, else undefined. See DECISIONS.md. */
+const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
+
+function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Schema>): string | undefined {
+  const object = resolveSchema(success, schemas);
+  if (!object || object.kind !== "object") return undefined;
+  for (const name of LOGICAL_ERROR_DISCRIMINATORS) {
+    if (!object.required.includes(name)) continue;
+    const prop = object.properties[name];
+    if (prop && resolveSchema(prop, schemas)?.kind === "boolean") return name;
+  }
+  return undefined;
+}
 
 /** Classic mode emits one tool per operation, so the operation count is the tool count. */
 export const MCP_CLASSIC_MAX = 15;
@@ -283,7 +298,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
         const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
-        const field = `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
+        const field = `  ${tsPropertyKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
         return `${tsFieldDoc(schema.descriptions?.[key])}${field}`;
       });
       ctx.reg.open.delete(schema);
@@ -818,10 +833,6 @@ function tsFieldDoc(raw: string | undefined): string {
   return `  /**\n${lines.join("\n")}\n   */\n`;
 }
 
-function tsPropKey(key: string): string {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
-}
-
 /** True only when the TypeScript type is a single object literal, not `{...} | T`. */
 function isPureObjectType(body: string): boolean {
   const trimmed = body.trim();
@@ -1138,14 +1149,19 @@ function tsListAll(
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
-  const wrapArgs = queryType ? `query?: ${queryType}` : "";
+  // No `= {}` default when a parameter is required: an empty object is not assignable to a required-member type.
+  const queryRequired = op.queryParams.some((param) => param.required);
+  const paramsDefault = queryRequired ? "" : " = {}";
+  const queryOptional = queryRequired ? "" : "?";
+  const wrapArgs = queryType ? `query${queryOptional}: ${queryType}` : "";
   const wrapCall = queryType ? "query" : "";
   const wrap = `${deprecatedDoc}  async *${deprecatedId}(${wrapArgs}): AsyncGenerator<${item}> {
     yield* this.${id}(${wrapCall});
   }`;
   if (!op.pagination) {
-    const call = queryType ? `this.${list}(query)` : `this.${list}()`;
-    const args = queryType ? `query: ${queryType} = {}` : "";
+    // Spread into a fresh literal: a named params type has no index signature to pass bare.
+    const call = queryType ? `this.${list}({ ...query })` : `this.${list}()`;
+    const args = queryType ? `query: ${queryType}${paramsDefault}` : "";
     return `${doc}  async *${id}(${args}): AsyncGenerator<${item}> {
     const page = await ${call};
     const rows = ${rows};
@@ -1159,7 +1175,7 @@ ${wrap}`;
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
-  const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query?: ${pageQuery}): AsyncGenerator<${item}> {
+  const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query${queryOptional}: ${pageQuery}): AsyncGenerator<${item}> {
     yield* this.${id}(query);
   }`;
   if (style === "page") {
@@ -1173,7 +1189,7 @@ ${wrap}`;
       // requested value returns a short-but-full page with more to come.
       : `      if (rows.length === 0) break;
       pageNo += 1;`;
-    return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let pageNo = 1;
 ${limitRead}    for (;;) {
       const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
@@ -1185,7 +1201,7 @@ ${advance}
 
 ${pageWrap}`;
   }
-  return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
+  return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
 ${limitRead}    for (;;) {
       const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor${limitArg} });
@@ -1193,7 +1209,8 @@ ${limitRead}    for (;;) {
       for (const row of rows) yield row;
       const next = ${next};
       if (!next || rows.length === 0) break;
-      cursor = next;
+      // Narrow looseNext's string | number to the cursor param's declared scalar type.
+      cursor = next as typeof cursor;
     }
   }
 
@@ -1433,7 +1450,15 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${op.bodyEncoding === "form" ? ", true" : ""})`;
+      const disc = logicalErrorDiscriminator(op.success, api.schemas);
+      // Trailing args carry per-op transport hints; trim any that holds its default.
+      const tail = [
+        op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
+        op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
+        disc ? JSON.stringify(disc) : "undefined",
+      ];
+      while (tail.length && (tail[tail.length - 1] === "undefined" || tail[tail.length - 1] === "\"\"")) tail.pop();
+      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${tail.length ? ", " + tail.join(", ") : ""})`;
       const bodyLines = op.stream
         ? `    const response = await ${call};
     const events: unknown[] = [];
@@ -1484,9 +1509,10 @@ ${bodyLines}
         const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
         const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
+        const queryOptional = lists[0].op.queryParams.some((param) => param.required) ? "" : "?";
         const sig = (alias: string) =>
           queryType
-            ? `    ${alias}: (query?: ${queryType}) => AsyncGenerator<${item}>;`
+            ? `    ${alias}: (query${queryOptional}: ${queryType}) => AsyncGenerator<${item}>;`
             : `    ${alias}: () => AsyncGenerator<${item}>;`;
         fields.push(
           `${tsPagerDoc(ns, lists[0].op, PAGER_PRIMARY.js, false, resolved).replace(/^  /gm, "    ")}${sig(PAGER_PRIMARY.js)}`,
@@ -1526,14 +1552,15 @@ ${bodyLines}
       const deprecatedLocal = uniqueIdent(`${deprecatedId}Fn`, used);
       binds.push(`    const ${primaryLocal} = ${className}.prototype.${primaryId}.bind(this);`);
       binds.push(`    const ${deprecatedLocal} = ${className}.prototype.${deprecatedId}.bind(this);`);
+      const queryOptional = lists[0].op.queryParams.some((param) => param.required) ? "" : "?";
       fields.push(
         queryType
-          ? `    ${PAGER_PRIMARY.js}: (query?: ${queryType}) => ${primaryLocal}(query),`
+          ? `    ${PAGER_PRIMARY.js}: (query${queryOptional}: ${queryType}) => ${primaryLocal}(query),`
           : `    ${PAGER_PRIMARY.js}: () => ${primaryLocal}(),`,
       );
       fields.push(
         queryType
-          ? `    ${PAGER_DEPRECATED.js}: (query?: ${queryType}) => ${deprecatedLocal}(query),`
+          ? `    ${PAGER_DEPRECATED.js}: (query${queryOptional}: ${queryType}) => ${deprecatedLocal}(query),`
           : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
       );
     }
@@ -1602,16 +1629,22 @@ ${bodyLines}
     : "";
   // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
   // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
+  // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
+  const logicalReturn = `        const okData = await response.json();
+        if (logicalError && okData !== null && typeof okData === "object" && (okData as Record<string, unknown>)[logicalError] === false) {
+          throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
+        }
+        return okData as T;`;
   const okBody = stream
     ? `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype.includes("text/event-stream")) return response as T;
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
-        return await response.json() as T;`
+${logicalReturn}`
     : `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
-        return await response.json() as T;`;
+${logicalReturn}`;
 
   const cursorHelper = hasPaginatedOps(api)
     ? `function looseNext(page: unknown): string | number | undefined {
@@ -1640,7 +1673,11 @@ ${bodyLines}
 `
     : "";
 
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  // The request method always references formBodyPairs (the body-encoding switch),
+  // so the helper is emitted unconditionally, not gated on a form op existing.
+  const formHelper = `${FORM_MARSHAL_TS}\n\n`;
+
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1718,6 +1755,15 @@ export class ConflictError extends ApiError {
   readonly type = "conflict";
 }
 
+/** HTTP was 200 but the declared response envelope reported failure (e.g. { ok: false }). */
+export class LogicalError extends ApiError {
+  readonly type = "logical_error";
+  constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string) {
+    super(status, body, headers, requestId, errorCode(body), "logical_error");
+    this.name = "LogicalError";
+  }
+}
+
 function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
   if (status === 401) {
     const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
@@ -1766,7 +1812,7 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, form = false): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -1783,9 +1829,11 @@ ${aliases.join("\n")}
         }
       }
     }
-    const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
+    const headers: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
     const payload = method === "GET" || method === "HEAD" ? undefined : body;
-${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = form ? "application/x-www-form-urlencoded" : "application/json";
+    // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
+    const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;
+${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         if (value !== undefined) headers[key] = String(value);
@@ -1829,7 +1877,7 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = form
         response = await fetch(url, {
           method,
           headers,
-          body: payload === undefined ? undefined : form ? new URLSearchParams(Object.entries(payload as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)])).toString() : JSON.stringify(payload),
+          body: payload === undefined ? undefined : bodyEncoding !== "" ? formBody : JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (err) {
@@ -1889,7 +1937,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
   // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False):
+  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
@@ -1900,9 +1948,18 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
 ${pyApplyAuth(api)}
         data = None
         if method not in ("GET", "HEAD") and body is not None:
-            if form:
+            if multipart:
+                # text parts only; a binary file (format: binary) is stringified, not streamed.
+                boundary = "----lockstepFormBoundary7MA4YWxkTrZu0gW"
+                segments = []
+                for key, value in _form_pairs(body):
+                    segments.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name="{key}"\\r\\n\\r\\n{value}\\r\\n')
+                segments.append(f"--{boundary}--\\r\\n")
+                headers["content-type"] = f"multipart/form-data; boundary={boundary}"
+                data = "".join(segments).encode()
+            elif form:
                 headers["content-type"] = "application/x-www-form-urlencoded"
-                data = urlencode({key: value for key, value in body.items() if value is not None}).encode()
+                data = urlencode(_form_pairs(body)).encode()
             else:
                 headers["content-type"] = "application/json"
                 data = json.dumps(body).encode()
@@ -1927,7 +1984,7 @@ ${pyApplyAuth(api)}
         return url, headers, data`;
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
   const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form, multipart)
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
@@ -2005,7 +2062,7 @@ ${pyApplyAuth(api)}
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : ""})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""})
 ${lie}        return data`;
       }),
     );
@@ -2138,7 +2195,29 @@ __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
 
-${types}${stream
+${types}def _form_pairs(body):
+    """Flatten a form/multipart body to wire pairs (style=form, explode=true), mirroring the TS client."""
+    out = []
+
+    def walk(prefix, value):
+        if value is None:
+            return
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                walk(prefix, item)
+        elif isinstance(value, dict):
+            for key, inner in value.items():
+                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
+        else:
+            out.append((prefix, str(value)))
+
+    if isinstance(body, dict):
+        for key, value in body.items():
+            walk(str(key), value)
+    return out
+
+
+${stream
     ? `def _sse_value(payload: str) -> object:
     try:
         return json.loads(payload)
@@ -2201,6 +2280,7 @@ async def _asse_frames(lines, on_id):
 
 def _parse_sse(text: str) -> list[object]:
     return list(_sse_frames(text.splitlines(), lambda _event_id: None))
+
 
 
 class _SseStream:
@@ -2445,7 +2525,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
 ${pySetup("text/event-stream")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2473,7 +2553,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False) -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False) -> Any:
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
@@ -2558,7 +2638,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False):
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
 ${pySetup("text/event-stream")}
@@ -2591,7 +2671,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False) -> Any:
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False) -> Any:
         import httpx
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2941,7 +3021,7 @@ function generateGoSdk(api: ApiIR): string {
       }
       const bodyArg = op.body ? "body" : "nil";
       return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${op.bodyEncoding === "form" ? "true" : "false"})
+	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")})
 }`;
     }),
   );
@@ -2957,6 +3037,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 )
 
@@ -2966,29 +3047,84 @@ type ${className} struct {
 	HTTP    *http.Client
 }
 
-func (c *${className}) request(method, path string, body any, form bool) (any, error) {
+// formPairs flattens a form/multipart body to wire pairs (style=form, explode=true), keys sorted for a deterministic wire.
+func formPairs(body any) [][2]string {
+	out := [][2]string{}
+	var walk func(prefix string, value any)
+	walk = func(prefix string, value any) {
+		if value == nil {
+			return
+		}
+		switch v := value.(type) {
+		case []any:
+			for _, item := range v {
+				walk(prefix, item)
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(v))
+			for k := range v {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				key := k
+				if prefix != "" {
+					key = prefix + "[" + k + "]"
+				}
+				walk(key, v[k])
+			}
+		default:
+			out = append(out, [2]string{prefix, fmt.Sprint(v)})
+		}
+	}
+	if m, ok := body.(map[string]any); ok {
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			walk(k, m[k])
+		}
+	}
+	return out
+}
+
+func (c *${className}) request(method, path string, body any, enc string) (any, error) {
 	client := c.HTTP
 	if client == nil {
 		client = http.DefaultClient
 	}
 	var reader io.Reader
+	contentType := ""
 	if body != nil {
-		if form {
+		switch enc {
+		case "form":
 			vals := url.Values{}
-			if m, ok := body.(map[string]any); ok {
-				for k, v := range m {
-					if v != nil {
-						vals.Set(k, fmt.Sprint(v))
-					}
-				}
+			for _, p := range formPairs(body) {
+				vals.Add(p[0], p[1])
 			}
 			reader = strings.NewReader(vals.Encode())
-		} else {
+			contentType = "application/x-www-form-urlencoded"
+		case "multipart":
+			// text parts only; a binary file (format: binary) is stringified, not streamed.
+			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
+			var mb strings.Builder
+			for _, p := range formPairs(body) {
+				mb.WriteString("--" + boundary + "\r\n")
+				mb.WriteString("Content-Disposition: form-data; name=\"" + p[0] + "\"\r\n\r\n")
+				mb.WriteString(p[1] + "\r\n")
+			}
+			mb.WriteString("--" + boundary + "--\r\n")
+			reader = strings.NewReader(mb.String())
+			contentType = "multipart/form-data; boundary=" + boundary
+		default:
 			raw, err := json.Marshal(body)
 			if err != nil {
 				return nil, err
 			}
 			reader = bytes.NewReader(raw)
+			contentType = "application/json"
 		}
 	}
 	req, err := http.NewRequest(method, strings.TrimRight(c.BaseURL, "/")+path, reader)
@@ -2998,12 +3134,8 @@ func (c *${className}) request(method, path string, body any, form bool) (any, e
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "lockstep-generated/0.1")
 ${goApplyAuth(api)}
-	if body != nil {
-		if form {
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		} else {
-			req.Header.Set("Content-Type", "application/json")
-		}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	res, err := client.Do(req)
 	if err != nil {
@@ -3106,7 +3238,7 @@ function mcpProxyAuthBody(api: ApiIR): string {
  * parent, which attaches auth. An escape here reaches a process whose env and realm hold
  * no credential. Static: every value it needs arrives on `workerData`.
  */
-// ponytail: one worker spawn + one SDK import per execute call; pool the workers if MCP call throughput matters.
+// one worker spawn + one SDK import per execute call.
 function mcpWorkerSource(): string {
   return [
     'const { parentPort, workerData } = require("node:worker_threads");',

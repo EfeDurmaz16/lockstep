@@ -15,6 +15,7 @@ import {
   type Schema,
 } from "./ir.js";
 import { validateValue } from "./generate.js";
+import { formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
@@ -156,16 +157,20 @@ function joinUrl(baseUrl: string, path: string): URL {
   return new URL(`${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
 }
 
-function encodeRequestBody(body: unknown, form: boolean): string {
-  if (!form) return JSON.stringify(body);
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
-    if (value !== undefined && value !== null) params.set(key, String(value));
+// Shared with the generated clients via formBodyPairs: the oracle and the SDK
+// must marshal a form body to the same bytes, or the conformance check grades
+// against an encoder that is itself wrong (the blind-spot the shared helper closes).
+function encodeRequestBody(body: unknown, bodyEncoding?: string): string | FormData {
+  if (bodyEncoding === "form") return new URLSearchParams(formBodyPairs(body)).toString();
+  if (bodyEncoding === "multipart") {
+    const fd = new FormData();
+    for (const [key, value] of formBodyPairs(body)) fd.append(key, value);
+    return fd;
   }
-  return params.toString();
+  return JSON.stringify(body);
 }
 
-function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL, form = false): Record<string, string> {
+function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
@@ -187,7 +192,8 @@ function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL
       headers.authorization = `Bearer ${token}`;
     }
   }
-  if (hasBody) headers["content-type"] = form ? "application/x-www-form-urlencoded" : "application/json";
+  // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it unset.
+  if (hasBody && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
   return headers;
 }
 
@@ -215,8 +221,7 @@ export async function runHttp(
         if (value !== undefined) url.searchParams.set(key, String(value));
       }
     }
-    const form = op.bodyEncoding === "form";
-    const headers = authHeaders(api, options, step.body !== undefined, url, form);
+    const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
     const request: RequestTrace = {
       method: op.method.toUpperCase(),
       url: url.toString(),
@@ -234,7 +239,7 @@ export async function runHttp(
       const response = await fetch(url, {
         method: op.method.toUpperCase(),
         headers,
-        body: step.body === undefined ? undefined : encodeRequestBody(step.body, form),
+        body: step.body === undefined ? undefined : encodeRequestBody(step.body, op.bodyEncoding),
       });
       const text = await response.text();
       const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
@@ -303,7 +308,7 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   return {
     method: op.method.toUpperCase(),
     url: url.toString(),
-    headers: authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding === "form"),
+    headers: authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding),
     body: step.body,
   };
 }

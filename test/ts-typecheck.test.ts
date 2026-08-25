@@ -61,11 +61,8 @@ function corpusSpecs(): { id: string; path: string }[] {
 // When the fix lands the fixture goes green and this test fails until its entry is deleted.
 // A red fixture fails this suite, and so does a listed fixture that starts compiling,
 // so this record forces its own cleanup rather than rotting. The unresolved ref entry
-// is already gone that way. What remains on pokeapi-slice is the cursor variable, not
-// the items path the paginator fix closed.
-const KNOWN_STRICT_FAILURES: Record<string, string> = {
-  "pokeapi-slice": "the offset cursor is typed number | undefined while looseNext returns string | number",
-};
+// and the pokeapi-slice cursor entry are already gone that way.
+const KNOWN_STRICT_FAILURES: Record<string, string> = {};
 
 describe("generated TypeScript is typechecked, not transpiled", () => {
   // The gate is only worth anything where the kit is consumed. A packed install resolves

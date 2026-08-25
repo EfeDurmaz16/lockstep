@@ -1,5 +1,4 @@
 import { mkdtempSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { asyncClientClassName, clientClassName, generateSurfaces } from "./generate.js";
@@ -95,7 +94,7 @@ function seedFrom(value: unknown, list: Operation, ir: ApiIR): string | number |
   const row = Array.isArray(rows) ? rows[0] : undefined;
   if (!row || typeof row !== "object") return undefined;
   const record = row as Record<string, unknown>;
-  // ponytail: first id-like scalar wins; a param whose id field is not one of these stays uncovered.
+  // first id-like scalar wins; other id fields stay uncovered.
   for (const key of ["id", "name", "slug", "uid", "key"]) {
     const found = record[key];
     if (typeof found === "string" || typeof found === "number") return found;
@@ -391,19 +390,23 @@ export function formatOracleCheck(report: OracleCheckReport): string {
  */
 export async function withEmulator<T>(service: string, fn: (url: string) => Promise<T>): Promise<T> {
   const specifier = "emulate";
-  const require = createRequire(import.meta.url);
-  try {
-    require.resolve(specifier);
-  } catch {
-    throw new Error(
-      `--emulate needs the optional "emulate" package (github.com/vercel-labs/emulate), which is not installed. ` +
-        `Install it as a peer, or run an oracle yourself and pass check --against <url>.`,
-    );
-  }
-  const mod = (await import(specifier)) as {
+  // Import and inspect the error: emulate is ESM with an exports map, so a CJS
+  // require.resolve check reports it missing even when it is installed.
+  let mod: {
     createEmulator?: (opts: { service: string }) => Promise<{ url: string; close?: () => Promise<void> }>;
     default?: { createEmulator?: (opts: { service: string }) => Promise<{ url: string; close?: () => Promise<void> }> };
   };
+  try {
+    mod = await import(specifier);
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
+      throw new Error(
+        `--emulate needs the optional "emulate" package (github.com/vercel-labs/emulate), which is not installed. ` +
+          `Install it as a peer, or run an oracle yourself and pass check --against <url>.`,
+      );
+    }
+    throw error;
+  }
   const create = mod.createEmulator ?? mod.default?.createEmulator;
   if (typeof create !== "function") {
     throw new Error(`the installed "emulate" package has no createEmulator export; run your oracle and pass check --against <url>.`);

@@ -9,13 +9,13 @@ export const SAFE_METHODS = ["GET", "QUERY"] as const;
 /** The one wire spelling a generated transport writes the key under, whatever casing the caller used. */
 export const IDEMPOTENCY_HEADER = "idempotency-key";
 
-/** How a request body is serialized on the wire. `json` is the default; `form` is application/x-www-form-urlencoded. */
-export type BodyEncoding = "json" | "form";
+/** How a request body is serialized on the wire. `json` is the default; `form` is application/x-www-form-urlencoded; `multipart` is multipart/form-data. */
+export type BodyEncoding = "json" | "form" | "multipart";
 
 /**
  * The one request-body decision every emitter and the reference server read.
  * Maps an OpenAPI content-type to the encoding a generated transport can send.
- * Anything absent here (multipart/form-data, application/octet-stream) is refused
+ * Anything absent here (application/octet-stream and friends) is refused
  * into `ir.omitted` rather than sent as JSON, because a silent wrong Content-Type
  * is the fidelity bug this table exists to stop.
  */
@@ -23,6 +23,7 @@ export function bodyEncodingForContentType(contentType: string): BodyEncoding | 
   const base = (contentType.split(";")[0] ?? "").trim().toLowerCase();
   if (base === "application/json" || base.endsWith("+json")) return "json";
   if (base === "application/x-www-form-urlencoded") return "form";
+  if (base === "multipart/form-data") return "multipart";
   return undefined;
 }
 
@@ -117,6 +118,12 @@ export interface Operation {
   bodyEncoding?: BodyEncoding;
   success: Schema;
   successStatus: number;
+  /**
+   * The exact media type of the success response when the spec declares a versioned
+   * vendor JSON type (e.g. `application/vnd.atlas.2023-01-01+json`) instead of plain
+   * `application/json`. Emitted verbatim in the Accept header. Absent means bare JSON.
+   */
+  successMediaType?: string;
   destructive: boolean;
   idempotent: boolean;
   summary?: string;
