@@ -432,26 +432,14 @@ function webhooksFromDoc(doc: Json): Webhook[] {
   return events;
 }
 
-function isScalarSchema(schema: Schema): boolean {
-  return (
-    schema.kind === "string" ||
-    schema.kind === "number" ||
-    schema.kind === "integer" ||
-    schema.kind === "boolean" ||
-    schema.kind === "any"
-  );
-}
-
 /**
- * A form body is flat-encodable when every field is a scalar. Nested objects and
- * arrays need Stripe-style bracket notation (`card[number]=x`), which the emitters
- * do not generate yet, so a nested form body is refused rather than flat-encoded
- * into wrong bytes.
+ * A form/multipart body is encodable when it is a named-field object (or an
+ * untyped `any`). Bracket notation needs field names to hang keys off, so a
+ * top-level array or scalar body has nothing to encode against and is refused
+ * rather than serialized into wrong bytes.
  */
-function isFlatFormBody(schema: Schema): boolean {
-  if (schema.kind === "any") return true;
-  if (schema.kind !== "object") return false;
-  return Object.values(schema.properties).every(isScalarSchema);
+function isEncodableFormBody(schema: Schema): boolean {
+  return schema.kind === "object" || schema.kind === "any";
 }
 
 export function parseOpenApi(
@@ -565,8 +553,8 @@ export function parseOpenApi(
             continue;
           }
           body = isRecord(media) ? schemaFromOpenApi(doc, media.schema) : { kind: "any" };
-          if (bodyEncoding === "form" && !isFlatFormBody(body)) {
-            omitted.push({ method, path, reason: "form body has nested fields; bracket-notation encoding is not generated yet" });
+          if ((bodyEncoding === "form" || bodyEncoding === "multipart") && !isEncodableFormBody(body)) {
+            omitted.push({ method, path, reason: `${bodyEncoding} body is not a named-field object; nothing to bracket-encode against` });
             continue;
           }
         }

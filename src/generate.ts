@@ -1,5 +1,6 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
+import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
@@ -1441,7 +1442,8 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${op.bodyEncoding === "form" ? ", true" : ""})`;
+      const encArg = op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? `, ${JSON.stringify(op.bodyEncoding)}` : "";
+      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${encArg})`;
       const bodyLines = op.stream
         ? `    const response = await ${call};
     const events: unknown[] = [];
@@ -1650,7 +1652,11 @@ ${bodyLines}
 `
     : "";
 
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  // The request method always references formBodyPairs (the body-encoding switch),
+  // so the helper is emitted unconditionally, not gated on a form op existing.
+  const formHelper = `${FORM_MARSHAL_TS}\n\n`;
+
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1776,7 +1782,7 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, form = false): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = ""): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -1795,7 +1801,9 @@ ${aliases.join("\n")}
     }
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
     const payload = method === "GET" || method === "HEAD" ? undefined : body;
-${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = form ? "application/x-www-form-urlencoded" : "application/json";
+    // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
+    const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;
+${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         if (value !== undefined) headers[key] = String(value);
@@ -1839,7 +1847,7 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = form
         response = await fetch(url, {
           method,
           headers,
-          body: payload === undefined ? undefined : form ? new URLSearchParams(Object.entries(payload as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)])).toString() : JSON.stringify(payload),
+          body: payload === undefined ? undefined : bodyEncoding !== "" ? formBody : JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (err) {
@@ -1899,7 +1907,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
   // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False):
+  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
@@ -1910,9 +1918,18 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
 ${pyApplyAuth(api)}
         data = None
         if method not in ("GET", "HEAD") and body is not None:
-            if form:
+            if multipart:
+                # ponytail: text parts only; a real binary file stream (format: binary) is stringified, not streamed. Thread a file-part type through the IR to upload bytes.
+                boundary = "----lockstepFormBoundary7MA4YWxkTrZu0gW"
+                segments = []
+                for key, value in _form_pairs(body):
+                    segments.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name="{key}"\\r\\n\\r\\n{value}\\r\\n')
+                segments.append(f"--{boundary}--\\r\\n")
+                headers["content-type"] = f"multipart/form-data; boundary={boundary}"
+                data = "".join(segments).encode()
+            elif form:
                 headers["content-type"] = "application/x-www-form-urlencoded"
-                data = urlencode({key: value for key, value in body.items() if value is not None}).encode()
+                data = urlencode(_form_pairs(body)).encode()
             else:
                 headers["content-type"] = "application/json"
                 data = json.dumps(body).encode()
@@ -1937,7 +1954,7 @@ ${pyApplyAuth(api)}
         return url, headers, data`;
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
   const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form, multipart)
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
@@ -2015,7 +2032,7 @@ ${pyApplyAuth(api)}
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : ""})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""})
 ${lie}        return data`;
       }),
     );
@@ -2211,6 +2228,32 @@ async def _asse_frames(lines, on_id):
 
 def _parse_sse(text: str) -> list[object]:
     return list(_sse_frames(text.splitlines(), lambda _event_id: None))
+
+
+def _form_pairs(body):
+    """Flatten a form/multipart body to ordered wire pairs: style=form, explode=true.
+
+    Scalar -> key=value, array -> repeated key, nested object -> parent[child]=v.
+    Mirrors formBodyPairs in the TypeScript client so both send the same bytes.
+    """
+    out = []
+
+    def walk(prefix, value):
+        if value is None:
+            return
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                walk(prefix, item)
+        elif isinstance(value, dict):
+            for key, inner in value.items():
+                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
+        else:
+            out.append((prefix, str(value)))
+
+    if isinstance(body, dict):
+        for key, value in body.items():
+            walk(str(key), value)
+    return out
 
 
 class _SseStream:
@@ -2455,7 +2498,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
 ${pySetup("text/event-stream")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2483,7 +2526,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False) -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False) -> Any:
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
@@ -2568,7 +2611,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False):
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
 ${pySetup("text/event-stream")}
@@ -2601,7 +2644,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False) -> Any:
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False) -> Any:
         import httpx
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2951,7 +2994,7 @@ function generateGoSdk(api: ApiIR): string {
       }
       const bodyArg = op.body ? "body" : "nil";
       return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${op.bodyEncoding === "form" ? "true" : "false"})
+	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")})
 }`;
     }),
   );
@@ -2967,6 +3010,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 )
 
@@ -2976,29 +3020,87 @@ type ${className} struct {
 	HTTP    *http.Client
 }
 
-func (c *${className}) request(method, path string, body any, form bool) (any, error) {
+// formPairs flattens a form/multipart body to ordered wire pairs: style=form,
+// explode=true. Scalar -> key=value, array -> repeated key, nested object ->
+// parent[child]=v. Keys are sorted so the wire is deterministic (a Go map has no
+// insertion order to preserve).
+func formPairs(body any) [][2]string {
+	out := [][2]string{}
+	var walk func(prefix string, value any)
+	walk = func(prefix string, value any) {
+		if value == nil {
+			return
+		}
+		switch v := value.(type) {
+		case []any:
+			for _, item := range v {
+				walk(prefix, item)
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(v))
+			for k := range v {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				key := k
+				if prefix != "" {
+					key = prefix + "[" + k + "]"
+				}
+				walk(key, v[k])
+			}
+		default:
+			out = append(out, [2]string{prefix, fmt.Sprint(v)})
+		}
+	}
+	if m, ok := body.(map[string]any); ok {
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			walk(k, m[k])
+		}
+	}
+	return out
+}
+
+func (c *${className}) request(method, path string, body any, enc string) (any, error) {
 	client := c.HTTP
 	if client == nil {
 		client = http.DefaultClient
 	}
 	var reader io.Reader
+	contentType := ""
 	if body != nil {
-		if form {
+		switch enc {
+		case "form":
 			vals := url.Values{}
-			if m, ok := body.(map[string]any); ok {
-				for k, v := range m {
-					if v != nil {
-						vals.Set(k, fmt.Sprint(v))
-					}
-				}
+			for _, p := range formPairs(body) {
+				vals.Add(p[0], p[1])
 			}
 			reader = strings.NewReader(vals.Encode())
-		} else {
+			contentType = "application/x-www-form-urlencoded"
+		case "multipart":
+			// ponytail: text parts only; a binary file stream (format: binary) is stringified, not streamed. Thread a file-part type through the IR to upload bytes.
+			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
+			var mb strings.Builder
+			for _, p := range formPairs(body) {
+				mb.WriteString("--" + boundary + "\r\n")
+				mb.WriteString("Content-Disposition: form-data; name=\"" + p[0] + "\"\r\n\r\n")
+				mb.WriteString(p[1] + "\r\n")
+			}
+			mb.WriteString("--" + boundary + "--\r\n")
+			reader = strings.NewReader(mb.String())
+			contentType = "multipart/form-data; boundary=" + boundary
+		default:
 			raw, err := json.Marshal(body)
 			if err != nil {
 				return nil, err
 			}
 			reader = bytes.NewReader(raw)
+			contentType = "application/json"
 		}
 	}
 	req, err := http.NewRequest(method, strings.TrimRight(c.BaseURL, "/")+path, reader)
@@ -3008,12 +3110,8 @@ func (c *${className}) request(method, path string, body any, form bool) (any, e
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "lockstep-generated/0.1")
 ${goApplyAuth(api)}
-	if body != nil {
-		if form {
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		} else {
-			req.Header.Set("Content-Type", "application/json")
-		}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	res, err := client.Do(req)
 	if err != nil {
