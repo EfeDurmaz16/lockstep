@@ -154,6 +154,49 @@ describe("faz3 bug 2: paginator drives the declared continuation param, not a ph
   });
 });
 
+const querySpec = {
+  openapi: "3.0.0",
+  info: { title: "Q API", version: "1" },
+  paths: {
+    "/search": {
+      get: {
+        operationId: "search",
+        parameters: [
+          { name: "ids", in: "query", schema: { type: "array", items: { type: "string" } } },
+          { name: "redirect", in: "query", schema: { type: "string", nullable: true } },
+        ],
+        responses: {
+          "200": { description: "ok", content: { "application/json": { schema: { type: "array", items: { type: "object" } } } } },
+        },
+      },
+    },
+  },
+};
+
+describe("faz3 bug 7: array query params explode and null is omitted", () => {
+  it("repeats the key per array item and drops a null value", async () => {
+    const { make } = buildClient("q", querySpec);
+    const server = await recordingServer((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end("[]");
+    });
+    try {
+      const client = await make(server.url);
+      await client.search.list({ ids: ["p1", "p2"], redirect: null });
+      const url = server.hits[0]?.url ?? "";
+      const qs = new URL(url, "http://127.0.0.1").searchParams;
+      // Array explodes to repeated keys (OpenAPI form/explode default), not a comma join.
+      expect(qs.getAll("ids")).toEqual(["p1", "p2"]);
+      expect(url).not.toContain("%2C"); // no comma-joined value
+      // A null value is omitted, never serialized as the literal string "null".
+      expect(url).not.toContain("redirect=null");
+      expect(qs.has("redirect")).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 describe("faz3 bug 6: 401 and 403 are distinct error classes", () => {
   it("maps 403 to a permission error and 401 to an authentication error", async () => {
     const { make } = buildClient("things6", traversalSpec);

@@ -1760,7 +1760,16 @@ ${aliases.join("\n")}
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
       for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined) url.searchParams.set(key, String(value));
+        // Omit undefined and null (never serialize the literal "null").
+        if (value === undefined || value === null) continue;
+        if (Array.isArray(value)) {
+          // OpenAPI form/explode default: one key per item, not a comma-joined value.
+          for (const item of value) {
+            if (item !== undefined && item !== null) url.searchParams.append(key, String(item));
+          }
+        } else {
+          url.searchParams.set(key, String(value));
+        }
       }
     }
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
@@ -1873,7 +1882,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            encoded = urlencode({key: value for key, value in query.items() if value is not None}, doseq=True)
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
