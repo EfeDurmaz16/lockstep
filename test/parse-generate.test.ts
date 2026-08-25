@@ -96,13 +96,16 @@ describe("generate", () => {
     expect(files["sdk.ts"]).toContain("this.users =");
     expect(files["sdk.ts"]).toContain("lastRequest");
     expect(files["sdk.ts"]).toContain("lockstep-generated/0.1");
-    expect(files["sdk.ts"]).toContain('.replace(/%2F/gi, "/")');
+    // Path params keep their slashes encoded (no %2F un-escaping) so a value cannot
+    // escape its segment and address a different endpoint.
+    expect(files["sdk.ts"]).not.toContain('.replace(/%2F/gi, "/")');
+    expect(files["sdk.ts"]).toContain("encodeURIComponent(String(params.");
     expect(files["sdk.ts"]).toContain("endsWith(\"/\")");
     expect(files["sdk.ts"]).not.toContain("replace(//$");
     expect(files["sdk.py"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.go"]).toContain("lockstep-generated/0.1");
     expect(files["sdk.py"]).toContain("def _path_seg");
-    expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()/\")");
+    expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()\")");
     expect(files["sdk.py"]).toContain("def getUser");
     expect(files["sdk.py"]).toContain("def paginate_users");
     expect(files["sdk.py"]).toContain("def list_all_users");

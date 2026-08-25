@@ -616,7 +616,9 @@ export function clientClassName(api: ApiIR): string {
 function interpolatePath(path: string, names: Map<string, string>, sanitize: boolean): string {
   return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
     const key = names.get(name) ?? (sanitize ? jsIdent(name) : name);
-    return `\${encodeURIComponent(String(params.${key})).replace(/%2F/gi, "/")}`;
+    // A path parameter fills one segment. Keep its slashes encoded so a value like
+    // "x/../../other" cannot escape the segment and address a different endpoint.
+    return `\${encodeURIComponent(String(params.${key}))}`;
   });
 }
 
@@ -2095,7 +2097,7 @@ ${typing}
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
 
 def _path_seg(value: object) -> str:
-    return _urlquote(str(value), safe="-_.!~*'()/")
+    return _urlquote(str(value), safe="-_.!~*'()")
 
 ${types}${stream
     ? `def _sse_value(payload: str) -> object:
@@ -2868,7 +2870,7 @@ function generateGoSdk(api: ApiIR): string {
       const args = [params, ...extra].filter(Boolean).join(", ");
       let path = op.path;
       for (const param of op.pathParams) {
-        path = path.replace(`{${param.name}}`, `" + strings.ReplaceAll(url.PathEscape(${goIdent(param.name)}), "%2F", "/") + "`);
+        path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
       }
       const bodyArg = op.body ? "body" : "nil";
       return `func (c *${className}) ${id}(${args}) (any, error) {
