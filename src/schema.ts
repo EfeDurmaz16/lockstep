@@ -42,6 +42,8 @@ export function pickUnionVariant(
   schema: Extract<Schema, { kind: "union" }>,
   value: unknown,
   schemas: Record<string, Schema> = {},
+  seen = new Set<string>(),
+  depth = 0,
 ): Schema | undefined {
   const disc = schema.discriminator;
   if (!disc) return undefined;
@@ -55,7 +57,10 @@ export function pickUnionVariant(
     if (schemas[mapped]) return schemas[mapped];
   }
   for (const variant of schema.variants) {
-    const object = asObject(variant, schemas);
+    // Inspecting a variant is look-ahead, so guard it with a copy of the path
+    // and carry the depth, or a variant that loops back re-enters with a fresh
+    // budget and overflows.
+    const object = asObject(variant, schemas, undefined, new Set(seen), depth + 1);
     const field = object?.properties[disc.property];
     if (field?.kind === "string" && field.enum?.includes(tag)) return variant;
   }
@@ -82,16 +87,20 @@ export function countIrDiscriminators(ir: ApiIR): number {
   return n;
 }
 
+// No real schema nests unions this deep; past it a cycle a caller failed to
+// break degrades to an opaque record instead of overflowing the stack.
+const MAX_SCHEMA_DEPTH = 100;
+
 export function asObject(
   schema: Schema,
   schemas: Record<string, Schema>,
   value?: unknown,
   seen = new Set<string>(),
+  depth = 0,
 ): Extract<Schema, { kind: "object" }> | undefined {
-  // Cycle guard: a self-referential union/object reaches this site again through the same
-  // named ref. Without it a schema whose oneOf/anyOf/allOf lists itself recurses forever
-  // (stack overflow). A ref already on the current path renders as a safe leaf (undefined,
-  // i.e. an opaque record) instead of recursing.
+  if (depth > MAX_SCHEMA_DEPTH) return undefined;
+  // A ref already on this path renders as an opaque record; the depth ceiling
+  // above is the backstop for cycles through inline (unnamed) unions.
   if (schema.kind === "ref") {
     if (seen.has(schema.name)) return undefined;
     seen.add(schema.name);
@@ -99,10 +108,10 @@ export function asObject(
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") return resolved;
   if (resolved.kind === "union") {
-    const picked = pickUnionVariant(resolved, value, schemas);
-    if (picked) return asObject(picked, schemas, value, seen);
+    const picked = pickUnionVariant(resolved, value, schemas, seen, depth + 1);
+    if (picked) return asObject(picked, schemas, value, seen, depth + 1);
     for (const variant of resolved.variants) {
-      const object = asObject(variant, schemas, value, seen);
+      const object = asObject(variant, schemas, value, seen, depth + 1);
       if (object) return object;
     }
   }
