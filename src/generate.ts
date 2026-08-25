@@ -52,7 +52,10 @@ function authLabel(api: ApiIR): string {
 function tsApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+    // No declared security means no credential. Sending a Bearer anyway contradicts the
+    // generated metadata ("does not declare authentication") and leaks the token to a host
+    // the spec never asked to authenticate. Declare a security scheme to send one.
+    return "";
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `    if (this.options.token) url.searchParams.set(${JSON.stringify(auth.name)}, this.options.token);\n`;
@@ -72,7 +75,8 @@ function tsApplyAuth(api: ApiIR): string {
 function pyApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
+    // No declared security, no credential (see tsApplyAuth). Pass keeps the block valid.
+    return "        pass";
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `        if self._token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self._token})`;
@@ -92,7 +96,8 @@ function pyApplyAuth(api: ApiIR): string {
 function goApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return `\tif c.Token != "" {\n\t\treq.Header.Set("Authorization", "Bearer "+c.Token)\n\t}`;
+    // No declared security, no credential (see tsApplyAuth).
+    return "";
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `\tif c.Token != "" {\n\t\tq := req.URL.Query()\n\t\tq.Set(${JSON.stringify(auth.name)}, c.Token)\n\t\treq.URL.RawQuery = q.Encode()\n\t}`;
