@@ -1,7 +1,7 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
-import { renderTs, type TypeNode } from "./typenode.js";
+import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
@@ -283,7 +283,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
         const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
-        const field = `  ${tsPropKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
+        const field = `  ${tsPropertyKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
         return `${tsFieldDoc(schema.descriptions?.[key])}${field}`;
       });
       ctx.reg.open.delete(schema);
@@ -816,10 +816,6 @@ function tsFieldDoc(raw: string | undefined): string {
   const lines = wrapDocLines(text, "  ");
   if (lines.length === 1) return `  /** ${text} */\n`;
   return `  /**\n${lines.join("\n")}\n   */\n`;
-}
-
-function tsPropKey(key: string): string {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
 }
 
 /** True only when the TypeScript type is a single object literal, not `{...} | T`. */
