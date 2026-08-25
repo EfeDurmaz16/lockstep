@@ -623,6 +623,7 @@ export function compare(
   others: Observation[],
   schemas: Record<string, Schema>,
   ignore: string[] = [],
+  isVolatile?: (key: string) => boolean,
 ): ConformanceReport {
   const mismatches: Mismatch[] = [];
   const observations = [...oracle, ...others];
@@ -679,7 +680,7 @@ export function compare(
     if (expected.stream && Array.isArray(expected.value) && Array.isArray(observed.value)) {
       const streamCause = compareEvents(expected.value, observed.value);
       if (streamCause) mismatches.push(makeMismatch(expected, observed, streamCause));
-    } else if (!jsonEqual(expected.value, observed.value, ignore)) {
+    } else if (!jsonEqual(expected.value, observed.value, ignore, isVolatile)) {
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
     if (expected.walk && observed.walk) {

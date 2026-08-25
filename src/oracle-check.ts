@@ -6,7 +6,8 @@ import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, ty
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
 import { redactString } from "./redact.js";
 import { getPath } from "./scenario.js";
-import { listItemsPath } from "./schema.js";
+import { listItemsPath, volatileFieldNames } from "./schema.js";
+import { VOLATILE_KEY } from "./normalize.js";
 import { startReferenceServer } from "./serve.js";
 import { writeGenerated } from "./write.js";
 
@@ -225,6 +226,14 @@ export async function runOracleCheck(
 
   const coveredSteps = covered.map((row) => row.candidate.step);
   const coveredOracle = covered.map((row) => row.obs);
+
+  // Volatile fields drift between two independently stateful servers. A field is
+  // volatile when the spec types it as a date/time (schema) or its name matches a
+  // known volatile shape (id, timestamps, counters). The compare keeps its presence
+  // and type but waives its value, so a dropped or retyped field still fails.
+  const schemaVolatile = new Set<string>();
+  for (const { candidate } of covered) volatileFieldNames(candidate.op.success, ir.schemas, undefined, schemaVolatile);
+  const isVolatile = (key: string): boolean => VOLATILE_KEY.test(key) || schemaVolatile.has(key);
   const refCovered = covered.filter((row) => row.candidate.refComparable);
   const collectionCount = refCovered.length;
   const seededCount = covered.length - collectionCount;
@@ -246,12 +255,11 @@ export async function runOracleCheck(
       const pyAsyncObs = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
       clientObs.push(...pyAsyncObs.map((row) => ({ ...row, label: "generated Python async", clientId: "generated-py-async" })));
 
-      // Client vs oracle: both hit the oracle, so a faithful SDK matches it exactly. No
-      // field ignore list here, or a mangled field the SDK dropped would pass; only the
-      // volatile headers are stripped, since the oracle's own rate-limit counter decrements
-      // between the phase-1 probe and this phase-2 read. This compare also carries the
-      // spec-vs-oracle findings, kept once and reported informational.
-      const clientReport = compare(coveredOracle.map(stripVolatileHeaders), clientObs.map(stripVolatileHeaders), ir.schemas);
+      // Client vs oracle: both hit the oracle, so a faithful SDK matches it exactly.
+      // Only volatile field values are waived (their presence and type still checked),
+      // so a mangled or dropped field is still caught while a drifting timestamp is not.
+      // This compare also carries the spec-vs-oracle findings, reported informational.
+      const clientReport = compare(coveredOracle.map(stripVolatileHeaders), clientObs.map(stripVolatileHeaders), ir.schemas, [], isVolatile);
       clientMismatches = clientReport.mismatches.filter((row) => row.label !== "spec");
       for (const row of clientReport.mismatches.filter((m) => m.label === "spec")) {
         specFindings.push(redactString(`${row.step}: ${row.cause}`, redactList));
@@ -271,6 +279,12 @@ export async function runOracleCheck(
         refCovered.forEach((row, index) => {
           const gen = genObs[index];
           if (!gen) return;
+          // Abstain only when auth gated the op on either side (the oracle waives auth, the
+          // fixture enforces the spec, or the reverse): there is nothing to compare, and the
+          // SDK vote still stands. A 5xx or other error stays in the compare and reds, so a
+          // generation defect in the reference server is never swallowed.
+          const authGated = (status: number | undefined) => status === 401 || status === 403;
+          if (authGated(row.obs.status) || authGated(gen.status)) return;
           const oracleCount = itemCount(row.obs.value, row.candidate.op, ir);
           const refCount = itemCount(gen.value, row.candidate.op, ir);
           if (oracleCount !== undefined && refCount !== undefined && oracleCount !== refCount) return;
@@ -279,7 +293,7 @@ export async function runOracleCheck(
         });
         refCompared = genForRef.length;
         if (genForRef.length) {
-          const refReport = compare(oracleForRef, genForRef, ir.schemas, VOLATILE_FIELDS);
+          const refReport = compare(oracleForRef, genForRef, ir.schemas, VOLATILE_FIELDS, isVolatile);
           refMismatches = refReport.mismatches.filter((row) => row.label === REFERENCE_LABEL);
         }
       }

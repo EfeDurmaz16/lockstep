@@ -135,8 +135,45 @@ export function stripKeys(value: unknown, keys: string[]): unknown {
   return value;
 }
 
-export function jsonEqual(a: unknown, b: unknown, ignore: string[] = []): boolean {
-  return stableString(normalizeJson(stripKeys(a, ignore))) === stableString(normalizeJson(stripKeys(b, ignore)));
+/** Field names whose value drifts between two independently stateful servers:
+ *  ids, timestamps, counters, etags, cursors. Matched by name at any depth. Case
+ *  sensitive on purpose: the camelCase `...At`/`...Id` arms need a real uppercase
+ *  letter, or a `/i` flag would waive plain words like "format", "vat", "stat". */
+export const VOLATILE_KEY =
+  /^(id|_id|[a-z0-9]+_id|[a-z0-9]+_at|created|updated|modified|deleted|reset|expires?|expiry|timestamp|etag|last_modified|request_id|cursor|next_cursor|next_page_token|start_time|end_time|[A-Za-z0-9]*[a-z0-9](At|Id|Cursor|Timestamp))$/;
+
+export function jsonEqual(a: unknown, b: unknown, ignore: string[] = [], isVolatile?: (key: string) => boolean): boolean {
+  const prep = (value: unknown): string =>
+    stableString(normalizeJson(tagVolatile(stripKeys(value, ignore), isVolatile)));
+  return prep(a) === prep(b);
+}
+
+/** Replace a volatile field's value with a tag of its type, keeping presence and
+ *  type in the compare while ignoring the value. A dropped or retyped volatile
+ *  field still fails; only its drifting value (a timestamp, a counter) is waived. */
+function tagVolatile(value: unknown, isVolatile?: (key: string) => boolean): unknown {
+  if (!isVolatile) return value;
+  if (Array.isArray(value)) return value.map((item) => tagVolatile(item, isVolatile));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = isVolatile(key) ? tagLeaves(item) : tagVolatile(item, isVolatile);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Tag scalar leaves under a volatile value, keeping object keys and array length
+ *  intact so a dropped or retyped nested field still fails; only the value drifts. */
+function tagLeaves(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(tagLeaves);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) out[key] = tagLeaves(item);
+    return out;
+  }
+  return `<volatile:${value === null ? "null" : typeof value}>`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

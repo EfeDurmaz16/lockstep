@@ -42,6 +42,7 @@ export function pickUnionVariant(
   schema: Extract<Schema, { kind: "union" }>,
   value: unknown,
   schemas: Record<string, Schema> = {},
+  depth = 0,
 ): Schema | undefined {
   const disc = schema.discriminator;
   if (!disc) return undefined;
@@ -55,7 +56,9 @@ export function pickUnionVariant(
     if (schemas[mapped]) return schemas[mapped];
   }
   for (const variant of schema.variants) {
-    const object = asObject(variant, schemas);
+    // Carry the depth so a variant that loops back is stopped by asObject's
+    // ceiling; the guard set stays fresh so non-cyclic resolution is unchanged.
+    const object = asObject(variant, schemas, undefined, new Set(), depth + 1);
     const field = object?.properties[disc.property];
     if (field?.kind === "string" && field.enum?.includes(tag)) return variant;
   }
@@ -82,16 +85,20 @@ export function countIrDiscriminators(ir: ApiIR): number {
   return n;
 }
 
+// No real schema nests unions this deep; past it a cycle a caller failed to
+// break degrades to an opaque record instead of overflowing the stack.
+const MAX_SCHEMA_DEPTH = 100;
+
 export function asObject(
   schema: Schema,
   schemas: Record<string, Schema>,
   value?: unknown,
   seen = new Set<string>(),
+  depth = 0,
 ): Extract<Schema, { kind: "object" }> | undefined {
-  // Cycle guard: a self-referential union/object reaches this site again through the same
-  // named ref. Without it a schema whose oneOf/anyOf/allOf lists itself recurses forever
-  // (stack overflow). A ref already on the current path renders as a safe leaf (undefined,
-  // i.e. an opaque record) instead of recursing.
+  if (depth > MAX_SCHEMA_DEPTH) return undefined;
+  // A ref already on this path renders as an opaque record; the depth ceiling
+  // above is the backstop for cycles through inline (unnamed) unions.
   if (schema.kind === "ref") {
     if (seen.has(schema.name)) return undefined;
     seen.add(schema.name);
@@ -99,14 +106,49 @@ export function asObject(
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") return resolved;
   if (resolved.kind === "union") {
-    const picked = pickUnionVariant(resolved, value, schemas);
-    if (picked) return asObject(picked, schemas, value, seen);
+    const picked = pickUnionVariant(resolved, value, schemas, depth + 1);
+    if (picked) return asObject(picked, schemas, value, seen, depth + 1);
     for (const variant of resolved.variants) {
-      const object = asObject(variant, schemas, value, seen);
+      const object = asObject(variant, schemas, value, seen, depth + 1);
       if (object) return object;
     }
   }
   return undefined;
+}
+
+const TIME_FORMAT = /^(date|date-time|time)$/;
+
+/** Property names the spec types as a date, date-time, or time anywhere in the
+ *  schema, following refs. These drift between two stateful servers, so an
+ *  oracle compare treats them as volatile even when their name looks stable. */
+export function volatileFieldNames(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+  seen = new Set<string>(),
+  out = new Set<string>(),
+  depth = 0,
+): Set<string> {
+  if (depth > MAX_SCHEMA_DEPTH) return out;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "array") return volatileFieldNames(resolved.items, schemas, seen, out, depth + 1);
+  if (resolved.kind === "union") {
+    for (const variant of resolved.variants) volatileFieldNames(variant, schemas, seen, out, depth + 1);
+    return out;
+  }
+  if (resolved.kind === "object") {
+    if (resolved.name) {
+      if (seen.has(resolved.name)) return out;
+      seen.add(resolved.name);
+    }
+    for (const [name, field] of Object.entries(resolved.properties)) {
+      const leaf = resolveSchema(field, schemas);
+      if ((leaf.kind === "string" || leaf.kind === "number") && leaf.format && TIME_FORMAT.test(leaf.format)) {
+        out.add(name);
+      }
+      volatileFieldNames(field, schemas, seen, out, depth + 1);
+    }
+  }
+  return out;
 }
 
 export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema {
