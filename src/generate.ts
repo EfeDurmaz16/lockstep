@@ -3796,6 +3796,32 @@ function idempotencyDocs(api: ApiIR): string[] {
   return lines;
 }
 
+/** The README section a caller reads before their first failed call. Generic on
+ *  purpose (only the stable `ApiError` base is named) so the error taxonomy can be
+ *  renamed without the docs drifting. */
+function errorDocs(): string[] {
+  return [
+    "## Errors",
+    "",
+    "Every failed call throws. Catch `ApiError` for any failure, or narrow to a typed subclass by status.",
+    "",
+    "```",
+    'import { ApiError } from "./sdk.ts";',
+    "",
+    "try {",
+    "  // ... a client call",
+    "} catch (err) {",
+    "  if (err instanceof ApiError) {",
+    "    console.error(err.status, err.code, err.requestId, err.body);",
+    "  }",
+    "}",
+    "```",
+    "",
+    "`err.status` is the HTTP status, `err.body` the parsed error payload, `err.code` the API error code, and `err.requestId` the request id when the API returns one. Subclasses by status (auth, rate limit, not found, and so on) let you branch without reading the number.",
+    "",
+  ];
+}
+
 function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
   const example = exampleCall(api);
@@ -3916,6 +3942,7 @@ function generateDocs(api: ApiIR): string {
       "",
     );
   }
+  lines.push(...errorDocs());
   lines.push(...idempotencyDocs(api));
   lines.push(
     "## Ownership",
@@ -4137,15 +4164,28 @@ function packageSlug(api: ApiIR): string {
   return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
 }
 
+/** The spec description as a single-line package.json summary: first sentence,
+ *  whitespace collapsed, capped. Empty when the spec gives none (never invented). */
+function packageDescription(api: ApiIR): string | undefined {
+  const raw = api.description?.replace(/\s+/g, " ").trim();
+  if (!raw) return undefined;
+  const sentence = raw.split(/(?<=\.)\s/)[0] ?? raw;
+  return sentence.length > 160 ? `${sentence.slice(0, 157)}...` : sentence;
+}
+
 function generatePackageJson(api: ApiIR): string {
   const name = packageSlug(api);
   const webhooks = api.webhooks?.events.length
     ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
     : {};
+  const description = packageDescription(api);
+  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", "openapi"];
   return `${JSON.stringify(
     {
       name,
       version: "0.0.0",
+      ...(description ? { description } : {}),
+      keywords,
       type: "module",
       exports: {
         ".": {
