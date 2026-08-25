@@ -136,9 +136,11 @@ export function stripKeys(value: unknown, keys: string[]): unknown {
 }
 
 /** Field names whose value drifts between two independently stateful servers:
- *  ids, timestamps, counters, etags, cursors. Matched by name at any depth. */
+ *  ids, timestamps, counters, etags, cursors. Matched by name at any depth. Case
+ *  sensitive on purpose: the camelCase `...At`/`...Id` arms need a real uppercase
+ *  letter, or a `/i` flag would waive plain words like "format", "vat", "stat". */
 export const VOLATILE_KEY =
-  /^(id|_id|[a-z0-9]+_id|[a-z0-9]+_at|[a-z][a-z0-9]*At|created|updated|modified|deleted|reset|expires?|expiry|timestamp|etag|last_?modified|request_?id|next_?cursor|cursor|next_?page_?token|start_?time|end_?time)$/i;
+  /^(id|_id|[a-z0-9]+_id|[a-z0-9]+_at|created|updated|modified|deleted|reset|expires?|expiry|timestamp|etag|last_modified|request_id|cursor|next_cursor|next_page_token|start_time|end_time|[A-Za-z0-9]*[a-z0-9](At|Id|Cursor|Timestamp))$/;
 
 export function jsonEqual(a: unknown, b: unknown, ignore: string[] = [], isVolatile?: (key: string) => boolean): boolean {
   const prep = (value: unknown): string =>
@@ -155,17 +157,23 @@ function tagVolatile(value: unknown, isVolatile?: (key: string) => boolean): unk
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
-      out[key] = isVolatile(key) ? typeTag(item) : tagVolatile(item, isVolatile);
+      out[key] = isVolatile(key) ? tagLeaves(item) : tagVolatile(item, isVolatile);
     }
     return out;
   }
   return value;
 }
 
-function typeTag(value: unknown): string {
-  if (value === null) return "<volatile:null>";
-  if (Array.isArray(value)) return "<volatile:array>";
-  return `<volatile:${typeof value}>`;
+/** Tag scalar leaves under a volatile value, keeping object keys and array length
+ *  intact so a dropped or retyped nested field still fails; only the value drifts. */
+function tagLeaves(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(tagLeaves);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) out[key] = tagLeaves(item);
+    return out;
+  }
+  return `<volatile:${value === null ? "null" : typeof value}>`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

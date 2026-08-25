@@ -279,10 +279,12 @@ export async function runOracleCheck(
         refCovered.forEach((row, index) => {
           const gen = genObs[index];
           if (!gen) return;
-          // The ref vote is meaningful only when both sides returned a comparable 2xx. If
-          // either gated the op behind auth (the oracle waives it, the fixture enforces the
-          // spec, or the reverse), there is nothing to compare. The SDK vote still stands.
-          if (!row.obs.ok || !gen.ok) return;
+          // Abstain only when auth gated the op on either side (the oracle waives auth, the
+          // fixture enforces the spec, or the reverse): there is nothing to compare, and the
+          // SDK vote still stands. A 5xx or other error stays in the compare and reds, so a
+          // generation defect in the reference server is never swallowed.
+          const authGated = (status: number | undefined) => status === 401 || status === 403;
+          if (authGated(row.obs.status) || authGated(gen.status)) return;
           const oracleCount = itemCount(row.obs.value, row.candidate.op, ir);
           const refCount = itemCount(gen.value, row.candidate.op, ir);
           if (oracleCount !== undefined && refCount !== undefined && oracleCount !== refCount) return;
