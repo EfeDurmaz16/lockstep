@@ -1216,15 +1216,16 @@ ${advance}
 ${pageWrap}`;
   }
   return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
-    let cursor = query[${JSON.stringify(cursorKey)}];
+    let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
 ${limitRead}    for (;;) {
       const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
       const next = ${next};
       if (!next || rows.length === 0) break;
-      // Narrow looseNext's string | number to the cursor param's declared scalar type.
-      cursor = next as typeof cursor;
+      // The injected value is coerced to the param type at the call, so the cursor
+      // itself stays the loose wire type looseNext returns.
+      cursor = next;
     }
   }
 
