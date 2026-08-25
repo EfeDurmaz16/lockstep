@@ -42,7 +42,10 @@ describe("W8 package metadata", () => {
     expect(files["README.md"]).toContain("from sdk import");
     expect(files["README.md"]).toContain(`The pip name is \`${pkg.name}\`. The import is \`sdk\`.`);
     expect(files["cli.ts"]).toContain('from "./sdk.ts"');
-    expect(files["mcp.ts"]).toContain('from "./sdk.ts"');
+    // The contract is that every surface reaches the SDK by a relative path inside this
+    // folder, not that it uses a static import. Code mode loads the SDK inside its worker,
+    // so it names the same path as a URL.
+    expect(files["mcp.ts"]).toContain('"./sdk.ts"');
     expect(files["cli.ts"]).not.toContain('from "./sdk.js"');
     expect(files["mcp.ts"]).not.toContain('from "./sdk.js"');
     expect(files["README.md"]).not.toContain('from "./sdk.js"');

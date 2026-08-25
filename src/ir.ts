@@ -54,6 +54,8 @@ export type Schema =
       kind: "object";
       name?: string;
       properties: Record<string, Schema>;
+      /** Spec prose for a property, by property name. Emitted as the field's doc comment. */
+      descriptions?: Record<string, string>;
       required: string[];
       additional: boolean;
       nullable: boolean;
@@ -122,6 +124,12 @@ export interface Operation {
   successDescription?: string;
   deprecated?: boolean;
   errorStatuses: number[];
+  /**
+   * Declared error response bodies, keyed by the status code as the spec writes it
+   * (`402`, `4XX`, `default`). Separate from `errorStatuses`, which is the status list a
+   * reference server and the impact pass read; this is the shape a caller catches.
+   */
+  errorBodies?: Record<string, Schema>;
   pagination?: Pagination;
   stream?: boolean;
   graphql?: GraphqlTransport;

@@ -8,6 +8,7 @@ import { generateSurfaces } from "./generate.js";
 import { parseOpenApi } from "./parse.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
+import { strictTypeErrors } from "./typecheck.js";
 import { pythonArgv } from "./python-floor.js";
 
 export interface DocFence {
@@ -112,9 +113,15 @@ function lastJson(text: string): unknown {
 }
 
 async function runTsFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  // package.json first: NodeNext reads `type` to decide whether the example may top level await.
+  writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   writeFileSync(join(cwd, "sdk.ts"), sdk);
   writeFileSync(join(cwd, "example.ts"), `${body.trim()}\nconsole.log(JSON.stringify(row));\n`);
-  writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  const errors = strictTypeErrors(cwd, ["sdk.ts", "example.ts"]);
+  if (!errors) throw new Error("strict typecheck unavailable: node ambient types did not resolve, so the example was not verified");
+  // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
+  const first = errors.find((row) => row.file === "example.ts");
+  if (first) throw new Error(`example does not typecheck: ${first.file}:${first.line} ${first.message}`);
   for (const name of ["sdk.ts", "example.ts"] as const) {
     const js = ts.transpileModule(readFileSync(join(cwd, name), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
