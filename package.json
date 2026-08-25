@@ -61,6 +61,14 @@
     "typescript": "^5.9.2",
     "yaml": "^2.8.1"
   },
+  "peerDependencies": {
+    "emulate": "*"
+  },
+  "peerDependenciesMeta": {
+    "emulate": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "vitest": "^3.2.4"
   }

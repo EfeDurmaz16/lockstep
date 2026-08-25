@@ -23,6 +23,7 @@ import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
 import { formatCheck, runLocalCheck } from "./check.js";
+import { formatOracleCheck, runOracleCheck, withEmulator } from "./oracle-check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
 import type { ApiIR, WebhookSignature } from "./ir.js";
@@ -109,6 +110,8 @@ const VALUE_FLAGS = new Set([
   "--dir",
   "--lang",
   "--opponent",
+  "--against",
+  "--emulate",
 ]);
 
 function positionals(argv: string[]): string[] {
@@ -502,8 +505,18 @@ async function main(): Promise<void> {
     const project = projectOf(argv);
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
+    const limit = limitRaw ? Number(limitRaw) : 20;
     const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
-    const report = await runLocalCheck(ir, { limit: limitRaw ? Number(limitRaw) : 20, files });
+    const against = arg("--against", argv);
+    const emulate = arg("--emulate", argv);
+    if (against || emulate) {
+      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
+      const run = (url: string) => runOracleCheck(ir, url, opts);
+      const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
+      process.stdout.write(formatOracleCheck(report));
+      process.exit(report.ok ? 0 : 1);
+    }
+    const report = await runLocalCheck(ir, { limit, files });
     process.stdout.write(formatCheck(report));
     process.exit(report.ok ? 0 : 1);
   }

@@ -15,6 +15,8 @@ pnpm lockstep help --all
 | `polish` | Prose-only docs into `lockstep.lock` |
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |
 | `check` | Generated clients vs a local reference server |
+| `check --against <url>` | Prove claim one against an independent HTTP oracle. Uncovered ops are gaps, never red |
+| `check --emulate <service>` | Same, standing up the oracle with the optional `emulate` peer |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |
 | `diff` | Predicted impact. Exit 0 |
