@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -16,6 +15,9 @@ import { startReferenceServer } from "./serve.js";
 import { executeScenario, type ClientTarget } from "./scenario.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
+import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
+
+export { strictTypeErrors, type KitTypeError } from "./typecheck.js";
 
 export interface ClaimResult {
   id: "1" | "2" | "3" | "4";
@@ -68,53 +70,6 @@ function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
 
 function asOptions(limitOrOptions: number | CheckOptions): CheckOptions {
   return typeof limitOrOptions === "number" ? { limit: limitOrOptions } : limitOrOptions;
-}
-
-export interface KitTypeError {
-  file: string;
-  line: number;
-  message: string;
-}
-
-/** The `node_modules/@types` that holds node's ambient globals, from this install or from the project being checked. */
-function nodeTypeRoot(): string | undefined {
-  for (const anchor of [import.meta.url, join(process.cwd(), "package.json")]) {
-    try {
-      return dirname(dirname(createRequire(anchor).resolve("@types/node/package.json")));
-    } catch {
-      continue;
-    }
-  }
-  return undefined;
-}
-
-/**
- * Strict type errors across the generated TypeScript surfaces in `dir`.
- * Undefined when node's ambient types are not installed, where a strict program cannot tell
- * a real error from a missing global and every kit would report the same 24 lies.
- */
-export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
-  const typeRoot = nodeTypeRoot();
-  if (!typeRoot) return undefined;
-  const program = ts.createProgram(
-    names.map((name) => join(dir, name)),
-    {
-      allowImportingTsExtensions: true,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      noEmit: true,
-      skipLibCheck: true,
-      strict: true,
-      target: ts.ScriptTarget.ES2022,
-      typeRoots: [typeRoot],
-      types: ["node"],
-    },
-  );
-  return ts.getPreEmitDiagnostics(program).map((diagnostic) => ({
-    file: diagnostic.file ? basename(diagnostic.file.fileName) : "",
-    line: diagnostic.file && diagnostic.start !== undefined ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1 : 0,
-    message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
-  }));
 }
 
 function formatTypeErrors(errors: KitTypeError[]): string {
@@ -246,12 +201,16 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     if (withClaims) {
       const calls = kitCalls(ir);
       const surfaces = ["sdk.ts", "cli.ts", "mcp.ts"];
-      // Undefined means node types are missing here, so there is nothing to check against. See docs/limitations.md.
-      const typeErrors = strictTypeErrors(dir, surfaces) ?? [];
+      const typeErrors = strictTypeErrors(dir, surfaces);
 
       const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
       const mcpTitle = classicMcp ? "MCP tools equal SDK" : "MCP execute equals SDK";
-      if (typeErrors.length) {
+      if (!typeErrors) {
+        // An unrunnable gate is an unknown, never a pass. See docs/limitations.md.
+        const detail = "strict typecheck unavailable: node ambient types did not resolve, so the generated TypeScript was not verified. Install @types/node beside lockstep.";
+        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "3", title: mcpTitle, ok: false, detail });
+      } else if (typeErrors.length) {
         const detail = `generated TypeScript does not typecheck: ${formatTypeErrors(typeErrors)}`;
         claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
@@ -299,7 +258,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           id: "2",
           title: "CLI equals SDK",
           ok: cliFails.length === 0,
-          detail: cliFails.length ? cliFails.join("; ") : `${calls.length} CLI --json call${calls.length === 1 ? "" : "s"} matched JSON.stringify of the SDK`,
+          detail: cliFails.length
+            ? cliFails.join("; ")
+            : `${calls.length} CLI --json call${calls.length === 1 ? "" : "s"} matched JSON.stringify of the SDK, strict typecheck clean`,
         });
         claims.push({
           id: "3",
@@ -307,7 +268,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           ok: mcpFails.length === 0,
           detail: mcpFails.length
             ? mcpFails.join("; ")
-            : `${calls.length} ${classicMcp ? "tool" : "execute"} call${calls.length === 1 ? "" : "s"} matched the SDK`,
+            : `${calls.length} ${classicMcp ? "tool" : "execute"} call${calls.length === 1 ? "" : "s"} matched the SDK, strict typecheck clean`,
         });
       }
 

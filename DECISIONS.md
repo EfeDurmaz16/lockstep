@@ -443,3 +443,212 @@ an advisory field does not earn an IR field plus four emitters plus a reference 
 If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over the same
 `CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
 and read by `pageExhausted` so the oracle and the client agree.
+
+## The strict typecheck runs where the kit is consumed, and an unrunnable gate is a FAIL (2026-08-25)
+
+PR #9 made claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one
+program instead of transpiling them. It shipped with a hole: `strictTypeErrors` returns undefined
+when node's ambient types do not resolve, and `runLocalCheck` read that as an empty error list. So
+the gate protected the development checkout and nobody else. After `pnpm pack`, `@types/node` was a
+devDependency, resolved from neither the installed package nor the consumer root, and a clean
+install reported four green claims with the typecheck never run. Twenty-two `Cannot find name
+'process'` and one unresolved `node:vm` are the whole missing surface; the gate saw none of it
+because it never started.
+
+Two changes, and both are needed. `@types/node` is a dependency now, so the anchor at
+`import.meta.url` resolves it out of lockstep's own tree in a packed install and the gate runs
+where the kit is actually consumed. And undefined fails closed: claims 2 and 3 report `strict
+typecheck unavailable`, the result is FAIL, and the command exits 1. `generation-lab.ts` already
+treated undefined that way. `check.ts` was the one caller that did not, which is why the false
+green existed at all.
+
+Only the dependency would have been a narrower hole, not a closed one: a vendored install, a
+bundler, or a stripped tree still yields undefined, and undefined would still have read as clean.
+Only the loud skip would have left every packed install permanently reporting an unknown, which
+trains a reader to scroll past the one line that matters. Together the skip is rare and honest.
+
+Shipping our own ambient declarations was refused. The missing surface is not only `process`: the
+generated MCP imports `node:vm` and the generated webhook verifier imports `createHmac` and
+`timingSafeEqual` from `node:crypto`. Hand-writing those means hand-writing `Buffer`, in the one
+path where a constant-time comparison has to be right, and a declaration we wrote wrong makes a
+genuinely wrong call typecheck clean. That is the disease the gate exists to cure, reintroduced
+one layer down, and it drifts every time the generator emits a node import nobody added to the
+shim.
+
+The cost is real and is written in `docs/limitations.md`: every consumer installs `@types/node`,
+and under npm's flat layout that can hoist node globals into a project that declared none. Under
+pnpm it stays inside lockstep's own tree. That is the price of a gate that runs.
+
+Claims 2 and 3 now say `strict typecheck clean` when the gate ran. `test/install.test.ts` asserts
+that string in the packed-install output, so a future change that quietly stops typechecking a
+consumer's kit turns that test red instead of passing.
+
+Claim 4 was the third site of the same disease. `src/docs-run.ts` transpiled each documented
+TypeScript example and ran it, so an example with wrong annotations printed the documented JSON
+and scored green. It typechecks now, against the generated `sdk.ts`, before it runs. Errors inside
+`sdk.ts` are filtered out and left to claims 2 and 3, so one known generator bug is reported by one
+gate rather than by three. `strictTypeErrors` moved to `src/typecheck.ts` for that, because
+`check.ts` already imports `docs-run.ts` and the alternative was an import cycle.
+
+## A GraphQL `errors` array is a failure, and it carries its partial data (2026-08-25)
+
+The GraphQL entry left one question that the transport work does not answer on its own. A GraphQL
+failure is HTTP 200 with an `errors` array and possibly a usable `data`, so an operation that ran
+and an operation that failed arrive with the same status, and claim 4 has nothing to read.
+
+The rule: a non-empty `errors` array is a failure on every surface, whatever the status code and
+whatever `data` came with it, and the failure carries the partial `data`. `src/graphql.ts` holds
+the one reader, `readGraphqlResponse(body, field)`. It returns `data[field]` or throws
+`GraphqlError`, which carries `errors` and whatever `data` arrived. A `data[field]` of `null` that
+nobody complained about is a value. A `data[field]` that never arrived is a failure. Non-2xx never
+reaches the reader: a transport failure stays a transport failure, as already written.
+
+### Why not leave the client conventional and have the harness read the body
+
+That puts the knowledge in the thing we run and not in the thing the customer runs. The four
+claims exist to test a surface, not to compensate for one. Two of them, "CLI equals SDK JSON" and
+"MCP execute agrees with the SDK", compare surfaces to each other and never see the docs check, so
+a rule that lives only in the harness does not reach them at all. And a shipped client that returns
+a value from a call the server complained about is the quiet lie the rest of this compiler exists
+to prevent. Fidelity is the dominant property. It is not a property of the test bench.
+
+### Why not raise only when the requested field's data is absent
+
+It reads well and it does not survive contact with the code.
+
+The IR cannot answer the question. `wrapLike` re-applies a non-null wrapper only to a schema that
+carries `nullable`, and a named composite compiles to `{ kind: "ref", name }`, which does not. So
+`issue: Issue!` and a nullable `issue: Issue` produce the same `success` schema, and the reference
+server answers a missing entity with `data: { issue: null }` where the spec's null propagation
+wants `data: null`. A verdict that turns on that difference needs a nullability the IR does not
+carry and a propagation the server does not do. That is true on our own server before it is true
+on a customer's.
+
+The data does not carry the answer either. `test/graphql.test.ts` arms a resolver failure on
+`Issue.assignee` and compares the two bodies over real HTTP: the `data` is identical, because a
+nullable field reads null whether nobody was assigned or the resolver threw. Only `errors` differs.
+Separating the two means walking `errors[].path` against the emitted selection in four surfaces to
+answer what `errors.length` already answered.
+
+And it invents a third outcome. The CLI has an exit code and a JSON document. MCP execute has a
+result or an error. Carrying value-with-complaint across four surfaces means a GraphQL-only
+envelope, and then "CLI equals SDK JSON" is comparing a shape that exists for one input format.
+
+Its motive was right and is kept. The data is not discarded, it rides on the error as
+`GraphqlError.data`.
+
+### Raising is not the odd choice it looked like
+
+The premise that raising diverges from the ecosystem is wrong. `graphql-request` throws
+`ClientError` when `result.errors` is a non-empty array and hands the whole response, partial
+`data` included, to the error. Apollo Client's default `errorPolicy` is `none`, which discards the
+partial data and reports the error; keeping it is the opt-in `all`. Python `gql` raises
+`TransportQueryError` carrying both. Returning partial data on a complaint is the configured
+behavior, not the default.
+
+### What stage five must do to honor it
+
+1. Every emitter sends `{ query: document, variables: body }` and unwraps through one reader per
+   language, not four hand-written unwrappers.
+2. TypeScript and Python get the `GraphqlError` equivalent, carrying `errors` and the partial
+   `data`. The CLI exits non-zero and prints both. MCP execute returns an error result carrying
+   both.
+3. `errors` is never mapped onto a synthetic HTTP status. Retries key off status, 200 does not
+   retry, and a resolver failure dressed up as a 500 puts a mutation back on the wire. A lost read
+   is recoverable. A repeated `issueCreate` is not.
+4. "Documented examples run" needs no GraphQL branch. `runDocsExamples` reads the example process's
+   exit status, and under this rule an example that met `errors` exits non-zero.
+
+The reference server already answers the three shapes to test against: `errors` with no `data` for
+a document it refuses, `errors` with the field null for a missing entity, and `errors` beside
+usable data through `armFieldError`, which is fault injection in the same style as `armRateLimit`
+and `armConflict` because a resolver failure has no other way to happen on a server with no
+failing resolvers.
+
+## Code-mode MCP runs untrusted execute out of process (2026-08-25)
+
+The generated code-mode MCP evaluated caller JavaScript with `node:vm` and `timeout: 4000`,
+handing the code a live `client`, the `Client` class, and an `options` object that carried the
+bearer token. That is not a sandbox. Three reachable paths returned the token for the kit's live
+payments API: `options.token` and `client.options.token` were in the sandbox directly (TypeScript
+`private` is erased at runtime, and the field is enumerable, so `JSON.stringify(client)` leaked it
+too), and `this.constructor.constructor('return process')().env.LOCKSTEP_TOKEN` walked the
+sandbox global's host prototype to the host `Function` and read the environment. The timeout
+bounded duration, not access, and does not even bound async work: an escaped `async` function
+returns immediately.
+
+`node:vm` cannot be made a boundary while the sandbox holds a live client. In-vm literals are
+confined to the vm realm, but any host object placed in the sandbox reopens the host realm through
+`x.constructor.constructor`, and code mode exists to hand the code a live `client`. A membrane over
+every reachable object is the abandoned `vm2` design; blocking the one quoted escape while leaving
+`options.token` readable would look fixed and not be.
+
+Rejected: keep `vm` and remove the token from the same realm. False. Even with the token gone from
+the sandbox, the host escape yields the whole `process` (`fs`, `net`, `child_process`), which is
+worse than the token, so an in-process design cannot survive an attacker who knows it.
+
+Rejected: drop the sandbox and make `execute` refuse arbitrary source for a constrained call form
+the server validates against the IR. That gives up the composition that makes code mode worth
+having, and AGENTS.md holds code mode as a mode. Classic mode already is the validated-call answer
+and stays opt in.
+
+Chosen: run `search` and `execute` in a `worker_threads` worker whose environment carries no token.
+The worker's `fetch` is forwarded to the parent, which holds the token, attaches auth only when the
+request origin is the API's own, and performs the call. The default client is constructed with a
+public ambient marker (`__lockstep_ambient_credential__`) that the parent swaps for the real token;
+a client the caller builds without a token carries no marker and stays unauthenticated, so a
+deliberate 401 is still reachable and claim 3 still holds on the wire. An escape reaches a worker
+whose env and realm hold no credential, and the origin gate stops an escaped call from posting even
+the marker to another host. The environment is read per call, not at import, so the token is never
+captured in a module constant. The worker is created with `eval: true` from a static source and
+imports the generated `./sdk.ts`; the kit adds no dependency.
+
+Residual, stated plainly: the worker is a full Node realm, so escaped code can still read the
+machine's disk and open sockets under the same user, and can drive same-origin authenticated
+requests through the proxy during the 4s window. What it cannot do is read or exfiltrate the bearer
+token, which is the asset that moves money and persists. Containing filesystem and network reach
+needs OS-level sandboxing a portable generated kit cannot assume. A per-call worker costs a spawn
+plus an SDK import; a pool is the upgrade if throughput matters. SSE inside `execute` is buffered by
+the proxy, which the 4s cap already precluded for long streams. Classic mode never evaluated caller
+source and is unchanged.
+
+## Every shape gets a name, and the two truncation caps are gone (2026-08-25)
+
+`tsType` inlined every object into one expression, so it carried two caps whose only job
+was to stop that expression exploding: anything past depth 8 became `unknown`, and an object
+with more than 48 properties became `Record<string, unknown>`. Neither had a test. They were
+not two decisions, they were one design choice showing twice. On Adyen's Checkout spec the
+second cap turned `CreateCheckoutSessionRequest`, a 63 property payment body, into an open
+map. That is not a style problem, that is the request body of a payment being untyped.
+
+An object with at least one property now registers its rendered body in the emitter's type
+registry and returns the name. The root is the surface namespace, plus the method alias,
+plus `Response`, `Body`, `Params`, or `Error`; each step down appends the property name, or
+`Item` through an array, or the status code under `Error`. `PaymentsListResponseDataItem`
+is ugly and unambiguous, which is what a lockfile based product needs.
+
+Names come from the position, never from a counter over the file. The namespace and alias
+pair is unique by construction where the resource name was not, so the
+`TransfersCreateBody_2` family is retired: two writes in one shape pass resource under two
+namespaces now read `CancelsCreateBody` and `RefundsCreateBody`. A suffix that moved when an
+unrelated operation was added would have broken `lockstep.lock` and `diff`. Suffixes that
+remain come from two component schemas in the spec sharing a base name, which we keep,
+because merging them would be a lie about two different types.
+
+Recursion terminates on schema identity rather than on a depth counter. A schema already
+open on the path closes on its own name, so a cycle compiles as a recursive interface
+instead of being cut to `unknown` at an arbitrary depth.
+
+Union variants are not hoisted. A member of a `oneOf` has no property name to be named
+after, and a positional name would move when the spec reorders the union.
+
+Python is the same layer, not a second one. `pyType` takes the same context and registers a
+TypedDict under the same name, so both kits name one shape one way. Placement is not order
+sensitive: a class body annotation is a string under `from __future__ import annotations`,
+and the functional `TypedDict(...)` form, which is evaluated at import, quotes what it names.
+
+Two things follow only because each shape is now written once. `Operation.errorBodies` holds
+the declared 4xx, 5xx, and `default` schemas, so `ApiError.body: unknown` has a name to be
+cast to, and property prose from the spec is emitted as field doc comments. Both would have
+been copied at every use site under the old design. Python gets the error alias and not the
+prose: a TypedDict field has nowhere to put a docstring.

@@ -55,6 +55,7 @@ export interface ServeHandle {
   armRateLimit: (method: string, path: string) => void;
   armConflict: (method: string, path: string) => void;
   armHang: (method: string, path: string) => void;
+  armFieldError: (field: string, key: string) => void;
   reset: () => void;
 }
 
@@ -596,6 +597,7 @@ export async function startReferenceServer(
   let pending429: { method: string; path: string } | undefined;
   let pending409: { method: string; path: string } | undefined;
   let pendingHang: { method: string; path: string } | undefined;
+  let pendingFieldError: { field: string; key: string } | undefined;
 
   const reset = () => {
     stores.clear();
@@ -603,6 +605,7 @@ export async function startReferenceServer(
     pending429 = undefined;
     pending409 = undefined;
     pendingHang = undefined;
+    pendingFieldError = undefined;
     for (const resource of ir.resources) {
       const store = new Map<string, Record<string, unknown>>();
       stores.set(resource.name, store);
@@ -658,6 +661,20 @@ export async function startReferenceServer(
     const notFound = (message: string) => send(200, { data: { [field!]: null }, errors: [{ message }] });
     const lookup = (value: unknown) => (value === undefined || value === null ? undefined : store.get(String(value)));
 
+    /** An armed resolver failure on a nullable field: the entity still resolves, the
+     *  field is null, and `errors` names its path. It is the only shape that carries
+     *  usable data next to a complaint, so it is the shape the response rule turns on. */
+    const ok = (payload: unknown) => {
+      const body: Record<string, unknown> = { data: { [field!]: payload } };
+      if (pendingFieldError && pendingFieldError.field === field) {
+        const { key } = pendingFieldError;
+        pendingFieldError = undefined;
+        if (isRecord(payload)) payload[key] = null;
+        body.errors = [{ message: `resolver failed for ${key}`, path: [field, key] }];
+      }
+      return send(200, body);
+    };
+
     if (op.kind === "list") {
       let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
       const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
@@ -670,16 +687,16 @@ export async function startReferenceServer(
       const start = Math.max(0, Number(variables[op.pagination?.param ?? "after"] ?? 0) || 0);
       const slice = rows.slice(start, start + pageSize);
       const hasMore = start + pageSize < rows.length;
-      return send(200, { data: { [field!]: wrapConnection(op, slice, hasMore ? String(start + pageSize) : null, ir.schemas) } });
+      return ok(wrapConnection(op, slice, hasMore ? String(start + pageSize) : null, ir.schemas));
     }
 
     if (op.kind === "get") {
       if (!op.body) {
-        return send(200, { data: { [field!]: shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) }) } });
+        return ok(shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) }));
       }
       const record = lookup(variables.id);
       if (!record) return notFound(`Entity not found: ${resource.singular}`);
-      return send(200, { data: { [field!]: shapeSuccess(op.success, ir.schemas, { index: 1, overlay: record }) } });
+      return ok(shapeSuccess(op.success, ir.schemas, { index: 1, overlay: record }));
     }
 
     if (op.kind === "create") {
@@ -688,7 +705,7 @@ export async function startReferenceServer(
       counters.set(resource.name, n);
       const entity = { ...seedRecord(resource, n, ir.schemas), ...input };
       store.set(String(entity.id), entity);
-      return send(200, { data: { [field!]: mutationPayload(op, entity) } });
+      return ok(mutationPayload(op, entity));
     }
 
     if (op.kind === "update") {
@@ -697,18 +714,18 @@ export async function startReferenceServer(
       const input = isRecord(variables.input) ? variables.input : variables;
       const next = { ...record, ...input, id: record.id };
       store.set(String(next.id), next);
-      return send(200, { data: { [field!]: mutationPayload(op, next) } });
+      return ok(mutationPayload(op, next));
     }
 
     if (op.kind === "delete") {
       const record = lookup(variables.id);
       if (!record) return notFound(`Entity not found: ${resource.singular}`);
       store.delete(String(record.id));
-      return send(200, { data: { [field!]: mutationPayload(op, record) } });
+      return ok(mutationPayload(op, record));
     }
 
     const record = lookup(variables.id);
-    return send(200, { data: { [field!]: mutationPayload(op, record ?? {}) } });
+    return ok(mutationPayload(op, record ?? {}));
   };
 
   /** A mutation answers with a payload wrapper, not with the entity. */
@@ -895,6 +912,9 @@ export async function startReferenceServer(
     },
     armHang: (method, path) => {
       pendingHang = { method, path };
+    },
+    armFieldError: (field, key) => {
+      pendingFieldError = { field, key };
     },
     reset,
     close: () =>

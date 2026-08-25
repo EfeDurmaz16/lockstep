@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { declarationPathsForPackage } from "./adapt-declarations.js";
+import { declarationPathsForPackage, hasDeclarations } from "./adapt-declarations.js";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -48,10 +48,6 @@ export interface PolarOfficialRoute {
   get?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function camelIdent(raw: string): string {
   return raw.replace(/[-_]([a-zA-Z0-9])/g, (_, letter: string) => letter.toUpperCase());
 }
@@ -67,40 +63,6 @@ export function lastStaticSegment(path: string): string {
 
 function normalizeKey(value: string): string {
   return value.toLowerCase().replace(/[-_.:]/g, "");
-}
-
-export function walkExports(value: unknown, prefix = "", depth = 0): string[] {
-  if (depth > 3 || value == null) return [];
-  if (value === Object.prototype || value === Function.prototype) return [];
-  if (typeof value === "function") {
-    const names = prefix ? [prefix] : [];
-    if (value.prototype) names.push(...walkExports(value.prototype, prefix, depth + 1));
-    return [...new Set(names)];
-  }
-  if (typeof value !== "object") return [];
-  const out: string[] = [];
-  const keys = [...new Set([...Object.getOwnPropertyNames(value), ...Object.keys(value)])];
-  for (const key of keys) {
-    if (key === "constructor" || key === "prototype" || key.startsWith("_")) continue;
-    let child: unknown;
-    try {
-      child = (value as Record<string, unknown>)[key];
-    } catch {
-      continue;
-    }
-    const next = prefix ? `${prefix}.${key}` : key;
-    if (typeof child === "function") {
-      out.push(next);
-      if (depth < 3) out.push(...walkExports(child, next, depth + 1));
-    } else if (isRecord(child)) {
-      out.push(...walkExports(child, next, depth + 1));
-    }
-  }
-  return [...new Set(out)];
-}
-
-export function exportTreeFromModule(mod: unknown): ExportTree {
-  return treeFromPaths(walkExports(mod));
 }
 
 export function treeFromPaths(paths: string[]): ExportTree {
@@ -420,55 +382,11 @@ export function installPublished(pkg: string, language: "ts" | "py", sandbox = j
   return sandbox;
 }
 
-// Mirrors walkExports, but runs inside a token-free subprocess so untrusted
-// package code never executes in the Lockstep process.
-const NPM_WALK_SCRIPT = `
-const { createRequire } = require("node:module");
-const req = createRequire(process.argv[1] + "/package.json");
-const mod = req(process.argv[2]);
-const seen = new Set();
-function walk(v, prefix, depth) {
-  if (depth > 3 || v == null) return;
-  if (v === Object.prototype || v === Function.prototype) return;
-  if (typeof v === "function") {
-    if (prefix) seen.add(prefix);
-    if (v.prototype) walk(v.prototype, prefix, depth + 1);
-    return;
-  }
-  if (typeof v !== "object") return;
-  const keys = new Set([...Object.getOwnPropertyNames(v), ...Object.keys(v)]);
-  for (const key of keys) {
-    if (key === "constructor" || key === "prototype" || key.startsWith("_")) continue;
-    let child;
-    try { child = v[key]; } catch { continue; }
-    const next = prefix ? prefix + "." + key : key;
-    if (typeof child === "function") { seen.add(next); if (depth < 3) walk(child, next, depth + 1); }
-    else if (child && typeof child === "object" && !Array.isArray(child)) walk(child, next, depth + 1);
-  }
-}
-walk(mod, "", 0);
-console.log(JSON.stringify([...seen]));
-`;
-
-function runtimeNpmTree(sandbox: string, pkg: string): ExportTree {
-  const pkgDir = resolveAdaptPackageDir(sandbox, pkg) ?? sandbox;
-  const result = spawnSync(process.execPath, ["-e", NPM_WALK_SCRIPT, pkgDir, "."], {
-    encoding: "utf8",
-    env: scrubbedEnv(),
-  });
-  if (result.status !== 0) throw wrapNpmIntrospectError(result.stderr || "npm introspect failed");
-  return treeFromPaths(JSON.parse(result.stdout) as string[]);
-}
-
 export const UNBUILT_PACKAGE_ERROR =
-  "unbuilt package: no dist and no usable TypeScript declarations. Use a built install or --from-dir with .d.ts files.";
+  "unbuilt package: no TypeScript declarations to read. adapt reads .d.ts and never instantiates the client, so an untyped package has no surface to draft from. Use a built install, --from-dir with .d.ts files, or --exports with a reviewed tree.";
 
-function wrapNpmIntrospectError(text: string): Error {
-  if (/MODULE_NOT_FOUND|Cannot find module/i.test(text)) {
-    return new Error(UNBUILT_PACKAGE_ERROR);
-  }
-  return new Error(text);
-}
+export const EMPTY_CLIENT_SURFACE_ERROR =
+  "the package ships declarations but no client class is reachable from its type entry. adapt will not fall back to matching names against whatever symbols it can see. Pass --exports with a reviewed tree.";
 
 function resolveAdaptPackageDir(sandbox: string, pkg: string): string | undefined {
   const nested = join(sandbox, "node_modules", ...pkg.split("/"));
@@ -477,62 +395,16 @@ function resolveAdaptPackageDir(sandbox: string, pkg: string): string | undefine
   return undefined;
 }
 
-function exportTarget(value: unknown): string | undefined {
-  if (typeof value === "string") return value.endsWith(".d.ts") ? undefined : value;
-  if (!isRecord(value)) return undefined;
-  for (const key of ["default", "require", "import", "node"]) {
-    const inner = exportTarget(value[key]);
-    if (inner) return inner;
-  }
-  return undefined;
-}
-
-function packageJsEntry(pkgDir: string): string | undefined {
-  try {
-    const manifest = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as Record<string, unknown>;
-    if (typeof manifest.exports === "string") {
-      return manifest.exports.endsWith(".d.ts") ? undefined : manifest.exports;
-    }
-    if (isRecord(manifest.exports)) {
-      const root = manifest.exports["."] ?? manifest.exports;
-      const target = exportTarget(root);
-      if (target) return target;
-    }
-    if (typeof manifest.main === "string") return manifest.main;
-    if (typeof manifest.module === "string") return manifest.module;
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
-function jsEntryExists(pkgDir: string): boolean {
-  const entry = packageJsEntry(pkgDir);
-  if (!entry) return existsSync(join(pkgDir, "index.js"));
-  return existsSync(join(pkgDir, entry));
-}
-
 export function flattenExportTree(tree: ExportTree): string[] {
   return flattenTree(tree);
 }
 
 export function introspectNpm(sandbox: string, pkg: string): ExportTree {
   const pkgDir = resolveAdaptPackageDir(sandbox, pkg);
-  const declared = pkgDir ? treeFromPaths(declarationPathsForPackage(pkgDir, sandbox)) : {};
-  const declaredCount = flattenTree(declared).length;
-  if (declaredCount >= 8) return declared;
-  if (!pkgDir || !jsEntryExists(pkgDir)) {
-    if (declaredCount > 0) return declared;
-    throw new Error(UNBUILT_PACKAGE_ERROR);
-  }
-  try {
-    const runtime = runtimeNpmTree(sandbox, pkg);
-    return flattenTree(runtime).length > declaredCount ? runtime : declared;
-  } catch (error) {
-    if (declaredCount > 0) return declared;
-    if (error instanceof Error) throw wrapNpmIntrospectError(error.message);
-    throw error;
-  }
+  if (!pkgDir) throw new Error(`${pkg}: ${UNBUILT_PACKAGE_ERROR}`);
+  const declared = treeFromPaths(declarationPathsForPackage(pkgDir, sandbox));
+  if (flattenTree(declared).length > 0) return declared;
+  throw new Error(`${pkg}: ${hasDeclarations(pkgDir) ? EMPTY_CLIENT_SURFACE_ERROR : UNBUILT_PACKAGE_ERROR}`);
 }
 
 export function introspectPython(sandbox: string, moduleName: string): ExportTree {
