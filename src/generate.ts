@@ -1168,7 +1168,9 @@ ${wrap}`;
       const nextPage = Number(nextValue);
       if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
       pageNo = nextPage;`
-      : `      if (${limitKey ? "rows.length < Number(limit)" : "rows.length === 0"}) break;
+      // Stop on an empty page, never a short one: a server that caps per_page below the
+      // requested value returns a short-but-full page with more to come.
+      : `      if (rows.length === 0) break;
       pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
@@ -1266,7 +1268,8 @@ ${yieldRows(8)}${wrap}`;
             if next_page <= page_no:
                 break
             page_no = next_page`
-      : `            if ${limitKey ? "len(rows) < int(limit)" : "not rows"}:
+      // Stop on an empty page, never a short one (a capped per_page returns a short full page).
+      : `            if not rows:
                 break
             page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}):

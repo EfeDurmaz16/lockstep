@@ -154,6 +154,58 @@ describe("faz3 bug 2: paginator drives the declared continuation param, not a ph
   });
 });
 
+const pageSpec = {
+  openapi: "3.0.0",
+  info: { title: "Repos API", version: "1" },
+  paths: {
+    "/repos": {
+      get: {
+        operationId: "listRepos",
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer" } },
+          { name: "per_page", in: "query", schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "ok",
+            content: {
+              "application/json": {
+                schema: { type: "array", items: { type: "object", properties: { id: { type: "integer" } } } },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+describe("faz3 bug 5: page paginator terminates on an empty page, not a short page", () => {
+  it("keeps walking when the server caps per_page below the requested value", async () => {
+    const { make } = buildClient("repos", pageSpec);
+    const all = [1, 2, 3, 4, 5];
+    const CAP = 2; // server caps per_page at 2, whatever the client asks for
+    const server = await recordingServer((req, res) => {
+      const u = new URL(req.url ?? "/", "http://127.0.0.1");
+      const page = Number(u.searchParams.get("page") ?? "1");
+      const size = Math.min(Number(u.searchParams.get("per_page") ?? "30"), CAP);
+      const start = (page - 1) * size;
+      const slice = server.hits.length > 10 ? [] : all.slice(start, start + size);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(slice.map((id) => ({ id }))));
+    });
+    try {
+      const client = await make(server.url);
+      const ids: number[] = [];
+      for await (const row of client.repos.paginate({ per_page: 3 })) ids.push(row.id);
+      // A page shorter than the requested per_page is not the last page when the server caps.
+      expect(ids).toEqual([1, 2, 3, 4, 5]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 const textSpec = {
   openapi: "3.0.0",
   info: { title: "Zen API", version: "1" },
