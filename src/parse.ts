@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, normalize, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { HTTP_METHODS } from "./ir.js";
+import { HTTP_METHODS, bodyEncodingForContentType } from "./ir.js";
 import type {
   ApiIR,
   AuthScheme,
+  BodyEncoding,
   Discriminator,
   HttpMethod,
   Omission,
@@ -431,6 +432,28 @@ function webhooksFromDoc(doc: Json): Webhook[] {
   return events;
 }
 
+function isScalarSchema(schema: Schema): boolean {
+  return (
+    schema.kind === "string" ||
+    schema.kind === "number" ||
+    schema.kind === "integer" ||
+    schema.kind === "boolean" ||
+    schema.kind === "any"
+  );
+}
+
+/**
+ * A form body is flat-encodable when every field is a scalar. Nested objects and
+ * arrays need Stripe-style bracket notation (`card[number]=x`), which the emitters
+ * do not generate yet, so a nested form body is refused rather than flat-encoded
+ * into wrong bytes.
+ */
+function isFlatFormBody(schema: Schema): boolean {
+  if (schema.kind === "any") return true;
+  if (schema.kind !== "object") return false;
+  return Object.values(schema.properties).every(isScalarSchema);
+}
+
 export function parseOpenApi(
   source: string,
   text: string,
@@ -469,6 +492,7 @@ export function parseOpenApi(
     headerParams: Operation["headerParams"];
     cookieParams: Operation["cookieParams"];
     body?: Schema;
+    bodyEncoding?: BodyEncoding;
     success: Schema;
     successStatus: number;
     successDescription?: string;
@@ -526,10 +550,27 @@ export function parseOpenApi(
         pathParams.push({ name, schema: { kind: "string" as const, nullable: false }, required: true });
       }
       const requestBody = deref(doc, op.requestBody);
-      const bodyContent = isRecord(requestBody) && isRecord(requestBody.content)
-        ? requestBody.content["application/json"] ?? Object.values(requestBody.content)[0]
-        : undefined;
-      if (!body && isRecord(bodyContent)) body = schemaFromOpenApi(doc, bodyContent.schema);
+      const contentMap = isRecord(requestBody) && isRecord(requestBody.content) ? requestBody.content : undefined;
+      let bodyEncoding: BodyEncoding | undefined;
+      if (!body && contentMap) {
+        const entries = Object.entries(contentMap);
+        // Prefer a content-type we can send; fall back to the first declared so an
+        // unsupported-only body is named in `omitted` instead of silently sent as JSON.
+        const chosen = entries.find(([ct]) => bodyEncodingForContentType(ct) !== undefined) ?? entries[0];
+        if (chosen) {
+          const [contentType, media] = chosen;
+          bodyEncoding = bodyEncodingForContentType(contentType);
+          if (bodyEncoding === undefined) {
+            omitted.push({ method, path, reason: `request body content-type ${contentType} is not supported` });
+            continue;
+          }
+          body = isRecord(media) ? schemaFromOpenApi(doc, media.schema) : { kind: "any" };
+          if (bodyEncoding === "form" && !isFlatFormBody(body)) {
+            omitted.push({ method, path, reason: "form body has nested fields; bracket-notation encoding is not generated yet" });
+            continue;
+          }
+        }
+      }
       const success = successFromResponses(doc, op.responses);
       pending.push({
         path,
@@ -542,6 +583,7 @@ export function parseOpenApi(
         headerParams,
         cookieParams,
         body,
+        bodyEncoding,
         success: success.schema,
         successStatus: success.status,
         successDescription: success.description,
@@ -580,6 +622,7 @@ export function parseOpenApi(
       headerParams: item.headerParams,
       cookieParams: item.cookieParams,
       body: item.body,
+      bodyEncoding: item.bodyEncoding,
       success: item.success,
       successStatus: item.successStatus,
       destructive: item.method === "delete",
@@ -668,7 +711,24 @@ function stampNamedSchemas(ir: ApiIR): void {
   }
 }
 
-const CURSOR_QUERY = new Set(["cursor", "starting_after", "after"]);
+const CURSOR_QUERY = new Set([
+  "cursor",
+  "starting_after",
+  "after",
+  "page_token",
+  "pageToken",
+  "next_token",
+  "nextToken",
+  "next_cursor",
+  "nextCursor",
+  "continuation",
+  "continuationToken",
+  "next",
+]);
+// Timestamp-style continuation params. Only treated as the cursor when no explicit
+// cursor/page/offset param exists, and only in this order, so a `since`/`before`
+// date *filter* on a page-numbered list (e.g. GitHub /user/repos) never wins over `page`.
+const TIME_CURSOR_QUERY = ["until", "since", "before"];
 const PAGE_QUERY = new Set(["page"]);
 const OFFSET_QUERY = new Set(["offset"]);
 const LIMIT_QUERY = new Set(["limit", "per_page", "page_size", "pageSize"]);
@@ -688,11 +748,19 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
   const page = op.queryParams.find((param) => PAGE_QUERY.has(param.name));
   const offset = op.queryParams.find((param) => OFFSET_QUERY.has(param.name));
   const limit = op.queryParams.find((param) => LIMIT_QUERY.has(param.name));
-  if (!cursor && !page && !offset && !limit) return undefined;
-  const style = cursor ? "cursor" : page ? "page" : offset ? "offset" : "cursor";
+  // A timestamp continuation only counts when nothing more explicit is declared.
+  const timeCursor = cursor || page || offset
+    ? undefined
+    : TIME_CURSOR_QUERY.map((name) => op.queryParams.find((param) => param.name === name)).find(Boolean);
+  const continuation = cursor ?? timeCursor;
+  // No continuation, page, or offset param means there is no declared way to reach page 2.
+  // A limit alone paginates nothing, so emit a single-fetch walker rather than inventing a
+  // `cursor` query key the spec never declared (which loops forever against a real server).
+  if (!continuation && !page && !offset) return undefined;
+  const style = continuation ? "cursor" : page ? "page" : "offset";
   return {
     style,
-    param: (cursor ?? page ?? offset)?.name ?? "cursor",
+    param: (continuation ?? page ?? offset)!.name,
     limitParam: limit?.name,
     itemsPath: listItemsPath(op.success, schemas),
     cursorPath: listCursorPath(op.success, schemas),

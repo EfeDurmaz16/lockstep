@@ -109,11 +109,21 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [openapi] [--limit N]
+lockstep check [openapi] --against <url> [--token T] [--header 'K: V']
+lockstep check [openapi] --emulate <service>
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
 First form generates surfaces, starts a reference server, and proves
 the four claims: SDK equals HTTP, CLI --json equals the SDK, MCP
 execute equals the SDK, and documented examples match that JSON.
+
+--against proves claim one against an independent HTTP oracle instead
+of the spec-derived reference server, so a shared spec blind spot cannot
+score green. Operations the oracle does not implement (404 or 501) are
+recorded as emulator gaps and never fail the run. Client, generated
+server, and oracle vote; the oracle wins ties. GET operations only.
+--emulate stands one up with the optional emulate peer, or points you
+back at --against when it is not installed.
 
 Names which claim failed. Exit 1 on a real break.
 That is not a published-client audit. Use audit for that.

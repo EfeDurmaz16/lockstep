@@ -18,5 +18,6 @@ export { findProject, loadProjectFile } from "./project.js";
 export { diffIr, formatImpact, impactExitCode, observeImpact } from "./impact.js";
 export { startReferenceServer } from "./serve.js";
 export { runLocalCheck } from "./check.js";
+export { runOracleCheck, formatOracleCheck, withEmulator } from "./oracle-check.js";
 export { formatFailures } from "./format.js";
 export { NORMALIZE_RULES } from "./normalize.js";

@@ -444,6 +444,79 @@ If it lands later it is `Pagination.morePath`, filled by a `MORE_KEYS` scan over
 `CURSOR_ENVELOPES` holders, breaking only on an explicit `false`, emitted by the reference server
 and read by `pageExhausted` so the oracle and the client agree.
 
+## The request body carries its content-type, and an unencodable body is refused (2026-08-25)
+
+Parsing collapsed every request body to `op.body` with no encoding, so a spec whose body is
+`application/x-www-form-urlencoded` still emitted `JSON.stringify` with `content-type:
+application/json` in every client. The reference server read the same JSON, so the four claims
+passed on the wrong wire: a closed-loop miss where two spec-derived surfaces agreed on a format no
+real Stripe or Twilio endpoint accepts, and the generated client could not make one write call.
+
+`Operation.bodyEncoding` (`json` or `form`, absent means json) is the one decision, produced by
+`bodyEncodingForContentType` in `src/ir.ts` next to `HTTP_METHODS`. The parser reads it, and every
+surface that sends a body reads it once: TypeScript with `URLSearchParams`, both Python clients and
+the harness oracle with `urllib.parse.urlencode`, Go with `url.Values`, and the CLI and MCP through
+the same generated method. The reference server parses a request by its incoming `Content-Type`, so
+a form write round-trips as form fields instead of one garbage JSON key. `test/form-encoding.test.ts`
+drives HTTP, TypeScript, both Python clients, and the CLI against a real server and asserts the form
+Content-Type on the wire, not just that the surfaces agree.
+
+A body whose content-type the compiler cannot send, `multipart/form-data` and
+`application/octet-stream`, is recorded on `ir.omitted` and named by `inspect`, `check`, and the
+generated README, never sent as JSON. The silent JSON fallback was half the bug.
+
+Flat form fields only. Stripe sends deep bracket notation (`card[number]=x`, `items[0][price]=y`),
+and a flat `urlencode` of a nested object serializes to `[object Object]`, which is a silent wrong
+wire, worse than a named gap. So a form body with any non-scalar field is refused into `ir.omitted`
+with that reason rather than flat-encoded wrong. Bracket-nested encoding is the follow-up: it needs
+a recursive encoder shared by the emitters and the harness oracle, a matching parser on the
+reference server, and its own conformance test proving the nested round trip against a real Stripe
+sandbox before any nested form op is generated again.
+
+## An independent oracle breaks the spec-shared blind spot (2026-08-25)
+
+The four claims prove the client against a reference server we generate from the same spec that
+generated the client. That is a closed loop: a spec misread lands on both sides, both misread it
+the same way, and `compare` scores it green. This shipped. A paginator and the reference server
+shared one blind spot, both stopped at page one, and the run was green. A server written by humans
+from the real API, not derived from the spec, is the tie-breaker.
+
+`check --against <url>` proves the claims against that independent oracle. `check --emulate
+<service>` drives the optional `emulate` peer (github.com/vercel-labs/emulate) to stand one up; it
+is a peer, never a hard dependency, because it is fourteen services and heavy, and when it is not
+installed the flag fails with a message pointing at `--against`.
+
+Two phases. Phase one discovers coverage: the oracle implements only a subset of the spec, so we
+probe which operations it answers. A 404 or 501 (or a transport error against an otherwise
+reachable oracle) is an emulator gap, recorded, out of the vote, and unable to fail the run. This
+is the load-bearing safety: the oracle's incompleteness must never cause a false red. The whole
+oracle being unreachable is the one hard error, so a dead URL fails loudly instead of passing
+green on zero covered operations.
+
+Phase two votes on covered operations across three sources: the generated client (SDK), the
+generated reference server, and the independent oracle. The oracle is the heavier vote because it
+is written from real behavior and we are new.
+
+| client vs oracle | reference server vs oracle | verdict |
+| --- | --- | --- |
+| agree | agree | green |
+| agree | disagree | red, our reference-server bug |
+| disagree | (either) | red, client bug |
+
+The generated server alone can never outvote the independent oracle on a covered operation: when
+the client agrees with the oracle and the server disagrees, the server is wrong, not the oracle.
+When the client agrees with the generated server but both disagree with the oracle, the oracle
+still wins and it is a client bug.
+
+Scope held deliberately: the vote runs GET operations only. Reads are where the oracle-as-truth
+matters and a read never mutates the caller's live oracle, matching the GET-only rule `patrol` and
+`diff --observe` already follow. The vote reuses `harness.compare`, twice over the same oracle
+observations (client as other, then reference server as other), rather than a second comparator.
+Spec-vs-oracle schema findings are reported informational, not a vote: they are a spec problem, not
+one of the three sources disagreeing. Claims 2 through 4 (CLI, MCP, docs) are unchanged and stay on
+the local check; the independent oracle changes what claim one calls truth, which is the claim the
+blind spot lived in.
+
 ## The strict typecheck runs where the kit is consumed, and an unrunnable gate is a FAIL (2026-08-25)
 
 PR #9 made claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one

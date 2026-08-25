@@ -1,0 +1,130 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import { formatInspect } from "../src/adapter.js";
+import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
+import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { operationsOf } from "../src/ir.js";
+import { parseOpenApi } from "../src/parse.js";
+import { startReferenceServer } from "../src/serve.js";
+import { writeGenerated } from "../src/write.js";
+
+const FORM_SPEC = `openapi: 3.0.0
+info: { title: Formy, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /widgets:
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                color: { type: string }
+      responses:
+        "200":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, color]
+                properties:
+                  name: { type: string }
+                  color: { type: string }
+`;
+
+const UNSUPPORTED_SPEC = `openapi: 3.0.0
+info: { title: Uploady, version: "1" }
+paths:
+  /uploads:
+    post:
+      operationId: createUpload
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary } } }
+      responses: { "200": { description: ok } }
+  /nested:
+    post:
+      operationId: createNested
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                card:
+                  type: object
+                  properties: { number: { type: string } }
+      responses: { "200": { description: ok } }
+`;
+
+describe("form-urlencoded request bodies", () => {
+  it("records the body encoding on the operation", () => {
+    const op = operationsOf(parseOpenApi("form", FORM_SPEC)).find((item) => item.id === "createWidget");
+    expect(op?.bodyEncoding).toBe("form");
+  });
+
+  it("omits an unsupported content-type and a nested form body instead of sending them as JSON", () => {
+    const ir = parseOpenApi("unsupported", UNSUPPORTED_SPEC);
+    expect(operationsOf(ir)).toHaveLength(0);
+    expect(ir.omitted).toEqual([
+      { method: "post", path: "/uploads", reason: "request body content-type multipart/form-data is not supported" },
+      { method: "post", path: "/nested", reason: "form body has nested fields; bracket-notation encoding is not generated yet" },
+    ]);
+    expect(formatInspect(ir)).toContain("multipart/form-data is not supported");
+  });
+
+  it("agrees across HTTP, TypeScript, and both Python clients on the form wire", async () => {
+    const ir = parseOpenApi("form", FORM_SPEC);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-form-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const server = await startReferenceServer(ir);
+    const body = { name: "gizmo", color: "blue" };
+    const steps: Step[] = [{ name: "create widget", operationId: "createWidget", args: {}, body }];
+    const previousUrl = process.env.LOCKSTEP_BASE_URL;
+    process.env.LOCKSTEP_BASE_URL = server.url;
+    try {
+      const http = await runHttp(ir, steps, server.url);
+      expect(http[0]?.error).toBeUndefined();
+      // The oracle sends the form wire, and the reference server echoes the parsed
+      // fields back. A body dropped or mis-encoded would not round-trip "gizmo".
+      expect(http[0]?.request?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
+      expect((http[0]?.value as { name?: string }).name).toBe("gizmo");
+
+      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
+      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
+      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, server.url);
+      expect(ts[0]?.error).toBeUndefined();
+      expect(py[0]?.error).toBeUndefined();
+      expect(pyAsync[0]?.error).toBeUndefined();
+      // The generated clients must actually send the form Content-Type, not JSON.
+      expect(ts[0]?.request?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
+      expect(py[0]?.request?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
+      expect(compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches).toEqual([]);
+
+      // The CLI drives the same SDK method, so it inherits the form wire.
+      const cli = await promisify(execFile)(
+        process.execPath,
+        [join(dir, "cli.ts"), "widgets", "create", "--body", JSON.stringify(body), "--json"],
+        { env: { ...process.env, LOCKSTEP_BASE_URL: server.url } },
+      );
+      expect(cli.stderr).toBe("");
+      expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);
+    } finally {
+      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
+      else process.env.LOCKSTEP_BASE_URL = previousUrl;
+      await server.close();
+    }
+  });
+});

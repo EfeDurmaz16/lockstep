@@ -68,6 +68,19 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
+/**
+ * Parse a request body by its Content-Type so the reference server round-trips
+ * whatever a generated client actually sent. A form-encoded write is read as
+ * form fields, not JSON.parsed into a single garbage key.
+ */
+function parseBody(req: IncomingMessage, raw: string): Record<string, unknown> {
+  const ct = String(req.headers["content-type"] ?? "");
+  if (ct.includes("application/x-www-form-urlencoded")) {
+    return Object.fromEntries(new URLSearchParams(raw));
+  }
+  return JSON.parse(raw) as Record<string, unknown>;
+}
+
 function compilePath(path: string): { regex: RegExp; names: string[] } {
   const names: string[] = [];
   const source = path.replace(/\{([^}]+)\}/g, (_, name: string) => {
@@ -831,7 +844,7 @@ export async function startReferenceServer(
 
       if (op.kind === "create") {
         const raw = (await readBody(req)) || "{}";
-        const body = JSON.parse(raw) as Record<string, unknown>;
+        const body = parseBody(req, raw);
         const invalid = bodyError(body, op.body, ir.schemas, true);
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const n = (counters.get(resource.name) ?? 0) + 1;
@@ -857,7 +870,7 @@ export async function startReferenceServer(
         const record = lookup(id);
         if (!record) return send(notFoundStatus(op), { error: "not_found" });
         const raw = (await readBody(req)) || "{}";
-        const body = JSON.parse(raw) as Record<string, unknown>;
+        const body = parseBody(req, raw);
         const invalid = bodyError(body, op.body, ir.schemas, false);
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
@@ -878,7 +891,7 @@ export async function startReferenceServer(
       if (id && !record) return send(notFoundStatus(op), { error: "not_found" });
       if (op.successStatus === 204) return send(204);
       const raw = req.method === "GET" ? "{}" : (await readBody(req)) || "{}";
-      const body = JSON.parse(raw) as Record<string, unknown>;
+      const body = parseBody(req, raw);
       if (!usableSuccess(op.success, ir.schemas)) {
         return send(op.successStatus || 200, { ok: true });
       }

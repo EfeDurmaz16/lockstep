@@ -156,7 +156,16 @@ function joinUrl(baseUrl: string, path: string): URL {
   return new URL(`${baseUrl.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
 }
 
-function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL): Record<string, string> {
+function encodeRequestBody(body: unknown, form: boolean): string {
+  if (!form) return JSON.stringify(body);
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    if (value !== undefined && value !== null) params.set(key, String(value));
+  }
+  return params.toString();
+}
+
+function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL, form = false): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
@@ -178,7 +187,7 @@ function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL
       headers.authorization = `Bearer ${token}`;
     }
   }
-  if (hasBody) headers["content-type"] = "application/json";
+  if (hasBody) headers["content-type"] = form ? "application/x-www-form-urlencoded" : "application/json";
   return headers;
 }
 
@@ -206,7 +215,8 @@ export async function runHttp(
         if (value !== undefined) url.searchParams.set(key, String(value));
       }
     }
-    const headers = authHeaders(api, options, step.body !== undefined, url);
+    const form = op.bodyEncoding === "form";
+    const headers = authHeaders(api, options, step.body !== undefined, url, form);
     const request: RequestTrace = {
       method: op.method.toUpperCase(),
       url: url.toString(),
@@ -224,7 +234,7 @@ export async function runHttp(
       const response = await fetch(url, {
         method: op.method.toUpperCase(),
         headers,
-        body: step.body === undefined ? undefined : JSON.stringify(step.body),
+        body: step.body === undefined ? undefined : encodeRequestBody(step.body, form),
       });
       const text = await response.text();
       const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
@@ -293,7 +303,7 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   return {
     method: op.method.toUpperCase(),
     url: url.toString(),
-    headers: authHeaders(api, options, step.body !== undefined, url),
+    headers: authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding === "form"),
     body: step.body,
   };
 }
