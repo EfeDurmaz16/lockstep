@@ -59,7 +59,7 @@ function materialize(value: unknown): unknown {
   return value;
 }
 
-function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
+export function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
   return scenarios
     .filter((item) => item.reason !== "delete")
     .filter((item) => item.needsHuman.every((need) => need === "body"))
