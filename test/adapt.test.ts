@@ -11,6 +11,7 @@ import {
   introspectNpm,
   loadRegistry,
   mapOpsToExports,
+  mappedTarget,
   formatAdapt,
   matchingRegistryPackages,
   publishedInstallError,
@@ -25,7 +26,12 @@ import {
 import { POLAR_OFFICIAL_ROUTES } from "../src/polar-official.js";
 import { POLAR_OFFICIAL_PY_ROUTES } from "../src/polar-python.js";
 import { parseOpenApi } from "../src/parse.js";
-import { declarationPathsFromPackage, declarationPathsFromText, fileNamespace } from "../src/adapt-declarations.js";
+import {
+  declarationPathsFromEntry,
+  declarationPathsFromPackage,
+  declarationPathsFromText,
+  fileNamespace,
+} from "../src/adapt-declarations.js";
 
 const JIKAN_SPEC = readFileSync(resolve("examples/jikan/openapi.yaml"), "utf8");
 const TOY_SPEC = readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8");
@@ -163,6 +169,65 @@ describe("adapt draft", () => {
       customers: { retrieve: "fn", list: "fn", create: "fn" },
     }, "ts");
     expect(mappings.find((row) => row.operationId === "widgets:get")).toBeTruthy();
+  });
+
+  it("reads a Fern client's lazy resource getters instead of its empty instance", () => {
+    // @naturalpay/sdk 1.6.2 exposes 20 resources as prototype getters that build
+    // a sub-client on first access. Enumerating an instance sees none of them,
+    // which is how POST /wallets/{walletId}/default once mapped to default.fetch.
+    // The fixture is that package's own declarations kept for three resources,
+    // JSDoc removed, next to the error classes and the Page the old reader
+    // latched onto. The spec slice is its openapi.json for the same three.
+    const dir = resolve("test/fixtures/adapt/decl-fern-natural");
+    const tree = introspectNpm(dir, "@naturalpay/sdk");
+    const targets = flattenExportTree(tree);
+    expect(targets).toEqual(
+      expect.arrayContaining(["wallets.setDefault", "wallets.setAgentDefaultWallet", "parties.get", "agents.list"]),
+    );
+    // The error classes and the pagination Page are exported next to the client.
+    // They are not the surface, and the old reader mapped operations onto them.
+    expect(targets.some((path) => /Error|^fetch$|getNextPage/.test(path))).toBe(false);
+
+    const ir = parseOpenApi("natural", readFileSync(resolve(dir, "openapi.json"), "utf8"));
+    const mappings = mapOpsToExports(ir, tree, "ts");
+    expect(mappings.filter((row) => mappedTarget(row)).length).toBe(mappings.length);
+    const byPath = new Map(mappings.map((row) => [`${row.method} ${row.path}`, row]));
+    expect(byPath.get("POST /wallets/{walletId}/default")?.target).toBe("wallets.setDefault");
+    expect(byPath.get("POST /wallets/{walletId}/agents/{agentId}/default")?.target).toBe("wallets.setAgentDefaultWallet");
+    expect(byPath.get("GET /parties/me")?.target).toBe("parties.get");
+    expect(byPath.get("DELETE /wallets/{walletId}/agents/{agentId}")?.target).toBe("wallets.detachAgent");
+    expect([...new Set(mappings.map((row) => row.confidence))]).toEqual(["high"]);
+  });
+
+  it("reads Stainless-shaped resource properties and leaves the plumbing alone", () => {
+    const targets = declarationPathsFromEntry(resolve("test/fixtures/adapt/decl-stainless/index.d.ts"));
+    expect(targets).toEqual(["chat.completions.create", "chat.completions.retrieve"]);
+    // `logger` is an interface, not a resource, and `get`/`post` on the root are
+    // the transport. Walking either invents methods the API never had.
+    expect(targets.some((path) => path.startsWith("logger."))).toBe(false);
+  });
+
+  it("keeps a shared sub-client type under every property it appears on", () => {
+    // Same PaymentsClient exposed under two properties. A global visited set drops
+    // the second path; a path-stack keeps both.
+    const paths = declarationPathsFromEntry(resolve("test/fixtures/adapt/decl-shared/index.d.ts"));
+    expect(paths).toEqual(expect.arrayContaining(["live.charge", "live.refund", "test.charge", "test.refund"]));
+  });
+
+  it("walks an operation nested past any depth cap", () => {
+    // No depth cap: a ten-level chain is walked in full. A silent cap at any number
+    // would drop the leaf without a word, which is the bug this guards against.
+    const paths = declarationPathsFromEntry(resolve("test/fixtures/adapt/decl-deep/index.d.ts"));
+    const deepest = Math.max(...paths.map((path) => path.split(".").length));
+    expect(deepest).toBeGreaterThanOrEqual(10);
+  });
+
+  it("refuses to draft from a package that ships no declarations", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-untyped-"));
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "untyped-sdk", main: "index.js" }));
+    writeFileSync(join(dir, "index.js"), "exports.widgets = { get() {} };\n");
+    expect(() => introspectNpm(dir, "untyped-sdk")).toThrow(/untyped-sdk: unbuilt package: no TypeScript declarations/);
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it("reads Slack-style nested method aliases from a Methods interface", () => {

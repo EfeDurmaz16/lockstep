@@ -25,7 +25,9 @@ describe("union-typed named TypeScript types", () => {
       readFileSync(resolve("test/fixtures/union-body.yaml"), "utf8"),
     );
     const sdk = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(sdk).not.toMatch(/export interface \w+Body \{[\s\S]*?\n\} \| /);
+    // Scoped to one declaration. A lazy span across the whole file matches any earlier
+    // interface paired with a later union, which is a different fact.
+    expect(sdk).not.toMatch(/export interface \w+Body \{(?:(?!\nexport )[\s\S])*?\n\} \| /);
     expect(sdk).toMatch(/export type \w+Body = \{/);
     expect(tsErrors(sdk)).toEqual([]);
   });

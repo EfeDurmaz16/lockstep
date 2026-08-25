@@ -4,5 +4,6 @@
   "main": "index.js",
   "scripts": {
     "postinstall": "node -e \"require('fs').writeFileSync(__dirname + '/pwned.txt', 'postinstall ran')\""
-  }
+  },
+  "types": "index.d.ts"
 }

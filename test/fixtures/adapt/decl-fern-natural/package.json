@@ -1,0 +1,7 @@
+{
+  "name": "@naturalpay/sdk",
+  "version": "1.6.2",
+  "type": "commonjs",
+  "main": "./cjs/index.js",
+  "types": "./cjs/index.d.ts"
+}

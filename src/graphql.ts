@@ -860,3 +860,44 @@ export function parseGraphql(source: string, text: string, options?: GraphqlOpti
 export function isGraphqlSource(file: string): boolean {
   return /\.(graphql|gql|graphqls|sdl)$/i.test(file);
 }
+
+/* -------------------------------------------------------------- responses */
+
+export interface GraphqlErrorEntry {
+  message?: string;
+  path?: (string | number)[];
+  extensions?: Record<string, unknown>;
+}
+
+/** A response that carried `errors`. The partial `data` rides along, because the
+ *  rule is that a complaint is a failure, not that the data it came with is junk. */
+export class GraphqlError extends Error {
+  readonly errors: GraphqlErrorEntry[];
+  readonly data: unknown;
+  constructor(errors: GraphqlErrorEntry[], data?: unknown) {
+    const first = errors[0]?.message ?? "graphql error";
+    super(errors.length > 1 ? `${first} (+${errors.length - 1} more)` : first);
+    this.name = "GraphqlError";
+    this.errors = errors;
+    this.data = data;
+  }
+}
+
+/**
+ * Unwrap `data[field]`, or throw. A non-empty `errors` array is a failure whatever
+ * `data` came with it: every surface reads this one function, so "ran" and "failed"
+ * stop sharing an answer the way they share a status code. Non-2xx never reaches
+ * here; it is a transport failure and stays one.
+ */
+export function readGraphqlResponse(body: unknown, field: string): unknown {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new GraphqlError([{ message: "response body was not a GraphQL response object" }]);
+  }
+  const { data, errors } = body as { data?: unknown; errors?: unknown };
+  if (Array.isArray(errors) && errors.length) throw new GraphqlError(errors as GraphqlErrorEntry[], data);
+  const record = typeof data === "object" && data !== null && !Array.isArray(data) ? (data as Record<string, unknown>) : undefined;
+  if (!record || record[field] === undefined) {
+    throw new GraphqlError([{ message: `response carried neither data for "${field}" nor an error` }], data);
+  }
+  return record[field];
+}
