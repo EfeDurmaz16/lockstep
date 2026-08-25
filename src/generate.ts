@@ -1134,14 +1134,23 @@ function tsListAll(
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
-  const wrapArgs = queryType ? `query?: ${queryType}` : "";
+  // A `= {}` default lets the pager be called with no args, but that empty object is not
+  // assignable to a params type that has a required member. When any parameter is required
+  // the argument carries no default and is a required call site; otherwise it stays optional.
+  const queryRequired = op.queryParams.some((param) => param.required);
+  const paramsDefault = queryRequired ? "" : " = {}";
+  const queryOptional = queryRequired ? "" : "?";
+  const wrapArgs = queryType ? `query${queryOptional}: ${queryType}` : "";
   const wrapCall = queryType ? "query" : "";
   const wrap = `${deprecatedDoc}  async *${deprecatedId}(${wrapArgs}): AsyncGenerator<${item}> {
     yield* this.${id}(${wrapCall});
   }`;
   if (!op.pagination) {
-    const call = queryType ? `this.${list}(query)` : `this.${list}()`;
-    const args = queryType ? `query: ${queryType} = {}` : "";
+    // Spread into a fresh literal like the paginated branches below: a named params type
+    // has no index signature, so passing it bare fails where the list method's first slot
+    // is Record<string, unknown>. An object literal is assignable to either slot.
+    const call = queryType ? `this.${list}({ ...query })` : `this.${list}()`;
+    const args = queryType ? `query: ${queryType}${paramsDefault}` : "";
     return `${doc}  async *${id}(${args}): AsyncGenerator<${item}> {
     const page = await ${call};
     const rows = ${rows};
@@ -1155,7 +1164,7 @@ ${wrap}`;
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
-  const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query?: ${pageQuery}): AsyncGenerator<${item}> {
+  const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query${queryOptional}: ${pageQuery}): AsyncGenerator<${item}> {
     yield* this.${id}(query);
   }`;
   if (style === "page") {
@@ -1169,7 +1178,7 @@ ${wrap}`;
       // requested value returns a short-but-full page with more to come.
       : `      if (rows.length === 0) break;
       pageNo += 1;`;
-    return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let pageNo = 1;
 ${limitRead}    for (;;) {
       const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
@@ -1181,7 +1190,7 @@ ${advance}
 
 ${pageWrap}`;
   }
-  return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
+  return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let cursor = query[${JSON.stringify(cursorKey)}];
 ${limitRead}    for (;;) {
       const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor${limitArg} });
@@ -1189,7 +1198,10 @@ ${limitRead}    for (;;) {
       for (const row of rows) yield row;
       const next = ${next};
       if (!next || rows.length === 0) break;
-      cursor = next;
+      // looseNext reads an untyped wire value; the query param that carries the cursor
+      // back has the spec's declared scalar type, so narrow the reader's string | number
+      // to it rather than widen the param and break the typed call site.
+      cursor = next as typeof cursor;
     }
   }
 
@@ -1480,9 +1492,10 @@ ${bodyLines}
         const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
         const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
+        const queryOptional = lists[0].op.queryParams.some((param) => param.required) ? "" : "?";
         const sig = (alias: string) =>
           queryType
-            ? `    ${alias}: (query?: ${queryType}) => AsyncGenerator<${item}>;`
+            ? `    ${alias}: (query${queryOptional}: ${queryType}) => AsyncGenerator<${item}>;`
             : `    ${alias}: () => AsyncGenerator<${item}>;`;
         fields.push(
           `${tsPagerDoc(ns, lists[0].op, PAGER_PRIMARY.js, false, resolved).replace(/^  /gm, "    ")}${sig(PAGER_PRIMARY.js)}`,
@@ -1522,14 +1535,15 @@ ${bodyLines}
       const deprecatedLocal = uniqueIdent(`${deprecatedId}Fn`, used);
       binds.push(`    const ${primaryLocal} = ${className}.prototype.${primaryId}.bind(this);`);
       binds.push(`    const ${deprecatedLocal} = ${className}.prototype.${deprecatedId}.bind(this);`);
+      const queryOptional = lists[0].op.queryParams.some((param) => param.required) ? "" : "?";
       fields.push(
         queryType
-          ? `    ${PAGER_PRIMARY.js}: (query?: ${queryType}) => ${primaryLocal}(query),`
+          ? `    ${PAGER_PRIMARY.js}: (query${queryOptional}: ${queryType}) => ${primaryLocal}(query),`
           : `    ${PAGER_PRIMARY.js}: () => ${primaryLocal}(),`,
       );
       fields.push(
         queryType
-          ? `    ${PAGER_DEPRECATED.js}: (query?: ${queryType}) => ${deprecatedLocal}(query),`
+          ? `    ${PAGER_DEPRECATED.js}: (query${queryOptional}: ${queryType}) => ${deprecatedLocal}(query),`
           : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
       );
     }
