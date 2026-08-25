@@ -4212,6 +4212,29 @@ function packageSlug(api: ApiIR): string {
   return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
 }
 
+/** The tsconfig a consumer needs to typecheck the kit as-is: the surfaces import
+ *  each other by ".ts" path, so allowImportingTsExtensions is required. The rest
+ *  mirrors the options the compile gate uses, so `tsc -p tsconfig.json` agrees. */
+function generateTsConfig(): string {
+  return `${JSON.stringify(
+    {
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: "ES2022",
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        allowImportingTsExtensions: true,
+        lib: ["ES2022", "DOM", "DOM.Iterable"],
+        skipLibCheck: true,
+      },
+      include: ["*.ts"],
+    },
+    null,
+    2,
+  )}\n`;
+}
+
 function generatePackageJson(api: ApiIR): string {
   const name = packageSlug(api);
   const webhooks = api.webhooks?.events.length
@@ -4232,6 +4255,7 @@ function generatePackageJson(api: ApiIR): string {
       types: "./sdk.ts",
       sideEffects: false,
       engines: { node: ">=22" },
+      devDependencies: { "@types/node": "^22" },
     },
     null,
     2,
@@ -4534,6 +4558,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
     "package.json": generatePackageJson(api),
+    "tsconfig.json": generateTsConfig(),
     "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),
