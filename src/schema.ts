@@ -86,14 +86,23 @@ export function asObject(
   schema: Schema,
   schemas: Record<string, Schema>,
   value?: unknown,
+  seen = new Set<string>(),
 ): Extract<Schema, { kind: "object" }> | undefined {
+  // Cycle guard: a self-referential union/object reaches this site again through the same
+  // named ref. Without it a schema whose oneOf/anyOf/allOf lists itself recurses forever
+  // (stack overflow). A ref already on the current path renders as a safe leaf (undefined,
+  // i.e. an opaque record) instead of recursing.
+  if (schema.kind === "ref") {
+    if (seen.has(schema.name)) return undefined;
+    seen.add(schema.name);
+  }
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "object") return resolved;
   if (resolved.kind === "union") {
     const picked = pickUnionVariant(resolved, value, schemas);
-    if (picked) return asObject(picked, schemas, value);
+    if (picked) return asObject(picked, schemas, value, seen);
     for (const variant of resolved.variants) {
-      const object = asObject(variant, schemas, value);
+      const object = asObject(variant, schemas, value, seen);
       if (object) return object;
     }
   }
