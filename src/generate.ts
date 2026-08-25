@@ -2207,7 +2207,33 @@ __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
 
-${types}${stream
+${types}def _form_pairs(body):
+    """Flatten a form/multipart body to ordered wire pairs: style=form, explode=true.
+
+    Scalar -> key=value, array -> repeated key, nested object -> parent[child]=v.
+    Mirrors formBodyPairs in the TypeScript client so both send the same bytes.
+    """
+    out = []
+
+    def walk(prefix, value):
+        if value is None:
+            return
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                walk(prefix, item)
+        elif isinstance(value, dict):
+            for key, inner in value.items():
+                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
+        else:
+            out.append((prefix, str(value)))
+
+    if isinstance(body, dict):
+        for key, value in body.items():
+            walk(str(key), value)
+    return out
+
+
+${stream
     ? `def _sse_value(payload: str) -> object:
     try:
         return json.loads(payload)
@@ -2271,31 +2297,6 @@ async def _asse_frames(lines, on_id):
 def _parse_sse(text: str) -> list[object]:
     return list(_sse_frames(text.splitlines(), lambda _event_id: None))
 
-
-def _form_pairs(body):
-    """Flatten a form/multipart body to ordered wire pairs: style=form, explode=true.
-
-    Scalar -> key=value, array -> repeated key, nested object -> parent[child]=v.
-    Mirrors formBodyPairs in the TypeScript client so both send the same bytes.
-    """
-    out = []
-
-    def walk(prefix, value):
-        if value is None:
-            return
-        if isinstance(value, (list, tuple)):
-            for item in value:
-                walk(prefix, item)
-        elif isinstance(value, dict):
-            for key, inner in value.items():
-                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
-        else:
-            out.append((prefix, str(value)))
-
-    if isinstance(body, dict):
-        for key, value in body.items():
-            walk(str(key), value)
-    return out
 
 
 class _SseStream:
