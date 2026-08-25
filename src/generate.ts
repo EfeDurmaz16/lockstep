@@ -1675,6 +1675,10 @@ export class AuthenticationError extends ApiError {
   readonly type = "authentication_error";
 }
 
+export class ForbiddenError extends ApiError {
+  readonly type = "permission_error";
+}
+
 export class RateLimitError extends ApiError {
   readonly type = "rate_limit_error";
   retryAfter?: number;
@@ -1704,9 +1708,16 @@ export class ConflictError extends ApiError {
 }
 
 function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
     err.name = "AuthenticationError";
+    return err;
+  }
+  // 403 is authenticated-but-forbidden. Kept distinct so a retry policy that refreshes the
+  // token on 401 does not loop forever on a permission error re-auth cannot fix.
+  if (status === 403) {
+    const err = new ForbiddenError(status, body, headers, requestId, errorCode(body), "permission_error");
+    err.name = "ForbiddenError";
     return err;
   }
   if (status === 429) {
@@ -2297,6 +2308,11 @@ class AuthenticationError(ApiError):
         super().__init__(status, body, request_id, headers, _error_code(body), "authentication_error")
 
 
+class ForbiddenError(ApiError):
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "permission_error")
+
+
 class RateLimitError(ApiError):
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, retry_after: ${opt("float")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error")
@@ -2327,8 +2343,10 @@ class ConflictError(ApiError):
 
 def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
     hdrs = dict(headers.items()) if headers is not None and hasattr(headers, "items") else {}
-    if status in (401, 403):
+    if status == 401:
         return AuthenticationError(status, body, request_id, hdrs)
+    if status == 403:
+        return ForbiddenError(status, body, request_id, hdrs)
     if status == 429:
         return RateLimitError(status, body, request_id, hdrs)
     if status in (400, 422):

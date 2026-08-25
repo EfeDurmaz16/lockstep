@@ -154,6 +154,45 @@ describe("faz3 bug 2: paginator drives the declared continuation param, not a ph
   });
 });
 
+describe("faz3 bug 6: 401 and 403 are distinct error classes", () => {
+  it("maps 403 to a permission error and 401 to an authentication error", async () => {
+    const { make } = buildClient("things6", traversalSpec);
+    const server = await recordingServer((req, res) => {
+      if ((req.url ?? "").endsWith("/forbidden")) {
+        res.writeHead(403, { "content-type": "application/json" });
+        res.end(JSON.stringify({ message: "Forbidden" }));
+      } else {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ message: "Unauthorized" }));
+      }
+    });
+    try {
+      const client = await make(server.url);
+      let unauth: any;
+      try {
+        await client.things.get("unauth");
+      } catch (e) {
+        unauth = e;
+      }
+      expect(unauth?.status).toBe(401);
+      expect(unauth?.type).toBe("authentication_error");
+
+      let forbidden: any;
+      try {
+        await client.things.get("forbidden");
+      } catch (e) {
+        forbidden = e;
+      }
+      expect(forbidden?.status).toBe(403);
+      // A 403 is authenticated-but-forbidden; re-authenticating cannot fix it.
+      expect(forbidden?.type).toBe("permission_error");
+      expect(forbidden?.constructor?.name).toBe("ForbiddenError");
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 const pageSpec = {
   openapi: "3.0.0",
   info: { title: "Repos API", version: "1" },
