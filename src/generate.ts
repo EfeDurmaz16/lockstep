@@ -3186,11 +3186,11 @@ func (c *${className}) request(method, path string, body any, enc string) (any, 
 			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
 			var mb strings.Builder
 			for _, p := range formPairs(body) {
-				mb.WriteString("--" + boundary + "\r\n")
-				mb.WriteString("Content-Disposition: form-data; name=\"" + p[0] + "\"\r\n\r\n")
-				mb.WriteString(p[1] + "\r\n")
+				mb.WriteString("--" + boundary + "\\r\\n")
+				mb.WriteString("Content-Disposition: form-data; name=\\"" + p[0] + "\\"\\r\\n\\r\\n")
+				mb.WriteString(p[1] + "\\r\\n")
 			}
-			mb.WriteString("--" + boundary + "--\r\n")
+			mb.WriteString("--" + boundary + "--\\r\\n")
 			reader = strings.NewReader(mb.String())
 			contentType = "multipart/form-data; boundary=" + boundary
 		default:
