@@ -1272,7 +1272,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts)`;
+      const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${op.bodyEncoding === "form" ? ", true" : ""})`;
       const bodyLines = op.stream
         ? `    const response = await ${call};
     const events: unknown[] = [];
@@ -1589,7 +1589,7 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, form = false): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -1599,7 +1599,7 @@ ${aliases.join("\n")}
     }
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
     const payload = method === "GET" || method === "HEAD" ? undefined : body;
-${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "application/json";
+${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = form ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         if (value !== undefined) headers[key] = String(value);
@@ -1643,7 +1643,7 @@ ${tsApplyAuth(api)}    if (payload !== undefined) headers["content-type"] = "app
         response = await fetch(url, {
           method,
           headers,
-          body: payload === undefined ? undefined : JSON.stringify(payload),
+          body: payload === undefined ? undefined : form ? new URLSearchParams(Object.entries(payload as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)])).toString() : JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (err) {
@@ -1703,7 +1703,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
   // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None):
+  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
@@ -1714,8 +1714,12 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
 ${pyApplyAuth(api)}
         data = None
         if method not in ("GET", "HEAD") and body is not None:
-            headers["content-type"] = "application/json"
-            data = json.dumps(body).encode()
+            if form:
+                headers["content-type"] = "application/x-www-form-urlencoded"
+                data = urlencode({key: value for key, value in body.items() if value is not None}).encode()
+            else:
+                headers["content-type"] = "application/json"
+                data = json.dumps(body).encode()
         if extra_headers:
             for key, value in extra_headers.items():
                 if value is not None:
@@ -1737,7 +1741,7 @@ ${pyApplyAuth(api)}
         return url, headers, data`;
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
   const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form)
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
@@ -1796,7 +1800,7 @@ ${pyApplyAuth(api)}
         const call = asyncMode ? "await self._arequest" : "self._request";
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : ""})
 ${lie}        return data`;
       }),
     );
@@ -2226,7 +2230,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
 ${pySetup("text/event-stream")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2254,7 +2258,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False) -> Any:
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
@@ -2335,7 +2339,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None):
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
 ${pySetup("text/event-stream")}
@@ -2368,7 +2372,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None) -> Any:
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False) -> Any:
         import httpx
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2701,7 +2705,7 @@ function generateGoSdk(api: ApiIR): string {
       }
       const bodyArg = op.body ? "body" : "nil";
       return `func (c *${className}) ${id}(${args}) (any, error) {
-	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg})
+	return c.request(${JSON.stringify(op.method.toUpperCase())}, "${path}", ${bodyArg}, ${op.bodyEncoding === "form" ? "true" : "false"})
 }`;
     }),
   );
@@ -2726,18 +2730,30 @@ type ${className} struct {
 	HTTP    *http.Client
 }
 
-func (c *${className}) request(method, path string, body any) (any, error) {
+func (c *${className}) request(method, path string, body any, form bool) (any, error) {
 	client := c.HTTP
 	if client == nil {
 		client = http.DefaultClient
 	}
 	var reader io.Reader
 	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return nil, err
+		if form {
+			vals := url.Values{}
+			if m, ok := body.(map[string]any); ok {
+				for k, v := range m {
+					if v != nil {
+						vals.Set(k, fmt.Sprint(v))
+					}
+				}
+			}
+			reader = strings.NewReader(vals.Encode())
+		} else {
+			raw, err := json.Marshal(body)
+			if err != nil {
+				return nil, err
+			}
+			reader = bytes.NewReader(raw)
 		}
-		reader = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequest(method, strings.TrimRight(c.BaseURL, "/")+path, reader)
 	if err != nil {
@@ -2747,7 +2763,11 @@ func (c *${className}) request(method, path string, body any) (any, error) {
 	req.Header.Set("User-Agent", "lockstep-generated/0.1")
 ${goApplyAuth(api)}
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		if form {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		} else {
+			req.Header.Set("Content-Type", "application/json")
+		}
 	}
 	res, err := client.Do(req)
 	if err != nil {
