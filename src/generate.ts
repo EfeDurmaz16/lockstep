@@ -29,6 +29,30 @@ const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
+/**
+ * Error classes the generated module always emits at module scope (both languages use these
+ * exact names). A vendor schema that sanitizes to one of them would produce two declarations
+ * of the same identifier (TS2300 / TS2415), so schema naming reserves them.
+ */
+const GENERATED_ERROR_TYPES = [
+  "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
+  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError",
+];
+
+/** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
+const JS_CLIENT_MEMBERS = new Set(["request", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
+/** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
+const PY_CLIENT_MEMBERS = new Set(["last_request", "last_response"]);
+
+/** Deterministic suffix so a resource accessor never collides with a built-in client member. */
+function reserveClientMember(name: string, reserved: Set<string>): string {
+  if (!reserved.has(name)) return name;
+  let n = 2;
+  let out = `${name}_${n}`;
+  while (reserved.has(out)) { n += 1; out = `${name}_${n}`; }
+  return out;
+}
+
 /** Wire name of a required boolean ok/success discriminator on a 200 schema, else undefined. See DECISIONS.md. */
 const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
 
@@ -192,7 +216,7 @@ function pascalTypeName(raw: string): string {
 }
 
 function schemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api), ...TS_TYPE_RESERVED]);
+  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...TS_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -340,7 +364,7 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry
 }
 
 function pySchemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api), ...PY_TYPE_RESERVED]);
+  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...PY_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -766,7 +790,9 @@ function resourceAliasMaps(
 
 function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay): string {
   const named = nameOperation(op, naming);
-  return lang === "py" ? pyIdent(named.resource) : jsIdent(named.resource);
+  return lang === "py"
+    ? reserveClientMember(pyIdent(named.resource), PY_CLIENT_MEMBERS)
+    : reserveClientMember(jsIdent(named.resource), JS_CLIENT_MEMBERS);
 }
 
 function groupSurfaceEntries(
