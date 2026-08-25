@@ -24,7 +24,14 @@ describe("generate reports whether the kit strict-compiles", () => {
   });
 
   it("names the errors on a kit that does not compile", () => {
-    const result = checkKitCompiles(writeKit("test/fixtures/pokeapi-slice.yaml"));
+    // Every corpus fixture strict-compiles now, so inject a deliberate type
+    // error to prove the flag reports a kit that does not.
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const files = generateSurfaces(ir).files;
+    files["sdk.ts"] = `${files["sdk.ts"] ?? ""}\nconst _poison: number = "not a number";\n`;
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-compile-"));
+    writeGenerated(dir, files);
+    const result = checkKitCompiles(dir);
     if (result.status === "skipped") return;
     expect(result.status).toBe("errors");
     if (result.status !== "errors") return;
