@@ -95,7 +95,7 @@ function seedFrom(value: unknown, list: Operation, ir: ApiIR): string | number |
   const row = Array.isArray(rows) ? rows[0] : undefined;
   if (!row || typeof row !== "object") return undefined;
   const record = row as Record<string, unknown>;
-  // ponytail: first id-like scalar wins; a param whose id field is not one of these stays uncovered.
+  // first id-like scalar wins; other id fields stay uncovered.
   for (const key of ["id", "name", "slug", "uid", "key"]) {
     const found = record[key];
     if (typeof found === "string" || typeof found === "number") return found;

@@ -29,13 +29,7 @@ const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
-/**
- * Some APIs return HTTP 200 with a body that itself signals failure (Slack: `{ ok: false,
- * error: "..." }`). The spec declares this as a success schema whose required discriminator
- * is a boolean `ok`/`success`. When present, the client throws on a false discriminator
- * instead of handing back a failed body as success. Detected from the spec, never hardcoded.
- * See DECISIONS.md.
- */
+/** Wire name of a required boolean ok/success discriminator on a 200 schema, else undefined. See DECISIONS.md. */
 const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
 
 function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Schema>): string | undefined {
@@ -1155,9 +1149,7 @@ function tsListAll(
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
-  // A `= {}` default lets the pager be called with no args, but that empty object is not
-  // assignable to a params type that has a required member. When any parameter is required
-  // the argument carries no default and is a required call site; otherwise it stays optional.
+  // No `= {}` default when a parameter is required: an empty object is not assignable to a required-member type.
   const queryRequired = op.queryParams.some((param) => param.required);
   const paramsDefault = queryRequired ? "" : " = {}";
   const queryOptional = queryRequired ? "" : "?";
@@ -1167,9 +1159,7 @@ function tsListAll(
     yield* this.${id}(${wrapCall});
   }`;
   if (!op.pagination) {
-    // Spread into a fresh literal like the paginated branches below: a named params type
-    // has no index signature, so passing it bare fails where the list method's first slot
-    // is Record<string, unknown>. An object literal is assignable to either slot.
+    // Spread into a fresh literal: a named params type has no index signature to pass bare.
     const call = queryType ? `this.${list}({ ...query })` : `this.${list}()`;
     const args = queryType ? `query: ${queryType}${paramsDefault}` : "";
     return `${doc}  async *${id}(${args}): AsyncGenerator<${item}> {
@@ -1219,9 +1209,7 @@ ${limitRead}    for (;;) {
       for (const row of rows) yield row;
       const next = ${next};
       if (!next || rows.length === 0) break;
-      // looseNext reads an untyped wire value; the query param that carries the cursor
-      // back has the spec's declared scalar type, so narrow the reader's string | number
-      // to it rather than widen the param and break the typed call site.
+      // Narrow looseNext's string | number to the cursor param's declared scalar type.
       cursor = next as typeof cursor;
     }
   }
@@ -1961,7 +1949,7 @@ ${pyApplyAuth(api)}
         data = None
         if method not in ("GET", "HEAD") and body is not None:
             if multipart:
-                # ponytail: text parts only; a real binary file stream (format: binary) is stringified, not streamed. Thread a file-part type through the IR to upload bytes.
+                # text parts only; a binary file (format: binary) is stringified, not streamed.
                 boundary = "----lockstepFormBoundary7MA4YWxkTrZu0gW"
                 segments = []
                 for key, value in _form_pairs(body):
@@ -2208,11 +2196,7 @@ def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
 
 ${types}def _form_pairs(body):
-    """Flatten a form/multipart body to ordered wire pairs: style=form, explode=true.
-
-    Scalar -> key=value, array -> repeated key, nested object -> parent[child]=v.
-    Mirrors formBodyPairs in the TypeScript client so both send the same bytes.
-    """
+    """Flatten a form/multipart body to wire pairs (style=form, explode=true), mirroring the TS client."""
     out = []
 
     def walk(prefix, value):
@@ -3063,10 +3047,7 @@ type ${className} struct {
 	HTTP    *http.Client
 }
 
-// formPairs flattens a form/multipart body to ordered wire pairs: style=form,
-// explode=true. Scalar -> key=value, array -> repeated key, nested object ->
-// parent[child]=v. Keys are sorted so the wire is deterministic (a Go map has no
-// insertion order to preserve).
+// formPairs flattens a form/multipart body to wire pairs (style=form, explode=true), keys sorted for a deterministic wire.
 func formPairs(body any) [][2]string {
 	out := [][2]string{}
 	var walk func(prefix string, value any)
@@ -3126,7 +3107,7 @@ func (c *${className}) request(method, path string, body any, enc string) (any, 
 			reader = strings.NewReader(vals.Encode())
 			contentType = "application/x-www-form-urlencoded"
 		case "multipart":
-			// ponytail: text parts only; a binary file stream (format: binary) is stringified, not streamed. Thread a file-part type through the IR to upload bytes.
+			// text parts only; a binary file (format: binary) is stringified, not streamed.
 			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
 			var mb strings.Builder
 			for _, p := range formPairs(body) {
@@ -3257,7 +3238,7 @@ function mcpProxyAuthBody(api: ApiIR): string {
  * parent, which attaches auth. An escape here reaches a process whose env and realm hold
  * no credential. Static: every value it needs arrives on `workerData`.
  */
-// ponytail: one worker spawn + one SDK import per execute call; pool the workers if MCP call throughput matters.
+// one worker spawn + one SDK import per execute call.
 function mcpWorkerSource(): string {
   return [
     'const { parentPort, workerData } = require("node:worker_threads");',

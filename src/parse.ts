@@ -272,12 +272,7 @@ function opName(kind: OperationKind, resource: string): string {
   return `${resource}.${kind}`;
 }
 
-/**
- * A success response can be served under a versioned vendor JSON media type instead of
- * plain `application/json` (MongoDB Atlas: `application/vnd.atlas.2023-01-01+json`). When
- * several dated versions are declared, the newest wins (ISO dates sort lexically). The
- * exact key is returned so the client can echo it verbatim in the Accept header.
- */
+/** Newest versioned `...+json` media type key (Atlas: application/vnd.atlas.DATE+json), for the Accept header. */
 function pickVersionedJson(content: Record<string, unknown>): string | undefined {
   const keys = Object.keys(content).filter((key) => {
     const base = (key.split(";")[0] ?? "").trim().toLowerCase();
@@ -457,12 +452,7 @@ function webhooksFromDoc(doc: Json): Webhook[] {
   return events;
 }
 
-/**
- * A form/multipart body is encodable when it is a named-field object (or an
- * untyped `any`). Bracket notation needs field names to hang keys off, so a
- * top-level array or scalar body has nothing to encode against and is refused
- * rather than serialized into wrong bytes.
- */
+/** Encodable when a named-field object (or any); a top-level array/scalar has no keys to bracket, so it is refused. */
 function isEncodableFormBody(schema: Schema): boolean {
   return schema.kind === "object" || schema.kind === "any";
 }
