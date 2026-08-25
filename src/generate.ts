@@ -1179,12 +1179,16 @@ function tsListAll(
     if (wrap === expr) return expr;
     return nullable ? `(${expr} == null ? ${expr} : ${wrap})` : wrap;
   };
+  // The counter and the read limit are already numbers, so only a string-typed
+  // param needs a cast; a numeric param takes the value unchanged.
+  const coerceNumeric = (expr: string, kind: ReturnType<typeof kindOf>): string =>
+    kind === "string" ? `String(${expr})` : expr;
   const cursorKind = kindOf(cursorKey);
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerce("limit", limitKind, true)}` : "";
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
   const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
@@ -1236,7 +1240,7 @@ ${wrap}`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let pageNo = 1;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerce("pageNo", cursorKind)}${limitArg} });
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
 ${advance}
