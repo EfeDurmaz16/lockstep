@@ -1,0 +1,34 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { checkKitCompiles } from "../src/cli.js";
+import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces } from "../src/generate.js";
+import { writeGenerated } from "../src/write.js";
+
+function writeKit(spec: string): string {
+  const ir = parseOpenApi(spec, readFileSync(resolve(spec), "utf8"));
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-compile-"));
+  writeGenerated(dir, generateSurfaces(ir).files);
+  return dir;
+}
+
+// The generation-time compile invariant (loud-flag half): generate now proves the
+// kit it wrote strict-compiles, instead of leaving the customer to find out at tsc.
+describe("generate reports whether the kit strict-compiles", () => {
+  it("is clean on a kit that compiles", () => {
+    const result = checkKitCompiles(writeKit("examples/harbor/openapi.yaml"));
+    // skipped only when node ambient types are unavailable (packed install); in-repo they resolve.
+    expect(result.status === "clean" || result.status === "skipped").toBe(true);
+  });
+
+  it("names the errors on a kit that does not compile", () => {
+    const result = checkKitCompiles(writeKit("test/fixtures/pokeapi-slice.yaml"));
+    if (result.status === "skipped") return;
+    expect(result.status).toBe("errors");
+    if (result.status !== "errors") return;
+    expect(result.count).toBeGreaterThan(0);
+    expect(result.top.some((code) => code.startsWith("TS"))).toBe(true);
+  });
+});

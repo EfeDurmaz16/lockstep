@@ -1,6 +1,7 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
+import { renderTs, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
@@ -1306,16 +1307,26 @@ function tsParamFieldType(schema: Schema, aliases: Map<string, string>, hoist?: 
 
 function tsQueryType(
   params: { name: string; schema: Schema; required: boolean }[],
-  sanitize: boolean,
+  _sanitize: boolean,
   aliases: Map<string, string>,
   hoist?: Hoist,
 ): string {
-  const fields = params.map((param) => {
-    const name = sanitize ? jsIdent(param.name) : param.name;
-    const field = hoist ? nestHoist(hoist, `Params${pascalTypeName(param.name)}`) : undefined;
-    return `${name}${param.required ? "" : "?"}: ${tsParamFieldType(param.schema, aliases, field)}`;
-  });
-  return `{ ${fields.join("; ")} }`;
+  // Keyed by the wire name, not a sanitized identifier: three distinct range
+  // filters (DateCreated, DateCreated<, DateCreated>) no longer collapse onto
+  // one property and emit a duplicate-identifier interface. renderTs quotes a
+  // key that is not a plain identifier, so each survives and reaches the wire.
+  const node: TypeNode = {
+    kind: "object",
+    fields: params.map((param) => {
+      const field = hoist ? nestHoist(hoist, `Params${pascalTypeName(param.name)}`) : undefined;
+      return {
+        wire: param.name,
+        required: param.required,
+        type: { kind: "raw", ts: tsParamFieldType(param.schema, aliases, field) },
+      };
+    }),
+  };
+  return renderTs(node);
 }
 
 function emitParamTypes(types: Map<string, string>): string {

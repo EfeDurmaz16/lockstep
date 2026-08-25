@@ -725,3 +725,13 @@ the declared 4xx, 5xx, and `default` schemas, so `ApiError.body: unknown` has a 
 cast to, and property prose from the spec is emitted as field doc comments. Both would have
 been copied at every use site under the old design. Python gets the error alias and not the
 prose: a TypedDict field has nowhere to put a docstring.
+
+## Types render from a TypeNode layer, and generation proves it compiles (2026-08-25)
+
+Six independent-emulator diagnostics showed the generator emitting TypeScript that does not compile: duplicate-identifier interfaces, cursor typing slips, required params defaulted to `{}`. These were not random. They are the `Schema` to string collapse done ad hoc at sixteen call sites in three languages, where two string builders can contradict each other and a sanitized name can silently collapse two distinct parameters into one.
+
+Two decisions, taken with the owner through a decision session.
+
+First, a canonical rendered-type layer, `TypeNode` (`src/typenode.ts`), sits between the input `Schema` and the emitted string. `Schema` stays the parser's output, faithful to the spec, untouched. A type is built once as data and rendered once, so a call site moves onto `TypeNode` one at a time. An object node keys its fields by wire name, which makes a whole bug class unrepresentable: three range filters `DateCreated`, `DateCreated<`, `DateCreated>` no longer sanitize onto one identifier, they render as three distinct properties (quoted when not a plain identifier) and each reaches the wire. `Schema` extension was rejected: it would mix the input model with render concerns and dirty parsing. A big-bang emitter rewrite was rejected: no compile gate to catch a regression, which is exactly the failure this fixes.
+
+Second, generation proves the kit it wrote compiles. `generate` strict-compiles the emitted surfaces and says so: a clean kit prints so, a broken one writes `COMPILE.md` naming the count and top codes and exits non-zero. This is the loud-flag half. The census keeps the hard zero-error gate; the customer path stays loud rather than fail-closed until the census reaches zero, because most current errors are cosmetic pagination slips and refusing the kit would make the tool unusable on real specs today. It tightens to fail-closed once the census is green.
