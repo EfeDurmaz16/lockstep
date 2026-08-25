@@ -154,6 +154,49 @@ describe("faz3 bug 2: paginator drives the declared continuation param, not a ph
   });
 });
 
+// Typecheck the generated CLI together with its SDK; return TS2345 (argument type) messages.
+function enumArgErrors(dir: string): string[] {
+  const program = ts.createProgram({
+    rootNames: [join(dir, "cli.ts")],
+    options: {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowImportingTsExtensions: true,
+      noEmit: true,
+      strict: true,
+      skipLibCheck: true,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  return ts
+    .getPreEmitDiagnostics(program)
+    .filter((d) => d.code === 2345)
+    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+}
+
+const enumPathSpec = {
+  openapi: "3.0.0",
+  info: { title: "Policy API", version: "1" },
+  paths: {
+    "/policies/{kind}": {
+      delete: {
+        operationId: "deletePolicy",
+        parameters: [
+          { name: "kind", in: "path", required: true, schema: { type: "string", enum: ["project-grant", "connex-grant"] } },
+        ],
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } },
+      },
+    },
+  },
+};
+
+describe("faz3 bug 8: CLI validates an enum-typed path param instead of passing a raw string", () => {
+  it("compiles the generated CLI against the enum-literal SDK param", () => {
+    const { dir } = buildClient("policy", enumPathSpec);
+    expect(enumArgErrors(dir)).toEqual([]);
+  });
+});
+
 const querySpec = {
   openapi: "3.0.0",
   info: { title: "Q API", version: "1" },

@@ -2703,7 +2703,11 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
         resource: surfaceNs(op, "js"),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
-        pathParams: op.pathParams.map((p) => ({ name: p.name, kind: scalarKind(p.schema, api.schemas) })),
+        pathParams: op.pathParams.map((p) => {
+          const resolved = resolveSchema(p.schema, api.schemas);
+          const enumValues = resolved.kind === "string" && resolved.enum?.length ? resolved.enum : undefined;
+          return { name: p.name, kind: scalarKind(p.schema, api.schemas), enumValues };
+        }),
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
@@ -2722,9 +2726,11 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams
       .map((p) =>
-        p.kind === "string"
-          ? `flags[${JSON.stringify(p.name)}]`
-          : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
+        p.enumValues
+          ? `cliEnum(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}], ${JSON.stringify(p.enumValues)} as const)`
+          : p.kind === "string"
+            ? `flags[${JSON.stringify(p.name)}]`
+            : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
       )
       .join(", ");
     const body = cmd.hasBody ? `${args ? ", " : ""}JSON.parse(String(flags.body ?? "{}"))` : "";
@@ -2771,6 +2777,13 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   if (value === "false" || value === "0") return false;
   process.stderr.write(\`--\${name} must be true or false\\n\`);
   process.exit(2);
+}` : "",
+    commands.some((cmd) => cmd.pathParams.some((p) => p.enumValues)) ? `function cliEnum<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T {
+  if (value === undefined || !(allowed as readonly string[]).includes(value)) {
+    process.stderr.write(\`--\${name} must be one of \${allowed.join(", ")}\\n\`);
+    process.exit(2);
+  }
+  return value as T;
 }` : "",
   ].filter(Boolean).map((block) => `${block}\n\n`).join("");
 
