@@ -750,7 +750,7 @@ function resourceAliasMaps(
     }
   }
   for (const row of rows) {
-    if (row.op.kind === "list" && row.op.pathParams.length === 0) {
+    if (isPageable(row.op)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
     }
@@ -813,15 +813,29 @@ function pagerMethodId(
   kind: "primary" | "deprecated" = "primary",
 ): string {
   const base = methodId(op, lang, sanitize, ids, resourceName);
+  let candidate: string;
   if (lang === "js") {
     const prefix = kind === "primary" ? "paginate" : "listAll";
-    return base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+    candidate = base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+  } else {
+    const prefix = kind === "primary" ? "paginate" : "list_all";
+    const snake = camelToSnake(base);
+    candidate = snake.startsWith("list_")
+      ? `${prefix}_${snake.slice(5)}`
+      : snake.startsWith("list") && snake.length > 4
+        ? `${prefix}_${snake.slice(4)}`
+        : `${prefix}_${snake}`;
   }
-  const prefix = kind === "primary" ? "paginate" : "list_all";
-  const snake = camelToSnake(base);
-  if (snake.startsWith("list_")) return `${prefix}_${snake.slice(5)}`;
-  if (snake.startsWith("list") && snake.length > 4) return `${prefix}_${snake.slice(4)}`;
-  return `${prefix}_${snake}`;
+  // A pager shares its class with every base method. When a sibling op is literally named
+  // listAll<X> (airbyte does this), the deprecated pager for list<X> lands on that method id
+  // and the two definitions collide (TS2393 / Python redefinition). Keep the pager off every
+  // base method id. Base ids are unique, so candidates never collide with each other; only a
+  // pager-versus-method clash is possible, and this resolves it deterministically.
+  if (ids) {
+    const taken = new Set(ids.values());
+    if (taken.has(candidate)) return uniqueIdent(candidate, taken);
+  }
+  return candidate;
 }
 
 /** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
@@ -1116,6 +1130,22 @@ function pathSegments(path: string): string[] {
 
 function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination));
+}
+
+/** A non-GET body is required in the generated signature (tsOpContract marks it `?` only for GET). */
+function requiresBody(op: Operation): boolean {
+  return Boolean(op.body) && op.method !== "get";
+}
+
+/**
+ * Which list ops get an async-generator pager. A pager only accepts a query, so it cannot
+ * supply a required request body: emitting one calls the list method with the body missing
+ * (TS2554) or the query where the body belongs (TS2353). Across the corpus every required-body
+ * list op is pag=none, so there is no cursor to advance and nothing is lost by skipping it.
+ * The plain list method still exists and works.
+ */
+function isPageable(op: Operation): boolean {
+  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op);
 }
 
 function tsListAll(
@@ -1488,7 +1518,7 @@ ${bodyLines}
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
         return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
@@ -1519,7 +1549,7 @@ ${bodyLines}
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
         return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
-      const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+      const lists = rows.filter(({ op }) => isPageable(op));
       if (lists.length === 1 && lists[0]) {
         const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
@@ -1557,7 +1587,7 @@ ${bodyLines}
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
-    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => isPageable(op));
     if (lists.length === 1 && lists[0]) {
       const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
       const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
@@ -2085,12 +2115,12 @@ ${lie}        return data`;
   const asyncMethods = emitOps(true);
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, false)),
   );
   const asyncListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
   const pyStreamHelpers = (asyncMode: boolean) =>
@@ -2157,7 +2187,7 @@ ${lie}        return data`;
       const alias = aliasName(aliasesMap, resource, op);
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
-    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => isPageable(op));
     if (lists.length === 1 && lists[0]) {
       const primaryId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "primary");
       const deprecatedId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "deprecated");
