@@ -214,12 +214,12 @@ describe("adapt draft", () => {
     expect(paths).toEqual(expect.arrayContaining(["live.charge", "live.refund", "test.charge", "test.refund"]));
   });
 
-  it("walks an operation nested six resource levels deep", () => {
-    // The old depth>4 cap dropped anything deeper than five levels without a word,
-    // so the winning root topped out at five segments. Eight levels reaches six.
+  it("walks an operation nested past any depth cap", () => {
+    // No depth cap: a ten-level chain is walked in full. A silent cap at any number
+    // would drop the leaf without a word, which is the bug this guards against.
     const paths = declarationPathsFromEntry(resolve("test/fixtures/adapt/decl-deep/index.d.ts"));
     const deepest = Math.max(...paths.map((path) => path.split(".").length));
-    expect(deepest).toBeGreaterThanOrEqual(6);
+    expect(deepest).toBeGreaterThanOrEqual(10);
   });
 
   it("refuses to draft from a package that ships no declarations", () => {

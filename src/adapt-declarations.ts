@@ -340,8 +340,10 @@ export function declarationPathsFromEntry(entry: string): string[] {
     const paths: string[] = [];
     const onPath = new Set<ts.Symbol>();
     const walk = (type: ts.Type, prefix: string, depth: number): void => {
-      // 8 levels covers every published SDK measured; deeper than any real client nests.
-      if (depth > 7 || paths.length > 4000) return;
+      // No depth cap: onPath breaks cycles so the walk always terminates, and a silent
+      // depth limit is exactly the kind of quiet truncation that drops real operations.
+      // The path budget is the only backstop, and it bounds output, not depth.
+      if (paths.length > 4000) return;
       for (const prop of checker.getPropertiesOfType(type)) {
         const name = prop.getName();
         if (name.startsWith("_") || SKIP_METHODS.has(name)) continue;
