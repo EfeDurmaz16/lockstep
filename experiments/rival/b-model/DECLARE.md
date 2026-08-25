@@ -46,7 +46,7 @@ Slice: 16 operations, resources customers, products, orders, checkouts.
 
 ### elevenlabs
 
-Slice: 16 operations, resources access-all, agent-testing, agents-insights, agents-platform, agents-workspace-analytics, assets, audio-isolation.
+Slice: 16 operations, resources access-all, agent-testing, agents, agents-insights, agents-workspace-analytics, approval-policy, assets, audio.
 
 | Kind | Resource | Ask |
 | --- | --- | --- |
@@ -54,7 +54,6 @@ Slice: 16 operations, resources access-all, agent-testing, agents-insights, agen
 | list-filter | agent-testing | List agent-testing with a filter. |
 | cursor | agent-testing | Follow the cursor to the next page of agent-testing. |
 | nested | agents-insights | Fetch the nested agents-insights collection. |
-| create-read | agents-platform | Create a agents-platform record then read it back. |
 | missing | agent-testing | Read a agent-testing id that does not exist. |
 | rate-limit | agent-testing | Call a agent-testing read that is rate limited. |
 
