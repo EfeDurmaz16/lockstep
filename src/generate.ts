@@ -616,7 +616,9 @@ export function clientClassName(api: ApiIR): string {
 function interpolatePath(path: string, names: Map<string, string>, sanitize: boolean): string {
   return path.replace(/\{([^}]+)\}/g, (_, name: string) => {
     const key = names.get(name) ?? (sanitize ? jsIdent(name) : name);
-    return `\${encodeURIComponent(String(params.${key})).replace(/%2F/gi, "/")}`;
+    // A path parameter fills one segment. Keep its slashes encoded so a value like
+    // "x/../../other" cannot escape the segment and address a different endpoint.
+    return `\${encodeURIComponent(String(params.${key}))}`;
   });
 }
 
@@ -1166,7 +1168,9 @@ ${wrap}`;
       const nextPage = Number(nextValue);
       if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
       pageNo = nextPage;`
-      : `      if (${limitKey ? "rows.length < Number(limit)" : "rows.length === 0"}) break;
+      // Stop on an empty page, never a short one: a server that caps per_page below the
+      // requested value returns a short-but-full page with more to come.
+      : `      if (rows.length === 0) break;
       pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery} = {}): AsyncGenerator<${item}> {
     let pageNo = 1;
@@ -1264,7 +1268,8 @@ ${yieldRows(8)}${wrap}`;
             if next_page <= page_no:
                 break
             page_no = next_page`
-      : `            if ${limitKey ? "len(rows) < int(limit)" : "not rows"}:
+      // Stop on an empty page, never a short one (a capped per_page returns a short full page).
+      : `            if not rows:
                 break
             page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}):
@@ -1584,12 +1589,17 @@ ${bodyLines}
 
 `
     : "";
+  // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
+  // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
   const okBody = stream
     ? `        if (response.status === 204) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype.includes("text/event-stream")) return response as T;
+        if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
         return await response.json() as T;`
     : `        if (response.status === 204) return {} as T;
+        const ctype = response.headers.get("content-type") ?? "";
+        if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
         return await response.json() as T;`;
 
   const cursorHelper = hasPaginatedOps(api)
@@ -1665,6 +1675,10 @@ export class AuthenticationError extends ApiError {
   readonly type = "authentication_error";
 }
 
+export class ForbiddenError extends ApiError {
+  readonly type = "permission_error";
+}
+
 export class RateLimitError extends ApiError {
   readonly type = "rate_limit_error";
   retryAfter?: number;
@@ -1694,9 +1708,16 @@ export class ConflictError extends ApiError {
 }
 
 function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
     err.name = "AuthenticationError";
+    return err;
+  }
+  // 403 is authenticated-but-forbidden. Kept distinct so a retry policy that refreshes the
+  // token on 401 does not loop forever on a permission error re-auth cannot fix.
+  if (status === 403) {
+    const err = new ForbiddenError(status, body, headers, requestId, errorCode(body), "permission_error");
+    err.name = "ForbiddenError";
     return err;
   }
   if (status === 429) {
@@ -1739,7 +1760,16 @@ ${aliases.join("\n")}
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
       for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined) url.searchParams.set(key, String(value));
+        // Omit undefined and null (never serialize the literal "null").
+        if (value === undefined || value === null) continue;
+        if (Array.isArray(value)) {
+          // OpenAPI form/explode default: one key per item, not a comma-joined value.
+          for (const item of value) {
+            if (item !== undefined && item !== null) url.searchParams.append(key, String(item));
+          }
+        } else {
+          url.searchParams.set(key, String(value));
+        }
       }
     }
     const headers: Record<string, string> = { accept: "application/json", "user-agent": "lockstep-generated/0.1" };
@@ -1852,7 +1882,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None})
+            encoded = urlencode({key: value for key, value in query.items() if value is not None}, doseq=True)
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
@@ -2095,7 +2125,7 @@ ${typing}
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
 
 def _path_seg(value: object) -> str:
-    return _urlquote(str(value), safe="-_.!~*'()/")
+    return _urlquote(str(value), safe="-_.!~*'()")
 
 ${types}${stream
     ? `def _sse_value(payload: str) -> object:
@@ -2287,6 +2317,11 @@ class AuthenticationError(ApiError):
         super().__init__(status, body, request_id, headers, _error_code(body), "authentication_error")
 
 
+class ForbiddenError(ApiError):
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "permission_error")
+
+
 class RateLimitError(ApiError):
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, retry_after: ${opt("float")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error")
@@ -2317,8 +2352,10 @@ class ConflictError(ApiError):
 
 def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
     hdrs = dict(headers.items()) if headers is not None and hasattr(headers, "items") else {}
-    if status in (401, 403):
+    if status == 401:
         return AuthenticationError(status, body, request_id, hdrs)
+    if status == 403:
+        return ForbiddenError(status, body, request_id, hdrs)
     if status == 429:
         return RateLimitError(status, body, request_id, hdrs)
     if status in (400, 422):
@@ -2438,13 +2475,17 @@ ${pySetup("application/json")}
                     self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": request_id}
                     if not raw:
                         return {}
+                    ctype = (response.headers.get("Content-Type") or "").lower()
                     ${stream
                       ? `text = raw.decode()
-                    ctype = response.headers.get("Content-Type") or ""
                     if "text/event-stream" in ctype:
                         return _parse_sse(text)
+                    if ctype and "json" not in ctype:
+                        return text
                     return json.loads(text)`
-                      : `return json.loads(raw.decode())`}
+                      : `if ctype and "json" not in ctype:
+                        return raw.decode()
+                    return json.loads(raw.decode())`}
             except urllib.error.HTTPError as error:
                 raw_error = error.read()
                 parsed: object
@@ -2567,13 +2608,17 @@ ${pySetup("application/json")}
                     raw = response.content
                     if not raw:
                         return {}
+                    ctype = (response.headers.get("Content-Type") or "").lower()
                     ${stream
                       ? `text = raw.decode()
-                    ctype = response.headers.get("Content-Type") or ""
                     if "text/event-stream" in ctype:
                         return _parse_sse(text)
+                    if ctype and "json" not in ctype:
+                        return text
                     return json.loads(text)`
-                      : `return json.loads(raw.decode())`}
+                      : `if ctype and "json" not in ctype:
+                        return raw.decode()
+                    return json.loads(raw.decode())`}
                 except httpx.TimeoutException as error:
                     raise TimeoutError(0, {"error": "timeout"}) from error
         raise last if last else ApiError(0)
@@ -2658,7 +2703,11 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
         resource: surfaceNs(op, "js"),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
-        pathParams: op.pathParams.map((p) => ({ name: p.name, kind: scalarKind(p.schema, api.schemas) })),
+        pathParams: op.pathParams.map((p) => {
+          const resolved = resolveSchema(p.schema, api.schemas);
+          const enumValues = resolved.kind === "string" && resolved.enum?.length ? resolved.enum : undefined;
+          return { name: p.name, kind: scalarKind(p.schema, api.schemas), enumValues };
+        }),
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
@@ -2677,9 +2726,11 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams
       .map((p) =>
-        p.kind === "string"
-          ? `flags[${JSON.stringify(p.name)}]`
-          : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
+        p.enumValues
+          ? `cliEnum(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}], ${JSON.stringify(p.enumValues)} as const)`
+          : p.kind === "string"
+            ? `flags[${JSON.stringify(p.name)}]`
+            : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
       )
       .join(", ");
     const body = cmd.hasBody ? `${args ? ", " : ""}JSON.parse(String(flags.body ?? "{}"))` : "";
@@ -2726,6 +2777,13 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   if (value === "false" || value === "0") return false;
   process.stderr.write(\`--\${name} must be true or false\\n\`);
   process.exit(2);
+}` : "",
+    commands.some((cmd) => cmd.pathParams.some((p) => p.enumValues)) ? `function cliEnum<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T {
+  if (value === undefined || !(allowed as readonly string[]).includes(value)) {
+    process.stderr.write(\`--\${name} must be one of \${allowed.join(", ")}\\n\`);
+    process.exit(2);
+  }
+  return value as T;
 }` : "",
   ].filter(Boolean).map((block) => `${block}\n\n`).join("");
 
@@ -2868,7 +2926,7 @@ function generateGoSdk(api: ApiIR): string {
       const args = [params, ...extra].filter(Boolean).join(", ");
       let path = op.path;
       for (const param of op.pathParams) {
-        path = path.replace(`{${param.name}}`, `" + strings.ReplaceAll(url.PathEscape(${goIdent(param.name)}), "%2F", "/") + "`);
+        path = path.replace(`{${param.name}}`, `" + url.PathEscape(${goIdent(param.name)}) + "`);
       }
       const bodyArg = op.body ? "body" : "nil";
       return `func (c *${className}) ${id}(${args}) (any, error) {
