@@ -490,6 +490,11 @@ export function parseOpenApi(
   const entry = existsSync(source) ? resolve(source) : "";
   if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry, overlay?.refs);
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
+  // A YAML file that is not an OpenAPI document must refuse loudly; silently
+  // generating an empty kit from it once overwrote a real output directory.
+  if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
+    throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
+  }
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
