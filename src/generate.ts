@@ -1161,6 +1161,18 @@ function tsPathRead(path: string): string {
   return pathSegments(path).reduce((expr, part) => `${expr}?.${part}`, "page");
 }
 
+/** The pager's items read, typed structurally: a paginated success is often a
+ *  union whose error-envelope member lacks the items key, so a direct property
+ *  read fails tsc. The cast names only the path down to the items array, keeps
+ *  the item type, and is runtime-identical to the optional chain. */
+function tsRowsRead(path: string, item: string): string {
+  const parts = pathSegments(path);
+  let shape = `Array<${item}>`;
+  for (let i = parts.length - 1; i >= 0; i -= 1) shape = `{ ${JSON.stringify(parts[i])}?: ${shape} }`;
+  const chain = parts.reduce((expr, part) => `${expr}?.[${JSON.stringify(part)}]`, `(page as ${shape} | undefined)`);
+  return `${chain} ?? []`;
+}
+
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
 function pyPathRead(path: string): string {
   const parts = pathSegments(path);
@@ -1239,7 +1251,7 @@ function tsListAll(
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
   // and yields nothing, which looks like an empty API rather than a generator bug.
-  const rows = items === "$" ? "Array.isArray(page) ? page : []" : `${tsPathRead(items)} ?? []`;
+  const rows = items === "$" ? "Array.isArray(page) ? page : []" : tsRowsRead(items, item);
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
