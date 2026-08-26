@@ -793,6 +793,12 @@ function resourceAliasMaps(
   return out;
 }
 
+/** The IR resource that owns a GraphQL op, for call sites without one in scope. */
+function gqlResourceOf(api: ApiIR, op: Operation): string | undefined {
+  if (!op.graphql) return undefined;
+  return api.resources.find((resource) => resource.operations.includes(op))?.name;
+}
+
 function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gqlResource?: string): string {
   // A GraphQL op's route is always POST /graphql, so the path classifier cannot
   // name it; the SDL front end already grouped ops by the type graph.
@@ -1479,7 +1485,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   // The surface namespace plus the method alias, because that pair is unique by construction
   // while the resource name is not. A stranger reading `client.transfers.create` reads the
   // same words back off `TransfersCreateBody`.
-  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming))}${pascalTypeName(alias)}`;
+  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
   const hoistFor = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${opRoot(op, alias)}${suffix}`, reg });
   const namedQuery = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.queryParams.length) return undefined;
@@ -1538,7 +1544,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      const disc = logicalErrorDiscriminator(op.success, api.schemas);
+      const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
       // Trailing args carry per-op transport hints; trim any that holds its default.
       const tail = [
         op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
@@ -2122,7 +2128,7 @@ ${pyApplyAuth(api)}
   const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
-  const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming))}${pascalTypeName(alias)}`;
+  const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
   const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
   // The shape ApiError.body carries. Unquoted: a single member alias to a quoted name is a
   // string at runtime, not a type, and the shapes it names are registered before it.
@@ -3172,7 +3178,7 @@ async function main() {
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
     token: flags.token || process.env.LOCKSTEP_TOKEN,
   });
-  const runner = RESOURCE_RUNNERS[resource];
+  const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
   if (runner && (await runner(verb, flags, json, jsonl, client))) return;
   process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
   process.exit(2);
@@ -3487,7 +3493,7 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
-      resource: surfaceNs(op, "js"),
+      resource: surfaceNs(op, "js", undefined, resource.name),
       verb: aliasName(aliasesMap, resource, op),
       operation: methodId(op, "js", sanitize, ids, resource.name),
       operationId: op.id,
@@ -3720,7 +3726,7 @@ function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; des
       ].join(", ");
       return {
         tool: {
-          name: classicToolName(surfaceNs(op, "js"), verb, taken),
+          name: classicToolName(surfaceNs(op, "js", undefined, gqlResourceOf(api, op)), verb, taken),
           description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${op.deprecated ? " Deprecated." : ""}`,
           inputSchema: schema,
         },
