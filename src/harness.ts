@@ -192,7 +192,8 @@ function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL
       headers.authorization = `Bearer ${token}`;
     }
   }
-  // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it unset.
+  // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it
+  // unset here; runHttp records the one fetch actually produced.
   if (hasBody && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
   return headers;
 }
@@ -227,10 +228,15 @@ export async function runHttp(
     const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
     const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
     const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
+    const wireRequest = new Request(url, {
+      method: op.method.toUpperCase(),
+      headers,
+      body: wireBody === undefined ? undefined : encodeRequestBody(wireBody, op.bodyEncoding),
+    });
     const request: RequestTrace = {
       method: op.method.toUpperCase(),
       url: url.toString(),
-      headers,
+      headers: headerMap(wireRequest.headers),
       query: step.query && !op.graphql
         ? Object.fromEntries(
             Object.entries(step.query)
@@ -241,11 +247,7 @@ export async function runHttp(
       body: wireBody,
     };
     try {
-      const response = await fetch(url, {
-        method: op.method.toUpperCase(),
-        headers,
-        body: wireBody === undefined ? undefined : encodeRequestBody(wireBody, op.bodyEncoding),
-      });
+      const response = await fetch(wireRequest);
       const text = await response.text();
       const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
       let value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};

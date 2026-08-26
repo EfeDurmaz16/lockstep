@@ -70,6 +70,37 @@ paths:
       responses: { "200": { description: ok } }
 `;
 
+const MULTIPART_SPEC = `openapi: 3.0.0
+info: { title: Uppy, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /files:
+    post:
+      operationId: createFile
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                note: { type: string }
+      responses:
+        "200":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, note]
+                properties:
+                  name: { type: string }
+                  note: { type: string }
+`;
+
 const RAW_SPEC = `openapi: 3.0.0
 info: { title: Raw, version: "1" }
 paths:
@@ -164,6 +195,29 @@ describe("form-urlencoded request bodies", () => {
       // An empty form body is an empty object, not the empty string a JSON parse falls back to.
       const empty = await post("");
       expect(empty.traces[0]?.requestBody).toEqual({});
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe("multipart request bodies", () => {
+  it("agrees across HTTP, TypeScript, and Python though every sender picks its own boundary", async () => {
+    const ir = parseOpenApi("multipart", MULTIPART_SPEC);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-multipart-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const server = await startReferenceServer(ir);
+    const body = { name: "clip", note: "hi" };
+    const steps: Step[] = [{ name: "create file", operationId: "createFile", args: {}, body }];
+    try {
+      const http = await runHttp(ir, steps, server.url);
+      expect(http[0]?.error).toBeUndefined();
+      // The oracle leaves the header to fetch, then records what fetch produced.
+      expect(http[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
+      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
+      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
+      expect(py[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
+      expect(compare(http, [...ts, ...py], ir.schemas).mismatches).toEqual([]);
     } finally {
       await server.close();
     }

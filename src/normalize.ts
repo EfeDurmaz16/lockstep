@@ -205,7 +205,11 @@ export function normalizeHeaders(headers: Record<string, string>): Record<string
   for (const [key, value] of Object.entries(headers)) {
     const name = key.toLowerCase();
     if (NOISE_HEADERS.has(name)) continue;
-    out[name] = name === "accept" ? normalizeAccept(value) : value;
+    if (name === "accept") out[name] = normalizeAccept(value);
+    // Every multipart sender picks its own boundary, so comparing it would fail every
+    // multipart call. The media type is the claim under test.
+    else if (name === "content-type") out[name] = value.replace(/;\s*boundary=[^;]*/i, "");
+    else out[name] = value;
   }
   return out;
 }
