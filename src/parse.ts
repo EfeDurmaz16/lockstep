@@ -338,6 +338,17 @@ function successFromResponses(
     if (isRecord(sse) && sse.schema) {
       return { schema: schemaFromOpenApi(doc, sse.schema), status, description };
     }
+    // No JSON variant at all (an audio or binary endpoint): the client must ask
+    // for what the operation actually serves, not application/json.
+    const nonJson = Object.keys(content).find((key) => {
+      const base = (key.split(";")[0] ?? "").trim().toLowerCase();
+      return base && !/json/.test(base) && base !== "text/event-stream";
+    });
+    if (nonJson && Object.keys(content).length > 0 && !Object.keys(content).some((key) => /json/i.test(key))) {
+      const cv = content[nonJson];
+      const schema = isRecord(cv) && cv.schema ? schemaFromOpenApi(doc, cv.schema) : ({ kind: "any" } as const);
+      return { schema, status, description, mediaType: nonJson };
+    }
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
