@@ -234,13 +234,18 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
         || (isRecord(deref(doc, value)) ? asString((deref(doc, value) as Json).description) : "");
       if (prose) descriptions[key] = prose;
     }
+    const additional = raw.additionalProperties !== false;
+    const declared = Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [];
     return {
       kind: "object",
       name: asString(raw.title) || undefined,
       properties,
       ...(Object.keys(descriptions).length ? { descriptions } : {}),
-      required: Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [],
-      additional: raw.additionalProperties !== false,
+      // A required name the schema never declares, on an object that also forbids extra
+      // keys, cannot be satisfied: serving it is an extra field and omitting it is a
+      // missing one. Airbyte requires json_schema beside a property called jsonSchema.
+      required: additional ? declared : declared.filter((name) => name in properties),
+      additional,
       nullable,
       discriminator: discriminatorFrom(raw, []),
     };

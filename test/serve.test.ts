@@ -740,3 +740,58 @@ describe("a served cursor honours its declared type", () => {
     }
   });
 });
+
+// airbyte class: required names json_schema beside a property called jsonSchema,
+// on an object that also forbids extra keys.
+const CONTRADICTORY_REQUIRED_SPEC = `openapi: 3.0.3
+info: { title: Streams, version: "1" }
+paths:
+  /streams:
+    get:
+      operationId: getStream
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [name, json_schema]
+                properties:
+                  name: { type: string }
+                  jsonSchema: { type: object, additionalProperties: true }
+  /open:
+    get:
+      operationId: getOpen
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [json_schema]
+                properties: { name: { type: string } }
+`;
+
+describe("an unsatisfiable required name", () => {
+  it("is dropped where the schema forbids extra keys and kept where it does not", async () => {
+    const ir = parseOpenApi("streams", CONTRADICTORY_REQUIRED_SPEC);
+    const ops = ir.resources.flatMap((r) => r.operations);
+    const closed = ops.find((op) => op.id === "getStream")!;
+    const open = ops.find((op) => op.id === "getOpen")!;
+    expect(resolveSchema(closed.success, ir.schemas)).toMatchObject({ required: ["name"] });
+    expect(resolveSchema(open.success, ir.schemas)).toMatchObject({ required: ["json_schema"] });
+    const server = await startReferenceServer(ir);
+    try {
+      for (const op of [closed, open]) {
+        const path = op.path;
+        const body = await fetch(`${server.url}${path}`).then((r) => r.json());
+        expect(specWireFindings(op.success, body, ir.schemas), op.id).toEqual([]);
+      }
+    } finally {
+      await server.close();
+    }
+  });
+});
