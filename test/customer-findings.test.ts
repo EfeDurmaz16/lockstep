@@ -98,6 +98,15 @@ const SNAKE_FOLD = JSON.stringify({
   },
 });
 
+// A success declared only as audio/mpeg must be requested as audio/mpeg by
+// every surface, not just TypeScript.
+const AUDIO_SUCCESS = JSON.stringify({
+  openapi: "3.0.3", info: { title: "A", version: "1" }, servers: [{ url: "https://a.example" }],
+  paths: {
+    "/speech": { post: { operationId: "createSpeech", requestBody: { content: { "application/json": { schema: { type: "object", properties: { text: { type: "string" } } } } } }, responses: { "200": { description: "ok", content: { "audio/mpeg": { schema: { type: "string", format: "binary" } } } } } } },
+  },
+});
+
 describe("fable-review findings stay fixed", () => {
   it("keeps snake-folded Python pager defs distinct and paired with their own base method", () => {
     const py = generateSurfaces(parseOpenApi("s", SNAKE_FOLD), { sanitizeIds: true }).files["sdk.py"] ?? "";
@@ -112,4 +121,12 @@ describe("fable-review findings stay fixed", () => {
     expect(py).toMatch(/def paginate_things\(/);
   });
 
+  it("sends the declared non-JSON success media as the Python Accept header", () => {
+    const ir = parseOpenApi("a", AUDIO_SUCCESS);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const py = files["sdk.py"] ?? "";
+    expect(py).toContain('accept="audio/mpeg"');
+    expect(py).toContain('accept: str = "application/json"');
+    expect(files["sdk.ts"] ?? "").toContain('"audio/mpeg"');
+  });
 });
