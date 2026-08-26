@@ -56,11 +56,26 @@ export function roleFromHttp(method: HttpMethod, path: string): ClosedRole {
   const hasId = /\{[^}]+\}/.test(path);
   if (method === "get" && (!hasId || !lastIsParam(path))) return "list";
   if (method === "get") return "get";
-  if (method === "post" && hasId && !lastIsParam(path)) return "action";
+  if (method === "post" && hasId && !lastIsParam(path)) {
+    // POST /parent/{id}/cancel is an action; POST /parent/{id}/dns_records is a
+    // CREATE on a nested collection. A plural-noun leaf is the collection case.
+    const leaf = staticPathSegments(path).at(-1) ?? "";
+    return looksLikeCollectionLeaf(leaf) ? "create" : "action";
+  }
   if (method === "post" && (!hasId || !lastIsParam(path))) return "create";
   if (method === "patch" || method === "put") return "update";
   if (method === "delete") return "delete";
   return "action";
+}
+
+const NOT_COLLECTION_LEAF = new Set(["process", "access", "status", "progress", "dismiss", "press", "pass", "sms", "https", "tls", "dns", "analytics", "metrics", "settings"]);
+
+/** A plural noun (members, dns_records) names a nested collection; a verb or a
+ *  status-ish word (cancel, process, settings) names an action on the parent. */
+function looksLikeCollectionLeaf(leaf: string): boolean {
+  const value = leaf.toLowerCase().split(/[_-]/).at(-1) ?? "";
+  if (!value.endsWith("s") || value.endsWith("ss")) return false;
+  return !NOT_COLLECTION_LEAF.has(value);
 }
 
 export function classify(op: Pick<Operation, "method" | "path" | "kind" | "id">): Classification {
