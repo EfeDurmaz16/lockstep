@@ -1,5 +1,5 @@
 {
   "updated": "2026-08-26",
-  "checkClean": 185,
-  "note": "local census: 191/192 specs pass all four claims (apimatic.io multipart-only comparable-call slice open); the floor leaves margin for CI timeout flake. Raise it as classes get fixed."
+  "checkClean": 188,
+  "note": "local census: 192/192 specs pass all four claims; the floor leaves margin for CI timeout flake. Raise it as the corpus grows."
 }
