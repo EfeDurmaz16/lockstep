@@ -86,3 +86,30 @@ describe("scale-sweep findings stay fixed", () => {
     expect(new Set(methods).size).toBe(methods.length);
   });
 });
+
+// Snake-casing is not injective: list_things and listThings are distinct base
+// methods but collapse to one paginate_things. Python would silently keep the
+// last def and page the wrong endpoint.
+const SNAKE_FOLD = JSON.stringify({
+  openapi: "3.0.3", info: { title: "S", version: "1" }, servers: [{ url: "https://s.example" }],
+  paths: {
+    "/things": { get: { operationId: "list_things", parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } },
+    "/things/archived": { get: { operationId: "listThings", parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } },
+  },
+});
+
+describe("fable-review findings stay fixed", () => {
+  it("keeps snake-folded Python pager defs distinct and paired with their own base method", () => {
+    const py = generateSurfaces(parseOpenApi("s", SNAKE_FOLD), { sanitizeIds: true }).files["sdk.py"] ?? "";
+    for (const cls of py.split(/\nclass /).slice(1)) {
+      const pagers = [...cls.matchAll(/def (paginate_\w+)\(([^)]*)\):[\s\S]*?self\.(\w+)\(/g)];
+      if (!pagers.length) continue;
+      const names = pagers.map((m) => m[1]);
+      expect(new Set(names).size).toBe(names.length);
+      const bases = pagers.map((m) => m[3]);
+      expect(new Set(bases).size).toBe(bases.length);
+    }
+    expect(py).toMatch(/def paginate_things\(/);
+  });
+
+});

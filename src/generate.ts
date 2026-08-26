@@ -887,17 +887,29 @@ function pagerMethodId(
         ? `${prefix}_${snake.slice(4)}`
         : `${prefix}_${snake}`;
   }
-  // A pager shares its class with every base method. When a sibling op is literally named
-  // listAll<X> (airbyte does this), the deprecated pager for list<X> lands on that method id
-  // and the two definitions collide (TS2393 / Python redefinition). Keep the pager off every
-  // base method id. Base ids are unique, so candidates never collide with each other; only a
-  // pager-versus-method clash is possible, and this resolves it deterministically.
+  // A pager shares its class with every base method, and the candidate derivation is not
+  // injective: distinct base ids can collapse to one pager name (py snake-casing folds
+  // list_things/listThings together; js folds foo/listFoo into paginateFoo). Python would
+  // silently last-def-win and page the wrong endpoint. Dedupe in a per-ids-map space seeded
+  // with every base id, memoized per (lang, kind, base) so sync/async classes and the
+  // namespace exposure all agree on the same name.
   if (ids) {
-    const taken = new Set(ids.values());
-    if (taken.has(candidate)) return uniqueIdent(candidate, taken);
+    let state = pagerIdState.get(ids);
+    if (!state) {
+      state = { used: new Set(ids.values()), assigned: new Map() };
+      pagerIdState.set(ids, state);
+    }
+    const key = `${lang}\0${kind}\0${base}`;
+    const memo = state.assigned.get(key);
+    if (memo) return memo;
+    const name = uniqueIdent(candidate, state.used);
+    state.assigned.set(key, name);
+    return name;
   }
   return candidate;
 }
+
+const pagerIdState = new WeakMap<Map<string, string>, { used: Set<string>; assigned: Map<string, string> }>();
 
 /** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
 function tsFieldDoc(raw: string | undefined): string {
