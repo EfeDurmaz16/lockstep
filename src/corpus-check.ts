@@ -51,7 +51,8 @@ function checkOne(name: string, file: string, cliPath: string, timeoutMs: number
         done({ name, ok: false, claims: [], durationMs, error: `killed after ${Math.round(timeoutMs / 1000)}s` });
         return;
       }
-      const jsonStart = out.indexOf("{");
+      const newline = out.lastIndexOf("\n{");
+      const jsonStart = out.startsWith("{") ? 0 : newline >= 0 ? newline + 1 : -1;
       if (jsonStart < 0) {
         const tail = (err || out).trim().split("\n").slice(-3).join(" ");
         done({ name, ok: false, claims: [], durationMs, error: tail || `exited ${code} with no verdict` });
@@ -74,8 +75,8 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
     specs: { name: string; file: string }[];
   };
   const cliPath = options.cliPath ?? join(fileURLToPath(new URL(".", import.meta.url)), "cli.js");
-  const jobs = Math.max(1, options.jobs ?? 4);
-  const timeoutMs = options.timeoutMs ?? 600_000;
+  const jobs = Number.isFinite(options.jobs) && (options.jobs as number) >= 1 ? Math.floor(options.jobs as number) : 4;
+  const timeoutMs = Number.isFinite(options.timeoutMs) && (options.timeoutMs as number) > 0 ? (options.timeoutMs as number) : 600_000;
   const queue = manifest.specs.filter((spec) => !options.only || spec.name.includes(options.only));
   const missing: string[] = [];
   const runnable = queue.filter((spec) => {
