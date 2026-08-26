@@ -5,8 +5,8 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
-import { exampleBody, referenceExample, seedId } from "./serve.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { exampleBody, itemSchema, referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -713,11 +713,15 @@ function aliasIdent(raw: string, lang: "js" | "py"): string {
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
 function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
   const hint = lastPathHint(op);
+  // The authored operationId sits after the path hints so established aliases
+  // never move, and before the compact-path fallback so a dispatch family
+  // (fifteen AWS ops on POST /) reads as describeCertificate, not post_7.
   const candidates = [
     preferred,
     op.method,
     hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
     hint ? `${op.method}${pascalSeg(hint)}` : "",
+    op.idAuthored ? op.id : "",
     `${op.method}${compactPathIdent(op.path)}`,
   ].filter(Boolean);
   for (const raw of candidates) {
@@ -727,9 +731,9 @@ function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, 
       return name;
     }
   }
-  const last = aliasIdent(`${op.method}${compactPathIdent(op.path)}${op.pathParams.map((param) => pascalSeg(param.name)).join("")}`, lang);
-  used.add(last);
-  return last;
+  // No candidate is guaranteed unique once wire paths can collide, so the last
+  // resort counts instead of colliding.
+  return uniqueIdent(aliasIdent(`${op.method}${compactPathIdent(op.path)}${op.pathParams.map((param) => pascalSeg(param.name)).join("")}`, lang), used);
 }
 
 function uniqueIdent(base: string, used: Set<string>): string {
@@ -3935,9 +3939,24 @@ function pyLiteral(value: unknown): string {
 
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);
-  const resource = picked?.resource;
-  const op = picked?.op;
-  if (!resource || !op) return undefined;
+  if (!picked) return undefined;
+  // The quickstart should show a call the reader can actually run. When the
+  // preferred pick cannot (a required filter with no declared value), any other
+  // runnable operation documents better than a placeholder.
+  const seen = new Set<Operation>();
+  const candidates = [picked, ...api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })))]
+    .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
+  let first: { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined;
+  for (const candidate of candidates) {
+    const example = exampleFor(api, candidate.resource, candidate.op);
+    if (!example) continue;
+    first ??= example;
+    if (example.runnable) return example;
+  }
+  return first;
+}
+
+function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const ns = surfaceNs(op, "js", undefined, resource.name);
   const pyNs = surfaceNs(op, "py", undefined, resource.name);
   const jsIds = methodIds(api, "js", true);
@@ -3951,20 +3970,47 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const runnableBody =
     (op.kind === "create" || op.kind === "list") && passBody && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
+  const dispatch = dispatchParams(op);
+  // The documented call must satisfy its own params type: every required query
+  // key gets its dispatch value, the spec's declared value, or a seed. A seed is
+  // only safe when the key cannot filter the served list (it names no item
+  // field); a required filter with no declared value makes the example
+  // unpredictable, so the gate stays unrunnable rather than documenting a lie.
+  const itemFields = Object.keys(asObject(itemSchema(op.success, api.schemas) ?? op.success, api.schemas)?.properties ?? {});
+  const exampleQuery: Record<string, string | number | boolean> = { ...dispatch.query };
+  let unpredictableQuery = false;
+  for (const param of op.queryParams) {
+    if (!param.required || exampleQuery[param.name] !== undefined) continue;
+    const declared = declaredArg(param);
+    if (declared !== undefined) {
+      exampleQuery[param.name] = declared;
+      if (itemFields.includes(param.name)) unpredictableQuery = true;
+    } else if (!itemFields.includes(param.name)) {
+      exampleQuery[param.name] = seedArg(api, resource, param);
+    } else {
+      unpredictableQuery = true;
+    }
+  }
+  const hasDq = Object.keys(exampleQuery).length > 0;
+  const hasDh = Object.keys(dispatch.headers).length > 0;
   const tsArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
     ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
+    ...(op.queryParams.length && (hasDq || hasDh) ? [hasDq ? JSON.stringify(exampleQuery) : "undefined"] : []),
+    ...(op.headerParams.length && hasDh ? [JSON.stringify(dispatch.headers)] : []),
   ].join(", ");
   const pyArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
     ...(passBody ? [body ? pyLiteral(body) : "{}"] : []),
+    ...(hasDq ? [`query=${pyLiteral(exampleQuery)}`] : []),
+    ...(hasDh ? [`headers=${pyLiteral(dispatch.headers)}`] : []),
   ].join(", ");
   const expected = referenceExample(api, resource, op);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) && !op.stream,
+    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) && !op.stream && !unpredictableQuery,
   };
 }
 
@@ -3978,6 +4024,9 @@ export interface KitCall {
   /** Classic MCP mode addresses the same operation by tool name and JSON arguments. */
   toolName: string;
   toolArgs: Record<string, string | number | boolean | Record<string, unknown>>;
+  /** The positional args after the path params: body, dispatch query, dispatch
+   *  headers, trimmed at trailing gaps. sdkValue replays exactly this. */
+  tail: unknown[];
   /** JSON body for a mutating comparable call. The check resets the reference
    *  server before each surface replays it, so all three see identical state. */
   body?: Record<string, unknown>;
@@ -3988,23 +4037,38 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
+  const dispatch = dispatchParams(op);
+  const hasDq = Object.keys(dispatch.query).length > 0;
+  const hasDh = Object.keys(dispatch.headers).length > 0;
+  // The positional tail after the path args: body, dispatch query, dispatch
+  // headers, trimmed at trailing gaps. sdkValue replays exactly this.
+  const tail: unknown[] = [
+    ...(op.body ? [body] : []),
+    ...(op.queryParams.length ? [hasDq ? dispatch.query : undefined] : []),
+    ...(op.headerParams.length ? [hasDh ? dispatch.headers : undefined] : []),
+  ];
+  while (tail.length && tail[tail.length - 1] === undefined) tail.pop();
   const args = [
     ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
-    ...(body ? [JSON.stringify(body)] : []),
+    ...tail.map((value) => JSON.stringify(value)),
   ].join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
+  const dispatchFlags = [...Object.entries(dispatch.query), ...Object.entries(dispatch.headers)].flatMap(([name, value]) => [`--${name}`, value]);
   return {
     resource: ns,
     verb,
     seed,
     pathCount: op.pathParams.length,
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), "--json"],
+    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), ...dispatchFlags, "--json"],
     toolName: classicToolName(ns, verb, new Set()),
     toolArgs: {
       ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+      ...dispatch.query,
+      ...dispatch.headers,
       ...(body ? { body } : {}),
     },
+    tail,
     ...(body ? { body } : {}),
   };
 }
