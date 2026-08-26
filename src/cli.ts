@@ -124,6 +124,7 @@ const BOOLEAN_FLAGS = new Set([
   "--force", "--help", "--house", "--json", "--matrix", "--no-docker", "--no-generator",
   "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
   "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
+  "--live", "--npm", "--pypi",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
