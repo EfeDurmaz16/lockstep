@@ -43,6 +43,9 @@ const GENERATED_ERROR_TYPES = [
 const JS_CLIENT_MEMBERS = new Set(["request", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["last_request", "last_response"]);
+// The Go client's struct fields and transport method; an operation named after one
+// (an OAuth "Token" endpoint) must not shadow them.
+const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
 
 /** Deterministic suffix so a resource accessor never collides with a built-in client member. */
 function reserveClientMember(name: string, reserved: Set<string>): string {
@@ -3085,7 +3088,7 @@ function generateGoSdk(api: ApiIR): string {
   const className = clientClassName(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = goIdent(op.id);
+      const id = reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");
