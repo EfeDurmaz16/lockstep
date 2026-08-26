@@ -473,7 +473,24 @@ export function exampleBody(op: Operation, schemas: Record<string, Schema>): Rec
   return isRecord(value) ? (value as Record<string, unknown>) : {};
 }
 
-export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
+
+/** One filter rule for every list surface: a key no record carries is an input
+ *  (a dispatch or scoping param), not a filter; a carried key must match. */
+export function applyListFilter(
+  rows: Record<string, unknown>[],
+  entries: Iterable<[string, string]>,
+  skip: (key: string) => boolean,
+): Record<string, unknown>[] {
+  let out = rows;
+  for (const [key, value] of entries) {
+    if (skip(key)) continue;
+    if (!out.some((row) => key in row)) continue;
+    out = out.filter((row) => String(row[key] ?? "") === value);
+  }
+  return out;
+}
+
+export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, query?: Record<string, string | number | boolean>): unknown | undefined {
   if (op.stream) return undefined;
   if (op.kind === "create" && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql) {
     // Mirrors the live create handler exactly: same overlay recipe, counter at 1
@@ -494,9 +511,13 @@ export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): 
     return shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) });
   }
   if (op.kind === "list") {
-    const rows = [1, 2, 3, 4, 5]
+    const seeded = [1, 2, 3, 4, 5]
       .map((index) => seedRecord(resource, index, ir.schemas))
       .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    // The documented call may carry required query keys; the prediction runs
+    // them through the same filter the live server applies.
+    const entries = Object.entries(query ?? {}).map(([key, value]) => [key, String(value)] as [string, string]);
+    const rows = applyListFilter(seeded, entries, (key) => key === op.pagination?.param || key === op.pagination?.limitParam);
     // The documented JSON must match what the live reference server serves; a
     // GraphQL list is a connection page, built by the same wrapper serve uses.
     return op.graphql ? wrapConnection(op, rows, null, ir.schemas) : wrapList(op, rows, null, ir.schemas);
@@ -796,13 +817,7 @@ export async function startReferenceServer(
     if (op.kind === "list") {
       let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
       const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
-      for (const [key, value] of Object.entries(scalarVariables(variables))) {
-        if (skip.has(key)) continue;
-        // A key no record carries is an input (a dispatch or scoping param),
-        // not a filter; filtering on it would empty every list.
-        if (!rows.some((row) => key in row)) continue;
-        rows = rows.filter((row) => String(row[key] ?? "") === value);
-      }
+      rows = applyListFilter(rows, Object.entries(scalarVariables(variables)), (key) => skip.has(key));
       const limitRaw = Number(variables[op.pagination?.limitParam ?? "first"] ?? 10);
       const pageSize = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
       const start = Math.max(0, Number(variables[op.pagination?.param ?? "after"] ?? 0) || 0);
@@ -934,12 +949,9 @@ export async function startReferenceServer(
 
       if (op.kind === "list") {
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-        for (const [key, value] of url.searchParams.entries()) {
-          if (key === op.pagination?.param || key === op.pagination?.limitParam) continue;
-          if (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name) continue;
-          if (!rows.some((row) => key in row)) continue;
-          rows = rows.filter((row) => String(row[key] ?? "") === value);
-        }
+        rows = applyListFilter(rows, url.searchParams.entries(), (key) =>
+          key === op.pagination?.param || key === op.pagination?.limitParam ||
+          (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name));
         const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);
         const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 10;
         const style = op.pagination?.style ?? "cursor";
