@@ -322,7 +322,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           : docs.examples
               .filter((row) => row.status === "fail")
               .map((row) => `${row.lang}: ${row.detail}`)
-              .join("; ") || "documented examples did not run",
+              .join("; ")
+            // Zero failures and zero passes means the gate never ran. Name the counts;
+            // the old fallback said only that examples did not run, which is the input.
+            || `0 runnable, ${docs.unrunnable} unrunnable examples`,
       });
       }
     }

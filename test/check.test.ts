@@ -247,6 +247,50 @@ paths:
     expect(claim1?.detail).not.toMatch(/query: missing/);
   }, 30_000);
 
+  // clouddirectory class: the only listable operation is a POST carrying a JSON body.
+  // The reference server serves it deterministically, so the example must run.
+  const POST_LIST_SPEC = `openapi: 3.0.3
+info: { title: Directories, version: "1" }
+servers: [{ url: "http://127.0.0.1" }]
+paths:
+  /directory/list:
+    post:
+      operationId: listDirectories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                MaxResults: { type: integer }
+                NextToken: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [Directories]
+                properties:
+                  Directories:
+                    type: array
+                    items:
+                      type: object
+                      required: [Name]
+                      properties: { Name: { type: string } }
+`;
+
+  it("runs a documented example for a POST list that carries a body", async () => {
+    const ir = parseOpenApi("directories", POST_LIST_SPEC);
+    const files = generateSurfaces(ir).files;
+    expect(files["README.md"]).not.toContain("{ ... }");
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    const docs = report.claims.find((row) => row.id === "4");
+    expect(docs?.ok, docs?.detail).toBe(true);
+    expect(docs?.detail).toMatch(/examples matched documented JSON/);
+  }, 30_000);
+
   it("fails claim 1 when the async Python client is removed", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;

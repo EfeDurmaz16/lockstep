@@ -455,9 +455,10 @@ export function exampleBody(op: Operation, schemas: Record<string, Schema>): Rec
 
 export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
   if (op.stream) return undefined;
-  if (op.kind === "create" && op.body && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql) {
+  if (op.kind === "create" && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql) {
     // Mirrors the live create handler exactly: same overlay recipe, counter at 1
-    // (the docs claim resets the store first), same CLOCK stamp.
+    // (the docs claim resets the store first), same CLOCK stamp. A bodyless create
+    // is just as predictable: exampleBody is {} and the overlay is the seeded id.
     const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
     const body = exampleBody(op, ir.schemas);
     // The reset store seeds SEED_COUNT records per resource, so the first

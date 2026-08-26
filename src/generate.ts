@@ -3941,10 +3941,12 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
-  // A JSON create documents the shared example body and runs: the reference
-  // response is predictable, so the example carries real values, not { ... }.
-  const runnableCreate = op.kind === "create" && passBody && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql;
-  const body = runnableCreate ? exampleBody(op, api.schemas) : undefined;
+  // A JSON create or a POST list documents the shared example body and runs: the
+  // reference response is predictable either way, so the example carries real values
+  // rather than the { ... } placeholder that makes the whole gate unrunnable.
+  const runnableBody =
+    (op.kind === "create" || op.kind === "list") && passBody && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql;
+  const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
   const tsArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
     ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
@@ -3958,7 +3960,7 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableCreate) && !op.stream,
+    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) && !op.stream,
   };
 }
 
