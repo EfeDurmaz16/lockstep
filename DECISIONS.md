@@ -769,3 +769,21 @@ operations are unaffected.
 One latent crash surfaced on the way: `asObject` (`src/schema.ts`) recursed forever on a
 ref cycle through union variants. It never terminated on large specs like Atlas; a seen-set
 cycle guard closes it, which is what lets the Atlas kit generate at all.
+
+## Publish is a gated, dry-run-first command (2026-08-26)
+
+`lockstep publish` uploads a kit to npm and PyPI. The choices, each reversible by a flag
+or a lockstep.yaml key:
+
+- **Fail closed.** Publishing is irreversible, so the gate refuses a kit that does not
+  strict-compile, carries a stale COMPILE.md, or still wears the 0.0.0 placeholder. A
+  broken kit never reaches a registry.
+- **Dry run is the default.** npm gets `--dry-run`; PyPI builds the artifacts without
+  uploading. `--live` does the real thing. Deny-by-default for an outward, irreversible act.
+- **The version comes from the spec** when `info.version` is semver, else 0.1.0;
+  `publish.version` in lockstep.yaml overrides. A date-styled API version (Stripe) is real
+  information but not a package version; it stays in the README header.
+- **No invented license.** `publish.license` flows into both manifests; absent, the field
+  is omitted and npm's warning stands.
+- **Auth is the user's own.** npm and twine use whatever credentials the machine already
+  holds; lockstep never reads, stores, or forwards a token.
