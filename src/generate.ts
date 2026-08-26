@@ -29,6 +29,30 @@ const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
 
+/**
+ * Error classes the generated module always emits at module scope (both languages use these
+ * exact names). A vendor schema that sanitizes to one of them would produce two declarations
+ * of the same identifier (TS2300 / TS2415), so schema naming reserves them.
+ */
+const GENERATED_ERROR_TYPES = [
+  "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
+  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError",
+];
+
+/** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
+const JS_CLIENT_MEMBERS = new Set(["request", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
+/** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
+const PY_CLIENT_MEMBERS = new Set(["last_request", "last_response"]);
+
+/** Deterministic suffix so a resource accessor never collides with a built-in client member. */
+function reserveClientMember(name: string, reserved: Set<string>): string {
+  if (!reserved.has(name)) return name;
+  let n = 2;
+  let out = `${name}_${n}`;
+  while (reserved.has(out)) { n += 1; out = `${name}_${n}`; }
+  return out;
+}
+
 /** Wire name of a required boolean ok/success discriminator on a 200 schema, else undefined. See DECISIONS.md. */
 const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
 
@@ -192,7 +216,7 @@ function pascalTypeName(raw: string): string {
 }
 
 function schemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api), ...TS_TYPE_RESERVED]);
+  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...TS_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -340,7 +364,7 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry
 }
 
 function pySchemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api), ...PY_TYPE_RESERVED]);
+  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...PY_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -750,7 +774,7 @@ function resourceAliasMaps(
     }
   }
   for (const row of rows) {
-    if (row.op.kind === "list" && row.op.pathParams.length === 0) {
+    if (isPageable(row.op)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
     }
@@ -766,7 +790,9 @@ function resourceAliasMaps(
 
 function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay): string {
   const named = nameOperation(op, naming);
-  return lang === "py" ? pyIdent(named.resource) : jsIdent(named.resource);
+  return lang === "py"
+    ? reserveClientMember(pyIdent(named.resource), PY_CLIENT_MEMBERS)
+    : reserveClientMember(jsIdent(named.resource), JS_CLIENT_MEMBERS);
 }
 
 function groupSurfaceEntries(
@@ -813,15 +839,29 @@ function pagerMethodId(
   kind: "primary" | "deprecated" = "primary",
 ): string {
   const base = methodId(op, lang, sanitize, ids, resourceName);
+  let candidate: string;
   if (lang === "js") {
     const prefix = kind === "primary" ? "paginate" : "listAll";
-    return base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+    candidate = base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+  } else {
+    const prefix = kind === "primary" ? "paginate" : "list_all";
+    const snake = camelToSnake(base);
+    candidate = snake.startsWith("list_")
+      ? `${prefix}_${snake.slice(5)}`
+      : snake.startsWith("list") && snake.length > 4
+        ? `${prefix}_${snake.slice(4)}`
+        : `${prefix}_${snake}`;
   }
-  const prefix = kind === "primary" ? "paginate" : "list_all";
-  const snake = camelToSnake(base);
-  if (snake.startsWith("list_")) return `${prefix}_${snake.slice(5)}`;
-  if (snake.startsWith("list") && snake.length > 4) return `${prefix}_${snake.slice(4)}`;
-  return `${prefix}_${snake}`;
+  // A pager shares its class with every base method. When a sibling op is literally named
+  // listAll<X> (airbyte does this), the deprecated pager for list<X> lands on that method id
+  // and the two definitions collide (TS2393 / Python redefinition). Keep the pager off every
+  // base method id. Base ids are unique, so candidates never collide with each other; only a
+  // pager-versus-method clash is possible, and this resolves it deterministically.
+  if (ids) {
+    const taken = new Set(ids.values());
+    if (taken.has(candidate)) return uniqueIdent(candidate, taken);
+  }
+  return candidate;
 }
 
 /** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
@@ -1118,6 +1158,22 @@ function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination));
 }
 
+/** A non-GET body is required in the generated signature (tsOpContract marks it `?` only for GET). */
+function requiresBody(op: Operation): boolean {
+  return Boolean(op.body) && op.method !== "get";
+}
+
+/**
+ * Which list ops get an async-generator pager. A pager only accepts a query, so it cannot
+ * supply a required request body: emitting one calls the list method with the body missing
+ * (TS2554) or the query where the body belongs (TS2353). Across the corpus every required-body
+ * list op is pag=none, so there is no cursor to advance and nothing is lost by skipping it.
+ * The plain list method still exists and works.
+ */
+function isPageable(op: Operation): boolean {
+  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op);
+}
+
 function tsListAll(
   op: Operation,
   api: ApiIR,
@@ -1137,10 +1193,28 @@ function tsListAll(
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam;
+  // The paginator advances a numeric counter or a wire cursor, but the spec may type
+  // the query param as a string (a page number carried as text, an opaque cursor). Send
+  // the injected value in the param's declared scalar type so the call type-checks.
+  const kindOf = (name: string): "string" | "integer" | "number" | "boolean" | undefined => {
+    const param = op.queryParams.find((p) => p.name === name);
+    return param ? scalarKind(param.schema, api.schemas) : undefined;
+  };
+  const coerce = (expr: string, kind: ReturnType<typeof kindOf>, nullable = false): string => {
+    const wrap = kind === "string" ? `String(${expr})` : kind === "integer" || kind === "number" ? `Number(${expr})` : expr;
+    if (wrap === expr) return expr;
+    return nullable ? `(${expr} == null ? ${expr} : ${wrap})` : wrap;
+  };
+  // The counter and the read limit are already numbers, so only a string-typed
+  // param needs a cast; a numeric param takes the value unchanged.
+  const coerceNumeric = (expr: string, kind: ReturnType<typeof kindOf>): string =>
+    kind === "string" ? `String(${expr})` : expr;
+  const cursorKind = kindOf(cursorKey);
+  const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
   const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
@@ -1192,7 +1266,7 @@ ${wrap}`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let pageNo = 1;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
 ${advance}
@@ -1202,15 +1276,16 @@ ${advance}
 ${pageWrap}`;
   }
   return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
-    let cursor = query[${JSON.stringify(cursorKey)}];
+    let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor${limitArg} });
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
       const next = ${next};
       if (!next || rows.length === 0) break;
-      // Narrow looseNext's string | number to the cursor param's declared scalar type.
-      cursor = next as typeof cursor;
+      // The injected value is coerced to the param type at the call, so the cursor
+      // itself stays the loose wire type looseNext returns.
+      cursor = next;
     }
   }
 
@@ -1466,14 +1541,14 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     return events;`
         : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
-    const params = { ${paramFields} } as Record<string, string | number>;
+    const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
   }`;
     }),
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
         return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
@@ -1489,7 +1564,7 @@ ${bodyLines}
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number>;
+    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
     const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
     yield* readSseStream(response, (id) => { this.lastEventId = id; });
   }`;
@@ -1504,7 +1579,7 @@ ${bodyLines}
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
         return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
-      const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+      const lists = rows.filter(({ op }) => isPageable(op));
       if (lists.length === 1 && lists[0]) {
         const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
@@ -1542,7 +1617,7 @@ ${bodyLines}
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
-    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => isPageable(op));
     if (lists.length === 1 && lists[0]) {
       const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
       const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
@@ -2070,12 +2145,12 @@ ${lie}        return data`;
   const asyncMethods = emitOps(true);
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, false)),
   );
   const asyncListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
   const pyStreamHelpers = (asyncMode: boolean) =>
@@ -2142,7 +2217,7 @@ ${lie}        return data`;
       const alias = aliasName(aliasesMap, resource, op);
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
-    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => isPageable(op));
     if (lists.length === 1 && lists[0]) {
       const primaryId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "primary");
       const deprecatedId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "deprecated");

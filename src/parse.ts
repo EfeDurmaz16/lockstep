@@ -174,14 +174,14 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     };
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length === 1) {
-    const inner = schemaFromOpenApi(doc, raw.allOf[0], seen);
+    const inner = allOfPartSchema(doc, raw.allOf[0], seen);
     const discriminator = discriminatorFrom(raw, inner.kind === "union" ? inner.variants : [inner]);
     if (inner.kind === "union") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
     if (inner.kind === "object") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
     return inner;
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length > 1) {
-    const parts = raw.allOf.map((item) => schemaFromOpenApi(doc, item, seen));
+    const parts = raw.allOf.map((item) => allOfPartSchema(doc, item, seen));
     const objects = parts.filter((part): part is Extract<Schema, { kind: "object" }> => part.kind === "object");
     const discriminator = discriminatorFrom(raw, parts);
     if (objects.length === parts.length && objects.length > 0) {
@@ -254,6 +254,25 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     };
   }
   return { kind: "any" };
+}
+
+/**
+ * One allOf part, with discriminated-hierarchy bases reduced to their own fields.
+ * A part that resolves to `oneOf(subtypes) + properties` is a base whose union arm the
+ * subtype itself satisfies; contributing the union instead would make the subtype a
+ * self-referential union alias (TS2456), and allOf means AND, not OR.
+ */
+function allOfPartSchema(doc: Json, item: unknown, seen: Set<string>): Schema {
+  const target = deref(doc, item);
+  if (
+    isRecord(target) &&
+    (Array.isArray(target.oneOf) || Array.isArray(target.anyOf)) &&
+    isRecord(target.properties)
+  ) {
+    const { oneOf: _oneOf, anyOf: _anyOf, discriminator: _disc, ...fields } = target;
+    return schemaFromOpenApi(doc, fields, seen);
+  }
+  return schemaFromOpenApi(doc, item, seen);
 }
 
 function inferKind(method: HttpMethod, path: string): OperationKind {
