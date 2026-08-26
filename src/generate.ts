@@ -37,7 +37,7 @@ const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
  */
 const GENERATED_ERROR_TYPES = [
   "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
-  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError", "GraphqlError",
+  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError", "GraphqlError", "ValidationError",
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
