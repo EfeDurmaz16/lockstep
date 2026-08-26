@@ -1,4 +1,5 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
+import { kitValidationTables, pyValidationSource, qualifiesForValidation, tsValidationSource } from "./kit-validate.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationsOf } from "./ir.js";
 import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
@@ -1609,7 +1610,11 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     const events: unknown[] = [];
     for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
     return events;`
-        : `    return ${call};`;
+        : qualifiesForValidation(op)
+          ? `    const value = await ${call};
+    if (this.options.validate) checkValue(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value, "$");
+    return value;`
+          : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
@@ -1849,7 +1854,9 @@ ${logicalReturn}`;
     ? `const GRAPHQL_DOCUMENTS: Record<string, string> = ${JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)};\n\n`
     : "";
 
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  const validationTables = kitValidationTables(api);
+  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${validationHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1988,8 +1995,8 @@ export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
 ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
-  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number };
-  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
+  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean };
+  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean }) {
     this.options = options;
 ${aliases.join("\n")}
   }
@@ -2186,6 +2193,8 @@ ${pyApplyAuth(api)}
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
+  const pyValidationTables = kitValidationTables(api);
+  const pyValidationHelper = pyValidationTables ? pyValidationSource(pyValidationTables) : "";
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
   const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
@@ -2258,7 +2267,9 @@ ${pyApplyAuth(api)}
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
-${lie}        return data`;
+${qualifiesForValidation(op) ? `        if self._validate:
+            _check_value(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data, "$")
+` : ""}${lie}        return data`;
       }),
     );
   const methods = emitOps(false);
@@ -2592,7 +2603,7 @@ def _retry_after_ms(headers: object) -> ${opt("float")}:
         return None
 
 
-class ApiError(RuntimeError):
+${pyValidationHelper}class ApiError(RuntimeError):
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None) -> None:
         self.status = status
         self.body = body
@@ -2730,7 +2741,8 @@ def _retry_delay(attempt: int, headers: object) -> float:
 
 
 class ${className}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False) -> None:
+        self._validate = validate
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
@@ -2846,7 +2858,8 @@ ${syncStreamHelpers.join("\n\n")}
 
 
 class ${asyncClassName}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False) -> None:
+        self._validate = validate
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
@@ -4331,6 +4344,14 @@ function generateDocs(api: ApiIR): string {
     );
   }
   lines.push(...errorDocs());
+  if (kitValidationTables(api)) {
+    lines.push(
+      "## Validation",
+      "",
+      "Off by default: the typed surface already says what the server promised. Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass.",
+      "",
+    );
+  }
   lines.push(...idempotencyDocs(api));
   lines.push(
     "## Ownership",
