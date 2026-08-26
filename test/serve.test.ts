@@ -694,3 +694,49 @@ describe("a guarded example still satisfies required", () => {
     }
   });
 });
+
+// bbc class: the declared cursor is a link object, not a bare token.
+const OBJECT_CURSOR_SPEC = `openapi: 3.0.3
+info: { title: Feeds, version: "1" }
+paths:
+  /feeds:
+    get:
+      operationId: listFeeds
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: page_size, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items: { type: object, properties: { id: { type: string } } }
+                  pagination:
+                    type: object
+                    properties:
+                      next:
+                        type: object
+                        required: [href]
+                        properties: { href: { type: string } }
+`;
+
+describe("a served cursor honours its declared type", () => {
+  it("builds the declared object shape instead of writing the bare token", async () => {
+    const ir = parseOpenApi("feeds", OBJECT_CURSOR_SPEC);
+    const op = ir.resources.flatMap((r) => r.operations).find((item) => item.id === "listFeeds")!;
+    const server = await startReferenceServer(ir);
+    try {
+      const page = await fetch(`${server.url}/feeds?page=1&page_size=2`).then((r) => r.json());
+      expect(specWireFindings(op.success, page, ir.schemas)).toEqual([]);
+      const next = (page as { pagination: { next: unknown } }).pagination.next;
+      expect(typeof (next as { href: unknown }).href).toBe("string");
+    } finally {
+      await server.close();
+    }
+  });
+});

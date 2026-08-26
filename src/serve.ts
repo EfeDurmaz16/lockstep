@@ -487,8 +487,13 @@ function cursorValue(
   next: string | null,
   schema: Schema,
   schemas: Record<string, Schema>,
-): string | number | null | undefined {
+): unknown {
   const resolved = resolveSchema(schema, schemas);
+  // A spec may declare its cursor as a link object rather than a bare token. Writing
+  // the token there contradicts the schema, so the declared shape is built instead.
+  if (resolved.kind === "object") {
+    return next === null && schemaNullable(resolved) ? null : exampleValue(resolved, "cursor", 1, schemas);
+  }
   if (next !== null) {
     // The token is a stringified offset. A spec is free to type its cursor as a number.
     if (resolved.kind === "integer" || resolved.kind === "number") {
