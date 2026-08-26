@@ -606,7 +606,11 @@ async function main(): Promise<void> {
       process.exit(report.ok ? 0 : 1);
     }
     const report = await runLocalCheck(ir, { limit, files });
-    process.stdout.write(formatCheck(report));
+    if (argv.includes("--json")) {
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims }, null, 2)}\n`);
+    } else {
+      process.stdout.write(formatCheck(report));
+    }
     process.exit(report.ok ? 0 : 1);
   }
   if (command === "stats") {
