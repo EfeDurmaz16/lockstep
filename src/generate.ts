@@ -147,6 +147,7 @@ const KIND_RANK: Record<OperationKind, number> = {
 };
 
 export interface GenerateOptions {
+  publish?: { version?: string; license?: string };
   pythonLie?: boolean;
   sanitizeIds?: boolean;
   pythonFloor?: string;
@@ -3961,6 +3962,14 @@ function generateDocs(api: ApiIR): string {
     "",
     "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
     "",
+    "## Publish",
+    "",
+    "```bash",
+    "lockstep publish " + "--npm --pypi",
+    "```",
+    "",
+    "Dry run by default: it proves the kit strict-compiles, builds the artifacts, and shows what would upload. Add `--live` to publish with your own npm and twine credentials. The version comes from the spec when it is semver, else from `publish.version` in `lockstep.yaml`.",
+    "",
     "## Maintenance",
     "",
     "On every spec change:",
@@ -4173,7 +4182,15 @@ function packageDescription(api: ApiIR): string | undefined {
   return sentence.length > 160 ? `${sentence.slice(0, 157)}...` : sentence;
 }
 
-function generatePackageJson(api: ApiIR): string {
+/** The published version: the spec's own version when it is semver, else 0.1.0.
+ *  A date-styled API version (Stripe's 2026-07-29.dahlia) is real information but
+ *  not a package version; it stays visible in the README header. */
+export function kitVersion(api: ApiIR, override?: string): string {
+  if (override) return override;
+  return /^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(api.version) ? api.version : "0.1.0";
+}
+
+function generatePackageJson(api: ApiIR, publish?: { version?: string; license?: string }): string {
   const name = packageSlug(api);
   const webhooks = api.webhooks?.events.length
     ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
@@ -4183,7 +4200,8 @@ function generatePackageJson(api: ApiIR): string {
   return `${JSON.stringify(
     {
       name,
-      version: "0.0.0",
+      version: kitVersion(api, publish?.version),
+      ...(publish?.license ? { license: publish.license } : {}),
       ...(description ? { description } : {}),
       keywords,
       type: "module",
@@ -4203,7 +4221,7 @@ function generatePackageJson(api: ApiIR): string {
   )}\n`;
 }
 
-function generatePyProject(api: ApiIR, floor: string): string {
+function generatePyProject(api: ApiIR, floor: string, publish?: { version?: string; license?: string }): string {
   const parsed = parsePythonFloor(floor);
   const slug = packageSlug(api);
   return `[build-system]
@@ -4212,7 +4230,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = ${JSON.stringify(slug)}
-version = "0.0.0"
+version = ${JSON.stringify(kitVersion(api, publish?.version))}${publish?.license ? `\nlicense = { text = ${JSON.stringify(publish.license)} }` : ""}
 requires-python = ${JSON.stringify(pythonRequires(parsed))}
 dependencies = [
   "httpx>=0.27.0",
@@ -4498,9 +4516,9 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
-    "package.json": generatePackageJson(api),
+    "package.json": generatePackageJson(api, options?.publish),
     "py.typed": "",
-    "pyproject.toml": generatePyProject(api, pythonFloor),
+    "pyproject.toml": generatePyProject(api, pythonFloor, options?.publish),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
     "mcp.ts": mode === "classic" ? generateClassicMcp(api, sanitize) : generateMcp(api, sanitize),

@@ -30,6 +30,7 @@ export interface ProjectConfig {
   /** OpenAPI cannot describe how a delivery is signed, so the project file does. */
   webhookSignature?: WebhookSignature;
   mcpMode: McpMode;
+  publish?: { version?: string; license?: string };
 }
 
 type RawProject = {
@@ -45,6 +46,7 @@ type RawProject = {
   overlay?: unknown;
   naming?: NamingOverlay;
   webhooks?: { signature?: unknown };
+  publish?: { version?: string; license?: string };
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -137,6 +139,9 @@ export function loadProjectFile(path: string): ProjectConfig {
     webhookSignature: webhookSignatureFrom(raw.webhooks?.signature),
     mcpMode: parseMcpMode(raw.generate?.mcp),
     naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
+    publish: raw.publish && (raw.publish.version || raw.publish.license)
+      ? { version: raw.publish.version, license: raw.publish.license }
+      : undefined,
     style: {
       fullDocs: raw.generate?.fullDocs,
       conventionalOrder: raw.generate?.conventionalOrder,
