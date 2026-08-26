@@ -317,10 +317,13 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
   }
+  // A query apiKey scheme writes the key into url.searchParams, so the headers are built
+  // before the URL is read; the other order snapshots a URL no surface ever sends.
+  const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
   return {
     method: op.method.toUpperCase(),
     url: url.toString(),
-    headers: authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding),
+    headers,
     body: step.body,
   };
 }
@@ -362,20 +365,23 @@ export async function runTs(
     const request = plannedRequest(api, step, options);
     try {
       const route = routeFor(api, op);
+      // validateValue runs inside the traced region: a throw there is about a call that
+      // really went out, and outside it the wire trace would be lost with the error.
       const { value, traces } = await withFetchTrace(async () => {
-        if (route) {
-          return invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep");
-        }
-        const dyn = client as Record<string, (...callArgs: unknown[]) => unknown>;
-        return dyn[typeof dyn[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)]!(
-          ...[
-            ...op.pathParams.map((p) => step.args[p.name]),
-            ...(op.body ? [step.body] : []),
-            ...(op.queryParams.length ? [step.query ?? {}] : []),
-          ],
-        );
+        const returned = route
+          ? await invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep")
+          : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
+              typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)
+            ]!(
+              ...[
+                ...op.pathParams.map((p) => step.args[p.name]),
+                ...(op.body ? [step.body] : []),
+                ...(op.queryParams.length ? [step.query ?? {}] : []),
+              ],
+            );
+        if (!op.stream) validateValue(op.success, returned, step.name);
+        return returned;
       });
-      if (!op.stream) validateValue(op.success, value, step.name);
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
       let walk: PageWalk | undefined;

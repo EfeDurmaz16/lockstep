@@ -200,6 +200,53 @@ paths:
     expect(docs?.ok).toBe(false);
   });
 
+  // bbc class: the client threw after the wire, and a query apiKey scheme puts the key
+  // in the URL. Losing the trace there reported a missing query parameter no surface
+  // ever dropped, hiding the validation error that actually failed the call.
+  const QUERY_KEY_SPEC = `openapi: 3.0.3
+info: { title: Keyed, version: "1" }
+servers: [{ url: "http://127.0.0.1" }]
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: query, name: api_key }
+security: [{ apiKey: [] }]
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [label]
+                      properties: { label: { type: string } }
+`;
+
+  it("keeps the wire trace when the client throws after the call", async () => {
+    const ir = parseOpenApi("keyed", QUERY_KEY_SPEC);
+    const files = generateSurfaces(ir).files;
+    const sdk = files["sdk.ts"] ?? "";
+    const lie = `        const rows = okData as { results?: Record<string, unknown>[] };
+        if (Array.isArray(rows.results)) rows.results = rows.results.map(({ label, ...rest }) => rest);
+        return rows as T;`;
+    files["sdk.ts"] = sdk.replace("        return okData as T;", lie);
+    expect(files["sdk.ts"]).not.toBe(sdk);
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    const claim1 = report.claims.find((row) => row.id === "1");
+    expect(claim1?.ok).toBe(false);
+    expect(claim1?.detail).toMatch(/label: missing required field/);
+    expect(claim1?.detail).not.toMatch(/query: missing/);
+  }, 30_000);
+
   it("fails claim 1 when the async Python client is removed", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;
