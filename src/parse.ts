@@ -174,14 +174,14 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     };
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length === 1) {
-    const inner = schemaFromOpenApi(doc, raw.allOf[0], seen);
+    const inner = allOfPartSchema(doc, raw.allOf[0], seen);
     const discriminator = discriminatorFrom(raw, inner.kind === "union" ? inner.variants : [inner]);
     if (inner.kind === "union") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
     if (inner.kind === "object") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
     return inner;
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length > 1) {
-    const parts = raw.allOf.map((item) => schemaFromOpenApi(doc, item, seen));
+    const parts = raw.allOf.map((item) => allOfPartSchema(doc, item, seen));
     const objects = parts.filter((part): part is Extract<Schema, { kind: "object" }> => part.kind === "object");
     const discriminator = discriminatorFrom(raw, parts);
     if (objects.length === parts.length && objects.length > 0) {
@@ -220,7 +220,10 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
       nullable,
     };
   }
-  if (type === "object" || raw.properties) {
+  // A declared scalar type wins over stray sibling properties (some specs attach
+  // documentation-only properties to a string param); only an object type, or
+  // properties with no type at all, produce an object schema.
+  if (type === "object" || (!type && raw.properties)) {
     const properties: Record<string, Schema> = {};
     const descriptions: Record<string, string> = {};
     const props = isRecord(raw.properties) ? raw.properties : {};
@@ -254,6 +257,25 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     };
   }
   return { kind: "any" };
+}
+
+/**
+ * One allOf part, with discriminated-hierarchy bases reduced to their own fields.
+ * A part that resolves to `oneOf(subtypes) + properties` is a base whose union arm the
+ * subtype itself satisfies; contributing the union instead would make the subtype a
+ * self-referential union alias (TS2456), and allOf means AND, not OR.
+ */
+function allOfPartSchema(doc: Json, item: unknown, seen: Set<string>): Schema {
+  const target = deref(doc, item);
+  if (
+    isRecord(target) &&
+    (Array.isArray(target.oneOf) || Array.isArray(target.anyOf)) &&
+    isRecord(target.properties)
+  ) {
+    const { oneOf: _oneOf, anyOf: _anyOf, discriminator: _disc, ...fields } = target;
+    return schemaFromOpenApi(doc, fields, seen);
+  }
+  return schemaFromOpenApi(doc, item, seen);
 }
 
 function inferKind(method: HttpMethod, path: string): OperationKind {
@@ -468,6 +490,11 @@ export function parseOpenApi(
   const entry = existsSync(source) ? resolve(source) : "";
   if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry, overlay?.refs);
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
+  // A YAML file that is not an OpenAPI document must refuse loudly; silently
+  // generating an empty kit from it once overwrote a real output directory.
+  if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
+    throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
+  }
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);

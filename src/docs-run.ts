@@ -179,10 +179,20 @@ export async function runDocsExamples(opts: {
         fence.lang === "python"
           ? await runPyFence(fence.body, opts.files["sdk.py"] ?? "", cwd, env)
           : await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", cwd, env);
-      if (JSON.stringify(got) === JSON.stringify(expected)) {
+      const gotJson = JSON.stringify(got);
+      const expectedJson = JSON.stringify(expected);
+      if (gotJson === expectedJson) {
         examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
       } else {
-        examples.push({ lang: fence.lang, status: "fail", detail: "output did not match documented JSON" });
+        // Show the first divergence: a bare "did not match" gives the reader nothing to fix.
+        let at = 0;
+        while (at < Math.min(gotJson.length, expectedJson.length) && gotJson[at] === expectedJson[at]) at += 1;
+        const win = (text: string) => text.slice(Math.max(0, at - 30), at + 50);
+        examples.push({
+          lang: fence.lang,
+          status: "fail",
+          detail: `output did not match documented JSON at offset ${at}: documented ...${win(expectedJson)}... observed ...${win(gotJson)}...`,
+        });
       }
     } catch (error) {
       examples.push({
