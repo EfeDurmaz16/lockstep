@@ -887,17 +887,29 @@ function pagerMethodId(
         ? `${prefix}_${snake.slice(4)}`
         : `${prefix}_${snake}`;
   }
-  // A pager shares its class with every base method. When a sibling op is literally named
-  // listAll<X> (airbyte does this), the deprecated pager for list<X> lands on that method id
-  // and the two definitions collide (TS2393 / Python redefinition). Keep the pager off every
-  // base method id. Base ids are unique, so candidates never collide with each other; only a
-  // pager-versus-method clash is possible, and this resolves it deterministically.
+  // A pager shares its class with every base method, and the candidate derivation is not
+  // injective: distinct base ids can collapse to one pager name (py snake-casing folds
+  // list_things/listThings together; js folds foo/listFoo into paginateFoo). Python would
+  // silently last-def-win and page the wrong endpoint. Dedupe in a per-ids-map space seeded
+  // with every base id, memoized per (lang, kind, base) so sync/async classes and the
+  // namespace exposure all agree on the same name.
   if (ids) {
-    const taken = new Set(ids.values());
-    if (taken.has(candidate)) return uniqueIdent(candidate, taken);
+    let state = pagerIdState.get(ids);
+    if (!state) {
+      state = { used: new Set(ids.values()), assigned: new Map() };
+      pagerIdState.set(ids, state);
+    }
+    const key = `${lang}\0${kind}\0${base}`;
+    const memo = state.assigned.get(key);
+    if (memo) return memo;
+    const name = uniqueIdent(candidate, state.used);
+    state.assigned.set(key, name);
+    return name;
   }
   return candidate;
 }
+
+const pagerIdState = new WeakMap<Map<string, string>, { used: Set<string>; assigned: Map<string, string> }>();
 
 /** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
 function tsFieldDoc(raw: string | undefined): string {
@@ -2160,8 +2172,8 @@ ${pyApplyAuth(api)}
         self.last_request = {"method": method, "url": url, "headers": headers, "body": wire_body}
         return url, headers, data`;
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
-  const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form, multipart, graphql_query)
+  const pySetup = (acceptExpr: string) => `        unsafe = ${PY_UNSAFE_EXPR}
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${acceptExpr}, last_event_id, form, multipart, graphql_query)
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
@@ -2239,7 +2251,7 @@ ${pyApplyAuth(api)}
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
 ${lie}        return data`;
       }),
     );
@@ -2728,7 +2740,7 @@ ${stream
 
     def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
-${pySetup("text/event-stream")}
+${pySetup('"text/event-stream"')}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2754,8 +2766,8 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None) -> Any:
-${pySetup("application/json")}
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json") -> Any:
+${pySetup("accept")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2845,7 +2857,7 @@ ${stream
     async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
-${pySetup("text/event-stream")}
+${pySetup('"text/event-stream"')}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         for attempt in range(retries + 1):
@@ -2875,9 +2887,9 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None) -> Any:
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json") -> Any:
         import httpx
-${pySetup("application/json")}
+${pySetup("accept")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
         timeout_cfg = httpx.Timeout(timeout_s)
