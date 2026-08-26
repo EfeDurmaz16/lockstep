@@ -126,7 +126,8 @@ function checkValue(schema: KitSchema, value: unknown, path: string): void {
         try {
           checkValue(variant, value, path);
           return;
-        } catch {
+        } catch (error) {
+          if (!(error instanceof ValidationError)) throw error;
           continue;
         }
       }
@@ -134,6 +135,17 @@ function checkValue(schema: KitSchema, value: unknown, path: string): void {
     }
     default:
       return;
+  }
+}
+
+/** The documented failure mode is ValidationError; a value too deep for the
+ *  walker must not escape as a bare stack overflow. */
+function validateResponse(schema: KitSchema, value: unknown): void {
+  try {
+    checkValue(schema, value, "$");
+  } catch (error) {
+    if (error instanceof RangeError) throw new ValidationError("$", "$: value too deep to validate");
+    throw error;
   }
 }
 
@@ -205,6 +217,13 @@ def _check_value(schema, value, path):
             except ValidationError:
                 continue
         raise ValidationError(path, f"{path}: no union variant matched")
+
+
+def _validate_response(schema, value):
+    try:
+        _check_value(schema, value, "$")
+    except RecursionError:
+        raise ValidationError("$", "$: value too deep to validate")
 
 
 `;

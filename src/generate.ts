@@ -717,9 +717,17 @@ function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, 
   // When the preferred verb is taken, the author's own operationId names the
   // sibling better than a bare HTTP method ever does: a two-op dispatch family
   // reads create + deleteWidget, not create + post.
+  // The authored id supplies the words; the surface keeps the house style, so
+  // add_selected_repo becomes addSelectedRepo on the js surface, not a leak of
+  // the vendor's casing.
+  const authored = op.idAuthored
+    ? op.id
+        .replace(/[-_]+([A-Za-z0-9])/g, (_, ch: string) => ch.toUpperCase())
+        .replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase())
+    : "";
   const candidates = [
     preferred,
-    op.idAuthored ? op.id : "",
+    authored,
     op.method,
     hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
     hint ? `${op.method}${pascalSeg(hint)}` : "",
@@ -1612,7 +1620,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     return events;`
         : qualifiesForValidation(op)
           ? `    const value = await ${call};
-    if (this.options.validate) checkValue(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value, "$");
+    if (this.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
     return value;`
           : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
@@ -2271,7 +2279,7 @@ ${pyApplyAuth(api)}
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
 ${qualifiesForValidation(op) ? `        if self._validate:
-            _check_value(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data, "$")
+            _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
 ` : ""}${lie}        return data`;
       }),
     );
@@ -4262,7 +4270,7 @@ function generateDocs(api: ApiIR): string {
       "## Use",
       "",
       auth
-        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override any default header, for APIs whose keys go raw in `Authorization`."
+        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
         : "Install from this folder. This API does not declare authentication.",
       "",
       "```bash",
