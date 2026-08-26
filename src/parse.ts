@@ -22,6 +22,8 @@ import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, p
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
+const TRANSPORT_HEADERS = new Set(["content-type", "accept", "authorization"]);
+
 const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 type Json = Record<string, unknown>;
@@ -629,7 +631,11 @@ export function parseOpenApi(
         };
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);
-        if (loc === "header") headerParams.push(parsed);
+        // OpenAPI 3: a header parameter named Content-Type, Accept, or
+        // Authorization SHALL be ignored; the transport owns those, and a
+        // converter-emitted copy would fight it (a multipart op with a declared
+        // Content-Type has no boundary to declare).
+        if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") body = schema;
       }
