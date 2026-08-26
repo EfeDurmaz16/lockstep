@@ -115,6 +115,31 @@ const VALUE_FLAGS = new Set([
   "--emulate",
 ]);
 
+// Every flag any command reads. A flag outside this set is a typo (--ot for
+// --out) that would otherwise be silently ignored and change behavior.
+const BOOLEAN_FLAGS = new Set([
+  "--accept-all", "--all", "--baseline", "--claims-max-ops", "--demo", "--fail-on-predicted",
+  "--force", "--help", "--house", "--json", "--matrix", "--no-docker", "--no-generator",
+  "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
+  "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
+]);
+
+function rejectUnknownFlags(command: string, argv: string[]): void {
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i];
+    if (!value) continue;
+    if (VALUE_FLAGS.has(value)) {
+      i += 1;
+      continue;
+    }
+    if (value === "-h" || BOOLEAN_FLAGS.has(value)) continue;
+    if (value.startsWith("--")) {
+      process.stderr.write(`unknown flag ${value} for ${command}. Run lockstep help ${command}.\n`);
+      process.exit(2);
+    }
+  }
+}
+
 function positionals(argv: string[]): string[] {
   const out: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
@@ -505,6 +530,7 @@ async function main(): Promise<void> {
     process.stdout.write(formatHelp(command));
     return;
   }
+  rejectUnknownFlags(command, argv);
   if (command === "regenerate") {
     const project = projectOf(argv);
     const files = positionals(argv);
