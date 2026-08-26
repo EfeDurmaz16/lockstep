@@ -409,7 +409,44 @@ function detectAuth(doc: Json): AuthScheme {
       return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
     }
   }
+  const inferred = inferHeaderKeyAuth(doc);
+  if (inferred) return inferred;
   return { kind: "none" };
+}
+
+const KEY_HEADER = /^(x[-_]|xi[-_])?[a-z0-9_-]*(api[-_]?key|apikey|access[-_]?token|auth[-_]?token)$/i;
+
+/** Some specs (ElevenLabs) declare no security scheme at all and carry the key
+ *  as a plain header parameter on every operation. When a key-shaped header
+ *  param covers most operations, it IS the auth: the constructor token flows
+ *  into that header instead of a Bearer fallback the API would 401. */
+function inferHeaderKeyAuth(doc: Json): AuthScheme | undefined {
+  if (!isRecord(doc.paths)) return undefined;
+  const componentParams = isRecord(doc.components) && isRecord(doc.components.parameters) ? doc.components.parameters : {};
+  const counts = new Map<string, number>();
+  let operations = 0;
+  for (const methods of Object.values(doc.paths)) {
+    if (!isRecord(methods)) continue;
+    const shared = Array.isArray(methods.parameters) ? methods.parameters : [];
+    for (const [method, op] of Object.entries(methods)) {
+      if (!["get", "post", "put", "patch", "delete", "head", "options", "query"].includes(method) || !isRecord(op)) continue;
+      operations += 1;
+      const params = [...shared, ...(Array.isArray(op.parameters) ? op.parameters : [])];
+      for (let param of params) {
+        if (isRecord(param) && typeof param.$ref === "string") {
+          const target = componentParams[param.$ref.split("/").at(-1) ?? ""];
+          if (isRecord(target)) param = target;
+        }
+        if (!isRecord(param) || param.in !== "header") continue;
+        const name = asString(param.name);
+        if (name && KEY_HEADER.test(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+    }
+  }
+  if (!operations) return undefined;
+  const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!best || best[1] < operations * 0.5) return undefined;
+  return { kind: "apiKey", in: "header", name: best[0] };
 }
 
 function baseUrlFromDoc(doc: Json): string {
