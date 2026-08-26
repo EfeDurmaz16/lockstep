@@ -20,6 +20,7 @@ import {
   operationUnitKey,
   type LockDocs,
   type Lockfile,
+  recordAliases,
 } from "./lockfile.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
@@ -790,6 +791,23 @@ function opKey(resource: Resource, op: Operation): string {
   return `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
 }
 
+/** The lockfile in force while this api's surfaces are emitted. Set once by
+ *  generateSurfaces; every alias-map call site then sees the same pins without
+ *  threading a parameter through twelve signatures. */
+const lockForAliases = new WeakMap<ApiIR, Lockfile>();
+
+export function setLockForAliases(api: ApiIR, lock?: Lockfile): void {
+  if (lock) lockForAliases.set(api, lock);
+  else lockForAliases.delete(api);
+}
+
+function pinnedAlias(api: ApiIR, op: Operation, lang: "js" | "py"): string | undefined {
+  const lock = lockForAliases.get(api);
+  if (!lock) return undefined;
+  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+  return unit?.alias?.[lang];
+}
+
 function resourceAliasMaps(
   api: ApiIR,
   lang: "js" | "py",
@@ -807,6 +825,17 @@ function resourceAliasMaps(
       if (!usedByNs.has(ns)) usedByNs.set(ns, new Set());
     }
   }
+  // Locked aliases are reserved before anything else so an unlocked sibling's
+  // fallback can never steal an established name.
+  for (const row of rows) {
+    const pinned = pinnedAlias(api, row.op, lang);
+    if (pinned === undefined) continue;
+    const used = usedByNs.get(row.ns);
+    if (used && !used.has(pinned)) {
+      used.add(pinned);
+      out.set(opKey(row.resource, row.op), pinned);
+    }
+  }
   for (const row of rows) {
     if (isPageable(row.op)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
@@ -820,6 +849,7 @@ function resourceAliasMaps(
     }
   }
   for (const { resource, op, ns } of rows) {
+    if (out.has(opKey(resource, op))) continue;
     const used = usedByNs.get(ns) ?? new Set<string>();
     let preferred = resourceAlias(op, lang, naming);
     if (lang === "py") preferred = pyIdent(preferred);
@@ -4361,7 +4391,7 @@ function generateDocs(api: ApiIR): string {
     lines.push(
       "## Validation",
       "",
-      "Off by default: the typed surface already says what the server promised. Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass.",
+      "Off by default: the typed surface already says what the server promised. Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass. Streams, GraphQL, and responses with a vendor-specific success media type are not validated.",
       "",
     );
   }
@@ -4959,7 +4989,15 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
+  setLockForAliases(api, options?.lockfile);
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
+  // The written lock pins the surfaces' final aliases; computing the maps here
+  // is deterministic and identical to what the emitters below derive.
+  {
+    const jsAliases = resourceAliasMaps(api, "js", sanitize, methodIds(api, "js", sanitize, naming), naming);
+    const pyAliases = resourceAliasMaps(api, "py", sanitize, methodIds(api, "py", sanitize, naming), naming);
+    recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
+  }
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
