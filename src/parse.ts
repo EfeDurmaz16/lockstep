@@ -220,7 +220,10 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
       nullable,
     };
   }
-  if (type === "object" || raw.properties) {
+  // A declared scalar type wins over stray sibling properties (some specs attach
+  // documentation-only properties to a string param); only an object type, or
+  // properties with no type at all, produce an object schema.
+  if (type === "object" || (!type && raw.properties)) {
     const properties: Record<string, Schema> = {};
     const descriptions: Record<string, string> = {};
     const props = isRecord(raw.properties) ? raw.properties : {};
