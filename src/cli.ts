@@ -9,6 +9,7 @@ import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
+import { checkCorpusManifest, formatCorpusCheck } from "./corpus-check.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -115,6 +116,9 @@ const VALUE_FLAGS = new Set([
   "--opponent",
   "--against",
   "--emulate",
+  "--jobs",
+  "--timeout",
+  "--min-clean",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -626,6 +630,19 @@ async function main(): Promise<void> {
     if (!argv[0]) usage();
     process.stdout.write(formatCorpusCompile(compileCorpusManifest(argv[0])));
     return;
+  }
+  if (command === "corpus-check") {
+    if (!argv[0]) usage();
+    const jobsRaw = arg("--jobs", argv);
+    const timeoutRaw = arg("--timeout", argv);
+    const report = await checkCorpusManifest(argv[0], {
+      jobs: jobsRaw ? Number(jobsRaw) : undefined,
+      timeoutMs: timeoutRaw ? Number(timeoutRaw) * 1000 : undefined,
+      only: arg("--only", argv),
+    });
+    process.stdout.write(formatCorpusCheck(report));
+    const minClean = arg("--min-clean", argv);
+    process.exit(minClean && report.clean < Number(minClean) ? 1 : 0);
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);

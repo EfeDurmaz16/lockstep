@@ -46,6 +46,7 @@ Lab
   demo-lies
   corpus-stats <manifest.json>
   corpus-compile <manifest.json>
+  corpus-check <manifest.json> [--jobs N] [--timeout SECONDS] [--only SUBSTR] [--min-clean N]
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>
