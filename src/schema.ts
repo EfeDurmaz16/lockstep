@@ -350,12 +350,15 @@ export function declaredArg(param: {
   example?: unknown;
   default?: unknown;
 }): string | number | boolean | undefined {
-  if (isScalarHint(param.example)) return param.example;
-  const schema = param.schema as Schema & { example?: unknown; default?: unknown };
-  if (isScalarHint(schema.example)) return schema.example;
-  if (schema.kind === "string" && schema.enum?.[0] !== undefined) return schema.enum[0];
-  if (isScalarHint(schema.default)) return schema.default;
-  if (isScalarHint(param.default)) return param.default;
+  const schema = param.schema as Schema & { example?: unknown; default?: unknown; enum?: unknown[] };
+  // An enum is the contract: a hint outside it would fail the kit's own guards,
+  // so out-of-enum examples and defaults lose to the first member.
+  const admits = (value: unknown): boolean => !schema.enum?.length || schema.enum.includes(value);
+  if (isScalarHint(param.example) && admits(param.example)) return param.example;
+  if (isScalarHint(schema.example) && admits(schema.example)) return schema.example;
+  if (schema.kind === "string" && isScalarHint(schema.enum?.[0])) return schema.enum[0] as string;
+  if (isScalarHint(schema.default) && admits(schema.default)) return schema.default;
+  if (isScalarHint(param.default) && admits(param.default)) return param.default;
   return undefined;
 }
 
