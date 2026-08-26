@@ -8,6 +8,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 Provider loop
   inspect [openapi]                         read the model
   generate [openapi] [--out dir]            kit: SDKs, CLI, MCP, docs, CI, project file
+  publish [dir] [--npm|--pypi] [--live]     upload the kit; dry run unless --live
   polish [openapi] [--out dir] [--review]   prose-only docs into lockstep.lock
   upgrade [openapi] [--out dir] [--accept key]  apply a frozen naming bump
   check [openapi]                           four claims vs local HTTP

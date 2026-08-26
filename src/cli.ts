@@ -11,6 +11,7 @@ import { strictTypeErrors } from "./typecheck.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
+import { formatPublish, runPublish } from "./publish.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
@@ -226,6 +227,7 @@ async function generate(argv: string[]): Promise<void> {
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
+    publish: project?.publish,
     pythonLie: argv.includes("--python-lie"),
     sanitizeIds: !argv.includes("--no-sanitize"),
     pythonFloor: project?.pythonFloor,
@@ -556,6 +558,19 @@ async function main(): Promise<void> {
   }
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
+  if (command === "publish") {
+    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, projectOf(argv));
+    const wantNpm = argv.includes("--npm");
+    const wantPypi = argv.includes("--pypi");
+    const report = runPublish(dir, {
+      npm: wantNpm || !wantPypi,
+      pypi: wantPypi || !wantNpm,
+      live: argv.includes("--live"),
+    });
+    process.stdout.write(formatPublish(report));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
   if (command === "polish") return polish(argv);
   if (command === "upgrade") return upgrade(argv);
   if (command === "check") {
