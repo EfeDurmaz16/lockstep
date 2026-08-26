@@ -6,7 +6,7 @@ import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
-import { exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
+import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -3517,7 +3517,7 @@ function mcpWorkerSource(): string {
     '  if (typeof FormData !== "undefined" && body instanceof FormData) {',
     '    const boundary = "----lockstepWorkerBoundary7MA4YWxkTrZu0gW";',
     '    let text = "";',
-    '    body.forEach(function (value, key) { text += "--" + boundary + "\\r\\nContent-Disposition: form-data; name=\\"" + key + "\\"\\r\\n\\r\\n" + String(value) + "\\r\\n"; });',
+    '    body.forEach(function (value, key) { if (typeof value !== "string") throw new Error("multipart part " + key + " is not a string; the worker bridge sends text parts only"); text += "--" + boundary + "\\r\\nContent-Disposition: form-data; name=\\"" + key + "\\"\\r\\n\\r\\n" + value + "\\r\\n"; });',
     '    body = text + "--" + boundary + "--\\r\\n";',
     '    if (!Object.keys(headers).some(function (k) { return k.toLowerCase() === "content-type"; })) headers["content-type"] = "multipart/form-data; boundary=" + boundary;',
     "  }",
@@ -3953,14 +3953,6 @@ function pyLiteral(value: unknown): string {
   return `{${Object.entries(value as Record<string, unknown>).map(([key, item]) => `${JSON.stringify(key)}: ${pyLiteral(item)}`).join(", ")}}`;
 }
 
-
-/** Form and multipart marshaling stringifies every value. A body that is
- *  already all strings survives the round trip byte-identical, so it can be
- *  documented, predicted, and replayed; anything else would come back retyped. */
-function encodedBodySurvives(op: Operation, schemas: Record<string, Schema>): boolean {
-  if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
-  return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string");
-}
 
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);

@@ -461,8 +461,9 @@ a form write round-trips as form fields instead of one garbage JSON key. `test/f
 drives HTTP, TypeScript, both Python clients, and the CLI against a real server and asserts the form
 Content-Type on the wire, not just that the surfaces agree.
 
-A body whose content-type the compiler cannot send, `multipart/form-data` and
-`application/octet-stream`, is recorded on `ir.omitted` and named by `inspect`, `check`, and the
+`multipart/form-data` bodies are sent as text parts (a binary field is stringified, not streamed),
+and a string-only body is comparable across every surface because form marshaling returns it
+unchanged. `application/octet-stream` stays on `ir.omitted`, named by `inspect`, `check`, and the
 generated README, never sent as JSON. The silent JSON fallback was half the bug.
 
 Flat form fields only. Stripe sends deep bracket notation (`card[number]=x`, `items[0][price]=y`),

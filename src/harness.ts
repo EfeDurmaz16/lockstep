@@ -670,18 +670,19 @@ export function compare(
       mismatches.push(makeMismatch(expected, observed, requestCause));
       continue;
     }
+    if (clientDidNotRun(observed)) {
+      mismatches.push(makeMismatch(expected, observed, `published client did not execute: ${observed.error ?? "error"}`));
+      continue;
+    }
     // The generic header diff only compares authorization and content-type; a
-    // dropped dispatch key would otherwise route to a sibling op unseen.
+    // dropped dispatch key would otherwise route to a sibling op unseen. After
+    // the did-not-run check, so a crashed client keeps its honest cause.
     const droppedKey = (expected.dispatchHeaders ?? []).find((name) => {
       const sent = (headers?: Record<string, string>) => Boolean(headers && Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase()));
       return sent(expected.request?.headers) && !sent(observed.request?.headers);
     });
     if (droppedKey) {
       mismatches.push(makeMismatch(expected, observed, `missing dispatch header ${droppedKey}`));
-      continue;
-    }
-    if (clientDidNotRun(observed)) {
-      mismatches.push(makeMismatch(expected, observed, `published client did not execute: ${observed.error ?? "error"}`));
       continue;
     }
     const expectStatus = expected.expectStatus ?? observed.expectStatus;

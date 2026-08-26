@@ -490,13 +490,19 @@ export function applyListFilter(
   return out;
 }
 
+
+/** Form and multipart marshaling stringifies every value. A body of plain
+ *  single-line strings survives the round trip (undici normalizes a bare
+ *  newline to CRLF, so multiline values do not); anything else would come back
+ *  retyped. One predicate for the server, the prediction, and the surfaces. */
+export function encodedBodySurvives(op: Operation, schemas: Record<string, Schema>): boolean {
+  if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
+  return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
+}
+
 export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, query?: Record<string, string | number | boolean>): unknown | undefined {
   if (op.stream) return undefined;
-  const encodedBodyOk =
-    op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart"
-      ? true
-      : Object.values(exampleBody(op, ir.schemas)).every((value) => typeof value === "string");
-  if (op.kind === "create" && encodedBodyOk && !op.graphql) {
+  if (op.kind === "create" && encodedBodySurvives(op, ir.schemas) && !op.graphql) {
     // Mirrors the live create handler exactly: same overlay recipe, counter at 1
     // (the docs claim resets the store first), same CLOCK stamp. A bodyless create
     // is just as predictable: exampleBody is {} and the overlay is the seeded id.
