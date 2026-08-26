@@ -189,15 +189,6 @@ function loadOpenApi(path: string, overlay?: SpecOverlay, webhookSignature?: Web
   return isGraphqlSource(path) ? parseGraphql(path, text) : parseOpenApi(path, text, overlay, webhookSignature);
 }
 
-/** Reading a GraphQL schema is landed; compiling a kit from one is not. Say so
- *  rather than handing a YAML parse error to someone holding a .graphql file. */
-function refuseGraphqlKit(file: string): void {
-  if (!isGraphqlSource(file)) return;
-  throw new Error(
-    `${file} is a GraphQL schema. inspect and serve read it; generate does not compile it yet, because the generated surfaces still send a REST request. See DECISIONS.md, "GraphQL is a second input format".`,
-  );
-}
-
 function loadProjectApi(argv: string[]): ApiIR {
   const project = projectOf(argv);
   return loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
@@ -245,9 +236,8 @@ async function generate(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
@@ -328,9 +318,8 @@ async function polish(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const proposalsPath = arg("--proposals", argv);
@@ -369,9 +358,8 @@ async function upgrade(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   if (!existsSync(lockPath)) {
     process.stderr.write("Need lockstep.lock. Run lockstep generate first.\n");
