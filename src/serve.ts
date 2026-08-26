@@ -425,7 +425,9 @@ export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): 
     const rows = [1, 2, 3, 4, 5]
       .map((index) => seedRecord(resource, index, ir.schemas))
       .sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    return wrapList(op, rows, null, ir.schemas);
+    // The documented JSON must match what the live reference server serves; a
+    // GraphQL list is a connection page, built by the same wrapper serve uses.
+    return op.graphql ? wrapConnection(op, rows, null, ir.schemas) : wrapList(op, rows, null, ir.schemas);
   }
   return undefined;
 }

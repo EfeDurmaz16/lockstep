@@ -51,3 +51,4 @@ experiments/compare/raw-py/
 experiments/compare/slices/
 experiments/scale/shards/
 experiments/scale/out/
+corpus/raw/

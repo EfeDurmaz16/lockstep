@@ -8,6 +8,7 @@ import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
+import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -116,6 +117,31 @@ const VALUE_FLAGS = new Set([
   "--emulate",
 ]);
 
+// Every flag any command reads. A flag outside this set is a typo (--ot for
+// --out) that would otherwise be silently ignored and change behavior.
+const BOOLEAN_FLAGS = new Set([
+  "--accept-all", "--all", "--baseline", "--claims-max-ops", "--demo", "--fail-on-predicted",
+  "--force", "--help", "--house", "--json", "--matrix", "--no-docker", "--no-generator",
+  "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
+  "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
+]);
+
+function rejectUnknownFlags(command: string, argv: string[]): void {
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i];
+    if (!value) continue;
+    if (VALUE_FLAGS.has(value)) {
+      i += 1;
+      continue;
+    }
+    if (value === "-h" || BOOLEAN_FLAGS.has(value)) continue;
+    if (value.startsWith("--")) {
+      process.stderr.write(`unknown flag ${value} for ${command}. Run lockstep help ${command}.\n`);
+      process.exit(2);
+    }
+  }
+}
+
 function positionals(argv: string[]): string[] {
   const out: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
@@ -165,15 +191,6 @@ function loadOpenApi(path: string, overlay?: SpecOverlay, webhookSignature?: Web
   return isGraphqlSource(path) ? parseGraphql(path, text) : parseOpenApi(path, text, overlay, webhookSignature);
 }
 
-/** Reading a GraphQL schema is landed; compiling a kit from one is not. Say so
- *  rather than handing a YAML parse error to someone holding a .graphql file. */
-function refuseGraphqlKit(file: string): void {
-  if (!isGraphqlSource(file)) return;
-  throw new Error(
-    `${file} is a GraphQL schema. inspect and serve read it; generate does not compile it yet, because the generated surfaces still send a REST request. See DECISIONS.md, "GraphQL is a second input format".`,
-  );
-}
-
 function loadProjectApi(argv: string[]): ApiIR {
   const project = projectOf(argv);
   return loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
@@ -221,9 +238,8 @@ async function generate(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
@@ -305,9 +321,8 @@ async function polish(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const proposalsPath = arg("--proposals", argv);
@@ -346,9 +361,8 @@ async function upgrade(argv: string[]): Promise<void> {
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
   }
-  refuseGraphqlKit(file);
   const specText = readFileSync(file, "utf8");
-  const ir = parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
   const lockPath = join(out, LOCKFILE_NAME);
   if (!existsSync(lockPath)) {
     process.stderr.write("Need lockstep.lock. Run lockstep generate first.\n");
@@ -507,6 +521,7 @@ async function main(): Promise<void> {
     process.stdout.write(formatHelp(command));
     return;
   }
+  rejectUnknownFlags(command, argv);
   if (command === "regenerate") {
     const project = projectOf(argv);
     const files = positionals(argv);
@@ -601,6 +616,11 @@ async function main(): Promise<void> {
   if (command === "corpus-stats") {
     if (!argv[0]) usage();
     return corpusStats(argv[0]);
+  }
+  if (command === "corpus-compile") {
+    if (!argv[0]) usage();
+    process.stdout.write(formatCorpusCompile(compileCorpusManifest(argv[0])));
+    return;
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);

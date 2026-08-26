@@ -1,5 +1,5 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
-import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
+import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationsOf } from "./ir.js";
 import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
@@ -28,6 +28,33 @@ const COMPACT_DOCS_OPS = 80;
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
 const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
+
+/**
+ * Error classes the generated module always emits at module scope (both languages use these
+ * exact names). A vendor schema that sanitizes to one of them would produce two declarations
+ * of the same identifier (TS2300 / TS2415), so schema naming reserves them.
+ */
+const GENERATED_ERROR_TYPES = [
+  "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
+  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError", "GraphqlError",
+];
+
+/** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
+const JS_CLIENT_MEMBERS = new Set(["request", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
+/** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
+const PY_CLIENT_MEMBERS = new Set(["last_request", "last_response"]);
+// The Go client's struct fields and transport method; an operation named after one
+// (an OAuth "Token" endpoint) must not shadow them.
+const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
+
+/** Deterministic suffix so a resource accessor never collides with a built-in client member. */
+function reserveClientMember(name: string, reserved: Set<string>): string {
+  if (!reserved.has(name)) return name;
+  let n = 2;
+  let out = `${name}_${n}`;
+  while (reserved.has(out)) { n += 1; out = `${name}_${n}`; }
+  return out;
+}
 
 /** Wire name of a required boolean ok/success discriminator on a 200 schema, else undefined. See DECISIONS.md. */
 const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
@@ -193,7 +220,7 @@ function pascalTypeName(raw: string): string {
 }
 
 function schemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api), ...TS_TYPE_RESERVED]);
+  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...TS_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -341,7 +368,7 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry
 }
 
 function pySchemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set(["ApiError", clientClassName(api), ...PY_TYPE_RESERVED]);
+  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...PY_TYPE_RESERVED]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -644,11 +671,13 @@ function resourceAlias(
   lang: "js" | "py",
   naming?: NamingOverlay,
 ): string {
+  if (op.graphql) return aliasIdent(op.graphql.field, lang);
   const named = nameOperation(op, naming);
   return lang === "py" ? pyIdent(named.method) : named.method;
 }
 
 function lastPathHint(op: Operation): string {
+  if (op.graphql) return op.graphql.field;
   const lastSeg = op.path.split("/").filter(Boolean).at(-1) ?? "";
   if (lastSeg.startsWith("{") && lastSeg.endsWith("}")) return lastSeg.slice(1, -1);
   return lastSeg.replace(/[{}]/g, "");
@@ -702,7 +731,7 @@ function uniqueIdent(base: string, used: Set<string>): string {
 function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean, naming?: NamingOverlay): Map<string, string> {
   const used = new Set(
     api.resources.flatMap((resource) =>
-      resource.operations.map((op) => surfaceNs(op, lang, naming)),
+      resource.operations.map((op) => surfaceNs(op, lang, naming, resource.name)),
     ),
   );
   const ids = new Map<string, string>();
@@ -745,13 +774,13 @@ function resourceAliasMaps(
   const rows: Array<{ resource: Resource; op: Operation; ns: string }> = [];
   for (const resource of api.resources) {
     for (const op of resource.operations) {
-      const ns = surfaceNs(op, lang, naming);
+      const ns = surfaceNs(op, lang, naming, resource.name);
       rows.push({ resource, op, ns });
       if (!usedByNs.has(ns)) usedByNs.set(ns, new Set());
     }
   }
   for (const row of rows) {
-    if (row.op.kind === "list" && row.op.pathParams.length === 0) {
+    if (isPageable(row.op)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
     }
@@ -765,9 +794,19 @@ function resourceAliasMaps(
   return out;
 }
 
-function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay): string {
-  const named = nameOperation(op, naming);
-  return lang === "py" ? pyIdent(named.resource) : jsIdent(named.resource);
+/** The IR resource that owns a GraphQL op, for call sites without one in scope. */
+function gqlResourceOf(api: ApiIR, op: Operation): string | undefined {
+  if (!op.graphql) return undefined;
+  return api.resources.find((resource) => resource.operations.includes(op))?.name;
+}
+
+function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gqlResource?: string): string {
+  // A GraphQL op's route is always POST /graphql, so the path classifier cannot
+  // name it; the SDL front end already grouped ops by the type graph.
+  const resource = op.graphql && gqlResource ? gqlResource : nameOperation(op, naming).resource;
+  return lang === "py"
+    ? reserveClientMember(pyIdent(resource), PY_CLIENT_MEMBERS)
+    : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
 }
 
 function groupSurfaceEntries(
@@ -779,7 +818,7 @@ function groupSurfaceEntries(
   const groups = new Map<string, Array<{ resource: Resource; op: Operation }>>();
   for (const resource of api.resources) {
     for (const op of orderOperations(resource.operations, conventional)) {
-      const ns = surfaceNs(op, lang, naming);
+      const ns = surfaceNs(op, lang, naming, resource.name);
       const rows = groups.get(ns) ?? [];
       rows.push({ resource, op });
       groups.set(ns, rows);
@@ -814,15 +853,29 @@ function pagerMethodId(
   kind: "primary" | "deprecated" = "primary",
 ): string {
   const base = methodId(op, lang, sanitize, ids, resourceName);
+  let candidate: string;
   if (lang === "js") {
     const prefix = kind === "primary" ? "paginate" : "listAll";
-    return base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+    candidate = base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
+  } else {
+    const prefix = kind === "primary" ? "paginate" : "list_all";
+    const snake = camelToSnake(base);
+    candidate = snake.startsWith("list_")
+      ? `${prefix}_${snake.slice(5)}`
+      : snake.startsWith("list") && snake.length > 4
+        ? `${prefix}_${snake.slice(4)}`
+        : `${prefix}_${snake}`;
   }
-  const prefix = kind === "primary" ? "paginate" : "list_all";
-  const snake = camelToSnake(base);
-  if (snake.startsWith("list_")) return `${prefix}_${snake.slice(5)}`;
-  if (snake.startsWith("list") && snake.length > 4) return `${prefix}_${snake.slice(4)}`;
-  return `${prefix}_${snake}`;
+  // A pager shares its class with every base method. When a sibling op is literally named
+  // listAll<X> (airbyte does this), the deprecated pager for list<X> lands on that method id
+  // and the two definitions collide (TS2393 / Python redefinition). Keep the pager off every
+  // base method id. Base ids are unique, so candidates never collide with each other; only a
+  // pager-versus-method clash is possible, and this resolves it deterministically.
+  if (ids) {
+    const taken = new Set(ids.values());
+    if (taken.has(candidate)) return uniqueIdent(candidate, taken);
+  }
+  return candidate;
 }
 
 /** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
@@ -954,6 +1007,12 @@ function tsProp(name: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name);
 }
 
+/** A GraphQL op whose variables are all optional takes an optional body, so a
+ *  documented `client.ns.field()` call compiles. */
+function gqlOptionalBody(op: Operation): boolean {
+  return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
+}
+
 function tsOpContract(
   op: Operation,
   sanitize: boolean,
@@ -966,7 +1025,7 @@ function tsOpContract(
   const extra: string[] = [];
   const names = [...pathNames];
   if (op.body) {
-    extra.push(`body${op.method === "get" ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases, false, named?.hoist)}`);
+    extra.push(`body${op.method === "get" || gqlOptionalBody(op) ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases, false, named?.hoist)}`);
     names.push("body");
   }
   if (op.queryParams.length) {
@@ -1068,7 +1127,7 @@ function tsSurfaceDoc(
     lines.push(`${indent} * @returns ${ret}`);
   }
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
-  const ns = surfaceNs(op, "js") || resource.name;
+  const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
   const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op);
   if (example) lines.push(`${indent} * @example`, `${indent} * ${example}`);
   lines.push(`${indent} */`);
@@ -1119,6 +1178,22 @@ function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination));
 }
 
+/** A non-GET body is required in the generated signature (tsOpContract marks it `?` only for GET). */
+function requiresBody(op: Operation): boolean {
+  return Boolean(op.body) && op.method !== "get";
+}
+
+/**
+ * Which list ops get an async-generator pager. A pager only accepts a query, so it cannot
+ * supply a required request body: emitting one calls the list method with the body missing
+ * (TS2554) or the query where the body belongs (TS2353). Across the corpus every required-body
+ * list op is pag=none, so there is no cursor to advance and nothing is lost by skipping it.
+ * The plain list method still exists and works.
+ */
+function isPageable(op: Operation): boolean {
+  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op);
+}
+
 function tsListAll(
   op: Operation,
   api: ApiIR,
@@ -1138,10 +1213,28 @@ function tsListAll(
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam;
+  // The paginator advances a numeric counter or a wire cursor, but the spec may type
+  // the query param as a string (a page number carried as text, an opaque cursor). Send
+  // the injected value in the param's declared scalar type so the call type-checks.
+  const kindOf = (name: string): "string" | "integer" | "number" | "boolean" | undefined => {
+    const param = op.queryParams.find((p) => p.name === name);
+    return param ? scalarKind(param.schema, api.schemas) : undefined;
+  };
+  const coerce = (expr: string, kind: ReturnType<typeof kindOf>, nullable = false): string => {
+    const wrap = kind === "string" ? `String(${expr})` : kind === "integer" || kind === "number" ? `Number(${expr})` : expr;
+    if (wrap === expr) return expr;
+    return nullable ? `(${expr} == null ? ${expr} : ${wrap})` : wrap;
+  };
+  // The counter and the read limit are already numbers, so only a string-typed
+  // param needs a cast; a numeric param takes the value unchanged.
+  const coerceNumeric = (expr: string, kind: ReturnType<typeof kindOf>): string =>
+    kind === "string" ? `String(${expr})` : expr;
+  const cursorKind = kindOf(cursorKey);
+  const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
   const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
@@ -1193,7 +1286,7 @@ ${wrap}`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let pageNo = 1;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: pageNo${limitArg} });
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
 ${advance}
@@ -1203,15 +1296,16 @@ ${advance}
 ${pageWrap}`;
   }
   return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
-    let cursor = query[${JSON.stringify(cursorKey)}];
+    let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: cursor${limitArg} });
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} });
       const rows = ${rows};
       for (const row of rows) yield row;
       const next = ${next};
       if (!next || rows.length === 0) break;
-      // Narrow looseNext's string | number to the cursor param's declared scalar type.
-      cursor = next as typeof cursor;
+      // The injected value is coerced to the param type at the call, so the cursor
+      // itself stays the loose wire type looseNext returns.
+      cursor = next;
     }
   }
 
@@ -1392,7 +1486,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   // The surface namespace plus the method alias, because that pair is unique by construction
   // while the resource name is not. A stranger reading `client.transfers.create` reads the
   // same words back off `TransfersCreateBody`.
-  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming))}${pascalTypeName(alias)}`;
+  const opRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "js", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
   const hoistFor = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${opRoot(op, alias)}${suffix}`, reg });
   const namedQuery = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.queryParams.length) return undefined;
@@ -1451,12 +1545,13 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
-      const disc = logicalErrorDiscriminator(op.success, api.schemas);
+      const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
       // Trailing args carry per-op transport hints; trim any that holds its default.
       const tail = [
         op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
         op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
         disc ? JSON.stringify(disc) : "undefined",
+        op.graphql ? `{ query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }` : "undefined",
       ];
       while (tail.length && (tail[tail.length - 1] === "undefined" || tail[tail.length - 1] === "\"\"")) tail.pop();
       const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${tail.length ? ", " + tail.join(", ") : ""})`;
@@ -1467,14 +1562,14 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     return events;`
         : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
-    const params = { ${paramFields} } as Record<string, string | number>;
+    const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
   }`;
     }),
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
         return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
@@ -1490,7 +1585,7 @@ ${bodyLines}
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
-    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number>;
+    const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
     const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
     yield* readSseStream(response, (id) => { this.lastEventId = id; });
   }`;
@@ -1505,7 +1600,7 @@ ${bodyLines}
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
         return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
-      const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+      const lists = rows.filter(({ op }) => isPageable(op));
       if (lists.length === 1 && lists[0]) {
         const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
         const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
@@ -1543,7 +1638,7 @@ ${bodyLines}
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
-    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => isPageable(op));
     if (lists.length === 1 && lists[0]) {
       const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
       const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
@@ -1632,6 +1727,18 @@ ${bodyLines}
   // (GitHub /zen, /octocat, raw file bodies) must come back as text, not throw a SyntaxError.
   // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
   const logicalReturn = `        const okData = await response.json();
+        if (graphql) {
+          const envelope = okData as { data?: Record<string, unknown> | null; errors?: unknown[] };
+          const value = envelope.data ? envelope.data[graphql.field] : undefined;
+          if (envelope.errors && envelope.errors.length) {
+            if (this.lastResponse) this.lastResponse.graphqlErrors = envelope.errors;
+            // Partial data comes back with the errors attached; no data at all throws.
+            if (value === undefined || value === null) {
+              throw new GraphqlError(response.status, envelope.errors, Object.fromEntries(response.headers.entries()), requestId);
+            }
+          }
+          return value as T;
+        }
         if (logicalError && okData !== null && typeof okData === "object" && (okData as Record<string, unknown>)[logicalError] === false) {
           throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
         }
@@ -1678,7 +1785,12 @@ ${logicalReturn}`;
   // so the helper is emitted unconditionally, not gated on a form op existing.
   const formHelper = `${FORM_MARSHAL_TS}\n\n`;
 
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  const gqlOps = operationsOf(api).filter((op) => op.graphql);
+  const gqlDocs = gqlOps.length
+    ? `const GRAPHQL_DOCUMENTS: Record<string, string> = ${JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)};\n\n`
+    : "";
+
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1765,6 +1877,16 @@ export class LogicalError extends ApiError {
   }
 }
 
+export class GraphqlError extends ApiError {
+  readonly type = "graphql_error";
+  readonly errors: unknown[];
+  constructor(status: number, errors: unknown[], headers: Record<string, string> = {}, requestId?: string) {
+    super(status, { errors }, headers, requestId, undefined, "graphql_error");
+    this.name = "GraphqlError";
+    this.errors = errors;
+  }
+}
+
 function errorFromStatus(status: number, body: unknown, requestId?: string, headers: Record<string, string> = {}): ApiError {
   if (status === 401) {
     const err = new AuthenticationError(status, body, headers, requestId, errorCode(body), "authentication_error");
@@ -1805,7 +1927,7 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
 
 export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
-  lastResponse?: { status: number; headers: Record<string, string>; requestId?: string };
+  lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
 ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
   private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number };
   constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
@@ -1813,7 +1935,7 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }): Promise<T> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -1831,7 +1953,9 @@ ${aliases.join("\n")}
       }
     }
     const headers: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
-    const payload = method === "GET" || method === "HEAD" ? undefined : body;
+    const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;
+    // A GraphQL request is a document; the caller's body is the variables.
+    const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
     // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
     const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;
 ${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
@@ -1933,12 +2057,16 @@ ${streamIterators.join("\n\n")}
 }
 
 function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+  const pyGqlOps = operationsOf(api).filter((op) => op.graphql);
+  const pyGqlDocs = pyGqlOps.length
+    ? `_GRAPHQL_DOCUMENTS = ${JSON.stringify(Object.fromEntries(pyGqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)}\n\n\n`
+    : "";
   const resolved = resolveStyle(style);
   const floor = parsePythonFloor(pythonFloor);
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
   // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
+  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
         url = self.base_url + path
         if query:
@@ -1948,7 +2076,12 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
 ${pyApplyAuth(api)}
         data = None
-        if method not in ("GET", "HEAD") and body is not None:
+        wire_body = body
+        if graphql_query is not None:
+            headers["content-type"] = "application/json"
+            wire_body = {"query": graphql_query, "variables": body if body is not None else {}}
+            data = json.dumps(wire_body).encode()
+        elif method not in ("GET", "HEAD") and body is not None:
             if multipart:
                 # text parts only; a binary file (format: binary) is stringified, not streamed.
                 boundary = "----lockstepFormBoundary7MA4YWxkTrZu0gW"
@@ -1981,11 +2114,11 @@ ${pyApplyAuth(api)}
                 del headers[existing]
             if supplied is not None:
                 headers[${IDEMPOTENCY_HEADER_JSON}] = str(supplied)
-        self.last_request = {"method": method, "url": url, "headers": headers, "body": body}
+        self.last_request = {"method": method, "url": url, "headers": headers, "body": wire_body}
         return url, headers, data`;
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
   const pySetup = (accept: string) => `        unsafe = ${PY_UNSAFE_EXPR}
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form, multipart)
+        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${JSON.stringify(accept)}, last_event_id, form, multipart, graphql_query)
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
@@ -1996,7 +2129,7 @@ ${pyApplyAuth(api)}
   const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
-  const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming))}${pascalTypeName(alias)}`;
+  const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
   const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
   // The shape ApiError.body carries. Unquoted: a single member alias to a quoted name is a
   // string at runtime, not a type, and the shapes it names are registered before it.
@@ -2033,7 +2166,7 @@ ${pyApplyAuth(api)}
         const args = [
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"))}${op.method === "get" ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"))}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -2063,7 +2196,7 @@ ${pyApplyAuth(api)}
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""})
 ${lie}        return data`;
       }),
     );
@@ -2071,12 +2204,12 @@ ${lie}        return data`;
   const asyncMethods = emitOps(true);
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, false)),
   );
   const asyncListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream)
+      .filter((op) => isPageable(op))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
   const pyStreamHelpers = (asyncMode: boolean) =>
@@ -2086,7 +2219,7 @@ ${lie}        return data`;
         const args = [
           "self",
           ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -2143,7 +2276,7 @@ ${lie}        return data`;
       const alias = aliasName(aliasesMap, resource, op);
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
-    const lists = rows.filter(({ op }) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
+    const lists = rows.filter(({ op }) => isPageable(op));
     if (lists.length === 1 && lists[0]) {
       const primaryId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "primary");
       const deprecatedId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "deprecated");
@@ -2358,7 +2491,7 @@ class _AsyncSseStream:
     : ""}_BuiltinTimeoutError = TimeoutError
 
 
-def _error_code(body: object) -> ${opt("str")}:
+${pyGqlDocs}def _error_code(body: object) -> ${opt("str")}:
     if not isinstance(body, dict):
         return None
     nested = body.get("error") if isinstance(body.get("error"), dict) else body
@@ -2440,6 +2573,25 @@ class NotFoundError(ApiError):
 class ConflictError(ApiError):
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "conflict")
+
+
+class GraphqlError(ApiError):
+    def __init__(self, status: int, errors: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
+        self.errors = errors
+
+
+def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
+    """Partial data comes back with the errors attached to last_response; no data at all raises."""
+    data = payload.get("data") if isinstance(payload, dict) else None
+    errors = payload.get("errors") if isinstance(payload, dict) else None
+    value = data.get(field) if isinstance(data, dict) else None
+    if errors:
+        if isinstance(last_response, dict):
+            last_response["graphql_errors"] = errors
+        if value is None:
+            raise GraphqlError(200, errors)
+    return value
 
 
 def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
@@ -2526,7 +2678,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
 ${pySetup("text/event-stream")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2554,7 +2706,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False) -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None) -> Any:
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
@@ -2577,7 +2729,10 @@ ${pySetup("application/json")}
                     return json.loads(text)`
                       : `if ctype and "json" not in ctype:
                         return raw.decode()
-                    return json.loads(raw.decode())`}
+                    parsed = json.loads(raw.decode())
+                    if graphql_field is not None:
+                        return _graphql_unwrap(parsed, graphql_field, self.last_response)
+                    return parsed`}
             except urllib.error.HTTPError as error:
                 raw_error = error.read()
                 parsed: object
@@ -2639,7 +2794,7 @@ ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False):
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None):
         """Open a Server-Sent Events response and hand back the live session and stream, unread."""
         import httpx
 ${pySetup("text/event-stream")}
@@ -2672,7 +2827,7 @@ ${pySetup("text/event-stream")}
 `
     : ""}${pyPrepare}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False) -> Any:
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None) -> Any:
         import httpx
 ${pySetup("application/json")}
         timeout_s = self.timeout if timeout is None else timeout
@@ -2710,7 +2865,10 @@ ${pySetup("application/json")}
                     return json.loads(text)`
                       : `if ctype and "json" not in ctype:
                         return raw.decode()
-                    return json.loads(raw.decode())`}
+                    parsed = json.loads(raw.decode())
+                    if graphql_field is not None:
+                        return _graphql_unwrap(parsed, graphql_field, self.last_response)
+                    return parsed`}
                 except httpx.TimeoutException as error:
                     raise TimeoutError(0, {"error": "timeout"}) from error
         raise last if last else ApiError(0)
@@ -2734,7 +2892,7 @@ function cliFlags(op: Operation): string {
 }
 
 function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>): string {
-  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name;
+  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
   const lines = [ns, ""];
   for (const op of resource.operations) {
     const verb = aliasName(aliasesMap, resource, op);
@@ -2775,7 +2933,7 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
   ];
   for (const resource of api.resources) {
     const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op)).join(", ");
-    const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name;
+    const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
     lines.push(`  ${ns.padEnd(16)} ${verbs}`);
   }
   return lines.join("\n");
@@ -2792,7 +2950,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     resource.operations.map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
       return {
-        resource: surfaceNs(op, "js"),
+        resource: surfaceNs(op, "js", undefined, resource.name),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
         pathParams: op.pathParams.map((p) => {
@@ -2809,7 +2967,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   );
   const resourceHelp = Object.fromEntries(
     api.resources.map((resource) => [
-      resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name,
+      resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name,
       cliResourceHelp(resource, aliasesMap),
     ]),
   );
@@ -2835,12 +2993,35 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     const cookies = cmd.cookieParams.length
       ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
-    return `    if (resource === ${JSON.stringify(cmd.resource)} && verb === ${JSON.stringify(cmd.verb)}) {
+    return `  if (verb === ${JSON.stringify(cmd.verb)}) {
       const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
       print(result, jsonl, json);
-      return;
+      return true;
     }`;
   });
+
+  // One runner per resource keeps every emitted function small: a single flat
+  // dispatch on a large spec grows past what tsc will flow-analyze (TS2563),
+  // which then degrades inference elsewhere in the file.
+  const runnerName = new Map<string, string>();
+  commands.forEach((cmd) => {
+    if (!runnerName.has(cmd.resource)) runnerName.set(cmd.resource, `run_${runnerName.size}`);
+  });
+  const runnerBodies = new Map<string, string[]>();
+  commands.forEach((cmd, index) => {
+    const list = runnerBodies.get(cmd.resource) ?? [];
+    list.push(switchCases[index] ?? "");
+    runnerBodies.set(cmd.resource, list);
+  });
+  const runnerFns = [...runnerBodies.entries()].map(
+    ([resource, cases]) => `async function ${runnerName.get(resource)}(verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}): Promise<boolean> {
+${cases.join("\n")}
+  return false;
+}`,
+  );
+  const runnerMap = `const RESOURCE_RUNNERS: Record<string, (verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}) => Promise<boolean>> = {
+${[...runnerName.entries()].map(([resource, fn]) => `  ${JSON.stringify(resource)}: ${fn},`).join("\n")}
+};`;
 
   const usedKinds = new Set(commands.flatMap((cmd) => cmd.pathParams.map((p) => p.kind)));
   const cliCoercionHelpers = [
@@ -2911,7 +3092,7 @@ function parseArgs(argv: string[]) {
 
 const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
 const ROOT_HELP = ${JSON.stringify(rootHelp)};
-const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(api.resources.map((resource) => [resource.operations[0] ? surfaceNs(resource.operations[0], "js") : resource.name, resource.operations.map((op) => aliasName(aliasesMap, resource, op))])))};
+const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(api.resources.map((resource) => [resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name, resource.operations.map((op) => aliasName(aliasesMap, resource, op))])))};
 const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
 
 function writeCompletion(shell: string) {
@@ -2971,6 +3152,10 @@ _\${BIN}() {
   process.exit(2);
 }
 
+${runnerFns.join("\n\n")}
+
+${runnerMap}
+
 async function main() {
   const { flags, rest, json, jsonl, help } = parseArgs(process.argv.slice(2));
   const [resource, verb] = rest;
@@ -2994,7 +3179,8 @@ async function main() {
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
     token: flags.token || process.env.LOCKSTEP_TOKEN,
   });
-${switchCases.join("\n")}
+  const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
+  if (runner && (await runner(verb, flags, json, jsonl, client))) return;
   process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
   process.exit(2);
 }
@@ -3011,7 +3197,7 @@ function generateGoSdk(api: ApiIR): string {
   const className = clientClassName(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = goIdent(op.id);
+      const id = reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");
@@ -3112,11 +3298,11 @@ func (c *${className}) request(method, path string, body any, enc string) (any, 
 			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
 			var mb strings.Builder
 			for _, p := range formPairs(body) {
-				mb.WriteString("--" + boundary + "\r\n")
-				mb.WriteString("Content-Disposition: form-data; name=\"" + p[0] + "\"\r\n\r\n")
-				mb.WriteString(p[1] + "\r\n")
+				mb.WriteString("--" + boundary + "\\r\\n")
+				mb.WriteString("Content-Disposition: form-data; name=\\"" + p[0] + "\\"\\r\\n\\r\\n")
+				mb.WriteString(p[1] + "\\r\\n")
 			}
-			mb.WriteString("--" + boundary + "--\r\n")
+			mb.WriteString("--" + boundary + "--\\r\\n")
 			reader = strings.NewReader(mb.String())
 			contentType = "multipart/form-data; boundary=" + boundary
 		default:
@@ -3308,7 +3494,7 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
-      resource: surfaceNs(op, "js"),
+      resource: surfaceNs(op, "js", undefined, resource.name),
       verb: aliasName(aliasesMap, resource, op),
       operation: methodId(op, "js", sanitize, ids, resource.name),
       operationId: op.id,
@@ -3375,7 +3561,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
   const token = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
   let origin = "";
   try { origin = new URL(baseUrl).origin; } catch { origin = ""; }
-  return new Promise((resolve, reject) => {
+  return new Promise<unknown>((resolve, reject) => {
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
       env: { LOCKSTEP_BASE_URL: baseUrl },
@@ -3410,7 +3596,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
         else reject(Object.assign(new Error(msg.message), msg.status === undefined ? {} : { status: msg.status }));
       }
     });
-    worker.on("error", (error) => {
+    worker.on("error", (error: Error) => {
       if (settled) return;
       settled = true;
       stop();
@@ -3541,7 +3727,7 @@ function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; des
       ].join(", ");
       return {
         tool: {
-          name: classicToolName(surfaceNs(op, "js"), verb, taken),
+          name: classicToolName(surfaceNs(op, "js", undefined, gqlResourceOf(api, op)), verb, taken),
           description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${op.deprecated ? " Deprecated." : ""}`,
           inputSchema: schema,
         },
@@ -3674,13 +3860,13 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const resource = picked?.resource;
   const op = picked?.op;
   if (!resource || !op) return undefined;
-  const ns = surfaceNs(op, "js");
-  const pyNs = surfaceNs(op, "py");
+  const ns = surfaceNs(op, "js", undefined, resource.name);
+  const pyNs = surfaceNs(op, "py", undefined, resource.name);
   const jsIds = methodIds(api, "js", true);
   const pyIds = methodIds(api, "py", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
-  const passBody = Boolean(op.body) && op.method !== "get";
+  const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
   const tsArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
     ...(passBody ? ["{ ... }"] : []),
@@ -3694,7 +3880,7 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get") && !op.stream,
+    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op)) && !op.stream,
   };
 }
 
@@ -3711,7 +3897,7 @@ export interface KitCall {
 }
 
 function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): KitCall {
-  const ns = surfaceNs(op, "js", naming);
+  const ns = surfaceNs(op, "js", naming, resource.name);
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
@@ -4190,6 +4376,30 @@ export function kitVersion(api: ApiIR, override?: string): string {
   return /^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(api.version) ? api.version : "0.1.0";
 }
 
+
+/** The tsconfig a consumer needs to typecheck the kit as-is: the surfaces import
+ *  each other by ".ts" path, so allowImportingTsExtensions is required. The rest
+ *  mirrors the options the compile gate uses, so `tsc -p tsconfig.json` agrees. */
+function generateTsConfig(): string {
+  return `${JSON.stringify(
+    {
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: "ES2022",
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        allowImportingTsExtensions: true,
+        lib: ["ES2022", "DOM", "DOM.Iterable"],
+        skipLibCheck: true,
+      },
+      include: ["*.ts"],
+    },
+    null,
+    2,
+  )}\n`;
+}
+
 function generatePackageJson(api: ApiIR, publish?: { version?: string; license?: string }): string {
   const name = packageSlug(api);
   const webhooks = api.webhooks?.events.length
@@ -4213,9 +4423,10 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "py.typed", "lockstep.lock", "skills", "ci"],
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "tsconfig.json", "py.typed", "lockstep.lock", "skills", "ci"],
       sideEffects: false,
       engines: { node: ">=22" },
+      devDependencies: { "@types/node": "^22" },
     },
     null,
     2,
@@ -4518,6 +4729,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
     "package.json": generatePackageJson(api, options?.publish),
+    "tsconfig.json": generateTsConfig(),
     "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor, options?.publish),
     "sdk.go": generateGoSdk(api),
