@@ -6,7 +6,7 @@ import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
-import { referenceExample, seedId } from "./serve.js";
+import { exampleBody, referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -3918,6 +3918,17 @@ function exampleArg(api: ApiIR, resource: Resource, param: Param): string {
   return JSON.stringify(seedArg(api, resource, param));
 }
 
+/** A JSON value as a Python literal: same shape the TS example documents. */
+function pyLiteral(value: unknown): string {
+  if (value === null || value === undefined) return "None";
+  if (value === true) return "True";
+  if (value === false) return "False";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(pyLiteral).join(", ")}]`;
+  return `{${Object.entries(value as Record<string, unknown>).map(([key, item]) => `${JSON.stringify(key)}: ${pyLiteral(item)}`).join(", ")}}`;
+}
+
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);
   const resource = picked?.resource;
@@ -3930,20 +3941,24 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
+  // A JSON create documents the shared example body and runs: the reference
+  // response is predictable, so the example carries real values, not { ... }.
+  const runnableCreate = op.kind === "create" && passBody && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql;
+  const body = runnableCreate ? exampleBody(op, api.schemas) : undefined;
   const tsArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? ["{ ... }"] : []),
+    ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
   ].join(", ");
   const pyArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? ["{}"] : []),
+    ...(passBody ? [body ? pyLiteral(body) : "{}"] : []),
   ].join(", ");
   const expected = referenceExample(api, resource, op);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op)) && !op.stream,
+    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableCreate) && !op.stream,
   };
 }
 
@@ -3956,15 +3971,21 @@ export interface KitCall {
   cliArgs: string[];
   /** Classic MCP mode addresses the same operation by tool name and JSON arguments. */
   toolName: string;
-  toolArgs: Record<string, string | number | boolean>;
+  toolArgs: Record<string, string | number | boolean | Record<string, unknown>>;
+  /** JSON body for a mutating comparable call. The check resets the reference
+   *  server before each surface replays it, so all three see identical state. */
+  body?: Record<string, unknown>;
 }
 
-function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): KitCall {
+function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay, body?: Record<string, unknown>): KitCall {
   const ns = surfaceNs(op, "js", naming, resource.name);
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
-  const args = op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))).join(", ");
+  const args = [
+    ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
+    ...(body ? [JSON.stringify(body)] : []),
+  ].join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
   return {
     resource: ns,
@@ -3972,9 +3993,13 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
     seed,
     pathCount: op.pathParams.length,
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, "--json"],
+    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), "--json"],
     toolName: classicToolName(ns, verb, new Set()),
-    toolArgs: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+    toolArgs: {
+      ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+      ...(body ? { body } : {}),
+    },
+    ...(body ? { body } : {}),
   };
 }
 
@@ -3998,6 +4023,24 @@ export function kitCalls(api: ApiIR): KitCall[] {
     const picked = pickExample(api);
     if (picked && !picked.op.stream && (!picked.op.body || picked.op.method === "get")) {
       calls.push(toKitCall(api, picked.resource, picked.op));
+    }
+  }
+  // A spec with no safe read still has verifiable surfaces: replay one JSON
+  // write against the reference server, reset before each surface, and the
+  // deterministic store answers all three identically.
+  if (!calls.length) {
+    for (const withPathParams of [false, true]) {
+      for (const resource of api.resources) {
+        const write = resource.operations.find(
+          (op) =>
+            op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" &&
+            (op.pathParams.length > 0) === withPathParams,
+        );
+        if (write) {
+          return [toKitCall(api, resource, write, undefined, exampleBody(write, api.schemas))];
+        }
+      }
     }
   }
   return calls;

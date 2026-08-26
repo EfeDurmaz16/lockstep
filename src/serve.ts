@@ -16,6 +16,7 @@ import { lexSdl } from "./graphql.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
+const SEED_COUNT = 5;
 
 function cookieValue(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
@@ -416,8 +417,30 @@ function usableSuccess(schema: Schema, schemas: Record<string, Schema>): boolean
   return resolveSchema(schema, schemas).kind !== "any";
 }
 
+/** The one body every surface documents and replays for a write op. Shared so the
+ *  documented example, the comparable-call check, and the predicted response all
+ *  derive from the same value. */
+export function exampleBody(op: Operation, schemas: Record<string, Schema>): Record<string, unknown> {
+  const value = op.body ? exampleValue(op.body, "body", 1, schemas) : {};
+  return isRecord(value) ? (value as Record<string, unknown>) : {};
+}
+
 export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
   if (op.stream) return undefined;
+  if (op.kind === "create" && op.body && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql) {
+    // Mirrors the live create handler exactly: same overlay recipe, counter at 1
+    // (the docs claim resets the store first), same CLOCK stamp.
+    const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
+    const body = exampleBody(op, ir.schemas);
+    // The reset store seeds SEED_COUNT records per resource, so the first
+    // create after a reset lands on SEED_COUNT + 1.
+    const idValue = typedSeedId(itemType, resource, SEED_COUNT + 1, ir.schemas);
+    const item = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...body, id: idValue } });
+    const stored = isRecord(item) ? (item as Record<string, unknown>) : { id: idValue };
+    if (asObject(itemType, ir.schemas)?.properties.id) stored.id = idValue;
+    if (hasProp(itemType, "created_at", ir.schemas)) stored.created_at = CLOCK;
+    return shapeSuccess(op.success, ir.schemas, { index: 1, overlay: stored });
+  }
   if (op.kind === "get") {
     return shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) });
   }
@@ -626,7 +649,7 @@ export async function startReferenceServer(
       stores.set(resource.name, store);
       counters.set(resource.name, 0);
       if (options?.seed !== false) {
-        for (let i = 1; i <= 5; i += 1) {
+        for (let i = 1; i <= SEED_COUNT; i += 1) {
           const record = seedRecord(resource, i, ir.schemas);
           store.set(String(record.id), record);
           counters.set(resource.name, i);

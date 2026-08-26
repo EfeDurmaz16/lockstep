@@ -116,13 +116,15 @@ function runProcess(command: string, args: string[], env: NodeJS.ProcessEnv): Pr
   });
 }
 
-type SdkClient = Record<string, Record<string, (...args: string[]) => Promise<unknown>>>;
+type SdkClient = Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>;
 
 async function sdkValue(client: SdkClient, call: ReturnType<typeof kitCalls>[number]): Promise<unknown> {
   const ns = client[call.resource] ?? client[jsIdent(call.resource)];
   const fn = ns?.[call.verb];
   if (!fn) throw new Error(`SDK missing ${call.resource}.${call.verb}`);
-  return fn(...Array.from({ length: call.pathCount }, () => call.seed));
+  const args: unknown[] = Array.from({ length: call.pathCount }, () => call.seed);
+  if (call.body) args.push(call.body);
+  return fn(...args);
 }
 
 export function formatCheck(report: CheckReport): string {
@@ -215,8 +217,13 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
       } else if (!calls.length) {
-        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail: "no comparable GET or list" });
-        claims.push({ id: "3", title: mcpTitle, ok: false, detail: "no comparable GET or list" });
+        // A webhooks-only document declares no operations at all: there is no
+        // surface to disagree, which is a vacuous pass (claim 1 already treats
+        // zero scenarios this way), not an unknown.
+        const opCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
+        const emptyDetail = opCount === 0 ? "the spec declares no operations" : "no comparable call";
+        claims.push({ id: "2", title: "CLI equals SDK", ok: opCount === 0, detail: emptyDetail });
+        claims.push({ id: "3", title: mcpTitle, ok: opCount === 0, detail: emptyDetail });
       } else {
         compileJs(dir, surfaces);
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
@@ -240,6 +247,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             // cause, never a crash that eats the whole report.
             let got: unknown;
             try {
+              if (call.body) await server.reset?.();
               got = await sdkValue(client, call);
             } catch (error) {
               const cause = `${call.resource} ${call.verb} threw ${error instanceof Error ? error.message : String(error)}`;
@@ -247,10 +255,12 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
               mcpFails.push(cause);
               continue;
             }
+            if (call.body) await server.reset?.();
             const cli = await runProcess(process.execPath, [join(dir, "cli.js"), ...call.cliArgs], env);
             if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
             else if (cli.stdout !== `${JSON.stringify(got)}\n`) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
             try {
+              if (call.body) await server.reset?.();
               if (classicMcp) {
                 const result = await mcpMod.callTool?.(call.toolName, call.toolArgs);
                 const text = result?.isError ? undefined : result?.content[0]?.text;
@@ -290,6 +300,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       // The documented JSON describes the seeded store; the claims above may have
       // grown it (a walked GraphQL connection extends the collection), so reset first.
       await server.reset?.();
+      const totalOps = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
+      if (totalOps === 0) {
+        claims.push({ id: "4", title: "documented examples run", ok: true, detail: "the spec declares no operations to document" });
+      } else {
       const docs: DocsRunReport = await runDocsExamples({
         ir,
         spec: ir.name,
@@ -297,6 +311,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         files: generated,
         baseUrl: server.url,
         token: server.token,
+        reset: server.reset,
       });
       claims.push({
         id: "4",
@@ -309,6 +324,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
               .map((row) => `${row.lang}: ${row.detail}`)
               .join("; ") || "documented examples did not run",
       });
+      }
     }
   } finally {
     await server.close();
