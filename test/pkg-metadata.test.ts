@@ -25,7 +25,7 @@ describe("W8 package metadata", () => {
       engines?: { node?: string };
     };
     expect(pkg.name).toBeTruthy();
-    expect(pkg.version).toBe("0.0.0");
+    expect(pkg.version).toBe("0.1.0");
     expect(pkg.type).toBe("module");
     expect(pkg.exports?.["."]?.types).toBe("./sdk.ts");
     expect(pkg.exports?.["."]?.default).toBe("./sdk.ts");
