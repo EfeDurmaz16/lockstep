@@ -83,7 +83,7 @@ function parseBody(req: IncomingMessage, raw: string): Record<string, unknown> {
     // Text parts only, mirroring what the generated clients marshal. Without
     // this the server 500s on every multipart op and a client that sends the
     // same wrong bytes still reads as agreeing with HTTP.
-    const boundary = /boundary=([^;]+)/.exec(ct)?.[1];
+    const boundary = /boundary="?([^";]+)"?/.exec(ct)?.[1];
     if (!boundary) return {};
     const out: Record<string, unknown> = {};
     for (const part of raw.split(`--${boundary}`)) {
@@ -490,9 +490,19 @@ export function applyListFilter(
   return out;
 }
 
+
+/** Form and multipart marshaling stringifies every value. A body of plain
+ *  single-line strings survives the round trip (undici normalizes a bare
+ *  newline to CRLF, so multiline values do not); anything else would come back
+ *  retyped. One predicate for the server, the prediction, and the surfaces. */
+export function encodedBodySurvives(op: Operation, schemas: Record<string, Schema>): boolean {
+  if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
+  return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
+}
+
 export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, query?: Record<string, string | number | boolean>): unknown | undefined {
   if (op.stream) return undefined;
-  if (op.kind === "create" && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql) {
+  if (op.kind === "create" && encodedBodySurvives(op, ir.schemas) && !op.graphql) {
     // Mirrors the live create handler exactly: same overlay recipe, counter at 1
     // (the docs claim resets the store first), same CLOCK stamp. A bodyless create
     // is just as predictable: exampleBody is {} and the overlay is the seeded id.
@@ -722,7 +732,10 @@ function matchOp(
     }
     if (entries.every(([sent, declared]) => sent === declared)) return candidate;
   }
-  return fallback ?? candidates[0];
+  // Every candidate declared a dispatch key and none matched: the request names
+  // no operation, and serving an arbitrary sibling would hide a client that
+  // stopped sending its key. No route is the honest answer.
+  return fallback;
 }
 
 export async function startReferenceServer(
@@ -1020,7 +1033,8 @@ export async function startReferenceServer(
         op.successStatus || 200,
         shapeSuccess(op.success, ir.schemas, { index: 1, overlay: { ...(record ?? {}), ...body } }),
       );
-    } catch {
+    } catch (error) {
+      if (process.env.LOCKSTEP_SERVE_DEBUG) process.stderr.write(`serve 500: ${error instanceof Error ? error.stack : error}\n`);
       send(500, { error: "server" });
     }
   });

@@ -64,3 +64,32 @@ describe("fragment-keyed dispatch specs", () => {
     expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
   }, 120000);
 });
+
+// A header-dispatch op that also declares query params leaves an empty query
+// slot in the positional tail; the rendered expr must hole it with undefined,
+// not an empty token that breaks the MCP execute surface.
+const HEADER_DISPATCH_WITH_QUERY = JSON.stringify({
+  openapi: "3.0.3", info: { title: "Q", version: "1.0.0" }, servers: [{ url: "https://q.example" }],
+  paths: {
+    "/#X-Amz-Target=Svc.CreateThing": { post: {
+      operationId: "CreateThing",
+      parameters: [
+        { name: "X-Amz-Target", in: "header", required: true, schema: { type: "string", enum: ["Svc.CreateThing"] } },
+        { name: "limit", in: "query", schema: { type: "integer" } },
+      ],
+      requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } } } },
+      responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } } } },
+    } },
+  },
+});
+
+describe("query slot holes render as undefined", () => {
+  it("keeps the MCP execute expr syntactically valid", async () => {
+    const ir = parseOpenApi("q", HEADER_DISPATCH_WITH_QUERY);
+    const calls = kitCalls(ir);
+    expect(calls[0]?.tsExpr).not.toMatch(/\(\s*,|,\s*,/);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const report = await runLocalCheck(ir, { limit: 5, files });
+    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+  }, 120000);
+});

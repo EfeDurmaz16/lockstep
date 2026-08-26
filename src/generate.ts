@@ -6,7 +6,7 @@ import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
-import { exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
+import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -3512,9 +3512,18 @@ function mcpWorkerSource(): string {
     "    else if (Array.isArray(h)) { for (const pair of h) headers[pair[0]] = pair[1]; }",
     "    else { for (const k of Object.keys(h)) headers[k] = h[k]; }",
     "  }",
+    "  let body = init.body;",
+    "  // Structured bodies cannot cross the thread boundary; marshal them here.",
+    '  if (typeof FormData !== "undefined" && body instanceof FormData) {',
+    '    const boundary = "----lockstepWorkerBoundary7MA4YWxkTrZu0gW";',
+    '    let text = "";',
+    '    body.forEach(function (value, key) { if (typeof value !== "string") throw new Error("multipart part " + key + " is not a string; the worker bridge sends text parts only"); text += "--" + boundary + "\\r\\nContent-Disposition: form-data; name=\\"" + key + "\\"\\r\\n\\r\\n" + value + "\\r\\n"; });',
+    '    body = text + "--" + boundary + "--\\r\\n";',
+    '    if (!Object.keys(headers).some(function (k) { return k.toLowerCase() === "content-type"; })) headers["content-type"] = "multipart/form-data; boundary=" + boundary;',
+    "  }",
     "  return new Promise(function (resolve, reject) {",
     "    pending.set(id, { resolve: resolve, reject: reject });",
-    '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: (init.method || "GET").toUpperCase(), headers: headers, body: typeof init.body === "string" ? init.body : (init.body == null ? undefined : String(init.body)) });',
+    '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: (init.method || "GET").toUpperCase(), headers: headers, body: typeof body === "string" ? body : (body == null ? undefined : String(body)) });',
     "  });",
     "};",
     'parentPort.on("message", function (msg) {',
@@ -3944,6 +3953,7 @@ function pyLiteral(value: unknown): string {
   return `{${Object.entries(value as Record<string, unknown>).map(([key, item]) => `${JSON.stringify(key)}: ${pyLiteral(item)}`).join(", ")}}`;
 }
 
+
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);
   if (!picked) return undefined;
@@ -3975,7 +3985,7 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string
   // reference response is predictable either way, so the example carries real values
   // rather than the { ... } placeholder that makes the whole gate unrunnable.
   const runnableBody =
-    (op.kind === "create" || op.kind === "list") && passBody && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql;
+    (op.kind === "create" || op.kind === "list") && passBody && encodedBodySurvives(op, api.schemas) && !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
   const dispatch = dispatchParams(op);
   // The documented call must satisfy its own params type: every required query
@@ -4064,7 +4074,7 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
   while (tail.length && tail[tail.length - 1] === undefined) tail.pop();
   const args = [
     ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
-    ...tail.map((value) => JSON.stringify(value)),
+    ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
   ].join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
   const dispatchFlags = [...Object.entries(dispatch.query), ...Object.entries(dispatch.headers)].flatMap(([name, value]) => [`--${name}`, value]);
@@ -4119,7 +4129,7 @@ export function kitCalls(api: ApiIR): KitCall[] {
         const write = resource.operations.find(
           (op) =>
             op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
-            op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" &&
+            encodedBodySurvives(op, api.schemas) &&
             (op.pathParams.length > 0) === withPathParams,
         );
         if (write) {
