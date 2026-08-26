@@ -6,7 +6,7 @@ import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
-import { exampleBody, itemSchema, referenceExample, seedId } from "./serve.js";
+import { exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -3911,10 +3911,15 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
 /** The seed for one path parameter. A nested path can mix a string parent with a
  * numeric identity, so one seed for every parameter hands a number to a string. */
 function seedArg(api: ApiIR, resource: Resource, param: Param): string | number | boolean {
-  // A declared example, enum, or default is the only value the parameter accepts, and
-  // the CLI enforces its own enum guard, so a seeded id would fail the kit's own gates.
-  const declared = declaredArg(param);
-  if (declared !== undefined) return declared;
+  // An enum is a constraint: a seeded id would fail the kit's own CLI guard, so
+  // the declared member wins. An example or default is only a hint; the seeded
+  // id is the one value guaranteed to exist in the reference store, and every
+  // surface (and the documented prediction) must agree on it.
+  const schema = param.schema as Schema & { enum?: unknown[] };
+  if (schema.enum?.length) {
+    const declared = declaredArg(param);
+    if (declared !== undefined) return declared;
+  }
   const base = seedId(resource, 1, api.schemas);
   const kind = scalarKind(param.schema, api.schemas);
   if (kind === "integer" || kind === "number") return typeof base === "number" ? base : 1;
@@ -3977,18 +3982,23 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string
   // field); a required filter with no declared value makes the example
   // unpredictable, so the gate stays unrunnable rather than documenting a lie.
   const itemFields = Object.keys(asObject(itemSchema(op.success, api.schemas) ?? op.success, api.schemas)?.properties ?? {});
+  const seeded = seedRecord(resource, 1, api.schemas);
   const exampleQuery: Record<string, string | number | boolean> = { ...dispatch.query };
   let unpredictableQuery = false;
   for (const param of op.queryParams) {
     if (!param.required || exampleQuery[param.name] !== undefined) continue;
-    const declared = declaredArg(param);
-    if (declared !== undefined) {
-      exampleQuery[param.name] = declared;
-      if (itemFields.includes(param.name)) unpredictableQuery = true;
-    } else if (!itemFields.includes(param.name)) {
-      exampleQuery[param.name] = seedArg(api, resource, param);
+    // A field-named key filters the served list, so its value comes from the
+    // first seeded record and the prediction runs the same filter. Anything
+    // else is an input: the declared value or a seed.
+    if (itemFields.includes(param.name)) {
+      const fieldValue = seeded[param.name];
+      if (typeof fieldValue === "string" || typeof fieldValue === "number" || typeof fieldValue === "boolean") {
+        exampleQuery[param.name] = fieldValue;
+      } else {
+        unpredictableQuery = true;
+      }
     } else {
-      unpredictableQuery = true;
+      exampleQuery[param.name] = declaredArg(param) ?? seedArg(api, resource, param);
     }
   }
   const hasDq = Object.keys(exampleQuery).length > 0;
@@ -4005,7 +4015,7 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string
     ...(hasDq ? [`query=${pyLiteral(exampleQuery)}`] : []),
     ...(hasDh ? [`headers=${pyLiteral(dispatch.headers)}`] : []),
   ].join(", ");
-  const expected = referenceExample(api, resource, op);
+  const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
@@ -4024,6 +4034,8 @@ export interface KitCall {
   /** Classic MCP mode addresses the same operation by tool name and JSON arguments. */
   toolName: string;
   toolArgs: Record<string, string | number | boolean | Record<string, unknown>>;
+  /** The same path values the CLI flags and the tool args carry. */
+  pathArgs: (string | number | boolean)[];
   /** The positional args after the path params: body, dispatch query, dispatch
    *  headers, trimmed at trailing gaps. sdkValue replays exactly this. */
   tail: unknown[];
@@ -4059,6 +4071,7 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
     verb,
     seed,
     pathCount: op.pathParams.length,
+    pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
     cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), ...dispatchFlags, "--json"],
     toolName: classicToolName(ns, verb, new Set()),

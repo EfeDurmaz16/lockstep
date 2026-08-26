@@ -122,7 +122,7 @@ async function sdkValue(client: SdkClient, call: ReturnType<typeof kitCalls>[num
   const ns = client[call.resource] ?? client[jsIdent(call.resource)];
   const fn = ns?.[call.verb];
   if (!fn) throw new Error(`SDK missing ${call.resource}.${call.verb}`);
-  return fn(...Array.from({ length: call.pathCount }, () => call.seed), ...call.tail);
+  return fn(...call.pathArgs.map(String), ...call.tail);
 }
 
 export function formatCheck(report: CheckReport): string {
