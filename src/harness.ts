@@ -15,6 +15,7 @@ import {
   type Schema,
 } from "./ir.js";
 import { validateValue } from "./generate.js";
+import { dispatchParams } from "./schema.js";
 import { formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { jsIdent, pyIdent } from "./ident.js";
@@ -83,6 +84,8 @@ export interface Observation {
   schema?: Schema;
   walk?: PageWalk;
   stream?: boolean;
+  /** Dispatch-key header names the oracle sent; a surface that drops one reds. */
+  dispatchHeaders?: string[];
 }
 
 export interface Mismatch {
@@ -267,6 +270,7 @@ export async function runHttp(
               headers,
             })
           : undefined;
+      const dispatchHeaderNames = Object.keys(dispatchParams(op).headers);
       out.push({
         surface: "http",
         step: step.name,
@@ -274,6 +278,7 @@ export async function runHttp(
         status: response.status,
         value,
         request,
+        ...(dispatchHeaderNames.length ? { dispatchHeaders: dispatchHeaderNames } : {}),
         response: { status: response.status, headers: headerMap(response.headers), body: value },
         expectStatus: step.expectStatus,
         schema: op.success,
@@ -665,6 +670,16 @@ export function compare(
       mismatches.push(makeMismatch(expected, observed, requestCause));
       continue;
     }
+    // The generic header diff only compares authorization and content-type; a
+    // dropped dispatch key would otherwise route to a sibling op unseen.
+    const droppedKey = (expected.dispatchHeaders ?? []).find((name) => {
+      const sent = (headers?: Record<string, string>) => Boolean(headers && Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase()));
+      return sent(expected.request?.headers) && !sent(observed.request?.headers);
+    });
+    if (droppedKey) {
+      mismatches.push(makeMismatch(expected, observed, `missing dispatch header ${droppedKey}`));
+      continue;
+    }
     if (clientDidNotRun(observed)) {
       mismatches.push(makeMismatch(expected, observed, `published client did not execute: ${observed.error ?? "error"}`));
       continue;
@@ -723,7 +738,7 @@ export function compare(
     // the call. Without this the oracle and the clients can agree on the same
     // wrong bytes and a dead route reads as a pass.
     const sentinel = http.value as { error?: unknown } | undefined;
-    if (http.status === 404 && sentinel && typeof sentinel === "object" && sentinel.error === "no_route") {
+    if (http.status === 404 && http.expectStatus !== 404 && sentinel && typeof sentinel === "object" && sentinel.error === "no_route") {
       mismatches.push({
         step: http.step,
         surface: "http",
