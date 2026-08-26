@@ -258,7 +258,7 @@ function namedType(schema: Schema, aliases: Map<string, string>): string | undef
 }
 
 function withTsNull(schema: Schema, inner: string): string {
-  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable || /\| null\b/.test(inner)) return inner;
+  if (schema.kind === "any" || !schema.nullable || /\| null\b/.test(inner)) return inner;
   return `${inner} | null`;
 }
 
@@ -421,7 +421,7 @@ function pyNamedType(
 }
 
 function withPyNone(schema: Schema, inner: string, pep604: boolean): string {
-  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable) return inner;
+  if (schema.kind === "any" || !schema.nullable) return inner;
   if (inner.includes("| None") || inner.startsWith("Optional[")) return inner;
   return pyOptional(inner, pep604);
 }

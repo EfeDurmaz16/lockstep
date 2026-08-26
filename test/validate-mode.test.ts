@@ -99,3 +99,39 @@ except sdk.ValidationError as error:
     expect(run.stdout.trim()).toBe("RAISED $.count");
   }, 60000);
 });
+
+// Review F1: the OpenAPI 3.0 nullable-ref idiom (nullable: true beside
+// allOf: [$ref]) must keep its nullability through the IR, the typed surface,
+// and the runtime walker: a legitimate null is not a validation failure.
+const NULLABLE_REF = JSON.stringify({
+  openapi: "3.0.3", info: { title: "N", version: "1.0.0" }, servers: [{ url: "https://n.example" }],
+  paths: { "/items/{id}": { get: {
+    operationId: "getItem",
+    parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+    responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" }, loose: { nullable: true, allOf: [{ "$ref": "#/components/schemas/Widget" }] } }, required: ["id", "loose"] } } } } },
+  } } },
+  components: { schemas: { Widget: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } } },
+});
+
+describe("nullable refs survive the allOf collapse", () => {
+  it("types the field nullable and accepts a null under validate", async () => {
+    const ir = parseOpenApi("n", NULLABLE_REF);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).toMatch(/loose: [A-Za-z]+ \| null/);
+    const dir = mkdtempSync(join(tmpdir(), "nref-"));
+    writeGenerated(dir, files);
+    compileKit(dir, "sdk.ts");
+    const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
+    const Client = mod.NClient;
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ id: "x", loose: null }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+    try {
+      const strict = new Client({ baseUrl: "http://stub", validate: true });
+      await expect(strict.items.get("x")).resolves.toEqual({ id: "x", loose: null });
+      globalThis.fetch = (async () => new Response(JSON.stringify({ id: "x", loose: { name: 1 } }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+      await expect(strict.items.get("x")).rejects.toMatchObject({ name: "ValidationError", path: "$.loose.name" });
+    } finally {
+      globalThis.fetch = original;
+    }
+  }, 60000);
+});

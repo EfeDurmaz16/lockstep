@@ -180,6 +180,10 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     const discriminator = discriminatorFrom(raw, inner.kind === "union" ? inner.variants : [inner]);
     if (inner.kind === "union") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
     if (inner.kind === "object") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
+    // The OpenAPI 3.0 nullable-ref idiom: nullable: true beside allOf: [$ref].
+    // Dropping the flag made the typed surface lie and opt-in validation throw
+    // on a legitimate null.
+    if (inner.kind === "ref" && nullable) return { ...inner, nullable: true };
     return inner;
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length > 1) {

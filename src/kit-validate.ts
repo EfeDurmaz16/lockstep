@@ -33,8 +33,10 @@ function strip(schema: Schema, ir: ApiIR, named: Map<string, KitSchemaJson>, dep
     case "integer":
     case "boolean":
       return { kind: schema.kind, nullable: schema.nullable };
-    case "ref":
-      return ir.schemas[schema.name] ? strip({ ...(ir.schemas[schema.name] as Schema) }, ir, named, depth + 1) : { kind: "any" };
+    case "ref": {
+      const resolved = ir.schemas[schema.name] ? strip({ ...(ir.schemas[schema.name] as Schema) }, ir, named, depth + 1) : { kind: "any" };
+      return schema.nullable ? { ...resolved, nullable: true } : resolved;
+    }
     default:
       return { kind: "any" };
   }
