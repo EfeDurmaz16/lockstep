@@ -77,6 +77,14 @@ export type McpMode = "code" | "classic";
 
 /** Handwritten auto-pager name from C1 pins. Semantic pairs have none. */
 export const PAGER_PRIMARY = { js: "paginate", py: "paginate" } as const;
+
+/** Namespace pager names: a single list keeps the classic paginate/listAll pair;
+ *  several lists each get paginate<Alias>, so no pageable op loses its pager. */
+export function nsPagerName(lang: "js" | "py", alias: string, single: boolean): string {
+  if (single) return PAGER_PRIMARY[lang];
+  const pascal = alias.replace(/[^A-Za-z0-9]+(.)/g, (_, c: string) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
+  return lang === "py" ? `paginate_${alias}` : `paginate${pascal}`;
+}
 export const PAGER_DEPRECATED = { js: "listAll", py: "list_all" } as const;
 
 function authOf(api: ApiIR): AuthScheme {
@@ -649,9 +657,16 @@ export function asyncClientClassName(api: ApiIR): string {
   return `Async${clientClassName(api)}`;
 }
 
+const TITLE_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi", "platform", "service", "web"]);
+
 export function clientClassName(api: ApiIR): string {
-  const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " ")).split(" ").filter(Boolean);
-  if (parts.at(-1)?.toLowerCase() === "api") parts.pop();
+  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
+  // Drop the boilerplate words and version tokens; keep what identifies the API.
+  const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " "))
+    .split(" ")
+    .filter(Boolean)
+    .filter((part) => !/^v?\d[\d.]*$/.test(part));
+  while (parts.length > 1 && TITLE_NOISE.has(parts.at(-1)?.toLowerCase() ?? "")) parts.pop();
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
   return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
@@ -783,6 +798,12 @@ function resourceAliasMaps(
     if (isPageable(row.op)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
+    }
+  }
+  for (const [ns, nsRows] of usedByNs.entries()) {
+    const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op));
+    if (pageable.length > 1) {
+      for (const row of pageable) nsRows.add(nsPagerName(lang, out.get(opKey(row.resource, row.op)) ?? resourceAlias(row.op, lang, naming), false));
     }
   }
   for (const { resource, op, ns } of rows) {
@@ -1161,6 +1182,18 @@ function tsPathRead(path: string): string {
   return pathSegments(path).reduce((expr, part) => `${expr}?.${part}`, "page");
 }
 
+/** The pager's items read, typed structurally: a paginated success is often a
+ *  union whose error-envelope member lacks the items key, so a direct property
+ *  read fails tsc. The cast names only the path down to the items array, keeps
+ *  the item type, and is runtime-identical to the optional chain. */
+function tsRowsRead(path: string, item: string): string {
+  const parts = pathSegments(path);
+  let shape = `Array<${item}>`;
+  for (let i = parts.length - 1; i >= 0; i -= 1) shape = `{ ${JSON.stringify(parts[i])}?: ${shape} }`;
+  const chain = parts.reduce((expr, part) => `${expr}?.[${JSON.stringify(part)}]`, `(page as ${shape} | undefined)`);
+  return `${chain} ?? []`;
+}
+
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
 function pyPathRead(path: string): string {
   const parts = pathSegments(path);
@@ -1239,7 +1272,7 @@ function tsListAll(
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
   // and yields nothing, which looks like an empty API rather than a generator bug.
-  const rows = items === "$" ? "Array.isArray(page) ? page : []" : `${tsPathRead(items)} ?? []`;
+  const rows = items === "$" ? "Array.isArray(page) ? page : []" : tsRowsRead(items, item);
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1601,21 +1634,26 @@ ${bodyLines}
         return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
       const lists = rows.filter(({ op }) => isPageable(op));
-      if (lists.length === 1 && lists[0]) {
-        const item = tsListItemType(lists[0].op, api, typeAliases, hoistFor(lists[0].op, aliasName(aliasesMap, lists[0].resource, lists[0].op), "Response"));
-        const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
-        const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
-        const queryOptional = lists[0].op.queryParams.some((param) => param.required) ? "" : "?";
+      const single = lists.length === 1;
+      const usedPagerNames = new Set<string>();
+      for (const list of lists) {
+        const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, aliasName(aliasesMap, list.resource, list.op), "Response"));
+        const listAlias = aliasName(aliasesMap, list.resource, list.op);
+        const queryType = namedQuery(list.resource, list.op, listAlias);
+        const queryOptional = list.op.queryParams.some((param) => param.required) ? "" : "?";
         const sig = (alias: string) =>
           queryType
             ? `    ${alias}: (query${queryOptional}: ${queryType}) => AsyncGenerator<${item}>;`
             : `    ${alias}: () => AsyncGenerator<${item}>;`;
+        const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames);
         fields.push(
-          `${tsPagerDoc(ns, lists[0].op, PAGER_PRIMARY.js, false, resolved).replace(/^  /gm, "    ")}${sig(PAGER_PRIMARY.js)}`,
+          `${tsPagerDoc(ns, list.op, primaryName, false, resolved).replace(/^  /gm, "    ")}${sig(primaryName)}`,
         );
-        fields.push(
-          `${tsPagerDoc(ns, lists[0].op, PAGER_DEPRECATED.js, true, resolved).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
-        );
+        if (single) {
+          fields.push(
+            `${tsPagerDoc(ns, list.op, PAGER_DEPRECATED.js, true, resolved).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
+          );
+        }
       }
       const streams = rows.filter(({ op }) => op.stream);
       if (streams.length === 1 && streams[0]) {
@@ -1639,26 +1677,31 @@ ${bodyLines}
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
     const lists = rows.filter(({ op }) => isPageable(op));
-    if (lists.length === 1 && lists[0]) {
-      const listAlias = aliasName(aliasesMap, lists[0].resource, lists[0].op);
-      const queryType = namedQuery(lists[0].resource, lists[0].op, listAlias);
-      const primaryId = pagerMethodId(lists[0].op, "js", sanitize, ids, lists[0].resource.name, "primary");
-      const deprecatedId = pagerMethodId(lists[0].op, "js", sanitize, ids, lists[0].resource.name, "deprecated");
+    const single = lists.length === 1;
+    const usedPagerNames2 = new Set<string>();
+    for (const list of lists) {
+      const listAlias = aliasName(aliasesMap, list.resource, list.op);
+      const queryType = namedQuery(list.resource, list.op, listAlias);
+      const primaryId = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
       const primaryLocal = uniqueIdent(`${primaryId}Fn`, used);
-      const deprecatedLocal = uniqueIdent(`${deprecatedId}Fn`, used);
       binds.push(`    const ${primaryLocal} = ${className}.prototype.${primaryId}.bind(this);`);
-      binds.push(`    const ${deprecatedLocal} = ${className}.prototype.${deprecatedId}.bind(this);`);
-      const queryOptional = lists[0].op.queryParams.some((param) => param.required) ? "" : "?";
+      const queryOptional = list.op.queryParams.some((param) => param.required) ? "" : "?";
+      const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames2);
       fields.push(
         queryType
-          ? `    ${PAGER_PRIMARY.js}: (query${queryOptional}: ${queryType}) => ${primaryLocal}(query),`
-          : `    ${PAGER_PRIMARY.js}: () => ${primaryLocal}(),`,
+          ? `    ${primaryName}: (query${queryOptional}: ${queryType}) => ${primaryLocal}(query),`
+          : `    ${primaryName}: () => ${primaryLocal}(),`,
       );
-      fields.push(
-        queryType
-          ? `    ${PAGER_DEPRECATED.js}: (query${queryOptional}: ${queryType}) => ${deprecatedLocal}(query),`
-          : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
-      );
+      if (single) {
+        const deprecatedId = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
+        const deprecatedLocal = uniqueIdent(`${deprecatedId}Fn`, used);
+        binds.push(`    const ${deprecatedLocal} = ${className}.prototype.${deprecatedId}.bind(this);`);
+        fields.push(
+          queryType
+            ? `    ${PAGER_DEPRECATED.js}: (query${queryOptional}: ${queryType}) => ${deprecatedLocal}(query),`
+            : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
+        );
+      }
     }
     const streams = rows.filter(({ op }) => op.stream);
     if (streams.length === 1 && streams[0]) {
@@ -2277,11 +2320,16 @@ ${lie}        return data`;
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
     const lists = rows.filter(({ op }) => isPageable(op));
-    if (lists.length === 1 && lists[0]) {
-      const primaryId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "primary");
-      const deprecatedId = pagerMethodId(lists[0].op, "py", sanitize, ids, lists[0].resource.name, "deprecated");
-      fields.push(`            ${PAGER_PRIMARY.py}=self.${primaryId}`);
-      fields.push(`            ${PAGER_DEPRECATED.py}=self.${deprecatedId}`);
+    const singlePy = lists.length === 1;
+    const usedPyPagers = new Set<string>();
+    for (const list of lists) {
+      const primaryId = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
+      const primaryName = uniqueIdent(nsPagerName("py", aliasName(aliasesMap, list.resource, list.op), singlePy), usedPyPagers);
+      fields.push(`            ${primaryName}=self.${primaryId}`);
+      if (singlePy) {
+        const deprecatedId = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
+        fields.push(`            ${PAGER_DEPRECATED.py}=self.${deprecatedId}`);
+      }
     }
     const streams = rows.filter(({ op }) => op.stream);
     if (streams.length === 1 && streams[0]) {
@@ -3195,9 +3243,12 @@ main().catch((error) => {
 
 function generateGoSdk(api: ApiIR): string {
   const className = clientClassName(api);
+  // Two operationIds can sanitize to one Go identifier (delete-webhook and
+  // delete_webhook); Go rejects the duplicate method, so ids are deduped here.
+  const usedGoIds = new Set(GO_CLIENT_MEMBERS);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS);
+      const id = uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");
