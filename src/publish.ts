@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { strictTypeErrors } from "./typecheck.js";
 
@@ -31,7 +31,7 @@ export interface PublishReport {
  *  placeholder version never reaches a registry. */
 export function publishGate(dir: string): string[] {
   const problems: string[] = [];
-  for (const file of ["package.json", "sdk.ts", "sdk.py", "pyproject.toml"]) {
+  for (const file of ["package.json", "sdk.ts", "cli.ts", "mcp.ts", "sdk.py", "pyproject.toml"]) {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
   }
   if (problems.length) return problems;
@@ -48,6 +48,11 @@ export function publishGate(dir: string): string[] {
   if (!pkg.name) problems.push("package.json has no name");
   if (!pkg.version || pkg.version === "0.0.0") {
     problems.push("package.json version is 0.0.0: set publish.version in lockstep.yaml or regenerate from a semver spec");
+  }
+  const pyVersion = /version = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1];
+  if (pyVersion === "0.0.0") problems.push("pyproject.toml version is 0.0.0: regenerate the kit");
+  if (pyVersion && pkg.version && pyVersion !== pkg.version) {
+    problems.push(`package.json says ${pkg.version} but pyproject.toml says ${pyVersion}: regenerate the kit`);
   }
   return problems;
 }
@@ -94,7 +99,7 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
     targets.push({
       registry: "pypi",
       name: pyName ?? "?",
-      version: pkg.version ?? "?",
+      version: (existsSync(join(dir, "pyproject.toml")) ? /version = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1] : undefined) ?? pkg.version ?? "?",
       command: ["python3", "-m", "build"],
       ran: false,
       ok: false,
@@ -108,6 +113,14 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
     return { ok: false, live: options.live, targets, lines };
   }
   for (const target of targets) {
+    if (target.registry === "pypi") {
+      // python3 -m build never cleans dist/, and twine expands dist/* itself: a
+      // stale artifact from an earlier version would ship. Wipe before building.
+      rmSync(join(dir, "dist"), { recursive: true, force: true });
+      for (const entry of readdirSync(dir)) {
+        if (entry.endsWith(".egg-info")) rmSync(join(dir, entry), { recursive: true, force: true });
+      }
+    }
     const result = runStep(target.command, dir);
     target.ran = true;
     target.ok = result.ok;

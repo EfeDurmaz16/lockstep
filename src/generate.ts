@@ -4213,6 +4213,7 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "py.typed", "lockstep.lock", "skills", "ci"],
       sideEffects: false,
       engines: { node: ">=22" },
     },
