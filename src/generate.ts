@@ -2912,12 +2912,35 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     const cookies = cmd.cookieParams.length
       ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
-    return `    if (resource === ${JSON.stringify(cmd.resource)} && verb === ${JSON.stringify(cmd.verb)}) {
+    return `  if (verb === ${JSON.stringify(cmd.verb)}) {
       const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
       print(result, jsonl, json);
-      return;
+      return true;
     }`;
   });
+
+  // One runner per resource keeps every emitted function small: a single flat
+  // dispatch on a large spec grows past what tsc will flow-analyze (TS2563),
+  // which then degrades inference elsewhere in the file.
+  const runnerName = new Map<string, string>();
+  commands.forEach((cmd) => {
+    if (!runnerName.has(cmd.resource)) runnerName.set(cmd.resource, `run_${runnerName.size}`);
+  });
+  const runnerBodies = new Map<string, string[]>();
+  commands.forEach((cmd, index) => {
+    const list = runnerBodies.get(cmd.resource) ?? [];
+    list.push(switchCases[index] ?? "");
+    runnerBodies.set(cmd.resource, list);
+  });
+  const runnerFns = [...runnerBodies.entries()].map(
+    ([resource, cases]) => `async function ${runnerName.get(resource)}(verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}): Promise<boolean> {
+${cases.join("\n")}
+  return false;
+}`,
+  );
+  const runnerMap = `const RESOURCE_RUNNERS: Record<string, (verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}) => Promise<boolean>> = {
+${[...runnerName.entries()].map(([resource, fn]) => `  ${JSON.stringify(resource)}: ${fn},`).join("\n")}
+};`;
 
   const usedKinds = new Set(commands.flatMap((cmd) => cmd.pathParams.map((p) => p.kind)));
   const cliCoercionHelpers = [
@@ -3048,6 +3071,10 @@ _\${BIN}() {
   process.exit(2);
 }
 
+${runnerFns.join("\n\n")}
+
+${runnerMap}
+
 async function main() {
   const { flags, rest, json, jsonl, help } = parseArgs(process.argv.slice(2));
   const [resource, verb] = rest;
@@ -3071,7 +3098,8 @@ async function main() {
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
     token: flags.token || process.env.LOCKSTEP_TOKEN,
   });
-${switchCases.join("\n")}
+  const runner = RESOURCE_RUNNERS[resource];
+  if (runner && (await runner(verb, flags, json, jsonl, client))) return;
   process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
   process.exit(2);
 }
@@ -3452,7 +3480,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
   const token = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
   let origin = "";
   try { origin = new URL(baseUrl).origin; } catch { origin = ""; }
-  return new Promise((resolve, reject) => {
+  return new Promise<unknown>((resolve, reject) => {
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
       env: { LOCKSTEP_BASE_URL: baseUrl },
@@ -3487,7 +3515,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
         else reject(Object.assign(new Error(msg.message), msg.status === undefined ? {} : { status: msg.status }));
       }
     });
-    worker.on("error", (error) => {
+    worker.on("error", (error: Error) => {
       if (settled) return;
       settled = true;
       stop();
