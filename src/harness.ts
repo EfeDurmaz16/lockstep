@@ -401,8 +401,11 @@ export async function runTs(
         ok: true,
         status: wire?.status,
         value,
+        // Headers come from the wire when a trace exists: the client's own
+        // bookkeeping cannot know what fetch materialized (a multipart boundary),
+        // and the Python driver is already wire-first.
         request: recorded
-          ? { method: recorded.method, url: recorded.url, headers: recorded.headers, body: recorded.body }
+          ? { method: recorded.method, url: recorded.url, headers: wire?.requestHeaders ?? recorded.headers, body: recorded.body }
           : wire
             ? { method: wire.method, url: wire.url, headers: wire.requestHeaders, body: wire.requestBody }
             : request,
