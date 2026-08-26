@@ -1,5 +1,5 @@
 {
-  "updated": "2026-08-20",
+  "updated": "2026-08-26",
   "specs": [
     {
       "name": "Widget fixture",
@@ -27,6 +27,188 @@
       "file": "corpus/raw/github.json",
       "kind": "infra",
       "why": "huge, missing securitySchemes, Link pagination"
+    },
+    {
+      "name": "1Password Events",
+      "url": "https://api.apis.guru/v2/specs/1password.com/events/1.0.0/openapi.json",
+      "file": "corpus/raw/1password-events.json",
+      "kind": "identity",
+      "why": "OpenAPI 3.x, small event-log surface"
+    },
+    {
+      "name": "1Password Connect",
+      "url": "https://api.apis.guru/v2/specs/1password.local/connect/1.5.7/openapi.json",
+      "file": "corpus/raw/1password-connect.json",
+      "kind": "identity",
+      "why": "vault/secret CRUD over bearer auth"
+    },
+    {
+      "name": "Adobe Experience Manager",
+      "url": "https://api.apis.guru/v2/specs/adobe.com/aem/3.7.1-pre.0/openapi.json",
+      "file": "corpus/raw/adobe-aem.json",
+      "kind": "cms",
+      "why": "large enterprise CMS surface"
+    },
+    {
+      "name": "Amadeus Travel",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/2.2.0/openapi.json",
+      "file": "corpus/raw/amadeus.json",
+      "kind": "travel",
+      "why": "self-links, deeply nested itinerary schemas"
+    },
+    {
+      "name": "Apple App Store Connect",
+      "url": "https://api.apis.guru/v2/specs/apple.com/app-store-connect/1.4.1/openapi.json",
+      "file": "corpus/raw/apple-app-store-connect.json",
+      "kind": "infra",
+      "why": "huge surface, JWT auth, deep nesting"
+    },
+    {
+      "name": "Microsoft App Center",
+      "url": "https://api.apis.guru/v2/specs/appcenter.ms/v0.1/openapi.json",
+      "file": "corpus/raw/appcenter.json",
+      "kind": "infra",
+      "why": "mixed path/query auth, large operation count"
+    },
+    {
+      "name": "Appwrite",
+      "url": "https://api.apis.guru/v2/specs/appwrite.io/client/0.9.3/openapi.json",
+      "file": "corpus/raw/appwrite.json",
+      "kind": "infra",
+      "why": "BaaS surface, many discriminated response types"
+    },
+    {
+      "name": "Internet Archive Search",
+      "url": "https://api.apis.guru/v2/specs/archive.org/search/1.0.0/openapi.json",
+      "file": "corpus/raw/archive-org-search.json",
+      "kind": "data",
+      "why": "small public API, no auth"
+    },
+    {
+      "name": "Asana",
+      "url": "https://api.apis.guru/v2/specs/asana.com/1.0/openapi.json",
+      "file": "corpus/raw/asana.json",
+      "kind": "productivity",
+      "why": "deep resource graph, opt_fields pattern"
+    },
+    {
+      "name": "Atlassian Jira",
+      "url": "https://api.apis.guru/v2/specs/atlassian.com/jira/1001.0.0-SNAPSHOT/openapi.json",
+      "file": "corpus/raw/jira.json",
+      "kind": "productivity",
+      "why": "very large surface, JQL query params"
+    },
+    {
+      "name": "Bitbucket",
+      "url": "https://api.apis.guru/v2/specs/bitbucket.org/2.0/openapi.json",
+      "file": "corpus/raw/bitbucket.json",
+      "kind": "devtools",
+      "why": "large surface, HAL-style pagination"
+    },
+    {
+      "name": "Box",
+      "url": "https://api.apis.guru/v2/specs/box.com/2.0.0/openapi.json",
+      "file": "corpus/raw/box.json",
+      "kind": "storage",
+      "why": "file/folder resource graph, webhooks"
+    },
+    {
+      "name": "Braze",
+      "url": "https://api.apis.guru/v2/specs/braze.com/1.0.0/openapi.json",
+      "file": "corpus/raw/braze.json",
+      "kind": "marketing",
+      "why": "event/campaign surface, oneOf-heavy payloads"
+    },
+    {
+      "name": "Brex",
+      "url": "https://api.apis.guru/v2/specs/brex.io/2021.12/openapi.json",
+      "file": "corpus/raw/brex.json",
+      "kind": "fintech",
+      "why": "cards/expenses API, cursor pagination"
+    },
+    {
+      "name": "Bungie (Destiny)",
+      "url": "https://api.apis.guru/v2/specs/bungie.net/2.18.0/openapi.json",
+      "file": "corpus/raw/bungie.json",
+      "kind": "gaming",
+      "why": "huge enum surface, nested manifest schemas"
+    },
+    {
+      "name": "Bunq",
+      "url": "https://api.apis.guru/v2/specs/bunq.com/1.0/openapi.json",
+      "file": "corpus/raw/bunq.json",
+      "kind": "fintech",
+      "why": "banking API, polymorphic monetary schemas"
+    },
+    {
+      "name": "CircleCI",
+      "url": "https://api.apis.guru/v2/specs/circleci.com/v1/openapi.json",
+      "file": "corpus/raw/circleci.json",
+      "kind": "devtools",
+      "why": "CI/CD API, webhook and pipeline resources"
+    },
+    {
+      "name": "Clever",
+      "url": "https://api.apis.guru/v2/specs/clever.com/1.2.0/openapi.json",
+      "file": "corpus/raw/clever.json",
+      "kind": "education",
+      "why": "roster/SIS API, OAuth scopes"
+    },
+    {
+      "name": "eBay Sell Account",
+      "url": "https://api.apis.guru/v2/specs/api.ebay.com/sell-account/v1.9.0/openapi.json",
+      "file": "corpus/raw/ebay-sell-account.json",
+      "kind": "ecommerce",
+      "why": "marketplace policy resources, oneOf discriminators"
+    },
+    {
+      "name": "Apideck Accounting",
+      "url": "https://api.apis.guru/v2/specs/apideck.com/accounting/9.3.0/openapi.json",
+      "file": "corpus/raw/apideck-accounting.json",
+      "kind": "aggregator",
+      "why": "unified-API pattern, heavy schema reuse"
+    },
+    {
+      "name": "Ably Realtime",
+      "url": "https://api.apis.guru/v2/specs/ably.io/platform/1.1.0/openapi.json",
+      "file": "corpus/raw/ably.json",
+      "kind": "messaging",
+      "why": "pub/sub control plane, small clean surface"
+    },
+    {
+      "name": "Betfair",
+      "url": "https://api.apis.guru/v2/specs/betfair.com/1.0.1423/openapi.json",
+      "file": "corpus/raw/betfair.json",
+      "kind": "betting",
+      "why": "old-style operationIds, deeply nested markets"
+    },
+    {
+      "name": "api.video",
+      "url": "https://api.apis.guru/v2/specs/api.video/1/openapi.json",
+      "file": "corpus/raw/api-video.json",
+      "kind": "media",
+      "why": "video hosting API, upload/stream resources"
+    },
+    {
+      "name": "Clever Cloud",
+      "url": "https://api.apis.guru/v2/specs/clever-cloud.com/1.0.0/openapi.json",
+      "file": "corpus/raw/clever-cloud.json",
+      "kind": "infra",
+      "why": "PaaS deploy API, very large operation count"
+    },
+    {
+      "name": "BigOven",
+      "url": "https://api.apis.guru/v2/specs/bigoven.com/partner/openapi.json",
+      "file": "corpus/raw/bigoven.json",
+      "kind": "data",
+      "why": "small recipe API, simple auth"
+    },
+    {
+      "name": "balldontlie (NBA stats)",
+      "url": "https://api.apis.guru/v2/specs/balldontlie.io/1.0.0/openapi.json",
+      "file": "corpus/raw/balldontlie.json",
+      "kind": "data",
+      "why": "tiny public sports API, no auth"
     }
   ]
 }

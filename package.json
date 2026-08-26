@@ -42,6 +42,8 @@
     "serve:widget": "node dist/examples/widget/server.js",
     "demo:lies": "node dist/src/cli.js demo-lies",
     "corpus:stats": "node dist/src/cli.js corpus-stats corpus/manifest.json",
+    "corpus:fetch": "node scripts/fetch-corpus.ts",
+    "corpus:compile": "node dist/src/cli.js corpus-compile corpus/manifest.json",
     "campaign": "node dist/src/cli.js campaign",
     "campaign:sanitize": "node dist/src/cli.js campaign --sanitize",
     "drift": "node dist/src/cli.js drift",
