@@ -713,15 +713,15 @@ function aliasIdent(raw: string, lang: "js" | "py"): string {
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
 function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
   const hint = lastPathHint(op);
-  // The authored operationId sits after the path hints so established aliases
-  // never move, and before the compact-path fallback so a dispatch family
-  // (fifteen AWS ops on POST /) reads as describeCertificate, not post_7.
+  // When the preferred verb is taken, the author's own operationId names the
+  // sibling better than a bare HTTP method ever does: a two-op dispatch family
+  // reads create + deleteWidget, not create + post.
   const candidates = [
     preferred,
+    op.idAuthored ? op.id : "",
     op.method,
     hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
     hint ? `${op.method}${pascalSeg(hint)}` : "",
-    op.idAuthored ? op.id : "",
     `${op.method}${compactPathIdent(op.path)}`,
   ].filter(Boolean);
   for (const raw of candidates) {

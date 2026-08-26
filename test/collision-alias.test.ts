@@ -18,9 +18,10 @@ describe("resource alias collisions", () => {
     const aliases = nestedAliases(ts, "widgets");
 
     expect(aliases).toContain("update");
-    expect(aliases).toContain("patch");
+    // The sibling PATCH takes the author's own name over a bare HTTP method.
+    expect(aliases).toContain("patchWidget");
     expect(aliases).toContain("get");
-    expect(aliases.some((name) => name === "getAlgorithm" || name === "algorithm")).toBe(true);
+    expect(aliases.some((name) => name === "getWidgetAlgorithm" || name === "getAlgorithm" || name === "algorithm")).toBe(true);
     expect(aliases.every((name) => !/_\d+$/.test(name))).toBe(true);
     expect(ts).not.toMatch(/widgets_update_\d/);
     expect(ts).not.toMatch(/widgets_get_\d/);
