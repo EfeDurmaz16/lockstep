@@ -291,6 +291,38 @@ paths:
     expect(docs?.detail).toMatch(/examples matched documented JSON/);
   }, 30_000);
 
+  // bclaws class: the path param declares an enum, so the seeded id must be one of
+  // its members or the kit violates its own CLI enum guard and its own typed example.
+  const ENUM_PATH_SPEC = `openapi: 3.0.3
+info: { title: BCLaws, version: "1" }
+servers: [{ url: "http://127.0.0.1" }]
+paths:
+  /content/{aspectId}:
+    get:
+      operationId: getContent
+      parameters:
+        - name: aspectId
+          in: path
+          required: true
+          schema: { type: string, enum: [complete, corpreg, bcgaz1] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+`;
+
+  it("seeds an enum path param with a declared member across every surface", async () => {
+    const ir = parseOpenApi("bclaws", ENUM_PATH_SPEC);
+    const report = await runLocalCheck(ir, { limit: 4, claims: true });
+    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+    expect(generateSurfaces(ir).files["README.md"]).toContain('"complete"');
+  }, 30_000);
+
   it("fails claim 1 when the async Python client is removed", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;

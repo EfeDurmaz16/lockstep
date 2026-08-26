@@ -5,7 +5,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { exampleBody, referenceExample, seedId } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -3907,6 +3907,10 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
 /** The seed for one path parameter. A nested path can mix a string parent with a
  * numeric identity, so one seed for every parameter hands a number to a string. */
 function seedArg(api: ApiIR, resource: Resource, param: Param): string | number | boolean {
+  // A declared example, enum, or default is the only value the parameter accepts, and
+  // the CLI enforces its own enum guard, so a seeded id would fail the kit's own gates.
+  const declared = declaredArg(param);
+  if (declared !== undefined) return declared;
   const base = seedId(resource, 1, api.schemas);
   const kind = scalarKind(param.schema, api.schemas);
   if (kind === "integer" || kind === "number") return typeof base === "number" ? base : 1;

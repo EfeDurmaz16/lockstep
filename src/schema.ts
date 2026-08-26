@@ -336,3 +336,25 @@ export function schemaRisk(schema: Schema, schemas: Record<string, Schema>, dept
       return "nullable" in resolved && resolved.nullable ? 1 : 0;
   }
 }
+
+function isScalarHint(value: unknown): value is string | number | boolean {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
+/** The value a spec declares for one parameter: its own example, then the schema's
+ *  example, first enum member, and default. Undefined when nothing is declared, so
+ *  the caller keeps its own seed. Shared by scenario proposal and by the documented
+ *  examples, which must not disagree about what value the parameter accepts. */
+export function declaredArg(param: {
+  schema: Schema;
+  example?: unknown;
+  default?: unknown;
+}): string | number | boolean | undefined {
+  if (isScalarHint(param.example)) return param.example;
+  const schema = param.schema as Schema & { example?: unknown; default?: unknown };
+  if (isScalarHint(schema.example)) return schema.example;
+  if (schema.kind === "string" && schema.enum?.[0] !== undefined) return schema.enum[0];
+  if (isScalarHint(schema.default)) return schema.default;
+  if (isScalarHint(param.default)) return param.default;
+  return undefined;
+}

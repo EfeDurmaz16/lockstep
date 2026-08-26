@@ -1,5 +1,5 @@
 {
-  "date": "2026-08-24",
+  "date": "2026-08-26",
   "spec": "harbor",
   "tools": [
     "search",
@@ -93,7 +93,7 @@
       "id": "t11",
       "ask": "Add a line item",
       "search": "async () => spec.filter((op) => op.operationId === \"addOrderItem\")",
-      "execute": "async () => {\n      const page = await client.orders.list({ limit: 1 });\n      return client.orders.items(page.data[0].id, { sku: \"SKU-1\", quantity: 2 });\n    }",
+      "execute": "async () => {\n      const page = await client.orders.list({ limit: 1 });\n      return client.ordersItems.create(page.data[0].id, { sku: \"SKU-1\", quantity: 2 });\n    }",
       "ok": true,
       "detail": "ok"
     },

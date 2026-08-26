@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName } from "./schema.js";
+import { asObject, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -390,6 +390,11 @@ function typedSeedId(item: Schema | undefined, resource: Resource, index: number
   const identity = get ? identityPathParam(get) : undefined;
   const addressed = identity ? get?.pathParams.find((param) => param.name === identity) : undefined;
   if (addressed) {
+    // A path param that declares an enum, example, or default accepts only those
+    // values, so the first seeded record is addressed by the same value the docs, the
+    // CLI, and MCP use. Later seeds keep the synthetic id, which only has to be distinct.
+    const declared = index === 1 ? declaredArg(addressed) : undefined;
+    if (declared !== undefined) return declared;
     const seeded = seedForKind(addressed.schema);
     if (seeded !== undefined) return seeded;
   }
