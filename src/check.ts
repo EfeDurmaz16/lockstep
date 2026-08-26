@@ -272,6 +272,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         });
       }
 
+      // The documented JSON describes the seeded store; the claims above may have
+      // grown it (a walked GraphQL connection extends the collection), so reset first.
+      await server.reset?.();
       const docs: DocsRunReport = await runDocsExamples({
         ir,
         spec: ir.name,
