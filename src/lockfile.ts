@@ -159,8 +159,34 @@ function parseDocs(raw: unknown): LockDocs | undefined {
   };
 }
 
+/** Serialized field order is fixed so the lock is byte-deterministic no matter
+ *  which path (fresh build, parse, post-hoc alias stamp) assembled a unit. */
+function canonicalUnit(unit: LockUnit): LockUnit {
+  return {
+    kind: unit.kind,
+    key: unit.key,
+    sourceHash: unit.sourceHash,
+    ...(unit.resource !== undefined ? { resource: unit.resource } : {}),
+    ...(unit.method !== undefined ? { method: unit.method } : {}),
+    ...(unit.alias !== undefined ? { alias: unit.alias } : {}),
+    ...(unit.httpMethod !== undefined ? { httpMethod: unit.httpMethod } : {}),
+    ...(unit.path !== undefined ? { path: unit.path } : {}),
+    ...(unit.docs !== undefined ? { docs: unit.docs } : {}),
+    polishVersion: unit.polishVersion,
+    modelId: unit.modelId,
+    promptHash: unit.promptHash,
+  };
+}
+
 export function formatLockfile(lock: Lockfile): string {
-  return `${JSON.stringify(lock, null, 2)}\n`;
+  const canonical: Lockfile = {
+    format: lock.format,
+    polishVersion: lock.polishVersion,
+    modelId: lock.modelId,
+    promptHash: lock.promptHash,
+    units: Object.fromEntries(Object.entries(lock.units).map(([key, unit]) => [key, canonicalUnit(unit)])),
+  };
+  return `${JSON.stringify(canonical, null, 2)}\n`;
 }
 
 export function lookupUnit(lock: Lockfile | undefined, key: string, sourceHash: string): LockUnit | undefined {
@@ -223,7 +249,14 @@ export function recordAliases(
       if (!unit) continue;
       const js = aliasOf(resource, op, "js");
       const py = aliasOf(resource, op, "py");
-      if (js || py) unit.alias = { js: js ?? unit.alias?.js, py: py ?? unit.alias?.py };
+      // A fresh copy: reused units are the caller's own objects and must not
+      // be rewritten under them.
+      if (js || py) {
+        lock.units[operationUnitKey(op.method, op.path, op.id)] = {
+          ...unit,
+          alias: { js: js ?? unit.alias?.js, py: py ?? unit.alias?.py },
+        };
+      }
     }
   }
 }

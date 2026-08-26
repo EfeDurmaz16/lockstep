@@ -135,3 +135,43 @@ describe("nullable refs survive the allOf collapse", () => {
     }
   }, 60000);
 });
+
+// Delta-review F3: the named table must hold the canonical component, not the
+// first site's view. A strict use one op earlier must not make a later
+// nullable site throw, and a nullable-first order must not let the strict
+// site accept null.
+const ORDER_SPEC = (nullableFirst: boolean) => {
+  const strictOp = { get: { operationId: "getStrict", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { w: { "$ref": "#/components/schemas/Widget" } }, required: ["w"] } } } } } } };
+  const looseOp = { get: { operationId: "getLoose", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { w: { nullable: true, allOf: [{ "$ref": "#/components/schemas/Widget" }] } }, required: ["w"] } } } } } } };
+  return JSON.stringify({
+    openapi: "3.0.3", info: { title: "O", version: "1.0.0" }, servers: [{ url: "https://o.example" }],
+    paths: nullableFirst ? { "/loose": looseOp, "/strict": strictOp } : { "/strict": strictOp, "/loose": looseOp },
+    components: { schemas: { Widget: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } } },
+  });
+};
+
+describe("site nullability is independent of walk order", () => {
+  for (const nullableFirst of [false, true]) {
+    it(`holds when the ${nullableFirst ? "nullable" : "strict"} site is walked first`, async () => {
+      const ir = parseOpenApi("o", ORDER_SPEC(nullableFirst));
+      const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+      const dir = mkdtempSync(join(tmpdir(), "ord-"));
+      writeGenerated(dir, files);
+      compileKit(dir, "sdk.ts");
+      const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
+      const strict = new mod.OClient({ baseUrl: "http://stub", validate: true });
+      const original = globalThis.fetch;
+      const serve = (body: unknown) => {
+        globalThis.fetch = (async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+      };
+      try {
+        serve({ w: null });
+        await expect(strict.loose.list()).resolves.toEqual({ w: null });
+        serve({ w: null });
+        await expect(strict.strict.list()).rejects.toMatchObject({ name: "ValidationError" });
+      } finally {
+        globalThis.fetch = original;
+      }
+    }, 60000);
+  }
+});

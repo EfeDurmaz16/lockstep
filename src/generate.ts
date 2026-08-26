@@ -721,11 +721,15 @@ function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, 
   // The authored id supplies the words; the surface keeps the house style, so
   // add_selected_repo becomes addSelectedRepo on the js surface, not a leak of
   // the vendor's casing.
-  const authored = op.idAuthored
-    ? op.id
-        .replace(/[-_]+([A-Za-z0-9])/g, (_, ch: string) => ch.toUpperCase())
-        .replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase())
-    : "";
+  // The authored id supplies the words; each surface keeps its own house
+  // style: addSelectedRepo on js, add_selected_repo on py.
+  const authored = !op.idAuthored
+    ? ""
+    : lang === "py"
+      ? camelToSnake(op.id)
+      : op.id
+          .replace(/[-_]+([A-Za-z0-9])/g, (_, ch: string) => ch.toUpperCase())
+          .replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase());
   const candidates = [
     preferred,
     authored,
@@ -830,6 +834,11 @@ function resourceAliasMaps(
   for (const row of rows) {
     const pinned = pinnedAlias(api, row.op, lang);
     if (pinned === undefined) continue;
+    // A hand-edited or corrupt lock must not smuggle a non-identifier or a
+    // reserved member onto the surface; a pin the sanitizer would rewrite is
+    // ignored and the ladder re-derives.
+    if (aliasIdent(pinned, lang) !== pinned) continue;
+    if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
     const used = usedByNs.get(row.ns);
     if (used && !used.has(pinned)) {
       used.add(pinned);

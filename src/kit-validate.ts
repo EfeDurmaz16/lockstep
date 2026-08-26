@@ -17,9 +17,16 @@ function strip(schema: Schema, ir: ApiIR, named: Map<string, KitSchemaJson>, dep
       if (schema.name && ir.schemas[schema.name]) {
         if (!named.has(schema.name)) {
           named.set(schema.name, { kind: "any" });
-          named.set(schema.name, stripBody(schema, ir, named, depth));
+          // The table holds the canonical component, never a site view: a
+          // nullable use one op earlier must not poison every other site, and
+          // a strict first use must not erase a later site's nullability.
+          const canonical = ir.schemas[schema.name] as Schema;
+          named.set(
+            schema.name,
+            canonical.kind === "object" ? stripBody(canonical, ir, named, depth) : strip(canonical, ir, named, depth + 1),
+          );
         }
-        return { kind: "ref", name: schema.name };
+        return schema.nullable ? { kind: "ref", name: schema.name, nullable: true } : { kind: "ref", name: schema.name };
       }
       return stripBody(schema, ir, named, depth);
     }
