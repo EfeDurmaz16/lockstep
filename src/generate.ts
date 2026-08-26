@@ -104,7 +104,7 @@ function authLabel(api: ApiIR): string {
 function tsApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+    return "    if (this.options.token) headers.authorization = this.options.token.includes(\" \") ? this.options.token : `Bearer ${this.options.token}`;\n";
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `    if (this.options.token) url.searchParams.set(${JSON.stringify(auth.name)}, this.options.token);\n`;
@@ -118,13 +118,13 @@ function tsApplyAuth(api: ApiIR): string {
   if (auth.kind === "basic") {
     return `    if (this.options.token) headers.authorization = \`Basic \${btoa(this.options.token.includes(":") ? this.options.token : \`\${this.options.token}:\`)}\`;\n`;
   }
-  return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+  return "    if (this.options.token) headers.authorization = this.options.token.includes(\" \") ? this.options.token : `Bearer ${this.options.token}`;\n";
 }
 
 function pyApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
+    return `        if self._token:\n            headers["authorization"] = self._token if " " in self._token else f"Bearer {self._token}"`;
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `        if self._token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self._token})`;
@@ -138,7 +138,7 @@ function pyApplyAuth(api: ApiIR): string {
   if (auth.kind === "basic") {
     return `        if self._token:\n            import base64\n            raw = self._token if ":" in self._token else f"{self._token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
   }
-  return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
+  return `        if self._token:\n            headers["authorization"] = self._token if " " in self._token else f"Bearer {self._token}"`;
 }
 
 function goApplyAuth(api: ApiIR): string {
@@ -1995,8 +1995,8 @@ export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
 ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
-  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean };
-  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean }) {
+  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> };
+  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> }) {
     this.options = options;
 ${aliases.join("\n")}
   }
@@ -2024,7 +2024,8 @@ ${aliases.join("\n")}
     const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
     // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
     const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;
-${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
+${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.headers ?? {})) headers[key.toLowerCase()] = value;
+    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         // Header names are case-insensitive on the wire; a spec-declared
@@ -2143,6 +2144,8 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
 ${pyApplyAuth(api)}
+        for key, value in self._default_headers.items():
+            headers[key.lower()] = str(value)
         data = None
         wire_body = body
         if graphql_query is not None:
@@ -2741,8 +2744,9 @@ def _retry_delay(attempt: int, headers: object) -> float:
 
 
 class ${className}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
         self._validate = validate
+        self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
@@ -2858,8 +2862,9 @@ ${syncStreamHelpers.join("\n\n")}
 
 
 class ${asyncClassName}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
         self._validate = validate
+        self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
@@ -4257,7 +4262,7 @@ function generateDocs(api: ApiIR): string {
       "## Use",
       "",
       auth
-        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file."
+        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override any default header, for APIs whose keys go raw in `Authorization`."
         : "Install from this folder. This API does not declare authentication.",
       "",
       "```bash",
