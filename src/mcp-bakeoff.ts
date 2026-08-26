@@ -126,7 +126,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "addOrderItem")`,
     execute: `async () => {
       const page = await client.orders.list({ limit: 1 });
-      return client.orders.items(page.data[0].id, { sku: "SKU-1", quantity: 2 });
+      return client.ordersItems.create(page.data[0].id, { sku: "SKU-1", quantity: 2 });
     }`,
     check: (value) => (value && typeof value === "object" && (value as { sku?: string }).sku === "SKU-1" ? undefined : "add item failed"),
   },
