@@ -803,7 +803,7 @@ function resourceAliasMaps(
   for (const [ns, nsRows] of usedByNs.entries()) {
     const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op));
     if (pageable.length > 1) {
-      for (const row of pageable) nsRows.add(nsPagerName(lang, resourceAlias(row.op, lang, naming), false));
+      for (const row of pageable) nsRows.add(nsPagerName(lang, out.get(opKey(row.resource, row.op)) ?? resourceAlias(row.op, lang, naming), false));
     }
   }
   for (const { resource, op, ns } of rows) {
@@ -1635,6 +1635,7 @@ ${bodyLines}
       });
       const lists = rows.filter(({ op }) => isPageable(op));
       const single = lists.length === 1;
+      const usedPagerNames = new Set<string>();
       for (const list of lists) {
         const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, aliasName(aliasesMap, list.resource, list.op), "Response"));
         const listAlias = aliasName(aliasesMap, list.resource, list.op);
@@ -1644,7 +1645,7 @@ ${bodyLines}
           queryType
             ? `    ${alias}: (query${queryOptional}: ${queryType}) => AsyncGenerator<${item}>;`
             : `    ${alias}: () => AsyncGenerator<${item}>;`;
-        const primaryName = nsPagerName("js", listAlias, single);
+        const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames);
         fields.push(
           `${tsPagerDoc(ns, list.op, primaryName, false, resolved).replace(/^  /gm, "    ")}${sig(primaryName)}`,
         );
@@ -1677,6 +1678,7 @@ ${bodyLines}
     });
     const lists = rows.filter(({ op }) => isPageable(op));
     const single = lists.length === 1;
+    const usedPagerNames2 = new Set<string>();
     for (const list of lists) {
       const listAlias = aliasName(aliasesMap, list.resource, list.op);
       const queryType = namedQuery(list.resource, list.op, listAlias);
@@ -1684,7 +1686,7 @@ ${bodyLines}
       const primaryLocal = uniqueIdent(`${primaryId}Fn`, used);
       binds.push(`    const ${primaryLocal} = ${className}.prototype.${primaryId}.bind(this);`);
       const queryOptional = list.op.queryParams.some((param) => param.required) ? "" : "?";
-      const primaryName = nsPagerName("js", listAlias, single);
+      const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames2);
       fields.push(
         queryType
           ? `    ${primaryName}: (query${queryOptional}: ${queryType}) => ${primaryLocal}(query),`
@@ -2319,9 +2321,10 @@ ${lie}        return data`;
     });
     const lists = rows.filter(({ op }) => isPageable(op));
     const singlePy = lists.length === 1;
+    const usedPyPagers = new Set<string>();
     for (const list of lists) {
       const primaryId = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
-      const primaryName = nsPagerName("py", resourceAlias(list.op, "py", naming), singlePy);
+      const primaryName = uniqueIdent(nsPagerName("py", aliasName(aliasesMap, list.resource, list.op), singlePy), usedPyPagers);
       fields.push(`            ${primaryName}=self.${primaryId}`);
       if (singlePy) {
         const deprecatedId = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
@@ -3240,9 +3243,12 @@ main().catch((error) => {
 
 function generateGoSdk(api: ApiIR): string {
   const className = clientClassName(api);
+  // Two operationIds can sanitize to one Go identifier (delete-webhook and
+  // delete_webhook); Go rejects the duplicate method, so ids are deduped here.
+  const usedGoIds = new Set(GO_CLIENT_MEMBERS);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS);
+      const id = uniqueIdent(reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS), usedGoIds);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");

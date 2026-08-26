@@ -49,3 +49,40 @@ describe("customer-run findings stay fixed", () => {
     expect(sdk).toContain('headers["xi-api-key"] = this.options.token');
   });
 });
+
+// AWS class: two pageable lists in one namespace whose aliases collide after
+// sanitizing; the pager names must dedupe or Python gets a repeated kwarg.
+const TWIN_LISTS = JSON.stringify({
+  openapi: "3.0.3", info: { title: "T", version: "1" }, servers: [{ url: "https://t.example" }],
+  paths: {
+    "/channels": { get: { operationId: "ListChannels", parameters: [{ name: "next-token", in: "query", schema: { type: "string" } }, { name: "max-results", in: "query", schema: { type: "integer" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { Channels: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, NextToken: { type: "string" } } } } } } } } },
+    "/channels/list": { get: { operationId: "ListChannelsModeratedByAppInstanceUser", parameters: [{ name: "next-token", in: "query", schema: { type: "string" } }, { name: "max-results", in: "query", schema: { type: "integer" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { Channels: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, NextToken: { type: "string" } } } } } } } } },
+  },
+});
+
+// Cloudflare class: two operationIds that sanitize to one Go identifier.
+const TWIN_GO_IDS = JSON.stringify({
+  openapi: "3.0.3", info: { title: "G", version: "1" }, servers: [{ url: "https://g.example" }],
+  paths: {
+    "/a/webhooks/{id}": { delete: { operationId: "delete-webhook", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } } } },
+    "/b/webhooks/{id}": { delete: { operationId: "delete_webhook", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } } } },
+  },
+});
+
+describe("scale-sweep findings stay fixed", () => {
+  it("dedupes pager names so Python namespaces never repeat a kwarg", () => {
+    const files = generateSurfaces(parseOpenApi("t", TWIN_LISTS), { sanitizeIds: true }).files;
+    const py = files["sdk.py"] ?? "";
+    for (const ns of py.split("SimpleNamespace(").slice(1)) {
+      const body = ns.split(")")[0] ?? "";
+      const names = [...body.matchAll(/(\w+)=/g)].map((m) => m[1]);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
+  it("dedupes Go method identifiers", () => {
+    const go = generateSurfaces(parseOpenApi("g", TWIN_GO_IDS), { sanitizeIds: true }).files["sdk.go"] ?? "";
+    const methods = [...go.matchAll(/func \(c \*\w+\) (\w+)\(/g)].map((m) => m[1]);
+    expect(new Set(methods).size).toBe(methods.length);
+  });
+});
