@@ -216,34 +216,44 @@ export async function runHttp(
     const op = operationForRef(api, step.operationId);
     const path = fillPath(op.path, step.args);
     const url = joinUrl(options.baseUrl, path);
-    if (step.query) {
+    if (step.query && !op.graphql) {
       for (const [key, value] of Object.entries(step.query)) {
         if (value !== undefined) url.searchParams.set(key, String(value));
       }
     }
-    const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
+    // A GraphQL op has no path or query slots; a step's identifying args and
+    // pagination query values are variables.
+    const gqlQueryVars = Object.fromEntries(Object.entries(step.query ?? {}).filter(([, value]) => value !== undefined));
+    const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
+    const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
+    const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
     const request: RequestTrace = {
       method: op.method.toUpperCase(),
       url: url.toString(),
       headers,
-      query: step.query
+      query: step.query && !op.graphql
         ? Object.fromEntries(
             Object.entries(step.query)
               .filter(([, value]) => value !== undefined)
               .map(([key, value]) => [key, String(value)]),
           )
         : undefined,
-      body: step.body,
+      body: wireBody,
     };
     try {
       const response = await fetch(url, {
         method: op.method.toUpperCase(),
         headers,
-        body: step.body === undefined ? undefined : encodeRequestBody(step.body, op.bodyEncoding),
+        body: wireBody === undefined ? undefined : encodeRequestBody(wireBody, op.bodyEncoding),
       });
       const text = await response.text();
       const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
-      const value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      let value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      // The SDK's contract for a GraphQL op is the payload at data[field]; the
+      // oracle compares like for like and records the envelope on the trace.
+      if (op.graphql && !sse && value && typeof value === "object") {
+        value = (value as { data?: Record<string, unknown> }).data?.[op.graphql.field];
+      }
       const walk =
         response.ok && shouldWalk(op, step)
           ? await walkPagesFrom(url.toString(), value, {
@@ -519,7 +529,13 @@ for step in steps:
         else:
             positional = [args[name] for name in route["pathParams"]]
             if route["hasBody"]:
-                positional.append(body)
+                if route.get("graphql"):
+                    folded = dict(body) if isinstance(body, dict) else {}
+                    folded.update(args)
+                    folded.update({k: v for k, v in (step.get("query") or {}).items() if v is not None})
+                    positional.append(folded)
+                else:
+                    positional.append(body)
             kwargs = {}
             if route["hasQuery"]:
                 kwargs["query"] = step.get("query") or {}
