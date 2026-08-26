@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName } from "./schema.js";
+import { asObject, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -344,7 +344,7 @@ export function shapeSuccess(
   return options?.overlay !== undefined ? mergeCompatible(schema, withItems, options.overlay, schemas) : withItems;
 }
 
-function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
+export function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
   if (!schema) return undefined;
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
@@ -651,8 +651,11 @@ function matchOp(
   ir: ApiIR,
   method: string,
   pathname: string,
+  query?: URLSearchParams,
+  headers?: Record<string, string | string[] | undefined>,
 ): { resource: Resource; op: Operation; args: Record<string, string> } | undefined {
   const verb = method.toLowerCase();
+  const candidates: { resource: Resource; op: Operation; args: Record<string, string> }[] = [];
   for (const resource of ir.resources) {
     for (const op of resource.operations) {
       if (op.method !== verb) continue;
@@ -663,10 +666,27 @@ function matchOp(
       compiled.names.forEach((name, index) => {
         args[name] = decodeURIComponent(match[index + 1] ?? "");
       });
-      return { resource, op, args };
+      candidates.push({ resource, op, args });
     }
   }
-  return undefined;
+  if (candidates.length <= 1) return candidates[0];
+  const sentQuery = (name: string): string | undefined => query?.get(name) ?? undefined;
+  const sentHeader = (name: string): string | undefined => {
+    const raw = headers?.[name.toLowerCase()];
+    return Array.isArray(raw) ? raw[0] : raw;
+  };
+  let fallback: { resource: Resource; op: Operation; args: Record<string, string> } | undefined;
+  for (const candidate of candidates) {
+    const keys = dispatchParams(candidate.op);
+    const entries = [...Object.entries(keys.query).map(([name, value]) => [sentQuery(name), value] as const),
+      ...Object.entries(keys.headers).map(([name, value]) => [sentHeader(name), value] as const)];
+    if (!entries.length) {
+      fallback ??= candidate;
+      continue;
+    }
+    if (entries.every(([sent, declared]) => sent === declared)) return candidate;
+  }
+  return fallback ?? candidates[0];
 }
 
 export async function startReferenceServer(
@@ -763,6 +783,9 @@ export async function startReferenceServer(
       const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
       for (const [key, value] of Object.entries(scalarVariables(variables))) {
         if (skip.has(key)) continue;
+        // A key no record carries is an input (a dispatch or scoping param),
+        // not a filter; filtering on it would empty every list.
+        if (!rows.some((row) => key in row)) continue;
         rows = rows.filter((row) => String(row[key] ?? "") === value);
       }
       const limitRaw = Number(variables[op.pagination?.limitParam ?? "first"] ?? 10);
@@ -840,8 +863,8 @@ export async function startReferenceServer(
 
     try {
       if (graphql.size) return await serveGraphqlRequest(req, url, send);
-      const hit = matchOp(ir, req.method ?? "GET", url.pathname);
-      if (!hit) return send(404, { error: "not_found" });
+      const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
+      if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
@@ -899,6 +922,7 @@ export async function startReferenceServer(
         for (const [key, value] of url.searchParams.entries()) {
           if (key === op.pagination?.param || key === op.pagination?.limitParam) continue;
           if (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name) continue;
+          if (!rows.some((row) => key in row)) continue;
           rows = rows.filter((row) => String(row[key] ?? "") === value);
         }
         const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);

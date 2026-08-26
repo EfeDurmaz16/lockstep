@@ -358,3 +358,20 @@ export function declaredArg(param: {
   if (isScalarHint(param.default)) return param.default;
   return undefined;
 }
+
+/** Required params with a one-element enum are dispatch keys, not inputs: the
+ *  spec admits exactly one legal value (AWS keys Action in the query and
+ *  X-Amz-Target in a header). The server routes on them and every surface
+ *  sends them unprompted. */
+export function dispatchParams(op: {
+  queryParams: { name: string; required?: boolean; schema: Schema }[];
+  headerParams: { name: string; required?: boolean; schema: Schema }[];
+}): { query: Record<string, string>; headers: Record<string, string> } {
+  const pick = (params: { name: string; required?: boolean; schema: Schema }[]) =>
+    Object.fromEntries(
+      params
+        .filter((param) => param.required && (param.schema as Schema & { enum?: unknown[] }).enum?.length === 1)
+        .map((param) => [param.name, String((param.schema as Schema & { enum?: unknown[] }).enum![0])]),
+    );
+  return { query: pick(op.queryParams), headers: pick(op.headerParams) };
+}
