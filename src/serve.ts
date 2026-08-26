@@ -159,6 +159,52 @@ function pickUnionExample(
   return fallback ? { variant: fallback } : undefined;
 }
 
+/** A guard fired, so the value stops growing here. It must still carry every
+ *  required field: spec-wire walks the value, and a required key the stub skipped
+ *  reads as the server contradicting its own schema. Recursion terminates on schema
+ *  identity, so a required cycle bottoms out at {} rather than never returning. */
+function requiredStub(
+  resolved: Extract<Schema, { kind: "object" }>,
+  index: number,
+  schemas: Record<string, Schema>,
+  seen: Set<Schema>,
+): Record<string, unknown> {
+  const next = new Set(seen);
+  next.add(resolved);
+  const stub: Record<string, unknown> = {};
+  for (const field of resolved.required) {
+    const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
+    stub[field] = stubValue(fieldSchema, field, index, schemas, next);
+  }
+  return stub;
+}
+
+function stubValue(
+  schema: Schema,
+  key: string,
+  index: number,
+  schemas: Record<string, Schema>,
+  seen: Set<Schema>,
+): unknown {
+  const resolved = resolveSchema(schema, schemas);
+  if ("nullable" in resolved && resolved.nullable) return null;
+  if (seen.has(resolved)) return resolved.kind === "array" ? [] : {};
+  if (resolved.kind === "array") return [];
+  if (resolved.kind === "object") return requiredStub(resolved, index, schemas, seen);
+  if (resolved.kind === "union") {
+    const picked = pickUnionExample(resolved, index, schemas);
+    if (!picked) return {};
+    const next = new Set(seen);
+    next.add(resolved);
+    const inner = stubValue(picked.variant, key, index, schemas, next);
+    const disc = resolved.discriminator;
+    if (disc && picked.tag && isRecord(inner)) return { ...inner, [disc.property]: picked.tag };
+    return inner;
+  }
+  if (resolved.kind === "any" || resolved.kind === "ref") return {};
+  return exampleValue(resolved, key, index, schemas, 0, seen);
+}
+
 export function exampleValue(
   schema: Schema,
   key: string,
@@ -171,18 +217,9 @@ export function exampleValue(
   if ("nullable" in resolved && resolved.nullable && depth > 0) return null;
   if (depth > EXAMPLE_DEPTH) {
     if (resolved.kind === "array") return [];
-    if (resolved.kind === "object") {
-      const stub: Record<string, unknown> = {};
-      for (const field of resolved.required) {
-        const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
-        const fieldKind = resolveSchema(fieldSchema, schemas).kind;
-        if (fieldKind === "object" || fieldKind === "array" || fieldKind === "union") continue;
-        stub[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, seen);
-      }
-      return stub;
-    }
+    if (resolved.kind === "object") return requiredStub(resolved, index, schemas, seen);
     if (resolved.kind === "union" || resolved.kind === "any" || resolved.kind === "ref") {
-      return "nullable" in resolved && resolved.nullable ? null : {};
+      return "nullable" in resolved && resolved.nullable ? null : stubValue(resolved, key, index, schemas, seen);
     }
   }
   if (resolved.kind === "string") {
@@ -205,16 +242,7 @@ export function exampleValue(
     return inner;
   }
   if (resolved.kind === "object") {
-    if (seen.has(resolved) && depth > 0) {
-      const stub: Record<string, unknown> = {};
-      for (const field of resolved.required) {
-        const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
-        const fieldKind = resolveSchema(fieldSchema, schemas).kind;
-        if (fieldKind === "object" || fieldKind === "array" || fieldKind === "union") continue;
-        stub[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, seen);
-      }
-      return stub;
-    }
+    if (seen.has(resolved) && depth > 0) return requiredStub(resolved, index, schemas, seen);
     const next = new Set(seen);
     next.add(resolved);
     const record: Record<string, unknown> = {};

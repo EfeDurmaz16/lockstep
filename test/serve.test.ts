@@ -639,3 +639,58 @@ describe("a served page honours the declared previous cursor", () => {
     }
   });
 });
+
+// britbox class: a required array sits below the example depth cap.
+const DEEP_SPEC = (() => {
+  let schema: Record<string, unknown> = {
+    type: "object",
+    required: ["scopes"],
+    properties: { scopes: { type: "array", items: { type: "string" } } },
+  };
+  for (let i = 0; i < 12; i += 1) schema = { type: "object", required: ["child"], properties: { child: schema } };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Deep", version: "1" },
+    paths: { "/deep": { get: { operationId: "getDeep", responses: { "200": { description: "ok", content: { "application/json": { schema } } } } } } },
+  });
+})();
+
+// bbc class: a $ref cycle whose required fields are themselves an array and an object.
+const CYCLE_SPEC = `openapi: 3.0.3
+info: { title: Cycle, version: "1" }
+paths:
+  /nodes:
+    get:
+      operationId: getNode
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+components:
+  schemas:
+    Node:
+      type: object
+      required: [label, children, meta]
+      properties:
+        label: { type: string }
+        children: { type: array, items: { $ref: "#/components/schemas/Node" } }
+        meta: { $ref: "#/components/schemas/Meta" }
+    Meta:
+      type: object
+      required: [tags]
+      properties:
+        tags: { type: array, items: { type: string } }
+`;
+
+describe("a guarded example still satisfies required", () => {
+  it("carries required objects and arrays past the depth cap and around a cycle", () => {
+    for (const source of [DEEP_SPEC, CYCLE_SPEC]) {
+      const ir = parseOpenApi("guard", source);
+      const op = ir.resources.flatMap((r) => r.operations)[0]!;
+      const value = shapeSuccess(op.success, ir.schemas, { index: 1 });
+      expect(specWireFindings(op.success, value, ir.schemas)).toEqual([]);
+    }
+  });
+});
