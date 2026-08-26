@@ -41,6 +41,7 @@ export interface Step {
   args: Record<string, unknown>;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  headers?: Record<string, string>;
   expectStatus?: number;
   walkPages?: number;
 }
@@ -192,7 +193,8 @@ function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL
       headers.authorization = `Bearer ${token}`;
     }
   }
-  // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it unset.
+  // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it
+  // unset here; runHttp records the one fetch actually produced.
   if (hasBody && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
   return headers;
 }
@@ -227,10 +229,16 @@ export async function runHttp(
     const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
     const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
     const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
+    for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
+    const wireRequest = new Request(url, {
+      method: op.method.toUpperCase(),
+      headers,
+      body: wireBody === undefined ? undefined : encodeRequestBody(wireBody, op.bodyEncoding),
+    });
     const request: RequestTrace = {
       method: op.method.toUpperCase(),
       url: url.toString(),
-      headers,
+      headers: headerMap(wireRequest.headers),
       query: step.query && !op.graphql
         ? Object.fromEntries(
             Object.entries(step.query)
@@ -241,11 +249,7 @@ export async function runHttp(
       body: wireBody,
     };
     try {
-      const response = await fetch(url, {
-        method: op.method.toUpperCase(),
-        headers,
-        body: wireBody === undefined ? undefined : encodeRequestBody(wireBody, op.bodyEncoding),
-      });
+      const response = await fetch(wireRequest);
       const text = await response.text();
       const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
       let value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
@@ -315,10 +319,14 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
   }
+  // A query apiKey scheme writes the key into url.searchParams, so the headers are built
+  // before the URL is read; the other order snapshots a URL no surface ever sends.
+  const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
+  for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
   return {
     method: op.method.toUpperCase(),
     url: url.toString(),
-    headers: authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding),
+    headers,
     body: step.body,
   };
 }
@@ -360,20 +368,23 @@ export async function runTs(
     const request = plannedRequest(api, step, options);
     try {
       const route = routeFor(api, op);
+      // validateValue runs inside the traced region: a throw there is about a call that
+      // really went out, and outside it the wire trace would be lost with the error.
       const { value, traces } = await withFetchTrace(async () => {
-        if (route) {
-          return invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep");
-        }
-        const dyn = client as Record<string, (...callArgs: unknown[]) => unknown>;
-        return dyn[typeof dyn[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)]!(
-          ...[
-            ...op.pathParams.map((p) => step.args[p.name]),
-            ...(op.body ? [step.body] : []),
-            ...(op.queryParams.length ? [step.query ?? {}] : []),
-          ],
-        );
+        const returned = route
+          ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers }, options.callStyle ?? "lockstep")
+          : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
+              typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)
+            ]!(
+              ...[
+                ...op.pathParams.map((p) => step.args[p.name]),
+                ...(op.body ? [step.body] : []),
+                ...(op.queryParams.length ? [step.query ?? {}] : []),
+              ],
+            );
+        if (!op.stream) validateValue(op.success, returned, step.name);
+        return returned;
       });
-      if (!op.stream) validateValue(op.success, value, step.name);
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
       let walk: PageWalk | undefined;
@@ -390,8 +401,11 @@ export async function runTs(
         ok: true,
         status: wire?.status,
         value,
+        // Headers come from the wire when a trace exists: the client's own
+        // bookkeeping cannot know what fetch materialized (a multipart boundary),
+        // and the Python driver is already wire-first.
         request: recorded
-          ? { method: recorded.method, url: recorded.url, headers: recorded.headers, body: recorded.body }
+          ? { method: recorded.method, url: recorded.url, headers: wire?.requestHeaders ?? recorded.headers, body: recorded.body }
           : wire
             ? { method: wire.method, url: wire.url, headers: wire.requestHeaders, body: wire.requestBody }
             : request,
@@ -705,6 +719,25 @@ export function compare(
     }
   }
   for (const http of oracle) {
+    // A 404 sentinel nobody asked for means the reference server never routed
+    // the call. Without this the oracle and the clients can agree on the same
+    // wrong bytes and a dead route reads as a pass.
+    const sentinel = http.value as { error?: unknown } | undefined;
+    if (http.status === 404 && sentinel && typeof sentinel === "object" && sentinel.error === "no_route") {
+      mismatches.push({
+        step: http.step,
+        surface: "http",
+        expected: "a routed operation",
+        observed: http.value,
+        cause: "reference server never routed this call: no route matched the request path",
+        severity: "high",
+        expectedStatus: http.expectStatus,
+        observedStatus: http.status,
+        label: "harness",
+        class: "harness",
+      });
+      continue;
+    }
     if (!http.ok || http.value === undefined || !http.schema || http.stream) continue;
     for (const finding of specWireFindings(http.schema, http.value, schemas)) {
       mismatches.push({

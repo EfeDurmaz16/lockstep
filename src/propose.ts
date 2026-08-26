@@ -8,7 +8,7 @@ import {
   type Schema,
 } from "./ir.js";
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
-import { asObject, createdIdPath, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
+import { asObject, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
 import { stringify as stringifyYaml } from "yaml";
 
 export interface ProposedScenario extends Scenario {
@@ -57,23 +57,9 @@ function lifecycleUpdate(operations: Operation[], get: Operation | undefined): O
   return (get ? updates.find((update) => update.path === get.path) : undefined) ?? updates[0];
 }
 
-function isScalarHint(value: unknown): value is string | number | boolean {
-  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
-}
-
-function schemaHint(schema: Schema): unknown {
-  const extra = schema as Schema & { example?: unknown; default?: unknown };
-  if (isScalarHint(extra.example)) return extra.example;
-  if (schema.kind === "string" && schema.enum?.[0] !== undefined) return schema.enum[0];
-  if (isScalarHint(extra.default)) return extra.default;
-  return undefined;
-}
-
 function pathArg(param: { name: string; schema: Schema; example?: unknown; default?: unknown }): unknown {
-  if (isScalarHint(param.example)) return param.example;
-  const fromSchema = schemaHint(param.schema);
-  if (fromSchema !== undefined) return fromSchema;
-  if (isScalarHint(param.default)) return param.default;
+  const declared = declaredArg(param);
+  if (declared !== undefined) return declared;
   const scalar = param.schema.kind === "union"
     ? param.schema.variants.find((variant) =>
         variant.kind === "string" || variant.kind === "integer" || variant.kind === "number" || variant.kind === "boolean",

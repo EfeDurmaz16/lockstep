@@ -9,13 +9,14 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName } from "./schema.js";
+import { asObject, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
+const SEED_COUNT = 5;
 
 function cookieValue(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
@@ -77,6 +78,21 @@ function parseBody(req: IncomingMessage, raw: string): Record<string, unknown> {
   const ct = String(req.headers["content-type"] ?? "");
   if (ct.includes("application/x-www-form-urlencoded")) {
     return Object.fromEntries(new URLSearchParams(raw));
+  }
+  if (ct.includes("multipart/form-data")) {
+    // Text parts only, mirroring what the generated clients marshal. Without
+    // this the server 500s on every multipart op and a client that sends the
+    // same wrong bytes still reads as agreeing with HTTP.
+    const boundary = /boundary=([^;]+)/.exec(ct)?.[1];
+    if (!boundary) return {};
+    const out: Record<string, unknown> = {};
+    for (const part of raw.split(`--${boundary}`)) {
+      const name = /Content-Disposition:[^\n]*name="([^"]+)"/i.exec(part)?.[1];
+      const split = part.indexOf("\r\n\r\n");
+      if (!name || split < 0) continue;
+      out[name] = part.slice(split + 4).replace(/\r\n$/, "");
+    }
+    return out;
   }
   return JSON.parse(raw) as Record<string, unknown>;
 }
@@ -158,6 +174,52 @@ function pickUnionExample(
   return fallback ? { variant: fallback } : undefined;
 }
 
+/** A guard fired, so the value stops growing here. It must still carry every
+ *  required field: spec-wire walks the value, and a required key the stub skipped
+ *  reads as the server contradicting its own schema. Recursion terminates on schema
+ *  identity, so a required cycle bottoms out at {} rather than never returning. */
+function requiredStub(
+  resolved: Extract<Schema, { kind: "object" }>,
+  index: number,
+  schemas: Record<string, Schema>,
+  seen: Set<Schema>,
+): Record<string, unknown> {
+  const next = new Set(seen);
+  next.add(resolved);
+  const stub: Record<string, unknown> = {};
+  for (const field of resolved.required) {
+    const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
+    stub[field] = stubValue(fieldSchema, field, index, schemas, next);
+  }
+  return stub;
+}
+
+function stubValue(
+  schema: Schema,
+  key: string,
+  index: number,
+  schemas: Record<string, Schema>,
+  seen: Set<Schema>,
+): unknown {
+  const resolved = resolveSchema(schema, schemas);
+  if ("nullable" in resolved && resolved.nullable) return null;
+  if (seen.has(resolved)) return resolved.kind === "array" ? [] : {};
+  if (resolved.kind === "array") return [];
+  if (resolved.kind === "object") return requiredStub(resolved, index, schemas, seen);
+  if (resolved.kind === "union") {
+    const picked = pickUnionExample(resolved, index, schemas);
+    if (!picked) return {};
+    const next = new Set(seen);
+    next.add(resolved);
+    const inner = stubValue(picked.variant, key, index, schemas, next);
+    const disc = resolved.discriminator;
+    if (disc && picked.tag && isRecord(inner)) return { ...inner, [disc.property]: picked.tag };
+    return inner;
+  }
+  if (resolved.kind === "any" || resolved.kind === "ref") return {};
+  return exampleValue(resolved, key, index, schemas, 0, seen);
+}
+
 export function exampleValue(
   schema: Schema,
   key: string,
@@ -170,18 +232,9 @@ export function exampleValue(
   if ("nullable" in resolved && resolved.nullable && depth > 0) return null;
   if (depth > EXAMPLE_DEPTH) {
     if (resolved.kind === "array") return [];
-    if (resolved.kind === "object") {
-      const stub: Record<string, unknown> = {};
-      for (const field of resolved.required) {
-        const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
-        const fieldKind = resolveSchema(fieldSchema, schemas).kind;
-        if (fieldKind === "object" || fieldKind === "array" || fieldKind === "union") continue;
-        stub[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, seen);
-      }
-      return stub;
-    }
+    if (resolved.kind === "object") return requiredStub(resolved, index, schemas, seen);
     if (resolved.kind === "union" || resolved.kind === "any" || resolved.kind === "ref") {
-      return "nullable" in resolved && resolved.nullable ? null : {};
+      return "nullable" in resolved && resolved.nullable ? null : stubValue(resolved, key, index, schemas, seen);
     }
   }
   if (resolved.kind === "string") {
@@ -204,16 +257,7 @@ export function exampleValue(
     return inner;
   }
   if (resolved.kind === "object") {
-    if (seen.has(resolved) && depth > 0) {
-      const stub: Record<string, unknown> = {};
-      for (const field of resolved.required) {
-        const fieldSchema = resolved.properties[field] ?? { kind: "string" as const, nullable: false };
-        const fieldKind = resolveSchema(fieldSchema, schemas).kind;
-        if (fieldKind === "object" || fieldKind === "array" || fieldKind === "union") continue;
-        stub[field] = exampleValue(fieldSchema, field, index, schemas, depth + 1, seen);
-      }
-      return stub;
-    }
+    if (seen.has(resolved) && depth > 0) return requiredStub(resolved, index, schemas, seen);
     const next = new Set(seen);
     next.add(resolved);
     const record: Record<string, unknown> = {};
@@ -315,7 +359,7 @@ export function shapeSuccess(
   return options?.overlay !== undefined ? mergeCompatible(schema, withItems, options.overlay, schemas) : withItems;
 }
 
-function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
+export function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
   if (!schema) return undefined;
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
@@ -361,6 +405,11 @@ function typedSeedId(item: Schema | undefined, resource: Resource, index: number
   const identity = get ? identityPathParam(get) : undefined;
   const addressed = identity ? get?.pathParams.find((param) => param.name === identity) : undefined;
   if (addressed) {
+    // A path param that declares an enum, example, or default accepts only those
+    // values, so the first seeded record is addressed by the same value the docs, the
+    // CLI, and MCP use. Later seeds keep the synthetic id, which only has to be distinct.
+    const declared = index === 1 ? declaredArg(addressed) : undefined;
+    if (declared !== undefined) return declared;
     const seeded = seedForKind(addressed.schema);
     if (seeded !== undefined) return seeded;
   }
@@ -416,15 +465,59 @@ function usableSuccess(schema: Schema, schemas: Record<string, Schema>): boolean
   return resolveSchema(schema, schemas).kind !== "any";
 }
 
-export function referenceExample(ir: ApiIR, resource: Resource, op: Operation): unknown | undefined {
+/** The one body every surface documents and replays for a write op. Shared so the
+ *  documented example, the comparable-call check, and the predicted response all
+ *  derive from the same value. */
+export function exampleBody(op: Operation, schemas: Record<string, Schema>): Record<string, unknown> {
+  const value = op.body ? exampleValue(op.body, "body", 1, schemas) : {};
+  return isRecord(value) ? (value as Record<string, unknown>) : {};
+}
+
+
+/** One filter rule for every list surface: a key no record carries is an input
+ *  (a dispatch or scoping param), not a filter; a carried key must match. */
+export function applyListFilter(
+  rows: Record<string, unknown>[],
+  entries: Iterable<[string, string]>,
+  skip: (key: string) => boolean,
+): Record<string, unknown>[] {
+  let out = rows;
+  for (const [key, value] of entries) {
+    if (skip(key)) continue;
+    if (!out.some((row) => key in row)) continue;
+    out = out.filter((row) => String(row[key] ?? "") === value);
+  }
+  return out;
+}
+
+export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, query?: Record<string, string | number | boolean>): unknown | undefined {
   if (op.stream) return undefined;
+  if (op.kind === "create" && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql) {
+    // Mirrors the live create handler exactly: same overlay recipe, counter at 1
+    // (the docs claim resets the store first), same CLOCK stamp. A bodyless create
+    // is just as predictable: exampleBody is {} and the overlay is the seeded id.
+    const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
+    const body = exampleBody(op, ir.schemas);
+    // The reset store seeds SEED_COUNT records per resource, so the first
+    // create after a reset lands on SEED_COUNT + 1.
+    const idValue = typedSeedId(itemType, resource, SEED_COUNT + 1, ir.schemas);
+    const item = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...body, id: idValue } });
+    const stored = isRecord(item) ? (item as Record<string, unknown>) : { id: idValue };
+    if (asObject(itemType, ir.schemas)?.properties.id) stored.id = idValue;
+    if (hasProp(itemType, "created_at", ir.schemas)) stored.created_at = CLOCK;
+    return shapeSuccess(op.success, ir.schemas, { index: 1, overlay: stored });
+  }
   if (op.kind === "get") {
     return shapeSuccess(op.success, ir.schemas, { index: 1, overlay: seedRecord(resource, 1, ir.schemas) });
   }
   if (op.kind === "list") {
-    const rows = [1, 2, 3, 4, 5]
+    const seeded = [1, 2, 3, 4, 5]
       .map((index) => seedRecord(resource, index, ir.schemas))
       .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    // The documented call may carry required query keys; the prediction runs
+    // them through the same filter the live server applies.
+    const entries = Object.entries(query ?? {}).map(([key, value]) => [key, String(value)] as [string, string]);
+    const rows = applyListFilter(seeded, entries, (key) => key === op.pagination?.param || key === op.pagination?.limitParam);
     // The documented JSON must match what the live reference server serves; a
     // GraphQL list is a connection page, built by the same wrapper serve uses.
     return op.graphql ? wrapConnection(op, rows, null, ir.schemas) : wrapList(op, rows, null, ir.schemas);
@@ -436,8 +529,13 @@ function cursorValue(
   next: string | null,
   schema: Schema,
   schemas: Record<string, Schema>,
-): string | number | null | undefined {
+): unknown {
   const resolved = resolveSchema(schema, schemas);
+  // A spec may declare its cursor as a link object rather than a bare token. Writing
+  // the token there contradicts the schema, so the declared shape is built instead.
+  if (resolved.kind === "object") {
+    return next === null && schemaNullable(resolved) ? null : exampleValue(resolved, "cursor", 1, schemas);
+  }
   if (next !== null) {
     // The token is a stringified offset. A spec is free to type its cursor as a number.
     if (resolved.kind === "integer" || resolved.kind === "number") {
@@ -481,7 +579,13 @@ function wrapList(
     const value = cursorValue(next, nextSchema, schemas);
     if (value !== undefined) page.next = value;
   }
-  if (hasProp(op.success, "previous", schemas)) page.previous = null;
+  // A first page has no previous cursor, which is the same state an exhausted next
+  // is in, so it takes the same treatment: null only where the schema allows null.
+  const previousSchema = successShape?.properties.previous;
+  if (previousSchema) {
+    const value = cursorValue(null, previousSchema, schemas);
+    if (value !== undefined) page.previous = value;
+  }
   if (hasProp(op.success, "pagination", schemas) && isRecord(page.pagination)) {
     const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
     const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;
@@ -583,8 +687,11 @@ function matchOp(
   ir: ApiIR,
   method: string,
   pathname: string,
+  query?: URLSearchParams,
+  headers?: Record<string, string | string[] | undefined>,
 ): { resource: Resource; op: Operation; args: Record<string, string> } | undefined {
   const verb = method.toLowerCase();
+  const candidates: { resource: Resource; op: Operation; args: Record<string, string> }[] = [];
   for (const resource of ir.resources) {
     for (const op of resource.operations) {
       if (op.method !== verb) continue;
@@ -595,10 +702,27 @@ function matchOp(
       compiled.names.forEach((name, index) => {
         args[name] = decodeURIComponent(match[index + 1] ?? "");
       });
-      return { resource, op, args };
+      candidates.push({ resource, op, args });
     }
   }
-  return undefined;
+  if (candidates.length <= 1) return candidates[0];
+  const sentQuery = (name: string): string | undefined => query?.get(name) ?? undefined;
+  const sentHeader = (name: string): string | undefined => {
+    const raw = headers?.[name.toLowerCase()];
+    return Array.isArray(raw) ? raw[0] : raw;
+  };
+  let fallback: { resource: Resource; op: Operation; args: Record<string, string> } | undefined;
+  for (const candidate of candidates) {
+    const keys = dispatchParams(candidate.op);
+    const entries = [...Object.entries(keys.query).map(([name, value]) => [sentQuery(name), value] as const),
+      ...Object.entries(keys.headers).map(([name, value]) => [sentHeader(name), value] as const)];
+    if (!entries.length) {
+      fallback ??= candidate;
+      continue;
+    }
+    if (entries.every(([sent, declared]) => sent === declared)) return candidate;
+  }
+  return fallback ?? candidates[0];
 }
 
 export async function startReferenceServer(
@@ -626,7 +750,7 @@ export async function startReferenceServer(
       stores.set(resource.name, store);
       counters.set(resource.name, 0);
       if (options?.seed !== false) {
-        for (let i = 1; i <= 5; i += 1) {
+        for (let i = 1; i <= SEED_COUNT; i += 1) {
           const record = seedRecord(resource, i, ir.schemas);
           store.set(String(record.id), record);
           counters.set(resource.name, i);
@@ -693,10 +817,7 @@ export async function startReferenceServer(
     if (op.kind === "list") {
       let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
       const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
-      for (const [key, value] of Object.entries(scalarVariables(variables))) {
-        if (skip.has(key)) continue;
-        rows = rows.filter((row) => String(row[key] ?? "") === value);
-      }
+      rows = applyListFilter(rows, Object.entries(scalarVariables(variables)), (key) => skip.has(key));
       const limitRaw = Number(variables[op.pagination?.limitParam ?? "first"] ?? 10);
       const pageSize = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
       const start = Math.max(0, Number(variables[op.pagination?.param ?? "after"] ?? 0) || 0);
@@ -772,8 +893,8 @@ export async function startReferenceServer(
 
     try {
       if (graphql.size) return await serveGraphqlRequest(req, url, send);
-      const hit = matchOp(ir, req.method ?? "GET", url.pathname);
-      if (!hit) return send(404, { error: "not_found" });
+      const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
+      if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
@@ -828,11 +949,9 @@ export async function startReferenceServer(
 
       if (op.kind === "list") {
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-        for (const [key, value] of url.searchParams.entries()) {
-          if (key === op.pagination?.param || key === op.pagination?.limitParam) continue;
-          if (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name) continue;
-          rows = rows.filter((row) => String(row[key] ?? "") === value);
-        }
+        rows = applyListFilter(rows, url.searchParams.entries(), (key) =>
+          key === op.pagination?.param || key === op.pagination?.limitParam ||
+          (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name));
         const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);
         const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 10;
         const style = op.pagination?.style ?? "cursor";

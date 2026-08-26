@@ -1,8 +1,9 @@
+import { operationForRef } from "./ir.js";
 import { parse as parseYaml } from "yaml";
-import type { ApiIR } from "./ir.js";
+import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
-import { LIST_ITEM_KEYS } from "./schema.js";
+import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
 
 export interface ScenarioStep {
   id?: string;
@@ -127,6 +128,27 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
   }));
 }
 
+/** Dispatch keys are part of the wire contract, not scenario input: every
+ *  surface must send them or the server routes the call to a sibling op. */
+function applyDispatchDefaults(ir: ApiIR, step: Step): void {
+  let op: Operation;
+  try {
+    op = operationForRef(ir, step.operationId);
+  } catch {
+    return;
+  }
+  if (op.graphql) return;
+  const keys = dispatchParams(op);
+  for (const [name, value] of Object.entries(keys.query)) {
+    step.query = step.query ?? {};
+    if (step.query[name] === undefined) step.query[name] = value;
+  }
+  for (const [name, value] of Object.entries(keys.headers)) {
+    step.headers = step.headers ?? {};
+    if (step.headers[name] === undefined) step.headers[name] = value;
+  }
+}
+
 export async function executeScenario(
   ir: ApiIR,
   scenario: Scenario,
@@ -142,6 +164,7 @@ export async function executeScenario(
     const token = step.auth === false || scenario.auth === false ? undefined : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
     if (!concrete) continue;
+    applyDispatchDefaults(ir, concrete);
     resolved.push(concrete);
     const observed = await runHttp(ir, [concrete], { ...options, token });
     http.push(...observed);

@@ -200,6 +200,129 @@ paths:
     expect(docs?.ok).toBe(false);
   });
 
+  // bbc class: the client threw after the wire, and a query apiKey scheme puts the key
+  // in the URL. Losing the trace there reported a missing query parameter no surface
+  // ever dropped, hiding the validation error that actually failed the call.
+  const QUERY_KEY_SPEC = `openapi: 3.0.3
+info: { title: Keyed, version: "1" }
+servers: [{ url: "http://127.0.0.1" }]
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: query, name: api_key }
+security: [{ apiKey: [] }]
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [label]
+                      properties: { label: { type: string } }
+`;
+
+  it("keeps the wire trace when the client throws after the call", async () => {
+    const ir = parseOpenApi("keyed", QUERY_KEY_SPEC);
+    const files = generateSurfaces(ir).files;
+    const sdk = files["sdk.ts"] ?? "";
+    const lie = `        const rows = okData as { results?: Record<string, unknown>[] };
+        if (Array.isArray(rows.results)) rows.results = rows.results.map(({ label, ...rest }) => rest);
+        return rows as T;`;
+    files["sdk.ts"] = sdk.replace("        return okData as T;", lie);
+    expect(files["sdk.ts"]).not.toBe(sdk);
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    const claim1 = report.claims.find((row) => row.id === "1");
+    expect(claim1?.ok).toBe(false);
+    expect(claim1?.detail).toMatch(/label: missing required field/);
+    expect(claim1?.detail).not.toMatch(/query: missing/);
+  }, 30_000);
+
+  // clouddirectory class: the only listable operation is a POST carrying a JSON body.
+  // The reference server serves it deterministically, so the example must run.
+  const POST_LIST_SPEC = `openapi: 3.0.3
+info: { title: Directories, version: "1" }
+servers: [{ url: "http://127.0.0.1" }]
+paths:
+  /directory/list:
+    post:
+      operationId: listDirectories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                MaxResults: { type: integer }
+                NextToken: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [Directories]
+                properties:
+                  Directories:
+                    type: array
+                    items:
+                      type: object
+                      required: [Name]
+                      properties: { Name: { type: string } }
+`;
+
+  it("runs a documented example for a POST list that carries a body", async () => {
+    const ir = parseOpenApi("directories", POST_LIST_SPEC);
+    const files = generateSurfaces(ir).files;
+    expect(files["README.md"]).not.toContain("{ ... }");
+    const report = await runLocalCheck(ir, { limit: 4, files });
+    const docs = report.claims.find((row) => row.id === "4");
+    expect(docs?.ok, docs?.detail).toBe(true);
+    expect(docs?.detail).toMatch(/examples matched documented JSON/);
+  }, 30_000);
+
+  // bclaws class: the path param declares an enum, so the seeded id must be one of
+  // its members or the kit violates its own CLI enum guard and its own typed example.
+  const ENUM_PATH_SPEC = `openapi: 3.0.3
+info: { title: BCLaws, version: "1" }
+servers: [{ url: "http://127.0.0.1" }]
+paths:
+  /content/{aspectId}:
+    get:
+      operationId: getContent
+      parameters:
+        - name: aspectId
+          in: path
+          required: true
+          schema: { type: string, enum: [complete, corpreg, bcgaz1] }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+`;
+
+  it("seeds an enum path param with a declared member across every surface", async () => {
+    const ir = parseOpenApi("bclaws", ENUM_PATH_SPEC);
+    const report = await runLocalCheck(ir, { limit: 4, claims: true });
+    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
+    expect(generateSurfaces(ir).files["README.md"]).toContain('"complete"');
+  }, 30_000);
+
   it("fails claim 1 when the async Python client is removed", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;

@@ -336,3 +336,42 @@ export function schemaRisk(schema: Schema, schemas: Record<string, Schema>, dept
       return "nullable" in resolved && resolved.nullable ? 1 : 0;
   }
 }
+
+function isScalarHint(value: unknown): value is string | number | boolean {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
+/** The value a spec declares for one parameter: its own example, then the schema's
+ *  example, first enum member, and default. Undefined when nothing is declared, so
+ *  the caller keeps its own seed. Shared by scenario proposal and by the documented
+ *  examples, which must not disagree about what value the parameter accepts. */
+export function declaredArg(param: {
+  schema: Schema;
+  example?: unknown;
+  default?: unknown;
+}): string | number | boolean | undefined {
+  if (isScalarHint(param.example)) return param.example;
+  const schema = param.schema as Schema & { example?: unknown; default?: unknown };
+  if (isScalarHint(schema.example)) return schema.example;
+  if (schema.kind === "string" && schema.enum?.[0] !== undefined) return schema.enum[0];
+  if (isScalarHint(schema.default)) return schema.default;
+  if (isScalarHint(param.default)) return param.default;
+  return undefined;
+}
+
+/** Required params with a one-element enum are dispatch keys, not inputs: the
+ *  spec admits exactly one legal value (AWS keys Action in the query and
+ *  X-Amz-Target in a header). The server routes on them and every surface
+ *  sends them unprompted. */
+export function dispatchParams(op: {
+  queryParams: { name: string; required?: boolean; schema: Schema }[];
+  headerParams: { name: string; required?: boolean; schema: Schema }[];
+}): { query: Record<string, string>; headers: Record<string, string> } {
+  const pick = (params: { name: string; required?: boolean; schema: Schema }[]) =>
+    Object.fromEntries(
+      params
+        .filter((param) => param.required && (param.schema as Schema & { enum?: unknown[] }).enum?.length === 1)
+        .map((param) => [param.name, String((param.schema as Schema & { enum?: unknown[] }).enum![0])]),
+    );
+  return { query: pick(op.queryParams), headers: pick(op.headerParams) };
+}

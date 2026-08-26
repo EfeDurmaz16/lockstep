@@ -150,6 +150,8 @@ export async function runDocsExamples(opts: {
   files: Record<string, string>;
   baseUrl: string;
   token?: string;
+  /** Both examples document the same JSON; a mutating example must not see the other's writes. */
+  reset?: () => Promise<void> | void;
 }): Promise<DocsRunReport> {
   const fences = parseDocFences(generatedExamples(opts.readme));
   const examples: DocExampleResult[] = [];
@@ -168,6 +170,7 @@ export async function runDocsExamples(opts: {
       examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
       continue;
     }
+    await opts.reset?.();
     const expected = expectedAfter(fences, index);
     if (expected === undefined) {
       examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });

@@ -5,8 +5,8 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
-import { referenceExample, seedId } from "./serve.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -713,11 +713,15 @@ function aliasIdent(raw: string, lang: "js" | "py"): string {
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
 function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
   const hint = lastPathHint(op);
+  // The authored operationId sits after the path hints so established aliases
+  // never move, and before the compact-path fallback so a dispatch family
+  // (fifteen AWS ops on POST /) reads as describeCertificate, not post_7.
   const candidates = [
     preferred,
     op.method,
     hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
     hint ? `${op.method}${pascalSeg(hint)}` : "",
+    op.idAuthored ? op.id : "",
     `${op.method}${compactPathIdent(op.path)}`,
   ].filter(Boolean);
   for (const raw of candidates) {
@@ -727,9 +731,9 @@ function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, 
       return name;
     }
   }
-  const last = aliasIdent(`${op.method}${compactPathIdent(op.path)}${op.pathParams.map((param) => pascalSeg(param.name)).join("")}`, lang);
-  used.add(last);
-  return last;
+  // No candidate is guaranteed unique once wire paths can collide, so the last
+  // resort counts instead of colliding.
+  return uniqueIdent(aliasIdent(`${op.method}${compactPathIdent(op.path)}${op.pathParams.map((param) => pascalSeg(param.name)).join("")}`, lang), used);
 }
 
 function uniqueIdent(base: string, used: Set<string>): string {
@@ -2016,7 +2020,9 @@ ${aliases.join("\n")}
 ${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
-        if (value !== undefined) headers[key] = String(value);
+        // Header names are case-insensitive on the wire; a spec-declared
+        // Content-Type must overwrite the transport default, not join it.
+        if (value !== undefined) headers[key.toLowerCase()] = String(value);
       }
     }
     if (opts?.lastEventId !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === "last-event-id")) {
@@ -3907,6 +3913,15 @@ function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefi
 /** The seed for one path parameter. A nested path can mix a string parent with a
  * numeric identity, so one seed for every parameter hands a number to a string. */
 function seedArg(api: ApiIR, resource: Resource, param: Param): string | number | boolean {
+  // An enum is a constraint: a seeded id would fail the kit's own CLI guard, so
+  // the declared member wins. An example or default is only a hint; the seeded
+  // id is the one value guaranteed to exist in the reference store, and every
+  // surface (and the documented prediction) must agree on it.
+  const schema = param.schema as Schema & { enum?: unknown[] };
+  if (schema.enum?.length) {
+    const declared = declaredArg(param);
+    if (declared !== undefined) return declared;
+  }
   const base = seedId(resource, 1, api.schemas);
   const kind = scalarKind(param.schema, api.schemas);
   if (kind === "integer" || kind === "number") return typeof base === "number" ? base : 1;
@@ -3918,11 +3933,37 @@ function exampleArg(api: ApiIR, resource: Resource, param: Param): string {
   return JSON.stringify(seedArg(api, resource, param));
 }
 
+/** A JSON value as a Python literal: same shape the TS example documents. */
+function pyLiteral(value: unknown): string {
+  if (value === null || value === undefined) return "None";
+  if (value === true) return "True";
+  if (value === false) return "False";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(pyLiteral).join(", ")}]`;
+  return `{${Object.entries(value as Record<string, unknown>).map(([key, item]) => `${JSON.stringify(key)}: ${pyLiteral(item)}`).join(", ")}}`;
+}
+
 function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);
-  const resource = picked?.resource;
-  const op = picked?.op;
-  if (!resource || !op) return undefined;
+  if (!picked) return undefined;
+  // The quickstart should show a call the reader can actually run. When the
+  // preferred pick cannot (a required filter with no declared value), any other
+  // runnable operation documents better than a placeholder.
+  const seen = new Set<Operation>();
+  const candidates = [picked, ...api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })))]
+    .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
+  let first: { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined;
+  for (const candidate of candidates) {
+    const example = exampleFor(api, candidate.resource, candidate.op);
+    if (!example) continue;
+    first ??= example;
+    if (example.runnable) return example;
+  }
+  return first;
+}
+
+function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const ns = surfaceNs(op, "js", undefined, resource.name);
   const pyNs = surfaceNs(op, "py", undefined, resource.name);
   const jsIds = methodIds(api, "js", true);
@@ -3930,20 +3971,58 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
   const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
   const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
+  // A JSON create or a POST list documents the shared example body and runs: the
+  // reference response is predictable either way, so the example carries real values
+  // rather than the { ... } placeholder that makes the whole gate unrunnable.
+  const runnableBody =
+    (op.kind === "create" || op.kind === "list") && passBody && op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" && !op.graphql;
+  const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
+  const dispatch = dispatchParams(op);
+  // The documented call must satisfy its own params type: every required query
+  // key gets its dispatch value, the spec's declared value, or a seed. A seed is
+  // only safe when the key cannot filter the served list (it names no item
+  // field); a required filter with no declared value makes the example
+  // unpredictable, so the gate stays unrunnable rather than documenting a lie.
+  const itemFields = Object.keys(asObject(itemSchema(op.success, api.schemas) ?? op.success, api.schemas)?.properties ?? {});
+  const seeded = seedRecord(resource, 1, api.schemas);
+  const exampleQuery: Record<string, string | number | boolean> = { ...dispatch.query };
+  let unpredictableQuery = false;
+  for (const param of op.queryParams) {
+    if (!param.required || exampleQuery[param.name] !== undefined) continue;
+    // A field-named key filters the served list, so its value comes from the
+    // first seeded record and the prediction runs the same filter. Anything
+    // else is an input: the declared value or a seed.
+    if (itemFields.includes(param.name)) {
+      const fieldValue = seeded[param.name];
+      if (typeof fieldValue === "string" || typeof fieldValue === "number" || typeof fieldValue === "boolean") {
+        exampleQuery[param.name] = fieldValue;
+      } else {
+        unpredictableQuery = true;
+      }
+    } else {
+      exampleQuery[param.name] = declaredArg(param) ?? seedArg(api, resource, param);
+    }
+  }
+  const hasDq = Object.keys(exampleQuery).length > 0;
+  const hasDh = Object.keys(dispatch.headers).length > 0;
   const tsArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? ["{ ... }"] : []),
+    ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
+    ...(op.queryParams.length && (hasDq || hasDh) ? [hasDq ? JSON.stringify(exampleQuery) : "undefined"] : []),
+    ...(op.headerParams.length && hasDh ? [JSON.stringify(dispatch.headers)] : []),
   ].join(", ");
   const pyArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? ["{}"] : []),
+    ...(passBody ? [body ? pyLiteral(body) : "{}"] : []),
+    ...(hasDq ? [`query=${pyLiteral(exampleQuery)}`] : []),
+    ...(hasDh ? [`headers=${pyLiteral(dispatch.headers)}`] : []),
   ].join(", ");
-  const expected = referenceExample(api, resource, op);
+  const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op)) && !op.stream,
+    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) && !op.stream && !unpredictableQuery,
   };
 }
 
@@ -3956,25 +4035,56 @@ export interface KitCall {
   cliArgs: string[];
   /** Classic MCP mode addresses the same operation by tool name and JSON arguments. */
   toolName: string;
-  toolArgs: Record<string, string | number | boolean>;
+  toolArgs: Record<string, string | number | boolean | Record<string, unknown>>;
+  /** The same path values the CLI flags and the tool args carry. */
+  pathArgs: (string | number | boolean)[];
+  /** The positional args after the path params: body, dispatch query, dispatch
+   *  headers, trimmed at trailing gaps. sdkValue replays exactly this. */
+  tail: unknown[];
+  /** JSON body for a mutating comparable call. The check resets the reference
+   *  server before each surface replays it, so all three see identical state. */
+  body?: Record<string, unknown>;
 }
 
-function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): KitCall {
+function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay, body?: Record<string, unknown>): KitCall {
   const ns = surfaceNs(op, "js", naming, resource.name);
   const jsIds = methodIds(api, "js", true);
   const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
   const seed = String(seedId(resource, 1, api.schemas));
-  const args = op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))).join(", ");
+  const dispatch = dispatchParams(op);
+  const hasDq = Object.keys(dispatch.query).length > 0;
+  const hasDh = Object.keys(dispatch.headers).length > 0;
+  // The positional tail after the path args: body, dispatch query, dispatch
+  // headers, trimmed at trailing gaps. sdkValue replays exactly this.
+  const tail: unknown[] = [
+    ...(op.body ? [body] : []),
+    ...(op.queryParams.length ? [hasDq ? dispatch.query : undefined] : []),
+    ...(op.headerParams.length ? [hasDh ? dispatch.headers : undefined] : []),
+  ];
+  while (tail.length && tail[tail.length - 1] === undefined) tail.pop();
+  const args = [
+    ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
+    ...tail.map((value) => JSON.stringify(value)),
+  ].join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
+  const dispatchFlags = [...Object.entries(dispatch.query), ...Object.entries(dispatch.headers)].flatMap(([name, value]) => [`--${name}`, value]);
   return {
     resource: ns,
     verb,
     seed,
     pathCount: op.pathParams.length,
+    pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, "--json"],
+    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), ...dispatchFlags, "--json"],
     toolName: classicToolName(ns, verb, new Set()),
-    toolArgs: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+    toolArgs: {
+      ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+      ...dispatch.query,
+      ...dispatch.headers,
+      ...(body ? { body } : {}),
+    },
+    tail,
+    ...(body ? { body } : {}),
   };
 }
 
@@ -3998,6 +4108,24 @@ export function kitCalls(api: ApiIR): KitCall[] {
     const picked = pickExample(api);
     if (picked && !picked.op.stream && (!picked.op.body || picked.op.method === "get")) {
       calls.push(toKitCall(api, picked.resource, picked.op));
+    }
+  }
+  // A spec with no safe read still has verifiable surfaces: replay one JSON
+  // write against the reference server, reset before each surface, and the
+  // deterministic store answers all three identically.
+  if (!calls.length) {
+    for (const withPathParams of [false, true]) {
+      for (const resource of api.resources) {
+        const write = resource.operations.find(
+          (op) =>
+            op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart" &&
+            (op.pathParams.length > 0) === withPathParams,
+        );
+        if (write) {
+          return [toKitCall(api, resource, write, undefined, exampleBody(write, api.schemas))];
+        }
+      }
     }
   }
   return calls;

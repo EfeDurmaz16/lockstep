@@ -18,7 +18,7 @@ import type {
   WebhookSignature,
 } from "./ir.js";
 import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from "./schema.js";
-import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares } from "./shape.js";
+import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
@@ -234,13 +234,18 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
         || (isRecord(deref(doc, value)) ? asString((deref(doc, value) as Json).description) : "");
       if (prose) descriptions[key] = prose;
     }
+    const additional = raw.additionalProperties !== false;
+    const declared = Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [];
     return {
       kind: "object",
       name: asString(raw.title) || undefined,
       properties,
       ...(Object.keys(descriptions).length ? { descriptions } : {}),
-      required: Array.isArray(raw.required) ? raw.required.filter((x): x is string => typeof x === "string") : [],
-      additional: raw.additionalProperties !== false,
+      // A required name the schema never declares, on an object that also forbids extra
+      // keys, cannot be satisfied: serving it is an extra field and omitting it is a
+      // missing one. Airbyte requires json_schema beside a property called jsonSchema.
+      required: additional ? declared : declared.filter((name) => name in properties),
+      additional,
       nullable,
       discriminator: discriminatorFrom(raw, []),
     };
@@ -561,6 +566,7 @@ export function parseOpenApi(
 
   const pending: Array<{
     path: string;
+    namingPath: string;
     tags: unknown;
     method: HttpMethod;
     kind: OperationKind;
@@ -593,6 +599,10 @@ export function parseOpenApi(
       if (!isRecord(raw)) omitted.push({ method, path, reason: "operation is not an object" });
       else if (!(HTTP_METHODS as string[]).includes(method)) omitted.push({ method, path, reason: "method not supported" });
     }
+    // apis.guru AWS specs key colliding ops as /#Action=Name or /path#param. A
+    // fragment never reaches the wire (fetch and urllib both drop it), so the op
+    // routes on the stripped path and the params carry the disambiguation.
+    const wirePath = pathForNaming(path) || "/";
     for (const method of HTTP_METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
@@ -623,7 +633,7 @@ export function parseOpenApi(
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") body = schema;
       }
-      for (const match of path.matchAll(/\{([^}]+)\}/g)) {
+      for (const match of wirePath.matchAll(/\{([^}]+)\}/g)) {
         const name = match[1];
         if (!name || pathParams.some((param) => param.name === name)) continue;
         pathParams.push({ name, schema: { kind: "string" as const, nullable: false }, required: true });
@@ -652,7 +662,8 @@ export function parseOpenApi(
       }
       const success = successFromResponses(doc, op.responses);
       pending.push({
-        path,
+        path: wirePath,
+        namingPath: path,
         tags: op.tags,
         method,
         kind,
@@ -679,7 +690,7 @@ export function parseOpenApi(
   pending.forEach((item, index) => {
     const tag = firstUsableTag(item.tags);
     const resName = resourceName(
-      item.path,
+      item.namingPath,
       item.tags,
       tag ? shares.get(tag) ?? 0 : 0,
       pending.length,
@@ -743,6 +754,15 @@ export function parseOpenApi(
   };
   attachPagination(ir);
   stampNamedSchemas(ir);
+  // sdk.py builds URLs as base + path + "?" + query; that concatenation is only
+  // correct while no wire path smuggles a fragment or query-string past the strip.
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.path.includes("#") || op.path.includes("?")) {
+        throw new Error(`${op.method.toUpperCase()} ${op.path}: a wire path must not carry # or ?`);
+      }
+    }
+  }
   return ir;
 }
 

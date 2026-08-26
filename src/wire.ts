@@ -70,9 +70,18 @@ export async function withFetchTrace<T>(run: () => Promise<T>): Promise<FetchTra
     const requestHeaders = headerRecord(request.headers);
     let requestBody: unknown;
     try {
-      const clone = request.clone();
-      const text = await clone.text();
-      requestBody = parseBody(text);
+      // The other surfaces record the body the caller passed, so a form or multipart
+      // wire is decoded back to pairs here. Comparing an encoded string to an object
+      // is a layer mismatch, not a client lie.
+      const type = requestHeaders["content-type"] ?? "";
+      if (type.startsWith("multipart/form-data")) {
+        requestBody = Object.fromEntries(await request.clone().formData());
+      } else {
+        const text = await request.clone().text();
+        requestBody = type.startsWith("application/x-www-form-urlencoded")
+          ? Object.fromEntries(new URLSearchParams(text))
+          : parseBody(text);
+      }
     } catch {
       requestBody = undefined;
     }

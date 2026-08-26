@@ -585,3 +585,213 @@ paths:
     }
   });
 });
+
+// archive.org and Adyen class: a page whose previous cursor is a plain string.
+// Serving null there is a lie the generated client refuses to parse.
+const PREVIOUS_SPEC = `openapi: 3.0.0
+info: { title: Prev, version: "1" }
+paths:
+  /strict:
+    get:
+      operationId: listStrict
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results, previous]
+                properties:
+                  results: { type: array, items: { type: object, properties: { id: { type: string } } } }
+                  next: { type: string, nullable: true }
+                  previous: { type: string }
+  /loose:
+    get:
+      operationId: listLoose
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: array, items: { type: object, properties: { id: { type: string } } } }
+                  previous: { type: string, nullable: true }
+`;
+
+describe("a served page honours the declared previous cursor", () => {
+  it("serves null only where the schema allows it", async () => {
+    const ir = parseOpenApi("prev", PREVIOUS_SPEC);
+    const server = await startReferenceServer(ir);
+    try {
+      const strictOp = ir.resources.flatMap((r) => r.operations).find((op) => op.id === "listStrict")!;
+      const strict = await fetch(`${server.url}/strict`).then((r) => r.json());
+      expect(specWireFindings(strictOp.success, strict, ir.schemas)).toEqual([]);
+      expect(typeof (strict as { previous: unknown }).previous).toBe("string");
+
+      const loose = await fetch(`${server.url}/loose`).then((r) => r.json());
+      expect((loose as { previous: unknown }).previous).toBeNull();
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+// britbox class: a required array sits below the example depth cap.
+const DEEP_SPEC = (() => {
+  let schema: Record<string, unknown> = {
+    type: "object",
+    required: ["scopes"],
+    properties: { scopes: { type: "array", items: { type: "string" } } },
+  };
+  for (let i = 0; i < 12; i += 1) schema = { type: "object", required: ["child"], properties: { child: schema } };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Deep", version: "1" },
+    paths: { "/deep": { get: { operationId: "getDeep", responses: { "200": { description: "ok", content: { "application/json": { schema } } } } } } },
+  });
+})();
+
+// bbc class: a $ref cycle whose required fields are themselves an array and an object.
+const CYCLE_SPEC = `openapi: 3.0.3
+info: { title: Cycle, version: "1" }
+paths:
+  /nodes:
+    get:
+      operationId: getNode
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Node" }
+components:
+  schemas:
+    Node:
+      type: object
+      required: [label, children, meta]
+      properties:
+        label: { type: string }
+        children: { type: array, items: { $ref: "#/components/schemas/Node" } }
+        meta: { $ref: "#/components/schemas/Meta" }
+    Meta:
+      type: object
+      required: [tags]
+      properties:
+        tags: { type: array, items: { type: string } }
+`;
+
+describe("a guarded example still satisfies required", () => {
+  it("carries required objects and arrays past the depth cap and around a cycle", () => {
+    for (const source of [DEEP_SPEC, CYCLE_SPEC]) {
+      const ir = parseOpenApi("guard", source);
+      const op = ir.resources.flatMap((r) => r.operations)[0]!;
+      const value = shapeSuccess(op.success, ir.schemas, { index: 1 });
+      expect(specWireFindings(op.success, value, ir.schemas)).toEqual([]);
+    }
+  });
+});
+
+// bbc class: the declared cursor is a link object, not a bare token.
+const OBJECT_CURSOR_SPEC = `openapi: 3.0.3
+info: { title: Feeds, version: "1" }
+paths:
+  /feeds:
+    get:
+      operationId: listFeeds
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: page_size, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items: { type: object, properties: { id: { type: string } } }
+                  pagination:
+                    type: object
+                    properties:
+                      next:
+                        type: object
+                        required: [href]
+                        properties: { href: { type: string } }
+`;
+
+describe("a served cursor honours its declared type", () => {
+  it("builds the declared object shape instead of writing the bare token", async () => {
+    const ir = parseOpenApi("feeds", OBJECT_CURSOR_SPEC);
+    const op = ir.resources.flatMap((r) => r.operations).find((item) => item.id === "listFeeds")!;
+    const server = await startReferenceServer(ir);
+    try {
+      const page = await fetch(`${server.url}/feeds?page=1&page_size=2`).then((r) => r.json());
+      expect(specWireFindings(op.success, page, ir.schemas)).toEqual([]);
+      const next = (page as { pagination: { next: unknown } }).pagination.next;
+      expect(typeof (next as { href: unknown }).href).toBe("string");
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+// airbyte class: required names json_schema beside a property called jsonSchema,
+// on an object that also forbids extra keys.
+const CONTRADICTORY_REQUIRED_SPEC = `openapi: 3.0.3
+info: { title: Streams, version: "1" }
+paths:
+  /streams:
+    get:
+      operationId: getStream
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [name, json_schema]
+                properties:
+                  name: { type: string }
+                  jsonSchema: { type: object, additionalProperties: true }
+  /open:
+    get:
+      operationId: getOpen
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [json_schema]
+                properties: { name: { type: string } }
+`;
+
+describe("an unsatisfiable required name", () => {
+  it("is dropped where the schema forbids extra keys and kept where it does not", async () => {
+    const ir = parseOpenApi("streams", CONTRADICTORY_REQUIRED_SPEC);
+    const ops = ir.resources.flatMap((r) => r.operations);
+    const closed = ops.find((op) => op.id === "getStream")!;
+    const open = ops.find((op) => op.id === "getOpen")!;
+    expect(resolveSchema(closed.success, ir.schemas)).toMatchObject({ required: ["name"] });
+    expect(resolveSchema(open.success, ir.schemas)).toMatchObject({ required: ["json_schema"] });
+    const server = await startReferenceServer(ir);
+    try {
+      for (const op of [closed, open]) {
+        const path = op.path;
+        const body = await fetch(`${server.url}${path}`).then((r) => r.json());
+        expect(specWireFindings(op.success, body, ir.schemas), op.id).toEqual([]);
+      }
+    } finally {
+      await server.close();
+    }
+  });
+});
