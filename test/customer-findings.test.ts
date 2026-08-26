@@ -130,3 +130,28 @@ describe("fable-review findings stay fixed", () => {
     expect(files["sdk.ts"] ?? "").toContain('"audio/mpeg"');
   });
 });
+
+// CircleCI class: the spec declares Content-Type as a header parameter. Header
+// names are case-insensitive on the wire; the declared value must overwrite the
+// transport default, never join it into "application/json, application/json".
+const HEADER_CASE = JSON.stringify({
+  openapi: "3.0.3", info: { title: "H", version: "1" }, servers: [{ url: "https://h.example" }],
+  paths: { "/keys": { post: {
+    operationId: "createKey",
+    parameters: [{ name: "Content-Type", in: "header", required: true, schema: { type: "string", enum: ["application/json"] } }],
+    requestBody: { content: { "application/json": { schema: { type: "object", properties: { name: { type: "string" } } } } } },
+    responses: { "201": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } } } },
+  } } },
+});
+
+describe("declared header casing", () => {
+  it("sends one content-type when the spec declares the header with its own casing", async () => {
+    const ir = parseOpenApi("h", HEADER_CASE);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const dir = mkdtempSync(join(tmpdir(), "hc-"));
+    writeGenerated(dir, { "sdk.ts": files["sdk.ts"] ?? "" });
+    expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
+    const report = await (await import("../src/check.js")).runLocalCheck(ir, { limit: 5, files });
+    expect(report.claims.find((claim) => claim.id === "1")?.ok).toBe(true);
+  }, 120000);
+});

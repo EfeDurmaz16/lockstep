@@ -2020,7 +2020,9 @@ ${aliases.join("\n")}
 ${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
-        if (value !== undefined) headers[key] = String(value);
+        // Header names are case-insensitive on the wire; a spec-declared
+        // Content-Type must overwrite the transport default, not join it.
+        if (value !== undefined) headers[key.toLowerCase()] = String(value);
       }
     }
     if (opts?.lastEventId !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === "last-event-id")) {
