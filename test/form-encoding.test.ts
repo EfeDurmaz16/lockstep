@@ -11,6 +11,7 @@ import { operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
+import { withFetchTrace } from "../src/wire.js";
 
 const FORM_SPEC = `openapi: 3.0.0
 info: { title: Formy, version: "1" }
@@ -142,6 +143,28 @@ describe("form-urlencoded request bodies", () => {
     } finally {
       if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
       else process.env.LOCKSTEP_BASE_URL = previousUrl;
+      await server.close();
+    }
+  });
+
+  it("records an encoded form body back as pairs", async () => {
+    const ir = parseOpenApi("form", FORM_SPEC);
+    const server = await startReferenceServer(ir);
+    const post = (body: string) =>
+      withFetchTrace(async () =>
+        fetch(`${server.url}/widgets`, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body,
+        }),
+      );
+    try {
+      const filled = await post(new URLSearchParams({ name: "gizmo", color: "blue" }).toString());
+      expect(filled.traces[0]?.requestBody).toEqual({ name: "gizmo", color: "blue" });
+      // An empty form body is an empty object, not the empty string a JSON parse falls back to.
+      const empty = await post("");
+      expect(empty.traces[0]?.requestBody).toEqual({});
+    } finally {
       await server.close();
     }
   });
