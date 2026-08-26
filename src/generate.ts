@@ -43,6 +43,9 @@ const GENERATED_ERROR_TYPES = [
 const JS_CLIENT_MEMBERS = new Set(["request", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["last_request", "last_response"]);
+// The Go client's struct fields and transport method; an operation named after one
+// (an OAuth "Token" endpoint) must not shadow them.
+const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
 
 /** Deterministic suffix so a resource accessor never collides with a built-in client member. */
 function reserveClientMember(name: string, reserved: Set<string>): string {
@@ -2909,12 +2912,35 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
     const cookies = cmd.cookieParams.length
       ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
-    return `    if (resource === ${JSON.stringify(cmd.resource)} && verb === ${JSON.stringify(cmd.verb)}) {
+    return `  if (verb === ${JSON.stringify(cmd.verb)}) {
       const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
       print(result, jsonl, json);
-      return;
+      return true;
     }`;
   });
+
+  // One runner per resource keeps every emitted function small: a single flat
+  // dispatch on a large spec grows past what tsc will flow-analyze (TS2563),
+  // which then degrades inference elsewhere in the file.
+  const runnerName = new Map<string, string>();
+  commands.forEach((cmd) => {
+    if (!runnerName.has(cmd.resource)) runnerName.set(cmd.resource, `run_${runnerName.size}`);
+  });
+  const runnerBodies = new Map<string, string[]>();
+  commands.forEach((cmd, index) => {
+    const list = runnerBodies.get(cmd.resource) ?? [];
+    list.push(switchCases[index] ?? "");
+    runnerBodies.set(cmd.resource, list);
+  });
+  const runnerFns = [...runnerBodies.entries()].map(
+    ([resource, cases]) => `async function ${runnerName.get(resource)}(verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}): Promise<boolean> {
+${cases.join("\n")}
+  return false;
+}`,
+  );
+  const runnerMap = `const RESOURCE_RUNNERS: Record<string, (verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}) => Promise<boolean>> = {
+${[...runnerName.entries()].map(([resource, fn]) => `  ${JSON.stringify(resource)}: ${fn},`).join("\n")}
+};`;
 
   const usedKinds = new Set(commands.flatMap((cmd) => cmd.pathParams.map((p) => p.kind)));
   const cliCoercionHelpers = [
@@ -3045,6 +3071,10 @@ _\${BIN}() {
   process.exit(2);
 }
 
+${runnerFns.join("\n\n")}
+
+${runnerMap}
+
 async function main() {
   const { flags, rest, json, jsonl, help } = parseArgs(process.argv.slice(2));
   const [resource, verb] = rest;
@@ -3068,7 +3098,8 @@ async function main() {
     baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
     token: flags.token || process.env.LOCKSTEP_TOKEN,
   });
-${switchCases.join("\n")}
+  const runner = RESOURCE_RUNNERS[resource];
+  if (runner && (await runner(verb, flags, json, jsonl, client))) return;
   process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
   process.exit(2);
 }
@@ -3085,7 +3116,7 @@ function generateGoSdk(api: ApiIR): string {
   const className = clientClassName(api);
   const methods = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
-      const id = goIdent(op.id);
+      const id = reserveClientMember(goIdent(op.id), GO_CLIENT_MEMBERS);
       const params = op.pathParams.map((p) => `${goIdent(p.name)} string`).join(", ");
       const extra: string[] = [];
       if (op.body) extra.push("body any");
@@ -3186,11 +3217,11 @@ func (c *${className}) request(method, path string, body any, enc string) (any, 
 			boundary := "----lockstepFormBoundary7MA4YWxkTrZu0gW"
 			var mb strings.Builder
 			for _, p := range formPairs(body) {
-				mb.WriteString("--" + boundary + "\r\n")
-				mb.WriteString("Content-Disposition: form-data; name=\"" + p[0] + "\"\r\n\r\n")
-				mb.WriteString(p[1] + "\r\n")
+				mb.WriteString("--" + boundary + "\\r\\n")
+				mb.WriteString("Content-Disposition: form-data; name=\\"" + p[0] + "\\"\\r\\n\\r\\n")
+				mb.WriteString(p[1] + "\\r\\n")
 			}
-			mb.WriteString("--" + boundary + "--\r\n")
+			mb.WriteString("--" + boundary + "--\\r\\n")
 			reader = strings.NewReader(mb.String())
 			contentType = "multipart/form-data; boundary=" + boundary
 		default:
@@ -3449,7 +3480,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
   const token = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
   let origin = "";
   try { origin = new URL(baseUrl).origin; } catch { origin = ""; }
-  return new Promise((resolve, reject) => {
+  return new Promise<unknown>((resolve, reject) => {
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
       env: { LOCKSTEP_BASE_URL: baseUrl },
@@ -3484,7 +3515,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
         else reject(Object.assign(new Error(msg.message), msg.status === undefined ? {} : { status: msg.status }));
       }
     });
-    worker.on("error", (error) => {
+    worker.on("error", (error: Error) => {
       if (settled) return;
       settled = true;
       stop();
@@ -4212,6 +4243,29 @@ function packageSlug(api: ApiIR): string {
   return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
 }
 
+/** The tsconfig a consumer needs to typecheck the kit as-is: the surfaces import
+ *  each other by ".ts" path, so allowImportingTsExtensions is required. The rest
+ *  mirrors the options the compile gate uses, so `tsc -p tsconfig.json` agrees. */
+function generateTsConfig(): string {
+  return `${JSON.stringify(
+    {
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: "ES2022",
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        allowImportingTsExtensions: true,
+        lib: ["ES2022", "DOM", "DOM.Iterable"],
+        skipLibCheck: true,
+      },
+      include: ["*.ts"],
+    },
+    null,
+    2,
+  )}\n`;
+}
+
 function generatePackageJson(api: ApiIR): string {
   const name = packageSlug(api);
   const webhooks = api.webhooks?.events.length
@@ -4232,6 +4286,7 @@ function generatePackageJson(api: ApiIR): string {
       types: "./sdk.ts",
       sideEffects: false,
       engines: { node: ">=22" },
+      devDependencies: { "@types/node": "^22" },
     },
     null,
     2,
@@ -4534,6 +4589,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
     "package.json": generatePackageJson(api),
+    "tsconfig.json": generateTsConfig(),
     "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor),
     "sdk.go": generateGoSdk(api),

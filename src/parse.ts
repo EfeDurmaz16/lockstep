@@ -220,7 +220,10 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
       nullable,
     };
   }
-  if (type === "object" || raw.properties) {
+  // A declared scalar type wins over stray sibling properties (some specs attach
+  // documentation-only properties to a string param); only an object type, or
+  // properties with no type at all, produce an object schema.
+  if (type === "object" || (!type && raw.properties)) {
     const properties: Record<string, Schema> = {};
     const descriptions: Record<string, string> = {};
     const props = isRecord(raw.properties) ? raw.properties : {};
@@ -487,6 +490,11 @@ export function parseOpenApi(
   const entry = existsSync(source) ? resolve(source) : "";
   if (entry) doc = bundleExternalRefs(isRecord(doc) ? doc : {}, entry, overlay?.refs);
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
+  // A YAML file that is not an OpenAPI document must refuse loudly; silently
+  // generating an empty kit from it once overwrote a real output directory.
+  if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
+    throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
+  }
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
