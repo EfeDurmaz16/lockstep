@@ -1,0 +1,5 @@
+{
+  "updated": "2026-08-26",
+  "checkClean": 110,
+  "note": "local census: 116/192 specs pass all four claims; the floor leaves margin for CI timeout flake. Raise it as failure classes get fixed."
+}

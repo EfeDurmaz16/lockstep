@@ -209,6 +209,978 @@
       "file": "corpus/raw/balldontlie.json",
       "kind": "data",
       "why": "tiny public sports API, no auth"
+    },
+    {
+      "name": "guru/1password.com_events",
+      "url": "https://api.apis.guru/v2/specs/1password.com/events/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/1password.com_events.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/1password.local_connect",
+      "url": "https://api.apis.guru/v2/specs/1password.local/connect/1.5.7/openapi.json",
+      "file": "corpus/raw/guru/1password.local_connect.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/6-dot-authentiqio.appspot.com",
+      "url": "https://api.apis.guru/v2/specs/6-dot-authentiqio.appspot.com/6/openapi.json",
+      "file": "corpus/raw/guru/6-dot-authentiqio.appspot.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/ably.io_platform",
+      "url": "https://api.apis.guru/v2/specs/ably.io/platform/1.1.0/openapi.json",
+      "file": "corpus/raw/guru/ably.io_platform.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/ably.net_control",
+      "url": "https://api.apis.guru/v2/specs/ably.net/control/1.0.14/openapi.json",
+      "file": "corpus/raw/guru/ably.net_control.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/abstractapi.com_geolocation",
+      "url": "https://api.apis.guru/v2/specs/abstractapi.com/geolocation/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/abstractapi.com_geolocation.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adobe.com_aem",
+      "url": "https://api.apis.guru/v2/specs/adobe.com/aem/3.7.1-pre.0/openapi.json",
+      "file": "corpus/raw/guru/adobe.com_aem.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_AccountService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/AccountService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_AccountService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BalanceControlService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BalanceControlService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalanceControlService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BalancePlatformConfigurationNotification-v1",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BalancePlatformConfigurationNotification-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformConfigurationNotification-v1.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BalancePlatformPaymentNotification-v1",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BalancePlatformPaymentNotification-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformPaymentNotification-v1.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BalancePlatformReportNotification-v1",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BalancePlatformReportNotification-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformReportNotification-v1.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BalancePlatformService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BalancePlatformService/2/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BalancePlatformTransferNotification-v3",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BalancePlatformTransferNotification-v3/3/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformTransferNotification-v3.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_BinLookupService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/BinLookupService/54/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BinLookupService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_CheckoutService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/CheckoutService/70/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_CheckoutService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_CheckoutUtilityService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/CheckoutUtilityService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_CheckoutUtilityService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_DataProtectionService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/DataProtectionService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_DataProtectionService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_FundService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/FundService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_FundService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_HopService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/HopService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_HopService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_LegalEntityService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/LegalEntityService/3/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_LegalEntityService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_ManagementNotificationService-v1",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/ManagementNotificationService-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_ManagementNotificationService-v1.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_ManagementService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/ManagementService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_ManagementService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_MarketPayNotificationService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/MarketPayNotificationService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_MarketPayNotificationService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_NotificationConfigurationService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/NotificationConfigurationService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_NotificationConfigurationService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_PaymentService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/PaymentService/68/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_PaymentService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_PayoutService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/PayoutService/68/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_PayoutService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_RecurringService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/RecurringService/68/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_RecurringService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_StoredValueService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/StoredValueService/46/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_StoredValueService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_TestCardService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/TestCardService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_TestCardService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_TfmAPIService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/TfmAPIService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_TfmAPIService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/adyen.com_TransferService",
+      "url": "https://api.apis.guru/v2/specs/adyen.com/TransferService/3/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_TransferService.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/agco-ats.com",
+      "url": "https://api.apis.guru/v2/specs/agco-ats.com/v1/openapi.json",
+      "file": "corpus/raw/guru/agco-ats.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/airbyte.local_config",
+      "url": "https://api.apis.guru/v2/specs/airbyte.local/config/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/airbyte.local_config.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/alertersystem.com",
+      "url": "https://api.apis.guru/v2/specs/alertersystem.com/1.6.0/openapi.json",
+      "file": "corpus/raw/guru/alertersystem.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amadeus.com",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/2.2.0/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amadeus.com_amadeus-flight-price-analysis",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/amadeus-flight-price-analysis/1.0.1/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-flight-price-analysis.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amadeus.com_amadeus-location-score",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/amadeus-location-score/1.0.2/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-location-score.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amadeus.com_amadeus-travel-recommendations",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/amadeus-travel-recommendations/1.0.3/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-travel-recommendations.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amadeus.com_amadeus-trip-parser",
+      "url": "https://api.apis.guru/v2/specs/amadeus.com/amadeus-trip-parser/3.0.1/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-trip-parser.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_AWSMigrationHub",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/AWSMigrationHub/2017-05-31/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_AWSMigrationHub.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_accessanalyzer",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/accessanalyzer/2019-11-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_accessanalyzer.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_acm",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/acm/2015-12-08/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_acm.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_acm-pca",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/acm-pca/2017-08-22/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_acm-pca.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_alexaforbusiness",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/alexaforbusiness/2017-11-09/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_alexaforbusiness.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_amp",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/amp/2020-08-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_amp.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_amplify",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/amplify/2017-07-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_amplify.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_amplifybackend",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/amplifybackend/2020-08-11/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_amplifybackend.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_apigateway",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/apigateway/2015-07-09/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apigateway.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_apigatewaymanagementapi",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/apigatewaymanagementapi/2018-11-29/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apigatewaymanagementapi.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_apigatewayv2",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/apigatewayv2/2018-11-29/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apigatewayv2.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_appconfig",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/appconfig/2019-10-09/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appconfig.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_appflow",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/appflow/2020-08-23/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appflow.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_appintegrations",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/appintegrations/2020-07-29/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appintegrations.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_application-autoscaling",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/application-autoscaling/2016-02-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_application-autoscaling.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_application-insights",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/application-insights/2018-11-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_application-insights.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_applicationcostprofiler",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/applicationcostprofiler/2020-09-10/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_applicationcostprofiler.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_appmesh",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/appmesh/2019-01-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appmesh.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_apprunner",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/apprunner/2020-05-15/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apprunner.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_appstream",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/appstream/2016-12-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appstream.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_appsync",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/appsync/2017-07-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appsync.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_athena",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/athena/2017-05-18/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_athena.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_auditmanager",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/auditmanager/2017-07-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_auditmanager.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_autoscaling",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/autoscaling/2011-01-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_autoscaling.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_autoscaling-plans",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/autoscaling-plans/2018-01-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_autoscaling-plans.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_backup",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/backup/2018-11-15/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_backup.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_batch",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/batch/2016-08-10/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_batch.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_braket",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/braket/2019-09-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_braket.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_budgets",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/budgets/2016-10-20/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_budgets.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_ce",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/ce/2017-10-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_ce.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_chime",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/chime/2018-05-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_chime.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloud9",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloud9/2017-09-23/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloud9.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_clouddirectory",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/clouddirectory/2017-01-11/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_clouddirectory.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudformation",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudformation/2010-05-15/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudformation.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudfront",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudfront/2020-05-31/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudfront.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudhsm",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudhsm/2014-05-30/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudhsm.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudhsmv2",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudhsmv2/2017-04-28/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudhsmv2.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudsearch",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudsearch/2013-01-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudsearch.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudsearchdomain",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudsearchdomain/2013-01-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudsearchdomain.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_cloudtrail",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/cloudtrail/2013-11-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudtrail.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_codeartifact",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/codeartifact/2018-09-22/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codeartifact.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_codebuild",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/codebuild/2016-10-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codebuild.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_codecommit",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/codecommit/2015-04-13/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codecommit.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_codedeploy",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/codedeploy/2014-10-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codedeploy.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_codeguru-reviewer",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/codeguru-reviewer/2019-09-19/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codeguru-reviewer.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amazonaws.com_codeguruprofiler",
+      "url": "https://api.apis.guru/v2/specs/amazonaws.com/codeguruprofiler/2019-07-18/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codeguruprofiler.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/amentum.space_atmosphere",
+      "url": "https://api.apis.guru/v2/specs/amentum.space/atmosphere/1.1.1/openapi.json",
+      "file": "corpus/raw/guru/amentum.space_atmosphere.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/anchore.io",
+      "url": "https://api.apis.guru/v2/specs/anchore.io/0.1.20/openapi.json",
+      "file": "corpus/raw/guru/anchore.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apache.org",
+      "url": "https://api.apis.guru/v2/specs/apache.org/2.5.1/openapi.json",
+      "file": "corpus/raw/guru/apache.org.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apacta.com",
+      "url": "https://api.apis.guru/v2/specs/apacta.com/0.0.42/openapi.json",
+      "file": "corpus/raw/guru/apacta.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/api.ebay.com_sell-account",
+      "url": "https://api.apis.guru/v2/specs/api.ebay.com/sell-account/v1.9.0/openapi.json",
+      "file": "corpus/raw/guru/api.ebay.com_sell-account.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/api.gov.uk_vehicle-enquiry",
+      "url": "https://api.apis.guru/v2/specs/api.gov.uk/vehicle-enquiry/1.1.0/openapi.json",
+      "file": "corpus/raw/guru/api.gov.uk_vehicle-enquiry.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/api.video",
+      "url": "https://api.apis.guru/v2/specs/api.video/1/openapi.json",
+      "file": "corpus/raw/guru/api.video.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/api2cart.com",
+      "url": "https://api.apis.guru/v2/specs/api2cart.com/1.1/openapi.json",
+      "file": "corpus/raw/guru/api2cart.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/api2pdf.com",
+      "url": "https://api.apis.guru/v2/specs/api2pdf.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/api2pdf.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apicurio.local_registry",
+      "url": "https://api.apis.guru/v2/specs/apicurio.local/registry/2.4.x/openapi.json",
+      "file": "corpus/raw/guru/apicurio.local_registry.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apidapp.com",
+      "url": "https://api.apis.guru/v2/specs/apidapp.com/2019-02-14T164701Z/openapi.json",
+      "file": "corpus/raw/guru/apidapp.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apideck.com_accounting",
+      "url": "https://api.apis.guru/v2/specs/apideck.com/accounting/9.3.0/openapi.json",
+      "file": "corpus/raw/guru/apideck.com_accounting.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apigee.local_registry",
+      "url": "https://api.apis.guru/v2/specs/apigee.local/registry/0.0.1/openapi.json",
+      "file": "corpus/raw/guru/apigee.local_registry.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apigee.net_marketcheck-cars",
+      "url": "https://api.apis.guru/v2/specs/apigee.net/marketcheck-cars/2.01/openapi.json",
+      "file": "corpus/raw/guru/apigee.net_marketcheck-cars.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apimatic.io",
+      "url": "https://api.apis.guru/v2/specs/apimatic.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/apimatic.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apis.guru",
+      "url": "https://api.apis.guru/v2/specs/apis.guru/2.2.0/openapi.json",
+      "file": "corpus/raw/guru/apis.guru.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apisetu.gov.in_aaharjh",
+      "url": "https://api.apis.guru/v2/specs/apisetu.gov.in/aaharjh/3.0.0/openapi.json",
+      "file": "corpus/raw/guru/apisetu.gov.in_aaharjh.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apispot.io_whois",
+      "url": "https://api.apis.guru/v2/specs/apispot.io/whois/1.0/openapi.json",
+      "file": "corpus/raw/guru/apispot.io_whois.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apiz.ebay.com_commerce-identity",
+      "url": "https://api.apis.guru/v2/specs/apiz.ebay.com/commerce-identity/v1.1.0/openapi.json",
+      "file": "corpus/raw/guru/apiz.ebay.com_commerce-identity.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/appcenter.ms",
+      "url": "https://api.apis.guru/v2/specs/appcenter.ms/v0.1/openapi.json",
+      "file": "corpus/raw/guru/appcenter.ms.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apple.com_app-store-connect",
+      "url": "https://api.apis.guru/v2/specs/apple.com/app-store-connect/1.4.1/openapi.json",
+      "file": "corpus/raw/guru/apple.com_app-store-connect.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/apptigent.com",
+      "url": "https://api.apis.guru/v2/specs/apptigent.com/2021.1.01/openapi.json",
+      "file": "corpus/raw/guru/apptigent.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/appwrite.io_client",
+      "url": "https://api.apis.guru/v2/specs/appwrite.io/client/0.9.3/openapi.json",
+      "file": "corpus/raw/guru/appwrite.io_client.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/archive.org_search",
+      "url": "https://api.apis.guru/v2/specs/archive.org/search/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/archive.org_search.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/arespass.net",
+      "url": "https://api.apis.guru/v2/specs/arespass.net/1.0/openapi.json",
+      "file": "corpus/raw/guru/arespass.net.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/art19.com",
+      "url": "https://api.apis.guru/v2/specs/art19.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/art19.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/asana.com",
+      "url": "https://api.apis.guru/v2/specs/asana.com/1.0/openapi.json",
+      "file": "corpus/raw/guru/asana.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/asuarez.dev_searchly",
+      "url": "https://api.apis.guru/v2/specs/asuarez.dev/searchly/1.0/openapi.json",
+      "file": "corpus/raw/guru/asuarez.dev_searchly.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/atlassian.com_jira",
+      "url": "https://api.apis.guru/v2/specs/atlassian.com/jira/1001.0.0-SNAPSHOT/openapi.json",
+      "file": "corpus/raw/guru/atlassian.com_jira.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/ato.gov.au",
+      "url": "https://api.apis.guru/v2/specs/ato.gov.au/0.0.6/openapi.json",
+      "file": "corpus/raw/guru/ato.gov.au.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/authentiq.io",
+      "url": "https://api.apis.guru/v2/specs/authentiq.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/authentiq.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/autodealerdata.com",
+      "url": "https://api.apis.guru/v2/specs/autodealerdata.com/1.0/openapi.json",
+      "file": "corpus/raw/guru/autodealerdata.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/axesso.de",
+      "url": "https://api.apis.guru/v2/specs/axesso.de/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/axesso.de.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/balldontlie.io",
+      "url": "https://api.apis.guru/v2/specs/balldontlie.io/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/balldontlie.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bbc.com",
+      "url": "https://api.apis.guru/v2/specs/bbc.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bbc.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bbci.co.uk",
+      "url": "https://api.apis.guru/v2/specs/bbci.co.uk/1.0/openapi.json",
+      "file": "corpus/raw/guru/bbci.co.uk.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bclaws.ca_bclaws",
+      "url": "https://api.apis.guru/v2/specs/bclaws.ca/bclaws/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bclaws.ca_bclaws.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/beezup.com",
+      "url": "https://api.apis.guru/v2/specs/beezup.com/2.0/openapi.json",
+      "file": "corpus/raw/guru/beezup.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/betfair.com",
+      "url": "https://api.apis.guru/v2/specs/betfair.com/1.0.1423/openapi.json",
+      "file": "corpus/raw/guru/betfair.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bhagavadgita.io",
+      "url": "https://api.apis.guru/v2/specs/bhagavadgita.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/bhagavadgita.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/biapi.pro",
+      "url": "https://api.apis.guru/v2/specs/biapi.pro/2.0/openapi.json",
+      "file": "corpus/raw/guru/biapi.pro.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bigdatacloud.net",
+      "url": "https://api.apis.guru/v2/specs/bigdatacloud.net/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bigdatacloud.net.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bigoven.com",
+      "url": "https://api.apis.guru/v2/specs/bigoven.com/partner/openapi.json",
+      "file": "corpus/raw/guru/bigoven.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bigredcloud.com",
+      "url": "https://api.apis.guru/v2/specs/bigredcloud.com/v1/openapi.json",
+      "file": "corpus/raw/guru/bigredcloud.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bikewise.org",
+      "url": "https://api.apis.guru/v2/specs/bikewise.org/v2/openapi.json",
+      "file": "corpus/raw/guru/bikewise.org.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/billbee.io",
+      "url": "https://api.apis.guru/v2/specs/billbee.io/v1/openapi.json",
+      "file": "corpus/raw/guru/billbee.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/billingo.hu",
+      "url": "https://api.apis.guru/v2/specs/billingo.hu/3.0.7/openapi.json",
+      "file": "corpus/raw/guru/billingo.hu.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bintable.com",
+      "url": "https://api.apis.guru/v2/specs/bintable.com/1.0.0-oas3/openapi.json",
+      "file": "corpus/raw/guru/bintable.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bitbucket.org",
+      "url": "https://api.apis.guru/v2/specs/bitbucket.org/2.0/openapi.json",
+      "file": "corpus/raw/guru/bitbucket.org.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/biztoc.com",
+      "url": "https://api.apis.guru/v2/specs/biztoc.com/v1/openapi.json",
+      "file": "corpus/raw/guru/biztoc.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bluemix.net_containers",
+      "url": "https://api.apis.guru/v2/specs/bluemix.net/containers/3.0.0/openapi.json",
+      "file": "corpus/raw/guru/bluemix.net_containers.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/botify.com",
+      "url": "https://api.apis.guru/v2/specs/botify.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/botify.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/botschaft.local",
+      "url": "https://api.apis.guru/v2/specs/botschaft.local/0.1.0/openapi.json",
+      "file": "corpus/raw/guru/botschaft.local.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/box.com",
+      "url": "https://api.apis.guru/v2/specs/box.com/2.0.0/openapi.json",
+      "file": "corpus/raw/guru/box.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/brainbi.net",
+      "url": "https://api.apis.guru/v2/specs/brainbi.net/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/brainbi.net.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/braze.com",
+      "url": "https://api.apis.guru/v2/specs/braze.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/braze.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/brex.io",
+      "url": "https://api.apis.guru/v2/specs/brex.io/2021.12/openapi.json",
+      "file": "corpus/raw/guru/brex.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/britbox.co.uk",
+      "url": "https://api.apis.guru/v2/specs/britbox.co.uk/3.730.300-ref-1-39-0/openapi.json",
+      "file": "corpus/raw/guru/britbox.co.uk.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bulksms.com",
+      "url": "https://api.apis.guru/v2/specs/bulksms.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bulksms.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bungie.net",
+      "url": "https://api.apis.guru/v2/specs/bungie.net/2.18.0/openapi.json",
+      "file": "corpus/raw/guru/bungie.net.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/bunq.com",
+      "url": "https://api.apis.guru/v2/specs/bunq.com/1.0/openapi.json",
+      "file": "corpus/raw/guru/bunq.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/byautomata.io",
+      "url": "https://api.apis.guru/v2/specs/byautomata.io/1.0.1/openapi.json",
+      "file": "corpus/raw/guru/byautomata.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/c19qrserver.local",
+      "url": "https://api.apis.guru/v2/specs/c19qrserver.local/1.1/openapi.json",
+      "file": "corpus/raw/guru/c19qrserver.local.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/callfire.com",
+      "url": "https://api.apis.guru/v2/specs/callfire.com/V2/openapi.json",
+      "file": "corpus/raw/guru/callfire.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/calorieninjas.com",
+      "url": "https://api.apis.guru/v2/specs/calorieninjas.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/calorieninjas.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/canada-holidays.ca",
+      "url": "https://api.apis.guru/v2/specs/canada-holidays.ca/1.8.0/openapi.json",
+      "file": "corpus/raw/guru/canada-holidays.ca.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/cdcgov.local_prime-data-hub",
+      "url": "https://api.apis.guru/v2/specs/cdcgov.local/prime-data-hub/0.2.0-oas3/openapi.json",
+      "file": "corpus/raw/guru/cdcgov.local_prime-data-hub.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/chaingateway.io",
+      "url": "https://api.apis.guru/v2/specs/chaingateway.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/chaingateway.io.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/change.local",
+      "url": "https://api.apis.guru/v2/specs/change.local/v1/openapi.json",
+      "file": "corpus/raw/guru/change.local.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/chompthis.com",
+      "url": "https://api.apis.guru/v2/specs/chompthis.com/1.0.0-oas3/openapi.json",
+      "file": "corpus/raw/guru/chompthis.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/circl.lu_hashlookup",
+      "url": "https://api.apis.guru/v2/specs/circl.lu/hashlookup/1.2/openapi.json",
+      "file": "corpus/raw/guru/circl.lu_hashlookup.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/circleci.com",
+      "url": "https://api.apis.guru/v2/specs/circleci.com/v1/openapi.json",
+      "file": "corpus/raw/guru/circleci.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/circuitsandbox.net",
+      "url": "https://api.apis.guru/v2/specs/circuitsandbox.net/2.9.235/openapi.json",
+      "file": "corpus/raw/guru/circuitsandbox.net.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/clever-cloud.com",
+      "url": "https://api.apis.guru/v2/specs/clever-cloud.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/clever-cloud.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/clever.com",
+      "url": "https://api.apis.guru/v2/specs/clever.com/1.2.0/openapi.json",
+      "file": "corpus/raw/guru/clever.com.json",
+      "kind": "guru"
+    },
+    {
+      "name": "guru/clickmeter.com",
+      "url": "https://api.apis.guru/v2/specs/clickmeter.com/v2/openapi.json",
+      "file": "corpus/raw/guru/clickmeter.com.json",
+      "kind": "guru"
     }
   ]
 }

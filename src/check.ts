@@ -235,17 +235,32 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             callTool?: (name: string, args: Record<string, unknown>) => Promise<{ content: { text: string }[]; isError?: boolean }>;
           };
           for (const call of calls) {
-            const got = await sdkValue(client, call);
+            // A comparable call can still blow up at runtime (the client builds a
+            // path the reference server never routes). That is a red claim with a
+            // cause, never a crash that eats the whole report.
+            let got: unknown;
+            try {
+              got = await sdkValue(client, call);
+            } catch (error) {
+              const cause = `${call.resource} ${call.verb} threw ${error instanceof Error ? error.message : String(error)}`;
+              cliFails.push(cause);
+              mcpFails.push(cause);
+              continue;
+            }
             const cli = await runProcess(process.execPath, [join(dir, "cli.js"), ...call.cliArgs], env);
             if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
             else if (cli.stdout !== `${JSON.stringify(got)}\n`) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
-            if (classicMcp) {
-              const result = await mcpMod.callTool?.(call.toolName, call.toolArgs);
-              const text = result?.isError ? undefined : result?.content[0]?.text;
-              if (text !== JSON.stringify(got)) mcpFails.push(`${call.toolName} tool JSON did not match the SDK`);
-            } else {
-              const exec = await mcpMod.execute?.(`async () => ${call.tsExpr}`);
-              if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);
+            try {
+              if (classicMcp) {
+                const result = await mcpMod.callTool?.(call.toolName, call.toolArgs);
+                const text = result?.isError ? undefined : result?.content[0]?.text;
+                if (text !== JSON.stringify(got)) mcpFails.push(`${call.toolName} tool JSON did not match the SDK`);
+              } else {
+                const exec = await mcpMod.execute?.(`async () => ${call.tsExpr}`);
+                if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);
+              }
+            } catch (error) {
+              mcpFails.push(`${call.resource} ${call.verb} threw ${error instanceof Error ? error.message : String(error)}`);
             }
           }
         } finally {

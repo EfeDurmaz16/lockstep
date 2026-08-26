@@ -1,0 +1,39 @@
+name: corpus
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.9"
+      - run: uv python install 3.9 3.13
+      - run: corepack enable
+      - run: pnpm install
+      - run: pnpm build
+      - uses: actions/cache@v4
+        with:
+          path: corpus/raw
+          key: corpus-raw-${{ hashFiles('corpus/manifest.json') }}
+      - run: pnpm corpus:fetch
+      - name: strict-compile every corpus spec (L1)
+        run: pnpm corpus:compile > compile.txt && cat compile.txt
+      - name: four-claims check every corpus spec (L2)
+        run: pnpm corpus:check --jobs 4 --timeout 300 --min-clean $(node -p "require('./corpus/baseline.json').checkClean") > check.txt; status=$?; cat check.txt; exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-report
+          path: |
+            compile.txt
+            check.txt
