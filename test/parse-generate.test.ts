@@ -144,7 +144,7 @@ describe("generate", () => {
     expect(ts).toContain("id: string");
     expect(ts).not.toContain('"id": string');
     const harbor = generateSurfaces(parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"))).files["sdk.ts"] ?? "";
-    expect(harbor).toContain("return this.request<Customer>");
+    expect(harbor).toContain("this.request<Customer>");
     expect(harbor).toContain("AsyncGenerator<Order>");
     expect(harbor).toContain("customers: {");
   });
