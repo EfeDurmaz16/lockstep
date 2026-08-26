@@ -22,6 +22,8 @@ import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, p
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
+const TRANSPORT_HEADERS = new Set(["content-type", "accept", "authorization"]);
+
 const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 type Json = Record<string, unknown>;
@@ -178,6 +180,10 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
     const discriminator = discriminatorFrom(raw, inner.kind === "union" ? inner.variants : [inner]);
     if (inner.kind === "union") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
     if (inner.kind === "object") return { ...inner, nullable, discriminator: discriminator ?? inner.discriminator };
+    // The OpenAPI 3.0 nullable-ref idiom: nullable: true beside allOf: [$ref].
+    // Dropping the flag made the typed surface lie and opt-in validation throw
+    // on a legitimate null.
+    if (inner.kind === "ref" && nullable) return { ...inner, nullable: true };
     return inner;
   }
   if (Array.isArray(raw.allOf) && raw.allOf.length > 1) {
@@ -629,7 +635,11 @@ export function parseOpenApi(
         };
         if (loc === "path") pathParams.push(parsed);
         if (loc === "query") queryParams.push(parsed);
-        if (loc === "header") headerParams.push(parsed);
+        // OpenAPI 3: a header parameter named Content-Type, Accept, or
+        // Authorization SHALL be ignored; the transport owns those, and a
+        // converter-emitted copy would fight it (a multipart op with a declared
+        // Content-Type has no boundary to declare).
+        if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") body = schema;
       }

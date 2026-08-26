@@ -91,3 +91,26 @@ describe("dispatch keys gate the route and the diff", () => {
     expect(report.mismatches.some((row) => row.cause.includes("missing dispatch header X-Amz-Target"))).toBe(true);
   });
 });
+
+// Review F-1: a converter-emitted Content-Type header parameter on a multipart
+// op would fight the transport (it has no boundary to declare). OpenAPI says
+// such parameters SHALL be ignored, and the transport owns the header.
+const MULTIPART_WITH_CT_PARAM = JSON.stringify({
+  openapi: "3.0.3", info: { title: "C", version: "1.0.0" }, servers: [{ url: "https://c.example" }],
+  paths: { "/files": { post: {
+    operationId: "createFile",
+    parameters: [{ name: "Content-Type", in: "header", required: true, schema: { type: "string", enum: ["multipart/form-data"] } }],
+    requestBody: { required: true, content: { "multipart/form-data": { schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } } } },
+    responses: { "201": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } } } },
+  } } },
+});
+
+describe("transport-owned header parameters are ignored", () => {
+  it("passes all four claims when the spec declares Content-Type beside a multipart body", async () => {
+    const ir = parseOpenApi("c", MULTIPART_WITH_CT_PARAM);
+    expect(ir.resources.flatMap((resource) => resource.operations).every((op) => op.headerParams.length === 0)).toBe(true);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const report = await runLocalCheck(ir, { limit: 5, files });
+    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+  }, 120000);
+});

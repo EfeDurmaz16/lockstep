@@ -68,7 +68,7 @@ export type Schema =
       nullable: boolean;
       discriminator?: Discriminator;
     }
-  | { kind: "ref"; name: string }
+  | { kind: "ref"; name: string; nullable?: boolean }
   | { kind: "any" };
 
 export interface Param {
@@ -357,5 +357,7 @@ export function identityPathParam(op: Operation): string | undefined {
 }
 
 export function schemaNullable(schema: Schema): boolean {
-  return schema.kind !== "any" && schema.kind !== "ref" && schema.nullable;
+  if (schema.kind === "any") return false;
+  if (schema.kind === "ref") return Boolean(schema.nullable);
+  return schema.nullable;
 }

@@ -1,4 +1,5 @@
 import type { ApiIR, AuthScheme, Operation, OperationKind, Param, Resource, Schema, WebhookAlgorithm } from "./ir.js";
+import { kitValidationTables, pyValidationSource, qualifiesForValidation, tsValidationSource } from "./kit-validate.js";
 import { IDEMPOTENCY_HEADER, SAFE_METHODS, operationsOf } from "./ir.js";
 import { FORM_MARSHAL_TS } from "./formbody.js";
 import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./ident.js";
@@ -19,6 +20,7 @@ import {
   operationUnitKey,
   type LockDocs,
   type Lockfile,
+  recordAliases,
 } from "./lockfile.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
@@ -36,7 +38,7 @@ const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
  */
 const GENERATED_ERROR_TYPES = [
   "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
-  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError", "GraphqlError",
+  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError", "GraphqlError", "ValidationError",
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
@@ -103,7 +105,7 @@ function authLabel(api: ApiIR): string {
 function tsApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+    return "    if (this.options.token) headers.authorization = this.options.token.includes(\" \") ? this.options.token : `Bearer ${this.options.token}`;\n";
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `    if (this.options.token) url.searchParams.set(${JSON.stringify(auth.name)}, this.options.token);\n`;
@@ -117,13 +119,13 @@ function tsApplyAuth(api: ApiIR): string {
   if (auth.kind === "basic") {
     return `    if (this.options.token) headers.authorization = \`Basic \${btoa(this.options.token.includes(":") ? this.options.token : \`\${this.options.token}:\`)}\`;\n`;
   }
-  return "    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;\n";
+  return "    if (this.options.token) headers.authorization = this.options.token.includes(\" \") ? this.options.token : `Bearer ${this.options.token}`;\n";
 }
 
 function pyApplyAuth(api: ApiIR): string {
   const auth = authOf(api);
   if (auth.kind === "none") {
-    return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
+    return `        if self._token:\n            headers["authorization"] = self._token if " " in self._token else f"Bearer {self._token}"`;
   }
   if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
     return `        if self._token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self._token})`;
@@ -137,7 +139,7 @@ function pyApplyAuth(api: ApiIR): string {
   if (auth.kind === "basic") {
     return `        if self._token:\n            import base64\n            raw = self._token if ":" in self._token else f"{self._token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
   }
-  return `        if self._token:\n            headers["authorization"] = f"Bearer {self._token}"`;
+  return `        if self._token:\n            headers["authorization"] = self._token if " " in self._token else f"Bearer {self._token}"`;
 }
 
 function goApplyAuth(api: ApiIR): string {
@@ -257,7 +259,7 @@ function namedType(schema: Schema, aliases: Map<string, string>): string | undef
 }
 
 function withTsNull(schema: Schema, inner: string): string {
-  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable || /\| null\b/.test(inner)) return inner;
+  if (schema.kind === "any" || !schema.nullable || /\| null\b/.test(inner)) return inner;
   return `${inner} | null`;
 }
 
@@ -420,7 +422,7 @@ function pyNamedType(
 }
 
 function withPyNone(schema: Schema, inner: string, pep604: boolean): string {
-  if (schema.kind === "any" || schema.kind === "ref" || !schema.nullable) return inner;
+  if (schema.kind === "any" || !schema.nullable) return inner;
   if (inner.includes("| None") || inner.startsWith("Optional[")) return inner;
   return pyOptional(inner, pep604);
 }
@@ -713,15 +715,27 @@ function aliasIdent(raw: string, lang: "js" | "py"): string {
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
 function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py"): string {
   const hint = lastPathHint(op);
-  // The authored operationId sits after the path hints so established aliases
-  // never move, and before the compact-path fallback so a dispatch family
-  // (fifteen AWS ops on POST /) reads as describeCertificate, not post_7.
+  // When the preferred verb is taken, the author's own operationId names the
+  // sibling better than a bare HTTP method ever does: a two-op dispatch family
+  // reads create + deleteWidget, not create + post.
+  // The authored id supplies the words; the surface keeps the house style, so
+  // add_selected_repo becomes addSelectedRepo on the js surface, not a leak of
+  // the vendor's casing.
+  // The authored id supplies the words; each surface keeps its own house
+  // style: addSelectedRepo on js, add_selected_repo on py.
+  const authored = !op.idAuthored
+    ? ""
+    : lang === "py"
+      ? camelToSnake(op.id)
+      : op.id
+          .replace(/[-_]+([A-Za-z0-9])/g, (_, ch: string) => ch.toUpperCase())
+          .replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase());
   const candidates = [
     preferred,
+    authored,
     op.method,
     hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
     hint ? `${op.method}${pascalSeg(hint)}` : "",
-    op.idAuthored ? op.id : "",
     `${op.method}${compactPathIdent(op.path)}`,
   ].filter(Boolean);
   for (const raw of candidates) {
@@ -781,6 +795,23 @@ function opKey(resource: Resource, op: Operation): string {
   return `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
 }
 
+/** The lockfile in force while this api's surfaces are emitted. Set once by
+ *  generateSurfaces; every alias-map call site then sees the same pins without
+ *  threading a parameter through twelve signatures. */
+const lockForAliases = new WeakMap<ApiIR, Lockfile>();
+
+export function setLockForAliases(api: ApiIR, lock?: Lockfile): void {
+  if (lock) lockForAliases.set(api, lock);
+  else lockForAliases.delete(api);
+}
+
+function pinnedAlias(api: ApiIR, op: Operation, lang: "js" | "py"): string | undefined {
+  const lock = lockForAliases.get(api);
+  if (!lock) return undefined;
+  const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
+  return unit?.alias?.[lang];
+}
+
 function resourceAliasMaps(
   api: ApiIR,
   lang: "js" | "py",
@@ -798,6 +829,22 @@ function resourceAliasMaps(
       if (!usedByNs.has(ns)) usedByNs.set(ns, new Set());
     }
   }
+  // Locked aliases are reserved before anything else so an unlocked sibling's
+  // fallback can never steal an established name.
+  for (const row of rows) {
+    const pinned = pinnedAlias(api, row.op, lang);
+    if (pinned === undefined) continue;
+    // A hand-edited or corrupt lock must not smuggle a non-identifier or a
+    // reserved member onto the surface; a pin the sanitizer would rewrite is
+    // ignored and the ladder re-derives.
+    if (aliasIdent(pinned, lang) !== pinned) continue;
+    if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
+    const used = usedByNs.get(row.ns);
+    if (used && !used.has(pinned)) {
+      used.add(pinned);
+      out.set(opKey(row.resource, row.op), pinned);
+    }
+  }
   for (const row of rows) {
     if (isPageable(row.op)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
@@ -811,6 +858,7 @@ function resourceAliasMaps(
     }
   }
   for (const { resource, op, ns } of rows) {
+    if (out.has(opKey(resource, op))) continue;
     const used = usedByNs.get(ns) ?? new Set<string>();
     let preferred = resourceAlias(op, lang, naming);
     if (lang === "py") preferred = pyIdent(preferred);
@@ -1609,7 +1657,11 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     const events: unknown[] = [];
     for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
     return events;`
-        : `    return ${call};`;
+        : qualifiesForValidation(op)
+          ? `    const value = await ${call};
+    if (this.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
+    return value;`
+          : `    return ${call};`;
       return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
@@ -1849,7 +1901,9 @@ ${logicalReturn}`;
     ? `const GRAPHQL_DOCUMENTS: Record<string, string> = ${JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)};\n\n`
     : "";
 
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  const validationTables = kitValidationTables(api);
+  const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${validationHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -1988,8 +2042,8 @@ export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
 ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
-  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number };
-  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) {
+  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> };
+  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> }) {
     this.options = options;
 ${aliases.join("\n")}
   }
@@ -2017,7 +2071,8 @@ ${aliases.join("\n")}
     const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
     // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
     const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;
-${tsApplyAuth(api)}    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
+${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.headers ?? {})) headers[key.toLowerCase()] = value;
+    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         // Header names are case-insensitive on the wire; a spec-declared
@@ -2136,6 +2191,8 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
 ${pyApplyAuth(api)}
+        for key, value in self._default_headers.items():
+            headers[key.lower()] = str(value)
         data = None
         wire_body = body
         if graphql_query is not None:
@@ -2186,6 +2243,8 @@ ${pyApplyAuth(api)}
   const className = clientClassName(api);
   const typeAliases = pySchemaAliases(api);
   const ids = methodIds(api, "py", sanitize, naming);
+  const pyValidationTables = kitValidationTables(api);
+  const pyValidationHelper = pyValidationTables ? pyValidationSource(pyValidationTables) : "";
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
   const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
@@ -2258,7 +2317,9 @@ ${pyApplyAuth(api)}
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
-${lie}        return data`;
+${qualifiesForValidation(op) ? `        if self._validate:
+            _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
+` : ""}${lie}        return data`;
       }),
     );
   const methods = emitOps(false);
@@ -2592,7 +2653,7 @@ def _retry_after_ms(headers: object) -> ${opt("float")}:
         return None
 
 
-class ApiError(RuntimeError):
+${pyValidationHelper}class ApiError(RuntimeError):
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None) -> None:
         self.status = status
         self.body = body
@@ -2730,7 +2791,9 @@ def _retry_delay(attempt: int, headers: object) -> float:
 
 
 class ${className}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
+        self._validate = validate
+        self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
@@ -2846,7 +2909,9 @@ ${syncStreamHelpers.join("\n\n")}
 
 
 class ${asyncClassName}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
+        self._validate = validate
+        self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self.max_retries = max_retries
@@ -4244,7 +4309,7 @@ function generateDocs(api: ApiIR): string {
       "## Use",
       "",
       auth
-        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file."
+        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
         : "Install from this folder. This API does not declare authentication.",
       "",
       "```bash",
@@ -4331,6 +4396,14 @@ function generateDocs(api: ApiIR): string {
     );
   }
   lines.push(...errorDocs());
+  if (kitValidationTables(api)) {
+    lines.push(
+      "## Validation",
+      "",
+      "Off by default: the typed surface already says what the server promised. Pass `validate: true` (TypeScript) or `validate=True` (Python) to the constructor and every JSON response is checked against the spec's success schema; a missing required field or a retyped value throws `ValidationError` naming the path. Unknown extra fields pass. Streams, GraphQL, and responses with a vendor-specific success media type are not validated.",
+      "",
+    );
+  }
   lines.push(...idempotencyDocs(api));
   lines.push(
     "## Ownership",
@@ -4925,7 +4998,15 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const sanitize = options?.sanitizeIds !== false;
   const pythonFloor = parsePythonFloor(options?.pythonFloor).text;
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
+  setLockForAliases(api, options?.lockfile);
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
+  // The written lock pins the surfaces' final aliases; computing the maps here
+  // is deterministic and identical to what the emitters below derive.
+  {
+    const jsAliases = resourceAliasMaps(api, "js", sanitize, methodIds(api, "js", sanitize, naming), naming);
+    const pyAliases = resourceAliasMaps(api, "py", sanitize, methodIds(api, "py", sanitize, naming), naming);
+    recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
+  }
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),

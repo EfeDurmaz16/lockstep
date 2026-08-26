@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ApiIR, Operation } from "./ir.js";
+import type { ApiIR, Operation, Resource } from "./ir.js";
 import { nameOperation, type NamingOverlay } from "./semantic-name.js";
 
 export const LOCKFILE_NAME = "lockstep.lock";
@@ -21,6 +21,9 @@ export interface LockUnit {
   sourceHash: string;
   resource?: string;
   method?: string;
+  /** The final surface alias per language: what the collision ladder settled
+   *  on. Pinned so a regenerate never renames an established member. */
+  alias?: { js?: string; py?: string };
   httpMethod?: string;
   path?: string;
   docs?: LockDocs;
@@ -117,6 +120,13 @@ function parseUnit(key: string, raw: unknown): LockUnit {
     sourceHash: rec.sourceHash,
     resource: typeof rec.resource === "string" ? rec.resource : undefined,
     method: typeof rec.method === "string" ? rec.method : undefined,
+    alias:
+      rec.alias && typeof rec.alias === "object" && !Array.isArray(rec.alias)
+        ? {
+            js: typeof (rec.alias as Record<string, unknown>).js === "string" ? ((rec.alias as Record<string, unknown>).js as string) : undefined,
+            py: typeof (rec.alias as Record<string, unknown>).py === "string" ? ((rec.alias as Record<string, unknown>).py as string) : undefined,
+          }
+        : undefined,
     httpMethod: typeof rec.httpMethod === "string" ? rec.httpMethod : undefined,
     path: typeof rec.path === "string" ? rec.path : undefined,
     docs: parseDocs(rec.docs),
@@ -149,8 +159,34 @@ function parseDocs(raw: unknown): LockDocs | undefined {
   };
 }
 
+/** Serialized field order is fixed so the lock is byte-deterministic no matter
+ *  which path (fresh build, parse, post-hoc alias stamp) assembled a unit. */
+function canonicalUnit(unit: LockUnit): LockUnit {
+  return {
+    kind: unit.kind,
+    key: unit.key,
+    sourceHash: unit.sourceHash,
+    ...(unit.resource !== undefined ? { resource: unit.resource } : {}),
+    ...(unit.method !== undefined ? { method: unit.method } : {}),
+    ...(unit.alias !== undefined ? { alias: unit.alias } : {}),
+    ...(unit.httpMethod !== undefined ? { httpMethod: unit.httpMethod } : {}),
+    ...(unit.path !== undefined ? { path: unit.path } : {}),
+    ...(unit.docs !== undefined ? { docs: unit.docs } : {}),
+    polishVersion: unit.polishVersion,
+    modelId: unit.modelId,
+    promptHash: unit.promptHash,
+  };
+}
+
 export function formatLockfile(lock: Lockfile): string {
-  return `${JSON.stringify(lock, null, 2)}\n`;
+  const canonical: Lockfile = {
+    format: lock.format,
+    polishVersion: lock.polishVersion,
+    modelId: lock.modelId,
+    promptHash: lock.promptHash,
+    units: Object.fromEntries(Object.entries(lock.units).map(([key, unit]) => [key, canonicalUnit(unit)])),
+  };
+  return `${JSON.stringify(canonical, null, 2)}\n`;
 }
 
 export function lookupUnit(lock: Lockfile | undefined, key: string, sourceHash: string): LockUnit | undefined {
@@ -197,6 +233,32 @@ export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverl
     }
   }
   return { resources, methods, errors: policy?.errors };
+}
+
+
+/** Stamp the surfaces' final aliases onto the lock. Called by generateSurfaces
+ *  after the alias maps exist; a reused unit keeps its pinned alias. */
+export function recordAliases(
+  lock: Lockfile,
+  api: ApiIR,
+  aliasOf: (resource: Resource, op: Operation, lang: "js" | "py") => string | undefined,
+): void {
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      const unit = lock.units[operationUnitKey(op.method, op.path, op.id)];
+      if (!unit) continue;
+      const js = aliasOf(resource, op, "js");
+      const py = aliasOf(resource, op, "py");
+      // A fresh copy: reused units are the caller's own objects and must not
+      // be rewritten under them.
+      if (js || py) {
+        lock.units[operationUnitKey(op.method, op.path, op.id)] = {
+          ...unit,
+          alias: { js: js ?? unit.alias?.js, py: py ?? unit.alias?.py },
+        };
+      }
+    }
+  }
 }
 
 export function buildLockfile(api: ApiIR, options?: { naming?: NamingOverlay; lockfile?: Lockfile }): Lockfile {

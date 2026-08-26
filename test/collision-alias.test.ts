@@ -18,9 +18,10 @@ describe("resource alias collisions", () => {
     const aliases = nestedAliases(ts, "widgets");
 
     expect(aliases).toContain("update");
-    expect(aliases).toContain("patch");
+    // The sibling PATCH takes the author's own name over a bare HTTP method.
+    expect(aliases).toContain("patchWidget");
     expect(aliases).toContain("get");
-    expect(aliases.some((name) => name === "getAlgorithm" || name === "algorithm")).toBe(true);
+    expect(aliases.some((name) => name === "getWidgetAlgorithm" || name === "getAlgorithm" || name === "algorithm")).toBe(true);
     expect(aliases.every((name) => !/_\d+$/.test(name))).toBe(true);
     expect(ts).not.toMatch(/widgets_update_\d/);
     expect(ts).not.toMatch(/widgets_get_\d/);
@@ -40,5 +41,25 @@ describe("resource alias collisions", () => {
     expect(py).toContain("list=self.exchanges_2");
     expect(cli).toContain("client.exchanges_2(");
     expect(cli).not.toContain("client.exchanges(");
+  });
+});
+
+// Delta-review F4: the authored id supplies the words, each surface keeps its
+// own house style. The py member stays snake_case.
+const AUTHORED_STYLE = JSON.stringify({
+  openapi: "3.0.3", info: { title: "S", version: "1" }, servers: [{ url: "https://s.example" }],
+  paths: {
+    "/#Action=DescribeAlpha": { post: { operationId: "describe_alpha", parameters: [{ name: "Action", in: "query", required: true, schema: { type: "string", enum: ["DescribeAlpha"] } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } } } },
+    "/#Action=DescribeBeta": { post: { operationId: "describe_beta", parameters: [{ name: "Action", in: "query", required: true, schema: { type: "string", enum: ["DescribeBeta"] } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } } } },
+  },
+});
+
+describe("authored aliases keep each surface's house style", () => {
+  it("camelizes on js and snake_cases on py", () => {
+    const ir = parseOpenApi("s", AUTHORED_STYLE);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).toMatch(/describe(Alpha|Beta): \(/);
+    expect(files["sdk.py"]).toMatch(/describe_(alpha|beta)=/);
+    expect(files["sdk.py"]).not.toMatch(/describe(Alpha|Beta)=/);
   });
 });

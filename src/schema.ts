@@ -10,7 +10,12 @@ export function resolveSchema(
   const target = schemas[schema.name];
   if (!target) return schema;
   seen.add(schema.name);
-  return resolveSchema(target, schemas, seen);
+  const resolved = resolveSchema(target, schemas, seen);
+  // A nullable ref resolves to a nullable view of its target.
+  if (schema.nullable && resolved.kind !== "any" && resolved.kind !== "ref" && !resolved.nullable) {
+    return { ...resolved, nullable: true };
+  }
+  return resolved;
 }
 
 /** What a `$ref` the document never declares compiles to. `resolveSchema` hands such a ref

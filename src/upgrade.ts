@@ -57,6 +57,9 @@ export function applyUpgrade(
         ...old,
         method: unit.method,
         resource: unit.resource,
+        // The accepted name must reach the surface: the old pinned alias would
+        // otherwise reserve the rejected spelling ahead of the ladder.
+        alias: undefined,
       };
       accepted.push(change);
       continue;
