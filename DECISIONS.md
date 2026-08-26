@@ -769,3 +769,21 @@ operations are unaffected.
 One latent crash surfaced on the way: `asObject` (`src/schema.ts`) recursed forever on a
 ref cycle through union variants. It never terminated on large specs like Atlas; a seen-set
 cycle guard closes it, which is what lets the Atlas kit generate at all.
+
+## GraphQL generation landed, and the errors follow GraphQL's own semantics (2026-08-26)
+
+The 2026-08-24 boundary ("GraphQL stops before generation") is deleted. The emitters honor
+`Operation.graphql`: the client sends `POST {query, variables}` from a per-operation document
+table, unwraps `data[field]`, and the four claims run against the GraphQL reference server.
+Linear and GitHub full schemas strict-compile; the Linear slice passes all four claims.
+
+Error semantics match GraphQL, not REST: a response with `errors` beside usable partial
+`data` RETURNS the data and attaches the errors to `lastResponse.graphqlErrors`; only a
+response with no usable data throws the typed `GraphqlError`. Chosen over throw-on-any-error
+because partial data is a first-class GraphQL outcome, and over returning an envelope
+because it would change every method's return type.
+
+Naming comes from the type graph and the field, never the route: every GraphQL op shares
+POST /graphql, so the path classifier cannot tell them apart. The SDL front end's resource
+grouping wins, and the field name is the method. A variables object with no required keys
+makes the body optional, so the documented no-argument call compiles and runs.

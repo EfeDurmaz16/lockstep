@@ -5,6 +5,7 @@ import { nameOperation } from "./semantic-name.js";
 export type CallStyle = "lockstep" | "kwargs";
 
 export interface AdapterRoute {
+  graphql?: boolean;
   operationId: string;
   resource: string;
   altResources?: string[];
@@ -54,7 +55,9 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
     resource.operations.map((op) => {
       const legacyResource = jsIdent(resource.name);
       const legacyMethod = uniqueKind(resource, op);
-      const named = nameOperation(op);
+      // A GraphQL op's route is always POST /graphql; the SDL front end already
+      // named the resource, and the field is the method (mirrors surfaceNs).
+      const named = op.graphql ? { resource: resource.name, method: jsIdent(op.graphql.field) } : nameOperation(op);
       const method = named.method;
       const tail = camelTail(op.id);
       const alts = [
@@ -63,6 +66,7 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
       return {
         operationId: op.id,
         resource: named.resource,
+        graphql: Boolean(op.graphql),
         altResources: legacyResource === named.resource ? [] : [legacyResource],
         method,
         directMethods: {
@@ -124,7 +128,9 @@ export function pickFunction(client: Record<string, unknown>, route: AdapterRout
 export function lockstepArgs(route: AdapterRoute, call: AdapterCall): unknown[] {
   const args = call.args ?? {};
   const out: unknown[] = route.pathParams.map((name) => args[name]);
-  if (route.hasBody) out.push(call.body);
+  // A GraphQL op has no path slots; identifying args are variables in the body.
+  const definedQuery = Object.fromEntries(Object.entries(call.query ?? {}).filter(([, value]) => value !== undefined));
+  if (route.hasBody) out.push(route.graphql ? { ...(typeof call.body === "object" && call.body !== null ? call.body : {}), ...args, ...definedQuery } : call.body);
   if (route.hasQuery) out.push(call.query ?? {});
   if (route.hasHeaders) out.push(call.headers ?? {});
   if (route.hasCookies) out.push(call.cookies ?? {});
