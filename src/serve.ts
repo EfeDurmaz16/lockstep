@@ -79,6 +79,21 @@ function parseBody(req: IncomingMessage, raw: string): Record<string, unknown> {
   if (ct.includes("application/x-www-form-urlencoded")) {
     return Object.fromEntries(new URLSearchParams(raw));
   }
+  if (ct.includes("multipart/form-data")) {
+    // Text parts only, mirroring what the generated clients marshal. Without
+    // this the server 500s on every multipart op and a client that sends the
+    // same wrong bytes still reads as agreeing with HTTP.
+    const boundary = /boundary=([^;]+)/.exec(ct)?.[1];
+    if (!boundary) return {};
+    const out: Record<string, unknown> = {};
+    for (const part of raw.split(`--${boundary}`)) {
+      const name = /Content-Disposition:[^\n]*name="([^"]+)"/i.exec(part)?.[1];
+      const split = part.indexOf("\r\n\r\n");
+      if (!name || split < 0) continue;
+      out[name] = part.slice(split + 4).replace(/\r\n$/, "");
+    }
+    return out;
+  }
   return JSON.parse(raw) as Record<string, unknown>;
 }
 
