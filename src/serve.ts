@@ -504,7 +504,13 @@ function wrapList(
     const value = cursorValue(next, nextSchema, schemas);
     if (value !== undefined) page.next = value;
   }
-  if (hasProp(op.success, "previous", schemas)) page.previous = null;
+  // A first page has no previous cursor, which is the same state an exhausted next
+  // is in, so it takes the same treatment: null only where the schema allows null.
+  const previousSchema = successShape?.properties.previous;
+  if (previousSchema) {
+    const value = cursorValue(null, previousSchema, schemas);
+    if (value !== undefined) page.previous = value;
+  }
   if (hasProp(op.success, "pagination", schemas) && isRecord(page.pagination)) {
     const paginationSchema = asObject(op.success, schemas)?.properties.pagination;
     const paginationShape = paginationSchema ? asObject(paginationSchema, schemas) : undefined;

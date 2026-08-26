@@ -585,3 +585,57 @@ paths:
     }
   });
 });
+
+// archive.org and Adyen class: a page whose previous cursor is a plain string.
+// Serving null there is a lie the generated client refuses to parse.
+const PREVIOUS_SPEC = `openapi: 3.0.0
+info: { title: Prev, version: "1" }
+paths:
+  /strict:
+    get:
+      operationId: listStrict
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results, previous]
+                properties:
+                  results: { type: array, items: { type: object, properties: { id: { type: string } } } }
+                  next: { type: string, nullable: true }
+                  previous: { type: string }
+  /loose:
+    get:
+      operationId: listLoose
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: array, items: { type: object, properties: { id: { type: string } } } }
+                  previous: { type: string, nullable: true }
+`;
+
+describe("a served page honours the declared previous cursor", () => {
+  it("serves null only where the schema allows it", async () => {
+    const ir = parseOpenApi("prev", PREVIOUS_SPEC);
+    const server = await startReferenceServer(ir);
+    try {
+      const strictOp = ir.resources.flatMap((r) => r.operations).find((op) => op.id === "listStrict")!;
+      const strict = await fetch(`${server.url}/strict`).then((r) => r.json());
+      expect(specWireFindings(strictOp.success, strict, ir.schemas)).toEqual([]);
+      expect(typeof (strict as { previous: unknown }).previous).toBe("string");
+
+      const loose = await fetch(`${server.url}/loose`).then((r) => r.json());
+      expect((loose as { previous: unknown }).previous).toBeNull();
+    } finally {
+      await server.close();
+    }
+  });
+});
