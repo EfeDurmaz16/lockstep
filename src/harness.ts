@@ -41,6 +41,7 @@ export interface Step {
   args: Record<string, unknown>;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  headers?: Record<string, string>;
   expectStatus?: number;
   walkPages?: number;
 }
@@ -228,6 +229,7 @@ export async function runHttp(
     const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
     const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
     const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
+    for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
     const wireRequest = new Request(url, {
       method: op.method.toUpperCase(),
       headers,
@@ -320,6 +322,7 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   // A query apiKey scheme writes the key into url.searchParams, so the headers are built
   // before the URL is read; the other order snapshots a URL no surface ever sends.
   const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
+  for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
   return {
     method: op.method.toUpperCase(),
     url: url.toString(),
@@ -369,7 +372,7 @@ export async function runTs(
       // really went out, and outside it the wire trace would be lost with the error.
       const { value, traces } = await withFetchTrace(async () => {
         const returned = route
-          ? await invoke(client, route, { args: step.args, body: step.body, query: step.query }, options.callStyle ?? "lockstep")
+          ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers }, options.callStyle ?? "lockstep")
           : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
               typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)
             ]!(
@@ -713,6 +716,25 @@ export function compare(
     }
   }
   for (const http of oracle) {
+    // A 404 sentinel nobody asked for means the reference server never routed
+    // the call. Without this the oracle and the clients can agree on the same
+    // wrong bytes and a dead route reads as a pass.
+    const sentinel = http.value as { error?: unknown } | undefined;
+    if (http.status === 404 && sentinel && typeof sentinel === "object" && sentinel.error === "no_route") {
+      mismatches.push({
+        step: http.step,
+        surface: "http",
+        expected: "a routed operation",
+        observed: http.value,
+        cause: "reference server never routed this call: no route matched the request path",
+        severity: "high",
+        expectedStatus: http.expectStatus,
+        observedStatus: http.status,
+        label: "harness",
+        class: "harness",
+      });
+      continue;
+    }
     if (!http.ok || http.value === undefined || !http.schema || http.stream) continue;
     for (const finding of specWireFindings(http.schema, http.value, schemas)) {
       mismatches.push({
