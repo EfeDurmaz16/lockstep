@@ -59,7 +59,7 @@ function armDir(arm, task) {
     cpSync(`${KIT}/sdk.mjs`, join(dir, "sdk.mjs"));
     cpSync(`${KIT}/AGENTS.md`, join(dir, "AGENTS.md"));
     cpSync(`${KIT}/README.md`, join(dir, "README.md"));
-    writeFileSync(join(dir, "USAGE.md"), "Import the client from ./sdk.mjs (ESM). Construct with { baseUrl: process.env.LOCKSTEP_BASE_URL, token: process.env.LOCKSTEP_TOKEN }. README.md shows a worked call; AGENTS.md lists the surface.\n");
+    writeFileSync(join(dir, "USAGE.md"), "Import the client from ./sdk.mjs (ESM). Construct with { baseUrl: process.env.LOCKSTEP_BASE_URL, token: process.env.LOCKSTEP_TOKEN }. README.md shows a worked call and lists every resource and method; AGENTS.md has kit conventions.\n");
   } else {
     cpSync(SPEC, join(dir, "openapi.json"));
     writeFileSync(join(dir, "USAGE.md"), "openapi.json is the API's OpenAPI document. Call the API with plain fetch from node. Base URL is process.env.LOCKSTEP_BASE_URL; send the bearer token from process.env.LOCKSTEP_TOKEN.\n");
