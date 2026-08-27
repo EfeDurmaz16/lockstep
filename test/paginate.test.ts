@@ -1049,5 +1049,4 @@ describe("listAll returns an array", () => {
     expect(files["sdk.ts"]).toMatch(/async listAll\w*\(query\?:[^)]*\): Promise<Array</);
     expect(files["sdk.py"]).toMatch(/return list\(self\.paginate\w*\(query\)\)/);
   });
-  });
 });
