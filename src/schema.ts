@@ -216,11 +216,23 @@ function firstArrayKey(object: Extract<Schema, { kind: "object" }>, schemas: Rec
   return undefined;
 }
 
+/** A schema that carries its own identity is the record, not an envelope around one.
+ *  Every walk that asks where an operation keeps its rows reads this one answer:
+ *  `listItemsPath`, `envelopeItemKey`, and the reference server's `itemSchema`. Split
+ *  between two of them it let `GET /account` shape rows against `Account` and then
+ *  write them into `$.entitlements`, so the stub and the walk that reads it back
+ *  resolved one site to two schemas. */
+export function carriesIdentity(schema: Schema, schemas: Record<string, Schema>): boolean {
+  const object = asObject(schema, schemas);
+  return Boolean(object && (object.properties.id || object.properties.$id));
+}
+
 export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): string {
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return "$";
   const object = asObject(resolved, schemas);
   if (!object) return "$";
+  if (carriesIdentity(object, schemas)) return "$";
   const key = firstArrayKey(object, schemas);
   return key ? `$.${key}` : "$";
 }
@@ -228,7 +240,7 @@ export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): 
 export function envelopeItemKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
   const object = asObject(schema, schemas);
   if (!object) return undefined;
-  if (object.properties.id || object.properties.$id) return undefined;
+  if (carriesIdentity(object, schemas)) return undefined;
   for (const key of ["data", "payment", "customer", "order", "object"]) {
     const field = object.properties[key];
     if (field && asObject(field, schemas)) return key;

@@ -833,3 +833,59 @@ describe("a Polar-shaped update", () => {
     }
   });
 });
+
+// A param-free GET whose success schema carries its own identity is one record, not a
+// page. `itemSchema` and `listItemsPath` have to agree on that: while only the first
+// knew it, the seeded record shaped a correct `entitlements[0]` and the served body
+// carried whole accounts in the same field.
+const SINGLETON_SPEC = JSON.stringify({
+  openapi: "3.0.3",
+  info: { title: "S", version: "1.0.0" },
+  servers: [{ url: "https://s.example" }],
+  paths: {
+    "/account": {
+      get: {
+        operationId: "getAccount",
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Account" } } } } },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      Account: {
+        type: "object",
+        required: ["id", "entitlements"],
+        properties: {
+          id: { type: "string" },
+          entitlements: { type: "array", items: { $ref: "#/components/schemas/Entitlement" } },
+        },
+      },
+      Entitlement: {
+        type: "object",
+        required: ["deliveryType"],
+        properties: { deliveryType: { type: "string", enum: ["Download", "Stream"] } },
+      },
+    },
+  },
+});
+
+describe("a singleton read", () => {
+  it("shapes an array field the same way in the seeded record and on the wire", async () => {
+    const ir = parseOpenApi("s", SINGLETON_SPEC);
+    const resource = ir.resources[0]!;
+    const op = resource.operations.find((item) => item.id === "getAccount")!;
+    const seeded = seedRecord(resource, 1, ir.schemas);
+    const server = await startReferenceServer(ir);
+    try {
+      const body = await fetch(`${server.url}/account`, {
+        headers: { authorization: `Bearer ${server.token}` },
+      }).then((r) => r.json()) as { entitlements: unknown[] };
+      expect(body.entitlements).toEqual(seeded.entitlements);
+      // An entitlement, not the account that holds it.
+      expect(Object.keys(body.entitlements[0] as object)).toEqual(["deliveryType"]);
+      expect(specWireFindings(op.success, body, ir.schemas)).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+});

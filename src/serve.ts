@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
+import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -380,10 +380,10 @@ export function itemSchema(schema: Schema | undefined, schemas: Record<string, S
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
   const object = asObject(resolved, schemas);
   // A schema that carries its own identity is the item, not an envelope around one.
-  // The same rule `envelopeItemKey` already applies: without it Polar's Product
-  // unwrapped to the item type of its first array field, and every write shaped
-  // against that foreign schema dropped the request body.
-  if (object && !object.properties.id && !object.properties.$id) {
+  // The same answer `envelopeItemKey` and `listItemsPath` read: without it Polar's
+  // Product unwrapped to the item type of its first array field, and every write
+  // shaped against that foreign schema dropped the request body.
+  if (object && !carriesIdentity(object, schemas)) {
     for (const key of LIST_ITEM_KEYS) {
       const field = object.properties[key];
       if (!field) continue;
@@ -584,6 +584,13 @@ function wrapList(
   schemas: Record<string, Schema>,
 ): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
+  // A param-free GET whose success schema is the record itself reads as a list to the
+  // compiler and is not one: `GET /account`, `GET /me`, `GET /self`. There is nowhere
+  // to write rows, so it answers with the stored record rather than an example page
+  // whose first array field was overwritten with whole entities.
+  if (itemsPath === "$" && carriesIdentity(op.success, schemas)) {
+    return shapeSuccess(op.success, schemas, { index: 1, overlay: rows[0] });
+  }
   const itemType = itemSchema(op.success, schemas);
   const items = itemType
     ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
