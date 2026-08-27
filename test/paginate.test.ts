@@ -199,7 +199,7 @@ describe("pagination walk", () => {
       const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
       const client = new mod[clientClassName(ir)]({ baseUrl: server.url, token: server.token });
       const rows: unknown[] = [];
-      for await (const row of client.orders.listAll({ limit: 2 })) rows.push(row);
+      rows.push(...(await client.orders.listAll({ limit: 2 })));
       expect(rows.length).toBe(5);
     } finally {
       await server.close();
@@ -1033,4 +1033,21 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
       await server.close();
     }
   }, 60_000);
+});
+
+// The name finally tells the truth: listAll collects what paginate streams.
+import { generateSurfaces as _gs } from "../src/generate.js";
+import { parseOpenApi as _po } from "../src/parse.js";
+
+describe("listAll returns an array", () => {
+  it("emits an array-returning listAll beside the streaming paginate", () => {
+    const spec = JSON.stringify({
+      openapi: "3.0.3", info: { title: "P", version: "1" }, servers: [{ url: "https://p.example" }],
+      paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
+    });
+    const files = _gs(_po("p", spec), { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).toMatch(/async listAll\w*\(query\?:[^)]*\): Promise<Array</);
+    expect(files["sdk.py"]).toMatch(/return list\(self\.paginate\w*\(query\)\)/);
+  });
+  });
 });

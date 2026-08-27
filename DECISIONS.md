@@ -829,3 +829,14 @@ or a lockstep.yaml key:
   is omitted and npm's warning stands.
 - **Auth is the user's own.** npm and twine use whatever credentials the machine already
   holds; lockstep never reads, stores, or forwards a token.
+
+## listAll collects (reversal of the one-version deprecation)
+
+`listAll`/`list_all` was a deprecated generator alias for `paginate`, scheduled
+to disappear. The agent benchmark showed why that was the wrong plan: the name
+promises an array, and both humans and models reach for it with that
+expectation, read `.length` off a generator, and get undefined with no error to
+steer them back. The name wins: `listAll` now awaits to every row as one array
+(buffered; `paginate` streams), in both languages, and is no longer deprecated.
+This is a return-type break for anyone iterating the old alias with
+`for await`; the failure is loud (a Promise is not iterable), never silent.
