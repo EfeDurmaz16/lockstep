@@ -1,0 +1,72 @@
+openapi: 3.1.0
+info: { title: Shop, version: "1" }
+servers: [{ url: https://shop.example }]
+components:
+  securitySchemes:
+    Bearer: { type: http, scheme: bearer }
+  schemas:
+    ProductMedia:
+      type: object
+      required: [id, service]
+      properties:
+        id: { type: string }
+        service: { type: string, const: product_media }
+    Product:
+      type: object
+      required: [id, name, medias]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        medias:
+          type: array
+          items: { $ref: "#/components/schemas/ProductMedia" }
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          anyOf: [{ type: string }, { type: "null" }]
+    ProductList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+security: [{ Bearer: [] }]
+paths:
+  /v1/products/:
+    get:
+      operationId: listProducts
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductList" }
+  /v1/products/{id}:
+    get:
+      operationId: getProduct
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+    patch:
+      operationId: updateProduct
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductUpdate" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { description: missing }

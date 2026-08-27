@@ -795,3 +795,179 @@ describe("an unsatisfiable required name", () => {
     }
   });
 });
+
+describe("a Polar-shaped update", () => {
+  const ir = () => parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+
+  it("answers with the merged body, not the seed", async () => {
+    const api = ir();
+    const server = await startReferenceServer(api);
+    const headers = { authorization: `Bearer ${server.token}`, "content-type": "application/json" };
+    try {
+      const patched = await fetch(`${server.url}/v1/products/product_1`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ name: "Renamed" }),
+      });
+      expect(patched.status).toBe(200);
+      expect(await patched.json()).toMatchObject({ id: "product_1", name: "Renamed" });
+      const got = await fetch(`${server.url}/v1/products/product_1`, { headers }).then((r) => r.json());
+      expect(got).toMatchObject({ name: "Renamed" });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("stubs a const-typed nested field with the value the spec declares", async () => {
+    const api = ir();
+    const server = await startReferenceServer(api);
+    const list = api.resources.flatMap((r) => r.operations).find((op) => op.id === "listProducts")!;
+    try {
+      const page = await fetch(`${server.url}/v1/products/`, {
+        headers: { authorization: `Bearer ${server.token}` },
+      }).then((r) => r.json()) as { items: { medias: { service: string }[] }[] };
+      expect(page.items[0]!.medias[0]!.service).toBe("product_media");
+      expect(specWireFindings(list.success, page, api.schemas)).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+// A param-free GET whose success schema carries its own identity is one record, not a
+// page. `itemSchema` and `listItemsPath` have to agree on that: while only the first
+// knew it, the seeded record shaped a correct `entitlements[0]` and the served body
+// carried whole accounts in the same field.
+const SINGLETON_SPEC = JSON.stringify({
+  openapi: "3.0.3",
+  info: { title: "S", version: "1.0.0" },
+  servers: [{ url: "https://s.example" }],
+  paths: {
+    "/account": {
+      get: {
+        operationId: "getAccount",
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Account" } } } } },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      Account: {
+        type: "object",
+        required: ["id", "entitlements"],
+        properties: {
+          id: { type: "string" },
+          entitlements: { type: "array", items: { $ref: "#/components/schemas/Entitlement" } },
+        },
+      },
+      Entitlement: {
+        type: "object",
+        required: ["deliveryType"],
+        properties: { deliveryType: { type: "string", enum: ["Download", "Stream"] } },
+      },
+    },
+  },
+});
+
+describe("a singleton read", () => {
+  it("shapes an array field the same way in the seeded record and on the wire", async () => {
+    const ir = parseOpenApi("s", SINGLETON_SPEC);
+    const resource = ir.resources[0]!;
+    const op = resource.operations.find((item) => item.id === "getAccount")!;
+    const seeded = seedRecord(resource, 1, ir.schemas);
+    const server = await startReferenceServer(ir);
+    try {
+      const body = await fetch(`${server.url}/account`, {
+        headers: { authorization: `Bearer ${server.token}` },
+      }).then((r) => r.json()) as { entitlements: unknown[] };
+      expect(body.entitlements).toEqual(seeded.entitlements);
+      // An entitlement, not the account that holds it.
+      expect(Object.keys(body.entitlements[0] as object)).toEqual(["deliveryType"]);
+      expect(specWireFindings(op.success, body, ir.schemas)).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+// A PATCH body merges into the stored record before shaping. A shallow spread
+// replaced the record's nested object with the body's partial one, and the
+// index-1 stub value answered and persisted in the dropped sibling's place.
+const NESTED_PATCH_SPEC = JSON.stringify({
+  openapi: "3.0.3",
+  info: { title: "N", version: "1.0.0" },
+  servers: [{ url: "https://n.example" }],
+  paths: {
+    "/widgets": {
+      post: {
+        operationId: "createWidget",
+        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/WidgetInput" } } } },
+        responses: { "201": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
+      },
+    },
+    "/widgets/{id}": {
+      get: {
+        operationId: "getWidget",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
+      },
+      patch: {
+        operationId: "updateWidget",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/WidgetInput" } } } },
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      Widget: {
+        type: "object",
+        required: ["id", "name", "settings"],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          settings: { $ref: "#/components/schemas/Settings" },
+        },
+      },
+      WidgetInput: {
+        type: "object",
+        properties: { name: { type: "string" }, settings: { $ref: "#/components/schemas/Settings" } },
+      },
+      Settings: {
+        type: "object",
+        required: ["theme", "lang"],
+        properties: { theme: { type: "string" }, lang: { type: "string" } },
+      },
+    },
+  },
+});
+
+describe("a nested PATCH", () => {
+  it("keeps the record's nested siblings on the wire and on the next read", async () => {
+    const ir = parseOpenApi("n", NESTED_PATCH_SPEC);
+    const server = await startReferenceServer(ir);
+    const headers = { authorization: `Bearer ${server.token}`, "content-type": "application/json" };
+    try {
+      const created = await fetch(`${server.url}/widgets`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "W", settings: { theme: "light", lang: "en" } }),
+      }).then((r) => r.json()) as { id: string };
+      const patched = await fetch(`${server.url}/widgets/${created.id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ settings: { theme: "dark" } }),
+      }).then((r) => r.json()) as { settings: { theme: string; lang: string } };
+      expect(patched.settings).toEqual({ theme: "dark", lang: "en" });
+      const got = await fetch(`${server.url}/widgets/${created.id}`, { headers }).then((r) => r.json()) as {
+        name: string;
+        settings: { theme: string; lang: string };
+      };
+      expect(got.settings).toEqual({ theme: "dark", lang: "en" });
+      expect(got.name).toBe("W");
+    } finally {
+      await server.close();
+    }
+  });
+});

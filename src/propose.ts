@@ -8,7 +8,7 @@ import {
   type Schema,
 } from "./ir.js";
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
-import { asObject, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
+import { asObject, carriesIdentity, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
 import { stringify as stringifyYaml } from "yaml";
 
 export interface ProposedScenario extends Scenario {
@@ -133,10 +133,18 @@ function listItemsPathOf(list: Operation, ir: ApiIR): string {
   return list.pagination?.itemsPath ?? listItemsPath(list.success, ir.schemas);
 }
 
+/** The response of a param-free GET whose success schema is the record itself is one
+ *  record, not a page of them. The reference server answers it that way, so the capture
+ *  that reads an id back out of it addresses the record, not row zero. */
+function servesOneRecord(list: Operation, ir: ApiIR): boolean {
+  return listItemsPathOf(list, ir) === "$" && carriesIdentity(list.success, ir.schemas);
+}
+
 function listItemProperties(list: Operation, ir: ApiIR): Record<string, Schema> | undefined {
   const itemsPath = listItemsPathOf(list, ir);
   const resolved = resolveSchema(list.success, ir.schemas);
   if (itemsPath === "$") {
+    if (servesOneRecord(list, ir)) return asObject(resolved, ir.schemas)?.properties;
     if (resolved.kind !== "array") return undefined;
     return asObject(resolved.items, ir.schemas)?.properties;
   }
@@ -158,8 +166,12 @@ function captureIdField(list: Operation, idField: string, ir: ApiIR): string {
   return idField;
 }
 
+function capturePath(list: Operation, field: string, ir: ApiIR): string {
+  return servesOneRecord(list, ir) ? `$.${field}` : itemIdPath(listItemsPathOf(list, ir), field);
+}
+
 function fromListCapturePath(list: Operation, idField: string, ir: ApiIR): string {
-  return itemIdPath(listItemsPathOf(list, ir), captureIdField(list, idField, ir));
+  return capturePath(list, captureIdField(list, idField, ir), ir);
 }
 
 function schemaAtoms(op: Operation, ir: ApiIR): string[] {
@@ -252,7 +264,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           const args: Record<string, unknown> = { [idField]: `$${resource.singular}_id` };
           for (const param of extras) {
             const binding = `${resource.singular}_${param.name}`;
-            capture[binding] = itemIdPath(listItemsPathOf(list, ir), param.name);
+            capture[binding] = capturePath(list, param.name, ir);
             args[param.name] = `$${binding}`;
           }
           out.push(candidate({

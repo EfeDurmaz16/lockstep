@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
+import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -220,6 +220,19 @@ function stubValue(
   return exampleValue(resolved, key, index, schemas, 0, seen);
 }
 
+/** A declared string format is a contract on the value, not prose. `created_at_1`
+ *  in a `date-time` field is a lie a published client's own validator rejects, so
+ *  the stub answers with a value of the declared shape. The clock matches the one
+ *  `seedRecord` stamps, so a seeded timestamp and a shaped one never disagree. */
+function formattedExample(format: string, index: number): string | undefined {
+  if (format === "date-time" || format === "datetime") return CLOCK;
+  if (format === "date") return CLOCK.slice(0, 10);
+  if (format === "time") return CLOCK.slice(11, 19);
+  if (/^uuid/.test(format)) return `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+  if (format === "uri" || format === "url" || format === "uri-reference") return `https://example.com/${index}`;
+  return undefined;
+}
+
 export function exampleValue(
   schema: Schema,
   key: string,
@@ -240,6 +253,8 @@ export function exampleValue(
   if (resolved.kind === "string") {
     if (resolved.enum?.length) return resolved.enum[index % resolved.enum.length];
     if (resolved.format === "email" || key === "email") return `user${index}@example.com`;
+    const formatted = resolved.format ? formattedExample(resolved.format, index) : undefined;
+    if (formatted !== undefined) return formatted;
     if (key === "id") return `${key}_${index}`;
     return `${key}_${index}`;
   }
@@ -277,6 +292,17 @@ export function exampleValue(
     return record;
   }
   return {};
+}
+
+/** A PATCH body merges into the stored record before shaping: plain objects
+ *  merge recursively, arrays and scalars replace. A shallow spread dropped a
+ *  nested sibling (`settings.lang`) and the index-1 stub value answered and
+ *  persisted in its place. Not RFC 7386: null is a value, never a deletion. */
+export function deepMerge(base: unknown, patch: unknown): unknown {
+  if (!isRecord(base) || !isRecord(patch)) return patch;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(patch)) out[key] = deepMerge(out[key], value);
+  return out;
 }
 
 function mergeCompatible(
@@ -359,12 +385,29 @@ export function shapeSuccess(
   return options?.overlay !== undefined ? mergeCompatible(schema, withItems, options.overlay, schemas) : withItems;
 }
 
-export function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
+export function itemSchema(
+  schema: Schema | undefined,
+  schemas: Record<string, Schema>,
+  itemsPath?: string,
+): Schema | undefined {
   if (!schema) return undefined;
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
   const object = asObject(resolved, schemas);
-  if (object) {
+  // A declared itemsPath names the rows outright, and identity on the envelope
+  // does not veto it: callfire history carries an id beside `calls`, and the
+  // rows are the calls, not copies of the envelope.
+  if (object && itemsPath && itemsPath !== "$") {
+    const key = itemsPath.replace(/^\$\./, "").split(".")[0];
+    const field = key ? object.properties[key] : undefined;
+    const inner = field ? resolveSchema(field, schemas) : undefined;
+    if (inner?.kind === "array") return resolveSchema(inner.items, schemas);
+  }
+  // A schema that carries its own identity is the item, not an envelope around one.
+  // The same answer `envelopeItemKey` and `listItemsPath` read: without it Polar's
+  // Product unwrapped to the item type of its first array field, and every write
+  // shaped against that foreign schema dropped the request body.
+  if (object && !carriesIdentity(object, schemas)) {
     for (const key of LIST_ITEM_KEYS) {
       const field = object.properties[key];
       if (!field) continue;
@@ -432,10 +475,8 @@ export function seedId(resource: Resource, index: number, schemas: Record<string
 
 export function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
   const getItem = itemSchema(resource.operations.find((op) => op.kind === "get")?.success, schemas);
-  const listItem = itemSchema(
-    resource.operations.find((op) => op.kind === "list" || op.kind === "create")?.success,
-    schemas,
-  );
+  const listOp = resource.operations.find((op) => op.kind === "list" || op.kind === "create");
+  const listItem = itemSchema(listOp?.success, schemas, listOp?.pagination?.itemsPath);
   const item = getItem ?? listItem;
   const id = typedSeedId(getItem ?? listItem, resource, index, schemas);
   const record: Record<string, unknown> = {};
@@ -565,7 +606,14 @@ function wrapList(
   schemas: Record<string, Schema>,
 ): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
-  const itemType = itemSchema(op.success, schemas);
+  // A param-free GET whose success schema is the record itself reads as a list to the
+  // compiler and is not one: `GET /account`, `GET /me`, `GET /self`. There is nowhere
+  // to write rows, so it answers with the stored record rather than an example page
+  // whose first array field was overwritten with whole entities.
+  if (itemsPath === "$" && carriesIdentity(op.success, schemas)) {
+    return shapeSuccess(op.success, schemas, { index: 1, overlay: rows[0] });
+  }
+  const itemType = itemSchema(op.success, schemas, itemsPath);
   const items = itemType
     ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
     : rows;
@@ -662,7 +710,7 @@ function scalarVariables(variables: Record<string, unknown>): Record<string, str
  *  the final page, so cursor emptiness cannot be the stop condition. */
 function wrapConnection(op: Operation, rows: Record<string, unknown>[], next: string | null, schemas: Record<string, Schema>): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
-  const itemType = itemSchema(op.success, schemas);
+  const itemType = itemSchema(op.success, schemas, itemsPath);
   const items = itemType
     ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
     : rows;
@@ -885,8 +933,12 @@ export async function startReferenceServer(
     // exampleValue nulls a nullable object, and a payload subject is usually nullable.
     // The subject is the one field a caller needs after a mutation, so fill it.
     const key = payloadSubjectKey(op.success, ir.schemas);
-    if (key && entity.id !== undefined) {
-      shaped[key] = { ...(isRecord(shaped[key]) ? shaped[key] : {}), id: entity.id };
+    const subject = key ? asObject(op.success, ir.schemas)?.properties[key] : undefined;
+    if (key && subject && entity.id !== undefined) {
+      // The caller reads the mutation's result off this field. Stamping only the id
+      // over a seeded stub loses the input the mutation just wrote, the same way the
+      // REST update path did.
+      shaped[key] = shapeSuccess(subject, ir.schemas, { index: 1, overlay: entity });
     }
     return shaped;
   };
@@ -1008,8 +1060,10 @@ export async function startReferenceServer(
         const invalid = bodyError(body, op.body, ir.schemas, false);
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
-        const nextRaw = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...record, ...body, id: record.id } });
-        const next = isRecord(nextRaw) ? nextRaw : { ...record, ...body };
+        const mergedRaw = deepMerge(record, body);
+        const merged = isRecord(mergedRaw) ? mergedRaw : { ...record, ...body };
+        const nextRaw = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...merged, id: record.id } });
+        const next = isRecord(nextRaw) ? nextRaw : merged;
         if (record.id !== undefined) next.id = record.id;
         store.set(String(next.id ?? id), next);
         return send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: next }));

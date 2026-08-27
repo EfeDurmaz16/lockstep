@@ -156,6 +156,16 @@ export function volatileFieldNames(
   return out;
 }
 
+/** The tag property a discriminator names accepts what the schema declares and what
+ *  the mapping points here under. Overwriting the declared list with the tags made
+ *  one copy of a component disagree with another (Adyen maps five tags at a variant
+ *  whose component enumerates four), and the stub and the validation table then read
+ *  different schemas for one field. */
+export function mergeTags(declared: Schema | undefined, tags: string[]): string[] {
+  const existing = declared?.kind === "string" ? declared.enum ?? [] : [];
+  return [...new Set([...existing, ...tags])];
+}
+
 export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema {
   if (schema.kind !== "object") return schema;
   const tags = Object.entries(disc.mapping)
@@ -169,7 +179,7 @@ export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema 
     ...schema,
     properties: {
       ...schema.properties,
-      [disc.property]: { kind: "string", enum: tags, nullable: false },
+      [disc.property]: { kind: "string", enum: mergeTags(schema.properties[disc.property], tags), nullable: false },
     },
     required,
   };
@@ -206,11 +216,39 @@ function firstArrayKey(object: Extract<Schema, { kind: "object" }>, schemas: Rec
   return undefined;
 }
 
-export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): string {
+/** A schema that carries its own identity is the record, not an envelope around one.
+ *  Every walk that asks where an operation keeps its rows reads this one answer:
+ *  `listItemsPath`, `envelopeItemKey`, and the reference server's `itemSchema`. Split
+ *  between two of them it let `GET /account` shape rows against `Account` and then
+ *  write them into `$.entitlements`, so the stub and the walk that reads it back
+ *  resolved one site to two schemas. */
+export function carriesIdentity(schema: Schema, schemas: Record<string, Schema>): boolean {
+  const object = asObject(schema, schemas);
+  if (!object || !(object.properties.id || object.properties.$id)) return false;
+  // An envelope can carry its own id and still be a page: an array under a list
+  // key (britbox ItemList has `id` beside `items`) marks it a page, so identity
+  // does not win there. An array under a non-list key (britbox Account carries
+  // `entitlements`) says nothing, and the record reading stands.
+  for (const key of LIST_ITEM_KEYS) {
+    const field = object.properties[key];
+    if (field && resolveSchema(field, schemas).kind === "array") return false;
+  }
+  return true;
+}
+
+export function listItemsPath(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+  options?: { paginated?: boolean },
+): string {
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return "$";
   const object = asObject(resolved, schemas);
   if (!object) return "$";
+  // Declared pagination means the response is a page whatever keys it carries:
+  // an id beside the rows (callfire history has `id` beside `calls`) must not
+  // collapse the itemsPath to the envelope itself.
+  if (!options?.paginated && carriesIdentity(object, schemas)) return "$";
   const key = firstArrayKey(object, schemas);
   return key ? `$.${key}` : "$";
 }
@@ -218,7 +256,7 @@ export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): 
 export function envelopeItemKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
   const object = asObject(schema, schemas);
   if (!object) return undefined;
-  if (object.properties.id || object.properties.$id) return undefined;
+  if (carriesIdentity(object, schemas)) return undefined;
   for (const key of ["data", "payment", "customer", "order", "object"]) {
     const field = object.properties[key];
     if (field && asObject(field, schemas)) return key;
@@ -295,6 +333,12 @@ export const CURSOR_ENVELOPES = ["", "meta", "data"];
 
 /** A nested `next` is a cursor. A top-level `next` is usually a link and is read elsewhere. */
 export const NESTED_CURSOR_KEYS = [...CURSOR_KEYS, "next"];
+
+/** Envelope keys a row read falls back to when a paginated body is an object and the
+ * IR carries no itemsPath for the rows. One list, read by the harness `itemsFromPage`
+ * and by both emitted pagers, so the harness and a generated pager can never count a
+ * page's rows differently when the itemsPath is `$`. */
+export const LOOSE_ROW_KEYS = ["data", "items", "results"];
 
 function firstCursorKey(
   object: Extract<Schema, { kind: "object" }>,

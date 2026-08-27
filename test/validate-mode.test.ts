@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { startReferenceServer } from "../src/serve.js";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
@@ -174,4 +175,24 @@ describe("site nullability is independent of walk order", () => {
       }
     }, 60000);
   }
+});
+
+describe("the validation table and the reference server", () => {
+  it("resolve one site to one schema", async () => {
+    const ir = parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const dir = mkdtempSync(join(tmpdir(), "valconst-"));
+    writeGenerated(dir, files);
+    compileKit(dir, "sdk.ts");
+    const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
+    const Client = mod[Object.keys(mod).find((key) => key.endsWith("Client") && !key.startsWith("Async")) ?? ""];
+    const server = await startReferenceServer(ir);
+    try {
+      const client = new Client({ baseUrl: server.url, token: server.token, validate: true });
+      const page = await client.products.list();
+      expect(page.items[0].medias[0].service).toBe("product_media");
+    } finally {
+      await server.close();
+    }
+  }, 60000);
 });

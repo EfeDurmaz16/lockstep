@@ -1,5 +1,5 @@
 import type { Pagination } from "./ir.js";
-import { CURSOR_ENVELOPES, CURSOR_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
+import { CURSOR_ENVELOPES, CURSOR_KEYS, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
@@ -17,9 +17,10 @@ export function itemsFromPage(value: unknown, itemsPath = "$"): unknown[] {
   if (!isRecord(value)) return [];
   const declared = readPath(value, itemsPath);
   if (Array.isArray(declared)) return declared;
-  if (Array.isArray(value.data)) return value.data;
-  if (Array.isArray(value.items)) return value.items;
-  if (Array.isArray(value.results)) return value.results;
+  for (const key of LOOSE_ROW_KEYS) {
+    const rows = value[key];
+    if (Array.isArray(rows)) return rows;
+  }
   return [];
 }
 

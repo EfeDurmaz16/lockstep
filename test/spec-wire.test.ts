@@ -167,3 +167,22 @@ describe("detection headline", () => {
     expect(rates).toMatchObject({ n: 70, full: 30, partial: 21, miss: 19, fullPct: 43, partialPct: 30 });
   });
 });
+
+describe("the enum gate", () => {
+  // A gate that cannot turn red is not a gate. The reference server used to serve
+  // `service_1` here and spec-wire stayed quiet, because the inlined site view of
+  // ProductMedia had lost the `const` the component declared.
+  const ir = () => parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+  const page = (service: string) => ({
+    items: [{ id: "product_1", name: "Widget", medias: [{ id: "media_1", service }] }],
+  });
+
+  it("reds a served value the spec's const forbids", () => {
+    const api = ir();
+    const list = api.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listProducts")!;
+    expect(specWireFindings(list.success, page("product_media"), api.schemas)).toEqual([]);
+    expect(specWireFindings(list.success, page("service_1"), api.schemas)).toEqual([
+      { kind: "type", path: "$.items[0].medias[0].service", detail: "expected one of product_media" },
+    ]);
+  });
+});
