@@ -889,3 +889,85 @@ describe("a singleton read", () => {
     }
   });
 });
+
+// A PATCH body merges into the stored record before shaping. A shallow spread
+// replaced the record's nested object with the body's partial one, and the
+// index-1 stub value answered and persisted in the dropped sibling's place.
+const NESTED_PATCH_SPEC = JSON.stringify({
+  openapi: "3.0.3",
+  info: { title: "N", version: "1.0.0" },
+  servers: [{ url: "https://n.example" }],
+  paths: {
+    "/widgets": {
+      post: {
+        operationId: "createWidget",
+        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/WidgetInput" } } } },
+        responses: { "201": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
+      },
+    },
+    "/widgets/{id}": {
+      get: {
+        operationId: "getWidget",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
+      },
+      patch: {
+        operationId: "updateWidget",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/WidgetInput" } } } },
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      Widget: {
+        type: "object",
+        required: ["id", "name", "settings"],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          settings: { $ref: "#/components/schemas/Settings" },
+        },
+      },
+      WidgetInput: {
+        type: "object",
+        properties: { name: { type: "string" }, settings: { $ref: "#/components/schemas/Settings" } },
+      },
+      Settings: {
+        type: "object",
+        required: ["theme", "lang"],
+        properties: { theme: { type: "string" }, lang: { type: "string" } },
+      },
+    },
+  },
+});
+
+describe("a nested PATCH", () => {
+  it("keeps the record's nested siblings on the wire and on the next read", async () => {
+    const ir = parseOpenApi("n", NESTED_PATCH_SPEC);
+    const server = await startReferenceServer(ir);
+    const headers = { authorization: `Bearer ${server.token}`, "content-type": "application/json" };
+    try {
+      const created = await fetch(`${server.url}/widgets`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "W", settings: { theme: "light", lang: "en" } }),
+      }).then((r) => r.json()) as { id: string };
+      const patched = await fetch(`${server.url}/widgets/${created.id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ settings: { theme: "dark" } }),
+      }).then((r) => r.json()) as { settings: { theme: string; lang: string } };
+      expect(patched.settings).toEqual({ theme: "dark", lang: "en" });
+      const got = await fetch(`${server.url}/widgets/${created.id}`, { headers }).then((r) => r.json()) as {
+        name: string;
+        settings: { theme: string; lang: string };
+      };
+      expect(got.settings).toEqual({ theme: "dark", lang: "en" });
+      expect(got.name).toBe("W");
+    } finally {
+      await server.close();
+    }
+  });
+});

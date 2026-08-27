@@ -294,6 +294,17 @@ export function exampleValue(
   return {};
 }
 
+/** A PATCH body merges into the stored record before shaping: plain objects
+ *  merge recursively, arrays and scalars replace. A shallow spread dropped a
+ *  nested sibling (`settings.lang`) and the index-1 stub value answered and
+ *  persisted in its place. Not RFC 7386: null is a value, never a deletion. */
+export function deepMerge(base: unknown, patch: unknown): unknown {
+  if (!isRecord(base) || !isRecord(patch)) return patch;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(patch)) out[key] = deepMerge(out[key], value);
+  return out;
+}
+
 function mergeCompatible(
   schema: Schema,
   base: unknown,
@@ -1049,8 +1060,10 @@ export async function startReferenceServer(
         const invalid = bodyError(body, op.body, ir.schemas, false);
         if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
         const itemType = itemSchema(op.success, ir.schemas) ?? op.success;
-        const nextRaw = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...record, ...body, id: record.id } });
-        const next = isRecord(nextRaw) ? nextRaw : { ...record, ...body };
+        const mergedRaw = deepMerge(record, body);
+        const merged = isRecord(mergedRaw) ? mergedRaw : { ...record, ...body };
+        const nextRaw = shapeSuccess(itemType, ir.schemas, { index: 1, overlay: { ...merged, id: record.id } });
+        const next = isRecord(nextRaw) ? nextRaw : merged;
         if (record.id !== undefined) next.id = record.id;
         store.set(String(next.id ?? id), next);
         return send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: next }));
