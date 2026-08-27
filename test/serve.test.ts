@@ -795,3 +795,26 @@ describe("an unsatisfiable required name", () => {
     }
   });
 });
+
+describe("a Polar-shaped update", () => {
+  const ir = () => parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+
+  it("answers with the merged body, not the seed", async () => {
+    const api = ir();
+    const server = await startReferenceServer(api);
+    const headers = { authorization: `Bearer ${server.token}`, "content-type": "application/json" };
+    try {
+      const patched = await fetch(`${server.url}/v1/products/product_1`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ name: "Renamed" }),
+      });
+      expect(patched.status).toBe(200);
+      expect(await patched.json()).toMatchObject({ id: "product_1", name: "Renamed" });
+      const got = await fetch(`${server.url}/v1/products/product_1`, { headers }).then((r) => r.json());
+      expect(got).toMatchObject({ name: "Renamed" });
+    } finally {
+      await server.close();
+    }
+  });
+});

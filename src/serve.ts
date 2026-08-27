@@ -364,7 +364,11 @@ export function itemSchema(schema: Schema | undefined, schemas: Record<string, S
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
   const object = asObject(resolved, schemas);
-  if (object) {
+  // A schema that carries its own identity is the item, not an envelope around one.
+  // The same rule `envelopeItemKey` already applies: without it Polar's Product
+  // unwrapped to the item type of its first array field, and every write shaped
+  // against that foreign schema dropped the request body.
+  if (object && !object.properties.id && !object.properties.$id) {
     for (const key of LIST_ITEM_KEYS) {
       const field = object.properties[key];
       if (!field) continue;
@@ -885,8 +889,12 @@ export async function startReferenceServer(
     // exampleValue nulls a nullable object, and a payload subject is usually nullable.
     // The subject is the one field a caller needs after a mutation, so fill it.
     const key = payloadSubjectKey(op.success, ir.schemas);
-    if (key && entity.id !== undefined) {
-      shaped[key] = { ...(isRecord(shaped[key]) ? shaped[key] : {}), id: entity.id };
+    const subject = key ? asObject(op.success, ir.schemas)?.properties[key] : undefined;
+    if (key && subject && entity.id !== undefined) {
+      // The caller reads the mutation's result off this field. Stamping only the id
+      // over a seeded stub loses the input the mutation just wrote, the same way the
+      // REST update path did.
+      shaped[key] = shapeSuccess(subject, ir.schemas, { index: 1, overlay: entity });
     }
     return shaped;
   };
