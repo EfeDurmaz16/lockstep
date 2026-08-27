@@ -88,8 +88,8 @@ describe("generate", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
     expect(files["sdk.ts"]).toContain("async *paginateUsers");
-    expect(files["sdk.ts"]).toContain("async *listAllUsers");
-    expect(files["sdk.ts"]).toContain("@deprecated Use paginate");
+    expect(files["sdk.ts"]).toContain("async listAllUsers");
+    expect(files["sdk.ts"]).toContain("collected into one array");
     expect(files["sdk.ts"]).toContain("maxRetries");
     expect(files["sdk.ts"]).toContain("retry-after");
     expect(files["sdk.ts"]).toContain("class ApiError");
@@ -209,7 +209,7 @@ paths:
     const py = generateSurfaces(price).files["sdk.py"] ?? "";
     expect(price.resources[0]?.operations[0]?.pagination).toBeUndefined();
     expect(ts).toContain("async *paginateSimple_price");
-    expect(ts).toContain("async *listAllSimple_price");
+    expect(ts).toContain("async listAllSimple_price");
     expect(ts).not.toMatch(/paginateSimple_price[\s\S]*"cursor"/);
     expect(py).toContain("def paginate_simple_price");
     expect(py).toContain("def list_all_simple_price");
@@ -587,5 +587,31 @@ describe("validateValue", () => {
         { email: null },
       ),
     ).toThrow(/email/);
+  });
+});
+
+// PR #35 review: the surface map must describe the sdk that actually ships —
+// through renames (naming overlay) and with real signatures, not a template.
+describe("AGENTS.md surface map fidelity", () => {
+  const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+
+  it("follows the naming overlay so renamed namespaces stay findable", () => {
+    const ir = parseOpenApi("harbor", harborText);
+    const agents = generateSurfaces(ir, { sanitizeIds: true, naming: { resources: { orders: "purchases" } } }).files["AGENTS.md"] ?? "";
+    expect(agents).toContain("- purchases:");
+    expect(agents).not.toContain("- orders:");
+  });
+
+  it("mirrors real pager signatures instead of a fixed (query?)", () => {
+    const ir = parseOpenApi("harbor", harborText);
+    const agents = generateSurfaces(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
+    expect(agents).toMatch(/- customers:.*paginate\(\) \[async iterator\]/);
+    expect(agents).toMatch(/- orders:.*paginate\(query\?\) \[async iterator\]/);
+    const required = JSON.stringify({
+      openapi: "3.0.3", info: { title: "R", version: "1" }, servers: [{ url: "https://r.example" }],
+      paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "start", in: "query", required: true, schema: { type: "string" } }, { name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
+    });
+    const req = generateSurfaces(parseOpenApi("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
+    expect(req).toMatch(/paginate\w*\(query\) \[async iterator\]/);
   });
 });

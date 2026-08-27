@@ -126,7 +126,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** Manual cursor loops are where callers stop early or load the world. OpenAPI Generator has a history of broken page params ([#5753](https://github.com/OpenAPITools/openapi-generator/issues/5753)).
 **Exemplar.** Stripe `ApiListPromise` is `AsyncIterableIterator` plus `autoPagingEach` / `autoPagingToArray({limit})`. Square `Page<T>` is `AsyncIterable`; `for await (const customer of customerPager)` ([patterns](https://developer.squareup.com/docs/sdks/nodejs/common-square-api-patterns)). Cloudflare / OpenAI / Anthropic / Metronome `PagePromise` yields items. Polar 0.49 yields pages, not items. Adyen: absent (manual cursor). Autumn: `next_cursor`, no iterator.
 **Kind.** standard
-**Check.** auto: list return type is `AsyncIterable` of the item type, or exposes `autoPaging*` / `paginate` / `listAll`. Bounded `toArray` requires a limit. N/A if the spec has no list pages.
+**Check.** auto: list return type is `AsyncIterable` of the item type, or exposes `autoPaging*` / `paginate` (streaming) alongside `listAll` (collects every row into one array). Bounded `toArray` requires a limit. N/A if the spec has no list pages.
 
 ### TS-08 Auth is constructor or env, not a per-call string
 
@@ -237,7 +237,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 
 ### PY-03 Pagination is an iterator
 
-**Statement.** List helpers yield items (`auto_paging_iter`, async for, or a documented `list_all`).
+**Statement.** List helpers yield items via `paginate` (`auto_paging_iter`, async for) or return the full list via `list_all`.
 **Why.** Same as TS-07. Callers should not write cursor loops.
 **Exemplar.** Stripe `ListObject.auto_paging_iter()`. OpenAI / Anthropic async page iterators. Twilio `list` / `stream`. Polar preview documents paging on the versioned client.
 **Kind.** standard

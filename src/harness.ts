@@ -135,7 +135,11 @@ async function walkGeneratedListAll(
   const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 20;
   const cap = (step.walkPages ?? 3) * pageSize;
   const ids: string[] = [];
-  const iterable = listAll.call(handle, step.query ?? {}) as AsyncIterable<unknown>;
+  // paginate streams; listAll collects into an array. Either shape walks.
+  const produced = listAll.call(handle, step.query ?? {}) as AsyncIterable<unknown> | Promise<unknown[]>;
+  const iterable = typeof (produced as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function"
+    ? (produced as AsyncIterable<unknown>)
+    : ((await (produced as Promise<unknown[]>)) as unknown[]);
   for await (const row of iterable) {
     const id = itemId(row);
     if (id) ids.push(id);
