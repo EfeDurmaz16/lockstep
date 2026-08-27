@@ -35,8 +35,8 @@ const TASKS = [
   { id: "first-customer-email", text: "List the customers and report the email of the first one.", expect: async (c) => (await c.customers.list({})).items[0].email },
   { id: "missing-product-status", text: "Request the product with id \"product_999\" and report the HTTP status code the API answers with, as a number.", expect: async () => 404 },
   { id: "update-product-name", text: "Update the product \"product_1\" so its name becomes \"Renamed\", then report the name field from the API's response.", expect: async () => "Renamed" },
-  { id: "count-benefits", text: "How many benefits exist in total?", expect: async (c) => (await c.benefits.list({})).items.length },
-  { id: "create-customer-id", text: "Create a customer with email \"bench@example.com\" and name \"Bench\", then report the id the API assigned.", expect: async (c) => (await c.customers.create({ email: "probe@example.com", name: "Probe" })).id },
+  { id: "count-benefits", text: "How many benefits exist in total?", expect: async (c) => { let n = 0; for await (const row of c.benefits.paginate({})) n += 1; return n; } },
+  { id: "create-customer-email", text: "Create a customer with email \"bench@example.com\" and name \"Bench\", then fetch that customer back from the API and report the email field from the fetched record.", expect: async () => "bench@example.com" },
   { id: "org-of-product", text: "Report the organization_id of the product with id \"product_3\".", expect: async (c) => (await c.products.get("product_3")).organization_id },
 ];
 
@@ -58,7 +58,8 @@ function armDir(arm, task) {
   if (arm === "kit") {
     cpSync(`${KIT}/sdk.mjs`, join(dir, "sdk.mjs"));
     cpSync(`${KIT}/AGENTS.md`, join(dir, "AGENTS.md"));
-    writeFileSync(join(dir, "USAGE.md"), "Import the client from ./sdk.mjs (ESM). Construct with { baseUrl: process.env.LOCKSTEP_BASE_URL, token: process.env.LOCKSTEP_TOKEN }. AGENTS.md documents every namespace and method.\n");
+    cpSync(`${KIT}/README.md`, join(dir, "README.md"));
+    writeFileSync(join(dir, "USAGE.md"), "Import the client from ./sdk.mjs (ESM). Construct with { baseUrl: process.env.LOCKSTEP_BASE_URL, token: process.env.LOCKSTEP_TOKEN }. README.md shows a worked call; AGENTS.md lists the surface.\n");
   } else {
     cpSync(SPEC, join(dir, "openapi.json"));
     writeFileSync(join(dir, "USAGE.md"), "openapi.json is the API's OpenAPI document. Call the API with plain fetch from node. Base URL is process.env.LOCKSTEP_BASE_URL; send the bearer token from process.env.LOCKSTEP_TOKEN.\n");
@@ -75,6 +76,9 @@ Rules: read USAGE.md first. Write node script(s) in this directory and run them 
 const truth = await groundTruth();
 console.log("ground truth:", JSON.stringify(truth));
 
+const liveServers = new Set();
+process.on("exit", () => { for (const child of liveServers) child.kill(); });
+
 const results = [];
 const jobs = [];
 for (const arm of ["kit", "spec"]) for (const task of TASKS) jobs.push({ arm, task });
@@ -88,7 +92,12 @@ async function worker() {
     // The server lives in its own process: spawnSync blocks this event loop,
     // and an in-process server would go silent for the whole agent run.
     const child = (await import("node:child_process")).spawn(process.execPath, [join(L, "experiments/agent-bench/serve-one.mjs"), SPEC], { stdio: ["ignore", "pipe", "inherit"] });
-    const info = await new Promise((ok) => { let buf = ""; child.stdout.on("data", (c) => { buf += c; if (buf.includes("\n")) ok(JSON.parse(buf.trim())); }); });
+    liveServers.add(child);
+    const info = await new Promise((ok, bad) => {
+      let buf = "";
+      child.stdout.on("data", (c) => { buf += c; if (buf.includes("\n")) ok(JSON.parse(buf.trim())); });
+      child.on("exit", (code) => bad(new Error(`reference server died before announcing (exit ${code})`)));
+    });
     const dir = armDir(arm, task.id);
     const t0 = Date.now();
     const run = spawnSync("claude", [
@@ -104,6 +113,7 @@ async function worker() {
       env: { ...process.env, LOCKSTEP_BASE_URL: info.url, LOCKSTEP_TOKEN: info.token },
     });
     child.kill();
+    liveServers.delete(child);
     let meta = {};
     try { meta = JSON.parse(run.stdout.trim().split("\n").at(-1)); } catch {}
     let got;
