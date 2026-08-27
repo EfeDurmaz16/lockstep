@@ -817,4 +817,19 @@ describe("a Polar-shaped update", () => {
       await server.close();
     }
   });
+
+  it("stubs a const-typed nested field with the value the spec declares", async () => {
+    const api = ir();
+    const server = await startReferenceServer(api);
+    const list = api.resources.flatMap((r) => r.operations).find((op) => op.id === "listProducts")!;
+    try {
+      const page = await fetch(`${server.url}/v1/products/`, {
+        headers: { authorization: `Bearer ${server.token}` },
+      }).then((r) => r.json()) as { items: { medias: { service: string }[] }[] };
+      expect(page.items[0]!.medias[0]!.service).toBe("product_media");
+      expect(specWireFindings(list.success, page, api.schemas)).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
 });

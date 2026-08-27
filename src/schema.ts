@@ -156,6 +156,16 @@ export function volatileFieldNames(
   return out;
 }
 
+/** The tag property a discriminator names accepts what the schema declares and what
+ *  the mapping points here under. Overwriting the declared list with the tags made
+ *  one copy of a component disagree with another (Adyen maps five tags at a variant
+ *  whose component enumerates four), and the stub and the validation table then read
+ *  different schemas for one field. */
+export function mergeTags(declared: Schema | undefined, tags: string[]): string[] {
+  const existing = declared?.kind === "string" ? declared.enum ?? [] : [];
+  return [...new Set([...existing, ...tags])];
+}
+
 export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema {
   if (schema.kind !== "object") return schema;
   const tags = Object.entries(disc.mapping)
@@ -169,7 +179,7 @@ export function stampDiscriminator(schema: Schema, disc: Discriminator): Schema 
     ...schema,
     properties: {
       ...schema.properties,
-      [disc.property]: { kind: "string", enum: tags, nullable: false },
+      [disc.property]: { kind: "string", enum: mergeTags(schema.properties[disc.property], tags), nullable: false },
     },
     required,
   };

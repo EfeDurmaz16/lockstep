@@ -17,7 +17,7 @@ import type {
   Webhook,
   WebhookSignature,
 } from "./ir.js";
-import { listCursorPath, listItemsPath, stampDiscriminator, walkSchema } from "./schema.js";
+import { listCursorPath, listItemsPath, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
@@ -259,10 +259,17 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   if (type === "integer") return { kind: "integer", nullable };
   if (type === "number") return { kind: "number", format: asString(raw.format) || undefined, nullable };
   if (type === "boolean") return { kind: "boolean", nullable };
-  if (type === "string" || raw.enum) {
+  // JSON Schema `const` is a one-member enum. Reading it is what keeps the stub
+  // and the validation table on the same value: Polar types a media discriminator
+  // as `const: product_media`, and dropping it let the server serve `service_1`.
+  if (type === "string" || raw.enum || typeof raw.const === "string") {
     return {
       kind: "string",
-      enum: Array.isArray(raw.enum) ? raw.enum.filter((x): x is string => typeof x === "string") : undefined,
+      enum: Array.isArray(raw.enum)
+        ? raw.enum.filter((x): x is string => typeof x === "string")
+        : typeof raw.const === "string"
+          ? [raw.const]
+          : undefined,
       format: asString(raw.format) || undefined,
       nullable,
     };
@@ -796,28 +803,45 @@ function discriminatorFrom(raw: Json, variants: Schema[]): Discriminator | undef
   return { property, mapping };
 }
 
-function stampNamedSchemas(ir: ApiIR): void {
-  const unions: Array<Extract<Schema, { kind: "union" }>> = [];
-  const collect = (schema: Schema) => {
-    walkSchema(schema, (node) => {
-      if (node.kind === "union" && node.discriminator) unions.push(node);
-    });
-  };
-  for (const schema of Object.values(ir.schemas)) collect(schema);
+/** Every schema node in the IR, walked once: the component table and both sides of
+ *  every operation. A `$ref` compiles to an inlined copy, so one component name has
+ *  many nodes and anything stamped on one of them has to reach all of them. */
+function walkIr(ir: ApiIR, visit: (node: Schema) => void): void {
+  for (const schema of Object.values(ir.schemas)) walkSchema(schema, visit);
   for (const resource of ir.resources) {
     for (const op of resource.operations) {
-      if (op.body) collect(op.body);
-      collect(op.success);
+      if (op.body) walkSchema(op.body, visit);
+      walkSchema(op.success, visit);
     }
   }
+}
+
+function stampNamedSchemas(ir: ApiIR): void {
+  const unions: Array<Extract<Schema, { kind: "union" }>> = [];
+  const named = new Map<string, Extract<Schema, { kind: "object" }>[]>();
+  walkIr(ir, (node) => {
+    if (node.kind === "union" && node.discriminator) unions.push(node);
+    if (node.kind !== "object" || !node.name) return;
+    const copies = named.get(node.name);
+    if (copies) copies.push(node);
+    else named.set(node.name, [node]);
+  });
   for (const union of unions) {
     const disc = union.discriminator;
     if (!disc) continue;
     for (const [tag, name] of Object.entries(disc.mapping)) {
-      const schema = ir.schemas[name];
-      if (schema?.kind !== "object") continue;
-      schema.properties[disc.property] = { kind: "string", enum: [tag], nullable: false };
-      if (!schema.required.includes(disc.property)) schema.required.push(disc.property);
+      // The tag lands on every copy of the mapping target, not only the table entry.
+      // The reference server stubs the inlined site view while the generated
+      // validation table reads the component, so a tag written to one and not the
+      // other left the two disagreeing about the same field on the same response.
+      for (const schema of named.get(name) ?? []) {
+        schema.properties[disc.property] = {
+          kind: "string",
+          enum: mergeTags(schema.properties[disc.property], [tag]),
+          nullable: false,
+        };
+        if (!schema.required.includes(disc.property)) schema.required.push(disc.property);
+      }
     }
   }
 }

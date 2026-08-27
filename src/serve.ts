@@ -220,6 +220,19 @@ function stubValue(
   return exampleValue(resolved, key, index, schemas, 0, seen);
 }
 
+/** A declared string format is a contract on the value, not prose. `created_at_1`
+ *  in a `date-time` field is a lie a published client's own validator rejects, so
+ *  the stub answers with a value of the declared shape. The clock matches the one
+ *  `seedRecord` stamps, so a seeded timestamp and a shaped one never disagree. */
+function formattedExample(format: string, index: number): string | undefined {
+  if (format === "date-time" || format === "datetime") return CLOCK;
+  if (format === "date") return CLOCK.slice(0, 10);
+  if (format === "time") return CLOCK.slice(11, 19);
+  if (/^uuid/.test(format)) return `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+  if (format === "uri" || format === "url" || format === "uri-reference") return `https://example.com/${index}`;
+  return undefined;
+}
+
 export function exampleValue(
   schema: Schema,
   key: string,
@@ -240,6 +253,8 @@ export function exampleValue(
   if (resolved.kind === "string") {
     if (resolved.enum?.length) return resolved.enum[index % resolved.enum.length];
     if (resolved.format === "email" || key === "email") return `user${index}@example.com`;
+    const formatted = resolved.format ? formattedExample(resolved.format, index) : undefined;
+    if (formatted !== undefined) return formatted;
     if (key === "id") return `${key}_${index}`;
     return `${key}_${index}`;
   }
