@@ -589,3 +589,29 @@ describe("validateValue", () => {
     ).toThrow(/email/);
   });
 });
+
+// PR #35 review: the surface map must describe the sdk that actually ships —
+// through renames (naming overlay) and with real signatures, not a template.
+describe("AGENTS.md surface map fidelity", () => {
+  const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+
+  it("follows the naming overlay so renamed namespaces stay findable", () => {
+    const ir = parseOpenApi("harbor", harborText);
+    const agents = generateSurfaces(ir, { sanitizeIds: true, naming: { resources: { orders: "purchases" } } }).files["AGENTS.md"] ?? "";
+    expect(agents).toContain("- purchases:");
+    expect(agents).not.toContain("- orders:");
+  });
+
+  it("mirrors real pager signatures instead of a fixed (query?)", () => {
+    const ir = parseOpenApi("harbor", harborText);
+    const agents = generateSurfaces(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
+    expect(agents).toMatch(/- customers:.*paginate\(\) \[async iterator\]/);
+    expect(agents).toMatch(/- orders:.*paginate\(query\?\) \[async iterator\]/);
+    const required = JSON.stringify({
+      openapi: "3.0.3", info: { title: "R", version: "1" }, servers: [{ url: "https://r.example" }],
+      paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "start", in: "query", required: true, schema: { type: "string" } }, { name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
+    });
+    const req = generateSurfaces(parseOpenApi("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
+    expect(req).toMatch(/paginate\w*\(query\) \[async iterator\]/);
+  });
+});

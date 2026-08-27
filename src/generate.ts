@@ -1239,7 +1239,7 @@ function tsPagerDoc(
   );
   if (!deprecated) return body;
   return body
-    .replace("  /**\n", `  /**\n  * Every row across every page, collected into one array. ${PAGER_PRIMARY.js} streams the same rows.\n`)
+    .replace("  /**\n", `  /**\n  * Every row across every page, collected into one array (buffered in memory). ${PAGER_PRIMARY.js} streams the same rows.\n`)
     .replace(/for await \(const row of (client\.[^)]*\([^)]*\))\) \{\}/, "const rows = await $1;");
 }
 
@@ -3947,27 +3947,33 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
 /** One line per namespace: the whole callable surface, cheap enough to sit in
  *  a model's context. This is what lets an agent find products.get without
  *  grepping half a megabyte of sdk source. */
-function agentSurfaceLines(api: ApiIR): string[] {
-  const ids = methodIds(api, "js", true);
-  const aliasesMap = resourceAliasMaps(api, "js", true, ids);
+function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string[] {
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const lines: string[] = [];
-  for (const [ns, rows] of groupSurfaceEntries(api, "js", undefined, undefined)) {
+  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming, undefined)) {
     const members: string[] = [];
     for (const { resource, op } of rows) {
       const alias = aliasName(aliasesMap, resource, op);
       const args = [
         ...op.pathParams.map((param) => param.name),
         ...(op.body && op.method !== "get" ? ["body"] : []),
-        ...(op.queryParams.length ? ["query?"] : []),
+        ...(op.queryParams.length ? [op.queryParams.some((param) => param.required) ? "query" : "query?"] : []),
+        ...(op.headerParams.some((param) => param.required) ? ["headers"] : []),
       ];
       members.push(`${alias}(${args.join(", ")})`);
     }
     const lists = rows.filter(({ op }) => isPageable(op));
-    if (lists.length === 1) {
-      members.push(`${PAGER_PRIMARY.js}(query?) [async iterator]`, `${PAGER_DEPRECATED.js}(query?) -> array`);
+    const pagerSig = (list: { resource: Resource; op: Operation }) => {
+      if (!list.op.queryParams.length && !list.op.pagination) return "()";
+      return list.op.queryParams.some((param) => param.required) ? "(query)" : "(query?)";
+    };
+    if (lists.length === 1 && lists[0]) {
+      const sig = pagerSig(lists[0]);
+      members.push(`${PAGER_PRIMARY.js}${sig} [async iterator]`, `${PAGER_DEPRECATED.js}${sig} -> array (buffers every row)`);
     } else {
       for (const list of lists) {
-        members.push(`${nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), false)}(query?) [async iterator]`);
+        members.push(`${nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), false)}${pagerSig(list)} [async iterator]`);
       }
     }
     lines.push(`- ${ns}: ${members.join(", ")}`);
@@ -3975,7 +3981,7 @@ function agentSurfaceLines(api: ApiIR): string[] {
   return lines;
 }
 
-function generateAgentsMd(api: ApiIR, mode: McpMode): string {
+function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
@@ -4000,11 +4006,11 @@ ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write i
 
 TypeScript members below; Python mirrors them in snake_case on the same namespaces.
 
-${agentSurfaceLines(api).join("\n")}
+${agentSurfaceLines(api, sanitize, naming).join("\n")}
 
 ## Pagination
 
-\`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`${PAGER_DEPRECATED.js}(query)\` awaits to every row as one array. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
+\`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`await client.x.${PAGER_DEPRECATED.js}(query)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
 `;
 }
 
@@ -5070,7 +5076,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
     "README.md": generateDocs(api),
-    "AGENTS.md": generateAgentsMd(api, mode),
+    "AGENTS.md": generateAgentsMd(api, mode, sanitize, naming),
     "ci/lockstep.yml": renderCi(),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
