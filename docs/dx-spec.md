@@ -237,7 +237,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 
 ### PY-03 Pagination is an iterator
 
-**Statement.** List helpers yield items (`paginate`) or return the full list (`list_all`) (`auto_paging_iter`, async for, or a documented `list_all`).
+**Statement.** List helpers yield items via `paginate` (`auto_paging_iter`, async for) or return the full list via `list_all`.
 **Why.** Same as TS-07. Callers should not write cursor loops.
 **Exemplar.** Stripe `ListObject.auto_paging_iter()`. OpenAI / Anthropic async page iterators. Twilio `list` / `stream`. Polar preview documents paging on the versioned client.
 **Kind.** standard
