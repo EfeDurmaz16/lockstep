@@ -1238,7 +1238,9 @@ function tsPagerDoc(
     pagerDocs,
   );
   if (!deprecated) return body;
-  return body.replace("  /**\n", `  /**\n  * @deprecated Use ${PAGER_PRIMARY.js}. Kept for one version.\n`);
+  return body
+    .replace("  /**\n", `  /**\n  * Every row across every page, collected into one array. ${PAGER_PRIMARY.js} streams the same rows.\n`)
+    .replace(/for await \(const row of (client\.[^)]*\([^)]*\))\) \{\}/, "const rows = await $1;");
 }
 
 /** "$.pagination.next_cursor" -> "page?.pagination?.next_cursor" */
@@ -1346,8 +1348,10 @@ function tsListAll(
   const queryOptional = queryRequired ? "" : "?";
   const wrapArgs = queryType ? `query${queryOptional}: ${queryType}` : "";
   const wrapCall = queryType ? "query" : "";
-  const wrap = `${deprecatedDoc}  async *${deprecatedId}(${wrapArgs}): AsyncGenerator<${item}> {
-    yield* this.${id}(${wrapCall});
+  const wrap = `${deprecatedDoc}  async ${deprecatedId}(${wrapArgs}): Promise<Array<${item}>> {
+    const rows: Array<${item}> = [];
+    for await (const row of this.${id}(${wrapCall})) rows.push(row);
+    return rows;
   }`;
   if (!op.pagination) {
     // Spread into a fresh literal: a named params type has no index signature to pass bare.
@@ -1366,8 +1370,10 @@ ${wrap}`;
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
-  const pageWrap = `${deprecatedDoc}  async *${deprecatedId}(query${queryOptional}: ${pageQuery}): AsyncGenerator<${item}> {
-    yield* this.${id}(query);
+  const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(query${queryOptional}: ${pageQuery}): Promise<Array<${item}>> {
+    const rows: Array<${item}> = [];
+    for await (const row of this.${id}(query)) rows.push(row);
+    return rows;
   }`;
   if (style === "page") {
     const advance = named
@@ -1438,22 +1444,20 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
       ? `
 
     ${def} ${deprecatedId}(self):
-        async for row in self.${id}():
-            yield row`
+        return [row async for row in self.${id}()]`
       : `
 
     ${def} ${deprecatedId}(self):
-        yield from self.${id}()`
+        return list(self.${id}())`
     : asyncMode
       ? `
 
     ${def} ${deprecatedId}(self, ${queryArg}):
-        async for row in self.${id}(query):
-            yield row`
+        return [row async for row in self.${id}(query)]`
       : `
 
     ${def} ${deprecatedId}(self, ${queryArg}):
-        yield from self.${id}(query)`;
+        return list(self.${id}(query))`;
   if (!op.pagination) {
     if (!op.queryParams.length) {
       return `    ${def} ${id}(self):
@@ -1709,17 +1713,19 @@ ${bodyLines}
         const listAlias = aliasName(aliasesMap, list.resource, list.op);
         const queryType = namedQuery(list.resource, list.op, listAlias);
         const queryOptional = list.op.queryParams.some((param) => param.required) ? "" : "?";
-        const sig = (alias: string) =>
-          queryType
-            ? `    ${alias}: (query${queryOptional}: ${queryType}) => AsyncGenerator<${item}>;`
-            : `    ${alias}: () => AsyncGenerator<${item}>;`;
+        const sig = (alias: string, collected = false) => {
+          const ret = collected ? `Promise<Array<${item}>>` : `AsyncGenerator<${item}>`;
+          return queryType
+            ? `    ${alias}: (query${queryOptional}: ${queryType}) => ${ret};`
+            : `    ${alias}: () => ${ret};`;
+        };
         const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames);
         fields.push(
           `${tsPagerDoc(ns, list.op, primaryName, false, resolved).replace(/^  /gm, "    ")}${sig(primaryName)}`,
         );
         if (single) {
           fields.push(
-            `${tsPagerDoc(ns, list.op, PAGER_DEPRECATED.js, true, resolved).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js)}`,
+            `${tsPagerDoc(ns, list.op, PAGER_DEPRECATED.js, true, resolved).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js, true)}`,
           );
         }
       }
@@ -3938,6 +3944,37 @@ ${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}
 `;
 }
 
+/** One line per namespace: the whole callable surface, cheap enough to sit in
+ *  a model's context. This is what lets an agent find products.get without
+ *  grepping half a megabyte of sdk source. */
+function agentSurfaceLines(api: ApiIR): string[] {
+  const ids = methodIds(api, "js", true);
+  const aliasesMap = resourceAliasMaps(api, "js", true, ids);
+  const lines: string[] = [];
+  for (const [ns, rows] of groupSurfaceEntries(api, "js", undefined, undefined)) {
+    const members: string[] = [];
+    for (const { resource, op } of rows) {
+      const alias = aliasName(aliasesMap, resource, op);
+      const args = [
+        ...op.pathParams.map((param) => param.name),
+        ...(op.body && op.method !== "get" ? ["body"] : []),
+        ...(op.queryParams.length ? ["query?"] : []),
+      ];
+      members.push(`${alias}(${args.join(", ")})`);
+    }
+    const lists = rows.filter(({ op }) => isPageable(op));
+    if (lists.length === 1) {
+      members.push(`${PAGER_PRIMARY.js}(query?) [async iterator]`, `${PAGER_DEPRECATED.js}(query?) -> array`);
+    } else {
+      for (const list of lists) {
+        members.push(`${nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), false)}(query?) [async iterator]`);
+      }
+    }
+    lines.push(`- ${ns}: ${members.join(", ")}`);
+  }
+  return lines;
+}
+
 function generateAgentsMd(api: ApiIR, mode: McpMode): string {
   return `# Agent notes
 
@@ -3958,6 +3995,16 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 
 On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
+
+## Surface
+
+TypeScript members below; Python mirrors them in snake_case on the same namespaces.
+
+${agentSurfaceLines(api).join("\n")}
+
+## Pagination
+
+\`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`${PAGER_DEPRECATED.js}(query)\` awaits to every row as one array. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
 `;
 }
 

@@ -88,8 +88,8 @@ describe("generate", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
     expect(files["sdk.ts"]).toContain("async *paginateUsers");
-    expect(files["sdk.ts"]).toContain("async *listAllUsers");
-    expect(files["sdk.ts"]).toContain("@deprecated Use paginate");
+    expect(files["sdk.ts"]).toContain("async listAllUsers");
+    expect(files["sdk.ts"]).toContain("collected into one array");
     expect(files["sdk.ts"]).toContain("maxRetries");
     expect(files["sdk.ts"]).toContain("retry-after");
     expect(files["sdk.ts"]).toContain("class ApiError");
@@ -209,7 +209,7 @@ paths:
     const py = generateSurfaces(price).files["sdk.py"] ?? "";
     expect(price.resources[0]?.operations[0]?.pagination).toBeUndefined();
     expect(ts).toContain("async *paginateSimple_price");
-    expect(ts).toContain("async *listAllSimple_price");
+    expect(ts).toContain("async listAllSimple_price");
     expect(ts).not.toMatch(/paginateSimple_price[\s\S]*"cursor"/);
     expect(py).toContain("def paginate_simple_price");
     expect(py).toContain("def list_all_simple_price");

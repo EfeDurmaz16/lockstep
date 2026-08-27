@@ -139,7 +139,7 @@ paths:
       const Client = mod[clientClassName(ir)];
       const client = new Client({ baseUrl: server.url, token: server.token });
       const rows: unknown[] = [];
-      for await (const row of client.orders.listAll({ limit: 2 })) rows.push(row);
+      rows.push(...(await client.orders.listAll({ limit: 2 })));
       expect(rows.length).toBe(5);
     } finally {
       await server.close();
