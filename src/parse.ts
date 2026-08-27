@@ -259,6 +259,13 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   if (type === "integer") return { kind: "integer", nullable };
   if (type === "number") return { kind: "number", format: asString(raw.format) || undefined, nullable };
   if (type === "boolean") return { kind: "boolean", nullable };
+  // A numeric or boolean `const` types an otherwise untyped field the way the
+  // string case below does. The IR carries no numeric enum, so the kind is
+  // pinned and the member is not.
+  if (!type && typeof raw.const === "number") {
+    return Number.isInteger(raw.const) ? { kind: "integer", nullable } : { kind: "number", nullable };
+  }
+  if (!type && typeof raw.const === "boolean") return { kind: "boolean", nullable };
   // JSON Schema `const` is a one-member enum. Reading it is what keeps the stub
   // and the validation table on the same value: Polar types a media discriminator
   // as `const: product_media`, and dropping it let the server serve `service_1`.
