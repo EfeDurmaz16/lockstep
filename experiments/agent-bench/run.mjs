@@ -80,7 +80,7 @@ function armDir(arm, task) {
   } else if (arm === "official") {
     writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }) + "\n");
     symlinkSync(OFFICIAL_NM, join(dir, "node_modules"));
-    writeFileSync(join(dir, "USAGE.md"), `The official ${OFFICIAL_PKG} package is installed (node_modules is present, ESM). Import with: import { Polar } from "${OFFICIAL_PKG}". Construct: new Polar({ accessToken: process.env.LOCKSTEP_TOKEN, serverURL: process.env.LOCKSTEP_BASE_URL }).\n`);
+    writeFileSync(join(dir, "USAGE.md"), `The official ${OFFICIAL_PKG} package is installed (node_modules is present, ESM). Import with: import { Polar } from "${OFFICIAL_PKG}". Construct: new Polar({ accessToken: process.env.LOCKSTEP_TOKEN, serverURL: process.env.LOCKSTEP_BASE_URL }). The package ships its own README and type declarations under node_modules/${OFFICIAL_PKG}.\n`);
   } else {
     cpSync(SPEC, join(dir, "openapi.json"));
     writeFileSync(join(dir, "USAGE.md"), "openapi.json is the API's OpenAPI document. Call the API with plain fetch from node. Base URL is process.env.LOCKSTEP_BASE_URL; send the bearer token from process.env.LOCKSTEP_TOKEN.\n");
