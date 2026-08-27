@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync, readFileSync, cpSync, existsSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, cpSync, existsSync, rmSync, symlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
@@ -26,6 +26,23 @@ const ir = parseOpenApi(SPEC, readFileSync(SPEC, "utf8"));
 
 const kitMod = await import(`file://${KIT}/sdk.mjs`);
 const Client = Object.entries(kitMod).find(([k, v]) => k.endsWith("Client") && !k.startsWith("Async") && typeof v === "function")[1];
+
+// Official-SDK arm: the vendor's published client, installed out of tree. Same
+// pre-bench sanity the kit gets via groundTruth: import it and list products
+// against a fresh reference server, or refuse to run the arm's cells blind.
+const OFFICIAL_NM = process.env.OFFICIAL_NODE_MODULES ?? "/private/tmp/linear-cmp/node_modules";
+const OFFICIAL_PKG = "@polar-sh/sdk";
+{
+  if (!existsSync(join(OFFICIAL_NM, OFFICIAL_PKG))) { console.error(`official arm: ${OFFICIAL_PKG} not found in ${OFFICIAL_NM}`); process.exit(1); }
+  const { Polar } = await import(`file://${join(OFFICIAL_NM, OFFICIAL_PKG, "dist/esm/index.js")}`);
+  const server = await startReferenceServer(ir, 0);
+  const polar = new Polar({ accessToken: server.token, serverURL: server.url });
+  let n = 0;
+  for await (const page of await polar.products.list({ limit: 10 })) n += page.result.items.length;
+  await server.close();
+  if (n === 0) { console.error("official arm sanity: listed zero products"); process.exit(1); }
+  console.log(`official arm sanity: ${OFFICIAL_PKG} listed ${n} products`);
+}
 
 // Ground truth per task, computed against a fresh server with our kit (the
 // four-claims machinery already proved the kit tells the truth about it).
@@ -60,6 +77,10 @@ function armDir(arm, task) {
     cpSync(`${KIT}/AGENTS.md`, join(dir, "AGENTS.md"));
     cpSync(`${KIT}/README.md`, join(dir, "README.md"));
     writeFileSync(join(dir, "USAGE.md"), "Import the client from ./sdk.mjs (ESM). Construct with { baseUrl: process.env.LOCKSTEP_BASE_URL, token: process.env.LOCKSTEP_TOKEN }. README.md shows a worked call and lists every resource and method; AGENTS.md has kit conventions.\n");
+  } else if (arm === "official") {
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }) + "\n");
+    symlinkSync(OFFICIAL_NM, join(dir, "node_modules"));
+    writeFileSync(join(dir, "USAGE.md"), `The official ${OFFICIAL_PKG} package is installed (node_modules is present, ESM). Import with: import { Polar } from "${OFFICIAL_PKG}". Construct: new Polar({ accessToken: process.env.LOCKSTEP_TOKEN, serverURL: process.env.LOCKSTEP_BASE_URL }). The package ships its own README and type declarations under node_modules/${OFFICIAL_PKG}.\n`);
   } else {
     cpSync(SPEC, join(dir, "openapi.json"));
     writeFileSync(join(dir, "USAGE.md"), "openapi.json is the API's OpenAPI document. Call the API with plain fetch from node. Base URL is process.env.LOCKSTEP_BASE_URL; send the bearer token from process.env.LOCKSTEP_TOKEN.\n");
@@ -81,7 +102,8 @@ process.on("exit", () => { for (const child of liveServers) child.kill(); });
 
 const results = [];
 const jobs = [];
-for (const arm of ["kit", "spec"]) for (const task of TASKS) jobs.push({ arm, task });
+const ARMS = ["kit", "spec", "official"];
+for (const arm of ARMS) for (const task of TASKS) jobs.push({ arm, task });
 let cursor = 0;
 async function worker() {
   for (;;) {
@@ -122,7 +144,7 @@ async function worker() {
     const ok = JSON.stringify(got) === JSON.stringify(expected);
     const row = { arm, task: task.id, ok, expected, got, turns: meta.num_turns, costUsd: meta.total_cost_usd, seconds: Math.round((Date.now() - t0) / 1000) };
     results.push(row);
-    console.log(`${arm.padEnd(5)} ${task.id.padEnd(24)} ${ok ? "OK " : "FAIL"} got=${JSON.stringify(got)} turns=${row.turns} ${row.seconds}s`);
+    console.log(`${arm.padEnd(8)} ${task.id.padEnd(24)} ${ok ? "OK " : "FAIL"} got=${JSON.stringify(got)} turns=${row.turns} ${row.seconds}s`);
   }
 }
 await Promise.all(Array.from({ length: 4 }, worker));
@@ -130,7 +152,7 @@ await Promise.all(Array.from({ length: 4 }, worker));
 writeFileSync(join(ROOT, "results.json"), JSON.stringify(results, null, 2));
 console.log("results:", join(ROOT, "results.json"));
 const summary = {};
-for (const arm of ["kit", "spec"]) {
+for (const arm of ARMS) {
   const rows = results.filter((r) => r.arm === arm);
   summary[arm] = {
     pass: rows.filter((r) => r.ok).length,
