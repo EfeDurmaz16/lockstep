@@ -789,6 +789,29 @@ POST /graphql, so the path classifier cannot tell them apart. The SDL front end'
 grouping wins, and the field name is the method. A variables object with no required keys
 makes the body optional, so the documented no-argument call compiles and runs.
 
+## A page can carry its own id (2026-08-28). This narrows the identity rule
+
+`carriesIdentity` answered "record" for any object with an `id` property, and eight corpus
+list sites were envelopes that carry one: their itemsPath collapsed to `$`, the reference
+server served one record with stub rows, and the harness and the emitted pager counted a
+page's rows differently. Two tie-breaks now break toward "page". In `carriesIdentity`
+itself, an array under a `LIST_ITEM_KEYS` key beats identity: britbox's ItemList carries
+`id` beside `items` and is a page, while its Account carries `id` beside `entitlements`,
+no list key, and stays a record. And an operation with declared pagination computes its
+itemsPath page-first (`listItemsPath` with `paginated`), because a paginated response is a
+page whatever keys it carries: callfire's history keeps `$.calls` under an `id`. The
+server's row shaper and seeder follow the declared itemsPath the same way, so rows shape
+against the item type, not the envelope.
+
+Where the itemsPath still ends at `$`, both row readers now read one list: the harness
+`itemsFromPage` fallback keys are `LOOSE_ROW_KEYS`, exported next to `CURSOR_KEYS`, and
+the emitted TypeScript and Python pagers read the same keys through an emitted
+`looseRows`/`_loose_rows` instead of returning zero rows on any object-bodied page.
+
+Known ceiling, stated rather than fixed: a record keyed only by `uuid`, `key`, or `name`,
+with no `id` property, still reads as an envelope; that class predates this rule and stays
+open until a corpus site pays for it.
+
 ## Publish is a gated, dry-run-first command (2026-08-26)
 
 `lockstep publish` uploads a kit to npm and PyPI. The choices, each reversible by a flag

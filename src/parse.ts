@@ -897,7 +897,7 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
     style,
     param: (continuation ?? page ?? offset)!.name,
     limitParam: limit?.name,
-    itemsPath: listItemsPath(op.success, schemas),
+    itemsPath: listItemsPath(op.success, schemas, { paginated: true }),
     cursorPath: listCursorPath(op.success, schemas),
   };
 }

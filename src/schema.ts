@@ -224,15 +224,31 @@ function firstArrayKey(object: Extract<Schema, { kind: "object" }>, schemas: Rec
  *  resolved one site to two schemas. */
 export function carriesIdentity(schema: Schema, schemas: Record<string, Schema>): boolean {
   const object = asObject(schema, schemas);
-  return Boolean(object && (object.properties.id || object.properties.$id));
+  if (!object || !(object.properties.id || object.properties.$id)) return false;
+  // An envelope can carry its own id and still be a page: an array under a list
+  // key (britbox ItemList has `id` beside `items`) marks it a page, so identity
+  // does not win there. An array under a non-list key (britbox Account carries
+  // `entitlements`) says nothing, and the record reading stands.
+  for (const key of LIST_ITEM_KEYS) {
+    const field = object.properties[key];
+    if (field && resolveSchema(field, schemas).kind === "array") return false;
+  }
+  return true;
 }
 
-export function listItemsPath(schema: Schema, schemas: Record<string, Schema>): string {
+export function listItemsPath(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+  options?: { paginated?: boolean },
+): string {
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return "$";
   const object = asObject(resolved, schemas);
   if (!object) return "$";
-  if (carriesIdentity(object, schemas)) return "$";
+  // Declared pagination means the response is a page whatever keys it carries:
+  // an id beside the rows (callfire history has `id` beside `calls`) must not
+  // collapse the itemsPath to the envelope itself.
+  if (!options?.paginated && carriesIdentity(object, schemas)) return "$";
   const key = firstArrayKey(object, schemas);
   return key ? `$.${key}` : "$";
 }
@@ -317,6 +333,12 @@ export const CURSOR_ENVELOPES = ["", "meta", "data"];
 
 /** A nested `next` is a cursor. A top-level `next` is usually a link and is read elsewhere. */
 export const NESTED_CURSOR_KEYS = [...CURSOR_KEYS, "next"];
+
+/** Envelope keys a row read falls back to when a paginated body is an object and the
+ * IR carries no itemsPath for the rows. One list, read by the harness `itemsFromPage`
+ * and by both emitted pagers, so the harness and a generated pager can never count a
+ * page's rows differently when the itemsPath is `$`. */
+export const LOOSE_ROW_KEYS = ["data", "items", "results"];
 
 function firstCursorKey(
   object: Extract<Schema, { kind: "object" }>,

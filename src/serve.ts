@@ -374,11 +374,24 @@ export function shapeSuccess(
   return options?.overlay !== undefined ? mergeCompatible(schema, withItems, options.overlay, schemas) : withItems;
 }
 
-export function itemSchema(schema: Schema | undefined, schemas: Record<string, Schema>): Schema | undefined {
+export function itemSchema(
+  schema: Schema | undefined,
+  schemas: Record<string, Schema>,
+  itemsPath?: string,
+): Schema | undefined {
   if (!schema) return undefined;
   const resolved = resolveSchema(schema, schemas);
   if (resolved.kind === "array") return resolveSchema(resolved.items, schemas);
   const object = asObject(resolved, schemas);
+  // A declared itemsPath names the rows outright, and identity on the envelope
+  // does not veto it: callfire history carries an id beside `calls`, and the
+  // rows are the calls, not copies of the envelope.
+  if (object && itemsPath && itemsPath !== "$") {
+    const key = itemsPath.replace(/^\$\./, "").split(".")[0];
+    const field = key ? object.properties[key] : undefined;
+    const inner = field ? resolveSchema(field, schemas) : undefined;
+    if (inner?.kind === "array") return resolveSchema(inner.items, schemas);
+  }
   // A schema that carries its own identity is the item, not an envelope around one.
   // The same answer `envelopeItemKey` and `listItemsPath` read: without it Polar's
   // Product unwrapped to the item type of its first array field, and every write
@@ -451,10 +464,8 @@ export function seedId(resource: Resource, index: number, schemas: Record<string
 
 export function seedRecord(resource: Resource, index: number, schemas: Record<string, Schema>): Record<string, unknown> {
   const getItem = itemSchema(resource.operations.find((op) => op.kind === "get")?.success, schemas);
-  const listItem = itemSchema(
-    resource.operations.find((op) => op.kind === "list" || op.kind === "create")?.success,
-    schemas,
-  );
+  const listOp = resource.operations.find((op) => op.kind === "list" || op.kind === "create");
+  const listItem = itemSchema(listOp?.success, schemas, listOp?.pagination?.itemsPath);
   const item = getItem ?? listItem;
   const id = typedSeedId(getItem ?? listItem, resource, index, schemas);
   const record: Record<string, unknown> = {};
@@ -591,7 +602,7 @@ function wrapList(
   if (itemsPath === "$" && carriesIdentity(op.success, schemas)) {
     return shapeSuccess(op.success, schemas, { index: 1, overlay: rows[0] });
   }
-  const itemType = itemSchema(op.success, schemas);
+  const itemType = itemSchema(op.success, schemas, itemsPath);
   const items = itemType
     ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
     : rows;
@@ -688,7 +699,7 @@ function scalarVariables(variables: Record<string, unknown>): Record<string, str
  *  the final page, so cursor emptiness cannot be the stop condition. */
 function wrapConnection(op: Operation, rows: Record<string, unknown>[], next: string | null, schemas: Record<string, Schema>): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
-  const itemType = itemSchema(op.success, schemas);
+  const itemType = itemSchema(op.success, schemas, itemsPath);
   const items = itemType
     ? rows.map((row, index) => shapeSuccess(itemType, schemas, { index: index + 1, overlay: row }))
     : rows;

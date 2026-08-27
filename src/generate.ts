@@ -6,7 +6,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -1335,8 +1335,10 @@ function tsListAll(
   const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
-  // and yields nothing, which looks like an empty API rather than a generator bug.
-  const rows = items === "$" ? "Array.isArray(page) ? page : []" : tsRowsRead(items, item);
+  // and yields nothing, which looks like an empty API rather than a generator bug. With
+  // no declared path, looseRows reads the same keys the harness itemsFromPage reads, so
+  // the two row counts cannot diverge on an object-bodied page.
+  const rows = items === "$" ? `looseRows(page) as Array<${item}>` : tsRowsRead(items, item);
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1423,7 +1425,7 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
     ? pyPathRead(op.pagination.cursorPath)
     : "_loose_cursor(page)";
   const rows = items === "$"
-    ? "page if isinstance(page, list) else []"
+    ? "_loose_rows(page)"
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
@@ -1892,6 +1894,25 @@ ${logicalReturn}`;
 `
     : "";
 
+  // The pager's rows read for an undeclared itemsPath. The keys are the harness
+  // itemsFromPage fallback (LOOSE_ROW_KEYS), so both readers count one page the
+  // same way. Emitted only when a pager actually reads "$".
+  const rowsHelper = api.resources.some((resource) =>
+    resource.operations.some((op) => isPageable(op) && (op.pagination?.itemsPath ?? "$") === "$"))
+    ? `function looseRows(page: unknown): unknown[] {
+  if (Array.isArray(page)) return page;
+  if (!page || typeof page !== "object") return [];
+  const rec = page as Record<string, unknown>;
+  for (const key of ${JSON.stringify(LOOSE_ROW_KEYS)}) {
+    const rows = rec[key];
+    if (Array.isArray(rows)) return rows;
+  }
+  return [];
+}
+
+`
+    : "";
+
   // The request method always references formBodyPairs (the body-encoding switch),
   // so the helper is emitted unconditionally, not gated on a form op existing.
   const formHelper = `${FORM_MARSHAL_TS}\n\n`;
@@ -1903,7 +1924,7 @@ ${logicalReturn}`;
 
   const validationTables = kitValidationTables(api);
   const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${validationHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${rowsHelper}${validationHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -2765,6 +2786,19 @@ def _loose_cursor(page: dict) -> object:
         if nested is not None:
             return nested
     return None
+
+
+def _loose_rows(page: object) -> list:
+    """Rows for an undeclared itemsPath: the same keys the harness reads."""
+    if isinstance(page, list):
+        return page
+    if not isinstance(page, dict):
+        return []
+    for key in ${JSON.stringify(LOOSE_ROW_KEYS)}:
+        rows = page.get(key)
+        if isinstance(rows, list):
+            return rows
+    return []
 
 
 def _retry_delay(attempt: int, headers: object) -> float:

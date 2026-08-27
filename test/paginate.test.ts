@@ -6,7 +6,9 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compare, runHttp, runTs, type Observation, type Step } from "../src/harness.js";
-import { compareWalks, cursorFromPage, duplicateIds, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
+import { compareWalks, cursorFromPage, duplicateIds, itemsFromPage, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
+import { carriesIdentity, listItemsPath } from "../src/schema.js";
+import type { Schema } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { spawnPython } from "../src/python-floor.js";
@@ -832,6 +834,200 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
         tsLoose: allRows,
         sync: [allRows, allRows],
         async: [allRows, allRows],
+      });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+// An envelope can carry its own id and still be a page. Identity used to win
+// unconditionally: the itemsPath collapsed to "$", the reference server served
+// one record with stub rows, and the emitted pager read zero rows where the
+// harness read one. Britbox ItemList (id beside items) is the corpus shape.
+describe("an identity-bearing page envelope", () => {
+  const arrayOf = (items: Schema): Schema => ({ kind: "array", items, nullable: false });
+  const str: Schema = { kind: "string", nullable: false };
+
+  it("breaks the tie toward the page when a list key holds the rows", () => {
+    const itemList: Schema = {
+      kind: "object",
+      properties: { id: str, items: arrayOf(str) },
+      required: ["id", "items"],
+      additional: true,
+      nullable: false,
+    };
+    expect(carriesIdentity(itemList, {})).toBe(false);
+    expect(listItemsPath(itemList, {})).toBe("$.items");
+    // A record whose array sits under a non-list key stays a record.
+    const account: Schema = {
+      kind: "object",
+      properties: { id: str, entitlements: arrayOf(str) },
+      required: ["id", "entitlements"],
+      additional: true,
+      nullable: false,
+    };
+    expect(carriesIdentity(account, {})).toBe(true);
+    expect(listItemsPath(account, {})).toBe("$");
+    // Declared pagination reads the same shape page-first: callfire history
+    // carries an id beside calls, and the paginated rows are the calls.
+    expect(listItemsPath(account, {}, { paginated: true })).toBe("$.entitlements");
+  });
+
+  it("serves pages from the store and the emitted pager walks the harness rows", async () => {
+    const ir = parseOpenApi("catalog.json", JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "Catalog", version: "1.0.0" },
+      servers: [{ url: "https://c.example" }],
+      paths: {
+        "/catalog": {
+          get: {
+            operationId: "listCatalog",
+            parameters: [
+              { name: "page", in: "query", schema: { type: "integer" } },
+              { name: "page_size", in: "query", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["id", "items"],
+                      properties: {
+                        id: { type: "string" },
+                        title: { type: "string" },
+                        items: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            required: ["id", "name"],
+                            properties: { id: { type: "string" }, name: { type: "string" } },
+                          },
+                        },
+                        paging: {
+                          type: "object",
+                          properties: { page: { type: "integer" }, size: { type: "integer" } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const op = ir.resources.flatMap((resource) => resource.operations).find((item) => item.id === "listCatalog")!;
+    expect(op.pagination).toMatchObject({ style: "page", param: "page", itemsPath: "$.items" });
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-id-envelope-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+    const server = await startReferenceServer(ir);
+    try {
+      // The oracle pages the store: page two exists, differs from page one, and
+      // the rows are stored records, not stub examples.
+      const headers = { authorization: `Bearer ${server.token}` };
+      const first = await fetch(`${server.url}/catalog?page=1&page_size=2`, { headers }).then((r) => r.json());
+      const second = await fetch(`${server.url}/catalog?page=2&page_size=2`, { headers }).then((r) => r.json());
+      const firstIds = itemsFromPage(first, op.pagination!.itemsPath).map((row) => (row as { id: string }).id);
+      const secondIds = itemsFromPage(second, op.pagination!.itemsPath).map((row) => (row as { id: string }).id);
+      expect(firstIds).toHaveLength(2);
+      expect(secondIds).toHaveLength(2);
+      expect(duplicateIds([...firstIds, ...secondIds])).toEqual([]);
+      // The harness walk and the generated pager read the same rows.
+      const steps: Step[] = [{ name: "walk", operationId: "listCatalog", args: {}, query: { page_size: 2 }, walkPages: 3 }];
+      const http = await runHttp(ir, steps, { baseUrl: server.url, token: server.token });
+      expect(http[0]?.walk?.ids).toHaveLength(5);
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
+        string,
+        new (opts: { baseUrl: string; token: string }) => {
+          catalog: { paginate: (query?: { page?: number; page_size?: number }) => AsyncIterable<{ id: string }> };
+        }
+      >;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const tsIds: string[] = [];
+      for await (const row of new Client({ baseUrl: server.url, token: server.token }).catalog.paginate({ page_size: 2 })) {
+        tsIds.push(row.id);
+      }
+      expect(tsIds).toEqual(http[0]?.walk?.ids);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+// Where no itemsPath is declared at all, the harness fell back to fixed envelope
+// keys while the emitted pagers returned zero rows on any object-bodied page.
+// Both now read LOOSE_ROW_KEYS, so one page counts the same everywhere.
+describe("an undeclared items path", () => {
+  it("reads the same rows in the harness, TypeScript, and both Python clients", async () => {
+    const ir = parseOpenApi("loose-rows.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Loose Rows", version: "1.0.0" },
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [{ in: "query", name: "cursor", schema: { type: "string" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: { "application/json": { schema: {} } },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const listThings = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listThings");
+    expect(listThings?.pagination?.itemsPath).toBe("$");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-loose-rows-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+    const pages = [
+      { data: [{ id: "one" }], next_cursor: "tok" },
+      { data: [{ id: "two" }], next_cursor: null },
+    ];
+    const server = await serve((url, res) => {
+      const body = pages[url.searchParams.get("cursor") === "tok" ? 1 : 0];
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    });
+    try {
+      const harnessIds = pages.flatMap((page) => itemsFromPage(page, "$").map((row) => (row as { id: string }).id));
+      expect(harnessIds).toEqual(["one", "two"]);
+      const className = clientClassName(ir);
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
+        string,
+        new (opts: { baseUrl: string }) => {
+          things: { paginate: (query?: Record<string, string>) => AsyncIterable<{ id: string }> };
+        }
+      >;
+      const Client = mod[className];
+      if (!Client) throw new Error(`missing ${className}`);
+      const tsIds: string[] = [];
+      for await (const row of new Client({ baseUrl: server.url }).things.paginate()) tsIds.push(row.id);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def sync_rows():
+    client = sdk.${className}(${JSON.stringify(server.url)})
+    return [row["id"] for row in client.paginate_things()]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [row["id"] async for row in client.paginate_things()]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect({ ts: tsIds, ...JSON.parse(python.stdout) }).toEqual({
+        ts: harnessIds,
+        sync: harnessIds,
+        async: harnessIds,
       });
     } finally {
       await server.close();
