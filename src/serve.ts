@@ -402,6 +402,10 @@ export function itemSchema(
     const field = key ? object.properties[key] : undefined;
     const inner = field ? resolveSchema(field, schemas) : undefined;
     if (inner?.kind === "array") return resolveSchema(inner.items, schemas);
+    // The declared rows field is untyped (Jotform's Envelope `content`). There is no
+    // item shape to shape rows against, and falling through would return the envelope
+    // itself, so every row would be a copy of the page.
+    if (inner?.kind === "any") return undefined;
   }
   // A schema that carries its own identity is the item, not an envelope around one.
   // The same answer `envelopeItemKey` and `listItemsPath` read: without it Polar's

@@ -1,5 +1,5 @@
 import type { Pagination } from "./ir.js";
-import { CURSOR_ENVELOPES, CURSOR_KEYS, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
+import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
@@ -21,6 +21,12 @@ export function itemsFromPage(value: unknown, itemsPath = "$"): unknown[] {
     const rows = value[key];
     if (Array.isArray(rows)) return rows;
   }
+  // One array-valued field outside the error/meta envelope keys is unambiguous:
+  // it is the rows, whatever the key is called (Jotform hangs them under `content`).
+  // Mirrored by the emitted looseRows/_loose_rows so both readers count one page
+  // the same way. Zero or several stay unreadable.
+  const arrays = Object.entries(value).filter(([key, rows]) => !ENVELOPE_SKIP.has(key) && Array.isArray(rows));
+  if (arrays.length === 1) return arrays[0]![1] as unknown[];
   return [];
 }
 
@@ -103,6 +109,12 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
   if (limit !== undefined && items.length < limit) return true;
   if (nextLink(body)) return false;
   if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
+  // An offset page that carries an explicit `next: null` (or "") is the wire saying
+  // done. Absence says nothing: the arithmetic walk continues, so a page that omits
+  // the field cannot end the walk early. Mirrored by the emitted offset pagers.
+  if (pagination?.style === "offset" && isRecord(body) && "next" in body && (body.next === null || body.next === "")) {
+    return true;
+  }
   return false;
 }
 

@@ -250,7 +250,18 @@ export function listItemsPath(
   // collapse the itemsPath to the envelope itself.
   if (!options?.paginated && carriesIdentity(object, schemas)) return "$";
   const key = firstArrayKey(object, schemas);
-  return key ? `$.${key}` : "$";
+  if (key) return `$.${key}`;
+  // A paginated response is a page, so its rows live somewhere. When the spec types
+  // every field but one and leaves exactly one untyped (Jotform's Envelope `content`),
+  // that field is the rows: an itemsPath of `$` here reads zero rows out of every page.
+  // Two or more untyped fields stay ambiguous and keep `$`.
+  if (options?.paginated) {
+    const untyped = Object.entries(object.properties).filter(
+      ([name, field]) => !ENVELOPE_SKIP.has(name) && resolveSchema(field, schemas).kind === "any",
+    );
+    if (untyped.length === 1) return `$.${untyped[0]![0]}`;
+  }
+  return "$";
 }
 
 export function envelopeItemKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
