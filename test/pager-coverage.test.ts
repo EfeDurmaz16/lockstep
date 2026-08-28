@@ -441,6 +441,82 @@ describe("reference-server pages stay walkable (census findings)", () => {
   });
 });
 
+describe("the walk cap bounds requests, not ids (PR #40 F1)", () => {
+  it("terminates on an oracle that serves full pages of id-less rows and ignores offset", async () => {
+    const { ir, dir } = generateTo(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Hangcheck", version: "1.0.0" },
+        servers: [{ url: "https://hangcheck.example" }],
+        paths: {
+          "/items": {
+            get: {
+              operationId: "listItems",
+              parameters: [
+                { in: "query", name: "offset", schema: { type: "integer" } },
+                { in: "query", name: "limit", schema: { type: "integer" } },
+              ],
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        required: ["data"],
+                        properties: {
+                          data: {
+                            type: "array",
+                            items: { type: "object", properties: { x: { type: "integer" } } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+      "hangcheck.json",
+    );
+    let hits = 0;
+    // Ignores offset, always a full page of id-less rows, no next field: the pre-fix
+    // cap gated on ids.length and id-less rows never advanced it, so this looped forever.
+    const server = await serve((_url, res) => {
+      hits += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ x: 1 }, { x: 2 }] }));
+    });
+    try {
+      const steps: Step[] = [{ name: "walk items", operationId: "listItems", args: {}, query: { limit: 2 }, walkPages: 3 }];
+      const walked = await Promise.race([
+        runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl: server.url }).then(() => "finished"),
+        new Promise((ok) => setTimeout(() => ok("TIMEOUT"), 10_000)),
+      ]);
+      expect(walked).toBe("finished");
+      // walkPages 3 * pageSize 2 = 6-row cap; a handful of 2-row pages crosses it.
+      expect(hits).toBeLessThan(10);
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+});
+
+describe("a declared itemsPath is read strictly (PR #40 F2)", () => {
+  it("matches the emitted pager: rows under an off-spec key read as zero, not found loose", async () => {
+    const { itemsFromPage } = await import("../src/paginate.js");
+    // Declared $.content, but the wire serves rows under a different key. The emitted
+    // pager reads `page?.content ?? []` (zero); the harness must not find them loose.
+    const offSpec = { responseCode: 200, weird_rows: [{ id: "w1" }, { id: "w2" }] };
+    expect(itemsFromPage(offSpec, "$.content")).toEqual([]);
+    // The declared key present is read; the sole-array loose rule still fires for "$".
+    expect(itemsFromPage({ content: [{ id: "a" }] }, "$.content")).toEqual([{ id: "a" }]);
+    expect(itemsFromPage(offSpec, "$")).toEqual([{ id: "w1" }, { id: "w2" }]);
+  });
+});
+
 describe("non-strict consumers", () => {
   it("typechecks the generated sdk.ts without strict", () => {
     // Cursor param typed integer plus offset pagers: both are the TS2322 sites the

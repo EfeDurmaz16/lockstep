@@ -138,17 +138,23 @@ async function walkGeneratedListAll(
   const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 20;
   const cap = (step.walkPages ?? 3) * pageSize;
   const ids: string[] = [];
+  let rows = 0;
   // paginate streams; listAll collects into an array. Either shape walks.
   const produced = listAll.call(handle, step.query ?? {}) as AsyncIterable<unknown> | Promise<unknown[]>;
   const iterable = typeof (produced as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function"
     ? (produced as AsyncIterable<unknown>)
     : ((await (produced as Promise<unknown[]>)) as unknown[]);
+  // The cap is a page budget, counted per row yielded, not per row that has an id.
+  // Id-less rows (scalar and log-line lists) never yield an id, so gating the cap on
+  // ids.length let a broken oracle that ignores offset serve full id-less pages
+  // forever: an unbounded GET flood of a customer's API from the read-only vote path.
   for await (const row of iterable) {
+    rows += 1;
     const id = itemId(row);
     if (id) ids.push(id);
-    if (ids.length >= cap) break;
+    if (rows >= cap) break;
   }
-  return { ids, pages: Math.max(1, Math.ceil(ids.length / pageSize)) };
+  return { ids, pages: Math.max(1, Math.ceil(rows / pageSize)) };
 }
 
 function routeFor(api: ApiIR, op: Operation): ReturnType<typeof routesFromIr>[number] | undefined {
