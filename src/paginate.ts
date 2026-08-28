@@ -15,8 +15,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function itemsFromPage(value: unknown, itemsPath = "$"): unknown[] {
   if (itemsPath === "$" && Array.isArray(value)) return value;
   if (!isRecord(value)) return [];
-  const declared = readPath(value, itemsPath);
-  if (Array.isArray(declared)) return declared;
+  // A declared itemsPath is read strictly, mirroring the emitted pager's
+  // `page?.content ?? []`: the loose fallbacks below fire only for `$`. Reading a
+  // different key than the spec declares would let the harness find rows the shipped
+  // pager cannot, false-redding an API that serves rows under an off-spec key.
+  if (itemsPath !== "$") {
+    const declared = readPath(value, itemsPath);
+    return Array.isArray(declared) ? declared : [];
+  }
   for (const key of LOOSE_ROW_KEYS) {
     const rows = value[key];
     if (Array.isArray(rows)) return rows;
