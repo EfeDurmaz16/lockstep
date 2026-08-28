@@ -1,5 +1,5 @@
 import type { Pagination } from "./ir.js";
-import { CURSOR_ENVELOPES, CURSOR_KEYS, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
+import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
@@ -15,12 +15,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function itemsFromPage(value: unknown, itemsPath = "$"): unknown[] {
   if (itemsPath === "$" && Array.isArray(value)) return value;
   if (!isRecord(value)) return [];
-  const declared = readPath(value, itemsPath);
-  if (Array.isArray(declared)) return declared;
+  // A declared itemsPath is read strictly, mirroring the emitted pager's
+  // `page?.content ?? []`: the loose fallbacks below fire only for `$`. Reading a
+  // different key than the spec declares would let the harness find rows the shipped
+  // pager cannot, false-redding an API that serves rows under an off-spec key.
+  if (itemsPath !== "$") {
+    const declared = readPath(value, itemsPath);
+    return Array.isArray(declared) ? declared : [];
+  }
   for (const key of LOOSE_ROW_KEYS) {
     const rows = value[key];
     if (Array.isArray(rows)) return rows;
   }
+  // One array-valued field outside the error/meta envelope keys is unambiguous:
+  // it is the rows, whatever the key is called (Jotform hangs them under `content`).
+  // Mirrored by the emitted looseRows/_loose_rows so both readers count one page
+  // the same way. Zero or several stay unreadable.
+  const arrays = Object.entries(value).filter(([key, rows]) => !ENVELOPE_SKIP.has(key) && Array.isArray(rows));
+  if (arrays.length === 1) return arrays[0]![1] as unknown[];
   return [];
 }
 
@@ -85,8 +97,10 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
 }
 
 function nextLink(body: unknown): string | undefined {
-  if (isRecord(body) && typeof body.next === "string" && body.next) return body.next;
-  return undefined;
+  if (!isRecord(body) || typeof body.next !== "string" || !body.next) return undefined;
+  // Only a URL-shaped next is a link. A bare token ("2", an opaque cursor) is not
+  // fetchable; the cursor and offset logic read it instead.
+  return /^https?:\/\//.test(body.next) ? body.next : undefined;
 }
 
 function limitFromUrl(current?: URL, pagination?: Pagination): number | undefined {
@@ -103,6 +117,12 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
   if (limit !== undefined && items.length < limit) return true;
   if (nextLink(body)) return false;
   if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
+  // An offset page that carries an explicit `next: null` (or "") is the wire saying
+  // done. Absence says nothing: the arithmetic walk continues, so a page that omits
+  // the field cannot end the walk early. Mirrored by the emitted offset pagers.
+  if (pagination?.style === "offset" && isRecord(body) && "next" in body && (body.next === null || body.next === "")) {
+    return true;
+  }
   return false;
 }
 

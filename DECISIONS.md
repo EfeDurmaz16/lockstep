@@ -812,6 +812,106 @@ Known ceiling, stated rather than fixed: a record keyed only by `uuid`, `key`, o
 with no `id` property, still reads as an envelope; that class predates this rule and stays
 open until a corpus site pays for it.
 
+## An offset pager advances itself, and a pager that finds no rows says so (2026-08-28)
+
+Three decisions, one bug class: a paginated walk that ends silently. Reconfirmed live on
+Jotform, whose list success is an envelope with offset and limit params and every row under
+an untyped `content` field: the direct list returned the envelope while the generated
+`paginate` yielded zero rows with no error.
+
+First, offset style gets its own emitted pager. The old fallthrough treated `offset` as a
+cursor, read no cursor off the wire, and ended every walk on page one even when the rows
+were readable. The pager now starts at the caller's offset, advances by the rows it saw,
+and stops on an empty page, on a short page when the request carried a limit, or on an
+explicit top-level `next` of null or empty string. Absence of `next` says nothing: a page
+that omits the field cannot end the walk early, which is the same break-only-on-explicit
+stance the cursor entry took against `hasMore`. The harness `pageExhausted` reads the same
+explicit-null rule so the oracle and the client stop on the same page.
+
+Second, `listItemsPath` reads the sole untyped field of a paginated envelope as the rows.
+Jotform's `Envelope.content` carries no schema, so no array key exists to find; declared
+pagination means the response is a page and its rows live somewhere, and exactly one
+untyped candidate is unambiguous. Two or more stay `$`. The runtime loose readers (harness
+`itemsFromPage`, emitted `looseRows`/`_loose_rows`) grew the same shape one level down:
+after `LOOSE_ROW_KEYS`, a sole array-valued field outside `ENVELOPE_SKIP` is the rows,
+whatever its key is called. `content` was NOT added to `LOOSE_ROW_KEYS`: a fixed-list
+widening fixes one vendor and waits for the next, the sole-candidate rule cannot pick the
+wrong list because there is no other list.
+
+Third, loud over silent where neither rule finds rows. A pager with declared pagination
+that meets an object page it cannot locate rows in now throws
+`cannot locate rows in page; keys were [...]` (TypeScript) / raises `RuntimeError` (Python)
+instead of yielding nothing. A remediation loop that lists payments to see whether one
+landed must crash rather than conclude the payment never happened. The known cost, accepted:
+an API that omits its rows key entirely on an empty collection now throws on page one where
+it used to return zero rows; the error names the keys, and silence was the lie. Pagers
+without declared pagination keep the quiet read, since a single-fetch paginate over a
+record-shaped response is vestigial, not a walk.
+
+## Check walks every pager, and a pager error is a red, not a skip (2026-08-28)
+
+PR #36's review found eight broken pager sites that no gate ever saw: propose only emitted
+runnable page-walk scenarios for page-style pagination (cursor needed a human for page two,
+offset fell into the cursor branch and proposed a `$cursor` placeholder), and the harness
+swallowed a throwing client pager into "no walk", which skipped the walk comparison
+entirely.
+
+Now every pagination style proposes a runnable walk. Offset page two is arithmetic and
+needs no human. A cursor list without a declared cursor field proposes the walk step alone:
+the walk reads the cursor off the wire, so one runnable step beats an unrunnable two-step
+scenario. And `proposeScenarios` appends every pagination candidate the greedy budget
+dropped: a page-walk proposal is a gate, not a suggestion, so every pageable resource keeps
+one whatever the limit.
+
+In the harness, a generated pager that throws mid-walk records `walkError` on the
+observation and `compare` turns it into a mismatch (`generated pager could not walk pages`).
+The old `catch { walk = undefined }` made a crashing pager indistinguishable from a surface
+that has no pager, which is how thrown-away rows stayed green. Python pagers are still not
+walked by scenarios (the wire driver runs single calls); they share the generator switch
+with TypeScript and are pinned by their own tests, and a Python-only pager walk stays open.
+
+The walkError red carries one carve-out: it fires only when the oracle's own walk produced
+rows (`expected.walk.ids.length > 0`). When the reference server serves a page with no rows
+the oracle walks zero ids, there is nothing for the client to disagree with, and the pager's
+own loud throw is the runtime verdict rather than a compare-time mismatch. This closes a real
+false-red (autodealerdata-class pages typed with no locatable rows array) but opens a
+vacuous-green class: on a closed rowless page the oracle and the client both walk nothing, so
+a genuinely broken pager is invisible there. That class is stated in the PR's residual risks;
+it is bounded by the reference server, which serves rows wherever the schema permits, so it
+only bites a page the schema itself leaves rowless.
+
+The walk cap is a page budget, counted per row yielded, not per row that carries an id. An
+earlier version capped on `ids.length`, and `itemId` returns undefined for a scalar or
+log-line row, so an oracle that ignored the offset and served full pages of id-less rows
+advanced the id count by zero and the walk never terminated: an unbounded GET flood of a
+customer's live API from the read-only vote of `check --against`. Counting every yielded row
+bounds the walk at `walkPages * pageSize` rows whether or not the rows have ids; the id list
+still drives the duplicate-id and row-equality verdicts.
+
+The harness row reader (`itemsFromPage`) reads a declared itemsPath strictly, mirroring the
+emitted pager's `page?.content ?? []`: the loose fallbacks (`LOOSE_ROW_KEYS`, then a sole
+non-envelope array) fire only for `$`. Reading a different key than the spec declares would
+let the harness find rows the shipped pager cannot, false-redding an API that serves its rows
+under an off-spec key. Both readers now answer one declared path one way.
+
+## Naming notes from the Jotform kit (2026-08-28, docs only)
+
+Two naming observations from generating a kit off mechanical docs-derived specs, recorded
+for the naming overlay rather than fixed in code:
+
+- The constructor option is named `token` even when the API's security scheme is an apiKey
+  header. On Jotform the value rides an `apikey` header, so `new Client({ token })` works
+  but reads odd next to the vendor's own docs, which say "API key". The name is one house
+  style (`LOCKSTEP_TOKEN`, redaction, MCP ambient-credential swap all key off it) and a
+  per-scheme rename would fork the surface contract, so it stays `token`; a kit that wants
+  the vendor's vocabulary can add it as documentation, not as a second constructor knob.
+- Docs-derived specs mint verb-doubled operationIds like `createFormIdQuestionId` (the path
+  segments echoed into the verb). The shape pass already peels version prefixes and noise
+  tags, but an operationId that duplicates its own path is authored input, and rewriting
+  authored ids silently would break the spec-to-kit traceability the lockfile depends on.
+  That class is the naming overlay's job: an overlay entry maps the mechanical id to the
+  house verb once, reviewably, per operation.
+
 ## Publish is a gated, dry-run-first command (2026-08-26)
 
 `lockstep publish` uploads a kit to npm and PyPI. The choices, each reversible by a flag

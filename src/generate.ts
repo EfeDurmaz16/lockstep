@@ -6,7 +6,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -1322,7 +1322,11 @@ function tsListAll(
   const coerce = (expr: string, kind: ReturnType<typeof kindOf>, nullable = false): string => {
     const wrap = kind === "string" ? `String(${expr})` : kind === "integer" || kind === "number" ? `Number(${expr})` : expr;
     if (wrap === expr) return expr;
-    return nullable ? `(${expr} == null ? ${expr} : ${wrap})` : wrap;
+    // The empty branch is a literal `undefined`, not the variable: under a non-strict
+    // tsconfig the variable's `undefined` member is erased and the leftover string arm
+    // fails TS2322 against a numeric param. The kit must typecheck where it is consumed,
+    // strict or not.
+    return nullable ? `(${expr} == null ? undefined : ${wrap})` : wrap;
   };
   // The counter and the read limit are already numbers, so only a string-typed
   // param needs a cast; a numeric param takes the value unchanged.
@@ -1339,8 +1343,12 @@ function tsListAll(
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
   // and yields nothing, which looks like an empty API rather than a generator bug. With
   // no declared path, looseRows reads the same keys the harness itemsFromPage reads, so
-  // the two row counts cannot diverge on an object-bodied page.
-  const rows = items === "$" ? `looseRows(page) as Array<${item}>` : tsRowsRead(items, item);
+  // the two row counts cannot diverge on an object-bodied page. A pager with declared
+  // pagination reads strictly: a page it cannot locate rows in throws instead of
+  // silently ending the walk with zero rows, which is the money-bug shape.
+  const rowsExpr = (strict: boolean): string =>
+    items === "$" ? `looseRows(page${strict ? ", true" : ""}) as Array<${item}>` : tsRowsRead(items, item);
+  const rows = rowsExpr(Boolean(op.pagination));
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1400,6 +1408,33 @@ ${advance}
 
 ${pageWrap}`;
   }
+  if (style === "offset") {
+    // An offset API carries no cursor on the wire: the client advances the offset
+    // itself, by the rows it saw. Treating the offset param as a cursor (the old
+    // fallthrough) never advanced and ended every walk on page one. Stops on an
+    // empty page, and on a short page when the request carried a limit.
+    const shortStop = limitKey
+      ? `      const size = Number(limit);
+      if (Number.isFinite(size) && size > 0 && rows.length < size) break;
+`
+      : "";
+    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
+    let offset = Number(query[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+${limitRead}    for (;;) {
+      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} });
+      const rows = ${rows};
+      for (const row of rows) yield row;
+      // An explicit next: null (or "") is the wire saying done. Absence says nothing
+      // and the arithmetic continues, so a page that omits it cannot end the walk early.
+      const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
+      if (rec && "next" in rec && (rec.next === null || rec.next === "")) break;
+      if (rows.length === 0) break;
+${shortStop}      offset += rows.length;
+    }
+  }
+
+${pageWrap}`;
+  }
   return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
 ${limitRead}    for (;;) {
@@ -1430,8 +1465,10 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const pyNextCursor = op.pagination?.cursorPath
     ? pyPathRead(op.pagination.cursorPath)
     : "_loose_cursor(page)";
+  // A pager with declared pagination reads strictly: a page it cannot locate rows
+  // in raises instead of silently ending the walk with zero rows.
   const rows = items === "$"
-    ? "_loose_rows(page)"
+    ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
@@ -1496,6 +1533,36 @@ ${pyLimitRead}        while True:
             rows = ${rows}
 ${yieldRows(12)}
 ${advance}${wrap}`;
+  }
+  if (style === "offset") {
+    // An offset API carries no cursor on the wire: the client advances the offset
+    // itself, by the rows it saw. Stops on an empty page, and on a short page when
+    // the request carried a limit.
+    const shortStop = limitKey
+      ? `
+            try:
+                _size = int(limit)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                _size = 0
+            if _size > 0 and len(rows) < _size:
+                break`
+      : "";
+    return `    ${def} ${id}(self, ${queryArg}):
+        q = dict(query or {})
+        try:
+            offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            offset = 0
+${pyLimitRead}        while True:
+            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: offset${pyLimitArg}})
+            rows = ${rows}
+${yieldRows(12)}
+            # An explicit next of None (or "") is the wire saying done. Absence says nothing.
+            if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
+                break
+            if not rows:
+                break${shortStop}
+            offset += len(rows)${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
@@ -1905,7 +1972,7 @@ ${logicalReturn}`;
   // same way. Emitted only when a pager actually reads "$".
   const rowsHelper = api.resources.some((resource) =>
     resource.operations.some((op) => isPageable(op) && (op.pagination?.itemsPath ?? "$") === "$"))
-    ? `function looseRows(page: unknown): unknown[] {
+    ? `function looseRows(page: unknown, strict = false): unknown[] {
   if (Array.isArray(page)) return page;
   if (!page || typeof page !== "object") return [];
   const rec = page as Record<string, unknown>;
@@ -1913,6 +1980,13 @@ ${logicalReturn}`;
     const rows = rec[key];
     if (Array.isArray(rows)) return rows;
   }
+  // One array-valued field outside the error/meta envelope keys is unambiguously the rows.
+  const skip = ${JSON.stringify([...ENVELOPE_SKIP])};
+  const arrays = Object.entries(rec).filter(([key, value]) => !skip.includes(key) && Array.isArray(value));
+  const only = arrays.length === 1 ? arrays[0] : undefined;
+  if (only) return only[1] as unknown[];
+  // A paginated page whose rows cannot be located must not read as an empty API.
+  if (strict) throw new Error("cannot locate rows in page; keys were [" + Object.keys(rec).join(", ") + "]");
   return [];
 }
 
@@ -2794,7 +2868,7 @@ def _loose_cursor(page: dict) -> object:
     return None
 
 
-def _loose_rows(page: object) -> list:
+def _loose_rows(page: object, strict: bool = False) -> list:
     """Rows for an undeclared itemsPath: the same keys the harness reads."""
     if isinstance(page, list):
         return page
@@ -2804,6 +2878,14 @@ def _loose_rows(page: object) -> list:
         rows = page.get(key)
         if isinstance(rows, list):
             return rows
+    # One array-valued field outside the error/meta envelope keys is unambiguously the rows.
+    skip = ${JSON.stringify([...ENVELOPE_SKIP])}
+    arrays = [value for key, value in page.items() if key not in skip and isinstance(value, list)]
+    if len(arrays) == 1:
+        return arrays[0]
+    # A paginated page whose rows cannot be located must not read as an empty API.
+    if strict:
+        raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(page.keys()) + "]")
     return []
 
 
