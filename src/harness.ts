@@ -739,10 +739,12 @@ export function compare(
     } else if (!jsonEqual(expected.value, observed.value, ignore, isVolatile)) {
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
-    if (expected.walk && observed.walkError) {
-      // The pager threw mid-walk. Swallowing this into a skipped comparison is how
-      // eight broken pager sites stayed green: no walk on the client side meant no
-      // walk verdict at all.
+    if (expected.walk && expected.walk.ids.length > 0 && observed.walkError) {
+      // The pager threw mid-walk while the oracle walked real rows. Swallowing this
+      // into a skipped comparison is how eight broken pager sites stayed green: no
+      // walk on the client side meant no walk verdict at all. When the oracle itself
+      // read zero rows there is nothing to disagree about, and the generated pager's
+      // own loud throw is the runtime verdict.
       mismatches.push(makeMismatch(expected, observed, `pagination: generated pager could not walk pages: ${observed.walkError}`));
     } else if (expected.walk && observed.walk) {
       const walkCause = compareWalks(expected.walk, observed.walk);

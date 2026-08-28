@@ -358,8 +358,9 @@ function setItems(page: unknown, itemsPath: string, rows: unknown[], invent = fa
     // No array slot anywhere (a schema-less or empty-object page). The rows still have
     // to reach the wire or every walk against this server is vacuous: plant them under
     // the first loose key, which the harness and both emitted pagers read. Only where
-    // the schema tolerates an extra key; a closed object stays exactly as declared.
-    if (invent) page.data = rows;
+    // the schema tolerates an extra key, and never over a declared non-array field
+    // (autodealerdata types `data` as an object; clobbering it lies about the schema).
+    if (invent && page.data === undefined) page.data = rows;
     return page;
   }
   if (!isRecord(page)) return { [itemsPath.replace(/^\$\./, "")]: rows };
