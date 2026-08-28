@@ -478,10 +478,56 @@ function paginationScenario(
       ],
     });
   }
+  if (paging.style === "offset") {
+    // Page two of an offset API is plain arithmetic, so the scenario never needs a
+    // human: the walk step is the pager gate, the second step pins the offset math.
+    return candidate({
+      name: `list-${resource.name}-page-2`,
+      rank: 21 - core,
+      needsHuman: [],
+      reason: "pagination",
+      ignore: ["id", "created_at"],
+      atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
+      steps: [
+        {
+          operation,
+          name: `list ${resource.name} page 1`,
+          query: { [limitKey]: 2 },
+          walkPages: 3,
+        },
+        {
+          operation,
+          name: `list ${resource.name} page 2`,
+          query: { [limitKey]: 2, [paging.param]: 2 },
+        },
+      ],
+    });
+  }
+  if (!paging.cursorPath) {
+    // No declared cursor field means page two cannot be addressed without a human,
+    // but the page walk itself reads the cursor off the wire. One runnable walk step
+    // beats an unrunnable two-step scenario: check must exercise every pager.
+    return candidate({
+      name: `list-${resource.name}-page-2`,
+      rank: 21 - core,
+      needsHuman: [],
+      reason: "pagination",
+      ignore: ["id", "created_at"],
+      atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
+      steps: [
+        {
+          operation,
+          name: `list ${resource.name} page 1`,
+          query: { [limitKey]: 2 },
+          walkPages: 3,
+        },
+      ],
+    });
+  }
   return candidate({
     name: `list-${resource.name}-page-2`,
     rank: 21 - core,
-    needsHuman: paging.cursorPath ? [] : [`query.${paging.param}`],
+    needsHuman: [],
     reason: "pagination",
     ignore: ["id", "created_at"],
     atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -490,7 +536,7 @@ function paginationScenario(
         operation,
         name: `list ${resource.name} page 1`,
         query: { [limitKey]: 2 },
-        capture: paging.cursorPath ? { cursor: paging.cursorPath } : undefined,
+        capture: { cursor: paging.cursorPath },
         walkPages: 3,
       },
       {
@@ -542,6 +588,14 @@ export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
     if (novel.length === 0 && picked.length > 0 && chosen.reason === "list") continue;
     picked.push(chosen);
     for (const atom of chosen.atoms) covered.add(atom);
+  }
+
+  // A page-walk proposal is a gate, not a suggestion. Every pageable resource keeps
+  // its pagination scenario whatever the greedy budget chose: a pager that cannot
+  // walk pages must not hide behind scenario selection (PR #36 review F1 found eight
+  // broken pager sites that no gate ever exercised).
+  for (const item of remaining) {
+    if (item.reason === "pagination") picked.push(item);
   }
 
   return picked;

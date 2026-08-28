@@ -83,6 +83,9 @@ export interface Observation {
   expectStatus?: number;
   schema?: Schema;
   walk?: PageWalk;
+  /** The generated pager threw while walking. Recorded, never swallowed: a pager
+   *  that cannot walk pages must red the run, not skip the walk comparison. */
+  walkError?: string;
   stream?: boolean;
   /** Dispatch-key header names the oracle sent; a surface that drops one reds. */
   dispatchHeaders?: string[];
@@ -397,11 +400,13 @@ export async function runTs(
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
       let walk: PageWalk | undefined;
+      let walkError: string | undefined;
       if (shouldWalk(op, step)) {
         try {
           walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, api, op, step);
-        } catch {
+        } catch (error) {
           walk = undefined;
+          walkError = error instanceof Error ? error.message : String(error);
         }
       }
       out.push({
@@ -426,6 +431,7 @@ export async function runTs(
         wire: traces,
         expectStatus: step.expectStatus,
         walk,
+        walkError,
       });
     } catch (error) {
       const traces = error && typeof error === "object" && "traces" in error && Array.isArray(error.traces)
@@ -733,7 +739,12 @@ export function compare(
     } else if (!jsonEqual(expected.value, observed.value, ignore, isVolatile)) {
       mismatches.push(makeMismatch(expected, observed, describeCause(expected.value, observed.value)));
     }
-    if (expected.walk && observed.walk) {
+    if (expected.walk && observed.walkError) {
+      // The pager threw mid-walk. Swallowing this into a skipped comparison is how
+      // eight broken pager sites stayed green: no walk on the client side meant no
+      // walk verdict at all.
+      mismatches.push(makeMismatch(expected, observed, `pagination: generated pager could not walk pages: ${observed.walkError}`));
+    } else if (expected.walk && observed.walk) {
       const walkCause = compareWalks(expected.walk, observed.walk);
       if (walkCause) mismatches.push(makeMismatch(expected, observed, walkCause));
     }
