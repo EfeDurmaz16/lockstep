@@ -870,6 +870,30 @@ that has no pager, which is how thrown-away rows stayed green. Python pagers are
 walked by scenarios (the wire driver runs single calls); they share the generator switch
 with TypeScript and are pinned by their own tests, and a Python-only pager walk stays open.
 
+The walkError red carries one carve-out: it fires only when the oracle's own walk produced
+rows (`expected.walk.ids.length > 0`). When the reference server serves a page with no rows
+the oracle walks zero ids, there is nothing for the client to disagree with, and the pager's
+own loud throw is the runtime verdict rather than a compare-time mismatch. This closes a real
+false-red (autodealerdata-class pages typed with no locatable rows array) but opens a
+vacuous-green class: on a closed rowless page the oracle and the client both walk nothing, so
+a genuinely broken pager is invisible there. That class is stated in the PR's residual risks;
+it is bounded by the reference server, which serves rows wherever the schema permits, so it
+only bites a page the schema itself leaves rowless.
+
+The walk cap is a page budget, counted per row yielded, not per row that carries an id. An
+earlier version capped on `ids.length`, and `itemId` returns undefined for a scalar or
+log-line row, so an oracle that ignored the offset and served full pages of id-less rows
+advanced the id count by zero and the walk never terminated: an unbounded GET flood of a
+customer's live API from the read-only vote of `check --against`. Counting every yielded row
+bounds the walk at `walkPages * pageSize` rows whether or not the rows have ids; the id list
+still drives the duplicate-id and row-equality verdicts.
+
+The harness row reader (`itemsFromPage`) reads a declared itemsPath strictly, mirroring the
+emitted pager's `page?.content ?? []`: the loose fallbacks (`LOOSE_ROW_KEYS`, then a sole
+non-envelope array) fire only for `$`. Reading a different key than the spec declares would
+let the harness find rows the shipped pager cannot, false-redding an API that serves its rows
+under an off-spec key. Both readers now answer one declared path one way.
+
 ## Naming notes from the Jotform kit (2026-08-28, docs only)
 
 Two naming observations from generating a kit off mechanical docs-derived specs, recorded
