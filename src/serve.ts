@@ -9,7 +9,7 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams } from "./schema.js";
+import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -313,6 +313,9 @@ function mergeCompatible(
 ): unknown {
   const resolved = resolveSchema(schema, schemas);
   if (overlay === undefined) return base;
+  // An untyped schema cannot contradict the overlay; keeping the base here served
+  // an empty stub in place of every seeded row on schema-less list pages.
+  if (resolved.kind === "any") return overlay;
   if (!isRecord(overlay)) {
     return specWireFindings(resolved, overlay, schemas).some((finding) => finding.kind === "type") ? base : overlay;
   }
@@ -352,6 +355,10 @@ function setItems(page: unknown, itemsPath: string, rows: unknown[]): unknown {
         return page;
       }
     }
+    // No array slot anywhere (a schema-less or empty-object page). The rows still have
+    // to reach the wire or every walk against this server is vacuous: plant them under
+    // the first loose key, which the harness and both emitted pagers read.
+    page.data = rows;
     return page;
   }
   if (!isRecord(page)) return { [itemsPath.replace(/^\$\./, "")]: rows };
@@ -370,6 +377,9 @@ export function shapeSuccess(
   const resolved = resolveSchema(schema, schemas);
   if (itemsPath === "$" && options?.items) {
     if (resolved.kind === "array") return options.items;
+    // An untyped success declares no shape to violate, and the rows still have to
+    // reach the wire: serve them under the first loose key both row readers know.
+    if (resolved.kind === "any") return { data: options.items };
     if (resolved.kind !== "object") return exampleValue(schema, "value", index, schemas);
   }
   const shaped = exampleValue(schema, "value", index, schemas);
@@ -377,7 +387,17 @@ export function shapeSuccess(
   const wrapKey = envelopeItemKey(schema, schemas);
   if (options?.overlay !== undefined && wrapKey && isRecord(withItems)) {
     const field = asObject(schema, schemas)?.properties[wrapKey];
-    if (field) {
+    // Wrap the overlay under the envelope key only when it fits the wrapped field at
+    // least as well as the outer schema. An identity-less item (Asana's Goal, GitHub's
+    // advisory) otherwise reads as an envelope and the whole record lands inside its
+    // first object-valued property (owner, cvss), so every page re-serves index-stamped
+    // top-level fields and a page walk sees the same ids on every page.
+    const outer = asObject(schema, schemas);
+    const inner = field ? asObject(field, schemas) : undefined;
+    const overlayKeys = isRecord(options.overlay) ? Object.keys(options.overlay) : [];
+    const outerHits = overlayKeys.filter((key) => outer?.properties[key]).length;
+    const innerHits = overlayKeys.filter((key) => inner?.properties[key]).length;
+    if (field && (!overlayKeys.length || innerHits >= outerHits)) {
       withItems[wrapKey] = mergeCompatible(field, withItems[wrapKey], options.overlay, schemas);
       return withItems;
     }
@@ -400,12 +420,12 @@ export function itemSchema(
   if (object && itemsPath && itemsPath !== "$") {
     const key = itemsPath.replace(/^\$\./, "").split(".")[0];
     const field = key ? object.properties[key] : undefined;
-    const inner = field ? resolveSchema(field, schemas) : undefined;
-    if (inner?.kind === "array") return resolveSchema(inner.items, schemas);
+    const viaArray = field ? unionArraySchema(field, schemas) : undefined;
+    if (viaArray) return resolveSchema(viaArray.items, schemas);
     // The declared rows field is untyped (Jotform's Envelope `content`). There is no
     // item shape to shape rows against, and falling through would return the envelope
     // itself, so every row would be a copy of the page.
-    if (inner?.kind === "any") return undefined;
+    if (field && resolveSchema(field, schemas).kind === "any") return undefined;
   }
   // A schema that carries its own identity is the item, not an envelope around one.
   // The same answer `envelopeItemKey` and `listItemsPath` read: without it Polar's
@@ -482,7 +502,12 @@ export function seedRecord(resource: Resource, index: number, schemas: Record<st
   const listOp = resource.operations.find((op) => op.kind === "list" || op.kind === "create");
   const listItem = itemSchema(listOp?.success, schemas, listOp?.pagination?.itemsPath);
   const item = getItem ?? listItem;
-  const id = typedSeedId(getItem ?? listItem, resource, index, schemas);
+  // The id's type comes from the schema that declares an id. The first get op can be a
+  // foreign entity (callfire's /contacts/dncs/universals/{toNumber} has none), and an id
+  // seeded off it contradicts the list item's type, so the merge drops it and every page
+  // re-serves index-stamped ids.
+  const idBearing = [getItem, listItem].find((schema) => schema && asObject(schema, schemas)?.properties.id);
+  const id = typedSeedId(idBearing ?? getItem ?? listItem, resource, index, schemas);
   const record: Record<string, unknown> = {};
   for (const schema of [listItem, getItem]) {
     if (!schema) continue;

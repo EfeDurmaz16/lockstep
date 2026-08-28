@@ -91,8 +91,10 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
 }
 
 function nextLink(body: unknown): string | undefined {
-  if (isRecord(body) && typeof body.next === "string" && body.next) return body.next;
-  return undefined;
+  if (!isRecord(body) || typeof body.next !== "string" || !body.next) return undefined;
+  // Only a URL-shaped next is a link. A bare token ("2", an opaque cursor) is not
+  // fetchable; the cursor and offset logic read it instead.
+  return /^https?:\/\//.test(body.next) ? body.next : undefined;
 }
 
 function limitFromUrl(current?: URL, pagination?: Pagination): number | undefined {

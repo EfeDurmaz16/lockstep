@@ -325,6 +325,122 @@ describe("check exercises pagers", () => {
   }, 120_000);
 });
 
+describe("reference-server pages stay walkable (census findings)", () => {
+  it("keeps an identity-less item's own fields when shaping a row (Asana Goal, GitHub advisory)", async () => {
+    const { shapeSuccess } = await import("../src/serve.js");
+    // No `id`, identity under `gid`, first object-valued field `owner`: the old wrap
+    // heuristic stuffed the whole record into `owner` and re-served index-stamped gids.
+    const goal = {
+      kind: "object" as const,
+      properties: {
+        gid: { kind: "string" as const, nullable: false },
+        name: { kind: "string" as const, nullable: false },
+        owner: {
+          kind: "object" as const,
+          properties: { gid: { kind: "string" as const, nullable: false } },
+          required: [],
+          additional: false,
+          nullable: false,
+        },
+      },
+      required: [],
+      additional: false,
+      nullable: false,
+    };
+    const shaped = shapeSuccess(goal, {}, { index: 1, overlay: { gid: "gid_3", name: "name_3" } }) as Record<string, unknown>;
+    expect(shaped.gid).toBe("gid_3");
+    expect(shaped.name).toBe("name_3");
+  });
+
+  it("seeds the id off the schema that declares one, not a foreign get op (callfire)", async () => {
+    const { seedRecord } = await import("../src/serve.js");
+    const spec = JSON.parse(OFFSET_TYPED_SPEC.replace('"id":{"type":"string"}', '"id":{"type":"integer"}')) as {
+      paths: Record<string, unknown>;
+    };
+    // A get op for a DIFFERENT entity (no id property, string path param) in the same
+    // resource: the seed id must still come from the integer-id list item.
+    spec.paths["/items/{toNumber}"] = {
+      get: {
+        operationId: "getItemDnc",
+        parameters: [{ in: "path", name: "toNumber", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": {
+            description: "ok",
+            content: {
+              "application/json": {
+                schema: { type: "object", properties: { blocked: { type: "boolean" } } },
+              },
+            },
+          },
+        },
+      },
+    };
+    const ir = parseOpenApi("callfire-shape.json", JSON.stringify(spec));
+    const resource = ir.resources.find((item) => item.operations.some((op) => op.id === "listItems"))!;
+    const seed = seedRecord(resource, 3, ir.schemas);
+    expect(typeof seed.id).toBe("number");
+  });
+
+  it("plants rows under a loose key when the page declares no shape at all", async () => {
+    const { shapeSuccess } = await import("../src/serve.js");
+    const page = shapeSuccess({ kind: "any" }, {}, { index: 0, itemsPath: "$", items: [{ id: "a" }] });
+    expect(page).toEqual({ data: [{ id: "a" }] });
+  });
+
+  it("reads an array through a nullable union as the items path (AWS shape)", () => {
+    const spec = JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "Profiler", version: "1.0.0" },
+      paths: {
+        "/profilingGroups": {
+          get: {
+            operationId: "listProfilingGroups",
+            parameters: [
+              { in: "query", name: "offset", schema: { type: "integer" } },
+              { in: "query", name: "limit", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        profilingGroupNames: { oneOf: [{ type: "array", items: { type: "string" } }, { type: "null" }] },
+                        profilingGroups: {
+                          oneOf: [
+                            { type: "array", items: { type: "object", properties: { id: { type: "string" } } } },
+                            { type: "null" },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const ir = parseOpenApi("profiler.json", spec);
+    // Rows of objects beat rows of scalars when several union-wrapped arrays compete.
+    expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$.profilingGroups");
+  });
+
+  it("does not treat a bare token in next as a fetchable link (Bitbucket)", async () => {
+    const { nextPageUrl, pageExhausted } = await import("../src/paginate.js");
+    const pagination = { style: "page" as const, param: "page" };
+    const body = { values: [{ id: "a" }, { id: "b" }], next: "2" };
+    const current = new URL("http://127.0.0.1/repositories?pagelen=2");
+    expect(pageExhausted(body, "$.values", current, pagination)).toBe(false);
+    const next = nextPageUrl(body, pagination, current);
+    expect(next).toContain("http://127.0.0.1/repositories");
+    expect(next).toContain("page=2");
+  });
+});
+
 describe("non-strict consumers", () => {
   it("typechecks the generated sdk.ts without strict", () => {
     // Cursor param typed integer plus offset pagers: both are the TS2322 sites the

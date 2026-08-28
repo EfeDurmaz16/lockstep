@@ -203,6 +203,22 @@ export const ENVELOPE_SKIP = new Set([
   "result_info",
 ]);
 
+/** The array a field names, looking through a nullable union: AWS models list
+ *  fields as `union [T[], null]`, and a reader that sees only `union` walks zero rows. */
+export function unionArraySchema(
+  field: Schema,
+  schemas: Record<string, Schema>,
+): Extract<Schema, { kind: "array" }> | undefined {
+  const resolved = resolveSchema(field, schemas);
+  if (resolved.kind === "array") return resolved;
+  if (resolved.kind !== "union") return undefined;
+  for (const variant of resolved.variants) {
+    const inner = resolveSchema(variant, schemas);
+    if (inner.kind === "array") return inner;
+  }
+  return undefined;
+}
+
 function firstArrayKey(object: Extract<Schema, { kind: "object" }>, schemas: Record<string, Schema>): string | undefined {
   for (const key of LIST_ITEM_KEYS) {
     const field = object.properties[key];
@@ -213,7 +229,14 @@ function firstArrayKey(object: Extract<Schema, { kind: "object" }>, schemas: Rec
     if (ENVELOPE_SKIP.has(key)) continue;
     if (resolveSchema(field, schemas).kind === "array") return key;
   }
-  return undefined;
+  // Arrays wrapped in nullable unions. When several compete, rows of objects beat
+  // rows of scalars: profilingGroups is the list, profilingGroupNames is its index.
+  const wrapped = Object.entries(object.properties)
+    .filter(([key]) => !ENVELOPE_SKIP.has(key))
+    .map(([key, field]) => [key, unionArraySchema(field, schemas)] as const)
+    .filter((entry): entry is [string, Extract<Schema, { kind: "array" }>] => Boolean(entry[1]));
+  const objectRows = wrapped.find(([, arr]) => asObject(arr.items, schemas));
+  return (objectRows ?? wrapped[0])?.[0];
 }
 
 /** A schema that carries its own identity is the record, not an envelope around one.
