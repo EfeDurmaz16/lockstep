@@ -338,7 +338,7 @@ function mergeCompatible(
   return out;
 }
 
-function setItems(page: unknown, itemsPath: string, rows: unknown[]): unknown {
+function setItems(page: unknown, itemsPath: string, rows: unknown[], invent = false): unknown {
   if (itemsPath === "$") {
     if (Array.isArray(page)) return rows;
     if (!isRecord(page)) return page;
@@ -357,8 +357,9 @@ function setItems(page: unknown, itemsPath: string, rows: unknown[]): unknown {
     }
     // No array slot anywhere (a schema-less or empty-object page). The rows still have
     // to reach the wire or every walk against this server is vacuous: plant them under
-    // the first loose key, which the harness and both emitted pagers read.
-    page.data = rows;
+    // the first loose key, which the harness and both emitted pagers read. Only where
+    // the schema tolerates an extra key; a closed object stays exactly as declared.
+    if (invent) page.data = rows;
     return page;
   }
   if (!isRecord(page)) return { [itemsPath.replace(/^\$\./, "")]: rows };
@@ -383,7 +384,8 @@ export function shapeSuccess(
     if (resolved.kind !== "object") return exampleValue(schema, "value", index, schemas);
   }
   const shaped = exampleValue(schema, "value", index, schemas);
-  const withItems = options?.items ? setItems(shaped, itemsPath, options.items) : shaped;
+  const inventRows = resolved.kind !== "object" || resolved.additional;
+  const withItems = options?.items ? setItems(shaped, itemsPath, options.items, inventRows) : shaped;
   const wrapKey = envelopeItemKey(schema, schemas);
   if (options?.overlay !== undefined && wrapKey && isRecord(withItems)) {
     const field = asObject(schema, schemas)?.properties[wrapKey];
