@@ -53,4 +53,13 @@ describe("OpenAPI success responses", () => {
       "204": { description: "no content" },
     }).successStatus).toBe(204);
   });
+
+  it("preserves the status of a bodyless concrete 2xx response", () => {
+    const operation = operationFor({
+      "202": { description: "accepted without a response body" },
+    });
+
+    expect(operation.successStatus).toBe(202);
+    expect(operation.success).toEqual({ kind: "any" });
+  });
 });

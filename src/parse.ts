@@ -392,6 +392,9 @@ function successFromResponses(
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
+    if (code !== "default") {
+      return { schema: { kind: "any" }, status, description };
+    }
   }
   return { schema: { kind: "any" }, status: 200 };
 }
