@@ -28,10 +28,11 @@ function compileKit(dir: string): void {
 async function sentAuth(Client: new (opts: object) => { me: { list: () => Promise<unknown> } }, opts: object): Promise<Record<string, string>> {
   let captured: Record<string, string> = {};
   const original = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fakeFetch: typeof fetch = async (_input, init) => {
     captured = Object.fromEntries(new Headers(init?.headers).entries());
     return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
-  }) as typeof fetch;
+  };
+  globalThis.fetch = fakeFetch;
   try {
     await new Client({ baseUrl: "http://stub", ...opts }).me.list();
   } finally {

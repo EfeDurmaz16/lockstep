@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { formatInspect } from "../src/adapter.js";
 import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { operationsOf } from "../src/ir.js";
