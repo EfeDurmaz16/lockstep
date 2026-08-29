@@ -330,12 +330,27 @@ function pickVersionedJson(content: Record<string, unknown>): string | undefined
   return keys.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
 }
 
+const PREFERRED_SUCCESS_CODES = ["200", "201", "204"] as const;
+
+function successResponseCodes(responses: Record<string, unknown>): string[] {
+  const preferred = PREFERRED_SUCCESS_CODES.filter((code) => isRecord(responses[code]));
+  const preferredSet = new Set<string>(PREFERRED_SUCCESS_CODES);
+  const remaining = Object.keys(responses)
+    .filter((code) => {
+      if (preferredSet.has(code) || !isRecord(responses[code])) return false;
+      const status = Number(code);
+      return /^\d{3}$/.test(code) && Number.isInteger(status) && status >= 200 && status <= 299;
+    })
+    .sort((a, b) => Number(a) - Number(b));
+  return [...preferred, ...remaining];
+}
+
 function successFromResponses(
   doc: Json,
   responses: unknown,
 ): { schema: Schema; status: number; description?: string; mediaType?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
-  const preferred = ["200", "201", "204", "default"];
+  const preferred = [...successResponseCodes(responses), "default"];
   for (const code of preferred) {
     const entry = responses[code];
     if (!isRecord(entry)) continue;
@@ -398,7 +413,7 @@ const ERROR_CODE = /^(default|[45](?:\d\d|XX))$/i;
  */
 function errorBodiesFrom(doc: Json, responses: unknown): Record<string, Schema> | undefined {
   if (!isRecord(responses)) return undefined;
-  const hasSuccess = ["200", "201", "204"].some((code) => isRecord(responses[code]));
+  const hasSuccess = successResponseCodes(responses).length > 0;
   const out: Record<string, Schema> = {};
   for (const code of Object.keys(responses).sort()) {
     if (!ERROR_CODE.test(code)) continue;
