@@ -244,15 +244,15 @@ describe("oracle conformance mode", () => {
 
   it("does not return a green pass when a by-id-only spec has no discovery candidates", async () => {
     const ir = parseOpenApi("thing", BY_ID_ONLY_SPEC);
-    const oracleUrl = await listen(() => ({ status: 200, body: { id: "t1", name: "widget" } }));
-
-    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+    const report = await runOracleCheck(ir, "http://127.0.0.1:1", { limit: 8 });
 
     expect(report.covered).toBe(0);
     expect(report.gaps).toHaveLength(0);
     expect(report.inconclusive).toBe(true);
     expect(report.ok).toBe(false);
     expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
+    expect(report.lines.join("\n")).toContain("the oracle was not contacted");
+    expect(report.lines.join("\n")).not.toContain("the oracle is reachable");
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
   }, 40_000);
 

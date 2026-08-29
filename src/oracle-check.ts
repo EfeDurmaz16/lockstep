@@ -145,6 +145,8 @@ function itemCount(value: unknown, op: Operation, ir: ApiIR): number | undefined
 
 const NOTHING_VERIFIED =
   "the oracle is reachable but shares no covered operation with the spec, so nothing was verified";
+const NO_DISCOVERY_CANDIDATE =
+  "the spec has no discoverable param-free GET, so the oracle was not contacted and nothing was verified";
 
 function firstFor(mismatches: Mismatch[], step: string): Mismatch | undefined {
   return mismatches.find((row) => row.step === step);
@@ -315,6 +317,7 @@ export async function runOracleCheck(
   }
 
   const inconclusive = covered.length === 0;
+  const inconclusiveReason = collections.length === 0 ? NO_DISCOVERY_CANDIDATE : NOTHING_VERIFIED;
   // Claims read from the deduplicated votes, not the raw mismatch lists: a divergence the
   // client already owns (attributed client-first) is not also charged to the reference server.
   const clientCauses = votes.filter((v) => v.attribution === "client");
@@ -330,7 +333,7 @@ export async function runOracleCheck(
       title: "SDK equals the independent oracle",
       ok: clientOk,
       detail: inconclusive
-        ? NOTHING_VERIFIED
+        ? inconclusiveReason
         : clientOk
           ? `${covered.length} covered operation${covered.length === 1 ? "" : "s"}, TypeScript, Python, and async Python matched the oracle`
           : clientCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
@@ -339,7 +342,7 @@ export async function runOracleCheck(
       title: "generated reference server equals the independent oracle",
       ok: refOk,
       detail: inconclusive
-        ? NOTHING_VERIFIED
+        ? inconclusiveReason
         : refOk
           ? refCompared
             ? `${refCompared} reference read${refCompared === 1 ? "" : "s"} agreed with the oracle${abstained ? `, ${abstained} abstained on data population` : ""}`
@@ -351,7 +354,7 @@ export async function runOracleCheck(
   ];
 
   const coverageLine = inconclusive
-    ? `0 covered (${NOTHING_VERIFIED}), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"}`
+    ? `0 covered (${inconclusiveReason}), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"}`
     : `${covered.length} covered (${collectionCount} collection, ${seededCount} seeded by id), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"} (out of the vote, never red)`;
 
   const lines = [
@@ -371,7 +374,7 @@ export async function runOracleCheck(
     ...(specFindings.length ? ["", "Spec vs oracle (informational)", ...specFindings.slice(0, 20).map((row) => `  - ${row}`)] : []),
     "",
     `Result: ${inconclusive ? "INCONCLUSIVE" : ok ? "PASS" : "FAIL"}`,
-    ...(inconclusive ? [NOTHING_VERIFIED] : []),
+    ...(inconclusive ? [inconclusiveReason] : []),
     "",
     "That is not a published-client audit. Use audit for that.",
   ];
