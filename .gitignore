@@ -52,3 +52,9 @@ experiments/compare/slices/
 experiments/scale/shards/
 experiments/scale/out/
 corpus/raw/
+
+# Local agent reports and campaign working state. Existing tracked GTM files
+# remain tracked; this prevents new local artifacts in these directories.
+.workflow/
+docs/assessment/
+docs/gtm/
