@@ -39,7 +39,9 @@ describe("cli help", () => {
   });
 
   it("explains a single command", () => {
-    expect(formatHelp("check")).toContain("four claims");
+    expect(formatHelp("check")).toContain("four sampled checks");
+    expect(formatHelp("check")).toContain("Zero coverage is");
+    expect(formatHelp("generate")).toContain("source copy at openapi.yaml");
     expect(formatHelp("upgrade")).toContain("--accept");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");

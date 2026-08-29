@@ -436,7 +436,7 @@ paths:
   it("emits a customer-kit CI workflow", () => {
     const yml = renderCi();
     expect(yml).toContain("lockstep check");
-    expect(yml).toContain("Install the Lockstep CLI, then this workflow proves the four claims.");
+    expect(yml).toContain("Install the Lockstep CLI, then run the sampled generated-kit checks.");
     expect(yml).not.toContain("pnpm lockstep");
     expect(yml).not.toContain("pnpm build");
     expect(readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8")).toBe(yml);

@@ -80,7 +80,7 @@ describe("classic MCP mode", () => {
         phone: { type: ["string", "null"] },
       },
     });
-    expect(files["AGENTS.md"]).toContain("one tool per operation");
+    expect(files["AGENTS.md"]).toContain("one direct handler per operation");
     expect(files["AGENTS.md"]).not.toContain("`search` then `execute`");
   });
 
@@ -130,7 +130,7 @@ describe("classic MCP mode", () => {
     const files = generateSurfaces(stub, { sanitizeIds: true, mcpMode: "classic" }).files;
     const report = await runLocalCheck(stub, { limit: 4, files });
     const claim = report.claims.find((row) => row.id === "3");
-    expect(claim?.title).toBe("MCP tools equal SDK");
+    expect(claim?.title).toBe("direct mcp.ts tools equal SDK");
     expect(claim?.ok, claim?.detail).toBe(true);
     expect(claim?.detail).toContain("tool call");
   }, 30_000);

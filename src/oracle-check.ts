@@ -153,8 +153,8 @@ function firstFor(mismatches: Mismatch[], step: string): Mismatch | undefined {
 }
 
 /**
- * Prove the four claims against an independent HTTP oracle instead of the generated
- * reference server we build from the same spec that generated the client.
+ * Compare generated TypeScript, sync Python, and async Python clients with an
+ * independent HTTP oracle on covered GET operations.
  *
  * Phase 1 discovers coverage by probing the oracle directly from the IR: every param-free
  * GET, plus a GET-by-id once a covered collection on the same resource hands back a real id

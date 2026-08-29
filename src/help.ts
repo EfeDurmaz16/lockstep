@@ -11,7 +11,7 @@ Provider loop
   publish [dir] [--npm|--pypi] [--live]     upload the kit; dry run unless --live
   polish [openapi] [--out dir] [--review]   prose-only docs into lockstep.lock
   upgrade [openapi] [--out dir] [--accept key]  apply a frozen naming bump
-  check [openapi]                           four claims vs local HTTP
+  check [openapi]                           sampled generated-kit checks vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
   serve [openapi] [--port N]                reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
@@ -73,9 +73,9 @@ Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   generate: `lockstep generate [openapi] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
-Write the kit folder: TypeScript, Python, Go, CLI, MCP, docs, skills,
+Write the kit folder: TypeScript, Python, Go, CLI, MCP-shaped dispatch, docs, skills,
 ci/lockstep.yml, package.json, py.typed, and when the spec is passed,
-openapi.yaml plus lockstep.yaml.
+a source copy at openapi.yaml plus lockstep.yaml.
 Sanitize operation ids by default.
 MCP is code mode by default: search plus execute. --mcp classic (or
 generate.mcp: classic in lockstep.yaml) emits one tool per operation and
@@ -116,15 +116,17 @@ lockstep check [openapi] --against <url> [--token T] [--header 'K: V']
 lockstep check [openapi] --emulate <service>
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
-First form generates surfaces, starts a reference server, and proves
-the four claims: SDK equals HTTP, CLI --json equals the SDK, MCP
-execute equals the SDK, and documented examples match that JSON.
+First form generates surfaces, starts a spec-derived reference server,
+and runs four sampled checks: generated SDKs equal HTTP for proposed
+runnable scenarios, selected CLI --json calls equal the SDK, selected
+direct mcp.ts dispatch calls equal the SDK, and two README examples run.
 
---against proves claim one against an independent HTTP oracle instead
-of the spec-derived reference server, so a shared spec blind spot cannot
-score green. Operations the oracle does not implement (404 or 501) are
-recorded as emulator gaps and never fail the run. Client, generated
-server, and oracle vote; the oracle wins ties. GET operations only.
+--against compares generated TypeScript, sync Python, and async Python
+with an independent HTTP oracle on covered GETs. Zero coverage is
+INCONCLUSIVE and exits 1. Operations the oracle does not implement
+(404 or 501) are recorded as emulator gaps and never fail the run.
+The generated server votes where comparison is meaningful; the oracle
+wins ties.
 --emulate stands one up with the optional emulate peer, or points you
 back at --against when it is not installed.
 

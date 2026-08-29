@@ -4102,7 +4102,7 @@ function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?:
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or MCP. ${mode === "classic" ? `MCP is classic mode: one tool per operation, ${api.source.operationCount} tools.` : "MCP is code mode: `search` then `execute`. The catalog lives in process, not in the model context."} Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the MCP-shaped dispatch module. ${mode === "classic" ? `Classic dispatch exposes one direct handler per operation, ${api.source.operationCount} tools.` : "Code-mode dispatch exposes `search` then `execute`. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -4584,6 +4584,7 @@ function generateDocs(api: ApiIR): string {
     "## Regenerate",
     "",
     "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
+    "When generation starts from a spec file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
     "",
     "```bash",
     "lockstep generate",
@@ -4605,7 +4606,7 @@ function generateDocs(api: ApiIR): string {
     "",
     "1. Update `openapi.yaml`.",
     "2. `lockstep generate`",
-    "3. `lockstep check` proves the four claims against a reference server built from that spec.",
+    "3. `lockstep check` runs four sampled generated-kit checks against a reference server built from that spec.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
@@ -4685,7 +4686,7 @@ function generateDocs(api: ApiIR): string {
     lines.push("");
   }
   if (compact) {
-    lines.push("## Agents", "", "Generated MCP is code mode: `search` then `execute`. Do not load every operation into context.", "");
+    lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module: `search` then `execute`. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
   }
   return `${lines.join("\n")}\n`;
 }
