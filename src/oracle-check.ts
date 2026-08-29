@@ -48,7 +48,7 @@ export interface OracleCheckReport {
   specFindings: string[];
   findings: number;
   ok: boolean;
-  /** True when the oracle answered but shares no covered operation with the spec: nothing verified. */
+  /** True when no operation was covered: nothing was verified. */
   inconclusive: boolean;
   claims: OracleClaim[];
   lines: string[];
@@ -314,7 +314,7 @@ export async function runOracleCheck(
     await server.close();
   }
 
-  const inconclusive = reached && covered.length === 0;
+  const inconclusive = covered.length === 0;
   // Claims read from the deduplicated votes, not the raw mismatch lists: a divergence the
   // client already owns (attributed client-first) is not also charged to the reference server.
   const clientCauses = votes.filter((v) => v.attribution === "client");

@@ -143,6 +143,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const proposed = proposeScenarios(ir, limit);
   const coverage = coverageOf(ir, proposed);
   const scenarios = runnable(proposed);
+  const operationCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
   const server = await startReferenceServer(ir);
   const clients: ClientTarget[] = [
     {
@@ -190,12 +191,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     claims.push({
       id: "1",
       title: "SDK equals HTTP",
-      ok: findings === 0,
+      ok: scenarios.length > 0 ? findings === 0 : operationCount === 0,
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
           : scenarios.length
           ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
-          : "no runnable scenarios",
+          : operationCount === 0
+            ? "the spec declares no operations"
+            : `0 runnable scenarios from ${proposed.length} proposed; SDK equals HTTP was not exercised`,
     });
 
     if (withClaims) {
@@ -218,10 +221,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         // A webhooks-only document declares no operations at all: there is no
         // surface to disagree, which is a vacuous pass (claim 1 already treats
         // zero scenarios this way), not an unknown.
-        const opCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
-        const emptyDetail = opCount === 0 ? "the spec declares no operations" : "no comparable call";
-        claims.push({ id: "2", title: "CLI equals SDK", ok: opCount === 0, detail: emptyDetail });
-        claims.push({ id: "3", title: mcpTitle, ok: opCount === 0, detail: emptyDetail });
+        const emptyDetail = operationCount === 0 ? "the spec declares no operations" : "no comparable call";
+        claims.push({ id: "2", title: "CLI equals SDK", ok: operationCount === 0, detail: emptyDetail });
+        claims.push({ id: "3", title: mcpTitle, ok: operationCount === 0, detail: emptyDetail });
       } else {
         compileJs(dir, surfaces);
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
@@ -298,8 +300,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       // The documented JSON describes the seeded store; the claims above may have
       // grown it (a walked GraphQL connection extends the collection), so reset first.
       await server.reset?.();
-      const totalOps = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
-      if (totalOps === 0) {
+      if (operationCount === 0) {
         claims.push({ id: "4", title: "documented examples run", ok: true, detail: "the spec declares no operations to document" });
       } else {
       const docs: DocsRunReport = await runDocsExamples({

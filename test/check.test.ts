@@ -51,6 +51,34 @@ describe("local check", () => {
     expect(report.findings).toBe(0);
   });
 
+  it("fails claim 1 when proposed scenarios cannot safely run", async () => {
+    const ir = parseOpenApi(
+      "delete-only",
+      `openapi: 3.0.3
+info: { title: Delete Only, version: "1" }
+paths:
+  /widgets/{widget_id}:
+    delete:
+      operationId: deleteWidget
+      parameters:
+        - { in: path, name: widget_id, required: true, schema: { type: string } }
+      responses:
+        "204": { description: deleted }
+`,
+    );
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+    const claim1 = report.claims.find((claim) => claim.id === "1");
+
+    expect(report.scenarios).toBe(0);
+    expect(report.ok).toBe(false);
+    expect(claim1).toEqual({
+      id: "1",
+      title: "SDK equals HTTP",
+      ok: false,
+      detail: "0 runnable scenarios from 1 proposed; SDK equals HTTP was not exercised",
+    });
+  });
+
   it("checks nested lifecycles when operation ids collide", async () => {
     const ir = parseOpenApi(
       "nested-collisions",
