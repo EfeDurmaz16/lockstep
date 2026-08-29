@@ -144,6 +144,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const coverage = coverageOf(ir, proposed);
   const scenarios = runnable(proposed);
   const operationCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
+  const omittedCount = ir.omitted?.length ?? 0;
+  const declaredOperationCount = operationCount + omittedCount;
+  const omittedDetail = `${omittedCount} declared operation${omittedCount === 1 ? " was" : "s were"} omitted`;
   const server = await startReferenceServer(ir);
   const clients: ClientTarget[] = [
     {
@@ -191,14 +194,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     claims.push({
       id: "1",
       title: "SDK equals HTTP",
-      ok: scenarios.length > 0 ? findings === 0 : operationCount === 0,
+      ok: scenarios.length > 0 ? findings === 0 : declaredOperationCount === 0,
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
           : scenarios.length
           ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
-          : operationCount === 0
+          : declaredOperationCount === 0
             ? "the spec declares no operations"
-            : `0 runnable scenarios from ${proposed.length} proposed; SDK equals HTTP was not exercised`,
+            : `0 runnable scenarios from ${proposed.length} proposed; SDK equals HTTP was not exercised${omittedCount ? `; ${omittedDetail}` : ""}`,
     });
 
     if (withClaims) {
@@ -221,9 +224,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         // A webhooks-only document declares no operations at all: there is no
         // surface to disagree, which is a vacuous pass (claim 1 already treats
         // zero scenarios this way), not an unknown.
-        const emptyDetail = operationCount === 0 ? "the spec declares no operations" : "no comparable call";
-        claims.push({ id: "2", title: "CLI equals SDK", ok: operationCount === 0, detail: emptyDetail });
-        claims.push({ id: "3", title: mcpTitle, ok: operationCount === 0, detail: emptyDetail });
+        const emptyDetail = declaredOperationCount === 0
+          ? "the spec declares no operations"
+          : `no comparable call${omittedCount ? `; ${omittedDetail}` : ""}`;
+        claims.push({ id: "2", title: "CLI equals SDK", ok: declaredOperationCount === 0, detail: emptyDetail });
+        claims.push({ id: "3", title: mcpTitle, ok: declaredOperationCount === 0, detail: emptyDetail });
       } else {
         compileJs(dir, surfaces);
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
@@ -301,7 +306,14 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       // grown it (a walked GraphQL connection extends the collection), so reset first.
       await server.reset?.();
       if (operationCount === 0) {
-        claims.push({ id: "4", title: "documented examples run", ok: true, detail: "the spec declares no operations to document" });
+        claims.push({
+          id: "4",
+          title: "documented examples run",
+          ok: declaredOperationCount === 0,
+          detail: declaredOperationCount === 0
+            ? "the spec declares no operations to document"
+            : `${omittedDetail}; no generated example exists`,
+        });
       } else {
       const docs: DocsRunReport = await runDocsExamples({
         ir,

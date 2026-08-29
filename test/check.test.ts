@@ -79,6 +79,33 @@ paths:
     });
   });
 
+  it("fails every claim when all declared operations were omitted", async () => {
+    const ir = parseOpenApi(
+      "omitted-only",
+      `openapi: 3.0.3
+info: { title: Omitted Only, version: "1" }
+paths:
+  /uploads:
+    post:
+      operationId: uploadRaw
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "202": { description: accepted }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4 });
+
+    expect(ir.omitted).toHaveLength(1);
+    expect(report.ok).toBe(false);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(report.claims.map((claim) => claim.detail).join("\n")).toContain("1 declared operation was omitted");
+  });
+
   it("checks nested lifecycles when operation ids collide", async () => {
     const ir = parseOpenApi(
       "nested-collisions",
