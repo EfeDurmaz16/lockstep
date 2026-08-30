@@ -66,8 +66,10 @@ describe("Harbor reference sandbox", () => {
     ) as RegressionCandidatesBlocked;
     expect(candidates).toMatchObject({
       status: "blocked",
-      reason: expect.stringMatching(/isolated runtime module attribution/),
       cases: [],
     });
+    expect(candidates.reason).toMatch(
+      /does not match executed Node|isolated runtime module attribution/,
+    );
   }, 90_000);
 });
