@@ -189,6 +189,10 @@ export function nextPageUrl(body: unknown, pagination?: Pagination, current?: UR
 async function fetchPage(url: string, headers?: Record<string, string>): Promise<unknown | undefined> {
   const response = await fetch(url, {
     headers: { accept: "application/json", "user-agent": "lockstep/0.1", ...headers },
+    // Pagination requests can carry caller credentials. Never let fetch follow a
+    // server-controlled redirect, because a same-origin continuation can redirect
+    // those headers to an unrelated origin before our next-link checks run.
+    redirect: "manual",
   });
   if (!response.ok) return undefined;
   const text = await response.text();

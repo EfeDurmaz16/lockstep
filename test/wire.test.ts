@@ -115,4 +115,26 @@ describe("wire intercept", () => {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     }
   });
+
+  it("redacts a malformed percent-encoded secret path segment without exposing the raw URL", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end("{}");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("bind failed");
+    try {
+      const malformedSecret = "reset%ZZraw-secret";
+      const { traces } = await withFetchTrace(async () => {
+        const response = await fetch(`http://127.0.0.1:${address.port}/password-resets/${malformedSecret}`);
+        return response.json();
+      }, { comparisonKey: "test-key", pathTemplate: "/password-resets/{token}" });
+      expect(traces[0]?.url).toMatch(/password-resets\/%3Ccredential:[a-f0-9]{64}%3E/);
+      expect(JSON.stringify(traces)).not.toContain(malformedSecret);
+      expect(JSON.stringify(traces)).not.toContain("raw-secret");
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
+  });
 });

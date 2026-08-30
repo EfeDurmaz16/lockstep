@@ -132,7 +132,14 @@ function redactUrl(raw: string, secrets: readonly string[], comparisonKey?: stri
         const match = /^\{([^}]+)\}$/.exec(template[index] ?? "");
         const actualIndex = start + index;
         if (!match || actualIndex < 0 || !credentialLike(match[1]!)) continue;
-        const decoded = decodeURIComponent(actual[actualIndex] ?? "");
+        const segment = actual[actualIndex] ?? "";
+        let decoded = segment;
+        try {
+          decoded = decodeURIComponent(segment);
+        } catch {
+          // Keep redacting the secret path slot even when the wire URL contains a
+          // malformed percent escape. Falling back to the raw URL leaks the slot.
+        }
         actual[actualIndex] = credentialTag(decoded, comparisonKey, redactText(decoded, secrets));
       }
       url.pathname = actual.join("/");

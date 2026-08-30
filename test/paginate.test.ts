@@ -440,6 +440,42 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 });
 
 describe("cursor zero and repeated cursor termination", () => {
+  it("refuses pagination redirects before credentials can reach another origin", async () => {
+    let foreignCalls = 0;
+    const foreign = await serve((_url, res) => {
+      foreignCalls += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "leaked" }], next: null }));
+    });
+    const origin = await serve((url, res) => {
+      if (url.searchParams.get("cursor") === "next") {
+        res.writeHead(302, { location: `${foreign.url}/things` });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "first" }], next_cursor: "next" }));
+    });
+    try {
+      const walk = await walkGetPages(`${origin.url}/things`, {
+        maxPages: 3,
+        itemsPath: "$.data",
+        pagination: { style: "cursor", param: "cursor", itemsPath: "$.data", cursorPath: "$.next_cursor" },
+        headers: {
+          authorization: "Bearer redirect-secret",
+          cookie: "session=redirect-cookie",
+          "x-api-key": "redirect-api-key",
+        },
+      });
+      expect(walk.ids).toEqual(["first"]);
+      expect(walk.pages).toBe(1);
+      expect(foreignCalls).toBe(0);
+    } finally {
+      await origin.close();
+      await foreign.close();
+    }
+  });
+
   it("does not forward pagination headers to a cross-origin continuation", async () => {
     let foreignCalls = 0;
     const foreign = await serve((_url, res) => {

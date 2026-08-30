@@ -487,7 +487,15 @@ function redactRequestUrl(raw: string, token?: string, pathTemplate?: string): s
         const match = /^\{([^}]+)\}$/.exec(template[index] ?? "");
         const actualIndex = start + index;
         if (!match || actualIndex < 0 || !requestCredentialLike(match[1]!)) continue;
-        actual[actualIndex] = requestCredentialTag(decodeURIComponent(actual[actualIndex] ?? ""));
+        const segment = actual[actualIndex] ?? "";
+        let decoded = segment;
+        try {
+          decoded = decodeURIComponent(segment);
+        } catch {
+          // A malformed escape must not make the whole URL redaction fall back to
+          // the raw URL. Tag the encoded segment itself instead.
+        }
+        actual[actualIndex] = requestCredentialTag(decoded);
       }
       url.pathname = actual.join("/");
     }
@@ -697,18 +705,20 @@ if Client is None:
         Client = _cands[0]
     else:
         raise AttributeError("adapter does not define class ${className}; found: " + (", ".join(c.__name__ for c in _cands) or "no classes") + ". Set clients[].className in lockstep.yaml.")
+payload = json.loads(sys.stdin.read())
+steps = payload["steps"]
+client_headers = payload.get("headers") or {}
 token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
 client_params = inspect.signature(Client).parameters
 client_kwargs = {}
 if "headers" in client_params:
-    client_kwargs["headers"] = ${JSON.stringify(options.headers ?? {})}
+    client_kwargs["headers"] = client_headers
 if "max_retries" in client_params:
     client_kwargs["max_retries"] = 0
 client = Client(${JSON.stringify(options.baseUrl)}, token, **client_kwargs)
 routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 paths = json.loads(${JSON.stringify(JSON.stringify(pathMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
-steps = json.loads(sys.stdin.read())
 out = []
 
 def pick(route):
@@ -953,7 +963,10 @@ print(json.dumps(out, default=as_jsonable))
         }),
       );
     });
-    child.stdin?.write(JSON.stringify(steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) }))));
+    child.stdin?.write(JSON.stringify({
+      headers: options.headers ?? {},
+      steps: steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) })),
+    }));
     child.stdin?.end();
   });
 }
@@ -1097,17 +1110,65 @@ export function compare(
   return {
     ok: mismatches.length === 0,
     oracle: "http",
-    observations: scrubDiagnosticValue(observations) as Observation[],
-    mismatches: scrubDiagnosticValue(mismatches) as Mismatch[],
+    observations: observations.map(scrubPublicObservation),
+    mismatches: mismatches.map(scrubPublicMismatch),
+  };
+}
+
+function scrubResponseValue(value: unknown, key?: string): unknown {
+  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key))) {
+    return "[REDACTED]";
+  }
+  // An arbitrary response string can be a credential even when its field name and
+  // syntax carry no signal. Public conformance evidence therefore preserves only
+  // its type and surrounding shape. compare() has already used the raw values.
+  if (typeof value === "string") return "<string>";
+  if (Array.isArray(value)) return value.map((item) => scrubResponseValue(item));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([childKey, item]) => [childKey, scrubResponseValue(item, childKey)]));
+  }
+  return value;
+}
+
+function scrubPublicObservation(observation: Observation): Observation {
+  const safe = scrubDiagnosticValue(observation) as Observation;
+  return {
+    ...safe,
+    ...(observation.value !== undefined ? { value: scrubResponseValue(observation.value) } : {}),
+    ...(safe.response
+      ? { response: { ...safe.response, body: scrubResponseValue(observation.response?.body) } }
+      : {}),
+    ...(safe.wire
+      ? {
+          wire: safe.wire.map((trace, index) => ({
+            ...trace,
+            ...(observation.wire?.[index]?.responseBody !== undefined
+              ? { responseBody: scrubResponseValue(observation.wire[index]!.responseBody) }
+              : {}),
+          })),
+        }
+      : {}),
+  };
+}
+
+function scrubPublicMismatch(mismatch: Mismatch): Mismatch {
+  const safe = scrubDiagnosticValue(mismatch) as Mismatch;
+  if (isRequestCause(mismatch.cause)) return safe;
+  return {
+    ...safe,
+    expected: scrubResponseValue(mismatch.expected),
+    observed: scrubResponseValue(mismatch.observed),
   };
 }
 
 function scrubDiagnosticValue(value: unknown, key?: string): unknown {
-  if (key && requestCredentialLike(key)) return "[REDACTED]";
+  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key))) {
+    return "[REDACTED]";
+  }
   if (typeof value === "string") {
-    return value
+    return redactString(value
       .replace(/<credential:[0-9a-f]{64}>/gi, "<credential>")
-      .replace(/%3Ccredential(?::|%3A)[0-9a-f]{64}%3E/gi, "%3Ccredential%3E");
+      .replace(/%3Ccredential(?::|%3A)[0-9a-f]{64}%3E/gi, "%3Ccredential%3E"));
   }
   if (Array.isArray(value)) return value.map((item) => scrubDiagnosticValue(item));
   if (value && typeof value === "object") {

@@ -238,7 +238,7 @@ class PublishedClient:
       );
       expect(run.report.observations.find((item) => item.clientId === "local-python")).toMatchObject({
         ok: true,
-        value: { id: "cus_1" },
+        value: { id: "<string>" },
       });
     } finally {
       await server.close();

@@ -113,6 +113,50 @@ async function runPy(dir: string, source: string) {
 }
 
 describe("generated runtime correctness", () => {
+  it("scrubs response credentials from public reports without hiding a real mismatch", async () => {
+    const kit = makeKit(SECURITY_SPEC);
+    let call = 0;
+    const sentinels = ["opaque-body-secret-123456", "opaque-body-secret-654321"];
+    const server = await listen((_req, res) => {
+      const sentinel = sentinels[Math.min(call, sentinels.length - 1)]!;
+      call += 1;
+      res.writeHead(200, {
+        "content-type": "application/json",
+        authorization: `Bearer ${sentinel}`,
+        "x-api-key": sentinel,
+        "set-cookie": `session=${sentinel}`,
+      });
+      res.end(JSON.stringify([{ message: sentinel }]));
+    });
+    try {
+      const steps: Step[] = [{ name: "list items", operationId: "listItems", args: {} }];
+      const options = { baseUrl: server.url, token: "request-secret" };
+      const http = await runHttp(kit.ir, steps, options);
+      const client = await runTs(join(kit.dir, "sdk.ts"), clientClassName(kit.ir), kit.ir, steps, options);
+      const report = compare(http, client, kit.ir.schemas);
+      const serialized = JSON.stringify(report);
+
+      // The two calls intentionally receive different secret values. Comparison
+      // must happen before public scrubbing, so this remains a real mismatch.
+      expect(report.ok).toBe(false);
+      expect(report.mismatches).toHaveLength(1);
+      expect(serialized).not.toMatch(/opaque-body-secret-(?:123456|654321)/);
+      expect(serialized).not.toContain("request-secret");
+      expect(report.observations[0]?.response?.headers).toMatchObject({
+        authorization: "[REDACTED]",
+        "x-api-key": "[REDACTED]",
+        "set-cookie": "[REDACTED]",
+      });
+      expect(report.observations[0]?.value).toEqual([{ message: "<string>" }]);
+      expect(report.mismatches[0]).toMatchObject({
+        expected: [{ message: "<string>" }],
+        observed: [{ message: "<string>" }],
+      });
+    } finally {
+      await server.close();
+    }
+  });
+
   it("sends credentials but redacts public TypeScript and Python diagnostics and errors", async () => {
     const kit = makeKit(SECURITY_SPEC);
     const observed: Array<{ url: string; headers: IncomingMessage["headers"] }> = [];
