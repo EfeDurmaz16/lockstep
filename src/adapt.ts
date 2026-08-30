@@ -501,9 +501,12 @@ export interface SurfaceLagOp {
 export interface SurfaceLag {
   package: string;
   language?: "ts" | "py";
+  version?: string;
   covered: number;
   total: number;
   uncovered: SurfaceLagOp[];
+  mapping?: "unavailable";
+  reason?: string;
 }
 
 export function opKey(method: string, path: string): string {
@@ -525,7 +528,13 @@ export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): S
   };
 }
 
-export function surfaceLag(ir: ApiIR, mappings: AdaptMapping[], pkg = "published", language?: "ts" | "py"): SurfaceLag {
+export function surfaceLag(
+  ir: ApiIR,
+  mappings: AdaptMapping[],
+  pkg = "published",
+  language?: "ts" | "py",
+  version?: string,
+): SurfaceLag {
   const covered = new Set(mappings.filter((row) => mappedTarget(row)).map((row) => opKey(row.method, row.path)));
   const uncovered: SurfaceLagOp[] = [];
   for (const resource of ir.resources) {
@@ -536,7 +545,7 @@ export function surfaceLag(ir: ApiIR, mappings: AdaptMapping[], pkg = "published
     }
   }
   const total = ir.resources.reduce((n, resource) => n + resource.operations.length, 0);
-  return { package: pkg, language, covered: total - uncovered.length, total, uncovered };
+  return { package: pkg, language, version, covered: total - uncovered.length, total, uncovered };
 }
 
 export function matchingRegistryPackages(ir: ApiIR, registry: AdaptRegistry): AdaptPackageEntry[] {
@@ -550,9 +559,17 @@ export function matchingRegistryPackages(ir: ApiIR, registry: AdaptRegistry): Ad
 }
 
 export function formatSurfaceLag(lag: SurfaceLag): string {
+  if (lag.mapping === "unavailable") {
+    return [
+      "published client mapping unavailable",
+      `(${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})`,
+      lag.reason ? `reason: ${lag.reason}` : "",
+      "",
+    ].filter(Boolean).join("\n");
+  }
   const lines = [
     `published client covers ${lag.covered} of ${lag.total} operations`,
-    lag.package ? `(${lag.package}${lag.language ? ` ${lag.language}` : ""})` : "",
+    lag.package ? `(${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})` : "",
   ].filter(Boolean);
   for (const row of lag.uncovered) {
     lines.push(`- ${row.method} ${row.path} ${row.operationId}`);

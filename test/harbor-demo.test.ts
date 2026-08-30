@@ -40,6 +40,8 @@ describe("lockstep audit --demo", () => {
     const out = mkdtempSync(join(tmpdir(), "lockstep-demo-"));
     const demo = await runHarborDemo(out);
     const html = readFileSync(join(out, "harbor-demo.html"), "utf8");
+    const executive = readFileSync(join(out, "harbor-before", "EXECUTIVE.md"), "utf8");
+    const surfaceLag = readFileSync(join(out, "harbor-before", "surface-lag.md"), "utf8");
 
     expect(demo.before.findings.length).toBeGreaterThanOrEqual(4);
     expect(demo.after.findings).toHaveLength(0);
@@ -51,6 +53,9 @@ describe("lockstep audit --demo", () => {
     expect(html).toContain("Not a customer");
     expect(html).not.toContain(demo.url);
     expect(html).not.toMatch(/harbor_test_[A-Za-z0-9_-]+/);
+    expect(executive).not.toMatch(/polar/i);
+    expect(surfaceLag).not.toMatch(/polar/i);
+    expect(surfaceLag).toContain("No configured registry-backed published SDK mapping is available.");
     expect(formatHelp("audit")).toContain("audit --demo");
   }, 90_000);
 });

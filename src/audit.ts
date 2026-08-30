@@ -32,8 +32,8 @@ import {
   defaultRegistryPath,
   formatSurfaceLag,
   loadRegistry,
-  matchingRegistryPackages,
   surfaceLag,
+  type AdaptRegistry,
   type SurfaceLag,
 } from "./adapt.js";
 import { renderCi } from "./ci-workflow.js";
@@ -128,6 +128,79 @@ export interface AuditRunOptions {
   out?: string;
   headers?: Record<string, string>;
   now?: () => Date;
+}
+
+function unavailableSurfaceLag(
+  ir: ApiIR,
+  client: ClientTarget,
+  packageName: string,
+  reason: string,
+): SurfaceLag {
+  return {
+    package: packageName,
+    language: client.language,
+    version: client.version,
+    covered: 0,
+    total: ir.source.operationCount,
+    uncovered: [],
+    mapping: "unavailable",
+    reason,
+  };
+}
+
+export function configuredAuditSurfaceLag(
+  ir: ApiIR,
+  clients: ClientTarget[],
+  registry: AdaptRegistry,
+): SurfaceLag[] {
+  const seen = new Set<string>();
+  const rows: SurfaceLag[] = [];
+  for (const client of clients) {
+    if (client.kind !== "published" || client.provenance?.ecosystem === "local") continue;
+    const packageName = client.package ?? client.label;
+    const identity = client.package ? `package:${client.package}` : `missing-package:${client.id}`;
+    const key = `${identity}\0${client.language}\0${client.version ?? "unversioned"}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!client.package) {
+      rows.push(unavailableSurfaceLag(ir, client, packageName, "audit client does not declare a package"));
+      continue;
+    }
+    if (!client.version) {
+      rows.push(unavailableSurfaceLag(ir, client, packageName, "audit client does not declare an exact version"));
+      continue;
+    }
+    const entry = registry.packages[client.package];
+    if (!entry) {
+      rows.push(unavailableSurfaceLag(ir, client, packageName, "no reviewed adapter mapping for this package"));
+      continue;
+    }
+    if (entry.package !== client.package) {
+      rows.push(unavailableSurfaceLag(
+        ir,
+        client,
+        packageName,
+        `reviewed mapping declares package ${entry.package} instead of ${client.package}`,
+      ));
+      continue;
+    }
+    if (entry.language !== client.language) {
+      rows.push(unavailableSurfaceLag(ir, client, packageName, `reviewed mapping language is ${entry.language}`));
+      continue;
+    }
+    if (!entry.version || entry.version !== client.version) {
+      const mappedVersion = entry.version ?? "unversioned";
+      rows.push(unavailableSurfaceLag(
+        ir,
+        client,
+        packageName,
+        `reviewed mapping version ${mappedVersion} does not match audited version ${client.version}`,
+      ));
+      continue;
+    }
+    rows.push(surfaceLag(ir, entry.mappings, entry.package, entry.language, client.version));
+  }
+  return rows;
 }
 
 const AUDIT_MARKER = ".lockstep-audit.json";
@@ -358,9 +431,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
 
   const findings = findingsFrom(runs);
   const finishedAt = Date.now();
-  const surfaceLags = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath())).map((entry) =>
-    surfaceLag(ir, entry.mappings, entry.package, entry.language),
-  );
+  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadRegistry(defaultRegistryPath()));
   const result: AuditResult = {
     name: config.name,
     company: config.company,
@@ -572,13 +643,25 @@ function toJson(result: AuditResult): unknown {
     before: result.before,
     after: result.after,
     timeToFirstFindingMs: result.timeToFirstFindingMs,
-    surfaceLag: result.surfaceLag?.map((lag) => ({
-      package: lag.package,
-      language: lag.language,
-      covered: lag.covered,
-      total: lag.total,
-      uncovered: lag.uncovered,
-    })),
+    surfaceLag: result.surfaceLag?.map((lag) =>
+      lag.mapping === "unavailable"
+        ? {
+            package: lag.package,
+            language: lag.language,
+            version: lag.version,
+            mapping: "unavailable",
+            reason: lag.reason,
+          }
+        : {
+            package: lag.package,
+            language: lag.language,
+            version: lag.version,
+            mapping: "available",
+            covered: lag.covered,
+            total: lag.total,
+            uncovered: lag.uncovered,
+          },
+    ),
     durationMs:
       result.startedAt !== undefined && result.finishedAt !== undefined
         ? result.finishedAt - result.startedAt
@@ -594,10 +677,13 @@ function redactScenarioSource(text: string, extras: string[], extraKeys: string[
 
 function surfaceLagBullets(result: AuditResult): string[] {
   const lags = result.surfaceLag ?? [];
-  if (!lags.length) return ["- No published SDK in the adapt registry matches this spec"];
+  if (!lags.length) return ["- No configured registry-backed published SDK mapping is available"];
   return lags.map((lag) => {
+    if (lag.mapping === "unavailable") {
+      return `- published client mapping unavailable (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""}): ${lag.reason ?? "no reason recorded"}`;
+    }
     const uncovered = lag.uncovered.length ? `; uncovered ${lag.uncovered.map((row) => `${row.method} ${row.path}`).join(", ")}` : "";
-    return `- published client covers ${lag.covered} of ${lag.total} operations (${lag.package})${uncovered}`;
+    return `- published client covers ${lag.covered} of ${lag.total} operations (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})${uncovered}`;
   });
 }
 
@@ -607,7 +693,7 @@ function renderSurfaceLag(result: AuditResult): string {
     return [
       "# Surface lag",
       "",
-      "No published SDK in the adapt registry matches this spec.",
+      "No configured registry-backed published SDK mapping is available.",
       "",
     ].join("\n");
   }
@@ -1039,14 +1125,16 @@ CLIENT ${escape(JSON.stringify(finding.observed))}</pre>
         ? result.surfaceLag
             .map(
               (lag) =>
-                `<p>${escape(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`)}</p>${
-                  lag.uncovered.length
-                    ? `<ul>${lag.uncovered.map((row) => `<li>${escape(`${row.method} ${row.path} ${row.operationId}`)}</li>`).join("")}</ul>`
-                    : ""
-                }`,
+                lag.mapping === "unavailable"
+                  ? `<p>${escape(`published client mapping unavailable (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""}): ${lag.reason ?? "no reason recorded"}`)}</p>`
+                  : `<p>${escape(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})`)}</p>${
+                      lag.uncovered.length
+                        ? `<ul>${lag.uncovered.map((row) => `<li>${escape(`${row.method} ${row.path} ${row.operationId}`)}</li>`).join("")}</ul>`
+                        : ""
+                    }`,
             )
             .join("")
-        : "<p class='muted'>No published SDK in the adapt registry matches this spec.</p>"
+        : "<p class='muted'>No configured registry-backed published SDK mapping is available.</p>"
     }
     <h2>Findings</h2>
     ${findingBlocks || "<p class='muted'>None.</p>"}

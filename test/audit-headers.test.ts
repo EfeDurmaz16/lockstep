@@ -2,9 +2,16 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadAuditConfig, writeAuditFolder } from "../src/audit.js";
-import { defaultRegistryPath, loadRegistry, matchingRegistryPackages, surfaceLag } from "../src/adapt.js";
+import { configuredAuditSurfaceLag, loadAuditConfig, writeAuditFolder } from "../src/audit.js";
+import {
+  defaultRegistryPath,
+  loadRegistry,
+  matchingRegistryPackages,
+  surfaceLag,
+  type AdaptRegistry,
+} from "../src/adapt.js";
 import { parseOpenApi } from "../src/parse.js";
+import type { ClientTarget } from "../src/scenario.js";
 
 describe("audit headers", () => {
   it("reads api.headers from lockstep.yaml", () => {
@@ -29,6 +36,288 @@ describe("audit headers", () => {
 });
 
 describe("audit surface lag", () => {
+  it("uses only exact configured package, language, and version mappings", () => {
+    const spec = [
+      "openapi: 3.0.3",
+      "info: { title: Widgets, version: '1' }",
+      "paths:",
+      "  /v1/widgets:",
+      "    get:",
+      "      operationId: widgets:list",
+      "      responses:",
+      "        '200': { description: ok }",
+      "",
+    ].join("\n");
+    const ir = parseOpenApi("widgets", spec);
+    const mapping = {
+      operationId: "widgets:list",
+      method: "get",
+      path: "/v1/widgets",
+      target: "widgets.list",
+      confidence: "high" as const,
+    };
+    const registry: AdaptRegistry = {
+      version: 1,
+      updated: "2026-08-30",
+      packages: {
+        "wrong-sdk": { package: "wrong-sdk", language: "ts", version: "1.0.0", mappings: [mapping] },
+        "expected-sdk": { package: "expected-sdk", language: "py", version: "1.0.0", mappings: [mapping] },
+      },
+    };
+    const clients: ClientTarget[] = [
+      {
+        id: "published",
+        label: "Expected SDK",
+        language: "ts",
+        path: "/tmp/expected.ts",
+        className: "Expected",
+        kind: "published",
+        package: "expected-sdk",
+        version: "1.0.0",
+      },
+      {
+        id: "local",
+        label: "Local fixture",
+        language: "ts",
+        path: "/tmp/local.ts",
+        className: "Local",
+        kind: "published",
+        provenance: { ecosystem: "local", artifact: "/tmp/local" },
+      },
+    ];
+
+    const unavailable = configuredAuditSurfaceLag(ir, clients, registry);
+    expect(unavailable).toHaveLength(1);
+    expect(unavailable[0]).toMatchObject({
+      package: "expected-sdk",
+      language: "ts",
+      mapping: "unavailable",
+      reason: "reviewed mapping language is py",
+    });
+    expect(unavailable.map((row) => row.package)).not.toContain("wrong-sdk");
+
+    registry.packages["expected-sdk"] = {
+      package: "expected-sdk",
+      language: "ts",
+      version: "1.0.0",
+      mappings: [mapping],
+    };
+    expect(configuredAuditSurfaceLag(ir, clients, registry)).toEqual([
+      expect.objectContaining({ package: "expected-sdk", language: "ts", covered: 1, total: 1 }),
+    ]);
+  });
+
+  it("reports unavailable instead of borrowing a mapping from another version", () => {
+    const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
+    const ir = parseOpenApi("empty", spec);
+    const registry: AdaptRegistry = {
+      version: 1,
+      updated: "2026-08-30",
+      packages: {
+        sdk: { package: "sdk", language: "ts", version: "1.0.0", mappings: [] },
+      },
+    };
+    const rows = configuredAuditSurfaceLag(ir, [{
+      id: "sdk",
+      label: "SDK 2",
+      language: "ts",
+      path: "/tmp/sdk.ts",
+      className: "Sdk",
+      kind: "published",
+      package: "sdk",
+      version: "2.0.0",
+    }], registry);
+    expect(rows[0]).toMatchObject({
+      mapping: "unavailable",
+      reason: "reviewed mapping version 1.0.0 does not match audited version 2.0.0",
+    });
+
+    const out = mkdtempSync(join(tmpdir(), "lockstep-unavailable-lag-"));
+    writeAuditFolder(
+      out,
+      {
+        name: "Empty",
+        mode: "static",
+        date: "2026-08-30",
+        ir,
+        operations: ir.source.operationCount,
+        resources: ir.resources.length,
+        auth: ir.auth,
+        generated: false,
+        tsCompile: true,
+        pyCompile: true,
+        packages: [],
+        runs: [],
+        findings: [],
+        surfaceLag: rows,
+      },
+      spec,
+      {},
+      { name: "Empty", mode: "static", spec: "empty.yaml" },
+    );
+    const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as {
+      surfaceLag: Array<Record<string, unknown>>;
+    };
+    expect(report.surfaceLag[0]).toMatchObject({
+      package: "sdk",
+      mapping: "unavailable",
+      reason: "reviewed mapping version 1.0.0 does not match audited version 2.0.0",
+    });
+    expect(report.surfaceLag[0]).not.toHaveProperty("covered");
+    expect(report.surfaceLag[0]).not.toHaveProperty("total");
+    const html = readFileSync(join(out, "report.html"), "utf8");
+    expect(html).toContain("published client mapping unavailable");
+    expect(html).not.toContain("published client covers 0 of 0 operations");
+  });
+
+  it("reports each configured version of the same package separately", () => {
+    const spec = [
+      "openapi: 3.0.3",
+      "info: { title: Widgets, version: '1' }",
+      "paths:",
+      "  /widgets:",
+      "    get:",
+      "      operationId: widgets:list",
+      "      responses:",
+      "        '200': { description: ok }",
+      "",
+    ].join("\n");
+    const ir = parseOpenApi("widgets", spec);
+    const registry: AdaptRegistry = {
+      version: 1,
+      updated: "2026-08-30",
+      packages: {
+        sdk: {
+          package: "sdk",
+          language: "ts",
+          version: "1.0.0",
+          mappings: [{
+            operationId: "widgets:list",
+            method: "get",
+            path: "/widgets",
+            target: "widgets.list",
+            confidence: "high",
+          }],
+        },
+      },
+    };
+    const client = (id: string, version: string): ClientTarget => ({
+      id,
+      label: `SDK ${version}`,
+      language: "ts",
+      path: `/tmp/${id}.ts`,
+      className: "Sdk",
+      kind: "published",
+      package: "sdk",
+      version,
+    });
+
+    const rows = configuredAuditSurfaceLag(ir, [client("v2", "2.0.0"), client("v1", "1.0.0")], registry);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      package: "sdk",
+      version: "2.0.0",
+      mapping: "unavailable",
+      reason: "reviewed mapping version 1.0.0 does not match audited version 2.0.0",
+    });
+    expect(rows[1]).toMatchObject({ package: "sdk", version: "1.0.0", covered: 1, total: 1 });
+
+    const out = mkdtempSync(join(tmpdir(), "lockstep-versioned-lag-"));
+    writeAuditFolder(
+      out,
+      {
+        name: "Versioned",
+        mode: "static",
+        date: "2026-08-30",
+        ir,
+        operations: ir.source.operationCount,
+        resources: ir.resources.length,
+        auth: ir.auth,
+        generated: false,
+        tsCompile: true,
+        pyCompile: true,
+        packages: [],
+        runs: [],
+        findings: [],
+        surfaceLag: rows,
+      },
+      spec,
+      {},
+      { name: "Versioned", mode: "static", spec: "widgets.yaml" },
+    );
+    const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as {
+      surfaceLag: Array<Record<string, unknown>>;
+    };
+    expect(report.surfaceLag.map((row) => row.version)).toEqual(["2.0.0", "1.0.0"]);
+    const rendered = [
+      readFileSync(join(out, "EXECUTIVE.md"), "utf8"),
+      readFileSync(join(out, "surface-lag.md"), "utf8"),
+      readFileSync(join(out, "report.html"), "utf8"),
+    ].join("\n");
+    expect(rendered).toContain("sdk ts 2.0.0");
+    expect(rendered).toContain("sdk ts 1.0.0");
+  });
+
+  it("does not let a missing-package label suppress a valid package", () => {
+    const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
+    const ir = parseOpenApi("empty", spec);
+    const base = {
+      language: "ts" as const,
+      className: "Sdk",
+      kind: "published" as const,
+      version: "1.0.0",
+    };
+    const rows = configuredAuditSurfaceLag(ir, [
+      { ...base, id: "missing", label: "sdk", path: "/tmp/missing.ts" },
+      { ...base, id: "valid", label: "SDK", path: "/tmp/valid.ts", package: "sdk" },
+    ], {
+      version: 1,
+      updated: "2026-08-30",
+      packages: {
+        sdk: { package: "sdk", language: "ts", version: "1.0.0", mappings: [] },
+      },
+    });
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ mapping: "unavailable", reason: "audit client does not declare a package" });
+    expect(rows[1]).toMatchObject({ package: "sdk", version: "1.0.0", covered: 0, total: 0 });
+    expect(rows[1]?.mapping).toBeUndefined();
+  });
+
+  it("fails closed when a registry key and embedded package disagree", () => {
+    const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
+    const ir = parseOpenApi("empty", spec);
+    const rows = configuredAuditSurfaceLag(ir, [{
+      id: "expected",
+      label: "Expected SDK",
+      language: "ts",
+      path: "/tmp/expected.ts",
+      className: "Expected",
+      kind: "published",
+      package: "expected-sdk",
+      version: "1.0.0",
+    }], {
+      version: 1,
+      updated: "2026-08-30",
+      packages: {
+        "expected-sdk": {
+          package: "wrong-sdk",
+          language: "ts",
+          version: "1.0.0",
+          mappings: [],
+        },
+      },
+    });
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        package: "expected-sdk",
+        mapping: "unavailable",
+        reason: "reviewed mapping declares package wrong-sdk instead of expected-sdk",
+      }),
+    ]);
+  });
+
   it("writes published-client coverage into the audit folder", () => {
     const spec = readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8");
     const ir = parseOpenApi("polar-slice", spec);
