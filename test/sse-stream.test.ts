@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { spawnPython } from "../src/python-floor.js";
 
@@ -30,6 +30,26 @@ const spec = JSON.stringify({
 });
 
 const ir = parseOpenApi("ticker.json", spec);
+
+it("keeps a declared nested SSE route on its established namespace across every surface", () => {
+  const plan = buildSurfacePlan(ir);
+  const stream = plan.operations.find((operation) => operation.operationId === "streamTicks")!;
+  const files = generateSurfaces(ir).files;
+
+  expect(stream.semantic.ts).toMatchObject({ resource: "ticksStream", method: "list" });
+  expect(stream.semantic.py).toMatchObject({ resource: "ticks_stream", method: "list" });
+  expect(stream.cli).toEqual({ resource: "ticksStream", command: "list" });
+  expect(stream.mcp).toEqual({ resource: "ticksStream", verb: "list" });
+  expect(stream.docs).toEqual({ resource: "ticksStream", method: "list" });
+  expect(files["sdk.ts"]).toContain("ticksStream: {");
+  expect(files["sdk.ts"]).toContain("readonly stream =");
+  expect(files["sdk.ts"]).toContain("readonly iterate =");
+  expect(files["sdk.py"]).toContain("self.ticks_stream:");
+  expect(files["cli.ts"]).toContain('"ticksStream":["list"]');
+  expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
+  expect(files["README.md"]).toContain("client.ticksStream.list()");
+  expect(JSON.parse(files["surface-manifest.json"] ?? "")).toEqual(plan);
+});
 
 function writeKit(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-"));
@@ -81,7 +101,7 @@ describe("generated SSE clients", () => {
     const python = readFileSync(join(dir, "sdk.py"), "utf8");
     expect(python).toContain("AuthCredential = Union[BearerAuth, ApiKeyAuth, BasicAuth]");
     expect(python).toContain("class RetryContext(TypedDict, total=False):");
-    expect(python).toContain("class ApiResponse(tuple, Generic[_ResponseT]):");
+    expect(python).toContain("class ApiResponse(tuple[_ResponseT, httpx.Response, Optional[str]], Generic[_ResponseT]):");
     expect(python).toMatch(/def stream\(self, \*, max_retries: Optional\[int\].*\) -> _SseStream:/);
     expect(python).toMatch(/def iterate\(self, \*, max_retries: Optional\[int\].*\) -> Iterator\[object\]:/);
     expect(python).toMatch(/def stream\(self, \*, max_retries: Optional\[int\].*\) -> _AsyncSseStream:/);

@@ -55,10 +55,13 @@ function authoredNestedVerb(
  */
 function nestedCollectionName(
   row: ReturnType<typeof classify>,
-  op: Pick<Operation, "id">,
+  op: Pick<Operation, "id" | "stream">,
 ): { resource: string; method: string } | undefined {
   const parents = row.parent?.split(".").filter(Boolean) ?? [];
-  if (!parents.length || row.role === "action") return undefined;
+  // A declared stream owns its full route namespace. The stream helpers live on
+  // that namespace, so flattening /ticks/stream like an ordinary nested list
+  // would move ticksStream.stream() to ticks.stream().
+  if (op.stream || !parents.length || row.role === "action") return undefined;
   const resource = joinResource([parents[0]!]);
   const verb = authoredNestedVerb(row.role, op.id) ?? ROLE_LEAF[row.role];
   const entity = row.role === "list" ? row.entity : singularEntity(row.entity);
@@ -112,7 +115,7 @@ export function nameOperation(op: Pick<Operation, "method" | "path" | "kind" | "
  * measurable against the mined corpus; every sold surface consumes this name
  * through SurfacePlan. */
 export function nameSurfaceOperation(
-  op: Pick<Operation, "method" | "path" | "kind" | "id">,
+  op: Pick<Operation, "method" | "path" | "kind" | "id" | "stream">,
   overlay?: NamingOverlay,
 ): NamedOperation {
   const row = classify(op);
