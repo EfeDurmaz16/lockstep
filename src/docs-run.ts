@@ -11,6 +11,7 @@ import { packageRoot } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { pythonArgv } from "./python-floor.js";
 import { jsonEqual } from "./normalize.js";
+import { writeGenerated } from "./write.js";
 
 export interface DocFence {
   lang: string;
@@ -53,6 +54,12 @@ function labeledUnrunnable(fence: DocFence): boolean {
 
 function runnableLang(lang: string): boolean {
   return lang === "ts" || lang === "typescript" || lang === "js" || lang === "javascript" || lang === "python";
+}
+
+function reportedLang(fence: DocFence): string {
+  return fence.lang === "python" && /(^|\n)\s*(async def\b|asyncio\.run\()/.test(fence.body)
+    ? "python-async"
+    : fence.lang;
 }
 
 function expectedAfter(fences: DocFence[], index: number): unknown | undefined {
@@ -145,9 +152,8 @@ function firstJsonDifference(expected: unknown, observed: unknown, path = "$"): 
 
 async function runTsFence(
   body: string,
-  sdk: string,
+  files: Record<string, string>,
   packageName: string,
-  packageJson: string,
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
@@ -158,12 +164,11 @@ async function runTsFence(
   // and can execute the TypeScript source exported by the kit.
   const installed = join(cwd, "installed-kit");
   mkdirSync(installed, { recursive: true });
-  writeFileSync(join(installed, "sdk.ts"), sdk);
-  writeFileSync(join(installed, "package.json"), packageJson);
+  writeGenerated(installed, files);
   const packageLink = join(cwd, "node_modules", ...packageName.split("/"));
   mkdirSync(dirname(packageLink), { recursive: true });
   symlinkSync(installed, packageLink, "dir");
-  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\nconsole.log(JSON.stringify(row));\n`);
+  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\n`);
   const errors = strictTypeErrors(cwd, ["example.ts"]);
   if (!errors) throw new Error("strict typecheck unavailable: node ambient types did not resolve, so the example was not verified");
   // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
@@ -179,11 +184,14 @@ async function runTsFence(
   return lastJson(result.stdout);
 }
 
-async function runPyFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
-  writeFileSync(join(cwd, "sdk.py"), sdk);
-  writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\ndef _jsonable(value):\n    if hasattr(value, "model_dump"):\n        return value.model_dump(by_alias=True, exclude_unset=True)\n    raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")\nprint(json.dumps(row, default=_jsonable))\n`);
+async function runPyFence(body: string, files: Record<string, string>, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  writeGenerated(cwd, files);
+  writeFileSync(join(cwd, "example.py"), `${body.trim()}\n`);
   const py = pythonArgv();
-  const result = await runProcess(py.command, [...py.args, join(cwd, "example.py")], cwd, env);
+  const result = await runProcess(py.command, [...py.args, join(cwd, "example.py")], cwd, {
+    ...env,
+    PYTHONPATH: [join(cwd, "src"), env.PYTHONPATH].filter(Boolean).join(":"),
+  });
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
   return lastJson(result.stdout);
 }
@@ -214,46 +222,46 @@ export async function runDocsExamples(opts: {
     LOCKSTEP_TOKEN: opts.token ?? "",
   };
   for (const [index, fence] of fences.entries()) {
+    const lang = reportedLang(fence);
     if (fence.lang === "json" || fence.lang === "bash") continue;
     if (labeledUnrunnable(fence)) {
-      examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
+      examples.push({ lang, status: "unrunnable", detail: "labeled unrunnable" });
       continue;
     }
     if (!runnableLang(fence.lang)) {
-      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
+      examples.push({ lang, status: "fail", detail: "unlabeled example was skipped" });
       continue;
     }
     await opts.reset?.();
     const expected = expectedAfter(fences, index);
     if (expected === undefined) {
-      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
+      examples.push({ lang, status: "fail", detail: "unlabeled example has no expected output" });
       continue;
     }
     const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
     try {
       const got =
         fence.lang === "python"
-          ? await runPyFence(fence.body, opts.files["sdk.py"] ?? "", cwd, env)
+          ? await runPyFence(fence.body, opts.files, cwd, env)
           : await runTsFence(
               fence.body,
-              opts.files["sdk.ts"] ?? "",
+              opts.files,
               packageName,
-              opts.files["package.json"] ?? "{}",
               cwd,
               env,
             );
       if (jsonEqual(got, expected)) {
-        examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
+        examples.push({ lang, status: "pass", detail: "ok" });
       } else {
         examples.push({
-          lang: fence.lang,
+          lang,
           status: "fail",
           detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
         });
       }
     } catch (error) {
       examples.push({
-        lang: fence.lang,
+        lang,
         status: "fail",
         detail: error instanceof Error ? error.message : String(error),
       });

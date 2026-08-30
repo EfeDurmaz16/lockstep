@@ -170,6 +170,10 @@ function loadText(root: string): Record<string, string> {
   return out;
 }
 
+function hasNestedFile(root: string, name: string): boolean {
+  return walkFiles(root).some((path) => path === name || path.endsWith(`/${name}`));
+}
+
 function joinMatching(files: Record<string, string>, test: (name: string) => boolean): string {
   return Object.entries(files)
     .filter(([name]) => test(name))
@@ -482,11 +486,16 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       if (!ctx.pkg || !isRecord(ctx.pkg.exports)) return bad("no exports map");
       if (!ctx.kit) return ok("exports map");
       const leaf = ctx.pkg.exports["."];
-      const types = isRecord(leaf) && typeof leaf.types === "string" ? leaf.types : undefined;
-      const def = isRecord(leaf) && typeof leaf.default === "string" ? leaf.default : undefined;
-      if (types !== "./sdk.ts" || def !== "./sdk.ts") return bad("kit exports must point at ./sdk.ts");
+      const esm = isRecord(leaf) && isRecord(leaf.import) ? leaf.import : undefined;
+      const cjs = isRecord(leaf) && isRecord(leaf.require) ? leaf.require : undefined;
+      if (esm?.types !== "./dist/sdk.d.mts" || esm.default !== "./dist/sdk.mjs") {
+        return bad("kit ESM exports must point at compiled SDK artifacts");
+      }
+      if (cjs?.types !== "./dist/sdk.d.cts" || cjs.default !== "./dist/sdk.cjs") {
+        return bad("kit CJS exports must point at compiled SDK artifacts");
+      }
       if (has(ctx.ts, /constructor\s*\(\s*private readonly/)) return bad("sdk.ts uses parameter properties");
-      return ok("exports default and types are ./sdk.ts");
+      return ok("dual ESM and CJS compiled exports");
     }
     case "PKG-02":
       if (!ctx.pkg) return bad("no package.json");
@@ -503,7 +512,7 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         : bad("no engines.node");
     case "PKG-05":
       if (!ctx.present.has("PY") || !ctx.py.trim()) return na("no python package");
-      return existsSync(join(ctx.root, "py.typed")) || has(ctx.py, /py\.typed/) ? ok("py.typed") : bad("no py.typed");
+      return existsSync(join(ctx.root, "py.typed")) || hasNestedFile(ctx.root, "py.typed") ? ok("py.typed") : bad("no py.typed");
     case "PKG-06":
       return has(ctx.docs + ctx.ts, /adapters\/node|Missing adapter/)
         ? bad("required adapter side-effect import")

@@ -8,7 +8,10 @@ import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
-import { renderCi } from "./ci-workflow.js";
+import { renderReleaseWorkflow } from "./ci-workflow.js";
+import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
+import { renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import type { PublishConfig } from "./project.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
   buildLockfile,
@@ -174,7 +177,7 @@ const KIND_RANK: Record<OperationKind, number> = {
 };
 
 export interface GenerateOptions {
-  publish?: { version?: string; license?: string };
+  publish?: PublishConfig;
   pythonLie?: boolean;
   sanitizeIds?: boolean;
   pythonFloor?: string;
@@ -2550,7 +2553,6 @@ export class APIPromise<T> extends Promise<T> {
     super((resolve, reject) => resultPromise.then((result) => resolve(result.data), reject));
     this.resultPromise = resultPromise;
   }
-  static get [Symbol.species](): PromiseConstructor { return Promise; }
   withResponse(): Promise<APIResponse<T>> {
     void this.catch(() => {});
     return this.resultPromise.then((result) => Object.freeze({ ...result, response: result.response.clone() }));
@@ -2561,6 +2563,8 @@ export class APIPromise<T> extends Promise<T> {
     return new APIPromise(this.resultPromise.then(async (result) => Object.freeze({ ...result, data: await transform(result.data) })));
   }
 }
+
+Object.defineProperty(APIPromise, Symbol.species, { configurable: true, value: Promise });
 
 export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string; maxElapsedTime?: number };
 
@@ -2828,6 +2832,9 @@ ${rawBindings.join("\n")}
     };
 ${aliases.join("\n")}
   }
+
+  /** Release client-owned resources. The fetch transport owns no persistent handle. */
+  close(): void {}
 
   private request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
     return new APIPromise(this.requestResult<T>(method, path, body, query, retry, extraHeaders, extraCookies, opts, bodyEncoding, accept, logicalError, graphql, authRequirements, ownedStream));
@@ -5132,28 +5139,29 @@ function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   ].join(" ");
 }
 
-function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
-  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
+function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
+  const ns = namespace;
   const lines = [ns, ""];
-  for (const op of resource.operations) {
+  for (const { resource, op } of rows) {
     const verb = aliasName(aliasesMap, resource, op);
     const flags = cliFlags(op, schemas);
     lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
   }
-  const list = resource.operations.find((op) => op.kind === "list");
-  const get = resource.operations.find((op) => op.kind === "get" && op.pathParams[0]);
+  const list = rows.find(({ op }) => op.kind === "list");
+  const get = rows.find(({ op }) => op.kind === "get" && op.pathParams[0]);
   lines.push("", "Examples");
-  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, resource, list)} --json`);
-  if (get && get.pathParams[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, resource, get)} --${get.pathParams[0].name} ID --json`);
+  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, list.resource, list.op)} --json`);
+  if (get && get.op.pathParams[0]) {
+    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
   }
-  if (!list && !get && resource.operations[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, resource, resource.operations[0])} --json`);
+  const first = rows[0];
+  if (!list && !get && first) {
+    lines.push(`  ${ns} ${aliasName(aliasesMap, first.resource, first.op)} --json`);
   }
   return lines.join("\n");
 }
 
-function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
+function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
   const lines = [
     `${api.name} CLI`,
     "",
@@ -5172,10 +5180,9 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
     "",
     "Resources",
   ];
-  for (const resource of api.resources) {
-    const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op)).join(", ");
-    const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
-    lines.push(`  ${ns.padEnd(16)} ${verbs}`);
+  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
+    const verbs = [...new Set(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op)))];
+    lines.push(`  ${ns.padEnd(16)} ${verbs.join(", ")}`);
   }
   return lines.join("\n");
 }
@@ -5208,12 +5215,12 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
     }),
   );
   const resourceHelp = Object.fromEntries(
-    api.resources.map((resource) => [
-      resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
-      cliResourceHelp(resource, aliasesMap, api.schemas),
+    groupSurfaceEntries(api, "js", naming).map(([namespace, rows]) => [
+      namespace,
+      cliResourceHelp(namespace, rows, aliasesMap, api.schemas),
     ]),
   );
-  const rootHelp = cliRootHelp(api, aliasesMap);
+  const rootHelp = cliRootHelp(api, aliasesMap, naming);
 
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams
@@ -5304,6 +5311,8 @@ ${[...runnerName.entries()].map(([resource, fn]) => `  ${JSON.stringify(resource
   ].filter(Boolean).map((block) => `${block}\n\n`).join("");
 
   return `#!/usr/bin/env node
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { ${className} } from "./sdk.ts";
 
 ${cliCoercionHelpers}function print(value: unknown, jsonl: boolean, compact: boolean) {
@@ -5404,8 +5413,8 @@ ${runnerFns.join("\n\n")}
 
 ${runnerMap}
 
-async function main() {
-  const { flags, rest, json, jsonl, help } = parseArgs(process.argv.slice(2));
+export async function main(argv: string[] = process.argv.slice(2)) {
+  const { flags, rest, json, jsonl, help } = parseArgs(argv);
   const [resource, verb] = rest;
   if (resource === "completion") {
     writeCompletion(verb ?? "");
@@ -5433,11 +5442,13 @@ async function main() {
   process.exit(2);
 }
 
-main().catch((error) => {
-  const err = error as { status?: number; message?: string };
-  process.stderr.write(JSON.stringify({ error: err.message ?? String(error), status: err.status }) + "\\n");
-  process.exit(1);
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+  main().catch((error) => {
+    const err = error as { status?: number; message?: string };
+    process.stderr.write(JSON.stringify({ error: err.message ?? String(error), status: err.status }) + "\\n");
+    process.exit(1);
+  });
+}
 `;
 }
 
@@ -6246,7 +6257,17 @@ function pyLiteral(value: unknown): string {
 }
 
 
-function exampleCall(api: ApiIR, naming?: NamingOverlay): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
+interface ExampleCall {
+  ts: string;
+  py: string;
+  expected?: unknown;
+  checkBody?: unknown;
+  checkStatus: number;
+  checkAuth: Array<{ name: string; kind: AuthScheme["kind"] }>;
+  runnable: boolean;
+}
+
+function exampleCall(api: ApiIR, naming?: NamingOverlay): ExampleCall | undefined {
   const picked = pickExample(api);
   if (!picked) return undefined;
   // The quickstart should show a call the reader can actually run. When the
@@ -6255,7 +6276,7 @@ function exampleCall(api: ApiIR, naming?: NamingOverlay): { ts: string; py: stri
   const seen = new Set<Operation>();
   const candidates = [picked, ...api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })))]
     .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
-  let first: { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined;
+  let first: ExampleCall | undefined;
   for (const candidate of candidates) {
     const example = exampleFor(api, candidate.resource, candidate.op, naming);
     if (!example) continue;
@@ -6265,7 +6286,7 @@ function exampleCall(api: ApiIR, naming?: NamingOverlay): { ts: string; py: stri
   return first;
 }
 
-function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
+function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): ExampleCall | undefined {
   const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
     row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
   );
@@ -6339,10 +6360,17 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
     ),
   ].join(", ");
   const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
+  const checkAuth = (op.authRequirements ?? api.authRequirements ?? [])[0]?.schemes.flatMap((required) => {
+    const scheme = api.authSchemes?.[required.name] ?? authOf(api);
+    return scheme.kind === "none" ? [] : [{ name: required.name, kind: scheme.kind }];
+  }) ?? [];
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
+    checkBody: op.graphql ? { data: { [op.graphql.field]: expected } } : expected,
+    checkStatus: op.successStatus,
+    checkAuth,
     runnable: expected !== undefined && (!op.body || !op.bodyRequired || runnableBody) && !op.stream && !unpredictableQuery,
   };
 }
@@ -6463,7 +6491,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
 }
 
 /** The README section a caller reads before their first write. */
-function idempotencyDocs(api: ApiIR, naming?: NamingOverlay): string[] {
+function idempotencyDocs(api: ApiIR, pythonImport: string, naming?: NamingOverlay): string[] {
   const rows = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER))
@@ -6507,7 +6535,7 @@ function idempotencyDocs(api: ApiIR, naming?: NamingOverlay): string[] {
         ? [
             "```python",
             "import os",
-            `from sdk import ${clientClassName(api)}`,
+            `from ${pythonImport} import ${clientClassName(api)}`,
             "",
             `client = ${clientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${authOf(api).kind !== "none" ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
             'order_id = "order-42"',
@@ -6553,9 +6581,11 @@ function errorDocs(packageName: string): string[] {
   ];
 }
 
-function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
+function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): string {
   const className = clientClassName(api);
-  const packageName = packageSlug(api);
+  const names = packageNames(api, publish);
+  const packageName = names.npm;
+  const pythonImport = names.pythonImport;
   const example = exampleCall(api, naming);
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true, naming);
@@ -6580,7 +6610,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         ]
       : []),
     "",
-    `The pip name is \`${packageSlug(api)}\`. The import is \`sdk\`.`,
+    `The pip name is \`${names.pythonDistribution}\`. The import is \`${pythonImport}\`.`,
     "",
   ];
   if (example) {
@@ -6601,7 +6631,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
       "Python:",
       "",
       "```bash",
-      `python -m pip install /path/to/${packageName}-kit`,
+      `python -m pip install /path/to/${names.pythonDistribution}-kit`,
       "```",
       "",
       "<!-- lockstep:examples:start -->",
@@ -6619,7 +6649,12 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         `  baseUrl: ${fallback},`,
         ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
         "});",
-        example.ts,
+        "try {",
+        `  ${example.ts}`,
+        "  console.log(JSON.stringify(row));",
+        "} finally {",
+        "  client.close();",
+        "}",
         "```",
         "",
         "Expected output from the Lockstep reference server:",
@@ -6631,14 +6666,38 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         "### Python",
         "",
         "```python",
+        "import json",
         "import os",
-        `from sdk import ${className}`,
+        `from ${pythonImport} import ${className}`,
         "",
-        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
-        example.py,
+        `with ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:`,
+        `    ${example.py}`,
+        "    print(json.dumps(row, default=lambda value: value.model_dump(mode=\"json\", by_alias=True, exclude_unset=True), sort_keys=True, separators=(\",\", \":\")))",
         "```",
         "",
         `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and are included in \`lockstep check\`'s sampled SDK-vs-HTTP scenarios.`,
+        "",
+        "Expected output from the Lockstep reference server:",
+        "",
+        "```json",
+        json,
+        "```",
+        "",
+        "### Python async",
+        "",
+        "```python",
+        "import asyncio",
+        "import json",
+        "import os",
+        `from ${pythonImport} import ${asyncClientClassName(api)}`,
+        "",
+        "async def main():",
+        `    async with ${asyncClientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:`,
+        `        ${example.py.replace(/^row = /, "row = await ")}`,
+        "        print(json.dumps(row, default=lambda value: value.model_dump(mode=\"json\", by_alias=True, exclude_unset=True), sort_keys=True, separators=(\",\", \":\")))",
+        "",
+        "asyncio.run(main())",
+        "```",
         "",
         "Expected output from the Lockstep reference server:",
         "",
@@ -6662,7 +6721,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         "```python",
         "# unrunnable",
         "import os",
-        `from sdk import ${className}`,
+        `from ${pythonImport} import ${className}`,
         example.py,
         "```",
         "",
@@ -6702,7 +6761,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
       "",
     );
   }
-  lines.push(...idempotencyDocs(api, naming));
+  lines.push(...idempotencyDocs(api, pythonImport, naming));
   lines.push(
     "## Ownership",
     "",
@@ -6770,7 +6829,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         "",
         "```ts",
         "// unrunnable",
-        'import { verifyWebhook, WebhookVerificationError } from "./webhooks.ts";',
+        `import { verifyWebhook, WebhookVerificationError } from ${JSON.stringify(`${packageName}/webhooks`)};`,
         "",
         "try {",
         "  const event = verifyWebhook(rawBody, request.headers);",
@@ -6782,7 +6841,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         "",
         "```python",
         "# unrunnable",
-        "from webhooks import WebhookVerificationError, verify_webhook",
+        `from ${pythonImport}.webhooks import WebhookVerificationError, verify_webhook`,
         "",
         "try:",
         "    event = verify_webhook(raw_body, request.headers)",
@@ -6825,6 +6884,204 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
     lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module: `search` then `execute`. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
   }
   return `${lines.join("\n")}\n`;
+}
+
+function generateQuickstarts(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): Record<string, string> {
+  const names = packageNames(api, publish);
+  const className = clientClassName(api);
+  const asyncClass = asyncClientClassName(api);
+  const example = exampleCall(api, naming);
+  const auth = authOf(api).kind !== "none";
+  const runnableTs = example?.runnable
+    ? example.ts
+    : 'throw new Error("this API has no deterministic quickstart operation; choose an operation from README.md");';
+  const runnablePy = example?.runnable
+    ? example.py
+    : 'raise RuntimeError("this API has no deterministic quickstart operation; choose an operation from README.md")';
+  const runnableAsyncPy = runnablePy.replace(/^row = /, "row = await ");
+  const pyClientArgs = "base_url";
+  const checkBody = JSON.stringify(example?.checkBody ?? null);
+  const expected = JSON.stringify(example?.expected ?? null);
+  const checkStatus = example?.checkStatus ?? 200;
+  const checkAuth = example?.checkAuth ?? [];
+  const checkAuthTs = JSON.stringify(Object.fromEntries(checkAuth.map(({ name, kind }) => [
+    name,
+    kind === "bearer"
+      ? { kind, token: "lockstep-check" }
+      : kind === "apiKey"
+        ? { kind, value: "lockstep-check" }
+        : { kind: "basic", username: "lockstep-check", password: "" },
+  ])));
+  const pyAuthTypes = [...new Set(checkAuth.map(({ kind }) => kind === "bearer" ? "BearerAuth" : kind === "apiKey" ? "ApiKeyAuth" : "BasicAuth"))];
+  const checkAuthPy = `{${checkAuth.map(({ name, kind }) => {
+    const value = kind === "bearer"
+      ? 'BearerAuth("lockstep-check")'
+      : kind === "apiKey"
+        ? 'ApiKeyAuth("lockstep-check")'
+        : 'BasicAuth("lockstep-check")';
+    return `${JSON.stringify(name)}: ${value}`;
+  }).join(", ")}}`;
+  const pythonServer = `CHECKING = "--check" in sys.argv
+EXPECTED = json.loads(${JSON.stringify(expected)})
+CHECK_BODY = ${JSON.stringify(checkBody)}.encode("utf-8")
+CHECK_STATUS = ${checkStatus}
+
+
+class CheckHandler(BaseHTTPRequestHandler):
+    def handle_request(self):
+        self.send_response(CHECK_STATUS)
+        self.send_header("content-type", "application/json")
+        self.end_headers()
+        if CHECK_STATUS not in (204, 205):
+            self.wfile.write(CHECK_BODY)
+
+    do_GET = handle_request
+    do_POST = handle_request
+    do_PUT = handle_request
+    do_PATCH = handle_request
+    do_DELETE = handle_request
+
+    def log_message(self, format, *args):
+        pass
+
+
+def start_check_server():
+    if not CHECKING:
+        return None, None
+    server = ThreadingHTTPServer(("127.0.0.1", 0), CheckHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, thread
+`;
+  return {
+    "tests/smoke.mjs": `import { ${className} } from ${JSON.stringify(names.npm)};
+
+const client = new ${className}({ baseUrl: "http://127.0.0.1:1" });
+if (typeof client !== "object") throw new Error("package did not export ${className}");
+client.close();
+console.log(JSON.stringify({ client: ${JSON.stringify(className)}, ok: true }));
+`,
+    "tests/smoke.py": `from ${names.pythonImport} import ${className}
+
+
+with ${className}("http://127.0.0.1:1") as client:
+    if client.__class__.__name__ != ${JSON.stringify(className)}:
+        raise RuntimeError("package did not export ${className}")
+print(${JSON.stringify(JSON.stringify({ client: className, ok: true }))})
+`,
+    "quickstart.mjs": `import { createServer } from "node:http";
+import { ${className} } from ${JSON.stringify(names.npm)};
+
+function stableJson(value) {
+  if (Array.isArray(value)) return value.map(stableJson);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableJson(value[key])]));
+  }
+  return value;
+}
+
+const checking = process.argv.includes("--check");
+const checkAuth = ${checkAuthTs};
+const expected = ${expected};
+const checkBody = ${checkBody};
+const server = checking ? createServer((_request, response) => {
+  response.statusCode = ${checkStatus};
+  response.setHeader("content-type", "application/json");
+  response.end(${checkStatus === 204 || checkStatus === 205 ? "undefined" : "JSON.stringify(checkBody)"});
+}) : undefined;
+if (server) await new Promise((resolve, reject) => {
+  server.once("error", reject);
+  server.listen(0, "127.0.0.1", resolve);
+});
+const address = server?.address();
+const baseUrl = address && typeof address === "object"
+  ? "http://127.0.0.1:" + address.port
+  : process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)};
+const client = new ${className}({
+  baseUrl,
+${auth ? '  token: checking ? (Object.keys(checkAuth).length ? undefined : "lockstep-check") : process.env.LOCKSTEP_TOKEN,\n  auth: checking && Object.keys(checkAuth).length ? checkAuth : undefined,\n' : ""}});
+try {
+  ${runnableTs}
+  const actualJson = JSON.stringify(stableJson(row));
+  if (checking && actualJson !== JSON.stringify(stableJson(expected))) throw new Error("quickstart result did not match the generated check oracle");
+  console.log(actualJson);
+} finally {
+  client.close();
+  if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+}
+`,
+    "quickstart.py": `import json
+import os
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from ${names.pythonImport} import ${[className, ...pyAuthTypes].join(", ")}
+
+${pythonServer}
+
+def json_default(value):
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        return dump(mode="json", by_alias=True, exclude_unset=True)
+    raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")
+
+
+CHECK_AUTH = ${checkAuthPy}
+server, thread = start_check_server()
+base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+try:
+    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+        ${runnablePy}
+        actual_json = json.dumps(row, default=json_default, sort_keys=True, separators=(",", ":"))
+        if CHECKING and actual_json != json.dumps(EXPECTED, sort_keys=True, separators=(",", ":")):
+            raise RuntimeError("quickstart result did not match the generated check oracle")
+        print(actual_json)
+finally:
+    if server:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+`,
+    "quickstart_async.py": `import asyncio
+import json
+import os
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from ${names.pythonImport} import ${[asyncClass, ...pyAuthTypes].join(", ")}
+
+${pythonServer}
+
+def json_default(value):
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        return dump(mode="json", by_alias=True, exclude_unset=True)
+    raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")
+
+
+async def main():
+    CHECK_AUTH = ${checkAuthPy}
+    server, thread = start_check_server()
+    base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+    try:
+        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+            ${runnableAsyncPy}
+            actual_json = json.dumps(row, default=json_default, sort_keys=True, separators=(",", ":"))
+            if CHECKING and actual_json != json.dumps(EXPECTED, sort_keys=True, separators=(",", ":")):
+                raise RuntimeError("quickstart result did not match the generated check oracle")
+            print(actual_json)
+    finally:
+        if server:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
+asyncio.run(main())
+`,
+  };
 }
 
 function generateSkill(resource: Resource, aliasesMap: Map<string, string>): string {
@@ -6935,10 +7192,6 @@ ${kitWebhooksBlock(api)}
 `;
 }
 
-function packageSlug(api: ApiIR): string {
-  return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
-}
-
 /** The spec description as a single-line package.json summary: first sentence,
  *  whitespace collapsed, capped. Empty when the spec gives none (never invented). */
 function packageDescription(api: ApiIR): string | undefined {
@@ -6978,61 +7231,6 @@ function generateTsConfig(): string {
     null,
     2,
   )}\n`;
-}
-
-function generatePackageJson(api: ApiIR, publish?: { version?: string; license?: string }): string {
-  const name = packageSlug(api);
-  const webhooks = api.webhooks?.events.length
-    ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
-    : {};
-  const description = packageDescription(api);
-  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", "openapi"];
-  return `${JSON.stringify(
-    {
-      name,
-      version: kitVersion(api, publish?.version),
-      ...(publish?.license ? { license: publish.license } : {}),
-      ...(description ? { description } : {}),
-      keywords,
-      type: "module",
-      exports: {
-        ".": {
-          types: "./sdk.ts",
-          default: "./sdk.ts",
-        },
-        ...webhooks,
-      },
-      types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.json", "*.txt", "py.typed", "lockstep.lock", "skills", "ci"],
-      sideEffects: false,
-      engines: { node: ">=22" },
-      devDependencies: { "@types/node": "^22" },
-    },
-    null,
-    2,
-  )}\n`;
-}
-
-function generatePyProject(api: ApiIR, floor: string, publish?: { version?: string; license?: string }): string {
-  const parsed = parsePythonFloor(floor);
-  const slug = packageSlug(api);
-  return `[build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
-[project]
-name = ${JSON.stringify(slug)}
-version = ${JSON.stringify(kitVersion(api, publish?.version))}${publish?.license ? `\nlicense = { text = ${JSON.stringify(publish.license)} }` : ""}
-requires-python = ${JSON.stringify(pythonRequires(parsed))}
-dependencies = [
-  "httpx>=0.27.0",
-  "pydantic>=2.11,<2.14",
-  "typing-extensions>=4.1.0; python_version < '3.11'",
-]
-
-[tool.setuptools]
-py-modules = [${(api.webhooks?.events.length ? ["sdk", "webhooks"] : ["sdk"]).map((mod) => JSON.stringify(mod)).join(", ")}]
-`;
 }
 
 const WEBHOOK_DIGESTS: Record<WebhookAlgorithm, { hash: string; hexLength: number }> = {
@@ -7315,36 +7513,57 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
+  let sdkTs = generateTsSdk(api, sanitize, naming, options?.style, lock);
+  let sdkPy = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock);
+  if (naming.errors) {
+    sdkTs = applyErrorNames(sdkTs, naming.errors);
+    sdkPy = applyErrorNames(sdkPy, naming.errors);
+  }
+  const cliTs = generateCli(api, sanitize, naming);
+  const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
+  const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
+  const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
+  const artifacts = packageArtifactFiles(
+    api,
+    { sdkTs, sdkPy, cliTs, mcpTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
+    {
+      publish: options?.publish,
+      version: kitVersion(api, options?.publish?.version),
+      pythonRequires: pythonRequires(parsePythonFloor(pythonFloor)),
+      description: packageDescription(api),
+    },
+  );
+  const resolvedNames = packageNames(api, options?.publish);
+  const version = kitVersion(api, options?.publish?.version);
   const files: Record<string, string> = {
-    "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
-    "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
-    "package.json": generatePackageJson(api, options?.publish),
+    "sdk.ts": sdkTs,
+    "sdk.py": sdkPy,
     "tsconfig.json": generateTsConfig(),
     "py.typed": "",
-    "pyproject.toml": generatePyProject(api, pythonFloor, options?.publish),
     "sdk.go": generateGoSdk(api),
-    "cli.ts": generateCli(api, sanitize, naming),
-    "mcp.ts": mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming),
+    "cli.ts": cliTs,
+    "mcp.ts": mcpTs,
     ...(api.webhooks?.events.length
-      ? { "webhooks.ts": generateWebhooksTs(api), "webhooks.py": generateWebhooksPy(api, pythonFloor) }
+      ? { "webhooks.ts": webhooksTs ?? "", "webhooks.py": webhooksPy ?? "" }
       : {}),
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
-    "README.md": generateDocs(api, naming),
+    "README.md": generateDocs(api, options?.publish, naming),
+    "CHANGELOG.md": renderChangelog(api, version),
+    ...generateQuickstarts(api, options?.publish, naming),
+    ...artifacts,
     "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations }, null, 2)}\n`,
     "AGENTS.md": generateAgentsMd(api, mode, sanitize, naming),
-    "ci/lockstep.yml": renderCi(),
+    "ci/lockstep.yml": renderReleaseWorkflow({
+      publish: options?.publish ?? {},
+      names: resolvedNames,
+      version,
+    }),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
     files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
-  }
-  if (naming.errors) {
-    for (const key of ["sdk.ts", "sdk.py"] as const) {
-      const src = files[key];
-      if (src) files[key] = applyErrorNames(src, naming.errors);
-    }
   }
   try {
     const irJson = JSON.stringify(api, null, 2);
@@ -7362,6 +7581,12 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases);
     }
   }
+  // The release manifest binds exact archive paths. The artifact manifest then
+  // binds every generated byte except itself, avoiding a recursive hash.
+  files["artifact-manifest.json"] = "";
+  files["release-manifest.json"] = "";
+  files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
+  files["artifact-manifest.json"] = renderArtifactManifest(api, files);
   return { files };
 }
 

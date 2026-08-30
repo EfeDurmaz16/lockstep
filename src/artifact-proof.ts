@@ -1,0 +1,610 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import type { PublishConfig } from "./project.js";
+import { parseArtifactManifest } from "./release-artifacts.js";
+
+export const ARTIFACT_CHECK_IDS = [
+  "release.manifest",
+  "release.artifact-manifest",
+  "release.version",
+  "release.changelog",
+  "release.ir-version",
+  "npm.pack.contents",
+  "npm.consumer.esm",
+  "npm.consumer.cjs",
+  "npm.consumer.types",
+  "npm.bin.smoke",
+  "npm.mcp.smoke",
+  "python.wheel.contents",
+  "python.sdist.contents",
+  "python.wheel.install.import",
+  "python.wheel.pytyped",
+  "python.wheel.pyright",
+  "python.sdist.install.import",
+  "python.sdist.pytyped",
+  "python.sdist.pyright",
+  "quickstart.typescript",
+  "quickstart.python.sync",
+  "quickstart.python.async",
+  "tests.generated.typescript",
+  "tests.generated.python",
+  "release.artifacts",
+] as const;
+
+/** PR55 delivery floor measured on the generated Harbor wheel. PR56 owns the
+ * generator-wide type and docstring work that raises this contract to 1.00. */
+export const MINIMUM_PYRIGHT_COMPLETENESS = 0.75;
+
+export type ArtifactCheckId = (typeof ARTIFACT_CHECK_IDS)[number];
+
+export interface ArtifactProofCheck {
+  id: ArtifactCheckId;
+  status: "passed" | "failed";
+  evidence: string;
+}
+
+export interface ArtifactProofReport {
+  format: 1;
+  ok: boolean;
+  package: { npm: string; pypi: string; version: string };
+  checks: ArtifactProofCheck[];
+  artifacts?: {
+    npmTarball: string;
+    pythonWheel: string;
+    pythonSdist: string;
+    sha256: Record<string, string>;
+  };
+}
+
+export interface ReleaseManifest {
+  format: 1;
+  version: string;
+  irSha256: string;
+  npm: { name: string; bin: string; files: string[] };
+  python: { distribution: string; import: string; wheelFiles: string[]; sdistFiles: string[] };
+  quickstarts: { typescript: string; pythonSync: string; pythonAsync: string };
+  smokeTests: { typescript: string; python: string };
+}
+
+export interface ArtifactCommandResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
+
+export type ArtifactCommandRunner = (
+  command: string,
+  args: string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv },
+) => ArtifactCommandResult;
+
+export interface ArtifactProofOptions {
+  publish?: PublishConfig;
+  releaseRef?: string;
+  previousManifestPath?: string;
+  initialRelease?: boolean;
+  runner?: ArtifactCommandRunner;
+  keepTemp?: boolean;
+  /** Defaults to <kit>/release. Set false only for read-only diagnostics. */
+  releaseDir?: string | false;
+}
+
+const SHA256 = /^[a-f0-9]{64}$/;
+const runtimeRequire = createRequire(import.meta.url);
+
+export function resolveArtifactTool(tool: "typescript" | "pyright"): string {
+  return runtimeRequire.resolve(tool === "typescript" ? "typescript/bin/tsc" : "pyright");
+}
+
+function defaultRunner(command: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }): ArtifactCommandResult {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd,
+    env: options.env,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return {
+    status: result.status ?? 1,
+    stdout: result.stdout ?? "",
+    stderr: result.error ? result.error.message : (result.stderr ?? ""),
+  };
+}
+
+function credentialFreeEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const key of [
+    "NODE_AUTH_TOKEN", "NPM_TOKEN", "NPM_CONFIG_TOKEN", "TWINE_PASSWORD", "TWINE_USERNAME",
+    "PYPI_API_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+  ]) delete env[key];
+  return env;
+}
+
+function runOrThrow(
+  runner: ArtifactCommandRunner,
+  command: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): ArtifactCommandResult {
+  const result = runner(command, args, { cwd, env });
+  if (result.status !== 0) throw new Error(`${basename(command)} exited ${result.status}`);
+  return result;
+}
+
+function sortedUnique(values: string[], label: string): string[] {
+  const sorted = [...values].sort();
+  if (new Set(values).size !== values.length) throw new Error(`${label} contains duplicate paths`);
+  if (JSON.stringify(sorted) !== JSON.stringify(values)) throw new Error(`${label} must be sorted`);
+  for (const value of values) {
+    if (!value || isAbsolute(value) || value.split(/[\\/]/).includes("..") || value.includes("\\")) {
+      throw new Error(`${label} contains unsafe path ${JSON.stringify(value)}`);
+    }
+  }
+  return sorted;
+}
+
+function stringField(rec: Record<string, unknown>, key: string, label: string): string {
+  const value = rec[key];
+  if (typeof value !== "string" || !value) throw new Error(`${label}.${key} must be a non-empty string`);
+  return value;
+}
+
+function recordField(rec: Record<string, unknown>, key: string, label: string): Record<string, unknown> {
+  const value = rec[key];
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label}.${key} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function stringArrayField(rec: Record<string, unknown>, key: string, label: string): string[] {
+  const value = rec[key];
+  if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string")) {
+    throw new Error(`${label}.${key} must be a string array`);
+  }
+  return sortedUnique(value as string[], `${label}.${key}`);
+}
+
+export function parseReleaseManifest(raw: unknown): ReleaseManifest {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("release manifest must be an object");
+  const rec = raw as Record<string, unknown>;
+  if (rec.format !== 1) throw new Error("release manifest format must be 1");
+  const npm = recordField(rec, "npm", "release manifest");
+  const python = recordField(rec, "python", "release manifest");
+  const quickstarts = recordField(rec, "quickstarts", "release manifest");
+  const smokeTests = recordField(rec, "smokeTests", "release manifest");
+  const manifest: ReleaseManifest = {
+    format: 1,
+    version: stringField(rec, "version", "release manifest"),
+    irSha256: stringField(rec, "irSha256", "release manifest"),
+    npm: {
+      name: stringField(npm, "name", "release manifest.npm"),
+      bin: stringField(npm, "bin", "release manifest.npm"),
+      files: stringArrayField(npm, "files", "release manifest.npm"),
+    },
+    python: {
+      distribution: stringField(python, "distribution", "release manifest.python"),
+      import: stringField(python, "import", "release manifest.python"),
+      wheelFiles: stringArrayField(python, "wheelFiles", "release manifest.python"),
+      sdistFiles: stringArrayField(python, "sdistFiles", "release manifest.python"),
+    },
+    quickstarts: {
+      typescript: stringField(quickstarts, "typescript", "release manifest.quickstarts"),
+      pythonSync: stringField(quickstarts, "pythonSync", "release manifest.quickstarts"),
+      pythonAsync: stringField(quickstarts, "pythonAsync", "release manifest.quickstarts"),
+    },
+    smokeTests: {
+      typescript: stringField(smokeTests, "typescript", "release manifest.smokeTests"),
+      python: stringField(smokeTests, "python", "release manifest.smokeTests"),
+    },
+  };
+  if (!SHA256.test(manifest.irSha256)) throw new Error("release manifest irSha256 must be lowercase SHA-256");
+  for (const [label, path] of [
+    ...Object.entries(manifest.quickstarts).map(([key, value]) => [`quickstarts.${key}`, value] as const),
+    ...Object.entries(manifest.smokeTests).map(([key, value]) => [`smokeTests.${key}`, value] as const),
+  ]) {
+    sortedUnique([path], `release manifest ${label}`);
+  }
+  return manifest;
+}
+
+export function proveReleaseIrVersion(
+  current: ReleaseManifest,
+  previous: ReleaseManifest | undefined,
+  initialRelease: boolean,
+): string {
+  if (initialRelease && previous) throw new Error("choose either initial release or a previous release manifest");
+  if (initialRelease) return `${current.version} explicitly declared as the initial release`;
+  if (!previous) throw new Error("release IR proof requires a previous manifest or explicit initial release");
+  if (previous.version === current.version && previous.irSha256 !== current.irSha256) {
+    throw new Error("changed IR cannot reuse the same SDK version");
+  }
+  return previous.version === current.version
+    ? `${current.version} keeps IR ${current.irSha256}`
+    : `${previous.version} to ${current.version} permits IR change`;
+}
+
+export function proveArtifactManifest(dir: string, release: ReleaseManifest): string {
+  const artifact = parseArtifactManifest(readJson(join(dir, "artifact-manifest.json")));
+  if (artifact.irSha256 !== release.irSha256) throw new Error("artifact and release manifest IR hashes disagree");
+  for (const entry of artifact.files) {
+    const bytes = readFileSync(join(dir, entry.path));
+    if (bytes.byteLength !== entry.bytes) throw new Error(`${entry.path} byte count differs from artifact manifest`);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    if (hash !== entry.sha256) throw new Error(`${entry.path} hash differs from artifact manifest`);
+  }
+  return `${artifact.files.length} generated file hashes agree for IR ${artifact.irSha256}`;
+}
+
+function readJson(path: string): unknown {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function parsePyproject(text: string): { name?: string; version?: string } {
+  return {
+    name: /^name\s*=\s*"([^"]+)"/m.exec(text)?.[1],
+    version: /^version\s*=\s*"([^"]+)"/m.exec(text)?.[1],
+  };
+}
+
+function exactContents(actual: string[], expected: string[], label: string): string {
+  const a = [...actual].sort();
+  const e = [...expected].sort();
+  const missing = e.filter((path) => !a.includes(path));
+  const extra = a.filter((path) => !e.includes(path));
+  if (missing.length || extra.length) {
+    throw new Error(`${label} differs: ${missing.length} missing, ${extra.length} extra`);
+  }
+  return `${a.length} exact files`;
+}
+
+function parsePack(stdout: string): { filename: string; files: string[] } {
+  const start = stdout.indexOf("[");
+  if (start === -1) throw new Error("npm pack did not return JSON");
+  const parsed = JSON.parse(stdout.slice(start)) as Array<{ filename?: unknown; files?: Array<{ path?: unknown }> }>;
+  const first = parsed[0];
+  if (!first || typeof first.filename !== "string" || !Array.isArray(first.files)) {
+    throw new Error("npm pack JSON is missing filename or files");
+  }
+  const files = first.files.map((file) => file.path).filter((path): path is string => typeof path === "string");
+  if (files.length !== first.files.length) throw new Error("npm pack JSON contains an invalid file path");
+  return { filename: first.filename, files };
+}
+
+export function provePyright(stdout: string): string {
+  const parsed = JSON.parse(stdout) as {
+    summary?: { errorCount?: unknown };
+    typeCompleteness?: { completenessScore?: unknown };
+  };
+  if (parsed.summary?.errorCount !== 0) throw new Error(`Pyright reported ${String(parsed.summary?.errorCount ?? "unknown")} errors`);
+  const score = parsed.typeCompleteness?.completenessScore;
+  if (typeof score !== "number" || !Number.isFinite(score) || score < MINIMUM_PYRIGHT_COMPLETENESS) {
+    throw new Error(`Pyright completeness is ${String(score ?? "unknown")}, expected at least ${MINIMUM_PYRIGHT_COMPLETENESS}`);
+  }
+  return `Pyright completeness ${score} with 0 errors`;
+}
+
+function pythonExecutable(venv: string): string {
+  return process.platform === "win32" ? join(venv, "Scripts", "python.exe") : join(venv, "bin", "python");
+}
+
+function pythonToolEnv(base: NodeJS.ProcessEnv, venv: string): NodeJS.ProcessEnv {
+  const bin = dirname(pythonExecutable(venv));
+  return { ...base, VIRTUAL_ENV: venv, PATH: [bin, base.PATH].filter(Boolean).join(delimiter) };
+}
+
+export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}): ArtifactProofReport {
+  const runner = options.runner ?? defaultRunner;
+  const env = credentialFreeEnv();
+  const temp = mkdtempSync(join(tmpdir(), "lockstep-artifact-proof-"));
+  const checks: ArtifactProofCheck[] = [];
+  let manifest: ReleaseManifest | undefined;
+  let npmPack: { filename: string; files: string[] } | undefined;
+  let wheel = "";
+  let sdist = "";
+  let venv = "";
+  let sdistVenv = "";
+  let materialized: ArtifactProofReport["artifacts"];
+
+  const prove = (id: ArtifactCheckId, fn: () => string): void => {
+    try {
+      checks.push({ id, status: "passed", evidence: fn() });
+    } catch (error) {
+      checks.push({ id, status: "failed", evidence: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  try {
+    prove("release.manifest", () => {
+      manifest = parseReleaseManifest(readJson(join(dir, "release-manifest.json")));
+      return `format 1, IR ${manifest.irSha256}`;
+    });
+    const requireManifest = (): ReleaseManifest => {
+      if (!manifest) throw new Error("release manifest unavailable");
+      return manifest;
+    };
+
+    prove("release.artifact-manifest", () => proveArtifactManifest(dir, requireManifest()));
+
+    prove("release.version", () => {
+      const expected = requireManifest();
+      const pkg = readJson(join(dir, "package.json")) as {
+        name?: unknown;
+        version?: unknown;
+        repository?: unknown;
+        bin?: unknown;
+        publishConfig?: { access?: unknown };
+      };
+      const py = parsePyproject(readFileSync(join(dir, "pyproject.toml"), "utf8"));
+      const releaseRef = options.releaseRef ?? process.env.LOCKSTEP_RELEASE_REF;
+      if (typeof pkg.name !== "string" || typeof pkg.version !== "string" || !py.name || !py.version) {
+        throw new Error("npm and Python package manifests need explicit names and versions");
+      }
+      if (pkg.name !== expected.npm.name || py.name !== expected.python.distribution) {
+        throw new Error("npm, Python, and release manifest package names disagree");
+      }
+      const values = [pkg.version, py.version, options.publish?.version].filter((value) => value !== undefined);
+      if (values.some((value) => value !== expected.version)) throw new Error("npm, Python, config, and release manifest versions disagree");
+      if (releaseRef && releaseRef !== `v${expected.version}`) throw new Error(`release tag ${releaseRef} does not equal v${expected.version}`);
+      if (options.publish?.npm?.name && options.publish.npm.name !== pkg.name) throw new Error("publish.npm.name disagrees with package.json");
+      if (options.publish?.pypi?.distribution && options.publish.pypi.distribution !== py.name) throw new Error("publish.pypi.distribution disagrees with pyproject.toml");
+      if (options.publish?.pypi?.import && options.publish.pypi.import !== expected.python.import) throw new Error("publish.pypi.import disagrees with release manifest");
+      if (options.publish?.npm?.bin) {
+        const bin = pkg.bin && typeof pkg.bin === "object" && !Array.isArray(pkg.bin) ? (pkg.bin as Record<string, unknown>) : {};
+        if (!(options.publish.npm.bin in bin) || expected.npm.bin !== options.publish.npm.bin) throw new Error("publish.npm.bin disagrees with package.json");
+      }
+      if (options.publish?.npm?.access && pkg.publishConfig?.access !== options.publish.npm.access) throw new Error("publish.npm.access disagrees with package.json");
+      if (options.publish?.repository) {
+        const repository = typeof pkg.repository === "string"
+          ? pkg.repository
+          : pkg.repository && typeof pkg.repository === "object" && !Array.isArray(pkg.repository)
+            ? (pkg.repository as { url?: unknown }).url
+            : undefined;
+        if (repository !== options.publish.repository) throw new Error("publish.repository disagrees with package.json");
+      }
+      return `${expected.version} agrees across manifests${releaseRef ? " and tag" : ""}`;
+    });
+    prove("release.changelog", () => {
+      const version = requireManifest().version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const text = readFileSync(join(dir, "CHANGELOG.md"), "utf8");
+      if (!new RegExp(`^## \\[(?:${version})\\](?:\\s|$)|^## ${version}(?:\\s|$)`, "m").test(text)) {
+        throw new Error(`CHANGELOG.md has no ${requireManifest().version} release heading`);
+      }
+      return `CHANGELOG.md names ${requireManifest().version}`;
+    });
+    prove("release.ir-version", () => {
+      const expected = requireManifest();
+      if (options.initialRelease && options.previousManifestPath) {
+        throw new Error("choose either initial release or a previous release manifest");
+      }
+      const previous = options.previousManifestPath ? parseReleaseManifest(readJson(options.previousManifestPath)) : undefined;
+      return proveReleaseIrVersion(expected, previous, Boolean(options.initialRelease));
+    });
+
+    prove("npm.pack.contents", () => {
+      const expected = requireManifest();
+      const out = join(temp, "npm-pack");
+      mkdirSync(out, { recursive: true });
+      const result = runOrThrow(runner, "npm", ["pack", "--json", "--pack-destination", out], dir, env);
+      npmPack = parsePack(result.stdout);
+      return exactContents(npmPack.files, expected.npm.files, "npm tarball");
+    });
+
+    const consumer = join(temp, "npm-consumer");
+    const installNpm = (): ReleaseManifest => {
+      const expected = requireManifest();
+      if (!npmPack) throw new Error("proved npm tarball unavailable");
+      const tarball = join(temp, "npm-pack", npmPack.filename);
+      mkdirSync(consumer, { recursive: true });
+      runOrThrow(runner, "npm", ["init", "--yes"], consumer, env);
+      runOrThrow(runner, "npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", tarball], consumer, env);
+      return expected;
+    };
+    let installedNpm: ReleaseManifest | undefined;
+    const requireNpmConsumer = (): ReleaseManifest => {
+      installedNpm ??= installNpm();
+      return installedNpm;
+    };
+    prove("npm.consumer.esm", () => {
+      const expected = requireNpmConsumer();
+      runOrThrow(runner, "node", ["--input-type=module", "--eval", `import * as sdk from ${JSON.stringify(expected.npm.name)}; if (!Object.keys(sdk).length) throw new Error("no exports")`], consumer, env);
+      return `fresh ESM import ${expected.npm.name}`;
+    });
+    prove("npm.consumer.cjs", () => {
+      const expected = requireNpmConsumer();
+      runOrThrow(runner, "node", ["--eval", `const sdk = require(${JSON.stringify(expected.npm.name)}); if (!Object.keys(sdk).length) throw new Error("no exports")`], consumer, env);
+      return `fresh CommonJS require ${expected.npm.name}`;
+    });
+    prove("npm.consumer.types", () => {
+      const expected = requireNpmConsumer();
+      writeFileSync(join(consumer, "consumer.mts"), `import * as sdk from ${JSON.stringify(expected.npm.name)};\nvoid sdk;\n`);
+      writeFileSync(join(consumer, "consumer.cts"), `import sdk = require(${JSON.stringify(expected.npm.name)});\nvoid sdk;\n`);
+      const tsc = resolveArtifactTool("typescript");
+      runOrThrow(runner, process.execPath, [tsc, "--noEmit", "--strict", "--module", "NodeNext", "--moduleResolution", "NodeNext", "--target", "ES2022", join(consumer, "consumer.mts"), join(consumer, "consumer.cts")], consumer, env);
+      return "fresh ESM and CommonJS consumers strict-typecheck";
+    });
+    prove("npm.bin.smoke", () => {
+      const expected = requireNpmConsumer();
+      const bin = join(consumer, "node_modules", ".bin", process.platform === "win32" ? `${expected.npm.bin}.cmd` : expected.npm.bin);
+      runOrThrow(runner, bin, ["--help"], consumer, env);
+      return `fresh ${expected.npm.bin} executable`;
+    });
+    prove("npm.mcp.smoke", () => {
+      const expected = requireNpmConsumer();
+      runOrThrow(runner, "node", ["--input-type=module", "--eval", `import * as mcp from ${JSON.stringify(`${expected.npm.name}/mcp`)}; if (typeof mcp.callTool !== "function") throw new Error("callTool export missing")`], consumer, env);
+      return "fresh MCP subpath import exposes callTool";
+    });
+
+    const pythonDist = join(temp, "python-dist");
+    const buildPython = (): ReleaseManifest => {
+      const expected = requireManifest();
+      runOrThrow(runner, "python3", ["-m", "build", "--wheel", "--sdist", "--outdir", pythonDist], dir, env);
+      const entries = existsSync(pythonDist) ? readdirSync(pythonDist) : [];
+      wheel = entries.find((entry) => entry.endsWith(".whl")) ?? "";
+      sdist = entries.find((entry) => entry.endsWith(".tar.gz")) ?? "";
+      if (!wheel || !sdist) throw new Error("Python build did not produce one wheel and one sdist");
+      return expected;
+    };
+    let builtPython: ReleaseManifest | undefined;
+    const requirePythonBuild = (): ReleaseManifest => {
+      builtPython ??= buildPython();
+      return builtPython;
+    };
+    const inspectPythonArchive = (kind: "wheel" | "sdist"): string[] => {
+      requirePythonBuild();
+      const file = join(pythonDist, kind === "wheel" ? wheel : sdist);
+      const script = kind === "wheel"
+        ? "import json,sys,zipfile; print(json.dumps(sorted(zipfile.ZipFile(sys.argv[1]).namelist())))"
+        : "import json,sys,tarfile; print(json.dumps(sorted(tarfile.open(sys.argv[1]).getnames())))";
+      const result = runOrThrow(runner, "python3", ["-c", script, file], dir, env);
+      const parsed = JSON.parse(result.stdout) as unknown;
+      if (!Array.isArray(parsed) || !parsed.every((entry) => typeof entry === "string")) throw new Error(`${kind} listing was not a string array`);
+      return parsed as string[];
+    };
+    prove("python.wheel.contents", () => exactContents(inspectPythonArchive("wheel"), requireManifest().python.wheelFiles, "wheel"));
+    prove("python.sdist.contents", () => exactContents(inspectPythonArchive("sdist"), requireManifest().python.sdistFiles, "sdist"));
+
+    const requirePythonInstall = (): ReleaseManifest => {
+      const expected = requirePythonBuild();
+      if (venv) return expected;
+      venv = join(temp, "python-consumer");
+      runOrThrow(runner, "python3", ["-m", "venv", venv], dir, env);
+      runOrThrow(runner, pythonExecutable(venv), ["-m", "pip", "install", "--disable-pip-version-check", join(pythonDist, wheel)], dir, env);
+      return expected;
+    };
+    prove("python.wheel.install.import", () => {
+      const expected = requirePythonInstall();
+      runOrThrow(runner, pythonExecutable(venv), ["-c", `import importlib; importlib.import_module(${JSON.stringify(expected.python.import)})`], dir, env);
+      return `fresh wheel import ${expected.python.import}`;
+    });
+    prove("python.wheel.pytyped", () => {
+      const expected = requirePythonInstall();
+      const script = `import importlib,pathlib; m=importlib.import_module(${JSON.stringify(expected.python.import)}); p=pathlib.Path(m.__file__).parent/'py.typed'; assert p.is_file(), p`;
+      runOrThrow(runner, pythonExecutable(venv), ["-c", script], dir, env);
+      return "installed wheel carries py.typed";
+    });
+    prove("python.wheel.pyright", () => {
+      const expected = requirePythonInstall();
+      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "--verifytypes", expected.python.import, "--outputjson"], { cwd: dir, env: pythonToolEnv(env, venv) });
+      if (result.status !== 0 && result.status !== 1) throw new Error(`Pyright exited ${result.status}`);
+      return `${provePyright(result.stdout)} for ${expected.python.import}`;
+    });
+    const requireSdistInstall = (): ReleaseManifest => {
+      const expected = requirePythonBuild();
+      if (sdistVenv) return expected;
+      sdistVenv = join(temp, "python-sdist-consumer");
+      runOrThrow(runner, "python3", ["-m", "venv", sdistVenv], dir, env);
+      runOrThrow(runner, pythonExecutable(sdistVenv), ["-m", "pip", "install", "--disable-pip-version-check", join(pythonDist, sdist)], dir, env);
+      return expected;
+    };
+    prove("python.sdist.install.import", () => {
+      const expected = requireSdistInstall();
+      runOrThrow(runner, pythonExecutable(sdistVenv), ["-c", `import importlib; importlib.import_module(${JSON.stringify(expected.python.import)})`], dir, env);
+      return `fresh sdist import ${expected.python.import}`;
+    });
+    prove("python.sdist.pytyped", () => {
+      const expected = requireSdistInstall();
+      const script = `import importlib,pathlib; m=importlib.import_module(${JSON.stringify(expected.python.import)}); p=pathlib.Path(m.__file__).parent/'py.typed'; assert p.is_file(), p`;
+      runOrThrow(runner, pythonExecutable(sdistVenv), ["-c", script], dir, env);
+      return "installed sdist carries py.typed";
+    });
+    prove("python.sdist.pyright", () => {
+      const expected = requireSdistInstall();
+      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "--verifytypes", expected.python.import, "--outputjson"], { cwd: dir, env: pythonToolEnv(env, sdistVenv) });
+      if (result.status !== 0 && result.status !== 1) throw new Error(`Pyright exited ${result.status}`);
+      return `${provePyright(result.stdout)} for sdist ${expected.python.import}`;
+    });
+
+    prove("quickstart.typescript", () => {
+      const expected = requireNpmConsumer();
+      const packageDir = join(consumer, "node_modules", ...expected.npm.name.split("/"));
+      runOrThrow(runner, "node", [join(packageDir, expected.quickstarts.typescript), "--check"], consumer, env);
+      return "packaged TypeScript quickstart executes";
+    });
+    prove("quickstart.python.sync", () => {
+      const expected = requirePythonInstall();
+      runOrThrow(runner, pythonExecutable(venv), [join(dir, expected.quickstarts.pythonSync), "--check"], dir, env);
+      return "sync Python quickstart executes against installed wheel";
+    });
+    prove("quickstart.python.async", () => {
+      const expected = requirePythonInstall();
+      runOrThrow(runner, pythonExecutable(venv), [join(dir, expected.quickstarts.pythonAsync), "--check"], dir, env);
+      return "async Python quickstart executes against installed wheel";
+    });
+    prove("tests.generated.typescript", () => {
+      const expected = requireNpmConsumer();
+      runOrThrow(runner, "node", [join(dir, expected.smokeTests.typescript)], dir, env);
+      return "generated TypeScript smoke tests pass";
+    });
+    prove("tests.generated.python", () => {
+      const expected = requirePythonInstall();
+      runOrThrow(runner, pythonExecutable(venv), [join(dir, expected.smokeTests.python)], dir, env);
+      return "generated Python smoke tests pass against installed wheel";
+    });
+    prove("release.artifacts", () => {
+      if (checks.some((check) => check.status === "failed")) throw new Error("proved artifacts not materialized because an earlier check failed");
+      if (!npmPack || !wheel || !sdist) throw new Error("proved package artifacts are unavailable");
+      const releaseDir = options.releaseDir === false ? undefined : (options.releaseDir ?? join(dir, "release"));
+      if (!releaseDir) return "materialization explicitly disabled";
+      const npmOut = join(releaseDir, "npm");
+      const pyOut = join(releaseDir, "pypi");
+      mkdirSync(npmOut, { recursive: true });
+      mkdirSync(pyOut, { recursive: true });
+      const targets = {
+        npmTarball: `npm/${npmPack.filename}`,
+        pythonWheel: `pypi/${wheel}`,
+        pythonSdist: `pypi/${sdist}`,
+      };
+      const copies = [
+        [join(temp, "npm-pack", npmPack.filename), join(releaseDir, targets.npmTarball)],
+        [join(pythonDist, wheel), join(releaseDir, targets.pythonWheel)],
+        [join(pythonDist, sdist), join(releaseDir, targets.pythonSdist)],
+      ] as const;
+      for (const [source, target] of copies) {
+        if (existsSync(target)) {
+          if (!readFileSync(source).equals(readFileSync(target))) throw new Error(`refusing to overwrite changed proved artifact ${basename(target)}`);
+        } else {
+          copyFileSync(source, target, constants.COPYFILE_EXCL);
+        }
+      }
+      const sha256 = Object.fromEntries(Object.values(targets).map((relative) => [
+        relative,
+        createHash("sha256").update(readFileSync(join(releaseDir, relative))).digest("hex"),
+      ]));
+      const sumsPath = join(releaseDir, "SHA256SUMS");
+      const sums = `${Object.entries(sha256).map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`;
+      if (existsSync(sumsPath)) {
+        if (readFileSync(sumsPath, "utf8") !== sums) throw new Error("refusing to overwrite changed SHA256SUMS");
+      } else {
+        writeFileSync(sumsPath, sums, { flag: "wx" });
+      }
+      materialized = { ...targets, sha256 };
+      return `materialized 3 immutable files with SHA-256 under ${basename(releaseDir)}`;
+    });
+  } finally {
+    if (!options.keepTemp) rmSync(temp, { recursive: true, force: true });
+  }
+
+  const fallback = manifest ?? {
+    version: "?",
+    npm: { name: "?" },
+    python: { distribution: "?" },
+  };
+  return {
+    format: 1,
+    ok: checks.length === ARTIFACT_CHECK_IDS.length && checks.every((check) => check.status === "passed"),
+    package: { npm: fallback.npm.name, pypi: fallback.python.distribution, version: fallback.version },
+    checks,
+    ...(materialized ? { artifacts: materialized } : {}),
+  };
+}
+
+export function formatArtifactProof(report: ArtifactProofReport): string {
+  const lines = [
+    `${report.ok ? "PASS" : "FAIL"} artifact proof ${report.package.npm} / ${report.package.pypi} ${report.package.version}`,
+    ...report.checks.map((check) => `${check.status === "passed" ? "ok" : "FAILED"}  ${check.id}  ${check.evidence}`),
+  ];
+  return `${lines.join("\n")}\n`;
+}

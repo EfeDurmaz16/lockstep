@@ -1,12 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { formatArtifactProof, runArtifactProof, type ArtifactProofReport } from "./artifact-proof.js";
+import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
 
 export interface PublishOptions {
   npm: boolean;
   pypi: boolean;
   live: boolean;
+  identity?: PublishConfig;
+  previousManifestPath?: string;
+  initialRelease?: boolean;
 }
 
 export interface PublishTarget {
@@ -24,12 +29,38 @@ export interface PublishReport {
   live: boolean;
   targets: PublishTarget[];
   lines: string[];
+  proof?: ArtifactProofReport;
+}
+
+export function provedPublishCommand(
+  registry: "npm" | "pypi",
+  releaseDir: string,
+  artifacts: NonNullable<ArtifactProofReport["artifacts"]>,
+  options: Pick<PublishOptions, "live" | "identity">,
+): string[] {
+  if (registry === "npm") {
+    return [
+      "npm",
+      "publish",
+      join(releaseDir, artifacts.npmTarball),
+      ...(options.identity?.npm?.access ? ["--access", options.identity.npm.access] : []),
+      ...(options.live ? [] : ["--dry-run"]),
+    ];
+  }
+  return [
+    "python3",
+    "-m",
+    "twine",
+    options.live ? "upload" : "check",
+    join(releaseDir, artifacts.pythonWheel),
+    join(releaseDir, artifacts.pythonSdist),
+  ];
 }
 
 /** Publishing is irreversible, so the gate fails closed: a kit that does not
  *  strict-compile, carries a stale failure report, or still wears the
  *  placeholder version never reaches a registry. */
-export function publishGate(dir: string): string[] {
+export function publishGate(dir: string, identity?: PublishConfig): string[] {
   const problems: string[] = [];
   for (const file of ["package.json", "sdk.ts", "cli.ts", "mcp.ts", "sdk.py", "pyproject.toml"]) {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
@@ -44,7 +75,7 @@ export function publishGate(dir: string): string[] {
   } else if (errors.length) {
     problems.push(`the kit does not strict-compile: ${errors.length} errors (first: ${errors[0]?.message})`);
   }
-  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string };
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string; repository?: unknown };
   if (!pkg.name) problems.push("package.json has no name");
   if (!pkg.version || pkg.version === "0.0.0") {
     problems.push("package.json version is 0.0.0: set publish.version in lockstep.yaml or regenerate from a semver spec");
@@ -53,6 +84,21 @@ export function publishGate(dir: string): string[] {
   if (pyVersion === "0.0.0") problems.push("pyproject.toml version is 0.0.0: regenerate the kit");
   if (pyVersion && pkg.version && pyVersion !== pkg.version) {
     problems.push(`package.json says ${pkg.version} but pyproject.toml says ${pyVersion}: regenerate the kit`);
+  }
+  if (identity?.version && pkg.version !== identity.version) {
+    problems.push(`package.json says ${pkg.version ?? "no version"} but publish.version says ${identity.version}: regenerate the kit`);
+  }
+  if (identity?.version && pyVersion !== identity.version) {
+    problems.push(`pyproject.toml says ${pyVersion ?? "no version"} but publish.version says ${identity.version}: regenerate the kit`);
+  }
+  if (identity?.npm?.name && pkg.name !== identity.npm.name) {
+    problems.push(`package.json name ${pkg.name ?? "is missing"} but publish.npm.name says ${identity.npm.name}: regenerate the kit`);
+  }
+  if (identity?.pypi?.distribution) {
+    const pyName = /name = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1];
+    if (pyName !== identity.pypi.distribution) {
+      problems.push(`pyproject.toml name ${pyName ?? "is missing"} but publish.pypi.distribution says ${identity.pypi.distribution}: regenerate the kit`);
+    }
   }
   return problems;
 }
@@ -72,11 +118,13 @@ function runStep(command: string[], cwd: string): { ok: boolean; detail: string 
   return { ok: true, detail: output.split("\n").at(-1) ?? "ok" };
 }
 
-/** Prepare and (with live) run the registry uploads. Dry-run is the default:
- *  npm gets --dry-run, and pypi builds the artifacts without uploading. Auth is
- *  whatever the user's own npm and twine already hold; lockstep never sees it. */
+/** Prove immutable registry artifacts, then target those exact bytes. Dry-run
+ * uses npm publish --dry-run and twine check; live mode uploads the same paths. */
 export function runPublish(dir: string, options: PublishOptions): PublishReport {
-  const problems = publishGate(dir);
+  const problems = [
+    ...publishGate(dir, options.identity),
+    ...(options.live ? requireLivePublishIdentity(options.identity, options) : []),
+  ];
   const pkg = existsSync(join(dir, "package.json"))
     ? (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string })
     : {};
@@ -89,7 +137,7 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
       registry: "npm",
       name: pkg.name ?? "?",
       version: pkg.version ?? "?",
-      command: ["npm", "publish", ...(options.live ? [] : ["--dry-run"])],
+      command: [],
       ran: false,
       ok: false,
       detail: "",
@@ -100,7 +148,7 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
       registry: "pypi",
       name: pyName ?? "?",
       version: (existsSync(join(dir, "pyproject.toml")) ? /version = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1] : undefined) ?? pkg.version ?? "?",
-      command: ["python3", "-m", "build"],
+      command: [],
       ran: false,
       ok: false,
       detail: "",
@@ -112,32 +160,30 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
     for (const problem of problems) lines.push(`  - ${problem}`);
     return { ok: false, live: options.live, targets, lines };
   }
+  const proof = runArtifactProof(dir, {
+    publish: options.identity,
+    previousManifestPath: options.previousManifestPath,
+    initialRelease: options.initialRelease,
+  });
+  lines.push(formatArtifactProof(proof).trimEnd());
+  if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof };
+  if (!proof.artifacts) {
+    lines.push("publish refused: artifact proof did not materialize immutable release bytes");
+    return { ok: false, live: options.live, targets, lines, proof };
+  }
+  const releaseDir = join(dir, "release");
   for (const target of targets) {
-    if (target.registry === "pypi") {
-      // python3 -m build never cleans dist/, and twine expands dist/* itself: a
-      // stale artifact from an earlier version would ship. Wipe before building.
-      rmSync(join(dir, "dist"), { recursive: true, force: true });
-      for (const entry of readdirSync(dir)) {
-        if (entry.endsWith(".egg-info")) rmSync(join(dir, entry), { recursive: true, force: true });
-      }
-    }
+    target.command = provedPublishCommand(target.registry, releaseDir, proof.artifacts, options);
     const result = runStep(target.command, dir);
     target.ran = true;
     target.ok = result.ok;
     target.detail = result.detail;
     lines.push(`${target.ok ? "ok" : "FAILED"}  ${target.registry} ${target.name}@${target.version}  (${target.command.join(" ")})`);
     if (!target.ok) lines.push(`  ${target.detail}`);
-    if (target.registry === "pypi" && target.ok && options.live) {
-      const upload = runStep(["python3", "-m", "twine", "upload", "dist/*"], dir);
-      target.ok = upload.ok;
-      target.detail = upload.detail;
-      lines.push(`${upload.ok ? "ok" : "FAILED"}  pypi upload  (python3 -m twine upload dist/*)`);
-      if (!upload.ok) lines.push(`  ${upload.detail}`);
-    }
   }
   const ok = targets.every((target) => target.ok);
   if (ok && !options.live) lines.push("dry run complete. Re-run with --live to upload.");
-  return { ok, live: options.live, targets, lines };
+  return { ok, live: options.live, targets, lines, proof };
 }
 
 export function formatPublish(report: PublishReport): string {

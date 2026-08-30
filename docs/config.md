@@ -34,6 +34,18 @@ generate:
   conventionalOrder: false
   blankLineRhythm: false
 
+publish:
+  version: 1.2.3
+  license: MIT
+  repository: https://github.com/customer/customer-sdk
+  npm:
+    name: "@customer/api"
+    access: public
+    bin: customer
+  pypi:
+    distribution: customer-api
+    import: customer_api
+
 evolve:
   before: ./openapi.yaml
   after: ./openapi-next.yaml
@@ -76,6 +88,14 @@ scenarios: ./scenarios/proposed.yaml
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
+| `publish.version` | Exact SDK semantic version. Local generation may derive a version, but live publish requires this field | derived locally |
+| `publish.license` | SPDX license expression written to both package manifests | unset |
+| `publish.repository` | Public HTTPS source repository. Live publish requires it and refuses credentials, query strings, and fragments | unset |
+| `publish.npm.name` | Exact npm package identity. Live npm publish requires it | derived locally |
+| `publish.npm.access` | npm package access, `public` or `restricted` | npm default, except generated scoped release workflows use `public` |
+| `publish.npm.bin` | Installed command name for the generated CLI | derived locally |
+| `publish.pypi.distribution` | Exact PyPI distribution identity. Live PyPI publish requires it | derived locally |
+| `publish.pypi.import` | Exact dotted Python import path. Live PyPI publish and artifact proof require it | derived locally |
 | `python.floor` | Lowest Python the generated client must import on. `3.9` emits `Optional`/`Union`; `3.10` and above may emit `X \| None`. The async client needs `httpx` and is tested on this floor and on 3.13 | `3.9` |
 | `webhooks.signature` | How inbound deliveries are signed. OpenAPI cannot say this, so the project file does. Without it a spec with webhooks generates payload types and no verifier | unset |
 | `webhooks.signature.algorithm` | `hmac-sha256` or `hmac-sha512`. Any other value is refused | `hmac-sha256` |
@@ -100,6 +120,8 @@ scenarios: ./scenarios/proposed.yaml
 | `scenarios` | Audit scenario file or directory | unset |
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST. `lockstep trust --registry` selects the adapter registry file. Without it, trust reads `experiments/adapt/registry.json`.
+
+`lockstep artifact-proof` checks the exact npm tarball, wheel, and sdist; fresh ESM, CommonJS, CLI, MCP, Python, and type consumers; quickstarts; generated smoke tests; version, tag, and changelog authority. Pass `--previous-manifest` to prove an IR change did not reuse a version. For the first release only, pass `--initial-release` explicitly. `lockstep publish` runs the same proof before any dry run or live upload.
 
 `lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.
 
