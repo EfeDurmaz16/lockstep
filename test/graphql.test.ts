@@ -198,14 +198,19 @@ describe("SDL to ApiIR", () => {
       additional: false,
       nullable: false,
     });
+    // GraphQL has no requestBody.required flag. Lockstep derives it from the
+    // same non-null-without-default variable rule that builds body.required.
+    expect(operation("issueCreate").bodyRequired).toBe(true);
     const issues = object(operation("issues").body!);
     expect(issues.required).toEqual([]);
+    expect(operation("issues").bodyRequired).toBe(false);
     expect(issues.properties.orderBy).toEqual({
       kind: "string",
       enum: ["createdAt", "updatedAt"],
       nullable: true,
     });
     expect(operation("viewer").body).toBeUndefined();
+    expect(operation("viewer").bodyRequired).toBe(false);
   });
 
   it("keeps the document and the success schema produced by one walk", () => {

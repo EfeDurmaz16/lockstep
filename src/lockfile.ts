@@ -206,6 +206,7 @@ export function operationSourceHash(op: Operation): string {
       ...op.queryParams.map((param) => ({ n: param.name, r: param.required, d: param.description ?? "" })),
     ],
     body: Boolean(op.body),
+    bodyRequired: op.bodyRequired,
     successStatus: op.successStatus,
     description: op.description ?? "",
     successDescription: op.successDescription ?? "",

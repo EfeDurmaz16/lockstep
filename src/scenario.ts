@@ -13,6 +13,8 @@ export interface ScenarioStep {
   args?: Record<string, unknown>;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  headers?: Record<string, string>;
+  cookies?: Record<string, string | number | boolean | undefined>;
   capture?: Record<string, string>;
   auth?: boolean;
   expect?: { status?: number };
@@ -137,6 +139,8 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
     args: substitute(step.args ?? {}, bindings),
     body: step.body === undefined ? undefined : substitute(step.body, bindings),
     query: step.query === undefined ? undefined : substitute(step.query, bindings),
+    headers: step.headers === undefined ? undefined : substitute(step.headers, bindings),
+    cookies: step.cookies === undefined ? undefined : substitute(step.cookies, bindings),
     expectStatus: step.expect?.status,
     walkPages: step.walkPages,
   }));
@@ -207,6 +211,7 @@ export async function executeScenario(
             : undefined
         : undefined,
       pythonIsolated: client.kind === "published",
+      target: client.kind === "generated" ? "generated-semantic" as const : "adapter" as const,
     };
     const hasPythonProvenance = client.provenance?.ecosystem === "local" || client.provenance?.ecosystem === "pypi";
     const observed = client.language === "ts"

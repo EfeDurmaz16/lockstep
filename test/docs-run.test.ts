@@ -57,6 +57,38 @@ describe("executable docs", () => {
     }
   });
 
+  it("compares documented JSON semantically instead of by object key order", async () => {
+    const files = generateSurfaces(harbor).files;
+    const reorder = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(reorder);
+      if (typeof value !== "object" || value === null) return value;
+      return Object.fromEntries(Object.entries(value as Record<string, unknown>).reverse().map(([key, item]) => [key, reorder(item)]));
+    };
+    const reordered = (files["README.md"] ?? "").replace(/```json\n([\s\S]*?)```/g, (whole, body: string) => {
+      try {
+        return `\`\`\`json\n${JSON.stringify(reorder(JSON.parse(body)), null, 2)}\n\`\`\``;
+      } catch {
+        return whole;
+      }
+    });
+    expect(reordered).not.toBe(files["README.md"]);
+    const server = await startReferenceServer(harbor);
+    try {
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-reordered-json",
+        readme: reordered,
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.failed).toBe(0);
+      expect(report.ok).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("fails when the documented JSON is a lie", async () => {
     const files = generateSurfaces(harbor).files;
     const broken = (files["README.md"] ?? "").replace(/customers\.list\(\)/g, 'customers.get("customer_missing")');

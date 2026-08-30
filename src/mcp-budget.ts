@@ -18,6 +18,7 @@ function fatOperation(index: number): Operation {
     queryParams: [],
     headerParams: [],
     cookieParams: [],
+    bodyRequired: false,
     success: {
       kind: "object",
       properties: { id: { kind: "string", nullable: false } },

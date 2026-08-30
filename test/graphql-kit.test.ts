@@ -21,6 +21,8 @@ describe("a GraphQL schema compiles to a kit that proves the four claims", () =>
     expect(strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
     expect(files["sdk.ts"]).toContain("GRAPHQL_DOCUMENTS");
     expect(files["sdk.py"]).toContain("_GRAPHQL_DOCUMENTS");
+    expect(files["sdk.ts"]).not.toContain("paginateIssueLabels");
+    expect(files["sdk.py"]).not.toContain("paginate_issue_labels");
   });
 
   it("passes the four claims against the GraphQL reference server", async () => {

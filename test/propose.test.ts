@@ -19,6 +19,7 @@ function wideApi(count: number): ApiIR {
       queryParams: [{ name: "page", schema: { kind: "integer", nullable: false }, required: false }],
       headerParams: [],
       cookieParams: [],
+      bodyRequired: false,
       success: {
         kind: "object",
         properties: {
@@ -45,6 +46,7 @@ function wideApi(count: number): ApiIR {
       headerParams: [],
       cookieParams: [],
       body: { kind: "object", properties: { name: { kind: "string", nullable: false } }, required: ["name"], additional: false, nullable: false },
+      bodyRequired: true,
       success: { kind: "object", properties: { id: { kind: "string", nullable: false } }, required: ["id"], additional: false, nullable: false },
       successStatus: 201,
       destructive: false,
@@ -61,6 +63,7 @@ function wideApi(count: number): ApiIR {
       queryParams: [],
       headerParams: [],
       cookieParams: [],
+      bodyRequired: false,
       success: { kind: "object", properties: { id: { kind: "string", nullable: false } }, required: ["id"], additional: false, nullable: false },
       successStatus: 200,
       destructive: false,
@@ -320,10 +323,12 @@ paths:
       responses: { "200": { description: ok } }
 `,
     );
-    const step = proposeScenarios(ir, 20)
-      .flatMap((scenario) => scenario.steps)
-      .find((item) => item.operation === "GetItemsSearch");
-    expect(step).toBeTruthy();
-    expect(step?.body).toBeUndefined();
+    expect(ir.resources.flatMap((resource) => resource.operations)).toHaveLength(0);
+    expect(ir.omitted).toContainEqual({
+      method: "get",
+      path: "/items/search",
+      reason: "GET request body is not supported by generated transports",
+    });
+    expect(proposeScenarios(ir, 20)).toEqual([]);
   });
 });

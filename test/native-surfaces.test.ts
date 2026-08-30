@@ -136,6 +136,7 @@ describe("one native surface plan", () => {
       "assert create_params['email'].kind is inspect.Parameter.KEYWORD_ONLY",
       "assert create_params['display_name'].kind is inspect.Parameter.KEYWORD_ONLY",
       "assert create_params['display_name'].default is sdk.NOT_GIVEN",
+      "assert 'extra_body' not in create_params",
       "async_client = sdk.AsyncNativeClient('https://native.example')",
       "assert type(async_client.users).__name__ == 'AsyncUsersResource' and callable(async_client.raw.getUser)",
       "model = next(value for name, value in vars(sdk).items() if name.endswith('ResponseModel') and isinstance(value, type) and 'display_name' in getattr(value, 'model_fields', {}))",

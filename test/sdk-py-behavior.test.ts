@@ -248,11 +248,11 @@ print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": ro
       const result = await runPy(dir, `
 client = Client(${JSON.stringify(server.url)}, "t")
 try:
-    client.customers.create(body={"email": "a@b.c", "name": "A"})
+    client.customers.create(email="a@b.c", name="A")
     raise SystemExit("keyless POST must not be replayed")
 except sdk.RateLimitError:
     pass
-client.customers.create(body={"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
 print(json.dumps({"ok": True}))
 `);
       expect(result.stderr, result.stderr).toBe("");
@@ -461,11 +461,11 @@ AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)}, "t")
     try:
-        await client.customers.create(body={"email": "a@b.c", "name": "A"})
+        await client.customers.create(email="a@b.c", name="A")
         raise SystemExit("keyless POST must not be replayed")
     except sdk.RateLimitError:
         pass
-    await client.customers.create(body={"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+    await client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
     print(json.dumps({"ok": True}))
 asyncio.run(_main())
 `,

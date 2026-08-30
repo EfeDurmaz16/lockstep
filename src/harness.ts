@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import {
+  IDEMPOTENCY_HEADER,
   operationForRef,
   operationMatchesRef,
   operationRef,
@@ -15,11 +16,11 @@ import {
   type Operation,
   type Schema,
 } from "./ir.js";
-import { buildSurfacePlan, validateValue } from "./generate.js";
+import { buildSurfacePlan, nsPagerName, validateValue, type SurfaceOperationPlan, type SurfacePlan } from "./generate.js";
 import { dispatchParams } from "./schema.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
-import { jsIdent, pyIdent } from "./ident.js";
+import { jsIdent } from "./ident.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
@@ -48,6 +49,7 @@ export interface Step {
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   headers?: Record<string, string>;
+  cookies?: Record<string, string | number | boolean | undefined>;
   expectStatus?: number;
   walkPages?: number;
 }
@@ -60,6 +62,8 @@ export interface RunOptions {
   pythonRuntime?: string;
   pythonPath?: string;
   pythonIsolated?: boolean;
+  target?: "adapter" | "generated-semantic";
+  surfacePlan?: SurfacePlan;
 }
 
 const SAFE_PYTHON_ENV = [
@@ -172,16 +176,17 @@ function shouldWalk(op: Operation, step: Step): boolean {
 
 async function walkGeneratedListAll(
   client: Record<string, unknown>,
-  api: ApiIR,
   op: Operation,
   step: Step,
+  surfacePlan: SurfacePlan,
 ): Promise<PageWalk | undefined> {
-  const resource = api.resources.find((item) => item.operations.includes(op));
-  if (!resource) return undefined;
-  const handle = client[jsIdent(resource.name)];
+  const planned = surfaceOperation(surfacePlan, op);
+  const handle = client[planned.semantic.ts.resource];
   if (!handle || typeof handle !== "object") return undefined;
-  const listAll =
-    (handle as Record<string, unknown>).paginate ?? (handle as Record<string, unknown>).listAll;
+  const record = handle as Record<string, unknown>;
+  const listAll = record.paginate
+    ?? record[nsPagerName("js", planned.semantic.ts.method, false)]
+    ?? record.listAll;
   if (typeof listAll !== "function") return undefined;
   const maxPages = step.walkPages ?? 3;
   const ids: string[] = [];
@@ -222,6 +227,46 @@ async function walkGeneratedListAll(
     globalThis.fetch = originalFetch;
   }
   return { ids, pages, items: itemFingerprints(rows) };
+}
+
+function surfaceOperation(surfacePlan: SurfacePlan, op: Operation): SurfaceOperationPlan {
+  const found = surfacePlan.operations.find((row) =>
+    row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
+  );
+  if (!found) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
+  return found;
+}
+
+function generatedTsArgs(op: Operation, step: Step): unknown[] {
+  const graphqlVariables = {
+    ...(typeof step.body === "object" && step.body !== null ? step.body : {}),
+    ...step.args,
+    ...Object.fromEntries(Object.entries(step.query ?? {}).filter(([, value]) => value !== undefined)),
+  };
+  return [
+    ...op.pathParams.map((param) => step.args[param.name]),
+    ...(op.body ? [op.graphql ? graphqlVariables : step.body] : []),
+    ...(op.queryParams.length ? [step.query ?? {}] : []),
+    ...(op.headerParams.length ? [step.headers ?? {}] : []),
+    ...(op.cookieParams.length ? [step.cookies ?? {}] : []),
+  ];
+}
+
+async function invokeGeneratedTs(
+  client: Record<string, unknown>,
+  planned: SurfaceOperationPlan,
+  op: Operation,
+  step: Step,
+): Promise<unknown> {
+  const resource = client[planned.semantic.ts.resource];
+  if (!resource || typeof resource !== "object") {
+    throw new Error(`generated SDK missing ${planned.semantic.ts.resource}`);
+  }
+  const fn = (resource as Record<string, unknown>)[planned.semantic.ts.method];
+  if (typeof fn !== "function") {
+    throw new Error(`generated SDK missing ${planned.semantic.ts.resource}.${planned.semantic.ts.method}`);
+  }
+  return fn.call(resource, ...generatedTsArgs(op, step));
 }
 
 function routeFor(api: ApiIR, op: Operation): ReturnType<typeof routesFromIr>[number] | undefined {
@@ -313,6 +358,12 @@ export async function runHttp(
     const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
     const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
     for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
+    if (op.cookieParams.length) {
+      const cookies = Object.entries(step.cookies ?? {})
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+      if (cookies.length) headers.cookie = cookies.join("; ");
+    }
     if (op.bodyEncoding === "multipart") {
       for (const key of Object.keys(headers)) {
         if (key.toLowerCase() === "content-type") delete headers[key];
@@ -569,7 +620,7 @@ export async function runTs(
   }
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   const client = new Client({ baseUrl: options.baseUrl, token: options.token, headers: options.headers });
-  const surfacePlan = buildSurfacePlan(api);
+  const surfacePlan = options.surfacePlan ?? buildSurfacePlan(api);
   const out: Observation[] = [];
   for (const step of steps) {
     const op = operationForRef(api, step.operationId);
@@ -579,8 +630,10 @@ export async function runTs(
       // validateValue runs inside the traced region: a throw there is about a call that
       // really went out, and outside it the wire trace would be lost with the error.
       const { value, traces } = await withFetchTrace(async () => {
-        const returned = route
-          ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers }, options.callStyle ?? "lockstep")
+        const returned = options.target === "generated-semantic"
+          ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step)
+          : route
+          ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers, cookies: step.cookies }, options.callStyle ?? "lockstep")
           : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
               surfacePlan.operations.find((row) => row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path)?.raw.ts
                 ?? (typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId))
@@ -600,7 +653,7 @@ export async function runTs(
       let walkError: string | undefined;
       if (shouldWalk(op, step)) {
         try {
-          walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, api, op, step);
+          walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, op, step, surfacePlan);
         } catch (error) {
           walk = undefined;
           walkError = error instanceof Error ? error.message : String(error);
@@ -691,6 +744,7 @@ _spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JS
 if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
 _mod = importlib.util.module_from_spec(_spec)
+sys.modules["lockstep_published_client"] = _mod
 _spec.loader.exec_module(_mod)
 Client = getattr(_mod, ${JSON.stringify(className)}, None)
 if Client is None:
@@ -721,7 +775,62 @@ client = Client(${JSON.stringify(options.baseUrl)}, token, **client_kwargs)
 routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 paths = json.loads(${JSON.stringify(JSON.stringify(pathMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
+target = ${JSON.stringify(options.target ?? "adapter")}
 out = []
+
+def generated_semantic(route, step):
+    semantic = step["semantic"]["py"]
+    ns = getattr(client, semantic["resource"], None)
+    if ns is None:
+        raise AttributeError("generated SDK missing " + semantic["resource"])
+    fn = getattr(ns, semantic["method"], None)
+    if not callable(fn):
+        raise AttributeError("generated SDK missing " + semantic["resource"] + "." + semantic["method"])
+    inputs = semantic["inputs"]
+    args = step.get("args") or {}
+    positional = [args[field["wire"]] for field in inputs["path"]]
+    kwargs = {}
+    body_present = "body" in step
+    body = step.get("body")
+    if route.get("graphql"):
+        body = dict(body) if isinstance(body, dict) else {}
+        body.update(args)
+        body.update({k: v for k, v in (step.get("query") or {}).items() if v is not None})
+    body_plan = inputs.get("body")
+    if body_plan and body_plan["kind"] == "fields":
+        selector = body_plan.get("bodySelector") or {}
+        selector_name = selector.get("name")
+        selector_accepts = selector.get("accepts") or []
+        if body_present and body is None and selector_name and "json_null" in selector_accepts:
+            kwargs[selector_name] = _mod.JSON_NULL
+        elif body_present and body == {} and selector_name and "object" in selector_accepts:
+            kwargs[selector_name] = {}
+        else:
+            body_obj = body if isinstance(body, dict) else {}
+            known = set()
+            for field in body_plan["fields"]:
+                known.add(field["wire"])
+                if field["wire"] in body_obj:
+                    kwargs[field["name"]] = body_obj[field["wire"]]
+            extra_name = body_plan.get("extraBody")
+            if extra_name:
+                extra = {key: value for key, value in body_obj.items() if key not in known}
+                if extra:
+                    kwargs[extra_name] = extra
+    elif body_plan and body_present:
+        kwargs[body_plan["name"]] = _mod.JSON_NULL if body is None and body_plan.get("nullableBody") else body
+    for group, values in (
+        (inputs["query"], step.get("query") or {}),
+        (inputs["headers"], step.get("headers") or {}),
+        (inputs["cookies"], step.get("cookies") or {}),
+    ):
+        for field in group:
+            if field["wire"] in values:
+                kwargs[field["name"]] = values[field["wire"]]
+    for key, value in (step.get("headers") or {}).items():
+        if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
+            kwargs["idempotency_key"] = value
+    return fn(*positional, **kwargs)
 
 def pick(route):
     op = route["operationId"]
@@ -757,7 +866,18 @@ def recorded_request(traces):
         }
     return None
 
-def pager_for(route):
+def pager_for(route, step):
+    if target == "generated-semantic":
+        semantic = step["semantic"]["py"]
+        ns = getattr(client, semantic["resource"], None)
+        if ns is None:
+            return None
+        candidates = ["paginate", "paginate_" + semantic["method"], "list_all"]
+        for candidate in candidates:
+            fn = getattr(ns, candidate, None)
+            if callable(fn):
+                return fn
+        return None
     base = (route.get("directMethods") or {}).get("py") or route["operationId"].replace(":", "_").replace(".", "_").replace("-", "_")
     snake = ""
     for index, char in enumerate(base):
@@ -798,7 +918,7 @@ async def collect_async_rows(value, rows):
 
 def collect_pager(route, step):
     global WIRE_MAX_REQUESTS, WIRE_REQUESTS
-    pager = pager_for(route)
+    pager = pager_for(route, step)
     if pager is None:
         raise AttributeError("generated Python pager is missing")
     WIRE.clear()
@@ -806,7 +926,12 @@ def collect_pager(route, step):
     WIRE_MAX_REQUESTS = int(step.get("walkPages") or 3)
     rows = []
     try:
-        produced = pager(step.get("query") or {}) if inspect.signature(pager).parameters else pager()
+        if not inspect.signature(pager).parameters:
+            produced = pager()
+        elif target == "generated-semantic":
+            produced = pager(query=step.get("query") or {})
+        else:
+            produced = pager(step.get("query") or {})
         if inspect.isawaitable(produced) or hasattr(produced, "__aiter__"):
             asyncio.run(collect_async_rows(produced, rows))
         else:
@@ -826,8 +951,10 @@ for step in steps:
         args = step.get("args", {})
         body = step.get("body")
         route = routes[step["operationId"]]
-        fn = pick(route)
-        if style == "kwargs":
+        fn = None if target == "generated-semantic" else pick(route)
+        if target == "generated-semantic":
+            value = generated_semantic(route, step)
+        elif style == "kwargs":
             payload = dict(args)
             if step.get("query"):
                 payload.update({k: v for k, v in step["query"].items() if v is not None})
@@ -965,14 +1092,13 @@ print(json.dumps(out, default=as_jsonable))
         }),
       );
     });
-    const surfacePlan = buildSurfacePlan(api);
+    const surfacePlan = options.surfacePlan ?? buildSurfacePlan(api);
     child.stdin?.write(JSON.stringify({
       headers: options.headers ?? {},
       steps: steps.map((step) => {
         const op = operationForRef(api, step.operationId);
-        const pyId = surfacePlan.operations.find((row) => row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path)?.raw.py
-          ?? pyIdent(step.operationId);
-        return { ...step, pyId };
+        const planned = surfaceOperation(surfacePlan, op);
+        return { ...step, pyId: planned.raw.py, semantic: planned.semantic };
       }),
     }));
     child.stdin?.end();

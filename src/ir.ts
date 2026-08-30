@@ -114,6 +114,8 @@ export interface Operation {
   headerParams: Param[];
   cookieParams: Param[];
   body?: Schema;
+  /** Whether the caller must supply a request body. False when no body exists. */
+  bodyRequired: boolean;
   /** Wire serialization for `body`. Absent means `json`. Read by every emitter and the reference server. */
   bodyEncoding?: BodyEncoding;
   success: Schema;

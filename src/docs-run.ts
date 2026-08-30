@@ -10,6 +10,7 @@ import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { pythonArgv } from "./python-floor.js";
+import { jsonEqual } from "./normalize.js";
 
 export interface DocFence {
   lang: string;
@@ -112,6 +113,36 @@ function lastJson(text: string): unknown {
   return JSON.parse(trimmed.slice(start));
 }
 
+function jsonKind(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function firstJsonDifference(expected: unknown, observed: unknown, path = "$"): string {
+  if (jsonEqual(expected, observed)) return path;
+  if (Array.isArray(expected) && Array.isArray(observed)) {
+    if (expected.length !== observed.length) return `${path}.length`;
+    for (let index = 0; index < expected.length; index += 1) {
+      if (!jsonEqual(expected[index], observed[index])) return firstJsonDifference(expected[index], observed[index], `${path}[${index}]`);
+    }
+  }
+  if (typeof expected === "object" && expected !== null && !Array.isArray(expected)
+    && typeof observed === "object" && observed !== null && !Array.isArray(observed)) {
+    const expectedRecord = expected as Record<string, unknown>;
+    const observedRecord = observed as Record<string, unknown>;
+    for (const key of Object.keys(expectedRecord)) {
+      if (!(key in observedRecord)) return `${path}.${key} (missing)`;
+      if (!jsonEqual(expectedRecord[key], observedRecord[key])) {
+        return firstJsonDifference(expectedRecord[key], observedRecord[key], `${path}.${key}`);
+      }
+    }
+    const extra = Object.keys(observedRecord).find((key) => !(key in expectedRecord));
+    if (extra) return `${path}.${extra} (extra)`;
+  }
+  return `${path}: documented ${jsonKind(expected)}, observed ${jsonKind(observed)}`;
+}
+
 async function runTsFence(
   body: string,
   sdk: string,
@@ -150,7 +181,7 @@ async function runTsFence(
 
 async function runPyFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
   writeFileSync(join(cwd, "sdk.py"), sdk);
-  writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\nprint(json.dumps(row))\n`);
+  writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\ndef _jsonable(value):\n    if hasattr(value, "model_dump"):\n        return value.model_dump(by_alias=True, exclude_unset=True)\n    raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")\nprint(json.dumps(row, default=_jsonable))\n`);
   const py = pythonArgv();
   const result = await runProcess(py.command, [...py.args, join(cwd, "example.py")], cwd, env);
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
@@ -211,19 +242,13 @@ export async function runDocsExamples(opts: {
               cwd,
               env,
             );
-      const gotJson = JSON.stringify(got);
-      const expectedJson = JSON.stringify(expected);
-      if (gotJson === expectedJson) {
+      if (jsonEqual(got, expected)) {
         examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
       } else {
-        // Show the first divergence: a bare "did not match" gives the reader nothing to fix.
-        let at = 0;
-        while (at < Math.min(gotJson.length, expectedJson.length) && gotJson[at] === expectedJson[at]) at += 1;
-        const win = (text: string) => text.slice(Math.max(0, at - 30), at + 50);
         examples.push({
           lang: fence.lang,
           status: "fail",
-          detail: `output did not match documented JSON at offset ${at}: documented ...${win(expectedJson)}... observed ...${win(gotJson)}...`,
+          detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
         });
       }
     } catch (error) {

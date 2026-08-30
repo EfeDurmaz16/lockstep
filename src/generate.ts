@@ -47,7 +47,7 @@ const JS_CLIENT_MEMBERS = new Set(["request", "raw", "lastRequest", "lastRespons
 const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
-  "body", "query", "headers", "cookies", "max_retries", "timeout", "idempotency_key", "last_event_id",
+  "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id",
 ]);
 const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
@@ -433,7 +433,7 @@ function pySchemaAliases(api: ApiIR): Map<string, string> {
   const reserved = new Set([
     ...GENERATED_ERROR_TYPES,
     clientClassName(api), asyncClientClassName(api),
-    "RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN",
+    "RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN", "JsonNull", "JSON_NULL",
     ...PY_TYPE_RESERVED,
   ]);
   const used = new Set(reserved);
@@ -873,18 +873,58 @@ export interface SurfaceOperationPlan {
   readonly kind: OperationKind;
   readonly sourceResource: string;
   readonly raw: { readonly ts: string; readonly py: string };
+  readonly requestBody?: { readonly required: boolean; readonly nullable: boolean };
   readonly semantic: {
     readonly ts: { readonly resource: string; readonly method: string; readonly resourceClass: string };
-    readonly py: { readonly resource: string; readonly method: string; readonly resourceClass: string; readonly asyncResourceClass: string };
+    readonly py: {
+      readonly resource: string;
+      readonly method: string;
+      readonly resourceClass: string;
+      readonly asyncResourceClass: string;
+      readonly inputs: PythonSemanticInputPlan;
+    };
   };
   readonly cli: { readonly resource: string; readonly command: string };
   readonly mcp: { readonly resource: string; readonly verb: string };
   readonly docs: { readonly resource: string; readonly method: string };
 }
 
+export interface PythonSemanticFieldPlan {
+  readonly wire: string;
+  readonly name: string;
+  readonly required: boolean;
+}
+
+export interface PythonSemanticInputPlan {
+  readonly path: readonly PythonSemanticFieldPlan[];
+  readonly body?:
+    | { readonly kind: "fields"; readonly fields: readonly PythonSemanticFieldPlan[]; readonly required: boolean; readonly optional: boolean; readonly extraBody?: "extra_body"; readonly nullableBody?: "body"; readonly bodySelector?: { readonly name: "body"; readonly accepts: readonly ("object" | "json_null")[] } }
+    | { readonly kind: "value"; readonly name: "body"; readonly required: boolean; readonly optional: boolean; readonly nullableBody?: "body" };
+  readonly query: readonly PythonSemanticFieldPlan[];
+  readonly headers: readonly PythonSemanticFieldPlan[];
+  readonly cookies: readonly PythonSemanticFieldPlan[];
+}
+
 export interface SurfacePlan {
   readonly version: 1;
   readonly operations: readonly SurfaceOperationPlan[];
+}
+
+function freezeSurfaceValue<T>(value: T): T {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+  for (const child of Object.values(value as Record<string, unknown>)) freezeSurfaceValue(child);
+  return Object.freeze(value);
+}
+
+/** Recover the exact plan that produced an already-generated kit. */
+export function surfacePlanFromFiles(api: ApiIR, files: Record<string, string>): SurfacePlan {
+  const text = files["surface-manifest.json"];
+  if (!text) return buildSurfacePlan(api);
+  const parsed = JSON.parse(text) as Partial<SurfacePlan>;
+  if (parsed.version !== 1 || !Array.isArray(parsed.operations)) {
+    throw new Error("surface-manifest.json is not a Lockstep surface plan");
+  }
+  return freezeSurfaceValue(parsed as SurfacePlan);
 }
 
 function surfaceResourceClassNames(api: ApiIR, names: string[], lang: "js" | "py"): Map<string, { sync: string; async?: string }> {
@@ -908,6 +948,60 @@ function surfaceResourceClassNames(api: ApiIR, names: string[], lang: "js" | "py
     out.set(name, Object.freeze({ sync, ...(asyncName ? { async: asyncName } : {}) }));
   }
   return out;
+}
+
+function pythonSemanticInputs(api: ApiIR, op: Operation, sanitize: boolean): PythonSemanticInputPlan {
+  const pathNames = sanitize
+    ? uniqueParamNames(op.pathParams, (name) => aliasIdent(name, "py"), PY_OPERATION_CONTROL_NAMES)
+    : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
+  const path = op.pathParams.map((param, index) => Object.freeze({
+    wire: param.name,
+    name: pathNames[index] ?? param.name,
+    required: true,
+  }));
+  const used = new Set([...pathNames, ...PY_OPERATION_CONTROL_NAMES]);
+  const fields = (params: Array<{ name: string; required: boolean }>): readonly PythonSemanticFieldPlan[] =>
+    Object.freeze(params.map((param) => Object.freeze({
+      wire: param.name,
+      name: uniqueIdent(aliasIdent(param.name, "py"), used),
+      required: param.required,
+    })));
+  let body: PythonSemanticInputPlan["body"];
+  if (op.body) {
+    const schema = resolveSchema(op.body, api.schemas);
+    const optional = !op.bodyRequired;
+    if (schema.kind === "object" && Object.keys(schema.properties).length > 0) {
+      body = Object.freeze({
+        kind: "fields" as const,
+        required: op.bodyRequired,
+        optional,
+        ...(schema.additional ? { extraBody: "extra_body" as const } : {}),
+        ...("nullable" in schema && schema.nullable ? { nullableBody: "body" as const } : {}),
+        ...(schema.nullable || optional ? { bodySelector: Object.freeze({
+          name: "body" as const,
+          accepts: Object.freeze(schema.nullable ? ["object", "json_null"] as const : ["object"] as const),
+        }) } : {}),
+        fields: fields(Object.keys(schema.properties).map((name) => ({
+          name,
+          // Nullable makes JSON_NULL an alternative to the object branch. It
+          // does not make required properties optional inside that branch.
+          required: schema.required.includes(name),
+        }))),
+      });
+    } else {
+      body = Object.freeze({
+        kind: "value" as const,
+        name: "body" as const,
+        required: op.bodyRequired,
+        optional,
+        ...("nullable" in schema && schema.nullable ? { nullableBody: "body" as const } : {}),
+      });
+    }
+  }
+  const query = fields(op.queryParams);
+  const headers = fields(op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER));
+  const cookies = fields(op.cookieParams);
+  return Object.freeze({ path: Object.freeze(path), ...(body ? { body } : {}), query, headers, cookies });
 }
 
 /** Build the one immutable naming authority consumed by every generated surface. */
@@ -937,6 +1031,13 @@ export function buildSurfacePlan(
       kind: op.kind,
       sourceResource: resource.name,
       raw: Object.freeze({ ts: tsIds.get(key) ?? jsIdent(op.id), py: pyIds.get(key) ?? pyIdent(op.id) }),
+      ...(op.body ? (() => {
+        const body = resolveSchema(op.body, api.schemas);
+        return { requestBody: Object.freeze({
+          required: op.bodyRequired,
+          nullable: body.kind !== "any" && Boolean(body.nullable),
+        }) };
+      })() : {}),
       semantic: Object.freeze({
         ts: Object.freeze({ resource: tsResource, method: tsMethod, resourceClass: tsClasses.get(tsResource)?.sync ?? "ApiResource" }),
         py: Object.freeze({
@@ -944,6 +1045,7 @@ export function buildSurfacePlan(
           method: pyMethod,
           resourceClass: pyClasses.get(pyResource)?.sync ?? "ApiResource",
           asyncResourceClass: pyClasses.get(pyResource)?.async ?? "AsyncApiResource",
+          inputs: pythonSemanticInputs(api, op, sanitize),
         }),
       }),
       cli: Object.freeze({ resource: tsResource, command: tsMethod }),
@@ -1255,12 +1357,6 @@ function tsProp(name: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name);
 }
 
-/** A GraphQL op whose variables are all optional takes an optional body, so a
- *  documented `client.ns.field()` call compiles. */
-function gqlOptionalBody(op: Operation): boolean {
-  return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
-}
-
 function tsOpContract(
   op: Operation,
   sanitize: boolean,
@@ -1275,7 +1371,7 @@ function tsOpContract(
   const extra: string[] = [];
   const names = [...pathNames];
   if (op.body) {
-    extra.push(`body${op.method === "get" || gqlOptionalBody(op) ? "?" : ""}: ${named?.body ?? tsType(op.body, typeAliases, false, named?.hoist)}`);
+    extra.push(`body${op.bodyRequired ? "" : "?"}: ${named?.body ?? tsType(op.body, typeAliases, false, named?.hoist)}`);
     names.push("body");
   }
   if (op.queryParams.length) {
@@ -1442,9 +1538,10 @@ function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination && isPageable(op, api.schemas)));
 }
 
-/** A non-GET body is required in the generated signature (tsOpContract marks it `?` only for GET). */
+/** Pagers currently inject query parameters only. A required REST body cannot
+ * be omitted, and GraphQL pagination variables live in its body, not query. */
 function requiresBody(op: Operation): boolean {
-  return Boolean(op.body) && op.method !== "get";
+  return Boolean(op.body) && (op.bodyRequired || Boolean(op.graphql));
 }
 
 /**
@@ -2052,10 +2149,11 @@ ${bodyLines}
 
   const surfaceGroups = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder);
   const resourceFields = surfaceGroups.map(([ns, rows]) => {
+    const memberGap = resolved.blankLineRhythm ? "\n\n" : "\n";
     const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      return `    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -2079,7 +2177,7 @@ ${bodyLines}
       const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
       fields.push(`    iterate: (${contract.params}) => AsyncIterable<unknown>;`);
     }
-    return `  ${jsIdent(ns)}: {\n${fields.join("\n")}\n  };`;
+    return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
   }).join("\n");
   const rawFields = api.resources.flatMap((resource) => resource.operations.map((op) => {
     const alias = aliasName(aliasesMap, resource, op);
@@ -2657,11 +2755,19 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const pep604 = usesPep604(floor);
   const opt = (inner: string) => pyOptional(inner, pep604);
   // One transport policy behind two classes, so _prepare is emitted once.
-  const pyPrepare = `    def _prepare(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None):
+  const pyPrepare = `    def _prepare(self, method: str, path: str, body: object = None, query: ${opt("dict[str, object]")} = None, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, idempotency_key: ${opt("str")} = None, accept: str = "application/json", last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None):
         """Build the url, headers and encoded body for one request. Shared so every path applies the same policy."""
+        if body is NOT_GIVEN:
+            body = None
         url = self.base_url + path
         if query:
-            encoded = urlencode({key: value for key, value in query.items() if value is not None}, doseq=True)
+            def wire_query(value):
+                if isinstance(value, bool):
+                    return "true" if value else "false"
+                if isinstance(value, (list, tuple)):
+                    return [wire_query(item) for item in value]
+                return value
+            encoded = urlencode({key: wire_query(value) for key, value in query.items() if value is not None}, doseq=True)
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
@@ -2672,10 +2778,15 @@ ${pyApplyAuth(api)}
         wire_body = body
         if graphql_query is not None:
             headers["content-type"] = "application/json"
-            wire_body = {"query": graphql_query, "variables": body if body is not None else {}}
+            variables = None if body is JSON_NULL else (body if body is not None else {})
+            wire_body = {"query": graphql_query, "variables": variables}
             data = json.dumps(wire_body).encode()
-        elif method not in ("GET", "HEAD") and body is not None:
-            if multipart:
+        elif body is JSON_NULL or (method not in ("GET", "HEAD") and body is not None):
+            if body is JSON_NULL:
+                headers["content-type"] = "application/json"
+                wire_body = None
+                data = b"null"
+            elif multipart:
                 pairs = _multipart_pairs(body)
                 boundary = _multipart_boundary(pairs)
                 segments = []
@@ -2740,12 +2851,28 @@ ${pyApplyAuth(api)}
     ...typeAliases.values(),
     ...surfacePlan.operations.flatMap((row) => [row.semantic.py.resourceClass, row.semantic.py.asyncResourceClass]),
     ...PY_TYPE_RESERVED,
-    "ApiError", className, `Async${className}`, "RawAPI", "AsyncRawAPI",
+    "ApiError", className, `Async${className}`, "RawAPI", "AsyncRawAPI", "JsonNull",
   ]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
   const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
   const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
+  const nullableBody = (op: Operation): boolean => {
+    if (!op.body) return false;
+    const body = resolveSchema(op.body, api.schemas);
+    return body.kind !== "any" && Boolean(body.nullable);
+  };
+  const pyWireBodySchema = (op: Operation): Schema => {
+    if (!op.body) return { kind: "any" };
+    const body = resolveSchema(op.body, api.schemas);
+    return body.kind === "any" ? body : { ...body, nullable: false };
+  };
+  const pyBodyType = (op: Operation, rendered: string): string => pyUnion([
+    rendered,
+    ...(nullableBody(op) ? ["JsonNull"] : []),
+    ...(op.bodyRequired ? [] : ["_NotGiven"]),
+  ], pep604);
+  const pyBodyDefault = (op: Operation): string => op.bodyRequired ? "" : " = NOT_GIVEN";
   // The shape ApiError.body carries. Unquoted: a single member alias to a quoted name is a
   // string at runtime, not a type, and the shapes it names are registered before it.
   const pyErrorType = (op: Operation, alias: string): string | undefined => {
@@ -2783,7 +2910,7 @@ ${pyApplyAuth(api)}
         const args = [
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -2811,9 +2938,14 @@ ${pyApplyAuth(api)}
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
+        const bodyGuard = op.bodyRequired
+          ? `        if body is NOT_GIVEN or body is None:\n            raise TypeError("body is required")\n`
+          : op.body
+            ? `        if body is None:\n            raise TypeError("body=None is ambiguous; use JSON_NULL or NOT_GIVEN")\n`
+            : "";
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
 ${qualifiesForValidation(op) ? `        if self._validate:
             _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
 ` : ""}${lie}        return data`;
@@ -2840,7 +2972,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         const args = [
           "self",
           ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, undefined, op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, undefined, op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -2925,10 +3057,9 @@ ${fields.length ? fields.join("\n") : "    pass"}
         return self.model_dump(by_alias=True)[key]`];
   }));
 
-  const pySemanticContract = (op: Operation, alias: string) => {
-    const pathNames = sanitize
-      ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
-      : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
+  const pySemanticContract = (resource: Resource, op: Operation, alias: string) => {
+    const inputs = planFor(resource, op).semantic.py.inputs;
+    const pathNames = inputs.path.map((field) => field.name);
     const args: string[] = [
       "self",
       ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
@@ -2940,11 +3071,13 @@ ${fields.length ? fields.join("\n") : "    pass"}
     const bag = (
       label: string,
       params: Array<{ name: string; schema: Schema; required: boolean }>,
+      planned: readonly PythonSemanticFieldPlan[],
       fieldType: (param: { name: string; schema: Schema; required: boolean }) => string,
+      initial = "{}",
     ): string | undefined => {
       if (!params.length) return undefined;
-      const entries = params.map((param) => {
-        const name = uniqueIdent(aliasIdent(param.name, "py"), used);
+      const entries = params.map((param, index) => {
+        const name = planned[index]?.name ?? uniqueIdent(aliasIdent(param.name, "py"), used);
         const rendered = fieldType(param);
         args.push(param.required
           ? `${name}: ${rendered}`
@@ -2952,7 +3085,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
         return { wire: param.name, name };
       });
       const local = `_${label}`;
-      setup.push(`        ${local} = {}`);
+      setup.push(`        ${local} = ${initial}`);
       for (const entry of entries) {
         setup.push(`        if ${entry.name} is not NOT_GIVEN: ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`);
       }
@@ -2961,14 +3094,17 @@ ${fields.length ? fields.join("\n") : "    pass"}
 
     if (op.body) {
       const bodySchema = resolveSchema(op.body, api.schemas);
-      if (bodySchema.kind === "object" && !bodySchema.additional && Object.keys(bodySchema.properties).length > 0) {
-        const optionalBody = op.method === "get" || gqlOptionalBody(op);
+      if (bodySchema.kind === "object" && Object.keys(bodySchema.properties).length > 0) {
+        const optionalBody = !op.bodyRequired;
         const fields = Object.entries(bodySchema.properties).map(([name, schema]) => ({
           name,
           schema,
-          required: !optionalBody && bodySchema.required.includes(name),
+          required: !optionalBody && !bodySchema.nullable && bodySchema.required.includes(name),
         }));
-        const bodyBag = bag("body", fields, (param) => pyType(
+        const plannedBody = inputs.body?.kind === "fields" ? inputs.body : undefined;
+        const extraBody = plannedBody?.extraBody;
+        const bodySelector = plannedBody?.bodySelector?.name;
+        const bodyBag = bag("body", fields, plannedBody?.fields ?? [], (param) => pyType(
           param.schema,
           typeAliases,
           false,
@@ -2977,23 +3113,58 @@ ${fields.length ? fields.join("\n") : "    pass"}
           undefined,
           pyHoist(op, alias, `Body${pascalTypeName(param.name)}`),
           op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined,
-        )) ?? "{}";
-        callArgs.push(optionalBody ? `${bodyBag} if ${bodyBag} else None` : bodyBag);
+        ), extraBody ? `({} if ${extraBody} is NOT_GIVEN else dict(${extraBody}))` : "{}") ?? "{}";
+        if (extraBody) args.push(`${extraBody}: ${pyUnion(["dict[str, object]", "_NotGiven"], pep604)} = NOT_GIVEN`);
+        const bodyFieldInputs = plannedBody?.fields.map((field) => field.name) ?? [];
+        const objectBranchInputs = [
+          ...bodyFieldInputs.map((name) => `${name} is not NOT_GIVEN`),
+          ...(extraBody ? [`${extraBody} is not NOT_GIVEN`] : []),
+        ];
+        const objectBranchSelected = objectBranchInputs.length ? objectBranchInputs.join(" or ") : "False";
+        if (bodySelector) {
+          args.push(`${bodySelector}: ${pyUnion(["dict[str, object]", ...(bodySchema.nullable ? ["JsonNull"] : []), "_NotGiven"], pep604)} = NOT_GIVEN`);
+          if (bodySchema.nullable) {
+            setup.push(`        if ${bodySelector} is JSON_NULL:`);
+            setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
+            setup.push(`            ${bodyBag} = JSON_NULL`);
+            setup.push(`        elif ${bodySelector} is not NOT_GIVEN:`);
+          } else {
+            setup.push(`        if ${bodySelector} is not NOT_GIVEN:`);
+          }
+          setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
+          setup.push(`            if not isinstance(${bodySelector}, dict): raise TypeError("body must be a dict${bodySchema.nullable ? ", JSON_NULL" : ""}, or NOT_GIVEN")`);
+          setup.push(`            ${bodyBag} = dict(${bodySelector})`);
+        }
+        const bodyPresent = "_body_present";
+        const bodyPresenceInputs = [
+          ...objectBranchInputs,
+          ...(bodySelector ? [`${bodySelector} is not NOT_GIVEN`] : []),
+        ];
+        setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
+        const requiredObjectFields = plannedBody?.fields.filter((field) => field.required).map((field) => field.wire) ?? [];
+        if (requiredObjectFields.length) {
+          setup.push(`        if ${bodyBag} is not JSON_NULL and ${optionalBody ? bodyPresent : "True"}:`);
+          setup.push(`            _missing_body = [key for key in ${JSON.stringify(requiredObjectFields)} if key not in ${bodyBag}]`);
+          setup.push(`            if _missing_body: raise TypeError("missing required body field(s): " + ", ".join(_missing_body))`);
+        }
+        callArgs.push(optionalBody
+          ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
+          : bodyBag);
       } else {
         const rendered = bodySchema.kind === "object" && bodySchema.additional
-          ? (bodySchema.nullable ? opt("dict[str, object]") : "dict[str, object]")
-          : pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
-        args.push(`body: ${rendered}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`);
+          ? "dict[str, object]"
+          : pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
+        args.push(`body: ${pyBodyType(op, rendered)}${pyBodyDefault(op)}`);
         callArgs.push("body");
       }
     }
-    const query = bag("query", op.queryParams, (param) => pyType(param.schema, typeAliases, false, pep604));
+    const query = bag("query", op.queryParams, inputs.query, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (query) callArgs.push(query);
     const semanticHeaders = op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER);
-    const headers = bag("headers", semanticHeaders, (param) => pyType(param.schema, typeAliases, false, pep604));
+    const headers = bag("headers", semanticHeaders, inputs.headers, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (headers) callArgs.push(headers);
     else if (op.headerParams.length) callArgs.push("None");
-    const cookies = bag("cookies", op.cookieParams, (param) => pyType(param.schema, typeAliases, false, pep604));
+    const cookies = bag("cookies", op.cookieParams, inputs.cookies, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (cookies) callArgs.push(cookies);
     args.push(
       `max_retries: ${opt("int")} = None`,
@@ -3017,7 +3188,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
       const args = [
         "self",
         ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
+        ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
         ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
         ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
         ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -3054,7 +3225,7 @@ ${members.join("\n\n")}`;
     const members = rows.map(({ resource, op }) => {
       const planned = planFor(resource, op);
       const alias = aliasName(aliasesMap, resource, op);
-      const contract = pySemanticContract(op, alias);
+      const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
       const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
       const returnType = model ? (model.nullable ? opt(model.name) : model.name) : rawReturn;
@@ -3138,6 +3309,13 @@ class _NotGiven:
 
 
 NOT_GIVEN = _NotGiven()
+
+class JsonNull:
+    """Explicit JSON null request body. Distinct from an omitted body."""
+    __slots__ = ()
+
+
+JSON_NULL = JsonNull()
 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
@@ -4064,7 +4242,12 @@ function parseArgs(argv: string[]) {
 
 const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
 const ROOT_HELP = ${JSON.stringify(rootHelp)};
-const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(api.resources.map((resource) => [resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name, resource.operations.map((op) => aliasName(aliasesMap, resource, op))])))};
+const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(
+    [...new Set(commands.map((command) => command.resource))].map((resource) => [
+      resource,
+      commands.filter((command) => command.resource === resource).map((command) => command.verb),
+    ]),
+  ))};
 const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
 
 function writeCompletion(shell: string) {
@@ -4327,15 +4510,15 @@ function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): stri
   return object ? Object.keys(object.properties) : [];
 }
 
-function executeExample(api: ApiIR): string {
+function executeExample(api: ApiIR, naming?: NamingOverlay): string {
   const picked = pickExample(api);
   if (!picked) return "async () => undefined";
-  return `async () => ${toKitCall(api, picked.resource, picked.op).tsExpr}`;
+  return `async () => ${toKitCall(api, picked.resource, picked.op, naming).tsExpr}`;
 }
 
-function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSchema: object }[] {
+function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; description: string; inputSchema: object }[] {
   const className = clientClassName(api);
-  const example = executeExample(api);
+  const example = executeExample(api, naming);
   const auth = authOf(api).kind !== "none";
   const canPage = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)));
   const hasBinary = operationsOf(api).some((op) => op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas));
@@ -4493,7 +4676,7 @@ function generateMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
       binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
     })),
   );
-  const tools = mcpMetaTools(api);
+  const tools = mcpMetaTools(api, naming);
   const hasAuth = authOf(api).kind !== "none";
 
   return `import { Worker } from "node:worker_threads";
@@ -4937,7 +5120,7 @@ function pyLiteral(value: unknown): string {
 }
 
 
-function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
+function exampleCall(api: ApiIR, naming?: NamingOverlay): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
   const picked = pickExample(api);
   if (!picked) return undefined;
   // The quickstart should show a call the reader can actually run. When the
@@ -4948,7 +5131,7 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
     .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
   let first: { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined;
   for (const candidate of candidates) {
-    const example = exampleFor(api, candidate.resource, candidate.op);
+    const example = exampleFor(api, candidate.resource, candidate.op, naming);
     if (!example) continue;
     first ??= example;
     if (example.runnable) return example;
@@ -4956,14 +5139,16 @@ function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; 
   return first;
 }
 
-function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
-  const ns = surfaceNs(op, "js", undefined, resource.name);
-  const pyNs = surfaceNs(op, "py", undefined, resource.name);
-  const jsIds = methodIds(api, "js", true);
-  const pyIds = methodIds(api, "py", true);
-  const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), resource, op);
-  const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), resource, op);
-  const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
+function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
+  const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
+    row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
+  );
+  if (!planned) return undefined;
+  const ns = planned.semantic.ts.resource;
+  const pyNs = planned.semantic.py.resource;
+  const verb = planned.semantic.ts.method;
+  const pyVerb = planned.semantic.py.method;
+  const passBody = Boolean(op.body) && op.bodyRequired;
   // A JSON create or a POST list documents the shared example body and runs: the
   // reference response is predictable either way, so the example carries real values
   // rather than the { ... } placeholder that makes the whole gate unrunnable.
@@ -5004,18 +5189,35 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string
     ...(op.queryParams.length && (hasDq || hasDh) ? [hasDq ? JSON.stringify(exampleQuery) : "undefined"] : []),
     ...(op.headerParams.length && hasDh ? [JSON.stringify(dispatch.headers)] : []),
   ].join(", ");
+  const pyBody = planned.semantic.py.inputs.body;
+  const pyBodyArgs = (() => {
+    if (!passBody || !pyBody) return [];
+    if (pyBody.kind !== "fields") return [`${pyBody.name}=${body ? pyLiteral(body) : "{}"}`];
+    const bodyArgs = pyBody.fields.flatMap((field) =>
+      body && Object.hasOwn(body, field.wire) ? [`${field.name}=${pyLiteral(body[field.wire])}`] : [],
+    );
+    if (!pyBody.extraBody || !body) return bodyArgs;
+    const known = new Set(pyBody.fields.map((field) => field.wire));
+    const extra = Object.fromEntries(Object.entries(body).filter(([key]) => !known.has(key)));
+    if (Object.keys(extra).length) bodyArgs.push(`${pyBody.extraBody}=${pyLiteral(extra)}`);
+    return bodyArgs;
+  })();
   const pyArgs = [
     ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? [body ? pyLiteral(body) : "{}"] : []),
-    ...(hasDq ? [`query=${pyLiteral(exampleQuery)}`] : []),
-    ...(hasDh ? [`headers=${pyLiteral(dispatch.headers)}`] : []),
+    ...pyBodyArgs,
+    ...planned.semantic.py.inputs.query.flatMap((field) =>
+      Object.hasOwn(exampleQuery, field.wire) ? [`${field.name}=${pyLiteral(exampleQuery[field.wire])}`] : [],
+    ),
+    ...planned.semantic.py.inputs.headers.flatMap((field) =>
+      Object.hasOwn(dispatch.headers, field.wire) ? [`${field.name}=${pyLiteral(dispatch.headers[field.wire])}`] : [],
+    ),
   ].join(", ");
   const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
   return {
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) && !op.stream && !unpredictableQuery,
+    runnable: expected !== undefined && (!op.body || !op.bodyRequired || runnableBody) && !op.stream && !unpredictableQuery,
   };
 }
 
@@ -5039,10 +5241,20 @@ export interface KitCall {
   body?: Record<string, unknown>;
 }
 
-function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay, body?: Record<string, unknown>): KitCall {
-  const ns = surfaceNs(op, "js", naming, resource.name);
-  const jsIds = methodIds(api, "js", true);
-  const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds, naming), resource, op);
+function toKitCall(
+  api: ApiIR,
+  resource: Resource,
+  op: Operation,
+  naming?: NamingOverlay,
+  body?: Record<string, unknown>,
+  surfacePlan: SurfacePlan = buildSurfacePlan(api, true, naming),
+): KitCall {
+  const planned = surfacePlan.operations.find((row) =>
+    row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
+  );
+  if (!planned) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
+  const ns = planned.semantic.ts.resource;
+  const verb = planned.semantic.ts.method;
   const seed = String(seedId(resource, 1, api.schemas));
   const dispatch = dispatchParams(op);
   const hasDq = Object.keys(dispatch.query).length > 0;
@@ -5081,26 +5293,26 @@ function toKitCall(api: ApiIR, resource: Resource, op: Operation, naming?: Namin
   };
 }
 
-export function kitCalls(api: ApiIR): KitCall[] {
+export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan(api)): KitCall[] {
   const calls: KitCall[] = [];
   for (const resource of api.resources) {
     const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
     if (get) {
-      calls.push(toKitCall(api, resource, get));
+      calls.push(toKitCall(api, resource, get, undefined, undefined, surfacePlan));
       break;
     }
   }
   for (const resource of api.resources) {
     const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) {
-      calls.push(toKitCall(api, resource, list));
+      calls.push(toKitCall(api, resource, list, undefined, undefined, surfacePlan));
       break;
     }
   }
   if (!calls.length) {
     const picked = pickExample(api);
     if (picked && !picked.op.stream && (!picked.op.body || picked.op.method === "get")) {
-      calls.push(toKitCall(api, picked.resource, picked.op));
+      calls.push(toKitCall(api, picked.resource, picked.op, undefined, undefined, surfacePlan));
     }
   }
   // A spec with no safe read still has verifiable surfaces: replay one JSON
@@ -5116,7 +5328,7 @@ export function kitCalls(api: ApiIR): KitCall[] {
             (op.pathParams.length > 0) === withPathParams,
         );
         if (write) {
-          return [toKitCall(api, resource, write, undefined, exampleBody(write, api.schemas))];
+          return [toKitCall(api, resource, write, undefined, exampleBody(write, api.schemas), surfacePlan)];
         }
       }
     }
@@ -5125,7 +5337,7 @@ export function kitCalls(api: ApiIR): KitCall[] {
 }
 
 /** The README section a caller reads before their first write. */
-function idempotencyDocs(api: ApiIR): string[] {
+function idempotencyDocs(api: ApiIR, naming?: NamingOverlay): string[] {
   const rows = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER))
@@ -5143,25 +5355,47 @@ function idempotencyDocs(api: ApiIR): string[] {
   ];
   const picked = rows.find(({ op }) => !op.pathParams.length);
   if (picked) {
-    const ns = surfaceNs(picked.op, "js") || picked.resource.name;
-    const pyNs = surfaceNs(picked.op, "py") || picked.resource.name;
-    const jsIds = methodIds(api, "js", true);
-    const pyIds = methodIds(api, "py", true);
-    const verb = aliasName(resourceAliasMaps(api, "js", true, jsIds), picked.resource, picked.op);
-    const pyVerb = aliasName(resourceAliasMaps(api, "py", true, pyIds), picked.resource, picked.op);
+    const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
+      row.sourceResource === picked.resource.name && row.operationId === picked.op.id && row.method === picked.op.method.toUpperCase() && row.path === picked.op.path,
+    );
+    if (!planned) return lines;
+    const ns = planned.semantic.ts.resource;
+    const pyNs = planned.semantic.py.resource;
+    const verb = planned.semantic.ts.method;
+    const pyVerb = planned.semantic.py.method;
     const body = picked.op.body ? (picked.op.method === "get" ? "undefined, " : "{ ... }, ") : "";
     const query = picked.op.queryParams.length ? "undefined, " : "";
+    const pythonExample = exampleFor(api, picked.resource, picked.op, naming);
+    const pythonCall = (() => {
+      if (!pythonExample?.runnable) return undefined;
+      const beforeClose = pythonExample.py.endsWith(")") ? pythonExample.py.slice(0, -1) : pythonExample.py;
+      return `${beforeClose}${beforeClose.endsWith("(") ? "" : ", "}idempotency_key=order_id)`;
+    })();
     lines.push(
       "```ts",
       "// unrunnable",
       `await client.${tsMember(ns, verb)}(${body}${query}{ "Idempotency-Key": orderId });`,
       "```",
       "",
-      "```python",
-      "# unrunnable",
-      `client.${pyIdent(pyNs)}.${pyVerb}(${picked.op.body ? "{...}, " : ""}headers={"Idempotency-Key": order_id})`,
-      "```",
-      "",
+      ...(pythonCall
+        ? [
+            "```python",
+            "import os",
+            `from sdk import ${clientClassName(api)}`,
+            "",
+            `client = ${clientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${authOf(api).kind !== "none" ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
+            'order_id = "order-42"',
+            pythonCall,
+            "```",
+            "",
+          ]
+        : [
+            "```python",
+            "# unrunnable",
+            `client.${pyIdent(pyNs)}.${pyVerb}(idempotency_key=order_id)`,
+            "```",
+            "",
+          ]),
     );
   }
   return lines;
@@ -5196,7 +5430,7 @@ function errorDocs(packageName: string): string[] {
 function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
   const className = clientClassName(api);
   const packageName = packageSlug(api);
-  const example = exampleCall(api);
+  const example = exampleCall(api, naming);
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true, naming);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
@@ -5342,7 +5576,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
       "",
     );
   }
-  lines.push(...idempotencyDocs(api));
+  lines.push(...idempotencyDocs(api, naming));
   lines.push(
     "## Ownership",
     "",
