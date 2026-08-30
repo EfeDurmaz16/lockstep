@@ -88,6 +88,8 @@ scenarios: ./scenarios/proposed.yaml
 | `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` | unset |
 | `evolve.scenarios` | Path params for live observe | unset |
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
+| `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor | `3.9` |
+| `clients[].provenance` | Exact adapter artifact. Published Python execution requires `local` or locked `pypi` provenance and runs without ambient packages | required for published Python |
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
 | `redactExtraKeys` | Extra secret key names to redact on write | unset |

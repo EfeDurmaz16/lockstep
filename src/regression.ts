@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml";
 import ts from "typescript";
 import type { AuditConfig, AuditResult } from "./audit.js";
 import { packageRoot } from "./project.js";
-import { spawnSyncPython } from "./python-floor.js";
+import { DEFAULT_PYTHON_FLOOR, spawnSyncPython } from "./python-floor.js";
 import { parseScenarioDoc, type ClientTarget, type ScenarioRun } from "./scenario.js";
 
 export interface RegressionFileAttribution {
@@ -32,6 +32,7 @@ export interface RegressionClientAttribution {
   version?: string;
   className: string;
   callStyle?: "lockstep" | "kwargs";
+  pythonRuntime?: string;
   adapter: RegressionFileAttribution;
   provenance:
     | { ecosystem: "local"; artifact: RegressionTreeAttribution }
@@ -204,12 +205,12 @@ function dependencyAttribution(name: string): RegressionCandidatesArtifact["harn
   };
 }
 
-function pythonRuntimeAttribution(): NonNullable<RegressionCandidatesArtifact["harness"]["runtime"]["python"]> {
+function pythonRuntimeAttribution(pythonVersion: string): NonNullable<RegressionCandidatesArtifact["harness"]["runtime"]["python"]> {
   const script = [
     "import importlib.metadata, json, platform",
     "print(json.dumps({'version': platform.python_version(), 'dependencies': {name: importlib.metadata.version(name) for name in ['httpx', 'typing-extensions']}}))",
   ].join("\n");
-  const probe = spawnSyncPython(["-c", script], { encoding: "utf8" });
+  const probe = spawnSyncPython(["-c", script], { encoding: "utf8", floor: pythonVersion });
   if (probe.status !== 0 || typeof probe.stdout !== "string") {
     throw new Error("cannot attribute the Python runtime used by the audit harness");
   }
@@ -238,7 +239,13 @@ function harnessAttribution(config: AuditConfig): RegressionCandidatesArtifact["
     arch: process.arch,
   };
   const needsPython = (config.clients ?? []).some((client) => client.kind === "published" && client.language === "py");
-  if (needsPython) runtime.python = pythonRuntimeAttribution();
+  const pythonVersions = new Set(
+    (config.clients ?? [])
+      .filter((client) => client.kind === "published" && client.language === "py")
+      .map((client) => client.pythonRuntime ?? DEFAULT_PYTHON_FLOOR),
+  );
+  if (pythonVersions.size > 1) throw new Error("regression provenance requires one Python runtime across published clients");
+  if (needsPython) runtime.python = pythonRuntimeAttribution([...pythonVersions][0] ?? DEFAULT_PYTHON_FLOOR);
   const ci = config.regressionCi;
   if (!ci) throw new Error("regression provenance needs explicit regressionCi inputs");
   if (ci.nodeVersion !== process.versions.node) {
@@ -616,6 +623,7 @@ export function captureRegressionInputs(config: AuditConfig): RegressionInputSna
       version: client.version,
       className: client.className,
       callStyle: client.callStyle,
+      pythonRuntime: client.pythonRuntime,
       adapter: attributeFile(client.path, configRoot),
       provenance,
     });

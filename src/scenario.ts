@@ -1,4 +1,5 @@
 import { operationForRef } from "./ir.js";
+import { dirname } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
@@ -44,6 +45,7 @@ export interface ClientTarget {
   version?: string;
   released?: string;
   callStyle?: "lockstep" | "kwargs";
+  pythonRuntime?: string;
   provenance?:
     | { ecosystem: "local"; artifact: string }
     | {
@@ -196,10 +198,29 @@ export async function executeScenario(
       ...options,
       token: scenario.auth === false ? undefined : options.token,
       callStyle: client.callStyle,
+      pythonRuntime: client.pythonRuntime,
+      pythonPath: client.language === "py"
+        ? client.provenance?.ecosystem === "pypi"
+          ? dirname(client.provenance.artifact)
+          : client.provenance?.ecosystem === "local"
+            ? client.provenance.artifact
+            : undefined
+        : undefined,
+      pythonIsolated: client.kind === "published",
     };
+    const hasPythonProvenance = client.provenance?.ecosystem === "local" || client.provenance?.ecosystem === "pypi";
     const observed = client.language === "ts"
       ? await runTs(client.path, client.className, ir, resolved, runOpts)
-      : await runPython(client.path, client.className, ir, resolved, runOpts);
+      : client.kind === "published" && !hasPythonProvenance
+        ? resolved.map((step) => ({
+            surface: "py" as const,
+            step: step.name,
+            stepId: step.id,
+            operationId: step.operationId,
+            ok: false,
+            error: `published Python client ${client.id} did not execute: explicit dependency provenance required`,
+          }))
+        : await runPython(client.path, client.className, ir, resolved, runOpts);
     for (const row of observed) {
       others.push({ ...row, label: client.label, clientId: client.id });
     }

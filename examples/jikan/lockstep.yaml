@@ -15,6 +15,8 @@ generate:
   out: ../../generated/jikan
 
 clients:
+  # Audit execution now fails closed until this historical package is moved
+  # into an exact locked artifact with explicit provenance.
   - id: published-py
     label: jikanpy 4.3.2
     language: py

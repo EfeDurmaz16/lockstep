@@ -149,6 +149,75 @@ class JikanPublished:
     expect(http[0]?.ok).toBe(true);
   }, 30_000);
 
+  it("isolates published Python adapters from ambient credentials and package paths", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-isolated-python-"));
+    const adapter = join(dir, "python.py");
+    writeFileSync(
+      adapter,
+      `
+import os, sys
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        self.token = token
+    def getAnime(self, id):
+        return {
+            "client_token": self.token,
+            "ambient_lockstep": os.environ.get("LOCKSTEP_TOKEN"),
+            "ambient_whop": os.environ.get("WHOP_API_KEY"),
+            "ambient_other": os.environ.get("LOCKSTEP_UNRELATED_SECRET"),
+            "python_path": os.environ.get("PYTHONPATH"),
+            "no_user_site": os.environ.get("PYTHONNOUSERSITE"),
+            "sys_path": sys.path,
+        }
+`,
+    );
+    const previous = {
+      lockstep: process.env.LOCKSTEP_TOKEN,
+      whop: process.env.WHOP_API_KEY,
+      other: process.env.LOCKSTEP_UNRELATED_SECRET,
+      pythonPath: process.env.PYTHONPATH,
+    };
+    process.env.LOCKSTEP_TOKEN = "ambient-test-only";
+    process.env.WHOP_API_KEY = "ambient-test-only";
+    process.env.LOCKSTEP_UNRELATED_SECRET = "ambient-test-only";
+    process.env.PYTHONPATH = "/ambient/unpinned";
+    try {
+      const ir = parseOpenApi("jikan", SPEC);
+      const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+      const py = await runPython(adapter, "JikanPublished", ir, steps, {
+        baseUrl: "https://example.invalid",
+        token: "explicit-test-token",
+        pythonIsolated: true,
+        pythonPath: dir,
+      });
+      expect(py[0]).toMatchObject({
+        ok: true,
+        value: {
+          client_token: "explicit-test-token",
+          ambient_lockstep: null,
+          ambient_whop: null,
+          ambient_other: null,
+          python_path: dir,
+          no_user_site: "1",
+        },
+      });
+      const value = py[0]?.value as { sys_path?: unknown } | undefined;
+      expect(value?.sys_path).toEqual(expect.any(Array));
+      expect((value?.sys_path as string[]).some((path) => path.includes("site-packages"))).toBe(false);
+    } finally {
+      for (const [name, value] of [
+        ["LOCKSTEP_TOKEN", previous.lockstep],
+        ["WHOP_API_KEY", previous.whop],
+        ["LOCKSTEP_UNRELATED_SECRET", previous.other],
+        ["PYTHONPATH", previous.pythonPath],
+      ] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  }, 30_000);
+
   it("fails when the published client never sent a request", () => {
     const http: Observation[] = [{
       surface: "http",

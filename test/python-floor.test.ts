@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
-import { DEFAULT_PYTHON_FLOOR, parsePythonFloor, spawnPython } from "../src/python-floor.js";
+import { DEFAULT_PYTHON_FLOOR, parsePythonFloor, pythonArgv, spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 
 const spec = readFileSync(resolve("test/fixtures/python-floor.yaml"), "utf8");
@@ -63,6 +63,7 @@ describe("python floor", () => {
     expect(parsePythonFloor().text).toBe(DEFAULT_PYTHON_FLOOR);
     expect(parsePythonFloor("3.9").minor).toBe(9);
     expect(parsePythonFloor("3.10").minor).toBe(10);
+    expect(pythonArgv("3.10", false).args).toEqual(["run", "--no-project", "--python", "3.10", "python", "-S"]);
   });
 
   it("emits Optional and Union on the 3.9 floor, and defines BenefitCustom first", () => {

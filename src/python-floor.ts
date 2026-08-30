@@ -40,11 +40,22 @@ export function pythonRequires(floor: PythonFloor): string {
   return `>=${floor.text}`;
 }
 
-export function pythonArgv(floor: PythonFloor | string = DEFAULT_PYTHON_FLOOR): { command: string; args: string[] } {
+export function pythonArgv(
+  floor: PythonFloor | string = DEFAULT_PYTHON_FLOOR,
+  withRuntimeDependencies = true,
+): { command: string; args: string[] } {
   const parsed = typeof floor === "string" ? parsePythonFloor(floor) : floor;
   return {
     command: "uv",
-    args: ["run", "--python", parsed.text, "--with", "typing-extensions", "--with", "httpx", "python"],
+    args: [
+      "run",
+      ...(!withRuntimeDependencies ? ["--no-project"] : []),
+      "--python",
+      parsed.text,
+      ...(withRuntimeDependencies ? ["--with", "typing-extensions", "--with", "httpx"] : []),
+      "python",
+      ...(!withRuntimeDependencies ? ["-S"] : []),
+    ],
   };
 }
 
@@ -72,10 +83,10 @@ export function pythonImportArgs(sdkPath: string): string[] {
 
 export function spawnPython(
   scriptArgs: string[],
-  options: SpawnOptions & { floor?: PythonFloor | string } = {},
+  options: SpawnOptions & { floor?: PythonFloor | string; withRuntimeDependencies?: boolean } = {},
 ): ChildProcess {
-  const { floor, ...spawnOpts } = options;
-  const { command, args } = pythonArgv(floor);
+  const { floor, withRuntimeDependencies = true, ...spawnOpts } = options;
+  const { command, args } = pythonArgv(floor, withRuntimeDependencies);
   return spawn(command, [...args, ...scriptArgs], { stdio: ["pipe", "pipe", "pipe"], ...spawnOpts });
 }
 

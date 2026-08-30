@@ -53,6 +53,46 @@ export interface RunOptions {
   token?: string;
   headers?: Record<string, string>;
   callStyle?: CallStyle;
+  pythonRuntime?: string;
+  pythonPath?: string;
+  pythonIsolated?: boolean;
+}
+
+const SAFE_PYTHON_ENV = [
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "CI",
+  "NO_COLOR",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "UV_CACHE_DIR",
+  "UV_PYTHON_INSTALL_DIR",
+  "UV_PYTHON_PREFERENCE",
+  "SystemRoot",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+] as const;
+
+function isolatedPythonEnv(options: RunOptions): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const name of SAFE_PYTHON_ENV) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return {
+    ...env,
+    PYTHONDONTWRITEBYTECODE: "1",
+    PYTHONNOUSERSITE: "1",
+    PYTHONPATH: options.pythonPath ?? "",
+    LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
+  };
 }
 
 export interface RequestTrace {
@@ -624,14 +664,20 @@ print(json.dumps(out, default=as_jsonable))
   const file = join(tmpdir(), `lockstep-py-${Date.now()}-${Math.random().toString(16).slice(2)}.py`);
   writeFileSync(file, script);
   return new Promise((resolve) => {
+    const childEnv = options.pythonIsolated
+      ? isolatedPythonEnv(options)
+      : {
+          ...process.env,
+          PYTHONDONTWRITEBYTECODE: "1",
+          LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
+          ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
+          ...(options.pythonPath ? { PYTHONPATH: options.pythonPath } : {}),
+        };
     const child = spawnPython([file], {
+      floor: options.pythonRuntime,
+      withRuntimeDependencies: !options.pythonIsolated,
       stdio: ["pipe", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        PYTHONDONTWRITEBYTECODE: "1",
-        LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
-        ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
-      },
+      env: childEnv,
     });
     let stdout = "";
     let stderr = "";
