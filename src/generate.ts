@@ -7957,6 +7957,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       publish: options?.publish ?? {},
       names: resolvedNames,
       version,
+      pythonFloor,
     }),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };

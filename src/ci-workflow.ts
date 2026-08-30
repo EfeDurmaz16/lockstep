@@ -29,9 +29,20 @@ export interface ReleaseWorkflowOptions {
   names?: { npm: string; npmBin: string; pythonDistribution: string; pythonImport: string };
   version?: string;
   nodeVersion?: string;
+  nodeFloor?: string;
   pythonVersion?: string;
+  pythonFloor?: string;
   defaultBranch?: string;
 }
+
+const ACTION = {
+  checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+  setupNode: "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0",
+  setupPython: "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0",
+  uploadArtifact: "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1",
+  downloadArtifact: "actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1",
+  publishPypi: "pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2",
+} as const;
 
 function lineIf(condition: unknown, lines: string[]): string[] {
   return condition ? lines : [];
@@ -48,8 +59,12 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
   const publishNpm = Boolean(releaseAuthority && publish.npm?.name);
   const publishPypi = Boolean(releaseAuthority && publish.pypi?.distribution && publish.pypi.import);
 
-  const node = options.nodeVersion ?? "24";
-  const python = options.pythonVersion ?? "3.13";
+  const node = options.nodeVersion ?? "26";
+  const nodeFloor = options.nodeFloor ?? "22";
+  const python = options.pythonVersion ?? "3.14";
+  const pythonFloor = options.pythonFloor ?? "3.9";
+  const nodeRuntimes = [...new Set([nodeFloor, node])];
+  const pythonRuntimes = [...new Set([pythonFloor, python])];
   const branch = options.defaultBranch ?? "main";
   const artifact = "release-dists-${{ github.sha }}";
   const npmAccess = publish.npm?.access ?? (publish.npm?.name?.startsWith("@") ? "public" : undefined);
@@ -79,14 +94,14 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "    permissions:",
     "      contents: read",
     "    steps:",
-    "      - uses: actions/checkout@v7",
+    `      - uses: ${ACTION.checkout}`,
     "        with:",
     "          fetch-depth: 0",
-    "      - uses: actions/setup-node@v7",
+    `      - uses: ${ACTION.setupNode}`,
     "        with:",
     `          node-version: ${JSON.stringify(node)}`,
     "          package-manager-cache: false",
-    "      - uses: actions/setup-python@v6",
+    `      - uses: ${ACTION.setupPython}`,
     "        with:",
     `          python-version: ${JSON.stringify(python)}`,
     "      - name: Install credential-free proof tools",
@@ -162,29 +177,100 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "      - name: Record artifact digests",
     "        run: cd release && find npm pypi -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS",
     "      - name: Upload commit-addressed artifacts",
-    "        uses: actions/upload-artifact@v7",
+    `        uses: ${ACTION.uploadArtifact}`,
     "        with:",
     `          name: ${artifact}`,
     "          path: release/",
     "          if-no-files-found: error",
     "          retention-days: 7",
     "",
+    "  node-runtime:",
+    "    name: Node runtime ${{ matrix.node }}",
+    "    needs: build",
+    "    runs-on: ubuntu-latest",
+    "    permissions:",
+    "      contents: read",
+    "    strategy:",
+    "      fail-fast: false",
+    "      matrix:",
+    `        node: ${JSON.stringify(nodeRuntimes)}`,
+    "    steps:",
+    `      - uses: ${ACTION.setupNode}`,
+    "        with:",
+    "          node-version: ${{ matrix.node }}",
+    "          package-manager-cache: false",
+    `      - uses: ${ACTION.downloadArtifact}`,
+    "        with:",
+    `          name: ${artifact}`,
+    "          path: release",
+    "      - name: Verify downloaded artifact digests",
+    "        run: cd release && sha256sum --check SHA256SUMS",
+    "      - name: Verify the exact npm artifact on this runtime",
+    "        run: |",
+    "          mkdir -p .runtime-proof/node",
+    "          npm install --ignore-scripts --no-audit --no-fund --prefix .runtime-proof/node ./release/npm/*.tgz",
+    `          (cd .runtime-proof/node && node --input-type=module --eval 'import * as sdk from ${JSON.stringify(npmName)}; if(!Object.keys(sdk).length) throw new Error("no ESM exports")')`,
+    `          (cd .runtime-proof/node && node --eval 'const sdk=require(${JSON.stringify(npmName)}); if(!Object.keys(sdk).length) throw new Error("no CommonJS exports")')`,
+    `          .runtime-proof/node/node_modules/.bin/${npmBin} --help`,
+    `          (cd .runtime-proof/node && node --input-type=module --eval 'import * as mcp from ${JSON.stringify(`${npmName}/mcp`)}; if(typeof mcp.callTool!=="function") throw new Error("MCP callTool missing")')`,
+    `          node .runtime-proof/node/node_modules/${npmName}/quickstart.mjs --check`,
+    `          node .runtime-proof/node/node_modules/${npmName}/tests/smoke.mjs`,
+    "",
+    "  python-runtime:",
+    "    name: Python runtime ${{ matrix.python }}",
+    "    needs: build",
+    "    runs-on: ubuntu-latest",
+    "    permissions:",
+    "      contents: read",
+    "    strategy:",
+    "      fail-fast: false",
+    "      matrix:",
+    `        python: ${JSON.stringify(pythonRuntimes)}`,
+    "    steps:",
+    `      - uses: ${ACTION.setupPython}`,
+    "        with:",
+    "          python-version: ${{ matrix.python }}",
+    `      - uses: ${ACTION.downloadArtifact}`,
+    "        with:",
+    `          name: ${artifact}`,
+    "          path: release",
+    "      - name: Verify downloaded artifact digests",
+    "        run: cd release && sha256sum --check SHA256SUMS",
+    "      - name: Verify the exact wheel and sdist on this runtime",
+    "        run: |",
+    "          mkdir -p .runtime-proof/source",
+    "          tar -xzf release/pypi/*.tar.gz -C .runtime-proof/source",
+    "          source_root=\"$(find .runtime-proof/source -mindepth 1 -maxdepth 1 -type d -print -quit)\"",
+    "          test -n \"$source_root\"",
+    "          python -m venv .runtime-proof/python-wheel",
+    "          .runtime-proof/python-wheel/bin/python -m pip install --disable-pip-version-check release/pypi/*.whl",
+    `          .runtime-proof/python-wheel/bin/python -c 'import importlib,pathlib; m=importlib.import_module(${JSON.stringify(pythonImport)}); assert (pathlib.Path(m.__file__).parent/"py.typed").is_file()'`,
+    "          .runtime-proof/python-wheel/bin/python \"$source_root/quickstart.py\" --check",
+    "          .runtime-proof/python-wheel/bin/python \"$source_root/quickstart_async.py\" --check",
+    "          .runtime-proof/python-wheel/bin/python \"$source_root/tests/smoke.py\"",
+    "          python -m venv .runtime-proof/python-sdist",
+    "          .runtime-proof/python-sdist/bin/python -m pip install --disable-pip-version-check release/pypi/*.tar.gz",
+    `          .runtime-proof/python-sdist/bin/python -c 'import importlib,pathlib; m=importlib.import_module(${JSON.stringify(pythonImport)}); assert (pathlib.Path(m.__file__).parent/"py.typed").is_file()'`,
+    "          .runtime-proof/python-sdist/bin/python \"$source_root/quickstart.py\" --check",
+    "          .runtime-proof/python-sdist/bin/python \"$source_root/quickstart_async.py\" --check",
+    "          .runtime-proof/python-sdist/bin/python \"$source_root/tests/smoke.py\"",
+    "",
     ...lineIf(publishNpm, [
       "  npm-publish:",
       "    if: github.ref_type == 'tag'",
-      "    needs: build",
+      "    needs: [build, node-runtime, python-runtime]",
       "    runs-on: ubuntu-latest",
       "    environment: npm",
       "    permissions:",
       "      contents: read",
       "      id-token: write",
       "    steps:",
-      "      - uses: actions/setup-node@v7",
+      `      - uses: ${ACTION.setupNode}`,
       "        with:",
       `          node-version: ${JSON.stringify(node)}`,
       "          registry-url: https://registry.npmjs.org",
       "          package-manager-cache: false",
-      "      - uses: actions/download-artifact@v7",
+      `      - uses: ${ACTION.downloadArtifact}`,
       "        with:",
       `          name: ${artifact}`,
       "          path: release",
@@ -195,7 +281,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     ...lineIf(publishPypi, [
       "  pypi-publish:",
       "    if: github.ref_type == 'tag'",
-      "    needs: build",
+      "    needs: [build, node-runtime, python-runtime]",
       "    runs-on: ubuntu-latest",
       "    environment:",
       "      name: pypi",
@@ -204,12 +290,12 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
       "      contents: read",
       "      id-token: write",
       "    steps:",
-      "      - uses: actions/download-artifact@v7",
+      `      - uses: ${ACTION.downloadArtifact}`,
       "        with:",
       `          name: ${artifact}`,
       "          path: release",
       "      - name: Publish the proved Python distributions with trusted publishing",
-      "        uses: pypa/gh-action-pypi-publish@release/v1",
+      `        uses: ${ACTION.publishPypi}`,
       "        with:",
       "          packages-dir: release/pypi/",
       "",
