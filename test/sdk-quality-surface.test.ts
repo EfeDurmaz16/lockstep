@@ -14,6 +14,7 @@ import {
 } from "../src/sdk-quality-surface.js";
 
 const harborPath = resolve("examples/harbor/openapi.yaml");
+const whopPath = resolve("examples/whop/openapi.yaml");
 
 function harbor() {
   const api = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
@@ -140,6 +141,72 @@ function namedRequestSpec(): string {
   });
 }
 
+function bodyPaginationSpec(): string {
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Body Pages", version: "1" },
+    paths: {
+      "/things/list": {
+        post: {
+          operationId: "listThings",
+          summary: "List things",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["filter"],
+                  properties: {
+                    filter: { type: "string" },
+                    page: { type: "integer" },
+                    limit: { type: "integer" },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "page",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["things"],
+                    properties: {
+                      things: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          required: ["id"],
+                          properties: { id: { type: "string" } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      "/singles": {
+        get: {
+          operationId: "listSingles",
+          summary: "List singles once",
+          responses: {
+            "200": {
+              description: "complete list",
+              content: { "application/json": { schema: { type: "array", items: { type: "string" } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
 describe("public SDK quality surface", () => {
   it("emits deterministic manifests from the sold declarations and branded Python artifact", () => {
     const { api, files } = harbor();
@@ -163,10 +230,12 @@ describe("public SDK quality surface", () => {
     expect(tsGet.primary.returnType).toContain("Customer");
     expect(tsGet.primary.documentation).toMatchObject({ present: true, summary: "Fetch a customer" });
 
-    const tsList = ts.operations.find((operation) => operation.operationRef === "listCustomers")!;
+    const tsCustomers = ts.operations.find((operation) => operation.operationRef === "listCustomers")!;
+    expect(tsCustomers.capabilities.pagination).toEqual({ present: false, coordinates: [] });
+    const tsList = ts.operations.find((operation) => operation.operationRef === "listOrders")!;
     expect(tsList.capabilities.pagination).toEqual({
       present: true,
-      coordinates: ["client.customers.paginate", "client.customers.listAll"],
+      coordinates: ["client.orders.paginate", "client.orders.listAll"],
     });
     expect(tsList.capabilities.auth).toEqual({ clientConfiguration: true, required: true });
     expect(tsList.capabilities.error.apiError).toBe(true);
@@ -185,18 +254,14 @@ describe("public SDK quality surface", () => {
       "primary.path-fragment-pseudo-resource",
     ].sort());
     expect([...new Set(pyComparison.mismatches.map((item) => item.code))].sort()).toEqual([
-      "asyncPrimary.type-escapes",
       "asyncRaw.type-escapes",
       "primary.path-fragment-pseudo-resource",
-      "primary.type-escapes",
       "raw.type-escapes",
     ].sort());
     const quality = gatePublicSdkSurface(api, files);
     expect([...new Set(quality.mismatches.map((item) => item.code))].sort()).toEqual([
-      "asyncPrimary.type-escapes",
       "asyncRaw.type-escapes",
       "primary.path-fragment-pseudo-resource",
-      "primary.type-escapes",
       "raw.type-escapes",
     ].sort());
   });
@@ -463,8 +528,11 @@ describe("public SDK quality surface", () => {
     const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
     const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
     const source = files[artifact]!;
-    const assignment = `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`;
-    expect(source).toContain(assignment);
+    const assignment = [
+      `        self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = ${target.semantic.py.resourceClass}(self)\n`,
+      `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`,
+    ].find((candidate) => source.includes(candidate));
+    expect(assignment).toBeTruthy();
     const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment, "") }, plan);
     const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
@@ -497,11 +565,36 @@ describe("public SDK quality surface", () => {
       ...files,
       "dist/sdk.d.mts": declaration.replace(helper!, "        paginate: string;"),
     });
-    const list = manifest.operations.find((operation) => operation.operationRef === "listCustomers")!;
+    const list = manifest.operations.find((operation) => operation.operationRef === "listOrders")!;
     expect(list.capabilities.pagination.present).toBe(false);
     expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
-      operationRef: "listCustomers",
+      operationRef: "listOrders",
       code: "pagination",
     }));
+  });
+
+  it("follows explicit IR pagination authority for body and complete-list operations", () => {
+    const api = parseOpenApi("body-pages.json", bodyPaginationSpec());
+    const manifests = buildPublicSurfaceManifests(api, generateSurfaces(api).files);
+    for (const manifest of manifests) {
+      const paginated = manifest.operations.find((operation) => operation.operationRef === "listThings")!;
+      const complete = manifest.operations.find((operation) => operation.operationRef === "listSingles")!;
+      expect(paginated.capabilities.pagination.present).toBe(true);
+      expect(paginated.capabilities.pagination.coordinates.length).toBeGreaterThan(0);
+      expect(complete.capabilities.pagination).toEqual({ present: false, coordinates: [] });
+    }
+  });
+
+  it("accepts Whop getUser returning a structured User with explicit free-form leaves", () => {
+    const api = parseOpenApi(whopPath, readFileSync(whopPath, "utf8"));
+    const gate = gatePublicSdkSurface(api, generateSurfaces(api).files);
+    const ts = gate.manifests.find((manifest) => manifest.language === "typescript")!;
+    const getUser = ts.operations.find((operation) => operation.operationRef === "getUser")!;
+    expect(getUser.primary.returnType).toContain("User");
+    expect(getUser.primary.returnTypeEscapes).toContain("unknown");
+    expect(gate.mismatches.filter((finding) =>
+      finding.operationRef === "getUser"
+      && (finding.code.endsWith("type-escapes") || finding.code.endsWith("return-type"))),
+    ).toEqual([]);
   });
 });

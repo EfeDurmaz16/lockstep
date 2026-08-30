@@ -519,16 +519,14 @@ function typeScriptInspection(declarationText: string, client: string, coordinat
   const clientSymbol = moduleSymbol
     ? checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.getName() === client)
     : undefined;
-  const constructors = clientSymbol?.valueDeclaration
-    ? checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(clientSymbol, clientSymbol.valueDeclaration), ts.SignatureKind.Construct)
-    : [];
-  const clientAuth = Boolean(constructors[0]?.parameters.some((parameter) => {
-    if (parameter.getName() === "auth" || parameter.getName() === "token") return true;
-    const declarationNode = parameter.valueDeclaration ?? parameter.declarations?.[0];
-    if (!declarationNode) return false;
-    const type = checker.getTypeOfSymbolAtLocation(parameter, declarationNode);
-    return Boolean(type.getProperty("auth") || type.getProperty("token"));
-  }));
+  const typeCarriesAuth = (type: ts.Type): boolean => Boolean(type.getProperty("auth") || type.getProperty("token"));
+  const clientAuth = Boolean(clientSymbol?.declarations?.some((clientDeclaration) =>
+    ts.isClassDeclaration(clientDeclaration) && clientDeclaration.members.some((member) =>
+      ts.isConstructorDeclaration(member) && member.parameters.some((parameter) => {
+        if (ts.isIdentifier(parameter.name) && (parameter.name.text === "auth" || parameter.name.text === "token")) return true;
+        return Boolean(parameter.type && typeCarriesAuth(checker.getTypeFromTypeNode(parameter.type)));
+      })),
+  ));
   return { completions, inspect, exported, clientAuth, diagnostics: sortedUnique(declarationDiagnostics) };
 }
 
@@ -573,19 +571,24 @@ function isExpectedPageable(
   api: ApiIR,
   op: Operation,
 ): boolean {
-  if (op.kind !== "list" || op.pathParams.length > 0 || op.stream || (op.body && (op.bodyRequired || op.graphql))) return false;
+  if (!op.pagination || op.kind !== "list" || op.pathParams.length > 0 || op.stream || op.graphql) return false;
+  if (op.pagination.location === "body") {
+    if (op.bodyEncoding !== undefined && op.bodyEncoding !== "json") return false;
+  } else if (op.body && op.bodyRequired) {
+    return false;
+  }
   const direct = unionArraySchema(op.success, api.schemas);
   if (direct) return true;
-  const path = op.pagination?.itemsPath ?? listItemsPath(op.success, api.schemas);
+  const path = op.pagination.itemsPath ?? listItemsPath(op.success, api.schemas);
   let current = op.success;
   if (path !== "$") {
     for (const segment of path.replace(/^\$\.?/, "").split(".").filter(Boolean)) {
       const field = asObject(current, api.schemas)?.properties[segment];
-      if (!field) return Boolean(op.pagination);
+      if (!field) return false;
       current = field;
     }
   }
-  return Boolean(op.pagination) || Boolean(unionArraySchema(current, api.schemas));
+  return true;
 }
 
 function expectedStreamCoordinates(
@@ -1061,16 +1064,17 @@ function resolvedSchema(api: ApiIR, schema: Schema | undefined, seen = new Set<s
   return resolvedSchema(api, target, next);
 }
 
-function explicitlyFreeForm(api: ApiIR, schema: Schema | undefined, seen = new Set<Schema>()): boolean {
+function schemaContainsFreeForm(api: ApiIR, schema: Schema | undefined, seen = new Set<Schema>()): boolean {
   const current = resolvedSchema(api, schema);
   if (!current || seen.has(current)) return false;
   seen.add(current);
   if (current.kind === "any") return true;
   if (current.kind === "object") {
-    return current.additional && Object.keys(current.properties).length === 0;
+    return current.additional
+      || Object.values(current.properties).some((property) => schemaContainsFreeForm(api, property, new Set(seen)));
   }
-  if (current.kind === "array") return explicitlyFreeForm(api, current.items, seen);
-  if (current.kind === "union") return current.variants.some((variant) => explicitlyFreeForm(api, variant, seen));
+  if (current.kind === "array") return schemaContainsFreeForm(api, current.items, new Set(seen));
+  if (current.kind === "union") return current.variants.some((variant) => schemaContainsFreeForm(api, variant, new Set(seen)));
   return false;
 }
 
@@ -1100,10 +1104,10 @@ function parameterAllowsUnknown(api: ApiIR, op: Operation, parameter: PublicSurf
     const body = resolvedSchema(api, op.body);
     return body?.kind === "object" && body.additional;
   }
-  if (parameter.name === "query") return op.queryParams.some((item) => explicitlyFreeForm(api, item.schema));
-  if (parameter.name === "headers") return op.headerParams.some((item) => explicitlyFreeForm(api, item.schema));
-  if (parameter.name === "cookies") return op.cookieParams.some((item) => explicitlyFreeForm(api, item.schema));
-  return explicitlyFreeForm(api, schemaForParameter(api, op, parameter));
+  if (parameter.name === "query") return op.queryParams.some((item) => schemaContainsFreeForm(api, item.schema));
+  if (parameter.name === "headers") return op.headerParams.some((item) => schemaContainsFreeForm(api, item.schema));
+  if (parameter.name === "cookies") return op.cookieParams.some((item) => schemaContainsFreeForm(api, item.schema));
+  return schemaContainsFreeForm(api, schemaForParameter(api, op, parameter));
 }
 
 function disallowedEscapes(
@@ -1114,7 +1118,7 @@ function disallowedEscapes(
 }
 
 function operationAllowsLooseReturn(api: ApiIR, op: Operation): boolean {
-  return !op.stream && (op.successStatus === 204 || explicitlyFreeForm(api, op.success));
+  return !op.stream && (op.successStatus === 204 || schemaContainsFreeForm(api, op.success));
 }
 
 type SurfaceTypeKind = "string" | "number" | "integer" | "boolean" | "array" | "structured" | "free-form";
@@ -1144,6 +1148,7 @@ function inspectedTypeKinds(type: string, language: PublicSurfaceLanguage): Set<
     if (/\bnumber\b/.test(type)) kinds.add("number");
     if (/\bboolean\b/.test(type)) kinds.add("boolean");
     if (/\b(?:Record|Map|RequestOptions)\b|\{/.test(type)) kinds.add("structured");
+    if (/\b(?:any|unknown)\b/.test(type)) kinds.add("free-form");
   } else {
     if (/\b(?:list|List|Sequence|Iterable|Iterator|AsyncIterable|AsyncIterator)\s*\[/.test(type)) kinds.add("array");
     if (/\bstr\b/.test(type) || /\bLiteral\s*\[/.test(type)) kinds.add("string");
@@ -1151,6 +1156,7 @@ function inspectedTypeKinds(type: string, language: PublicSurfaceLanguage): Set<
     if (/\bint\b/.test(type)) kinds.add("integer");
     if (/\bbool\b/.test(type)) kinds.add("boolean");
     if (/\b(?:dict|Dict|Mapping|TypedDict|RequestOptions)\b/.test(type)) kinds.add("structured");
+    if (/\b(?:Any|object)\b/.test(type)) kinds.add("free-form");
   }
   if (kinds.size === 0 && type) kinds.add("structured");
   return kinds;
