@@ -1113,6 +1113,10 @@ function disallowedEscapes(
   return escapes.filter((escape) => escape === "SimpleNamespace" || !allowFreeForm);
 }
 
+function operationAllowsLooseReturn(api: ApiIR, op: Operation): boolean {
+  return !op.stream && (op.successStatus === 204 || explicitlyFreeForm(api, op.success));
+}
+
 type SurfaceTypeKind = "string" | "number" | "integer" | "boolean" | "array" | "structured" | "free-form";
 
 function schemaTypeKinds(api: ApiIR, schema: Schema | undefined, seen = new Set<Schema>()): Set<SurfaceTypeKind> {
@@ -1234,7 +1238,7 @@ function compareCallable(
     disallowedEscapes(parameter.typeEscapes, !op.stream && parameterAllowsUnknown(api, op, parameter))
       .map((escape) => `${parameter.name}:${escape}`),
   );
-  const returnEscapes = disallowedEscapes(actual.returnTypeEscapes, !op.stream && explicitlyFreeForm(api, op.success))
+  const returnEscapes = disallowedEscapes(actual.returnTypeEscapes, operationAllowsLooseReturn(api, op))
     .map((escape) => `return:${escape}`);
   const typeEscapes = sortedUnique([...parameterEscapes, ...returnEscapes]);
   if (typeEscapes.length) mismatch(mismatches, language, `${label}.type-escapes`, [], typeEscapes, ref);
@@ -1330,6 +1334,26 @@ function comparePrimaryErgonomics(
   }
 }
 
+function isOperationSpecificTypescriptRequest(
+  api: ApiIR,
+  op: Operation,
+  parameters: readonly PublicSurfaceParameter[],
+): boolean {
+  if (parameters.length !== 1) return false;
+  const parameter = parameters[0]!;
+  const namedContainer = TYPESCRIPT_REQUEST_OBJECT_NAMES.has(parameter.name);
+  const soleWireObject = parameter.location === "body" || parameter.location === "query";
+  if (!namedContainer && !soleWireObject) return false;
+  const expectedKinds = expectedParameterTypeKinds(api, op, parameter);
+  const actualKinds = inspectedTypeKinds(parameter.type, "typescript");
+  const objectShaped = actualKinds.has("structured") || expectedKinds.has("free-form");
+  const looseEscapes = disallowedEscapes(
+    parameter.typeEscapes,
+    parameterAllowsUnknown(api, op, parameter),
+  );
+  return objectShaped && looseEscapes.length === 0;
+}
+
 function documentedParameterNames(api: ApiIR, op: Operation, actual: PublicSurfaceCallable): string[] {
   const describedWireNames = new Set([
     ...op.pathParams,
@@ -1394,11 +1418,17 @@ export function comparePublicSurfaceManifest(
       const primaryParameters = typescriptPrimaryExpectedParameters(rawParameters, actual.primary.parameters);
       compareCallable(mismatches, manifest.language, row.ref, "primary", actual.primary, `client.${row.plan.semantic.ts.resource}.${row.plan.semantic.ts.method}`, primaryParameters, api, row.op);
       compareCallable(mismatches, manifest.language, row.ref, "raw", actual.raw, `client.raw.${row.plan.raw.ts}`, rawParameters, api, row.op);
-      const positional = actual.primary.parameters
-        .filter((parameter) => parameter.location !== "path" && parameter.location !== "control")
-        .map((parameter) => parameter.name);
-      if (positional.length && !(positional.length === 1 && TYPESCRIPT_REQUEST_OBJECT_NAMES.has(positional[0]!))) {
-        mismatch(mismatches, manifest.language, "primary.positional-request-parameters", "one named request object", positional, row.ref);
+      const wireParameters = actual.primary.parameters
+        .filter((parameter) => parameter.location !== "path" && parameter.location !== "control");
+      if (wireParameters.length && !isOperationSpecificTypescriptRequest(api, row.op, wireParameters)) {
+        mismatch(
+          mismatches,
+          manifest.language,
+          "primary.positional-request-parameters",
+          "one typed operation-specific request object",
+          wireParameters.map((parameter) => ({ name: parameter.name, location: parameter.location, type: parameter.type })),
+          row.ref,
+        );
       }
     } else {
       const primaryParameters = pythonPrimaryExpectedParameters(row.op, row.plan);

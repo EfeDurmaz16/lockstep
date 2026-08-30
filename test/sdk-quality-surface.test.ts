@@ -183,7 +183,6 @@ describe("public SDK quality surface", () => {
     const pyComparison = comparePublicSurfaceManifest(api, py);
     expect([...new Set(tsComparison.mismatches.map((item) => item.code))].sort()).toEqual([
       "primary.path-fragment-pseudo-resource",
-      "primary.positional-request-parameters",
     ].sort());
     expect([...new Set(pyComparison.mismatches.map((item) => item.code))].sort()).toEqual([
       "asyncPrimary.type-escapes",
@@ -197,7 +196,6 @@ describe("public SDK quality surface", () => {
       "asyncPrimary.type-escapes",
       "asyncRaw.type-escapes",
       "primary.path-fragment-pseudo-resource",
-      "primary.positional-request-parameters",
       "primary.type-escapes",
       "raw.type-escapes",
     ].sort());
@@ -339,6 +337,11 @@ describe("public SDK quality surface", () => {
     const api = parseOpenApi("named-request.json", namedRequestSpec());
     const files = generateSurfaces(api).files;
     const declaration = files["dist/sdk.d.mts"]!;
+    const splitManifest = inspectTypeScriptPublicSurface(api, files);
+    expect(comparePublicSurfaceManifest(api, splitManifest).mismatches).toContainEqual(expect.objectContaining({
+      operationRef: "createWidget",
+      code: "primary.positional-request-parameters",
+    }));
     const current = "        create: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
     const replacement = "        create: (request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
     expect(declaration).toContain(current);
@@ -352,6 +355,69 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ name: "opts", location: "control", required: false }),
     ]);
     expect(comparePublicSurfaceManifest(api, manifest)).toEqual({ ok: true, mismatches: [] });
+  });
+
+  it("accepts sole typed body and query objects but rejects a structured loose bag", () => {
+    const { api, files } = harbor();
+    const baseline = inspectTypeScriptPublicSurface(api, files);
+    const comparison = comparePublicSurfaceManifest(api, baseline);
+    for (const operationRef of ["createCustomer", "listOrders"]) {
+      expect(comparison.mismatches).not.toContainEqual(expect.objectContaining({
+        operationRef,
+        code: "primary.positional-request-parameters",
+      }));
+    }
+
+    const declaration = files["dist/sdk.d.mts"]!;
+    const current = "        list: (query?: OrdersListParams, opts?: RequestOptions) => Promise<OrderPage> & APIPromise<OrderPage>;";
+    const changed = "        list: (query?: unknown, opts?: RequestOptions) => Promise<OrderPage> & APIPromise<OrderPage>;";
+    expect(declaration).toContain(current);
+    const loose = inspectTypeScriptPublicSurface(api, {
+      ...files,
+      "dist/sdk.d.mts": declaration.replace(current, changed),
+    });
+    expect(comparePublicSurfaceManifest(api, loose).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operationRef: "listOrders", code: "primary.type-escapes" }),
+      expect.objectContaining({ operationRef: "listOrders", code: "primary.positional-request-parameters" }),
+    ]));
+  });
+
+  it("does not reject explicit free-form or no-content response types", () => {
+    const cases = [
+      {
+        name: "no-content",
+        status: "204",
+        operationId: "deleteWidget",
+        method: "delete",
+      },
+      {
+        name: "bodyless-accepted",
+        status: "202",
+        operationId: "checkWidget",
+        method: "get",
+      },
+    ] as const;
+    for (const item of cases) {
+      const spec = JSON.stringify({
+        openapi: "3.0.3",
+        info: { title: `${item.name} probe`, version: "1" },
+        paths: {
+          "/widgets/{id}": {
+            [item.method]: {
+              operationId: item.operationId,
+              summary: item.name,
+              parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+              responses: { [item.status]: { description: item.name } },
+            },
+          },
+        },
+      });
+      const api = parseOpenApi(`${item.name}.json`, spec);
+      const gate = gatePublicSdkSurface(api, generateSurfaces(api).files);
+      const typeEscapeFindings = gate.mismatches.filter((finding) =>
+        finding.operationRef === item.operationId && finding.code.endsWith("type-escapes"));
+      expect(typeEscapeFindings, JSON.stringify(typeEscapeFindings)).toEqual([]);
+    }
   });
 
   it("rejects concrete type drift in TypeScript and Python annotations", () => {
