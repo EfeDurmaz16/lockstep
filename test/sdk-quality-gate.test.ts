@@ -8,9 +8,11 @@ import { generateSurfaces } from "../src/generate.js";
 import {
   SDK_QUALITY_CHECK_IDS,
   SDK_QUALITY_ARTIFACT_CHECK_IDS,
+  PUBLIC_SDK_SURFACE_CHECK_IDS,
   captureSdkQualityGolden,
   formatSdkQualityReport,
   runSdkQualityGate,
+  publicSdkSurfaceValidation,
   type SdkQualityGolden,
   type SdkQualityRegistry,
   type SdkSurfaceValidator,
@@ -57,11 +59,7 @@ function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-const surfaceValidator: SdkSurfaceValidator = ({ api }) => ({
-  ok: true,
-  checkIds: ["surface.files.present", "surface.manifest.equals-ir", "surface.operations.unique"],
-  evidence: `${api.source.operationCount} operation identities agree with the generated surface manifest`,
-});
+const surfaceValidator: SdkSurfaceValidator = publicSdkSurfaceValidation;
 
 function passingArtifactProof(outputDir: string): ArtifactProofReport {
   const release = JSON.parse(readFileSync(join(outputDir, "release-manifest.json"), "utf8")) as {
@@ -115,6 +113,7 @@ describe("deterministic all-kit SDK quality gate", () => {
 
     expect(report.ok).toBe(true);
     expect(SDK_QUALITY_ARTIFACT_CHECK_IDS).toBe(ARTIFACT_CHECK_IDS);
+    expect(readGolden(fixture.root, fixture.goldenPath).kits[0]?.surfaceCheckIds).toEqual(PUBLIC_SDK_SURFACE_CHECK_IDS);
     expect(report.corpus).toMatchObject({ unchangedIds: ["example.demo"], addedIds: [], removedIds: [] });
     expect(report.kits[0]?.checks.map((check) => check.id)).toEqual(SDK_QUALITY_CHECK_IDS);
     expect(report.kits[0]?.checks.every((check) => check.status === "passed")).toBe(true);

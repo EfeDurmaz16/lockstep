@@ -40,6 +40,7 @@ Lab
   stats <openapi-or-ir>
   campaign [--sanitize] [--limit N]
   generation-lab [--limit N] [--only id] [--skip-runtime] [--claims-max-ops N]
+  quality-pass [--json]
   drift
   live
   bakeoff
@@ -296,6 +297,13 @@ Prints per-surface and total scores plus failing rule ids.
 --baseline generates the local scoring set, scores the five exemplar
 packages if present under experiments/dx-score/vendor, and writes
 experiments/dx-score/REPORT.md. Lab command.
+`,
+  "quality-pass": `lockstep quality-pass [--json]
+
+Regenerate every registered kit twice, compare byte identity with the
+reviewed golden corpus, inspect the sold TypeScript and Python public
+surfaces, and replay artifact proofs bound to the exact output hashes.
+This internal production gate never invokes a model or edits a kit.
 `,
 };
 

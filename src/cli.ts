@@ -19,6 +19,7 @@ import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./h
 import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
 import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
+import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js";
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
@@ -705,6 +706,11 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatLabSummary(summary));
     return;
+  }
+  if (command === "quality-pass") {
+    const report = runSdkQualityGate(process.cwd());
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatSdkQualityReport(report));
+    process.exit(report.ok ? 0 : 1);
   }
   if (command === "kit-benchmark") {
     const result = await runKitBenchmark();

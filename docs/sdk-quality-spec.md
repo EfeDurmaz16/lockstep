@@ -2,7 +2,13 @@
 
 This protocol is an offline promotion gate for generated SDK artifacts. It prepares a blind, replayable review. It does not run a model during `generate`, `check`, or `publish`, and a model never edits a sold artifact.
 
-The implementation is library-only in `src/sdk-quality-review.ts`. It intentionally has no CLI, generation, check, or publication integration.
+The blind review implementation is library-only in `src/sdk-quality-review.ts`. It intentionally has no model invocation in the CLI, generation, check, or publication paths.
+
+## Deterministic production gate
+
+`pnpm quality:check` runs the hidden `lockstep quality-pass` command. It regenerates every registered kit twice into distinct empty directories, compares the complete trees byte for byte, inspects the sold TypeScript and Python declarations, and verifies the reviewed golden identity. The stored cold-install proof is accepted only when its hash remains bound to the exact generated artifact manifest.
+
+This command is credential-free and model-free. It never promotes a changed golden, accepts a finding, or edits generated output. Golden capture remains a separate reviewed production action that executes the complete artifact proof for every kit.
 
 ## Authority and state
 

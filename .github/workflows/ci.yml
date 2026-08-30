@@ -25,6 +25,7 @@ jobs:
       - run: LOCKSTEP_WHOP_PACKAGE_TEST=1 pnpm exec vitest run test/whop-adapter-contract.test.ts
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm quality:check
       - run: pnpm lockstep help
       - run: pnpm lockstep inspect
       - run: pnpm lockstep generate

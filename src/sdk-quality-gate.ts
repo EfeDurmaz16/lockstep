@@ -25,6 +25,7 @@ import { parseLockfile, type Lockfile } from "./lockfile.js";
 import { parseOpenApi } from "./parse.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
+import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
 import { writeGenerated } from "./write.js";
 
 export const SDK_QUALITY_CHECK_IDS = [
@@ -435,20 +436,37 @@ function validateSurfaceResult(result: SdkSurfaceValidation): SdkSurfaceValidati
   return { ...result, checkIds: ids };
 }
 
-function builtInSurfaceValidation(context: SdkSurfaceValidationContext): SdkSurfaceValidation {
+export const PUBLIC_SDK_SURFACE_CHECK_IDS = [
+  "public-surface.capabilities",
+  "public-surface.documentation",
+  "public-surface.naming",
+  "public-surface.python.call-signatures",
+  "public-surface.python.types",
+  "public-surface.sync-async-parity",
+  "public-surface.typescript.call-signatures",
+  "public-surface.typescript.types",
+] as const;
+
+export function publicSdkSurfaceValidation(context: SdkSurfaceValidationContext): SdkSurfaceValidation {
+  const plan = buildSurfacePlan(context.api);
   const text = context.files["surface-manifest.json"];
   if (!text) throw new Error("surface-manifest.json is missing");
-  const expected = `${JSON.stringify(buildSurfacePlan(context.api), null, 2)}\n`;
-  if (text !== expected) throw new Error("surface manifest differs from IR-derived surface plan");
-  const required = ["sdk.ts", "sdk.py", "cli.ts", "mcp.ts", "README.md"];
-  const missing = required.filter((path) => !(path in context.files));
-  if (missing.length) throw new Error(`surface files missing: ${missing.join(", ")}`);
-  const ids = operationIds(context.api);
-  if (new Set(ids).size !== ids.length) throw new Error("surface operation identities are not unique");
+  if (text !== `${JSON.stringify(plan, null, 2)}\n`) throw new Error("surface manifest differs from IR-derived surface plan");
+  const result = gatePublicSdkSurface(context.api, context.files, plan);
+  if (!result.ok) {
+    const evidence = result.mismatches
+      .map((item) => `${item.language}:${item.operationRef ?? "manifest"}:${item.code}`)
+      .join(", ");
+    return {
+      ok: false,
+      checkIds: PUBLIC_SDK_SURFACE_CHECK_IDS,
+      evidence: `public SDK surface failed with ${result.mismatches.length} mismatches: ${evidence}`,
+    };
+  }
   return {
     ok: true,
-    checkIds: ["surface.files.present", "surface.manifest.equals-ir", "surface.operations.unique"],
-    evidence: `${ids.length} operation identities agree with the generated surface manifest`,
+    checkIds: PUBLIC_SDK_SURFACE_CHECK_IDS,
+    evidence: `${result.manifests.length} sold SDK manifests and ${plan.operations.length} operation contracts passed`,
   };
 }
 
@@ -681,7 +699,7 @@ function evaluateKit(
     try {
       if (!firstFiles || !api) throw new Error("generated files and IR are required");
       if (options.mode === "promotion" && !options.surfaceValidator) throw new Error("promotion mode requires an external surface validator");
-      const validator = options.surfaceValidator ?? builtInSurfaceValidation;
+      const validator = options.surfaceValidator ?? publicSdkSurfaceValidation;
       const validation = validateSurfaceResult(validator({ id: entry.id, repoRoot, outputDir: firstDir, api, files: firstFiles }));
       surfaceCheckIds = [...validation.checkIds];
       record(passedCheck("surface.contract", validation.evidence));
@@ -881,11 +899,11 @@ export function captureSdkQualityGolden(
       surfaceValidator,
       artifactProofRunner,
     });
-    if (!evaluated.snapshot) throw new Error(`${entry.id} could not produce a complete golden snapshot`);
     const required = evaluated.result.checks.filter((check) => check.id !== "golden.identity" && check.id !== "golden.files");
     if (required.some((check) => check.status === "failed")) {
       throw new Error(`${entry.id} failed capture: ${required.filter((check) => check.status === "failed").map((check) => check.evidence).join("; ")}`);
     }
+    if (!evaluated.snapshot) throw new Error(`${entry.id} could not produce a complete golden snapshot`);
     return evaluated.snapshot;
   });
   return { format: 1, kits };
