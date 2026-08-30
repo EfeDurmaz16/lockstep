@@ -4,7 +4,6 @@
   "mode": "live",
   "spec": "openapi.yaml",
   "scenarios": "scenarios/harbor.yaml",
-  "token": "harbor_test_key",
   "tokenEnv": "LOCKSTEP_TOKEN",
   "includeGenerated": true,
   "clients": [
@@ -16,7 +15,8 @@
       "className": "HarborClient",
       "kind": "published",
       "version": "0.1.0",
-      "released": "2026-01-15"
+      "released": "2026-01-15",
+      "provenance": { "ecosystem": "local", "artifact": "clients/typescript" }
     },
     {
       "id": "published-py",
@@ -25,9 +25,20 @@
       "path": "clients/python/sdk.py",
       "className": "HarborClient",
       "kind": "published",
-      "package": "harbor-sdk",
       "version": "0.1.0",
-      "released": "2026-01-15"
+      "released": "2026-01-15",
+      "provenance": { "ecosystem": "local", "artifact": "clients/python" }
     }
-  ]
+  ],
+  "regressionCi": {
+    "installCommand": "pnpm install --frozen-lockfile",
+    "buildCommand": "pnpm build",
+    "auditCommand": "pnpm lockstep",
+    "nodeVersion": "26.7.0",
+    "pythonVersion": "3.9.18",
+    "baseUrlEnv": "LOCKSTEP_BASE_URL",
+    "baseUrlSecret": "LOCKSTEP_BASE_URL",
+    "tokenSecret": "LOCKSTEP_TOKEN",
+    "environment": "audit-sandbox"
+  }
 }

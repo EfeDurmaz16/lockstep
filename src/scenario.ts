@@ -19,6 +19,7 @@ export interface ScenarioStep {
 }
 
 export interface Scenario {
+  id?: string;
   name: string;
   description?: string;
   auth?: boolean;
@@ -43,9 +44,19 @@ export interface ClientTarget {
   version?: string;
   released?: string;
   callStyle?: "lockstep" | "kwargs";
+  provenance?:
+    | { ecosystem: "local"; artifact: string }
+    | {
+        ecosystem: "npm" | "pypi";
+        lockfile: string;
+        artifact: string;
+        metadata: string;
+        integrity: string;
+      };
 }
 
 export interface ScenarioRun {
+  scenarioId?: string;
   scenario: string;
   steps: Step[];
   report: ConformanceReport;
@@ -118,6 +129,7 @@ export function substitute<T>(value: T, bindings: Record<string, unknown>): T {
 
 export function resolveSteps(scenario: Scenario, bindings: Record<string, unknown>): Step[] {
   return scenario.steps.map((step, index) => ({
+    id: step.id,
     name: step.name ?? step.id ?? `${scenario.name}:${index + 1}`,
     operationId: step.operation,
     args: substitute(step.args ?? {}, bindings),
@@ -193,9 +205,9 @@ export async function executeScenario(
     }
   }
   return {
+    scenarioId: scenario.id,
     scenario: scenario.name,
     steps: resolved,
     report: compare(http, others, ir.schemas, scenario.ignore ?? []),
   };
 }
-

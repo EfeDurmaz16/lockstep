@@ -37,6 +37,7 @@ const HARNESS_DID_NOT_RUN_RE =
   /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i;
 
 export interface Step {
+  id?: string;
   name: string;
   operationId: string;
   args: Record<string, unknown>;
@@ -71,6 +72,8 @@ export interface ResponseTrace {
 export interface Observation {
   surface: Surface;
   step: string;
+  stepId?: string;
+  operationId?: string;
   ok: boolean;
   status?: number;
   value?: unknown;
@@ -93,6 +96,8 @@ export interface Observation {
 
 export interface Mismatch {
   step: string;
+  stepId?: string;
+  operationId?: string;
   surface: Surface;
   expected: unknown;
   observed: unknown;
@@ -287,6 +292,8 @@ export async function runHttp(
       out.push({
         surface: "http",
         step: step.name,
+        stepId: step.id,
+        operationId: step.operationId,
         ok: response.ok,
         status: response.status,
         value,
@@ -302,6 +309,8 @@ export async function runHttp(
       out.push({
         surface: "http",
         step: step.name,
+        stepId: step.id,
+        operationId: step.operationId,
         ok: false,
         error: error instanceof Error ? error.message : String(error),
         request,
@@ -311,8 +320,8 @@ export async function runHttp(
   return out;
 }
 
-function loadableSdk(sdkPath: string): string {
-  if (!sdkPath.endsWith(".ts")) return sdkPath;
+function loadableSdk(sdkPath: string): { path: string; cleanup: () => void } {
+  if (!sdkPath.endsWith(".ts")) return { path: sdkPath, cleanup: () => {} };
   const source = ts.sys.readFile(sdkPath);
   if (!source) throw new Error(`cannot read ${sdkPath}`);
   const js = ts.transpileModule(source, {
@@ -322,10 +331,19 @@ function loadableSdk(sdkPath: string): string {
     },
     fileName: sdkPath,
   }).outputText;
-  const out = join(dirname(sdkPath), ".sdk.js");
+  const out = join(dirname(sdkPath), `.lockstep-sdk-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.mjs`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, js);
-  return out;
+  return {
+    path: out,
+    cleanup: () => {
+      try {
+        unlinkSync(out);
+      } catch {
+        /* already gone */
+      }
+    },
+  };
 }
 
 function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTrace {
@@ -377,7 +395,13 @@ export async function runTs(
   baseUrlOrOptions: string | RunOptions,
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
-  const mod = await import(pathToFileURL(loadableSdk(sdkPath)).href);
+  const loadable = loadableSdk(sdkPath);
+  let mod: Record<string, unknown>;
+  try {
+    mod = await import(pathToFileURL(loadable.path).href) as Record<string, unknown>;
+  } finally {
+    loadable.cleanup();
+  }
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   const client = new Client({ baseUrl: options.baseUrl, token: options.token });
   const out: Observation[] = [];
@@ -418,6 +442,8 @@ export async function runTs(
       out.push({
         surface: "ts",
         step: step.name,
+        stepId: step.id,
+        operationId: step.operationId,
         ok: true,
         status: wire?.status,
         value,
@@ -449,6 +475,8 @@ export async function runTs(
       out.push({
         surface: "ts",
         step: step.name,
+        stepId: step.id,
+        operationId: step.operationId,
         ok: false,
         status,
         error: error instanceof Error ? error.message : String(error),
@@ -600,6 +628,7 @@ print(json.dumps(out, default=as_jsonable))
       stdio: ["pipe", "pipe", "pipe"],
       env: {
         ...process.env,
+        PYTHONDONTWRITEBYTECODE: "1",
         LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
         ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
       },
@@ -617,6 +646,8 @@ print(json.dumps(out, default=as_jsonable))
         steps.map((step) => ({
           surface: "py" as const,
           step: step.name,
+          stepId: step.id,
+          operationId: step.operationId,
           ok: false,
           error: stderr || "python3 timed out",
           request: plannedRequest(api, step, options),
@@ -644,6 +675,8 @@ print(json.dumps(out, default=as_jsonable))
           steps.map((step) => ({
             surface: "py" as const,
             step: step.name,
+            stepId: step.id,
+            operationId: step.operationId,
             ok: false,
             error: firstErrorLine(stderr || stdout || "python3 failed"),
           })),
@@ -657,6 +690,8 @@ print(json.dumps(out, default=as_jsonable))
           const wire = Array.isArray(row.wire) ? row.wire[0] : undefined;
           return {
             ...row,
+            stepId: steps[index]?.id,
+            operationId: steps[index]?.operationId,
             expectStatus: steps[index]?.expectStatus,
             status: row.status ?? wire?.status,
             request: requestFromWire(wire, planned, row.request),
@@ -679,7 +714,11 @@ export function compare(
   const mismatches: Mismatch[] = [];
   const observations = [...oracle, ...others];
   for (const observed of others) {
-    const expected = oracle.find((item) => item.step === observed.step);
+    const expected = oracle.find((item) =>
+      observed.stepId && item.stepId
+        ? item.stepId === observed.stepId && item.operationId === observed.operationId
+        : item.step === observed.step,
+    );
     if (!expected) continue;
     const requestCause = requestDiff(expected, observed, ignore);
     if (requestCause) {
@@ -880,6 +919,8 @@ function makeMismatch(expected: Observation, observed: Observation, cause: strin
       : { expected: expected.value, observed: observed.value ?? observed.error };
   return {
     step: observed.step,
+    stepId: observed.stepId,
+    operationId: observed.operationId,
     surface: observed.surface,
     expected: values.expected,
     observed: values.observed,
