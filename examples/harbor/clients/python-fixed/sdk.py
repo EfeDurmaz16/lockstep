@@ -14,14 +14,14 @@ class HarborClient:
         self.base_url = base_url.rstrip("/")
         self.token = token
 
-    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, object] | None = None, query: dict[str, object] | None = None, authenticated: bool = True) -> Any:
         url = self.base_url + path
         if query:
             encoded = urlencode({key: value for key, value in query.items() if value is not None})
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": "application/json"}
-        if self.token:
+        if authenticated and self.token:
             headers["authorization"] = f"Bearer {self.token}"
         data = None
         if body is not None:
@@ -38,7 +38,7 @@ class HarborClient:
             raise RuntimeError(f"{method} {path} failed: {error.code}") from error
 
     def getHealth(self):
-        return self._request("GET", "/v1/health")
+        return self._request("GET", "/v1/health", authenticated=False)
 
     def listCustomers(self):
         return self._request("GET", "/v1/customers")

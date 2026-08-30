@@ -1,7 +1,7 @@
 export class HarborClient {
   constructor(private readonly options: { baseUrl: string; token?: string }) {}
 
-  private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>): Promise<any> {
+  private async request(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, authenticated = true): Promise<any> {
     const root = this.options.baseUrl.replace(/\/$/, "");
     const url = new URL(root + (path.startsWith("/") ? path : `/${path}`));
     if (query) {
@@ -10,7 +10,7 @@ export class HarborClient {
       }
     }
     const headers: Record<string, string> = { accept: "application/json" };
-    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;
+    if (authenticated && this.options.token) headers.authorization = `Bearer ${this.options.token}`;
     if (body !== undefined) headers["content-type"] = "application/json";
     const response = await fetch(url, {
       method,
@@ -23,7 +23,7 @@ export class HarborClient {
   }
 
   async getHealth() {
-    return this.request("GET", "/v1/health");
+    return this.request("GET", "/v1/health", undefined, undefined, false);
   }
 
   async listCustomers() {

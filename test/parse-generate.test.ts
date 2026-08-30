@@ -54,7 +54,7 @@ describe("parse widget OpenAPI", () => {
     expect(get.success.required).toEqual(["id", "name"]);
     expect(get.errorStatuses).toContain(404);
     const files = generateSurfaces(multifile).files;
-    expect(files["sdk.ts"]).toContain("async getWidget");
+    expect(files["sdk.ts"]).toContain("getWidget(");
     expect(files["sdk.ts"]).not.toMatch(/widget\.yaml/);
   });
 
@@ -136,7 +136,7 @@ describe("generate", () => {
   it("types generated TypeScript request and resource namespaces", () => {
     const files = generateSurfaces(ir).files;
     const ts = files["sdk.ts"] ?? "";
-    expect(ts).toContain("private async request<T>");
+    expect(ts).toContain("private request<T>");
     expect(ts).toContain("Promise<T>");
     expect(ts).not.toContain("Promise<any>");
     expect(ts).toContain("users: {");
@@ -155,9 +155,9 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("def customers_list");
     expect(files["sdk.py"]).toContain("list=self.customers_list");
     expect(files["sdk.py"]).not.toContain("organizations:list");
-    expect(files["sdk.ts"]).toContain("async customers_list");
+    expect(files["sdk.ts"]).toContain("customers_list(");
     expect(files["sdk.ts"]).toContain(".prototype.health_2.bind(this)");
-    expect(files["sdk.ts"]).not.toMatch(/async customers:list/);
+    expect(files["sdk.ts"]).not.toMatch(/customers:list\(/);
     const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
     expect(raw["sdk.py"]).toContain("def customers:list");
   });
@@ -335,8 +335,8 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("export interface User");
     expect(files["sdk.ts"]).toContain("export interface NewUser");
-    expect(files["sdk.ts"]).toContain("async getUser(id: string, opts?: RequestOptions): Promise<User>");
-    expect(files["sdk.ts"]).toContain("async createUser(body: NewUser, opts?: RequestOptions): Promise<User>");
+    expect(files["sdk.ts"]).toContain("getUser(id: string, opts?: RequestOptions): APIPromise<User>");
+    expect(files["sdk.ts"]).toContain("createUser(body: NewUser, opts?: RequestOptions): APIPromise<User>");
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
     expect(files["sdk.py"]).toContain("class User(TypedDict)");
     expect(files["sdk.py"]).toContain("class NewUser(TypedDict)");
@@ -375,7 +375,7 @@ paths:
     const ts = generateSurfaces(tree).files["sdk.ts"] ?? "";
     expect(ts).toContain("export interface Node");
     expect(ts).toContain("child?: Node");
-    expect(ts).toContain("async getNode(id: string, opts?: RequestOptions): Promise<Node>");
+    expect(ts).toContain("getNode(id: string, opts?: RequestOptions): APIPromise<Node>");
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
     expect(py).toContain("class Node(TypedDict)");
     expect(py).toMatch(/child: NotRequired\[Node\]/);
@@ -478,7 +478,8 @@ paths:
     );
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
     expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
-    expect(py).toContain('if self._token:');
+    expect(py).toContain('_LEGACY_AUTH_SCHEME = "token"');
+    expect(py).toContain('"name": "access_token"');
     expect(py).toContain("self.token = TokenResource(self)");
     expect(py).not.toContain("SimpleNamespace");
     expect(py).not.toContain("if self.token:");
@@ -523,7 +524,7 @@ paths:
     const files = generateSurfaces(escaped).files;
     const sdk = files["sdk.ts"] ?? "";
     expect(strictSdkErrors(sdk)).toEqual([]);
-    expect(sdk).toContain("async getX(opts?: RequestOptions): Promise<Record<string, unknown>>");
+    expect(sdk).toContain("getX(opts?: RequestOptions): APIPromise<Record<string, unknown>>");
     expect(files["sdk.py"]).toContain("idempotency_key: Optional[str] = None) -> dict[str, object]:");
   });
 
@@ -533,9 +534,9 @@ paths:
     expect(ir.auth).toBe("apiKey");
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-API-Key" });
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain('headers["x-api-key"]');
+    expect(files["sdk.ts"]).toContain('"name":"X-API-Key"');
     expect(files["sdk.ts"]).not.toContain("Bearer ${this.options.token}");
-    expect(files["sdk.py"]).toContain('headers["x-api-key"]');
+    expect(files["sdk.py"]).toContain('"name": "X-API-Key"');
     expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
     expect(files["README.md"]).toContain("apiKey in header X-API-Key");
   });
@@ -561,8 +562,8 @@ paths:
 `,
     );
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py).toContain('headers["user-agent"] = self._token');
-    expect(py).not.toContain('headers["User-Agent"] = self._token');
+    expect(py).toContain('"name": "User-Agent"');
+    expect(py).toContain('auth_requirements=[{"schemes":[{"name":"UserAgent","scopes":[]}]}]');
   });
 
   it("promotes undeclared {param} segments into path params", () => {

@@ -170,10 +170,18 @@ const TASKS: BakeoffTask[] = [
       try {
         return await guest.customers.list();
       } catch (error) {
-        return { status: error && typeof error === "object" && "status" in error ? error.status : 0 };
+        return {
+          name: error && typeof error === "object" && "name" in error ? error.name : "",
+          status: error && typeof error === "object" && "status" in error ? error.status : -1,
+        };
       }
     }`,
-    check: (value) => (value && typeof value === "object" && (value as { status?: number }).status === 401 ? undefined : "expected 401 without token"),
+    check: (value) => {
+      const error = value as { name?: string; status?: number } | undefined;
+      return error?.name === "AuthProviderError" && error.status === 0
+        ? undefined
+        : "expected fail-closed auth before network";
+    },
   },
   {
     id: "t16",
@@ -430,7 +438,7 @@ export async function runMcpBakeoff(opts?: { root?: string; out?: string; keepSe
     outMd: "mcp-session.md",
     title: "Harbor code-mode MCP session",
     notes: [
-      "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
+      "Fixes from the transcript: execute sandbox exposes `Client` and `options`; a new client without credentials fails closed before network. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
       "Tool count unchanged: search + execute.",
     ],
     out: opts?.out,
@@ -462,7 +470,7 @@ export async function runPolarSliceBakeoff(opts?: { root?: string; out?: string;
 
 export function formatMcpSession(report: McpSessionReport, title = "Harbor code-mode MCP session", notes?: string[]): string {
   const extra = notes ?? [
-    "Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
+    "Fixes from the transcript: execute sandbox exposes `Client` and `options`; a new client without credentials fails closed before network. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.",
     "Tool count unchanged: search + execute.",
   ];
   return [
