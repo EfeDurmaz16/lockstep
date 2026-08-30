@@ -36,10 +36,10 @@ The two provenance relations are different types and cannot be relabeled after a
 - official `supermemory==3.59.0` wheel SHA-256;
 - the pinned API document SHA-256 referenced by the official pipeline metadata;
 - the generated Python artifact SHA-256 from the local delivery kit;
-- the 24 normalized operations mapped on both sides;
-- the reason this is `same-api`, not `same-spec`.
+- the 25 normalized operations mapped on both sides;
+- byte-identical pinned spec hashes for both sides, while keeping private generator configuration outside the claim.
 
-The 16 spec-only operations are outside the quality review set. Their absence may be intentional. This evidence does not support a claim that the generated client is better than Stainless or any commercial generator.
+The 15 spec-only operations are outside the quality review set. Their absence may be intentional. This evidence does not support a claim that the generated client is better than Stainless or any commercial generator.
 
 ## Bundle construction
 

@@ -321,11 +321,11 @@ describe("SDK quality provenance", () => {
     })).toThrow(/unknown fields/);
   });
 
-  it("parses the tracked pinned same-API pair", () => {
+  it("parses the tracked pinned same-spec pair", () => {
     const raw = JSON.parse(readFileSync(resolve("experiments/sdk-quality/supermemory-python-3.59.0/provenance.json"), "utf8"));
     const provenance = parseSdkQualityPairProvenance(raw);
-    expect(provenance.relation).toBe("same-api");
-    expect(provenance.commonOperations).toHaveLength(24);
+    expect(provenance.relation).toBe("same-spec");
+    expect(provenance.commonOperations).toHaveLength(25);
     expect(provenance.limitations.join(" ")).toMatch(/not a claim/i);
   });
 });
