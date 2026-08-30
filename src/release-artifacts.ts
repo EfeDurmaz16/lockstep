@@ -96,6 +96,7 @@ function sdistFiles(files: Record<string, string>, names: PackageNames, version:
     || path === "quickstart.py"
     || path === "quickstart_async.py"
     || path === "tests/smoke.py"
+    || path === "tests/typecheck.py"
     || path === "artifact-manifest.json"
     || path === "release-manifest.json"
     || path === "surface-manifest.json"

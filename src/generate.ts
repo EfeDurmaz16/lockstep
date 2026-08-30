@@ -561,7 +561,7 @@ function pyTypedDict(
     return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
   });
   return classOk
-    ? `class ${ident}(TypedDict):\n${fields.join("\n")}`
+    ? `class ${ident}(TypedDict):\n    \"\"\"Generated schema type.\"\"\"\n${fields.join("\n")}`
     : `${ident} = TypedDict(${JSON.stringify(ident)}, {\n${fields.join("\n")}\n})`;
 }
 
@@ -1783,6 +1783,7 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
+  const iteratorType = asyncMode ? "AsyncIterator[object]" : "Iterator[object]";
   const awaitList = asyncMode ? "await " : "";
   const yieldRows = (indent: number) => {
     const pad = " ".repeat(indent);
@@ -1793,29 +1794,35 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
     ? asyncMode
       ? `
 
-    ${def} ${deprecatedId}(self):
+    ${def} ${deprecatedId}(self) -> list[object]:
+        \"\"\"Collect every item from the generated paginator.\"\"\"
         return [row async for row in self.${id}()]`
       : `
 
-    ${def} ${deprecatedId}(self):
+    ${def} ${deprecatedId}(self) -> list[object]:
+        \"\"\"Collect every item from the generated paginator.\"\"\"
         return list(self.${id}())`
     : asyncMode
       ? `
 
-    ${def} ${deprecatedId}(self, ${queryArg}):
+    ${def} ${deprecatedId}(self, ${queryArg}) -> list[object]:
+        \"\"\"Collect every item from the generated paginator.\"\"\"
         return [row async for row in self.${id}(query)]`
       : `
 
-    ${def} ${deprecatedId}(self, ${queryArg}):
+    ${def} ${deprecatedId}(self, ${queryArg}) -> list[object]:
+        \"\"\"Collect every item from the generated paginator.\"\"\"
         return list(self.${id}(query))`;
   if (!op.pagination) {
     if (!op.queryParams.length) {
-      return `    ${def} ${id}(self):
+      return `    ${def} ${id}(self) -> ${iteratorType}:
+        \"\"\"Iterate through every item returned by this operation.\"\"\"
         page = ${awaitList}self.${list}()
         rows = ${rows}
 ${yieldRows(8)}${wrap}`;
     }
-    return `    ${def} ${id}(self, ${queryArg}):
+    return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+        \"\"\"Iterate through every item returned by this operation.\"\"\"
         page = ${awaitList}self.${list}(query)
         rows = ${rows}
 ${yieldRows(8)}${wrap}`;
@@ -1836,7 +1843,8 @@ ${yieldRows(8)}${wrap}`;
       : `            if not rows:
                 break
             page_no += 1`;
-    return `    ${def} ${id}(self, ${queryArg}):
+    return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+        \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         try:
             page_no = int(q.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
@@ -1868,7 +1876,8 @@ ${advance}${wrap}`;
     // An offset API carries no cursor on the wire: the client advances the offset
     // itself, by the rows it saw. Stops on an empty page, and on a short page when
     // the request carried a limit.
-    return `    ${def} ${id}(self, ${queryArg}):
+    return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+        \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         try:
             offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
@@ -1898,7 +1907,8 @@ ${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)`
                 break${pyShortPageStop}
             offset += len(rows)${wrap}`;
   }
-  return `    ${def} ${id}(self, ${queryArg}):
+  return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+        \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         seen_cursors = set() if cursor is None else {str(cursor)}
@@ -3429,17 +3439,21 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
         if (asyncMode) {
           return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
+        """Open the Server-Sent Events stream for this operation."""
         return _AsyncSseStream(${open}, self._set_last_event_id)
 
     async def ${helper.iterate}(${args.join(", ")}) -> AsyncIterator[object]:
+        """Iterate decoded events and close the stream on exit."""
         async with self.${helper.stream}(${names.join(", ")}) as stream:
             async for event in stream:
                 yield event`;
         }
         return `    def ${helper.stream}(${args.join(", ")}) -> _SseStream:
+        """Open the Server-Sent Events stream for this operation."""
         return _SseStream(${open}, self._set_last_event_id)
 
     def ${helper.iterate}(${args.join(", ")}) -> Iterator[object]:
+        """Iterate decoded events and close the stream on exit."""
         with self.${helper.stream}(${names.join(", ")}) as stream:
             yield from stream`;
       }),
@@ -3479,7 +3493,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
     });
     return [`class ${model}(_BaseModel):
     """Validated semantic response. Unknown server fields are preserved."""
-    model_config = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
+    model_config: _ConfigDict = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
 ${fields.length ? fields.join("\n") : "    pass"}
 
     def __getitem__(self, key: str) -> object:
@@ -3643,7 +3657,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
       ];
       const ret = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
       return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ${ret}:
-        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
     }));
     return `class ${apiClass}:
     """Exact operation-level compatibility surface."""
@@ -3690,10 +3704,14 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const primary = uniqueIdent(nsPagerName("py", alias, single), usedPagers);
       const rawPrimary = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
-      members.push(`    def ${primary}(self, *, query=None):\n        return self._client.${rawPrimary}(query)`);
+      members.push(`    def ${primary}(self, *, query: ${opt("dict[str, object]")} = None) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
+        """Iterate through every item returned by this resource."""
+        return self._client.${rawPrimary}(query)`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
-        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, *, query=None):\n        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(query)`);
+        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, *, query: ${opt("dict[str, object]")} = None) -> list[object]:
+        """Collect every item from the generated paginator."""
+        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(query)`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
@@ -3704,11 +3722,15 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
       const contract = pySemanticContract(streamRow.resource, streamRow.op, streamAlias);
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       members.push(`    def stream(${contract.args.join(", ")}) -> ${asyncMode ? "_AsyncSseStream" : "_SseStream"}:
+        """Open the Server-Sent Events stream for this resource."""
 ${setup}        return self._client.${helper.stream}(${contract.callArgs.join(", ")})`);
       members.push(`    def iterate(${contract.args.join(", ")}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
+        """Iterate decoded events for this resource."""
 ${setup}        return self._client.${helper.iterate}(${contract.callArgs.join(", ")})`);
     }
     return `class ${resourceClass}:
+    """Typed operations for this API resource."""
+
     def __init__(self, client: ${clientType}) -> None:
         self._client = client
 
@@ -3747,7 +3769,7 @@ ${members.join("\n\n")}`;
       ];
       const resultType = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
       return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
-        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        token = _CAPTURED_RESPONSE.set(None)
         try:
             data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${names.join(", ")})
             return _captured_with_data(data)
@@ -3755,6 +3777,8 @@ ${members.join("\n\n")}`;
             _CAPTURED_RESPONSE.reset(token)`;
     }));
     return `class ${apiClass}:
+    """Operation-level results paired with their underlying HTTP response."""
+
     def __init__(self, wrapped: ${wrappedType}) -> None:
         self._wrapped = wrapped
 
@@ -3781,7 +3805,7 @@ ${members.join("\n\n")}`;
       const positional = publicNames.slice(0, op.pathParams.length);
       const keyword = publicNames.slice(op.pathParams.length).map((name) => `${name}=${name}`);
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ApiResponse[${resultType}]:
-        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        token = _CAPTURED_RESPONSE.set(None)
         try:
             data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
             return _captured_with_data(data)
@@ -3789,6 +3813,8 @@ ${members.join("\n\n")}`;
             _CAPTURED_RESPONSE.reset(token)`;
     });
     return `class ${wrapperClass}:
+    """Operation results paired with their underlying HTTP response."""
+
     def __init__(self, wrapped: ${resourceClass}) -> None:
         self._wrapped = wrapped
 
@@ -3802,11 +3828,13 @@ ${members.join("\n\n")}`;
     const aliases = pyGroups.map(([ns, rows]) => {
       const planned = planFor(rows[0]!.resource, rows[0]!.op);
       const resourceClass = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
-      return `        self.${pyIdent(ns)} = _WithRaw${resourceClass}(client.${pyIdent(ns)})`;
+      return `        self.${pyIdent(ns)}: _WithRaw${resourceClass} = _WithRaw${resourceClass}(client.${pyIdent(ns)})`;
     });
     return `class ${cls}:
+    """Raw-response accessors for one generated client."""
+
     def __init__(self, client: ${clientType}) -> None:
-        self.raw = ${rawWrapper}(client.raw)
+        self.raw: ${rawWrapper} = ${rawWrapper}(client.raw)
 ${aliases.join("\n")}`;
   };
 
@@ -3814,13 +3842,29 @@ ${aliases.join("\n")}`;
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     const cls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
     const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.${planFor(resource, op).raw.py}`);
-    return `        self.${pyIdent(ns)} = ${cls}(self)\n${compatibility.join("\n")}`;
+    return `        self.${pyIdent(ns)}: ${cls} = ${cls}(self)\n${compatibility.join("\n")}`;
   });
 
   // Hoisted shapes come after the component types. Nothing here is order sensitive: a
   // class body annotation is a string, and the functional form quotes what it names.
   const hoisted = [...reg.types.values()];
   const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}${pyModelDefs.length ? `${pyModelDefs.join("\n\n")}\n\n` : ""}`;
+  const resourceTypes = pyGroups.flatMap(([_ns, rows]) => {
+    const planned = planFor(rows[0]!.resource, rows[0]!.op);
+    return [planned.semantic.py.resourceClass, planned.semantic.py.asyncResourceClass];
+  });
+  const asyncClassName = `Async${className}`;
+  const publicNames = [...new Set([
+    "NOT_GIVEN", "JsonNull", "JSON_NULL", "BearerAuth", "ApiKeyAuth", "BasicAuth", "ApiResponse",
+    "AuthCredential", "AuthProvider", "AsyncAuthProvider", "AuthConfig", "AsyncAuthConfig", "RetryContext",
+    "Backoff", "AsyncBackoff", "Sleep", "AsyncSleep", "Upload",
+    ...typeAliases.values(), ...reg.types.keys(), ...[...responseModels.values()].map((model) => model.name),
+    ...(pyValidationTables ? ["ValidationError"] : []),
+    "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError", "BadRequestError",
+    "UnprocessableEntityError", "TimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
+    "ResponseDecodeError", "InternalServerError", "NotFoundError", "ConflictError", "GraphqlError",
+    "RawAPI", "AsyncRawAPI", className, asyncClassName, ...resourceTypes,
+  ])].sort();
   const extras = ["Any", "AsyncIterator", "Awaitable", "Callable", "Generic", "Iterator", "Mapping", "TypeVar", "Union"];
   if (!pep604) extras.push("Optional");
   if (types.includes("Literal[")) extras.push("Literal");
@@ -3831,7 +3875,6 @@ from typing_extensions import NotRequired, TypedDict`
     : `from typing import ${extras.join(", ")}
 
 from typing_extensions import TypedDict`;
-  const asyncClassName = `Async${className}`;
   return `from __future__ import annotations
 
 # This package ships a sync client and an async client. Sync is the default import.
@@ -3854,8 +3897,11 @@ ${typing}
 from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field
 
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
+__all__ = ${JSON.stringify(publicNames, null, 4)}
 
 class _NotGiven:
+    """Sentinel type for an omitted optional request value."""
+
     __slots__ = ()
 
 
@@ -3870,16 +3916,22 @@ JSON_NULL = JsonNull()
 
 
 class BearerAuth(NamedTuple):
+    """Bearer credential supplied to a declared authentication scheme."""
+
     token: str
     kind: str = "bearer"
 
 
 class ApiKeyAuth(NamedTuple):
+    """API key credential supplied to a declared authentication scheme."""
+
     value: str
     kind: str = "apiKey"
 
 
 class BasicAuth(NamedTuple):
+    """Basic authentication credential."""
+
     username: str
     password: str = ""
     kind: str = "basic"
@@ -3888,11 +3940,11 @@ class BasicAuth(NamedTuple):
 _ResponseT = TypeVar("_ResponseT")
 
 
-class ApiResponse(tuple, Generic[_ResponseT]):
+class ApiResponse(tuple[_ResponseT, httpx.Response, ${opt("str")}], Generic[_ResponseT]):
     """Call-scoped result. The default SDK methods continue to return data directly."""
     __slots__ = ()
 
-    def __new__(cls, data: _ResponseT, response: httpx.Response, request_id: ${opt("str")} = None):
+    def __new__(cls, data: _ResponseT, response: httpx.Response, request_id: ${opt("str")} = None) -> ApiResponse[_ResponseT]:
         return tuple.__new__(cls, (data, response, request_id))
 
     @property
@@ -3916,6 +3968,8 @@ AsyncAuthConfig = Union[AsyncAuthProvider, Mapping[str, AsyncAuthProvider]]
 
 
 class RetryContext(TypedDict, total=False):
+    """Inputs supplied to a caller-provided retry backoff function."""
+
     attempt: int
     response: httpx.Response
     error: object
@@ -3928,7 +3982,7 @@ Sleep = Callable[[float], None]
 AsyncSleep = Callable[[float], Union[None, Awaitable[None]]]
 
 
-_CAPTURED_RESPONSE = ContextVar("lockstep_captured_response", default=None)
+_CAPTURED_RESPONSE: ContextVar[${opt("ApiResponse[Any]")}] = ContextVar("lockstep_captured_response", default=None)
 _AUTH_SCHEMES = ${JSON.stringify(compiledAuthSchemes, null, 2)}
 _LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)}
 
@@ -3950,7 +4004,7 @@ def _body_credential_like(name: object) -> bool:
     return _credential_like(name) or compact == "password" or compact.endswith("secret") or compact == "privatekey"
 
 
-def _redact_headers(headers: object) -> dict:
+def _redact_headers(headers: object) -> dict[str, str]:
     items = headers.items() if hasattr(headers, "items") else []
     return {
         str(key): "[REDACTED]" if str(key).lower() in _SENSITIVE_HEADER_NAMES or _credential_like(key) else str(value)
@@ -3981,9 +4035,9 @@ def _redact_url(url: str, path_template: str = "") -> str:
 ${types}class Upload:
     """A binary multipart part with explicit wire metadata."""
     def __init__(self, data: bytes, filename: str, content_type: str = "application/octet-stream") -> None:
-        self.data = bytes(data)
-        self.filename = filename
-        self.content_type = content_type
+        self.data: bytes = bytes(data)
+        self.filename: str = filename
+        self.content_type: str = content_type
 
 
 def _redact_body(value: object, seen=None) -> object:
@@ -4284,93 +4338,124 @@ def _retry_after_ms(headers: object) -> ${opt("float")}:
 
 
 ${pyValidationHelper}class ApiError(RuntimeError):
+    """Base error raised for an API or transport failure."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None, cause: object = None) -> None:
-        self.status = status
-        self.body = _redact_body(body)
-        self.request_id = request_id
-        self.headers = _redact_headers(headers or {})
-        self.code = code if code is not None else _error_code(body)
-        self.type = type
+        self.status: int = status
+        self.body: object = _redact_body(body)
+        self.request_id: ${opt("str")} = request_id
+        self.headers: dict[str, str] = _redact_headers(headers or {})
+        self.code: ${opt("str")} = code if code is not None else _error_code(body)
+        self.type: ${opt("str")} = type
+        self.__cause__: ${opt("BaseException")}
         if cause is not None:
             self.__cause__ = cause if isinstance(cause, BaseException) else RuntimeError(str(cause))
         super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
 
 
 class AuthenticationError(ApiError):
+    """The server rejected the supplied authentication."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "authentication_error")
 
 
 class ForbiddenError(ApiError):
+    """The authenticated caller lacks permission."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "permission_error")
 
 
 class RateLimitError(ApiError):
+    """The server rate limited the request."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, retry_after: ${opt("float")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "rate_limit_error")
-        self.retry_after = retry_after if retry_after is not None else _retry_after_ms(headers or {})
+        self.retry_after: ${opt("float")} = retry_after if retry_after is not None else _retry_after_ms(headers or {})
 
 
 class BadRequestError(ApiError):
+    """The server rejected the request as invalid."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "invalid_request")
-        self.param = _error_param(body)
+        self.param: ${opt("str")} = _error_param(body)
 
 
 class UnprocessableEntityError(BadRequestError):
+    """The request was well formed but could not be processed."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers)
-        self.type = "unprocessable_entity"
+        self.type: ${opt("str")} = "unprocessable_entity"
 
 
 class TimeoutError(ApiError):
+    """The request exceeded its configured timeout."""
+
     def __init__(self, cause: object = None) -> None:
         super().__init__(0, {"error": "timeout"}, None, None, None, "timeout", cause)
-        self.aborted = False
+        self.aborted: bool = False
 
 
 class RequestAbortedError(ApiError):
+    """The caller cancelled or aborted the request."""
+
     def __init__(self, cause: object = None) -> None:
         super().__init__(0, {"error": "request aborted"}, None, None, None, "request_aborted", cause)
-        self.aborted = True
+        self.aborted: bool = True
 
 
 class ApiConnectionError(ApiError):
+    """The transport could not complete the request."""
+
     def __init__(self, cause: object = None) -> None:
         super().__init__(0, {"error": "connection failed"}, None, None, None, "connection_error", cause)
 
 
 class AuthProviderError(ApiError):
+    """A caller-provided authentication provider failed."""
+
     def __init__(self, message: str, cause: object = None) -> None:
         super().__init__(0, {"error": message}, None, None, None, "auth_provider_error", cause)
 
 
 class ResponseDecodeError(ApiError):
+    """A successful response could not be decoded as declared."""
+
     def __init__(self, status: int, headers: object, request_id: ${opt("str")} = None, cause: object = None) -> None:
         super().__init__(status, {"error": "invalid response body"}, request_id, dict(headers.items()) if hasattr(headers, "items") else {}, None, "response_decode_error", cause)
 
 
 class InternalServerError(ApiError):
+    """The server returned an internal failure."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "server_error")
 
 
 class NotFoundError(ApiError):
+    """The requested resource was not found."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "not_found")
 
 
 class ConflictError(ApiError):
+    """The request conflicted with current server state."""
+
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, body, request_id, headers, _error_code(body), "conflict")
 
 
 class GraphqlError(ApiError):
+    """A GraphQL response carried a non-empty errors array."""
+
     def __init__(self, status: int, errors: object = None, partial_data: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
-        self.errors = _redact_body(errors)
-        self.partial_data = _redact_body(partial_data)
+        self.errors: object = _redact_body(errors)
+        self.partial_data: object = _redact_body(partial_data)
 
 
 def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
@@ -4599,6 +4684,8 @@ ${pyWithRawContainer(true)}
 
 
 class ${className}:
+    """Synchronous generated client for ${escapePyDoc(api.name)}."""
+
     def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AuthConfig")} = None, http_client: ${opt("httpx.Client")} = None, backoff: ${opt("Backoff")} = None, sleep: ${opt("Sleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
         if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
             raise TypeError("max_retries must be a non-negative integer")
@@ -4609,7 +4696,7 @@ class ${className}:
         self._validate = validate
         self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
-        self.base_url = base_url.rstrip("/")
+        self.base_url: str = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self._auth = auth
         self._http = http_client if http_client is not None else httpx.Client(follow_redirects=False)
@@ -4618,28 +4705,29 @@ class ${className}:
         self._backoff = backoff
         self._sleep = sleep or time.sleep
         self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
-        self.max_retries = max_retries
-        self.timeout = 80.0 if timeout is None else timeout
-        self.last_request = None
-        self.last_response = None
-${stream ? "        self.last_event_id = None\n" : ""}
-        self.raw = RawAPI(self)
+        self.max_retries: ${opt("int")} = max_retries
+        self.timeout: float = 80.0 if timeout is None else timeout
+        self.last_request: ${opt("dict[str, object]")} = None
+        self.last_response: ${opt("dict[str, object]")} = None
+${stream ? `        self.last_event_id: ${opt("str")} = None\n` : ""}
+        self.raw: RawAPI = RawAPI(self)
 ${pyAliases(false).join("\n")}
-        self.with_raw_response = _WithRawResponse(self)
+        self.with_raw_response: _WithRawResponse = _WithRawResponse(self)
 
     def close(self) -> None:
+        """Close the owned synchronous HTTP transport."""
         if self._closed:
             return
         self._closed = True
         if self._owns_http:
             self._http.close()
 
-    def __enter__(self):
+    def __enter__(self) -> ${className}:
         if self._closed:
             raise RuntimeError("client is closed")
         return self
 
-    def __exit__(self, exc_type, exc, traceback) -> None:
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
         self.close()
 
     def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
@@ -4846,6 +4934,8 @@ ${syncStreamHelpers.join("\n\n")}
 
 
 class ${asyncClassName}:
+    """Asynchronous generated client for ${escapePyDoc(api.name)}."""
+
     def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AsyncAuthConfig")} = None, http_client: ${opt("httpx.AsyncClient")} = None, backoff: ${opt("AsyncBackoff")} = None, sleep: ${opt("AsyncSleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
         if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
             raise TypeError("max_retries must be a non-negative integer")
@@ -4856,7 +4946,7 @@ class ${asyncClassName}:
         self._validate = validate
         self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
-        self.base_url = base_url.rstrip("/")
+        self.base_url: str = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self._auth = auth
         self._http = http_client if http_client is not None else httpx.AsyncClient(follow_redirects=False)
@@ -4866,16 +4956,17 @@ class ${asyncClassName}:
         self._backoff = backoff
         self._sleep = sleep or asyncio.sleep
         self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
-        self.max_retries = max_retries
-        self.timeout = 80.0 if timeout is None else timeout
-        self.last_request = None
-        self.last_response = None
-${stream ? "        self.last_event_id = None\n" : ""}
-        self.raw = AsyncRawAPI(self)
+        self.max_retries: ${opt("int")} = max_retries
+        self.timeout: float = 80.0 if timeout is None else timeout
+        self.last_request: ${opt("dict[str, object]")} = None
+        self.last_response: ${opt("dict[str, object]")} = None
+${stream ? `        self.last_event_id: ${opt("str")} = None\n` : ""}
+        self.raw: AsyncRawAPI = AsyncRawAPI(self)
 ${pyAliases(true).join("\n")}
-        self.with_raw_response = _AsyncWithRawResponse(self)
+        self.with_raw_response: _AsyncWithRawResponse = _AsyncWithRawResponse(self)
 
     async def aclose(self) -> None:
+        """Close the owned asynchronous HTTP transport."""
         if self._closed:
             return
         self._closed = True
@@ -4883,12 +4974,12 @@ ${pyAliases(true).join("\n")}
             if self._http_loop is None or not self._http_loop.is_closed():
                 await self._http.aclose()
 
-    async def __aenter__(self):
+    async def __aenter__(self) -> ${asyncClassName}:
         if self._closed:
             raise RuntimeError("client is closed")
         return self
 
-    async def __aexit__(self, exc_type, exc, traceback) -> None:
+    async def __aexit__(self, exc_type: object, exc: object, traceback: object) -> None:
         await self.aclose()
 
     async def _ensure_http_client(self) -> None:
@@ -6991,6 +7082,29 @@ with ${className}("http://127.0.0.1:1") as client:
     if client.__class__.__name__ != ${JSON.stringify(className)}:
         raise RuntimeError("package did not export ${className}")
 print(${JSON.stringify(JSON.stringify({ client: className, ok: true }))})
+`,
+    "tests/typecheck.py": `# pyright: strict
+from ${names.pythonImport} import ApiKeyAuth, Async${className}, BasicAuth, BearerAuth, ${className}, Upload
+
+
+def build_sync_client() -> ${className}:
+    """Construct a typed sync client from the installed distribution."""
+    return ${className}("https://api.example.test")
+
+
+def build_async_client() -> Async${className}:
+    """Construct a typed async client from the installed distribution."""
+    return Async${className}("https://api.example.test")
+
+
+def build_credentials() -> tuple[BearerAuth, ApiKeyAuth, BasicAuth]:
+    """Construct every public credential type."""
+    return BearerAuth("token"), ApiKeyAuth("key"), BasicAuth("user")
+
+
+def build_upload() -> Upload:
+    """Construct a typed multipart upload."""
+    return Upload(b"payload", "payload.bin")
 `,
     "quickstart.mjs": `import { createServer } from "node:http";
 import { ${className} } from ${JSON.stringify(names.npm)};

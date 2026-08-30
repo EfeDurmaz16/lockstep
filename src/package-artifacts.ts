@@ -199,6 +199,7 @@ include = [
   "quickstart.py",
   "quickstart_async.py",
   "tests/smoke.py",
+  "tests/typecheck.py",
   "artifact-manifest.json",
   "release-manifest.json",
   "surface-manifest.json",

@@ -40,9 +40,10 @@ export const ARTIFACT_CHECK_IDS = [
   "release.artifacts",
 ] as const;
 
-/** PR55 delivery floor measured on the generated Harbor wheel. PR56 owns the
- * generator-wide type and docstring work that raises this contract to 1.00. */
-export const MINIMUM_PYRIGHT_COMPLETENESS = 0.75;
+/** The installed package's Lockstep-owned public surface must be complete.
+ * Third-party types deliberately present in signatures, such as httpx.Response
+ * and Pydantic models, remain consumer-checked but are not scored as our code. */
+export const MINIMUM_PYRIGHT_COMPLETENESS = 1;
 
 export type ArtifactCheckId = (typeof ARTIFACT_CHECK_IDS)[number];
 
@@ -374,6 +375,20 @@ export function provePyright(stdout: string): string {
   return `Pyright completeness ${score} with 0 errors`;
 }
 
+export function provePyrightConsumer(stdout: string): string {
+  const parsed = JSON.parse(stdout) as {
+    summary?: { filesAnalyzed?: unknown; errorCount?: unknown; warningCount?: unknown; informationCount?: unknown };
+  };
+  if (typeof parsed.summary?.filesAnalyzed !== "number" || parsed.summary.filesAnalyzed < 1) {
+    throw new Error("Pyright consumer analyzed no files");
+  }
+  const counts = [parsed.summary?.errorCount, parsed.summary?.warningCount, parsed.summary?.informationCount];
+  if (counts.some((count) => count !== 0)) {
+    throw new Error(`Pyright consumer reported ${counts.map((count) => String(count ?? "unknown")).join("/")} error/warning/information diagnostics`);
+  }
+  return `strict installed consumer has 0 diagnostics across ${parsed.summary.filesAnalyzed} file`;
+}
+
 function pythonExecutable(venv: string): string {
   return process.platform === "win32" ? join(venv, "Scripts", "python.exe") : join(venv, "bin", "python");
 }
@@ -595,9 +610,10 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     });
     prove("python.wheel.pyright", () => {
       const expected = requirePythonInstall();
-      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "--verifytypes", expected.python.import, "--outputjson"], { cwd: dir, env: pythonToolEnv(env, venv) });
+      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "--verifytypes", expected.python.import, "--ignoreexternal", "--outputjson"], { cwd: dir, env: pythonToolEnv(env, venv) });
       if (result.status !== 0 && result.status !== 1) throw new Error(`Pyright exited ${result.status}`);
-      return `${provePyright(result.stdout)} for ${expected.python.import}`;
+      const consumer = runOrThrow(runner, process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "typecheck.py", "--outputjson"], join(dir, "tests"), pythonToolEnv(env, venv));
+      return `${provePyright(result.stdout)} for ${expected.python.import}; ${provePyrightConsumer(consumer.stdout)}`;
     });
     const requireSdistInstall = (): ReleaseManifest => {
       const expected = requirePythonBuild();
@@ -620,9 +636,10 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     });
     prove("python.sdist.pyright", () => {
       const expected = requireSdistInstall();
-      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "--verifytypes", expected.python.import, "--outputjson"], { cwd: dir, env: pythonToolEnv(env, sdistVenv) });
+      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "--verifytypes", expected.python.import, "--ignoreexternal", "--outputjson"], { cwd: dir, env: pythonToolEnv(env, sdistVenv) });
       if (result.status !== 0 && result.status !== 1) throw new Error(`Pyright exited ${result.status}`);
-      return `${provePyright(result.stdout)} for sdist ${expected.python.import}`;
+      const consumer = runOrThrow(runner, process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "typecheck.py", "--outputjson"], join(dir, "tests"), pythonToolEnv(env, sdistVenv));
+      return `${provePyright(result.stdout)} for sdist ${expected.python.import}; ${provePyrightConsumer(consumer.stdout)}`;
     });
 
     prove("quickstart.typescript", () => {

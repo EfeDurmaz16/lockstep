@@ -109,7 +109,7 @@ describe("one native surface plan", () => {
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
 
     expect(py).toContain("from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field");
-    expect(py).toContain('model_config = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)');
+    expect(py).toContain('model_config: _ConfigDict = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)');
     expect(py).toContain('display_name: str = _Field(alias="display-name")');
     expect(py).toContain("strict_response_validation: bool = False");
     expect(py).toContain("model_validate(data, strict=self._client._strict_response_validation)");

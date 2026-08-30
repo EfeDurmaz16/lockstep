@@ -25,10 +25,13 @@ describe("generated release workflow", () => {
     expect(build.match(/^\s*npm pack.*$/gm)?.every((line) => line.includes("--ignore-scripts"))).toBe(true);
     expect(build).toContain("python -m build --wheel --sdist");
     expect(build).toContain("quickstart.mjs --check");
-    expect(build).toContain("--verifytypes acme_api --outputjson > .artifact-proof/pyright.json");
+    expect(build).toContain("--verifytypes acme_api --ignoreexternal --outputjson > .artifact-proof/pyright.json");
     expect(build).toContain('VIRTUAL_ENV="$PWD/.artifact-proof/python" PATH="$PWD/.artifact-proof/python/bin:$PATH"');
     expect(build).toContain('if [ "$pyright_status" -gt 1 ]');
-    expect(build).toContain('typeof s!=="number" || s<0.75');
+    expect(build).toContain("s!==1");
+    expect(build).toContain("tests/typecheck.py --outputjson > .artifact-proof/pyright-consumer.json");
+    expect(build).toContain("strict installed wheel consumer was not checked cleanly");
+    expect(build).toContain("tests/typecheck.py --outputjson > .artifact-proof/pyright-consumer-sdist.json");
     expect(build).toContain("fetch-depth: 0");
     expect(build).toContain("previous-release-manifest.json");
     expect(build).toContain("git cat-file -e \"$previous_ref\"");

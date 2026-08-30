@@ -164,9 +164,11 @@ function validateResponse(schema: KitSchema, value: unknown): void {
 export function pyValidationSource(tables: KitValidationTables): string {
   const payload = JSON.stringify({ named: tables.named, responses: tables.responses });
   return `class ValidationError(Exception):
+    \"\"\"A generated response failed validation against the input schema.\"\"\"
+
     def __init__(self, path: str, message: str) -> None:
         super().__init__(message)
-        self.path = path
+        self.path: str = path
 
 
 _KIT_VALIDATION = json.loads(r"""${payload.replace(/"""/g, '\\"\\"\\"')}""")
