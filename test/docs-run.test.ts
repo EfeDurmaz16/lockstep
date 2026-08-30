@@ -25,6 +25,7 @@ describe("executable docs", () => {
       const runnable = [...readme.matchAll(/```(?:ts|typescript|js|javascript|python)\n/g)];
       expect(start).toBeGreaterThanOrEqual(0);
       expect(end).toBeGreaterThan(start);
+      expect(readme).toContain("Expected output from the Lockstep reference server:");
       expect(runnable.length).toBeGreaterThan(0);
       for (const fence of runnable) {
         expect(fence.index).toBeGreaterThan(start);
@@ -35,6 +36,8 @@ describe("executable docs", () => {
 
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
+    expect(files["README.md"]).toContain("client.customers.list()");
+    expect(files["README.md"]).not.toContain('client.customers.get("customer_1")');
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -56,7 +59,7 @@ describe("executable docs", () => {
 
   it("fails when the documented JSON is a lie", async () => {
     const files = generateSurfaces(harbor).files;
-    const broken = (files["README.md"] ?? "").replace(/customer_1/g, "customer_missing");
+    const broken = (files["README.md"] ?? "").replace(/customers\.list\(\)/g, 'customers.get("customer_missing")');
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -79,8 +82,8 @@ describe("executable docs", () => {
   it("fails when a documented TypeScript example does not typecheck", async () => {
     const files = generateSurfaces(harbor).files;
     const lie = (files["README.md"] ?? "").replace(
-      'const row = await client.customers.get("customer_1");',
-      'const row: { id: number } = await client.customers.get("customer_1");',
+      "const row = await client.customers.list();",
+      "const row: { id: number } = await client.customers.list();",
     );
     expect(lie).toContain("{ id: number }");
     const server = await startReferenceServer(harbor);
@@ -95,6 +98,32 @@ describe("executable docs", () => {
       });
       expect(report.ok).toBe(false);
       expect(report.examples.find((row) => row.lang === "ts")?.detail).toMatch(/does not typecheck/);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("fails when the documented package import does not resolve through generated metadata", async () => {
+    const files = generateSurfaces(harbor).files;
+    const pkg = JSON.parse(files["package.json"] ?? "{}") as {
+      exports?: { "."?: { types?: string; default?: string } };
+      types?: string;
+    };
+    pkg.exports = { ".": { types: "./missing.ts", default: "./missing.ts" } };
+    pkg.types = "./missing.ts";
+    files["package.json"] = `${JSON.stringify(pkg, null, 2)}\n`;
+    const server = await startReferenceServer(harbor);
+    try {
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-package-import",
+        readme: files["README.md"] ?? "",
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.ok).toBe(false);
+      expect(report.examples.find((row) => row.lang === "ts")?.detail).toMatch(/Cannot find module|module not found/i);
     } finally {
       await server.close();
     }

@@ -4131,13 +4131,16 @@ ${agentSurfaceLines(api, sanitize, naming).join("\n")}
 }
 
 function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
-    if (get) return { resource, op: get };
-  }
+  // A collection read is the safest cold-start call against an independent API.
+  // A generated item ID only exists in our reference store, so putting item GETs
+  // first makes a runnable reference example fail for a new live integrator.
   for (const resource of api.resources) {
     const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
     if (list) return { resource, op: list };
+  }
+  for (const resource of api.resources) {
+    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
+    if (get) return { resource, op: get };
   }
   for (const resource of api.resources) {
     const get = resource.operations.find((op) => op.kind === "get" && !op.stream);
@@ -4421,14 +4424,14 @@ function idempotencyDocs(api: ApiIR): string[] {
 /** The README section a caller reads before their first failed call. Generic on
  *  purpose (only the stable `ApiError` base is named) so the error taxonomy can be
  *  renamed without the docs drifting. */
-function errorDocs(): string[] {
+function errorDocs(packageName: string): string[] {
   return [
     "## Errors",
     "",
     "Every failed call throws. Catch `ApiError` for any failure, or narrow to a typed subclass by status.",
     "",
     "```",
-    'import { ApiError } from "./sdk.ts";',
+    `import { ApiError } from ${JSON.stringify(packageName)};`,
     "",
     "try {",
     "  // ... a client call",
@@ -4446,6 +4449,7 @@ function errorDocs(): string[] {
 
 function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
+  const packageName = packageSlug(api);
   const example = exampleCall(api);
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true);
@@ -4478,11 +4482,19 @@ function generateDocs(api: ApiIR): string {
       "## Use",
       "",
       auth
-        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
-        : "Install from this folder. This API does not declare authentication.",
+        ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
+        : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
+      "",
+      "TypeScript:",
       "",
       "```bash",
-      "pnpm add ./",
+      `pnpm add /path/to/${packageName}-kit`,
+      "```",
+      "",
+      "Python:",
+      "",
+      "```bash",
+      `python -m pip install /path/to/${packageName}-kit`,
       "```",
       "",
       "<!-- lockstep:examples:start -->",
@@ -4494,7 +4506,7 @@ function generateDocs(api: ApiIR): string {
         "### TypeScript",
         "",
         "```ts",
-        `import { ${className} } from "./sdk.ts";`,
+        `import { ${className} } from ${JSON.stringify(packageName)};`,
         "",
         `const client = new ${className}({`,
         `  baseUrl: ${fallback},`,
@@ -4503,7 +4515,7 @@ function generateDocs(api: ApiIR): string {
         example.ts,
         "```",
         "",
-        "Expected output:",
+        "Expected output from the Lockstep reference server:",
         "",
         "```json",
         json,
@@ -4521,7 +4533,7 @@ function generateDocs(api: ApiIR): string {
         "",
         `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and both pass \`lockstep check\`.`,
         "",
-        "Expected output:",
+        "Expected output from the Lockstep reference server:",
         "",
         "```json",
         json,
@@ -4534,7 +4546,7 @@ function generateDocs(api: ApiIR): string {
         "",
         "```ts",
         "// unrunnable",
-        `import { ${className} } from "./sdk.ts";`,
+        `import { ${className} } from ${JSON.stringify(packageName)};`,
         example.ts,
         "```",
         "",
@@ -4564,7 +4576,7 @@ function generateDocs(api: ApiIR): string {
       "",
     );
   }
-  lines.push(...errorDocs());
+  lines.push(...errorDocs(packageName));
   if (kitValidationTables(api)) {
     lines.push(
       "## Validation",

@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
@@ -112,23 +112,37 @@ function lastJson(text: string): unknown {
   return JSON.parse(trimmed.slice(start));
 }
 
-async function runTsFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+async function runTsFence(
+  body: string,
+  sdk: string,
+  packageName: string,
+  packageJson: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<unknown> {
   // package.json first: NodeNext reads `type` to decide whether the example may top level await.
   writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
-  writeFileSync(join(cwd, "sdk.ts"), sdk);
+  // A local-path pnpm install links the owned kit into node_modules. Keep the
+  // test package outside node_modules so Node follows that same resolution path
+  // and can execute the TypeScript source exported by the kit.
+  const installed = join(cwd, "installed-kit");
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(join(installed, "sdk.ts"), sdk);
+  writeFileSync(join(installed, "package.json"), packageJson);
+  const packageLink = join(cwd, "node_modules", ...packageName.split("/"));
+  mkdirSync(dirname(packageLink), { recursive: true });
+  symlinkSync(installed, packageLink, "dir");
   writeFileSync(join(cwd, "example.ts"), `${body.trim()}\nconsole.log(JSON.stringify(row));\n`);
-  const errors = strictTypeErrors(cwd, ["sdk.ts", "example.ts"]);
+  const errors = strictTypeErrors(cwd, ["example.ts"]);
   if (!errors) throw new Error("strict typecheck unavailable: node ambient types did not resolve, so the example was not verified");
   // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
   const first = errors.find((row) => row.file === "example.ts");
   if (first) throw new Error(`example does not typecheck: ${first.file}:${first.line} ${first.message}`);
-  for (const name of ["sdk.ts", "example.ts"] as const) {
-    const js = ts.transpileModule(readFileSync(join(cwd, name), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: name,
-    }).outputText;
-    writeFileSync(join(cwd, name.replace(".ts", ".js")), js);
-  }
+  const js = ts.transpileModule(readFileSync(join(cwd, "example.ts"), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    fileName: "example.ts",
+  }).outputText;
+  writeFileSync(join(cwd, "example.js"), js);
   const result = await runProcess(process.execPath, [join(cwd, "example.js")], cwd, env);
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "typescript example failed");
   return lastJson(result.stdout);
@@ -153,6 +167,14 @@ export async function runDocsExamples(opts: {
   /** Both examples document the same JSON; a mutating example must not see the other's writes. */
   reset?: () => Promise<void> | void;
 }): Promise<DocsRunReport> {
+  const packageName = (() => {
+    try {
+      const value = JSON.parse(opts.files["package.json"] ?? "{}") as { name?: unknown };
+      return typeof value.name === "string" && value.name ? value.name : "generated-kit";
+    } catch {
+      return "generated-kit";
+    }
+  })();
   const fences = parseDocFences(generatedExamples(opts.readme));
   const examples: DocExampleResult[] = [];
   const env = {
@@ -181,7 +203,14 @@ export async function runDocsExamples(opts: {
       const got =
         fence.lang === "python"
           ? await runPyFence(fence.body, opts.files["sdk.py"] ?? "", cwd, env)
-          : await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", cwd, env);
+          : await runTsFence(
+              fence.body,
+              opts.files["sdk.ts"] ?? "",
+              packageName,
+              opts.files["package.json"] ?? "{}",
+              cwd,
+              env,
+            );
       const gotJson = JSON.stringify(got);
       const expectedJson = JSON.stringify(expected);
       if (gotJson === expectedJson) {

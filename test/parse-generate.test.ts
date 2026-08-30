@@ -127,7 +127,7 @@ describe("generate", () => {
     expect(files["README.md"]).toContain("import { WidgetClient }");
     expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["README.md"]).toContain("new WidgetClient");
-    expect(files["README.md"]).toContain('client.users.get("user_1")');
+    expect(files["README.md"]).toContain("client.users.list()");
     expect(files["README.md"]).toContain("```json");
     expect(files["README.md"]).toContain("// unrunnable");
     expect(files["README.md"]).not.toContain("—");

@@ -37,7 +37,9 @@ describe("W8 package metadata", () => {
     expect(files["pyproject.toml"]).toContain("setuptools");
     expect(files["pyproject.toml"]).toContain('py-modules = ["sdk"]');
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
-    expect(files["README.md"]).toContain('from "./sdk.ts"');
+    expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
+    expect(files["README.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
     expect(files["README.md"]).not.toMatch(/\btsx\b/i);
     expect(files["README.md"]).toContain("from sdk import");
     expect(files["README.md"]).toContain(`The pip name is \`${pkg.name}\`. The import is \`sdk\`.`);
