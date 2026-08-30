@@ -38,20 +38,45 @@ export function redactString(value: string, extras: string[] = []): string {
   return out;
 }
 
-export function redactValue(value: unknown, extras: string[] = [], key?: string): unknown {
-  if (key && (HEADER_KEYS.has(key.toLowerCase()) || VALUE_KEYS.has(key.toLowerCase()))) {
+function redactUnknown(
+  value: unknown,
+  extras: string[],
+  redactedKeys: ReadonlySet<string>,
+  key?: string,
+): unknown {
+  if (key && redactedKeys.has(key.toLowerCase())) {
     return REDACTED;
   }
   if (typeof value === "string") return redactString(value, extras);
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, extras));
+  if (Array.isArray(value)) {
+    return value.map((item) => redactUnknown(item, extras, redactedKeys));
+  }
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [name, item] of Object.entries(value)) {
-      out[name] = redactValue(item, extras, name);
+      out[name] = redactUnknown(item, extras, redactedKeys, name);
     }
     return out;
   }
   return value;
+}
+
+export function redactValue(
+  value: unknown,
+  extras: string[] = [],
+  keyOrExtraKeys?: string | readonly string[],
+): unknown {
+  if (typeof keyOrExtraKeys === "string") {
+    return redactUnknown(value, extras, new Set([...HEADER_KEYS, ...VALUE_KEYS]), keyOrExtraKeys);
+  }
+
+  const extraKeys = keyOrExtraKeys ?? [];
+  const redactedKeys = new Set([
+    ...HEADER_KEYS,
+    ...VALUE_KEYS,
+    ...extraKeys.filter(Boolean).map((key) => key.toLowerCase()),
+  ]);
+  return redactUnknown(value, extras, redactedKeys);
 }
 
 export function secretsFrom(token?: string, extra: string[] = []): string[] {

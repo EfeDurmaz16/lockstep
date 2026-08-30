@@ -17,7 +17,50 @@ describe("redact", () => {
       email: "ada@example.com",
     });
     expect(redactValue({ token: "secret-value", ok: true })).toEqual({ token: REDACTED, ok: true });
+    expect(redactValue("Bearer abc", [], "authorization")).toBe(REDACTED);
     expect(redactString("left secret-value right", ["secret-value"])).toBe(`left ${REDACTED} right`);
+  });
+
+  it("redacts custom key names recursively without changing unrelated values", () => {
+    expect(
+      redactValue(
+        {
+          Email: "ada@example.com",
+          billing: {
+            AMOUNT: 4200,
+            currency: "usd",
+          },
+          accounts: [{ Account_Id: "acct_123", active: true }],
+        },
+        [],
+        ["email", "amount", "account_id"],
+      ),
+    ).toEqual({
+      Email: REDACTED,
+      billing: {
+        AMOUNT: REDACTED,
+        currency: "usd",
+      },
+      accounts: [{ Account_Id: REDACTED, active: true }],
+    });
+  });
+
+  it("keeps literal extra redaction separate from custom key redaction", () => {
+    expect(
+      redactValue(
+        {
+          note: "account secret-value",
+          custom_secret: "redact by key",
+          untouched: "safe",
+        },
+        ["secret-value"],
+        ["CUSTOM_SECRET"],
+      ),
+    ).toEqual({
+      note: `account ${REDACTED}`,
+      custom_secret: REDACTED,
+      untouched: "safe",
+    });
   });
 
   it("does not write Harbor tokens into the audit folder", async () => {
