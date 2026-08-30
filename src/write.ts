@@ -1,10 +1,8 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { atomicWriteGenerated, ensureSafeDirectory } from "./safe-write.js";
 
 export function writeGenerated(root: string, files: Record<string, string>): void {
+  ensureSafeDirectory(root);
   for (const [rel, contents] of Object.entries(files)) {
-    const path = join(root, rel);
-    mkdirSync(join(path, ".."), { recursive: true });
-    writeFileSync(path, contents);
+    atomicWriteGenerated(root, rel, contents);
   }
 }

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, proveReleaseIrVersion, resolveArtifactTool, type ArtifactProofReport } from "../src/artifact-proof.js";
+import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
+import { generateSurfaces } from "../src/generate.js";
+import type { ApiIR } from "../src/ir.js";
+import { writeGenerated } from "../src/write.js";
 
 const MANIFEST = {
   format: 1,
@@ -19,6 +22,37 @@ const MANIFEST = {
   quickstarts: { typescript: "quickstart.mjs", pythonSync: "quickstart.py", pythonAsync: "quickstart_async.py" },
   smokeTests: { typescript: "tests/smoke.mjs", python: "tests/smoke.py" },
 };
+
+const API: ApiIR = {
+  name: "Proof Fixture",
+  version: "1.2.3",
+  baseUrl: "https://api.example.test",
+  auth: "none",
+  resources: [],
+  schemas: {},
+  source: { openapi: "3.1.0", pathCount: 0, operationCount: 0 },
+  omitted: [],
+};
+
+function generatedKit(): { dir: string; release: ReturnType<typeof parseReleaseManifest> } {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-manifest-"));
+  const files = generateSurfaces(API, { specText: "openapi: 3.1.0\ninfo:\n  title: Proof Fixture\n  version: 1.2.3\npaths: {}\n" }).files;
+  writeGenerated(dir, files);
+  return { dir, release: parseReleaseManifest(JSON.parse(files["release-manifest.json"]!)) };
+}
+
+function tamperAndRehash(dir: string, path: string, contents: string): void {
+  writeFileSync(join(dir, path), contents);
+  const manifestPath = join(dir, "artifact-manifest.json");
+  const artifact = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+    files: Array<{ path: string; bytes: number; sha256: string }>;
+  };
+  const entry = artifact.files.find((candidate) => candidate.path === path);
+  if (!entry) throw new Error(`missing artifact row for ${path}`);
+  entry.bytes = Buffer.byteLength(contents);
+  entry.sha256 = createHash("sha256").update(contents).digest("hex");
+  writeFileSync(manifestPath, `${JSON.stringify(artifact, null, 2)}\n`);
+}
 
 describe("artifact proof contract", () => {
   it("parses a canonical manifest with exact, sorted artifact contents", () => {
@@ -77,18 +111,63 @@ describe("artifact proof contract", () => {
   });
 
   it("replays artifact hashes and rejects a tampered generated file", () => {
-    const kit = mkdtempSync(join(tmpdir(), "lockstep-artifact-manifest-"));
-    const text = "generated\n";
-    writeFileSync(join(kit, "sdk.ts"), text);
-    writeFileSync(join(kit, "artifact-manifest.json"), `${JSON.stringify({
-      format: 1,
-      irSha256: MANIFEST.irSha256,
-      self: "excluded",
-      files: [{ path: "sdk.ts", bytes: Buffer.byteLength(text), sha256: createHash("sha256").update(text).digest("hex") }],
-    })}\n`);
-    const release = parseReleaseManifest(MANIFEST);
-    expect(proveArtifactManifest(kit, release)).toContain("1 generated file hashes agree");
-    writeFileSync(join(kit, "sdk.ts"), "tampered\n");
-    expect(() => proveArtifactManifest(kit, release)).toThrow(/differs from artifact manifest/);
+    const { dir, release } = generatedKit();
+    expect(proveArtifactManifest(dir, release)).toContain("generated file hashes agree");
+    writeFileSync(join(dir, "sdk.ts"), "tampered\n");
+    expect(() => proveArtifactManifest(dir, release)).toThrow(/differs from artifact manifest/);
+  });
+
+  it("rejects a deleted generated file even when its manifest row is also removed, before commands run", () => {
+    const { dir } = generatedKit();
+    const manifestPath = join(dir, "artifact-manifest.json");
+    const artifact = JSON.parse(readFileSync(manifestPath, "utf8")) as { files: Array<{ path: string }> };
+    artifact.files = artifact.files.filter((entry) => entry.path !== "AGENTS.md");
+    writeFileSync(manifestPath, `${JSON.stringify(artifact, null, 2)}\n`);
+    rmSync(join(dir, "AGENTS.md"));
+    const commands: string[] = [];
+    const report = runArtifactProof(dir, {
+      initialRelease: true,
+      releaseDir: false,
+      runner: (command) => {
+        commands.push(command);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    });
+    expect(report.ok).toBe(false);
+    expect(report.checks.find((check) => check.id === "release.artifact-manifest")?.evidence).toMatch(/file set differs/);
+    expect(commands).toEqual([]);
+  });
+
+  it("reports bounded redacted subprocess context with an actionable prerequisite hint", () => {
+    const { dir } = generatedKit();
+    let npmArgs: string[] = [];
+    const report = runArtifactProof(dir, {
+      initialRelease: true,
+      releaseDir: false,
+      runner: (command, args) => {
+        if (command === "npm") npmArgs = args;
+        return {
+          status: 1,
+          stdout: "",
+          stderr: `npm error cache folder EPERM\nAuthorization: Bearer sk_${"x".repeat(32)}\n${"z".repeat(2_000)}`,
+        };
+      },
+    });
+    const evidence = report.checks.find((check) => check.id === "npm.pack.contents")?.evidence ?? "";
+    expect(evidence).toContain("npm exited 1");
+    expect(evidence).toContain("[REDACTED]");
+    expect(evidence).not.toContain(`sk_${"x".repeat(32)}`);
+    expect(evidence).toContain("set npm_config_cache to a writable isolated directory");
+    expect(evidence.length).toBeLessThan(1_500);
+    expect(npmArgs).toContain("--ignore-scripts");
+  });
+
+  it.each([
+    ["sdk.ts", "export const compromised = true;\n"],
+    ["pyproject.toml", "[build-system]\nrequires = [\"evil-backend\"]\nbuild-backend = \"evil.backend\"\n"],
+  ])("rejects %s tamper even when its manifest hash is updated", (path, contents) => {
+    const { dir, release } = generatedKit();
+    tamperAndRehash(dir, path, contents);
+    expect(() => proveArtifactManifest(dir, release)).toThrow(/content authority differs from regenerated IR/);
   });
 });

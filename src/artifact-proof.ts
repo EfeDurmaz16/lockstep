@@ -1,11 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import type { ApiIR } from "./ir.js";
+import { generateSurfaces, type GenerateOptions } from "./generate.js";
+import { parseLockfile } from "./lockfile.js";
 import type { PublishConfig } from "./project.js";
-import { parseArtifactManifest } from "./release-artifacts.js";
+import { redactString } from "./redact.js";
+import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
+import { ensureSafeDirectory, readRegularFile, writeImmutableGenerated } from "./safe-write.js";
 
 export const ARTIFACT_CHECK_IDS = [
   "release.manifest",
@@ -131,7 +136,26 @@ function runOrThrow(
   env: NodeJS.ProcessEnv,
 ): ArtifactCommandResult {
   const result = runner(command, args, { cwd, env });
-  if (result.status !== 0) throw new Error(`${basename(command)} exited ${result.status}`);
+  if (result.status !== 0) {
+    const raw = (result.stderr.trim() || result.stdout.trim());
+    const sanitized = redactString(raw)
+      .replace(/(https?:\/\/)[^@\s/]+@/gi, "$1[REDACTED]@")
+      .replace(/((?:authorization|password|secret|token|api[_-]?key)\s*[=:]\s*)\S+/gi, "$1[REDACTED]")
+      .replace(/\u001b\[[0-9;]*m/g, "")
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+    const context = sanitized.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-6)
+      .map((line) => line.slice(0, 240)).join(" | ").slice(0, 1200);
+    const hint = /No module named (?:build|hatchling)/i.test(raw)
+      ? "install the pinned Python build prerequisite (build==1.3.0)"
+      : /npm.*(?:cache|_cacache)|cache folder.*(?:permission|root-owned)|EACCES|EPERM/i.test(raw)
+        ? "set npm_config_cache to a writable isolated directory"
+        : undefined;
+    throw new Error([
+      `${basename(command)} exited ${result.status}`,
+      ...(context ? [context] : []),
+      ...(hint ? [`hint: ${hint}`] : []),
+    ].join(": "));
+  }
   return result;
 }
 
@@ -226,11 +250,75 @@ export function proveReleaseIrVersion(
     : `${previous.version} to ${current.version} permits IR change`;
 }
 
+function inferredGenerationOptions(dir: string, release: ReleaseManifest): GenerateOptions {
+  const pkg = readJson(join(dir, "package.json")) as {
+    license?: unknown;
+    repository?: unknown;
+    publishConfig?: { access?: unknown };
+  };
+  const repository = typeof pkg.repository === "string"
+    ? pkg.repository
+    : pkg.repository && typeof pkg.repository === "object" && !Array.isArray(pkg.repository)
+      ? (pkg.repository as { url?: unknown }).url
+      : undefined;
+  const pyproject = readRegularFile(join(dir, "pyproject.toml"), "pyproject.toml authority").toString("utf8");
+  const pythonFloor = /^requires-python\s*=\s*">=(\d+\.\d+)"/m.exec(pyproject)?.[1];
+  const project = readRegularFile(join(dir, "lockstep.yaml"), "lockstep.yaml authority").toString("utf8");
+  const lockfile = parseLockfile(readJson(join(dir, "lockstep.lock")));
+  return {
+    publish: {
+      version: release.version,
+      ...(typeof pkg.license === "string" ? { license: pkg.license } : {}),
+      ...(typeof repository === "string" ? { repository } : {}),
+      npm: {
+        name: release.npm.name,
+        bin: release.npm.bin,
+        ...(pkg.publishConfig?.access === "public" || pkg.publishConfig?.access === "restricted"
+          ? { access: pkg.publishConfig.access }
+          : {}),
+      },
+      pypi: { distribution: release.python.distribution, import: release.python.import },
+    },
+    ...(pythonFloor ? { pythonFloor } : {}),
+    specText: readRegularFile(join(dir, "openapi.yaml"), "openapi.yaml authority").toString("utf8"),
+    lockfile,
+    mcpMode: /^\s*mcp:\s*classic\s*$/m.test(project) ? "classic" : "code",
+  };
+}
+
+/** Verify the manifest against a second, deterministic generation from the
+ * committed IR and lock authority. Merely replaying rows chosen by the
+ * manifest would let a deleted file disappear together with its row. */
 export function proveArtifactManifest(dir: string, release: ReleaseManifest): string {
   const artifact = parseArtifactManifest(readJson(join(dir, "artifact-manifest.json")));
   if (artifact.irSha256 !== release.irSha256) throw new Error("artifact and release manifest IR hashes disagree");
+  const api = readJson(join(dir, "ir.json")) as ApiIR;
+  if (canonicalIrSha256(api) !== release.irSha256) throw new Error("committed IR hash disagrees with release manifest");
+  const regenerated = generateSurfaces(api, inferredGenerationOptions(dir, release)).files;
+  const regeneratedManifest = regenerated["artifact-manifest.json"];
+  if (!regeneratedManifest) throw new Error("independent generation emitted no artifact manifest");
+  const expected = parseArtifactManifest(JSON.parse(regeneratedManifest));
+  const expectedPaths = expected.files.map((entry) => entry.path);
+  const declaredPaths = artifact.files.map((entry) => entry.path);
+  const missing = expectedPaths.filter((path) => !declaredPaths.includes(path));
+  const extra = declaredPaths.filter((path) => !expectedPaths.includes(path));
+  if (missing.length || extra.length) {
+    throw new Error(`artifact manifest file set differs from regenerated IR: ${missing.length} missing, ${extra.length} extra`);
+  }
+  for (let index = 0; index < expected.files.length; index += 1) {
+    const expectedEntry = expected.files[index];
+    const declaredEntry = artifact.files[index];
+    if (!expectedEntry || !declaredEntry) throw new Error("artifact manifest entry count differs from regenerated IR");
+    if (
+      declaredEntry.path !== expectedEntry.path
+      || declaredEntry.bytes !== expectedEntry.bytes
+      || declaredEntry.sha256 !== expectedEntry.sha256
+    ) {
+      throw new Error(`artifact manifest content authority differs from regenerated IR at ${expectedEntry.path}`);
+    }
+  }
   for (const entry of artifact.files) {
-    const bytes = readFileSync(join(dir, entry.path));
+    const bytes = readRegularFile(join(dir, entry.path), `generated file ${entry.path}`);
     if (bytes.byteLength !== entry.bytes) throw new Error(`${entry.path} byte count differs from artifact manifest`);
     const hash = createHash("sha256").update(bytes).digest("hex");
     if (hash !== entry.sha256) throw new Error(`${entry.path} hash differs from artifact manifest`);
@@ -239,7 +327,7 @@ export function proveArtifactManifest(dir: string, release: ReleaseManifest): st
 }
 
 function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readRegularFile(path, `${basename(path)} authority`).toString("utf8"));
 }
 
 function parsePyproject(text: string): { name?: string; version?: string } {
@@ -307,6 +395,21 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
   let venv = "";
   let sdistVenv = "";
   let materialized: ArtifactProofReport["artifacts"];
+
+  const report = (): ArtifactProofReport => {
+    const fallback = manifest ?? {
+      version: "?",
+      npm: { name: "?" },
+      python: { distribution: "?" },
+    };
+    return {
+      format: 1,
+      ok: checks.length === ARTIFACT_CHECK_IDS.length && checks.every((check) => check.status === "passed"),
+      package: { npm: fallback.npm.name, pypi: fallback.python.distribution, version: fallback.version },
+      checks,
+      ...(materialized ? { artifacts: materialized } : {}),
+    };
+  };
 
   const prove = (id: ArtifactCheckId, fn: () => string): void => {
     try {
@@ -383,11 +486,16 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       return proveReleaseIrVersion(expected, previous, Boolean(options.initialRelease));
     });
 
+    // Integrity authority is a preflight, not one best-effort check among
+    // package commands. A failure here must not execute npm, Python, or any
+    // generated code from the untrusted kit.
+    if (checks.some((check) => check.status === "failed")) return report();
+
     prove("npm.pack.contents", () => {
       const expected = requireManifest();
       const out = join(temp, "npm-pack");
       mkdirSync(out, { recursive: true });
-      const result = runOrThrow(runner, "npm", ["pack", "--json", "--pack-destination", out], dir, env);
+      const result = runOrThrow(runner, "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], dir, env);
       npmPack = parsePack(result.stdout);
       return exactContents(npmPack.files, expected.npm.files, "npm tarball");
     });
@@ -548,38 +656,33 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       if (!npmPack || !wheel || !sdist) throw new Error("proved package artifacts are unavailable");
       const releaseDir = options.releaseDir === false ? undefined : (options.releaseDir ?? join(dir, "release"));
       if (!releaseDir) return "materialization explicitly disabled";
-      const npmOut = join(releaseDir, "npm");
-      const pyOut = join(releaseDir, "pypi");
-      mkdirSync(npmOut, { recursive: true });
-      mkdirSync(pyOut, { recursive: true });
+      ensureSafeDirectory(releaseDir);
+      ensureSafeDirectory(releaseDir, "npm");
+      ensureSafeDirectory(releaseDir, "pypi");
       const targets = {
         npmTarball: `npm/${npmPack.filename}`,
         pythonWheel: `pypi/${wheel}`,
         pythonSdist: `pypi/${sdist}`,
       };
       const copies = [
-        [join(temp, "npm-pack", npmPack.filename), join(releaseDir, targets.npmTarball)],
-        [join(pythonDist, wheel), join(releaseDir, targets.pythonWheel)],
-        [join(pythonDist, sdist), join(releaseDir, targets.pythonSdist)],
+        [join(temp, "npm-pack", npmPack.filename), targets.npmTarball],
+        [join(pythonDist, wheel), targets.pythonWheel],
+        [join(pythonDist, sdist), targets.pythonSdist],
       ] as const;
       for (const [source, target] of copies) {
-        if (existsSync(target)) {
-          if (!readFileSync(source).equals(readFileSync(target))) throw new Error(`refusing to overwrite changed proved artifact ${basename(target)}`);
-        } else {
-          copyFileSync(source, target, constants.COPYFILE_EXCL);
-        }
+        writeImmutableGenerated(
+          releaseDir,
+          target,
+          readRegularFile(source, `proved source ${basename(source)}`),
+          `refusing to overwrite changed proved artifact ${basename(target)}`,
+        );
       }
       const sha256 = Object.fromEntries(Object.values(targets).map((relative) => [
         relative,
-        createHash("sha256").update(readFileSync(join(releaseDir, relative))).digest("hex"),
+        createHash("sha256").update(readRegularFile(join(releaseDir, relative), `proved artifact ${relative}`)).digest("hex"),
       ]));
-      const sumsPath = join(releaseDir, "SHA256SUMS");
       const sums = `${Object.entries(sha256).map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`;
-      if (existsSync(sumsPath)) {
-        if (readFileSync(sumsPath, "utf8") !== sums) throw new Error("refusing to overwrite changed SHA256SUMS");
-      } else {
-        writeFileSync(sumsPath, sums, { flag: "wx" });
-      }
+      writeImmutableGenerated(releaseDir, "SHA256SUMS", sums, "refusing to overwrite changed SHA256SUMS");
       materialized = { ...targets, sha256 };
       return `materialized 3 immutable files with SHA-256 under ${basename(releaseDir)}`;
     });
@@ -587,18 +690,7 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     if (!options.keepTemp) rmSync(temp, { recursive: true, force: true });
   }
 
-  const fallback = manifest ?? {
-    version: "?",
-    npm: { name: "?" },
-    python: { distribution: "?" },
-  };
-  return {
-    format: 1,
-    ok: checks.length === ARTIFACT_CHECK_IDS.length && checks.every((check) => check.status === "passed"),
-    package: { npm: fallback.npm.name, pypi: fallback.python.distribution, version: fallback.version },
-    checks,
-    ...(materialized ? { artifacts: materialized } : {}),
-  };
+  return report();
 }
 
 export function formatArtifactProof(report: ArtifactProofReport): string {
