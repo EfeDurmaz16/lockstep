@@ -1,0 +1,441 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildSurfacePlan, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi } from "../src/parse.js";
+import {
+  buildPublicSurfaceManifests,
+  comparePublicSurfaceManifest,
+  gatePublicSdkSurface,
+  inspectPythonPublicSurface,
+  inspectTypeScriptPublicSurface,
+  pythonImportFromPublicSurfaceManifest,
+  renderPublicSurfaceManifest,
+} from "../src/sdk-quality-surface.js";
+
+const harborPath = resolve("examples/harbor/openapi.yaml");
+
+function harbor() {
+  const api = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
+  return { api, files: generateSurfaces(api).files };
+}
+
+function simpleSpec(responseSchema: object, mediaType = "application/json"): string {
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Surface Probe", version: "1" },
+    paths: {
+      "/widgets": {
+        get: {
+          operationId: "listWidgets",
+          summary: "List widgets",
+          responses: {
+            "200": {
+              description: "widgets",
+              content: { [mediaType]: { schema: responseSchema } },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+function ergonomicSpec(): string {
+  const response = {
+    "200": {
+      description: "ok",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["id"],
+            properties: { id: { type: "string" } },
+          },
+        },
+      },
+    },
+  };
+  const body = {
+    required: true,
+    content: {
+      "application/json": {
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name"],
+          properties: { name: { type: "string" } },
+        },
+      },
+    },
+  };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Ergonomic Probe", version: "1" },
+    paths: {
+      "/connections/{connection_id}": {
+        post: {
+          operationId: "updateConnection",
+          summary: "Update a connection",
+          parameters: [{ name: "connection_id", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: body,
+          responses: response,
+        },
+      },
+      "/documents": {
+        get: { operationId: "listDocuments", summary: "List documents", responses: response },
+      },
+      "/documents/batch": {
+        post: { operationId: "createDocumentBatch", summary: "Create a document batch", requestBody: body, responses: response },
+      },
+      "/documents/file": {
+        post: { operationId: "createDocumentFile", summary: "Create a document file", requestBody: body, responses: response },
+      },
+    },
+  });
+}
+
+function namedRequestSpec(): string {
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Named Request Probe", version: "1" },
+    paths: {
+      "/widgets": {
+        post: {
+          operationId: "createWidget",
+          summary: "Create a widget",
+          parameters: [{ name: "expand", in: "query", required: false, schema: { type: "boolean" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["name"],
+                  properties: { name: { type: "string" } },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "ok",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["id"],
+                    properties: { id: { type: "string" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+describe("public SDK quality surface", () => {
+  it("emits deterministic manifests from the sold declarations and branded Python artifact", () => {
+    const { api, files } = harbor();
+    const first = buildPublicSurfaceManifests(api, files);
+    const second = buildPublicSurfaceManifests(api, files);
+
+    expect(first.map(renderPublicSurfaceManifest)).toEqual(second.map(renderPublicSurfaceManifest));
+    expect(first.map((manifest) => manifest.language)).toEqual(["typescript", "python"]);
+    const ts = first[0]!;
+    const py = first[1]!;
+    expect(ts.artifact).toBe("dist/sdk.d.mts");
+    expect(pythonImportFromPublicSurfaceManifest(py)).toBe("harbor");
+
+    const tsGet = ts.operations.find((operation) => operation.operationRef === "getCustomer")!;
+    expect(tsGet.primary.coordinate).toBe("client.customers.get");
+    expect(tsGet.raw.coordinate).toBe("client.raw.getCustomer");
+    expect(tsGet.primary.completion).toEqual({ client: true, resource: true, operation: true });
+    expect(tsGet.primary.parameters).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "id", wireNames: ["id"], location: "path", required: true, type: "string" }),
+    ]));
+    expect(tsGet.primary.returnType).toContain("Customer");
+    expect(tsGet.primary.documentation).toMatchObject({ present: true, summary: "Fetch a customer" });
+
+    const tsList = ts.operations.find((operation) => operation.operationRef === "listCustomers")!;
+    expect(tsList.capabilities.pagination).toEqual({
+      present: true,
+      coordinates: ["client.customers.paginate", "client.customers.listAll"],
+    });
+    expect(tsList.capabilities.auth).toEqual({ clientConfiguration: true, required: true });
+    expect(tsList.capabilities.error.apiError).toBe(true);
+
+    const pyGet = py.operations.find((operation) => operation.operationRef === "getCustomer")!;
+    expect(pyGet.primary.coordinate).toBe("client.customers.get");
+    expect(pyGet.asyncPrimary?.coordinate).toBe("asyncClient.customers.get");
+    expect(pyGet.syncAsyncParity).toEqual({ applicable: true, primary: true, raw: true });
+    expect(pyGet.primary.parameters[0]).toMatchObject({ name: "id", wireNames: ["id"], required: true, type: "str" });
+    expect(pyGet.primary.documentation).toMatchObject({ present: true, summary: "Fetch a customer" });
+    expect(py.typeEscapes).not.toContain("SimpleNamespace");
+
+    const tsComparison = comparePublicSurfaceManifest(api, ts);
+    const pyComparison = comparePublicSurfaceManifest(api, py);
+    expect([...new Set(tsComparison.mismatches.map((item) => item.code))].sort()).toEqual([
+      "primary.path-fragment-pseudo-resource",
+      "primary.positional-request-parameters",
+    ].sort());
+    expect([...new Set(pyComparison.mismatches.map((item) => item.code))].sort()).toEqual([
+      "asyncPrimary.type-escapes",
+      "asyncRaw.type-escapes",
+      "primary.path-fragment-pseudo-resource",
+      "primary.type-escapes",
+      "raw.type-escapes",
+    ].sort());
+    const quality = gatePublicSdkSurface(api, files);
+    expect([...new Set(quality.mismatches.map((item) => item.code))].sort()).toEqual([
+      "asyncPrimary.type-escapes",
+      "asyncRaw.type-escapes",
+      "primary.path-fragment-pseudo-resource",
+      "primary.positional-request-parameters",
+      "primary.type-escapes",
+      "raw.type-escapes",
+    ].sort());
+  });
+
+  it("fails closed when a sold TypeScript completion disagrees with SurfacePlan", () => {
+    const { api, files } = harbor();
+    const plan = buildSurfacePlan(api);
+    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const declaration = files["dist/sdk.d.mts"]!;
+    const classStart = declaration.indexOf("export declare class HarborClient");
+    const classEnd = declaration.indexOf("\n}", classStart);
+    expect(classStart).toBeGreaterThanOrEqual(0);
+    const block = declaration.slice(classStart, classEnd);
+    const changed = block.replace(
+      `        ${target.semantic.ts.method}: (id: string, opts?: RequestOptions)`,
+      `        ${target.semantic.ts.method}Broken: (id: string, opts?: RequestOptions)`,
+    );
+    expect(changed).not.toBe(block);
+    const tampered = {
+      ...files,
+      "dist/sdk.d.mts": declaration.slice(0, classStart) + changed + declaration.slice(classEnd),
+    };
+
+    const manifest = inspectTypeScriptPublicSurface(api, tampered, plan);
+    const get = manifest.operations.find((operation) => operation.operationRef === "getCustomer")!;
+    expect(get.primary.completion).toEqual({ client: true, resource: false, operation: false });
+    expect(manifest.unplannedCoordinates).toContain("client.customers.getBroken");
+    expect(comparePublicSurfaceManifest(api, manifest, plan)).toMatchObject({
+      ok: false,
+      mismatches: expect.arrayContaining([
+        expect.objectContaining({ code: "unplanned-coordinates" }),
+        expect.objectContaining({ operationRef: "getCustomer", code: "primary.completion" }),
+        expect.objectContaining({ operationRef: "getCustomer", code: "primary.present" }),
+      ]),
+    });
+  });
+
+  it("reads Python annotations with ast and rejects sync-async drift from the branded artifact", () => {
+    const { api, files } = harbor();
+    const plan = buildSurfacePlan(api);
+    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const source = files[artifact]!;
+    const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
+    const classEnd = source.indexOf("\nclass ", classStart + 1);
+    const block = source.slice(classStart, classEnd);
+    const changed = block.replace(
+      `async def ${target.semantic.py.method}(self, id: str, *,`,
+      `async def ${target.semantic.py.method}(self, customer_id: str, *,`,
+    );
+    expect(changed).not.toBe(block);
+    const tampered = {
+      ...files,
+      [artifact]: source.slice(0, classStart) + changed + source.slice(classEnd),
+    };
+
+    const manifest = inspectPythonPublicSurface(api, tampered, plan);
+    const get = manifest.operations.find((operation) => operation.operationRef === "getCustomer")!;
+    expect(get.syncAsyncParity.primary).toBe(false);
+    expect(comparePublicSurfaceManifest(api, manifest, plan).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operationRef: "getCustomer", code: "asyncPrimary.parameters" }),
+      expect.objectContaining({ operationRef: "getCustomer", code: "sync-async-parity" }),
+    ]));
+  });
+
+  it("allows explicit free-form values but rejects untyped streaming events", () => {
+    const freeForm = parseOpenApi("free-form.json", simpleSpec({ type: "object", additionalProperties: true }));
+    const freeFiles = generateSurfaces(freeForm).files;
+    const freeGate = gatePublicSdkSurface(freeForm, freeFiles);
+    expect(freeGate.ok, JSON.stringify(freeGate.mismatches)).toBe(true);
+    expect(freeGate.manifests[0]?.typeEscapes).toContain("unknown");
+
+    const structured = parseOpenApi("structured.json", simpleSpec({
+      type: "object",
+      additionalProperties: false,
+      required: ["id"],
+      properties: { id: { type: "string" } },
+    }));
+    const structuredFiles = generateSurfaces(structured).files;
+    const declaration = structuredFiles["dist/sdk.d.mts"]!;
+    const method = declaration.match(/        list: \(opts\?: RequestOptions\) => [^;]+;/)?.[0];
+    expect(method).toBeTruthy();
+    const structuredGate = gatePublicSdkSurface(structured, {
+      ...structuredFiles,
+      "dist/sdk.d.mts": declaration.replace(method!, "        list: (opts?: RequestOptions) => unknown;"),
+    });
+    expect(structuredGate.mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ language: "typescript", operationRef: "listWidgets", code: "primary.type-escapes" }),
+    ]));
+
+    const stream = parseOpenApi("stream.json", simpleSpec({}, "text/event-stream"));
+    const streamFiles = generateSurfaces(stream).files;
+    const streamGate = gatePublicSdkSurface(stream, streamFiles);
+    expect(streamGate.ok).toBe(false);
+    expect(streamGate.mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ language: "typescript", operationRef: "listWidgets", code: "primary.type-escapes" }),
+    ]));
+    const streamTs = streamGate.manifests.find((manifest) => manifest.language === "typescript")!;
+    expect(streamTs.operations[0]?.capabilities.stream).toMatchObject({ present: true });
+  });
+
+  it("flags redundant names and path-fragment pseudo-resources even when artifacts match SurfacePlan", () => {
+    const api = parseOpenApi("ergonomic.json", ergonomicSpec());
+    const files = generateSurfaces(api).files;
+    const gate = gatePublicSdkSurface(api, files);
+
+    expect(gate.mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        language: "typescript",
+        operationRef: "updateConnection",
+        code: "primary.resource-method-redundancy",
+        actual: "client.connections.connections",
+      }),
+      expect.objectContaining({
+        language: "python",
+        operationRef: "updateConnection",
+        code: "primary.resource-method-redundancy",
+        actual: "client.connections.connections",
+      }),
+      expect.objectContaining({
+        language: "typescript",
+        operationRef: "createDocumentBatch",
+        code: "primary.path-fragment-pseudo-resource",
+        expected: "documents",
+        actual: "documentsBatch",
+      }),
+      expect.objectContaining({
+        language: "python",
+        operationRef: "createDocumentFile",
+        code: "primary.path-fragment-pseudo-resource",
+        expected: "documents",
+        actual: "documents_file",
+      }),
+    ]));
+  });
+
+  it("accepts one named TypeScript request object for body and query inputs", () => {
+    const api = parseOpenApi("named-request.json", namedRequestSpec());
+    const files = generateSurfaces(api).files;
+    const declaration = files["dist/sdk.d.mts"]!;
+    const current = "        create: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
+    const replacement = "        create: (request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions) => Promise<WidgetsCreateResponse> & APIPromise<WidgetsCreateResponse>;";
+    expect(declaration).toContain(current);
+    const manifest = inspectTypeScriptPublicSurface(api, {
+      ...files,
+      "dist/sdk.d.mts": declaration.replace(current, replacement),
+    });
+
+    expect(manifest.operations[0]?.primary.parameters).toEqual([
+      expect.objectContaining({ name: "request", wireNames: ["body", "expand"], required: true }),
+      expect.objectContaining({ name: "opts", location: "control", required: false }),
+    ]);
+    expect(comparePublicSurfaceManifest(api, manifest)).toEqual({ ok: true, mismatches: [] });
+  });
+
+  it("rejects concrete type drift in TypeScript and Python annotations", () => {
+    const { api, files } = harbor();
+    const plan = buildSurfacePlan(api);
+    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const declaration = files["dist/sdk.d.mts"]!;
+    const tsCurrent = "        get: (id: string, opts?: RequestOptions) => Promise<Customer> & APIPromise<Customer>;";
+    const tsChanged = "        get: (id: number, opts?: RequestOptions) => Promise<boolean> & APIPromise<boolean>;";
+    expect(declaration).toContain(tsCurrent);
+    const tsManifest = inspectTypeScriptPublicSurface(api, {
+      ...files,
+      "dist/sdk.d.mts": declaration.replace(tsCurrent, tsChanged),
+    }, plan);
+    expect(comparePublicSurfaceManifest(api, tsManifest, plan).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operationRef: "getCustomer", code: "primary.parameter-types" }),
+      expect.objectContaining({ operationRef: "getCustomer", code: "primary.return-type" }),
+    ]));
+
+    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const source = files[artifact]!;
+    const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
+    const classEnd = source.indexOf("\nclass ", classStart + 1);
+    const block = source.slice(classStart, classEnd);
+    const pyChanged = block.replace(
+      `def ${target.semantic.py.method}(self, id: str, *,`,
+      `def ${target.semantic.py.method}(self, id: int, *,`,
+    ).replace(" -> CustomersGetResponseModel:", " -> bool:");
+    expect(pyChanged).not.toBe(block);
+    const pyManifest = inspectPythonPublicSurface(api, {
+      ...files,
+      [artifact]: source.slice(0, classStart) + pyChanged + source.slice(classEnd),
+    }, plan);
+    expect(comparePublicSurfaceManifest(api, pyManifest, plan).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operationRef: "getCustomer", code: "primary.parameter-types" }),
+      expect.objectContaining({ operationRef: "getCustomer", code: "primary.return-type" }),
+    ]));
+  });
+
+  it("proves Python client wiring, asyncness, and keyword-only semantics", () => {
+    const { api, files } = harbor();
+    const plan = buildSurfacePlan(api);
+    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const source = files[artifact]!;
+    const assignment = `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`;
+    expect(source).toContain(assignment);
+    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment, "") }, plan);
+    const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
+    expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
+
+    const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
+    const classEnd = source.indexOf("\nclass ", classStart + 1);
+    const block = source.slice(classStart, classEnd);
+    const changed = block.replace(
+      `async def ${target.semantic.py.method}(self, id: str, *,`,
+      `def ${target.semantic.py.method}(self, id: str,`,
+    );
+    expect(changed).not.toBe(block);
+    const drifted = inspectPythonPublicSurface(api, {
+      ...files,
+      [artifact]: source.slice(0, classStart) + changed + source.slice(classEnd),
+    }, plan);
+    expect(comparePublicSurfaceManifest(api, drifted, plan).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operationRef: "getCustomer", code: "asyncPrimary.async" }),
+      expect.objectContaining({ operationRef: "getCustomer", code: "asyncPrimary.keyword-only" }),
+      expect.objectContaining({ operationRef: "getCustomer", code: "sync-async-parity" }),
+    ]));
+  });
+
+  it("requires TypeScript pagination helpers to be callable", () => {
+    const { api, files } = harbor();
+    const declaration = files["dist/sdk.d.mts"]!;
+    const helper = declaration.match(/^        paginate: .*;$/m)?.[0];
+    expect(helper).toBeTruthy();
+    const manifest = inspectTypeScriptPublicSurface(api, {
+      ...files,
+      "dist/sdk.d.mts": declaration.replace(helper!, "        paginate: string;"),
+    });
+    const list = manifest.operations.find((operation) => operation.operationRef === "listCustomers")!;
+    expect(list.capabilities.pagination.present).toBe(false);
+    expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
+      operationRef: "listCustomers",
+      code: "pagination",
+    }));
+  });
+});
