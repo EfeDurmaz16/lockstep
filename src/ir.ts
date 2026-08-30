@@ -142,6 +142,12 @@ export interface Operation {
   pagination?: Pagination;
   stream?: boolean;
   graphql?: GraphqlTransport;
+  /**
+   * Effective security alternatives after applying OpenAPI operation override
+   * or global inheritance. The outer array is OR; schemes inside one
+   * alternative are AND. An empty array means this operation requires no auth.
+   */
+  authRequirements?: AuthRequirement[];
 }
 
 export interface Resource {
@@ -245,6 +251,23 @@ export interface AuthScheme {
   scheme?: string;
 }
 
+/** One named security scheme inside an OpenAPI Security Requirement Object. */
+export interface AuthRequirementScheme {
+  /** The key in components.securitySchemes or Swagger securityDefinitions. */
+  name: string;
+  /** OAuth/OpenID scopes. Empty for apiKey, bearer, and basic schemes. */
+  scopes: string[];
+}
+
+/**
+ * One OpenAPI Security Requirement Object. Entries in `schemes` are ANDed.
+ * Multiple `AuthRequirement` values are ORed. An empty `schemes` array is the
+ * OpenAPI anonymous alternative (`{}`).
+ */
+export interface AuthRequirement {
+  schemes: AuthRequirementScheme[];
+}
+
 /** A path item entry the compiler refused. Parse records it so no operation is dropped in silence. */
 export interface Omission {
   path: string;
@@ -259,6 +282,10 @@ export interface ApiIR {
   description?: string;
   auth: AuthKind;
   authScheme?: AuthScheme;
+  /** Declared security schemes, keyed by their authored OpenAPI name. */
+  authSchemes?: Record<string, AuthScheme>;
+  /** Global OpenAPI security alternatives. An empty array means no global auth requirement. */
+  authRequirements?: AuthRequirement[];
   resources: Resource[];
   /** Inbound deliveries. Absent when the spec declares none. */
   webhooks?: WebhookIR;

@@ -207,6 +207,10 @@ export function operationSourceHash(op: Operation): string {
     ],
     body: Boolean(op.body),
     bodyRequired: op.bodyRequired,
+    // Auth is part of an operation's source contract. In particular, an
+    // inherited requirement, an operation override, and explicit `security: []`
+    // must not reuse one another's frozen docs or naming unit.
+    authRequirements: op.authRequirements,
     successStatus: op.successStatus,
     description: op.description ?? "",
     successDescription: op.successDescription ?? "",

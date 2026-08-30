@@ -4,6 +4,7 @@ import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS, bodyEncodingForContentType } from "./ir.js";
 import type {
   ApiIR,
+  AuthRequirement,
   AuthScheme,
   BodyEncoding,
   Discriminator,
@@ -445,31 +446,92 @@ function errorStatusesFrom(responses: unknown): number[] {
     .sort((a, b) => a - b);
 }
 
-function detectAuth(doc: Json): AuthScheme {
+function authSchemeFromDeclaration(raw: unknown): AuthScheme {
+  const scheme = isRecord(raw) ? raw : {};
+  const type = asString(scheme.type).toLowerCase();
+  const httpScheme = asString(scheme.scheme).toLowerCase();
+  if ((type === "http" && httpScheme === "bearer") || type === "oauth2" || type === "openidconnect") {
+    return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+  }
+  if ((type === "http" && httpScheme === "basic") || type === "basic") {
+    return { kind: "basic", in: "header", name: "Authorization", scheme: "basic" };
+  }
+  if (type === "apikey") {
+    const loc = scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header";
+    return { kind: "apiKey", in: loc, name: asString(scheme.name) || (loc === "header" ? "X-API-Key" : "api_key") };
+  }
+  return { kind: "none", ...(type || httpScheme ? { scheme: httpScheme || type } : {}) };
+}
+
+/** The declared registry. Sorting makes JSON snapshots independent of YAML key order. */
+function authSchemesFromDoc(doc: Json): Record<string, AuthScheme> {
   const fromComponents = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
     ? doc.components.securitySchemes
     : {};
   const fromSwagger = isRecord(doc.securityDefinitions) ? doc.securityDefinitions : {};
-  const schemes = { ...fromSwagger, ...fromComponents };
-  const values = Object.values(schemes);
-  for (const scheme of values) {
-    if (!isRecord(scheme)) continue;
-    if (scheme.type === "http" && scheme.scheme === "bearer") {
-      return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
-    }
-    if (scheme.type === "http" && scheme.scheme === "basic") {
-      return { kind: "basic", in: "header", name: "Authorization", scheme: "basic" };
-    }
-    if (scheme.type === "apiKey") {
-      const loc = scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header";
-      return { kind: "apiKey", in: loc, name: asString(scheme.name) || (loc === "header" ? "X-API-Key" : "api_key") };
-    }
-    if (scheme.type === "oauth2") {
-      return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+  const declared = { ...fromSwagger, ...fromComponents };
+  const out: Record<string, AuthScheme> = {};
+  for (const name of Object.keys(declared).sort()) {
+    out[name] = authSchemeFromDeclaration(deref(doc, declared[name]));
+  }
+  return out;
+}
+
+/**
+ * OpenAPI security is OR across array entries and AND across keys in an entry.
+ * `undefined` means the level did not declare security, while `[]` is an
+ * explicit no-auth override. Scope and key order are normalized because they
+ * are sets in the OpenAPI model.
+ */
+function authRequirementsFrom(
+  raw: unknown,
+  schemes: Record<string, AuthScheme>,
+  context: string,
+): AuthRequirement[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw new Error(`${context}: security must be an array`);
+  return raw.map((alternative, index) => {
+    if (!isRecord(alternative)) throw new Error(`${context}: security alternative ${index + 1} must be an object`);
+    return {
+      schemes: Object.keys(alternative)
+        .sort()
+        .map((name) => {
+          const scheme = schemes[name];
+          if (!scheme) throw new Error(`${context}: security requirement references unknown scheme ${name}`);
+          if (scheme.kind === "none") {
+            throw new Error(`${context}: security scheme ${name} is not supported (${scheme.scheme ?? "unknown type"})`);
+          }
+          const rawScopes = alternative[name];
+          if (!Array.isArray(rawScopes)) {
+            throw new Error(`${context}: security requirement ${name} must list scopes as an array`);
+          }
+          if (rawScopes.some((scope) => typeof scope !== "string")) {
+            throw new Error(`${context}: security requirement ${name} scopes must be strings`);
+          }
+          return {
+            name,
+            scopes: [...new Set(rawScopes as string[])].sort(),
+          };
+        }),
+    };
+  }).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+}
+
+function compatibilityAuth(
+  requirements: AuthRequirement[],
+  schemes: Record<string, AuthScheme>,
+): AuthScheme {
+  // An anonymous alternative means callers may choose no auth. The legacy
+  // single-scheme projection must therefore remain unauthenticated.
+  if (!requirements.length || requirements.some((alternative) => alternative.schemes.length === 0)) {
+    return { kind: "none" };
+  }
+  for (const alternative of requirements) {
+    for (const required of alternative.schemes) {
+      const scheme = schemes[required.name];
+      if (scheme && scheme.kind !== "none") return scheme;
     }
   }
-  const inferred = inferHeaderKeyAuth(doc);
-  if (inferred) return inferred;
   return { kind: "none" };
 }
 
@@ -594,6 +656,17 @@ export function parseOpenApi(
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
+  const authSchemes = authSchemesFromDoc(doc);
+  const declaredGlobalAuth = authRequirementsFrom(doc.security, authSchemes, "OpenAPI root");
+  let globalAuthRequirements = declaredGlobalAuth ?? [];
+  if (!Object.keys(authSchemes).length && declaredGlobalAuth === undefined) {
+    const inferred = inferHeaderKeyAuth(doc);
+    if (inferred) {
+      const inferredName = "__lockstep_inferred_header";
+      authSchemes[inferredName] = inferred;
+      globalAuthRequirements = [{ schemes: [{ name: inferredName, scopes: [] }] }];
+    }
+  }
 
   const schemas: Record<string, Schema> = {};
   const components = isRecord(doc.components) ? doc.components : {};
@@ -628,6 +701,7 @@ export function parseOpenApi(
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
     stream: boolean;
+    authRequirements: AuthRequirement[];
   }> = [];
 
   const omitted: Omission[] = [];
@@ -663,6 +737,7 @@ export function parseOpenApi(
         continue;
       }
       const kind = inferKind(method, path);
+      const authRequirements = authRequirementsFrom(op.security, authSchemes, `${method.toUpperCase()} ${path}`) ?? globalAuthRequirements;
       const pathParams = [];
       const queryParams = [];
       const headerParams = [];
@@ -756,6 +831,7 @@ export function parseOpenApi(
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
+        authRequirements,
       });
     }
   }
@@ -803,11 +879,17 @@ export function parseOpenApi(
       errorStatuses: item.errorStatuses,
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
+      authRequirements: item.authRequirements,
     });
     grouped.set(resName, resource);
   });
 
-  const authScheme = detectAuth(doc);
+  // `auth` and `authScheme` are the pre-authority compatibility projection.
+  // When global security was absent, retain the old first-declared-scheme
+  // behavior while the new requirements fields accurately say no global auth.
+  const authScheme = declaredGlobalAuth === undefined && !globalAuthRequirements.length
+    ? Object.values(authSchemes).find((scheme) => scheme.kind !== "none") ?? { kind: "none" as const }
+    : compatibilityAuth(globalAuthRequirements, authSchemes);
   const webhooks = webhooksFromDoc(doc);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
@@ -816,6 +898,8 @@ export function parseOpenApi(
     description: asString(info.description) || undefined,
     auth: authScheme.kind,
     authScheme,
+    ...(Object.keys(authSchemes).length ? { authSchemes } : {}),
+    authRequirements: globalAuthRequirements,
     resources: sortResources([...grouped.values()]),
     ...(webhooks.length || webhookSignature
       ? { webhooks: { events: webhooks, ...(webhookSignature ? { signature: webhookSignature } : {}) } }

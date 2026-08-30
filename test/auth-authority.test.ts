@@ -1,0 +1,185 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { operationSourceHash } from "../src/lockfile.js";
+import { parseOpenApi } from "../src/parse.js";
+
+const fixture = readFileSync(resolve("test/fixtures/auth-authority.openapi.json"), "utf8");
+
+function operation(ir: ReturnType<typeof parseOpenApi>, id: string) {
+  const found = ir.resources.flatMap((resource) => resource.operations).find((item) => item.id === id);
+  if (!found) throw new Error(`missing operation ${id}`);
+  return found;
+}
+
+function minimalDoc(extra: Record<string, unknown>): string {
+  return JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Auth", version: "1" },
+    paths: {
+      "/items": {
+        get: {
+          operationId: "getItems",
+          responses: { "200": { description: "ok" } },
+        },
+      },
+    },
+    ...extra,
+  });
+}
+
+describe("OpenAPI auth authority", () => {
+  it("preserves scheme wire details and global OR plus per-alternative AND", () => {
+    const ir = parseOpenApi("auth-authority.openapi.json", fixture);
+
+    expect(ir.authSchemes).toEqual({
+      BasicAuth: { kind: "basic", in: "header", name: "Authorization", scheme: "basic" },
+      BearerAuth: { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" },
+      CookieKey: { kind: "apiKey", in: "cookie", name: "session" },
+      HeaderKey: { kind: "apiKey", in: "header", name: "X-API-Key" },
+      QueryKey: { kind: "apiKey", in: "query", name: "api_key" },
+    });
+    expect(ir.authRequirements).toEqual([
+      { schemes: [{ name: "BearerAuth", scopes: [] }] },
+      {
+        schemes: [
+          { name: "CookieKey", scopes: [] },
+          { name: "HeaderKey", scopes: [] },
+        ],
+      },
+    ]);
+    expect(operation(ir, "getInherited").authRequirements).toEqual(ir.authRequirements);
+  });
+
+  it("distinguishes inheritance, explicit no-auth, override, and anonymous auth alternative", () => {
+    const ir = parseOpenApi("auth-authority.openapi.json", fixture);
+
+    expect(operation(ir, "getPublic").authRequirements).toEqual([]);
+    expect(operation(ir, "getQuery").authRequirements).toEqual([
+      { schemes: [{ name: "QueryKey", scopes: [] }] },
+    ]);
+    expect(operation(ir, "getOptional").authRequirements).toEqual([
+      { schemes: [] },
+      { schemes: [{ name: "BasicAuth", scopes: [] }] },
+    ]);
+  });
+
+  it("normalizes requirement key and scope sets deterministically", () => {
+    const components = {
+      securitySchemes: {
+        A: { type: "oauth2", flows: {} },
+        B: { type: "apiKey", in: "header", name: "X-B" },
+      },
+    };
+    const first = parseOpenApi("first.json", minimalDoc({ components, security: [{ B: [], A: ["write", "read", "read"] }] }));
+    const second = parseOpenApi("second.json", minimalDoc({ components, security: [{ A: ["read", "write"], B: [] }] }));
+
+    expect(first.authRequirements).toEqual([
+      {
+        schemes: [
+          { name: "A", scopes: ["read", "write"] },
+          { name: "B", scopes: [] },
+        ],
+      },
+    ]);
+    expect(first.authRequirements).toEqual(second.authRequirements);
+    expect(operationSourceHash(operation(first, "getItems"))).toBe(
+      operationSourceHash(operation(second, "getItems")),
+    );
+  });
+
+  it("makes effective auth part of the lock source hash", () => {
+    const ir = parseOpenApi("auth-authority.openapi.json", fixture);
+    const inherited = operation(ir, "getInherited");
+    const publicOperation = operation(ir, "getPublic");
+    const query = operation(ir, "getQuery");
+
+    expect(operationSourceHash(inherited)).not.toBe(operationSourceHash(publicOperation));
+    expect(operationSourceHash(inherited)).not.toBe(operationSourceHash(query));
+  });
+
+  it("supports Swagger 2 basic and apiKey requirements with operation no-auth override", () => {
+    const ir = parseOpenApi(
+      "swagger.json",
+      JSON.stringify({
+        swagger: "2.0",
+        info: { title: "Swagger Auth", version: "1" },
+        securityDefinitions: {
+          basic: { type: "basic" },
+          key: { type: "apiKey", in: "header", name: "X-Key" },
+        },
+        security: [{ basic: [], key: [] }],
+        paths: {
+          "/private": {
+            get: { operationId: "getPrivate", responses: { "200": { description: "ok" } } },
+          },
+          "/public": {
+            get: { operationId: "getPublic", security: [], responses: { "200": { description: "ok" } } },
+          },
+        },
+      }),
+    );
+
+    expect(ir.authSchemes).toEqual({
+      basic: { kind: "basic", in: "header", name: "Authorization", scheme: "basic" },
+      key: { kind: "apiKey", in: "header", name: "X-Key" },
+    });
+    expect(operation(ir, "getPrivate").authRequirements).toEqual([
+      {
+        schemes: [
+          { name: "basic", scopes: [] },
+          { name: "key", scopes: [] },
+        ],
+      },
+    ]);
+    expect(operation(ir, "getPublic").authRequirements).toEqual([]);
+  });
+
+  it("fails closed for malformed, unknown, and unsupported required security", () => {
+    expect(() => parseOpenApi("bad.json", minimalDoc({ security: { bearer: [] } }))).toThrow(
+      /security must be an array/,
+    );
+    expect(() => parseOpenApi("bad.json", minimalDoc({ security: ["bearer"] }))).toThrow(
+      /security alternative 1 must be an object/,
+    );
+    expect(() => parseOpenApi("bad.json", minimalDoc({ security: [{ missing: [] }] }))).toThrow(
+      /unknown scheme missing/,
+    );
+    expect(() =>
+      parseOpenApi(
+        "bad.json",
+        minimalDoc({
+          components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+          security: [{ bearer: ["read", 7] }],
+        }),
+      ),
+    ).toThrow(/scopes must be strings/);
+    expect(() =>
+      parseOpenApi(
+        "bad.json",
+        minimalDoc({
+          components: { securitySchemes: { digest: { type: "http", scheme: "digest" } } },
+          security: [{ digest: [] }],
+        }),
+      ),
+    ).toThrow(/scheme digest is not supported/);
+  });
+
+  it("resolves referenced security scheme declarations", () => {
+    const ir = parseOpenApi(
+      "ref.json",
+      minimalDoc({
+        components: {
+          securitySchemes: { Key: { $ref: "#/components/x-auth/Key" } },
+          "x-auth": { Key: { type: "apiKey", in: "cookie", name: "session_id" } },
+        },
+        security: [{ Key: [] }],
+      }),
+    );
+
+    expect(ir.authSchemes?.Key).toEqual({ kind: "apiKey", in: "cookie", name: "session_id" });
+    expect(operation(ir, "getItems").authRequirements).toEqual([
+      { schemes: [{ name: "Key", scopes: [] }] },
+    ]);
+  });
+});

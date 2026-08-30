@@ -6,6 +6,8 @@ import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
 
+const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
+
 export interface ScenarioStep {
   id?: string;
   name?: string;
@@ -179,7 +181,7 @@ export async function executeScenario(
 
   await options.reset?.();
   for (const step of scenario.steps) {
-    const token = step.auth === false || scenario.auth === false ? undefined : options.token;
+    const token = step.auth === false || scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
     if (!concrete) continue;
     applyDispatchDefaults(ir, concrete);
@@ -198,9 +200,14 @@ export async function executeScenario(
   const others: Observation[] = [];
   for (const client of clients) {
     await options.reset?.();
+    // A generated SDK intentionally rejects missing required auth before touching the
+    // network. Unauthorized conformance scenarios instead send the same deterministic
+    // invalid credential from every surface, so they still compare the oracle's 401 wire
+    // behavior. Ordinary SDK calls keep the zero-network fail-fast contract.
+    const clientToken = scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const runOpts = {
       ...options,
-      token: scenario.auth === false ? undefined : options.token,
+      token: clientToken,
       callStyle: client.callStyle,
       pythonRuntime: client.pythonRuntime,
       pythonPath: client.language === "py"

@@ -13,6 +13,7 @@ import {
   operationRouteRef,
   operationsOf,
   type ApiIR,
+  type AuthScheme,
   type Operation,
   type Schema,
 } from "./ir.js";
@@ -299,26 +300,40 @@ function encodeRequestBody(body: unknown, bodyEncoding?: string): string | FormD
   return JSON.stringify(body);
 }
 
-function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
+function authSchemesForOperation(api: ApiIR, op: Operation): AuthScheme[] {
+  const requirements = op.authRequirements ?? api.authRequirements;
+  if (requirements !== undefined) {
+    if (!requirements.length || requirements.some((alternative) => !alternative.schemes.length)) return [];
+    return requirements[0]!.schemes.flatMap((required) => {
+      const scheme = api.authSchemes?.[required.name];
+      return scheme ? [scheme] : [];
+    });
+  }
+  const legacy = api.authScheme ?? { kind: api.auth };
+  return legacy.kind === "none" ? [] : [legacy];
+}
+
+function authHeaders(api: ApiIR, op: Operation, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
     ...options.headers,
   };
   const token = options.token;
-  const auth = api.authScheme ?? { kind: api.auth };
   if (token) {
-    if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-      url.searchParams.set(auth.name, token);
-    } else if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-      headers.cookie = `${auth.name}=${token}`;
-    } else if (auth.kind === "apiKey" && auth.name) {
-      headers[auth.name.toLowerCase()] = token;
-    } else if (auth.kind === "basic") {
-      const raw = token.includes(":") ? token : `${token}:`;
-      headers.authorization = `Basic ${Buffer.from(raw).toString("base64")}`;
-    } else {
-      headers.authorization = `Bearer ${token}`;
+    for (const auth of authSchemesForOperation(api, op)) {
+      if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
+        url.searchParams.set(auth.name, token);
+      } else if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
+        headers.cookie = [headers.cookie, `${auth.name}=${token}`].filter(Boolean).join("; ");
+      } else if (auth.kind === "apiKey" && auth.name) {
+        headers[auth.name.toLowerCase()] = token;
+      } else if (auth.kind === "basic") {
+        const raw = token.includes(":") ? token : `${token}:`;
+        headers.authorization = `Basic ${Buffer.from(raw).toString("base64")}`;
+      } else if (auth.kind === "bearer") {
+        headers.authorization = token.includes(" ") ? token : `Bearer ${token}`;
+      }
     }
   }
   // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it
@@ -356,7 +371,7 @@ export async function runHttp(
     const gqlQueryVars = Object.fromEntries(Object.entries(step.query ?? {}).filter(([, value]) => value !== undefined));
     const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
     const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
-    const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
+    const headers = authHeaders(api, op, options, wireBody !== undefined, url, op.bodyEncoding);
     for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
     if (op.cookieParams.length) {
       const cookies = Object.entries(step.cookies ?? {})
@@ -476,7 +491,7 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   }
   // A query apiKey scheme writes the key into url.searchParams, so the headers are built
   // before the URL is read; the other order snapshots a URL no surface ever sends.
-  const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
+  const headers = authHeaders(api, op, options, step.body !== undefined, url, op.bodyEncoding);
   for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
   if (op.bodyEncoding === "multipart") {
     for (const key of Object.keys(headers)) {
