@@ -250,20 +250,10 @@ describe("public SDK quality surface", () => {
 
     const tsComparison = comparePublicSurfaceManifest(api, ts);
     const pyComparison = comparePublicSurfaceManifest(api, py);
-    expect([...new Set(tsComparison.mismatches.map((item) => item.code))].sort()).toEqual([
-      "primary.path-fragment-pseudo-resource",
-    ].sort());
-    expect([...new Set(pyComparison.mismatches.map((item) => item.code))].sort()).toEqual([
-      "asyncRaw.type-escapes",
-      "primary.path-fragment-pseudo-resource",
-      "raw.type-escapes",
-    ].sort());
+    expect([...new Set(tsComparison.mismatches.map((item) => item.code))].sort()).toEqual([]);
+    expect([...new Set(pyComparison.mismatches.map((item) => item.code))].sort()).toEqual([]);
     const quality = gatePublicSdkSurface(api, files);
-    expect([...new Set(quality.mismatches.map((item) => item.code))].sort()).toEqual([
-      "asyncRaw.type-escapes",
-      "primary.path-fragment-pseudo-resource",
-      "raw.type-escapes",
-    ].sort());
+    expect([...new Set(quality.mismatches.map((item) => item.code))].sort()).toEqual([]);
   });
 
   it("fails closed when a sold TypeScript completion disagrees with SurfacePlan", () => {
@@ -363,10 +353,11 @@ describe("public SDK quality surface", () => {
     expect(streamTs.operations[0]?.capabilities.stream).toMatchObject({ present: true });
   });
 
-  it("flags redundant names and path-fragment pseudo-resources even when artifacts match SurfacePlan", () => {
+  it("flags redundant names while nested path operations stay on their stable parent", () => {
     const api = parseOpenApi("ergonomic.json", ergonomicSpec());
     const files = generateSurfaces(api).files;
     const gate = gatePublicSdkSurface(api, files);
+    const plan = buildSurfacePlan(api);
 
     expect(gate.mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -381,21 +372,16 @@ describe("public SDK quality surface", () => {
         code: "primary.resource-method-redundancy",
         actual: "client.connections.connections",
       }),
-      expect.objectContaining({
-        language: "typescript",
-        operationRef: "createDocumentBatch",
-        code: "primary.path-fragment-pseudo-resource",
-        expected: "documents",
-        actual: "documentsBatch",
-      }),
-      expect.objectContaining({
-        language: "python",
-        operationRef: "createDocumentFile",
-        code: "primary.path-fragment-pseudo-resource",
-        expected: "documents",
-        actual: "documents_file",
-      }),
     ]));
+    expect(gate.mismatches.some((item) => item.code === "primary.path-fragment-pseudo-resource")).toBe(false);
+    expect(plan.operations.find((item) => item.operationId === "createDocumentBatch")?.semantic.ts).toMatchObject({
+      resource: "documents",
+      method: "createBatch",
+    });
+    expect(plan.operations.find((item) => item.operationId === "createDocumentFile")?.semantic.py).toMatchObject({
+      resource: "documents",
+      method: "create_file",
+    });
   });
 
   it("accepts one named TypeScript request object for body and query inputs", () => {

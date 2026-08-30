@@ -394,9 +394,12 @@ paths:
     const files = generateSurfaces(harbor).files;
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
     expect(files["cli.ts"]).toContain("health get --json");
-    expect(files["sdk.ts"]).toContain("ordersItems:");
-    expect(files["mcp.ts"]).toContain('"resource": "ordersItems"');
-    expect(files["mcp.ts"]).toContain('"verb": "list"');
+    expect(files["sdk.ts"]).toContain("readonly listItems");
+    expect(files["sdk.ts"]).toContain("readonly addItem");
+    expect(files["sdk.ts"]).not.toContain("ordersItems:");
+    expect(files["mcp.ts"]).toContain('"resource": "orders"');
+    expect(files["mcp.ts"]).toContain('"verb": "listItems"');
+    expect(files["mcp.ts"]).toContain('"verb": "addItem"');
     expect(files["cli.ts"]).toContain('verb === "get"');
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');

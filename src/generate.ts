@@ -12,7 +12,7 @@ import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { canonicalIrSha256, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
-import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
+import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
   buildLockfile,
   formatLockfile,
@@ -734,7 +734,7 @@ function resourceAlias(
   naming?: NamingOverlay,
 ): string {
   if (op.graphql) return aliasIdent(op.graphql.field, lang);
-  const named = nameOperation(op, naming);
+  const named = nameSurfaceOperation(op, naming);
   return aliasIdent(named.method, lang);
 }
 
@@ -1119,7 +1119,7 @@ function gqlResourceOf(api: ApiIR, op: Operation): string | undefined {
 function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gqlResource?: string): string {
   // A GraphQL op's route is always POST /graphql, so the path classifier cannot
   // name it; the SDL front end already grouped ops by the type graph.
-  const resource = op.graphql && gqlResource ? gqlResource : nameOperation(op, naming).resource;
+  const resource = op.graphql && gqlResource ? gqlResource : nameSurfaceOperation(op, naming).resource;
   return lang === "py"
     ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
     : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
@@ -1832,7 +1832,17 @@ ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
 ${pageWrap}`;
 }
 
-function pyListAllFn(op: Operation, api: ApiIR, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean, bodyTypeName?: string, asyncMode = false): string {
+function pyListAllFn(
+  op: Operation,
+  api: ApiIR,
+  sanitize: boolean,
+  ids: Map<string, string>,
+  resourceName: string,
+  pep604: boolean,
+  bodyTypeName?: string,
+  queryTypeName?: string,
+  asyncMode = false,
+): string {
   const id = pagerMethodId(op, "py", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "py", sanitize, ids, resourceName, "deprecated");
   const list = methodId(op, "py", sanitize, ids, resourceName);
@@ -1859,7 +1869,7 @@ function pyListAllFn(op: Operation, api: ApiIR, sanitize: boolean, ids: Map<stri
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
-  const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
+  const queryArg = `query: ${pyOptional(queryTypeName ?? "dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
   const iteratorType = asyncMode ? "AsyncIterator[object]" : "Iterator[object]";
   const awaitList = asyncMode ? "await " : "";
@@ -3522,6 +3532,24 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
   const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
   const pyHoist = (op: Operation, alias: string, suffix: string): Hoist => ({ name: `${pyRoot(op, alias)}${suffix}`, reg });
+  const pyWireQueryTypes = new Map<Operation, string>();
+  const pyWireQueryType = (op: Operation, alias: string): string => {
+    const cached = pyWireQueryTypes.get(op);
+    if (cached) return cached;
+    const descriptions = Object.fromEntries(op.queryParams.flatMap((param) =>
+      param.description ? [[param.name, param.description]] : []));
+    const schema: Extract<Schema, { kind: "object" }> = {
+      kind: "object",
+      properties: Object.fromEntries(op.queryParams.map((param) => [param.name, param.schema])),
+      ...(Object.keys(descriptions).length ? { descriptions } : {}),
+      required: op.queryParams.filter((param) => param.required).map((param) => param.name),
+      additional: false,
+      nullable: false,
+    };
+    const rendered = pyType(schema, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Params"));
+    pyWireQueryTypes.set(op, rendered);
+    return rendered;
+  };
   const nullableBody = (op: Operation): boolean => {
     if (!op.body) return false;
     const body = resolveSchema(op.body, api.schemas);
@@ -3576,6 +3604,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
       orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
         const id = methodId(op, "py", sanitize, ids, resource.name);
         const opAlias = aliasName(aliasesMap, resource, op);
+        const queryType = op.queryParams.length ? pyWireQueryType(op, opAlias) : undefined;
         const pathNames = sanitize
           ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
           : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
@@ -3584,7 +3613,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
           ...(op.body ? [`body: ${pyBodyType(op, opAlias)}${pyBodyDefault(op)}`] : []),
-          ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+          ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
         ];
@@ -3631,7 +3660,17 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       .filter((op) => isPageable(op, api.schemas))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return pyListAllFn(op, api, sanitize, ids, resource.name, pep604, op.body ? pyWireBodyType(op, alias) : undefined, false);
+        return pyListAllFn(
+          op,
+          api,
+          sanitize,
+          ids,
+          resource.name,
+          pep604,
+          op.body ? pyWireBodyType(op, alias) : undefined,
+          op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
+          false,
+        );
       }),
   );
   const asyncListAll = api.resources.flatMap((resource) =>
@@ -3639,13 +3678,24 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       .filter((op) => isPageable(op, api.schemas))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return pyListAllFn(op, api, sanitize, ids, resource.name, pep604, op.body ? pyWireBodyType(op, alias) : undefined, true);
+        return pyListAllFn(
+          op,
+          api,
+          sanitize,
+          ids,
+          resource.name,
+          pep604,
+          op.body ? pyWireBodyType(op, alias) : undefined,
+          op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
+          true,
+        );
       }),
   );
   const pyStreamHelpers = (asyncMode: boolean) =>
     api.resources.flatMap((resource) =>
       resource.operations.filter((op) => op.stream).map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
+        const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
         const pathNames = sanitize
           ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
           : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
@@ -3653,7 +3703,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
           "self",
           ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
           ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-          ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+          ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
           `max_retries: ${opt("int")} = None`,
@@ -3875,6 +3925,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
     const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
       const raw = planFor(resource, op).raw.py;
+      const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
       const pathNames = sanitize
         ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
         : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
@@ -3882,7 +3933,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
         "self",
         ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
         ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-        ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+        ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
         ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
         ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
         `max_retries: ${opt("int")} = None`,
@@ -3950,11 +4001,12 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
       const rawPrimary = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
       const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
       const bodyType = list.op.body ? pyWireBodyType(list.op, alias) : "dict[str, object]";
+      const queryType = list.op.queryParams.length ? pyWireQueryType(list.op, alias) : undefined;
       const bodyRequired = Boolean(bodyObject?.required.length);
       const bodyArg = bodyRequired ? `body: ${bodyType}` : `body: ${opt(bodyType)} = None`;
       const args = list.op.pagination?.location === "body"
-        ? `${bodyArg}${list.op.queryParams.length ? `, *, query: ${opt("dict[str, object]")} = None` : ""}`
-        : `*, query: ${opt("dict[str, object]")} = None`;
+        ? `${bodyArg}${queryType ? `, *, query: ${opt(queryType)} = None` : ""}`
+        : `*, query: ${opt(queryType ?? "dict[str, object]")} = None`;
       const names = list.op.pagination?.location === "body"
         ? `body${list.op.queryParams.length ? ", query" : ""}`
         : "query";
@@ -3997,6 +4049,7 @@ ${members.join("\n\n")}`;
     const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
       const raw = planFor(resource, op).raw.py;
+      const queryType = op.queryParams.length ? pyWireQueryType(op, alias) : undefined;
       const pathNames = sanitize
         ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
         : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
@@ -4004,7 +4057,7 @@ ${members.join("\n\n")}`;
         "self",
         ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
         ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
-        ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+        ...(queryType ? [`query: ${opt(queryType)} = None`] : []),
         ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
         ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
         `max_retries: ${opt("int")} = None`,
