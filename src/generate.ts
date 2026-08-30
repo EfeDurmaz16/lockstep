@@ -42,9 +42,9 @@ const GENERATED_ERROR_TYPES = [
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
-const JS_CLIENT_MEMBERS = new Set(["request", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
+const JS_CLIENT_MEMBERS = new Set(["request", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
-const PY_CLIENT_MEMBERS = new Set(["last_request", "last_response"]);
+const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
 // The Go client's struct fields and transport method; an operation named after one
 // (an OAuth "Token" endpoint) must not shadow them.
 const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
@@ -816,10 +816,15 @@ function uniqueIdent(base: string, used: Set<string>): string {
 }
 
 function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean, naming?: NamingOverlay): Map<string, string> {
+  const planned = surfacePlans.get(api);
+  if (planned) return new Map(lang === "js" ? planned.tsIds : planned.pyIds);
   const used = new Set(
-    api.resources.flatMap((resource) =>
+    [
+      ...(lang === "js" ? JS_CLIENT_MEMBERS : PY_CLIENT_MEMBERS),
+      ...api.resources.flatMap((resource) =>
       resource.operations.map((op) => surfaceNs(op, lang, naming, resource.name)),
-    ),
+      ),
+    ],
   );
   const ids = new Map<string, string>();
   for (const resource of api.resources) {
@@ -849,6 +854,105 @@ function opKey(resource: Resource, op: Operation): string {
   return `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
 }
 
+export interface SurfaceOperationPlan {
+  readonly operationId: string;
+  readonly method: string;
+  readonly path: string;
+  readonly kind: OperationKind;
+  readonly sourceResource: string;
+  readonly raw: { readonly ts: string; readonly py: string };
+  readonly semantic: {
+    readonly ts: { readonly resource: string; readonly method: string; readonly resourceClass: string };
+    readonly py: { readonly resource: string; readonly method: string; readonly resourceClass: string; readonly asyncResourceClass: string };
+  };
+  readonly cli: { readonly resource: string; readonly command: string };
+  readonly mcp: { readonly resource: string; readonly verb: string };
+  readonly docs: { readonly resource: string; readonly method: string };
+}
+
+export interface SurfacePlan {
+  readonly version: 1;
+  readonly operations: readonly SurfaceOperationPlan[];
+}
+
+interface InternalSurfacePlan extends SurfacePlan {
+  readonly tsIds: ReadonlyMap<string, string>;
+  readonly pyIds: ReadonlyMap<string, string>;
+  readonly tsAliases: ReadonlyMap<string, string>;
+  readonly pyAliases: ReadonlyMap<string, string>;
+}
+
+const surfacePlans = new WeakMap<ApiIR, InternalSurfacePlan>();
+
+function surfaceResourceClassNames(names: string[], lang: "js" | "py"): Map<string, string> {
+  const used = new Set<string>([
+    ...GENERATED_ERROR_TYPES,
+    "Upload",
+    "RequestOptions",
+  ]);
+  const out = new Map<string, string>();
+  for (const name of names) {
+    const base = `${pascalTypeName(name)}Resource`;
+    out.set(name, uniqueIdent(lang === "py" ? pyIdent(base) : jsIdent(base), used));
+  }
+  return out;
+}
+
+/** Build the one immutable naming authority consumed by every generated surface. */
+export function buildSurfacePlan(
+  api: ApiIR,
+  sanitize = true,
+  naming?: NamingOverlay,
+): SurfacePlan {
+  const prior = surfacePlans.get(api);
+  if (prior) return prior;
+  const tsIds = methodIds(api, "js", sanitize, naming);
+  const pyIds = methodIds(api, "py", sanitize, naming);
+  const tsAliases = resourceAliasMaps(api, "js", sanitize, tsIds, naming);
+  const pyAliases = resourceAliasMaps(api, "py", sanitize, pyIds, naming);
+  const tsResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "js", naming, resource.name))))];
+  const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
+  const tsClasses = surfaceResourceClassNames(tsResources, "js");
+  const pyClasses = surfaceResourceClassNames(pyResources, "py");
+  const operations = api.resources.flatMap((resource) => resource.operations.map((op): SurfaceOperationPlan => {
+    const key = opKey(resource, op);
+    const tsResource = surfaceNs(op, "js", naming, resource.name);
+    const pyResource = surfaceNs(op, "py", naming, resource.name);
+    const tsMethod = tsAliases.get(key) ?? resourceAlias(op, "js", naming);
+    const pyMethod = pyAliases.get(key) ?? resourceAlias(op, "py", naming);
+    return Object.freeze({
+      operationId: op.id,
+      method: op.method.toUpperCase(),
+      path: op.path,
+      kind: op.kind,
+      sourceResource: resource.name,
+      raw: Object.freeze({ ts: tsIds.get(key) ?? jsIdent(op.id), py: pyIds.get(key) ?? pyIdent(op.id) }),
+      semantic: Object.freeze({
+        ts: Object.freeze({ resource: tsResource, method: tsMethod, resourceClass: tsClasses.get(tsResource) ?? "ApiResource" }),
+        py: Object.freeze({
+          resource: pyResource,
+          method: pyMethod,
+          resourceClass: pyClasses.get(pyResource) ?? "ApiResource",
+          asyncResourceClass: `Async${pyClasses.get(pyResource) ?? "ApiResource"}`,
+        }),
+      }),
+      cli: Object.freeze({ resource: tsResource, command: tsMethod }),
+      mcp: Object.freeze({ resource: tsResource, verb: tsMethod }),
+      docs: Object.freeze({ resource: tsResource, method: tsMethod }),
+    });
+  }));
+  const plan: InternalSurfacePlan = Object.freeze({
+    version: 1,
+    operations: Object.freeze(operations),
+    tsIds,
+    pyIds,
+    tsAliases,
+    pyAliases,
+  });
+  surfacePlans.set(api, plan);
+  return plan;
+}
+
 /** The lockfile in force while this api's surfaces are emitted. Set once by
  *  generateSurfaces; every alias-map call site then sees the same pins without
  *  threading a parameter through twelve signatures. */
@@ -873,6 +977,8 @@ function resourceAliasMaps(
   _ids: Map<string, string>,
   naming?: NamingOverlay,
 ): Map<string, string> {
+  const planned = surfacePlans.get(api);
+  if (planned) return new Map(lang === "js" ? planned.tsAliases : planned.pyAliases);
   const out = new Map<string, string>();
   const usedByNs = new Map<string, Set<string>>();
   const rows: Array<{ resource: Resource; op: Operation; ns: string }> = [];
@@ -1787,10 +1893,16 @@ function hasStreamOps(api: ApiIR): boolean {
 
 function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
   const resolved = resolveStyle(style);
+  const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const className = clientClassName(api);
   const typeAliases = schemaAliases(api);
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+  const planFor = (resource: Resource, op: Operation): SurfaceOperationPlan => {
+    const found = surfacePlan.operations.find((row) => row.sourceResource === resource.name && row.operationId === op.id && row.path === op.path && row.method === op.method.toUpperCase());
+    if (!found) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
+    return found;
+  };
   const stream = hasStreamOps(api);
   const streamUsed = new Set(ids.values());
   const streamIds = new Map<Operation, string>();
@@ -1929,97 +2041,91 @@ ${bodyLines}
     }),
   );
 
-  const memberGap = resolved.blankLineRhythm ? "\n\n" : "\n";
-  const resourceFields = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder)
-    .map(([ns, rows]) => {
-      const fields = rows.map(({ resource, op }) => {
-        const alias = aliasName(aliasesMap, resource, op);
-        const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-        return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
-      });
-      const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
-      const single = lists.length === 1;
-      const usedPagerNames = new Set<string>();
-      for (const list of lists) {
-        const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, aliasName(aliasesMap, list.resource, list.op), "Response"));
-        const listAlias = aliasName(aliasesMap, list.resource, list.op);
-        const queryType = namedQuery(list.resource, list.op, listAlias);
-        const queryOptional = list.op.queryParams.some((param) => param.required) ? "" : "?";
-        const sig = (alias: string, collected = false) => {
-          const ret = collected ? `Promise<Array<${item}>>` : `AsyncGenerator<${item}>`;
-          return queryType
-            ? `    ${alias}: (query${queryOptional}: ${queryType}) => ${ret};`
-            : `    ${alias}: () => ${ret};`;
-        };
-        const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames);
-        fields.push(
-          `${tsPagerDoc(ns, list.op, primaryName, false, resolved).replace(/^  /gm, "    ")}${sig(primaryName)}`,
-        );
-        if (single) {
-          fields.push(
-            `${tsPagerDoc(ns, list.op, PAGER_DEPRECATED.js, true, resolved).replace(/^  /gm, "    ")}${sig(PAGER_DEPRECATED.js, true)}`,
-          );
-        }
-      }
-      const streams = rows.filter(({ op }) => op.stream);
-      if (streams.length === 1 && streams[0]) {
-        const alias = aliasName(aliasesMap, streams[0].resource, streams[0].op);
-        const contract = tsOpContract(streams[0].op, sanitize, typeAliases, namedFor(streams[0].resource, streams[0].op, alias));
-        fields.push(`    iterate: (${contract.params}) => AsyncIterable<unknown>;`);
-      }
-      return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
-    })
-    .join("\n");
-
-  const used = new Set<string>();
-  const aliases = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder).map(([ns, rows]) => {
-    const binds: string[] = [];
+  const surfaceGroups = groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder);
+  const resourceFields = surfaceGroups.map(([ns, rows]) => {
     const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
-      const id = methodId(op, "js", sanitize, ids, resource.name);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      const local = uniqueIdent(`${jsIdent(alias)}Fn`, used);
-      binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
-      return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
+      return `    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
-    const usedPagerNames2 = new Set<string>();
+    const usedPagers = new Set<string>();
     for (const list of lists) {
-      const listAlias = aliasName(aliasesMap, list.resource, list.op);
-      const queryType = namedQuery(list.resource, list.op, listAlias);
-      const primaryId = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
-      const primaryLocal = uniqueIdent(`${primaryId}Fn`, used);
-      binds.push(`    const ${primaryLocal} = ${className}.prototype.${primaryId}.bind(this);`);
-      const queryOptional = list.op.queryParams.some((param) => param.required) ? "" : "?";
-      const primaryName = uniqueIdent(nsPagerName("js", listAlias, single), usedPagerNames2);
-      fields.push(
-        queryType
-          ? `    ${primaryName}: (query${queryOptional}: ${queryType}) => ${primaryLocal}(query),`
-          : `    ${primaryName}: () => ${primaryLocal}(),`,
-      );
+      const alias = aliasName(aliasesMap, list.resource, list.op);
+      const queryType = namedQuery(list.resource, list.op, alias);
+      const optional = list.op.queryParams.some((param) => param.required) ? "" : "?";
+      const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response"));
+      const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagers);
+      fields.push(queryType
+        ? `    ${primary}: (query${optional}: ${queryType}) => AsyncGenerator<${item}>;`
+        : `    ${primary}: () => AsyncGenerator<${item}>;`);
+      if (single) fields.push(queryType
+        ? `    ${PAGER_DEPRECATED.js}: (query${optional}: ${queryType}) => Promise<Array<${item}>>;`
+        : `    ${PAGER_DEPRECATED.js}: () => Promise<Array<${item}>>;`);
+    }
+    if (rows.filter(({ op }) => op.stream).length === 1) {
+      const streamRow = rows.find(({ op }) => op.stream)!;
+      const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
+      const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
+      fields.push(`    iterate: (${contract.params}) => AsyncIterable<unknown>;`);
+    }
+    return `  ${jsIdent(ns)}: {\n${fields.join("\n")}\n  };`;
+  }).join("\n");
+  const rawFields = api.resources.flatMap((resource) => resource.operations.map((op) => {
+    const alias = aliasName(aliasesMap, resource, op);
+    const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+    return `    ${tsProp(planFor(resource, op).raw.ts)}: (${contract.params}) => Promise<${contract.ret}>;`;
+  }));
+  const rawBindings = api.resources.flatMap((resource) => resource.operations.map((op) => {
+    const raw = planFor(resource, op).raw.ts;
+    return `      ${tsProp(raw)}: ${className}.prototype.${raw}.bind(this),`;
+  }));
+  const resourceClassDefs = surfaceGroups.map(([_ns, rows]) => {
+    const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
+    const members = rows.map(({ resource, op }) => {
+      const alias = aliasName(aliasesMap, resource, op);
+      const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
+      const raw = planFor(resource, op).raw.ts;
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  readonly ${tsProp(alias)} = (${contract.params}): Promise<${contract.ret}> => {
+    return this.client.raw.${raw}(${contract.names.join(", ")});
+  };`;
+    });
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const single = lists.length === 1;
+    const usedPagerNames = new Set<string>();
+    for (const list of lists) {
+      const alias = aliasName(aliasesMap, list.resource, list.op);
+      const queryType = namedQuery(list.resource, list.op, alias);
+      const optional = list.op.queryParams.some((param) => param.required) ? "" : "?";
+      const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
+      const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
+      members.push(queryType
+        ? `  readonly ${primary} = (query${optional}: ${queryType}) => this.client.${rawPrimary}(query);`
+        : `  readonly ${primary} = () => this.client.${rawPrimary}();`);
       if (single) {
-        const deprecatedId = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
-        const deprecatedLocal = uniqueIdent(`${deprecatedId}Fn`, used);
-        binds.push(`    const ${deprecatedLocal} = ${className}.prototype.${deprecatedId}.bind(this);`);
-        fields.push(
-          queryType
-            ? `    ${PAGER_DEPRECATED.js}: (query${queryOptional}: ${queryType}) => ${deprecatedLocal}(query),`
-            : `    ${PAGER_DEPRECATED.js}: () => ${deprecatedLocal}(),`,
-        );
+        const rawDeprecated = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
+        members.push(queryType
+          ? `  readonly ${PAGER_DEPRECATED.js} = (query${optional}: ${queryType}) => this.client.${rawDeprecated}(query);`
+          : `  readonly ${PAGER_DEPRECATED.js} = () => this.client.${rawDeprecated}();`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
     if (streams.length === 1 && streams[0]) {
       const alias = aliasName(aliasesMap, streams[0].resource, streams[0].op);
       const contract = tsOpContract(streams[0].op, sanitize, typeAliases, namedFor(streams[0].resource, streams[0].op, alias));
-      const iteratorId = streamIds.get(streams[0].op)!;
-      const iteratorLocal = uniqueIdent(`${iteratorId}Fn`, used);
-      binds.push(`    const ${iteratorLocal} = ${className}.prototype.${iteratorId}.bind(this);`);
-      fields.push(`    iterate: (${contract.names.join(", ")}) => ${iteratorLocal}(${contract.names.join(", ")}),`);
+      members.push(`  readonly iterate = (${contract.params}): AsyncIterable<unknown> => this.client.${streamIds.get(streams[0].op)!}(${contract.names.join(", ")});`);
     }
-    return `${binds.join("\n")}\n    this.${jsIdent(ns)} = {\n${fields.join("\n")}\n    };`;
-  });
+    return `export class ${classId} {
+  private readonly client: ${className};
+  constructor(client: ${className}) { this.client = client; }
+
+${members.join("\n\n")}
+}`;
+  }).join("\n\n");
+  const aliases = surfaceGroups.map(([ns, rows]) =>
+    `    this.${jsIdent(ns)} = new ${planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass}(this);`,
+  );
 
   const sseHelper = stream
     ? `async function* readSseStream(response: Response, onId: (id: string) => void): AsyncGenerator<unknown> {
@@ -2387,13 +2493,21 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
   return new ApiError(status, body, headers, requestId);
 }
 
+${resourceClassDefs}
+
 export class ${className} {
   lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
   lastResponse?: { status: number; headers: Record<string, string>; requestId?: string; graphqlErrors?: unknown[] };
 ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */\n  lastEventId?: string;\n" : ""}${resourceFields}
+  raw: {
+${rawFields.join("\n")}
+  };
   private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> };
   constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> }) {
     this.options = options;
+    this.raw = {
+${rawBindings.join("\n")}
+    };
 ${aliases.join("\n")}
   }
 
@@ -2519,6 +2633,12 @@ ${streamIterators.join("\n\n")}
 }
 
 function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+  const surfacePlan = buildSurfacePlan(api, sanitize, naming);
+  const planFor = (resource: Resource, op: Operation): SurfaceOperationPlan => {
+    const found = surfacePlan.operations.find((row) => row.sourceResource === resource.name && row.operationId === op.id && row.path === op.path && row.method === op.method.toUpperCase());
+    if (!found) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
+    return found;
+  };
   const pyGqlOps = operationsOf(api).filter((op) => op.graphql);
   const pyGqlDocs = pyGqlOps.length
     ? `_GRAPHQL_DOCUMENTS = ${JSON.stringify(Object.fromEntries(pyGqlOps.map((op) => [op.id, op.graphql?.document ?? ""])), null, 2)}\n\n\n`
@@ -2754,47 +2874,221 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const syncStreamHelpers = pyStreamHelpers(false);
   const asyncStreamHelpers = pyStreamHelpers(true);
 
-  const pyAliases = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder).map(([ns, rows]) => {
-    const fields = rows.map(({ resource, op }) => {
+  const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
+  const responseModels = new Map<string, string>();
+  const modelNames = new Set<string>([...typeAliases.values(), ...reg.types.keys(), ...PY_TYPE_RESERVED, className, `Async${className}`]);
+  const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
+    if (op.stream) return [];
+    const schema = resolveSchema(op.success, api.schemas);
+    if (schema.kind !== "object") return [];
+    const planned = planFor(resource, op);
+    const alias = aliasName(aliasesMap, resource, op);
+    const base = planned.semantic.py.resourceClass.replace(/Resource$/, "");
+    const model = uniqueIdent(`${base}${pascalTypeName(alias)}ResponseModel`, modelNames);
+    responseModels.set(opKey(resource, op), model);
+    const usedFields = new Set<string>();
+    const fields = Object.entries(schema.properties).map(([wire, field]) => {
+      const attr = uniqueIdent(pyIdent(wire), usedFields);
+      const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
+      const required = schema.required.includes(wire);
+      const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
+      return required
+        ? `    ${attr}: ${rendered}${aliasArg ? ` = _Field(${aliasArg.slice(2)})` : ""}`
+        : `    ${attr}: ${opt(rendered)} = _Field(default=None${aliasArg})`;
+    });
+    return [`class ${model}(_BaseModel):
+    """Validated semantic response. Unknown server fields are preserved."""
+    model_config = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
+${fields.length ? fields.join("\n") : "    pass"}
+
+    def __getitem__(self, key: str) -> object:
+        return self.model_dump(by_alias=True)[key]
+
+    def get(self, key: str, default: object = None) -> object:
+        return self.model_dump(by_alias=True).get(key, default)
+
+    def items(self):
+        return self.model_dump(by_alias=True).items()`];
+  }));
+
+  const pySemanticContract = (op: Operation, alias: string) => {
+    const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((param) => param.name);
+    const args: string[] = [
+      "self",
+      ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
+      "*",
+    ];
+    const used = new Set([...pathNames, "max_retries", "timeout", "idempotency_key", "last_event_id"]);
+    const setup: string[] = [];
+    const callArgs = [...pathNames];
+    const bag = (
+      label: string,
+      params: Array<{ name: string; schema: Schema; required: boolean }>,
+      fieldType: (param: { name: string; schema: Schema; required: boolean }) => string,
+    ): string | undefined => {
+      if (!params.length) return undefined;
+      const entries = params.map((param) => {
+        const name = uniqueIdent(pyIdent(param.name), used);
+        const rendered = fieldType(param);
+        args.push(param.required
+          ? `${name}: ${rendered}`
+          : `${name}: ${pyUnion([rendered, "_NotGiven"], pep604)} = NOT_GIVEN`);
+        return { wire: param.name, name };
+      });
+      const local = `_${label}`;
+      setup.push(`        ${local} = {}`);
+      for (const entry of entries) {
+        setup.push(`        if ${entry.name} is not NOT_GIVEN: ${local}[${JSON.stringify(entry.wire)}] = ${entry.name}`);
+      }
+      return local;
+    };
+
+    if (op.body) {
+      const bodySchema = resolveSchema(op.body, api.schemas);
+      if (bodySchema.kind === "object") {
+        const optionalBody = op.method === "get" || gqlOptionalBody(op);
+        const fields = Object.entries(bodySchema.properties).map(([name, schema]) => ({
+          name,
+          schema,
+          required: !optionalBody && bodySchema.required.includes(name),
+        }));
+        const bodyBag = bag("body", fields, (param) => pyType(
+          param.schema,
+          typeAliases,
+          false,
+          pep604,
+          false,
+          undefined,
+          pyHoist(op, alias, `Body${pascalTypeName(param.name)}`),
+          op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined,
+        )) ?? "{}";
+        callArgs.push(optionalBody ? `${bodyBag} if ${bodyBag} else None` : bodyBag);
+      } else {
+        const rendered = pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
+        args.push(`body: ${rendered}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`);
+        callArgs.push("body");
+      }
+    }
+    const query = bag("query", op.queryParams, (param) => pyType(param.schema, typeAliases, false, pep604));
+    if (query) callArgs.push(query);
+    const headers = bag("headers", op.headerParams, (param) => pyType(param.schema, typeAliases, false, pep604));
+    if (headers) callArgs.push(headers);
+    const cookies = bag("cookies", op.cookieParams, (param) => pyType(param.schema, typeAliases, false, pep604));
+    if (cookies) callArgs.push(cookies);
+    args.push(
+      `max_retries: ${opt("int")} = None`,
+      `timeout: ${opt("float")} = None`,
+      `idempotency_key: ${opt("str")} = None`,
+      ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
+    );
+    callArgs.push("max_retries", "timeout", "idempotency_key", ...(op.stream ? ["last_event_id"] : []));
+    return { args, callArgs, setup };
+  };
+
+  const pyRawApiDefs = [false, true].map((asyncMode) => {
+    const apiClass = asyncMode ? "AsyncRawAPI" : "RawAPI";
+    const clientType = asyncMode ? `Async${className}` : className;
+    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
-      return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
+      const raw = planFor(resource, op).raw.py;
+      const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((param) => param.name);
+      const args = [
+        "self",
+        ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
+        ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
+        ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
+        `max_retries: ${opt("int")} = None`,
+        `timeout: ${opt("float")} = None`,
+        `idempotency_key: ${opt("str")} = None`,
+        ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
+      ];
+      const names = [
+        ...pathNames,
+        ...(op.body ? ["body"] : []),
+        ...(op.queryParams.length ? ["query"] : []),
+        ...(op.headerParams.length ? ["headers"] : []),
+        ...(op.cookieParams.length ? ["cookies"] : []),
+        "max_retries", "timeout", "idempotency_key",
+        ...(op.stream ? ["last_event_id"] : []),
+      ];
+      const ret = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ${ret}:
+        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
+    }));
+    return `class ${apiClass}:
+    """Exact operation-level compatibility surface."""
+    def __init__(self, client: ${clientType}) -> None:
+        self._client = client
+
+${members.join("\n\n")}`;
+  });
+
+  const pyResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+    const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
+    const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
+    const clientType = asyncMode ? `Async${className}` : className;
+    const members = rows.map(({ resource, op }) => {
+      const planned = planFor(resource, op);
+      const alias = aliasName(aliasesMap, resource, op);
+      const contract = pySemanticContract(op, alias);
+      const model = responseModels.get(opKey(resource, op));
+      const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      const returnType = model ?? rawReturn;
+      const invoke = `self._client.raw.${planned.raw.py}(${contract.callArgs.join(", ")})`;
+      const call = asyncMode ? `await ${invoke}` : invoke;
+      const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
+      const body = model
+        ? `${setup}        data = ${call}\n        return ${model}.model_validate(data, strict=self._client._strict_response_validation)`
+        : `${setup}        return ${call}`;
+      return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
-    const singlePy = lists.length === 1;
-    const usedPyPagers = new Set<string>();
+    const single = lists.length === 1;
+    const usedPagers = new Set<string>();
     for (const list of lists) {
-      const primaryId = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
-      const primaryName = uniqueIdent(nsPagerName("py", aliasName(aliasesMap, list.resource, list.op), singlePy), usedPyPagers);
-      fields.push(`            ${primaryName}=self.${primaryId}`);
-      if (singlePy) {
-        const deprecatedId = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
-        fields.push(`            ${PAGER_DEPRECATED.py}=self.${deprecatedId}`);
+      const alias = aliasName(aliasesMap, list.resource, list.op);
+      const primary = uniqueIdent(nsPagerName("py", alias, single), usedPagers);
+      const rawPrimary = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
+      members.push(`    def ${primary}(self, *, query=None):\n        return self._client.${rawPrimary}(query)`);
+      if (single) {
+        const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
+        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, *, query=None):\n        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(query)`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
     if (streams.length === 1 && streams[0]) {
       const helper = pyStreamIds.get(streams[0].op)!;
-      fields.push(`            stream=self.${helper.stream}`);
-      fields.push(`            iterate=self.${helper.iterate}`);
+      members.push(`    def stream(self, *args, **kwargs):\n        return self._client.${helper.stream}(*args, **kwargs)`);
+      members.push(`    def iterate(self, *args, **kwargs):\n        return self._client.${helper.iterate}(*args, **kwargs)`);
     }
-    return `        self.${pyIdent(ns)} = SimpleNamespace(\n${fields.join(",\n")}\n        )`;
+    return `class ${resourceClass}:
+    def __init__(self, client: ${clientType}) -> None:
+        self._client = client
+
+${members.join("\n\n")}`;
+  }));
+
+  const pyAliases = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
+    const planned = planFor(rows[0]!.resource, rows[0]!.op);
+    const cls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
+    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasName(aliasesMap, resource, op)}=self.${planFor(resource, op).raw.py}`);
+    return `        self.${pyIdent(ns)} = ${cls}(self)\n${compatibility.join("\n")}`;
   });
 
   // Hoisted shapes come after the component types. Nothing here is order sensitive: a
   // class body annotation is a string, and the functional form quotes what it names.
   const hoisted = [...reg.types.values()];
-  const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}`;
+  const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}${pyModelDefs.length ? `${pyModelDefs.join("\n\n")}\n\n` : ""}`;
   const extras = ["Any"];
   if (!pep604) extras.push("Optional", "Union");
   if (types.includes("Literal[")) extras.push("Literal");
-  if (types.includes("TypedDict")) extras.push("TypedDict");
   const typing = types.includes("TypedDict")
     ? `from typing import ${extras.join(", ")}
 
-try:
-    from typing import NotRequired
-except ImportError:
-    from typing_extensions import NotRequired`
+from typing_extensions import NotRequired, TypedDict`
     : `from typing import ${extras.join(", ")}`;
   const asyncClassName = `Async${className}`;
   return `from __future__ import annotations
@@ -2811,11 +3105,17 @@ import time
 import urllib.error
 import urllib.request
 from email.utils import parsedate_to_datetime
-from types import SimpleNamespace
 from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
 ${typing}
+from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field
 
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
+
+class _NotGiven:
+    __slots__ = ()
+
+
+NOT_GIVEN = _NotGiven()
 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
@@ -3314,9 +3614,16 @@ def _retry_delay(attempt: int, headers: object) -> float:
     return max(0.0, base - jitter)
 
 
+${pyRawApiDefs.join("\n\n")}
+
+
+${pyResourceDefs.join("\n\n")}
+
+
 class ${className}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
         self._validate = validate
+        self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
@@ -3325,7 +3632,8 @@ class ${className}:
         self.last_request = None
         self.last_response = None
 ${stream ? "        self.last_event_id = None\n" : ""}
-${pyAliases.join("\n")}
+        self.raw = RawAPI(self)
+${pyAliases(false).join("\n")}
 
 ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
@@ -3416,8 +3724,9 @@ ${syncStreamHelpers.join("\n\n")}
 
 
 class ${asyncClassName}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
         self._validate = validate
+        self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
@@ -3426,7 +3735,8 @@ class ${asyncClassName}:
         self.last_request = None
         self.last_response = None
 ${stream ? "        self.last_event_id = None\n" : ""}
-${pyAliases.join("\n")}
+        self.raw = AsyncRawAPI(self)
+${pyAliases(true).join("\n")}
 
 ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
@@ -3580,15 +3890,15 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
 /** A path param declared as a number or a boolean cannot be handed over as the raw flag string. */
 const CLI_COERCERS = { integer: "cliInteger", number: "cliNumber", boolean: "cliBoolean", string: "" } as const;
 
-function generateCli(api: ApiIR, sanitize: boolean): string {
+function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
-  const ids = methodIds(api, "js", sanitize);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const commands = api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
       return {
-        resource: surfaceNs(op, "js", undefined, resource.name),
+        resource: surfaceNs(op, "js", naming, resource.name),
         verb,
         id: methodId(op, "js", sanitize, ids, resource.name),
         pathParams: op.pathParams.map((p) => {
@@ -3606,7 +3916,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
   );
   const resourceHelp = Object.fromEntries(
     api.resources.map((resource) => [
-      resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name,
+      resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
       cliResourceHelp(resource, aliasesMap, api.schemas),
     ]),
   );
@@ -4142,13 +4452,13 @@ function mcpWorkerSource(): string {
   ].join("\n");
 }
 
-function generateMcp(api: ApiIR, sanitize: boolean): string {
+function generateMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
-  const ids = methodIds(api, "js", sanitize);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
-      resource: surfaceNs(op, "js", undefined, resource.name),
+      resource: surfaceNs(op, "js", naming, resource.name),
       verb: aliasName(aliasesMap, resource, op),
       operation: methodId(op, "js", sanitize, ids, resource.name),
       operationId: op.id,
@@ -4384,9 +4694,9 @@ function classicToolName(ns: string, verb: string, taken: Set<string>): string {
   return name;
 }
 
-function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[]; unsupported?: string }[] {
-  const ids = methodIds(api, "js", sanitize);
-  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
+function classicRows(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[]; unsupported?: string }[] {
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
   const taken = new Set<string>();
   return api.resources.flatMap((resource) =>
     resource.operations.map((op) => {
@@ -4403,7 +4713,7 @@ function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; des
       ].join(", ");
       return {
         tool: {
-          name: classicToolName(surfaceNs(op, "js", undefined, gqlResourceOf(api, op)), verb, taken),
+          name: classicToolName(surfaceNs(op, "js", naming, gqlResourceOf(api, op)), verb, taken),
           description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${binaryUpload ? " Binary upload requires the direct TypeScript or Python SDK; classic JSON tools refuse it." : ""}${op.deprecated ? " Deprecated." : ""}`,
           inputSchema: schema,
         },
@@ -4415,9 +4725,9 @@ function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; des
   );
 }
 
-function generateClassicMcp(api: ApiIR, sanitize: boolean): string {
+function generateClassicMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
-  const rows = classicRows(api, sanitize);
+  const rows = classicRows(api, sanitize, naming);
   const branches = rows.map(
     (row) => `  if (name === ${JSON.stringify(row.tool.name)}) {
 ${row.unsupported ? `    throw new Error(${JSON.stringify(row.unsupported)});\n` : ""}${row.required.length ? `    requireAll(args, ${JSON.stringify(row.required)});\n` : ""}    return () => ${row.call};
@@ -4861,13 +5171,13 @@ function errorDocs(packageName: string): string[] {
   ];
 }
 
-function generateDocs(api: ApiIR): string {
+function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
   const className = clientClassName(api);
   const packageName = packageSlug(api);
   const example = exampleCall(api);
   const auth = authOf(api).kind !== "none";
-  const ids = methodIds(api, "js", true);
-  const aliasesMap = resourceAliasMaps(api, "js", true, ids);
+  const ids = methodIds(api, "js", true, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
   const graphqlSource = api.source.openapi === "graphql";
   const lines = [
     `# ${api.name}`,
@@ -4992,6 +5302,16 @@ function generateDocs(api: ApiIR): string {
     );
   }
   lines.push(...errorDocs(packageName));
+  lines.push(
+    "## Native and raw surfaces",
+    "",
+    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods; existing positional calls remain valid.",
+    "",
+    "`client.raw` keeps the generated operation methods available for compatibility and exact wire-level integration. CLI, MCP, docs, and both SDKs use the names recorded in `surface-manifest.json`.",
+    "",
+    "Python resource methods return Pydantic v2 response models. Unknown response fields are preserved. Pass `strict_response_validation=True` to reject coercion; raw methods continue to return decoded JSON.",
+    "",
+  );
   if (kitValidationTables(api)) {
     lines.push(
       "## Validation",
@@ -5100,22 +5420,22 @@ function generateDocs(api: ApiIR): string {
   }
   lines.push("## Resources", "");
   const compact = api.source.operationCount > COMPACT_DOCS_OPS;
-  for (const resource of api.resources) {
-    lines.push(`### ${resource.name}`, "");
+  for (const [namespace, rows] of groupSurfaceEntries(api, "js", naming)) {
+    lines.push(`### ${namespace}`, "");
     if (compact) {
-      const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op));
-      lines.push(`${resource.operations.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
+      const verbs = rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op));
+      lines.push(`${rows.length} operations: ${verbs.slice(0, 24).join(", ")}${verbs.length > 24 ? ", …" : ""}`);
       lines.push("");
       continue;
     }
-    for (const op of resource.operations) {
+    for (const { resource, op } of rows) {
       const verb = aliasName(aliasesMap, resource, op);
       const extras = [
         ...op.headerParams.map((param) => `header ${param.name}`),
         ...op.cookieParams.map((param) => `cookie ${param.name}`),
       ];
-      const label = op.summary ?? `${resource.name} ${verb}`;
-      lines.push(`- \`${resource.name} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}${extras.length ? ` (${extras.join(", ")})` : ""}`);
+      const label = op.summary ?? `${namespace} ${verb}`;
+      lines.push(`- \`${namespace} ${verb}\` - \`${op.method.toUpperCase()} ${op.path}\` - ${label}${extras.length ? ` (${extras.join(", ")})` : ""}`);
     }
     lines.push("");
   }
@@ -5301,7 +5621,7 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "tsconfig.json", "py.typed", "lockstep.lock", "skills", "ci"],
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.json", "*.txt", "py.typed", "lockstep.lock", "skills", "ci"],
       sideEffects: false,
       engines: { node: ">=22" },
       devDependencies: { "@types/node": "^22" },
@@ -5324,6 +5644,7 @@ version = ${JSON.stringify(kitVersion(api, publish?.version))}${publish?.license
 requires-python = ${JSON.stringify(pythonRequires(parsed))}
 dependencies = [
   "httpx>=0.27.0",
+  "pydantic>=2.11,<2.14",
   "typing-extensions>=4.1.0; python_version < '3.11'",
 ]
 
@@ -5604,6 +5925,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
   setLockForAliases(api, options?.lockfile);
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
+  surfacePlans.delete(api);
   // The written lock pins the surfaces' final aliases; computing the maps here
   // is deterministic and identical to what the emitters below derive.
   {
@@ -5611,6 +5933,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     const pyAliases = resourceAliasMaps(api, "py", sanitize, methodIds(api, "py", sanitize, naming), naming);
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
+  const surfacePlan = buildSurfacePlan(api, sanitize, naming) as InternalSurfacePlan;
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
@@ -5619,14 +5942,15 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor, options?.publish),
     "sdk.go": generateGoSdk(api),
-    "cli.ts": generateCli(api, sanitize),
-    "mcp.ts": mode === "classic" ? generateClassicMcp(api, sanitize) : generateMcp(api, sanitize),
+    "cli.ts": generateCli(api, sanitize, naming),
+    "mcp.ts": mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming),
     ...(api.webhooks?.events.length
       ? { "webhooks.ts": generateWebhooksTs(api), "webhooks.py": generateWebhooksPy(api, pythonFloor) }
       : {}),
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
-    "README.md": generateDocs(api),
+    "README.md": generateDocs(api, naming),
+    "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations }, null, 2)}\n`,
     "AGENTS.md": generateAgentsMd(api, mode, sanitize, naming),
     "ci/lockstep.yml": renderCi(),
     [LOCKFILE_NAME]: formatLockfile(lock),
@@ -5674,17 +5998,12 @@ export interface GeneratedMethodPath {
 }
 
 export function generatedMethodPaths(api: ApiIR, lang: "js" | "py" = "js", naming?: NamingOverlay): GeneratedMethodPath[] {
-  return api.resources.flatMap((resource) =>
-    resource.operations.map((op) => {
-      const named = nameOperation(op, naming);
-      return {
-        operationId: op.id,
-        method: op.method.toUpperCase(),
-        path: op.path,
-        resource: lang === "py" ? pyIdent(named.resource) : jsIdent(named.resource),
-        name: lang === "py" ? pyIdent(named.method) : named.method,
-        kind: named.role,
-      };
-    }),
-  );
+  return buildSurfacePlan(api, true, naming).operations.map((row) => ({
+    operationId: row.operationId,
+    method: row.method,
+    path: row.path,
+    resource: lang === "py" ? row.semantic.py.resource : row.semantic.ts.resource,
+    name: lang === "py" ? row.semantic.py.method : row.semantic.ts.method,
+    kind: row.kind,
+  }));
 }

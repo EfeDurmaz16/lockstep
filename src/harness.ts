@@ -15,7 +15,7 @@ import {
   type Operation,
   type Schema,
 } from "./ir.js";
-import { validateValue } from "./generate.js";
+import { buildSurfacePlan, validateValue } from "./generate.js";
 import { dispatchParams } from "./schema.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
@@ -569,6 +569,7 @@ export async function runTs(
   }
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   const client = new Client({ baseUrl: options.baseUrl, token: options.token, headers: options.headers });
+  const surfacePlan = buildSurfacePlan(api);
   const out: Observation[] = [];
   for (const step of steps) {
     const op = operationForRef(api, step.operationId);
@@ -581,7 +582,8 @@ export async function runTs(
         const returned = route
           ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers }, options.callStyle ?? "lockstep")
           : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
-              typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId)
+              surfacePlan.operations.find((row) => row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path)?.raw.ts
+                ?? (typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId))
             ]!(
               ...[
                 ...op.pathParams.map((p) => step.args[p.name]),
@@ -963,9 +965,15 @@ print(json.dumps(out, default=as_jsonable))
         }),
       );
     });
+    const surfacePlan = buildSurfacePlan(api);
     child.stdin?.write(JSON.stringify({
       headers: options.headers ?? {},
-      steps: steps.map((step) => ({ ...step, pyId: pyIdent(step.operationId) })),
+      steps: steps.map((step) => {
+        const op = operationForRef(api, step.operationId);
+        const pyId = surfacePlan.operations.find((row) => row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path)?.raw.py
+          ?? pyIdent(step.operationId);
+        return { ...step, pyId };
+      }),
     }));
     child.stdin?.end();
   });

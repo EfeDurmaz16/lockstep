@@ -479,7 +479,8 @@ paths:
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
     expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
     expect(py).toContain('if self._token:');
-    expect(py).toContain("self.token = SimpleNamespace(");
+    expect(py).toContain("self.token = TokenResource(self)");
+    expect(py).not.toContain("SimpleNamespace");
     expect(py).not.toContain("if self.token:");
   });
 

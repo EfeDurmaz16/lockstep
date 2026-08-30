@@ -52,7 +52,7 @@ export function pythonArgv(
       ...(!withRuntimeDependencies ? ["--no-project"] : []),
       "--python",
       parsed.text,
-      ...(withRuntimeDependencies ? ["--with", "typing-extensions", "--with", "httpx"] : []),
+      ...(withRuntimeDependencies ? ["--with", "typing-extensions", "--with", "httpx", "--with", "pydantic>=2.11,<2.14"] : []),
       "python",
       ...(!withRuntimeDependencies ? ["-S"] : []),
     ],

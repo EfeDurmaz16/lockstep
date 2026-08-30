@@ -90,7 +90,7 @@ describe("generated Python client behavior", () => {
     const server = await listen((req, res) => {
       seen.push(String(req.headers.authorization ?? ""));
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A" }));
+      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A", created_at: "t", phone: null }));
     });
     try {
       const result = await runPy(
@@ -248,11 +248,11 @@ print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": ro
       const result = await runPy(dir, `
 client = Client(${JSON.stringify(server.url)}, "t")
 try:
-    client.customers.create({"email": "a@b.c", "name": "A"})
+    client.customers.create(email="a@b.c", name="A")
     raise SystemExit("keyless POST must not be replayed")
 except sdk.RateLimitError:
     pass
-client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
 print(json.dumps({"ok": True}))
 `);
       expect(result.stderr, result.stderr).toBe("");
@@ -461,11 +461,11 @@ AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)}, "t")
     try:
-        await client.customers.create({"email": "a@b.c", "name": "A"})
+        await client.customers.create(email="a@b.c", name="A")
         raise SystemExit("keyless POST must not be replayed")
     except sdk.RateLimitError:
         pass
-    await client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+    await client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
     print(json.dumps({"ok": True}))
 asyncio.run(_main())
 `,
