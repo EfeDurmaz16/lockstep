@@ -133,10 +133,58 @@ function formatClaim(claim: ClaimResult): string {
   return `${claim.ok ? "✓" : "✗"} Claim ${claim.id} ${claim.title}\n  ${claim.detail}`;
 }
 
+function omittedCheckReport(ir: ApiIR, withClaims: boolean): CheckReport {
+  const omitted = ir.omitted ?? [];
+  const count = omitted.length;
+  const countDetail = `${count} declared operation${count === 1 ? " was" : "s were"} omitted`;
+  const exactDetail = `${countDetail}: ${omitted.map(omissionLine).join("; ")}`;
+  const allClaims: ClaimResult[] = [
+    { id: "1", title: "SDK equals HTTP", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "2", title: "CLI equals SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "3", title: "direct mcp.ts equals SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "4", title: "documented examples run", ok: false, detail: `not run; ${exactDetail}` },
+  ];
+  const claims = withClaims ? allClaims : allClaims.slice(0, 1);
+  const lines = [
+    "LOCKSTEP CHECK",
+    "",
+    "API",
+    `✗ ${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations, ${ir.resources.length} resources`,
+    `  ${countDetail}`,
+    ...omitted.map((row) => `  - ${omissionLine(row)}`),
+    "",
+    "Generation",
+    "✗ not run because the IR is incomplete",
+    "",
+    "Proposal",
+    "✗ not run because the IR is incomplete",
+    "",
+    "Claims",
+    ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
+    "",
+    "Result: FAIL",
+    "",
+    "That is not a published-client audit. Use audit for that.",
+  ];
+  return {
+    name: ir.name,
+    version: ir.version,
+    operations: ir.source.operationCount,
+    resources: ir.resources.length,
+    generated: [],
+    scenarios: 0,
+    findings: 0,
+    ok: false,
+    claims,
+    lines,
+  };
+}
+
 export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOptions = 20): Promise<CheckReport> {
   const options = asOptions(limitOrOptions);
   const limit = options.limit ?? 20;
   const withClaims = options.claims !== false;
+  if (ir.omitted?.length) return omittedCheckReport(ir, withClaims);
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
   writeGenerated(dir, generated);

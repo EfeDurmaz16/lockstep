@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
-import { formatInspect } from "./adapter.js";
+import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
@@ -397,6 +397,12 @@ async function check(argv: string[]): Promise<void> {
   const gen = arg("--gen", argv);
   if (!irPath || !baseUrl || !gen) usage();
   const ir = JSON.parse(readFileSync(resolve(irPath), "utf8")) as ApiIR;
+  if (ir.omitted?.length) {
+    throw new Error([
+      "check --ir refuses an incomplete IR:",
+      ...ir.omitted.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const resource = ir.resources[0];
   const get = resource?.operations.find((op) => op.kind === "get");
   const list = resource?.operations.find((op) => op.kind === "list");
@@ -599,9 +605,23 @@ async function main(): Promise<void> {
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
-    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
+    if (ir.omitted?.length) {
+      if (against || emulate) {
+        const report = await runOracleCheck(ir, against ?? `emulator:${emulate}`, { limit });
+        process.stdout.write(formatOracleCheck(report));
+        process.exit(1);
+      }
+      const report = await runLocalCheck(ir, { limit });
+      if (argv.includes("--json")) {
+        process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted }, null, 2)}\n`);
+      } else {
+        process.stdout.write(formatCheck(report));
+      }
+      process.exit(1);
+    }
+    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
       const run = (url: string) => runOracleCheck(ir, url, opts);
@@ -611,7 +631,7 @@ async function main(): Promise<void> {
     }
     const report = await runLocalCheck(ir, { limit, files });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [] }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }

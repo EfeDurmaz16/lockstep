@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { asyncClientClassName, clientClassName, generateSurfaces } from "./generate.js";
+import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
 import { redactString } from "./redact.js";
@@ -178,6 +179,44 @@ export async function runOracleCheck(
   oracleUrl: string,
   options: OracleCheckOptions = {},
 ): Promise<OracleCheckReport> {
+  if (ir.omitted?.length) {
+    const detail = `not run; ${ir.omitted.length} declared operation${ir.omitted.length === 1 ? " was" : "s were"} omitted: ${ir.omitted.map(omissionLine).join("; ")}`;
+    const claims: OracleClaim[] = [
+      { title: "SDK equals the independent oracle", ok: false, detail },
+      { title: "generated reference server equals the independent oracle", ok: false, detail },
+    ];
+    const lines = [
+      "LOCKSTEP CHECK --against",
+      "",
+      "API",
+      `${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations`,
+      `Oracle not contacted: ${oracleUrl}`,
+      ...ir.omitted.map((row) => `  - ${omissionLine(row)}`),
+      "",
+      "Claims",
+      ...claims.flatMap((claim) => `✗ ${claim.title}\n  ${claim.detail}`.split("\n")),
+      "",
+      "Result: INCONCLUSIVE",
+      "the IR is incomplete, so no oracle vote ran",
+      "",
+      "That is not a published-client audit. Use audit for that.",
+    ];
+    return {
+      name: ir.name,
+      version: ir.version,
+      oracleUrl,
+      operations: ir.source.operationCount,
+      covered: 0,
+      gaps: [],
+      votes: [],
+      specFindings: [],
+      findings: 0,
+      ok: false,
+      inconclusive: true,
+      claims,
+      lines,
+    };
+  }
   const token = options.token;
   const headers = options.headers;
   const redactList = token ? [token] : [];

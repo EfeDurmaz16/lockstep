@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -104,6 +104,52 @@ paths:
     expect(report.claims).toHaveLength(4);
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
     expect(report.claims.map((claim) => claim.detail).join("\n")).toContain("1 declared operation was omitted");
+  });
+
+  it("fails every claim when a modeled operation would hide an omitted 2XX range", async () => {
+    const ir = parseOpenApi(
+      "partial-2xx-range",
+      `openapi: 3.1.0
+info: { title: Partial Range, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200":
+          description: widgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id: { type: string }
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`,
+    );
+
+    const before = readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-check-")).sort();
+    const report = await runLocalCheck(ir, { limit: 4 });
+    const after = readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-check-")).sort();
+    const text = formatCheck(report);
+
+    expect(after).toEqual(before);
+    expect(report.scenarios).toBe(0);
+    expect(report.generated).toEqual([]);
+    expect(report.findings).toBe(0);
+    expect(report.ok).toBe(false);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(text).toContain("POST /jobs - success response range 2XX is not supported; exact success status required");
+    expect(text).toContain("not run because the IR is incomplete");
+    expect(text).toContain("Result: FAIL");
   });
 
   it("checks nested lifecycles when operation ids collide", async () => {

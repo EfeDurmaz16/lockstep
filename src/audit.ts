@@ -16,6 +16,7 @@ import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } fr
 import ts from "typescript";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { ApiIR } from "./ir.js";
+import { omissionLine } from "./adapter.js";
 import { parseOpenApi } from "./parse.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
@@ -355,6 +356,14 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   const baseUrl = options?.baseUrl ?? config.baseUrl;
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
+  const specText = readFileSync(config.spec, "utf8");
+  const ir = parseOpenApi(config.spec, specText, config.overlay);
+  if (ir.omitted?.length) {
+    throw new Error([
+      "audit refuses a spec with omitted operations:",
+      ...ir.omitted.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   let regressionSnapshot: RegressionInputSnapshot | undefined;
   let regressionSnapshotError: string | undefined;
   if (config.mode === "live" && (config.clients ?? []).some((client) => client.kind === "published")) {
@@ -372,8 +381,6 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
       }
     }
   }
-  const specText = readFileSync(config.spec, "utf8");
-  const ir = parseOpenApi(config.spec, specText, config.overlay);
   const generated = generateSurfaces(ir, { sanitizeIds: true });
   const includeGenerated = options?.out ? config.includeGenerated === true : false;
   const genDir = options?.out && includeGenerated

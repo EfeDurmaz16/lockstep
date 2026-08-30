@@ -332,6 +332,11 @@ function pickVersionedJson(content: Record<string, unknown>): string | undefined
 
 const PREFERRED_SUCCESS_CODES = ["200", "201", "204"] as const;
 
+function successResponseRange(responses: unknown): string | undefined {
+  if (!isRecord(responses)) return undefined;
+  return Object.keys(responses).find((code) => /^2xx$/i.test(code));
+}
+
 function successResponseCodes(responses: Record<string, unknown>): string[] {
   const preferred = PREFERRED_SUCCESS_CODES.filter((code) => isRecord(responses[code]));
   const preferredSet = new Set<string>(PREFERRED_SUCCESS_CODES);
@@ -644,6 +649,15 @@ export function parseOpenApi(
     for (const method of HTTP_METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
+      const unsupportedSuccessRange = successResponseRange(op.responses);
+      if (unsupportedSuccessRange) {
+        omitted.push({
+          method,
+          path,
+          reason: `success response range ${unsupportedSuccessRange} is not supported; exact success status required`,
+        });
+        continue;
+      }
       const kind = inferKind(method, path);
       const pathParams = [];
       const queryParams = [];
