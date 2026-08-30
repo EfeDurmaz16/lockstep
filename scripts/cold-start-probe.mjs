@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   lstatSync,
@@ -15,7 +16,7 @@ import {
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 const DEADLINE_MS = 15 * 60 * 1000;
-const RUN_SCHEMA_VERSION = 2;
+const RUN_SCHEMA_VERSION = 3;
 const CLOCK_SKEW_MS = 5_000;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
@@ -116,6 +117,11 @@ function assertDirectory(path, label) {
   if (!stat.isDirectory() || stat.isSymbolicLink()) fail(`${label} must be a real directory`);
 }
 
+function assertFile(path, label) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.isSymbolicLink()) fail(`${label} must be a real file`);
+}
+
 function assertEmptyOutput(path) {
   if (!existsSync(path)) {
     mkdirSync(path);
@@ -178,6 +184,70 @@ function manifestDiff(before, after) {
 
 function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
+}
+
+function replaceText(path, text) {
+  if (!existsSync(path)) {
+    writeFileSync(path, text, { flag: "wx" });
+    return;
+  }
+  const current = lstatSync(path);
+  if (!current.isFile() || current.isSymbolicLink()) fail(`${path} must remain a real file`);
+  const temporary = `${path}.final.tmp`;
+  writeFileSync(temporary, text, { flag: "wx" });
+  renameSync(temporary, path);
+}
+
+function sha256File(path) {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+function runProcess(command, args, cwd, env = process.env) {
+  const started = process.hrtime.bigint();
+  const result = spawnSync(command, args, { cwd, env, encoding: "utf8" });
+  return {
+    exit_code: result.status ?? 1,
+    duration_ms: Number((process.hrtime.bigint() - started) / 1_000_000n),
+    error: result.error instanceof Error ? "spawn_error" : undefined,
+  };
+}
+
+function gitText(root, args) {
+  const env = {
+    ...(typeof process.env.PATH === "string" ? { PATH: process.env.PATH } : {}),
+    ...(typeof process.env.SystemRoot === "string" ? { SystemRoot: process.env.SystemRoot } : {}),
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+  const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8", env });
+  if (result.status !== 0) fail(`git ${args.join(" ")} failed for generator checkout`);
+  return result.stdout.trim();
+}
+
+function assertCleanGeneratorCheckout(root) {
+  const top = normalizedAbsolute(gitText(root, ["rev-parse", "--show-toplevel"]), "generator checkout");
+  if (top !== root) fail("generator root must be the checkout root");
+  const status = gitText(root, ["status", "--porcelain=v1", "--untracked-files=normal"]);
+  if (status !== "") fail("generator checkout has tracked, staged, or untracked changes");
+  return gitText(root, ["rev-parse", "HEAD"]);
+}
+
+function assertContainedDependencyTree(generatorRoot) {
+  const modules = resolve(generatorRoot, "node_modules");
+  if (!existsSync(modules)) fail("generator checkout must have an in-tree node_modules directory");
+  assertDirectory(modules, "generator node_modules");
+  if (realpathSync(modules) !== modules) fail("generator node_modules must not resolve outside the checkout");
+  for (const file of walkFiles(modules, { allowSymlinks: true })) {
+    if (!file.symlink) continue;
+    let target;
+    try {
+      target = realpathSync(file.absolute);
+    } catch {
+      fail(`generator dependency symlink cannot be resolved: ${file.path}`);
+    }
+    if (!isInside(generatorRoot, target)) fail(`generator dependency symlink escapes the clean checkout: ${file.path}`);
+  }
+  return modules;
 }
 
 function replaceJson(path, value) {
@@ -291,16 +361,61 @@ function validatePreparedRun(value) {
   if (typeof value.kit_path !== "string" || typeof value.consumer_path !== "string") {
     fail("run.json is missing prepared paths");
   }
-  if (
-    value.qualifies_for_real_gate !== false ||
-    value.fresh_consumer_at_prepare !== true ||
-    !isRecord(value.determinism_evidence) ||
-    value.determinism_evidence.comparison !== "two_separately_generated_input_trees" ||
-    value.determinism_evidence.limitation !== "prepare compares caller-provided kit trees; it does not invoke the generator"
-  ) {
+  const evidence = value.determinism_evidence;
+  const fixtureEvidence =
+    isRecord(evidence) &&
+    evidence.mode === "fixture_input_trees" &&
+    evidence.comparison === "two_caller_provided_input_trees" &&
+    evidence.limitation === "test-fixture mode compares caller-provided kit trees; it does not invoke the generator";
+  const ownedEvidence =
+    isRecord(evidence) &&
+    evidence.mode === "producer_owned" &&
+    evidence.comparison === "two_supervisor_generated_trees" &&
+    evidence.generator_execution === "invoked_and_observed_by_prepare" &&
+    evidence.input_provenance === "recomputed_by_prepare";
+  if (value.qualifies_for_real_gate !== false || value.fresh_consumer_at_prepare !== true || (!fixtureEvidence && !ownedEvidence)) {
     fail("run.json prepared evidence contract was modified");
   }
-  return { ...input, prepared_at_utc: value.prepared_at_utc, kit_path: value.kit_path, consumer_path: value.consumer_path };
+  return {
+    ...input,
+    prepared_at_utc: value.prepared_at_utc,
+    kit_path: value.kit_path,
+    consumer_path: value.consumer_path,
+    generation_mode: ownedEvidence ? "producer_owned" : "fixture_input_trees",
+  };
+}
+
+function validateGenerationEvidence(path, run) {
+  const evidence = readJson(path, "generation.json");
+  if (!isRecord(evidence) || evidence.schema_version !== 1 || evidence.mode !== run.generation_mode) {
+    fail("generation.json does not match the prepared generation mode");
+  }
+  if (run.generation_mode === "fixture_input_trees") {
+    if (evidence.limitation !== "caller-provided test-fixture trees; generator execution was not observed") {
+      fail("generation.json fixture limitation was modified");
+    }
+    return evidence;
+  }
+  if (
+    evidence.generator_commit !== run.generator_commit ||
+    evidence.spec_sha256 !== run.spec_sha256 ||
+    evidence.config_sha256 !== run.config_sha256 ||
+    evidence.lockfile_sha256 !== run.lockfile_sha256 ||
+    evidence.installed_lock_sha256 !== run.lockfile_sha256 ||
+    evidence.checkout_clean_before !== true ||
+    evidence.checkout_clean_after !== true ||
+    evidence.inputs_unchanged_after_generation !== true ||
+    !Array.isArray(evidence.steps) ||
+    evidence.steps.length !== 3 ||
+    evidence.steps.some((step) => !isRecord(step) || step.exit_code !== 0)
+  ) {
+    fail("generation.json producer-owned provenance is incomplete or inconsistent");
+  }
+  const stages = evidence.steps.map((step) => step.stage);
+  if (stages.join(",") !== "build_generator,generate_a,generate_b") {
+    fail("generation.json producer-owned steps are invalid");
+  }
+  return evidence;
 }
 
 function parseEvents(path, run) {
@@ -548,6 +663,12 @@ const SECRET_PATTERNS = [
   ["email-address", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi],
 ];
 
+function isReservedExampleEmail(value) {
+  const domain = value.slice(value.lastIndexOf("@") + 1).toLowerCase();
+  return ["example.com", "example.net", "example.org"].includes(domain) ||
+    [".example", ".invalid", ".localhost", ".test"].some((suffix) => domain.endsWith(suffix));
+}
+
 function recordEntryPath(line) {
   const match = /^(?:"((?:[^"]|"")*)"|([^,]*)),/.exec(line);
   return match ? (match[1] ?? match[2] ?? "").replaceAll('""', '"') : "";
@@ -595,8 +716,9 @@ function scanSecrets(roots, token) {
       // package-manager metadata, or standard venv activation paths may carry
       // vendor emails without being classified as caller PII.
       if (file.dependency && kind === "email-address" && emailExemptions.has(file.path)) continue;
-      pattern.lastIndex = 0;
-      if (pattern.test(text)) findings.push({ root: rootName, path: file.path, detector: kind });
+      const matches = [...text.matchAll(new RegExp(pattern.source, pattern.flags))].map((match) => match[0]);
+      if (kind === "email-address" && matches.length > 0 && matches.every(isReservedExampleEmail)) continue;
+      if (matches.length > 0) findings.push({ root: rootName, path: file.path, detector: kind });
     }
   }
   for (const [rootName, root] of roots) {
@@ -631,23 +753,185 @@ function scanSecrets(roots, token) {
   return { filesScanned, symlinksScanned, externalRuntimeTargetsUnscanned, dependencyEntriesScanned, findings };
 }
 
+function redactSecretText(value, token) {
+  let redacted = value;
+  for (const [kind, needle] of secretNeedles(token)) {
+    redacted = redacted.replaceAll(needle, `<redacted:${kind}>`);
+  }
+  for (const [kind, pattern] of SECRET_PATTERNS) {
+    redacted = redacted.replace(new RegExp(pattern.source, pattern.flags), `<redacted:${kind}>`);
+  }
+  return redacted;
+}
+
+function writeSecretScan(bundle, scan, token) {
+  const summary = `${scan.filesScanned} entries scanned, including ${scan.symlinksScanned} symlink metadata entries and ${scan.dependencyEntriesScanned} dependency entries; ${scan.externalRuntimeTargetsUnscanned} external venv runtime targets intentionally unscanned`;
+  const dependencyNote = "DEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII";
+  const text = scan.findings.length === 0
+    ? `NO_MATCHES: ${summary}, for the configured token, derived forms, and credential patterns\n${dependencyNote}\n`
+    : `FAIL: ${scan.findings.length} secret finding(s) across ${summary}\n${dependencyNote}\n${scan.findings
+        .map((finding) => `${finding.root}/${redactSecretText(finding.path, token)}: ${finding.detector}`)
+        .join("\n")}\n`;
+  replaceText(resolve(bundle, "secret-scan.txt"), text);
+}
+
+function generationEnvironment() {
+  const env = { NO_COLOR: "1", TZ: "UTC", LANG: "C", LC_ALL: "C" };
+  for (const name of ["TMPDIR", "TMP", "TEMP", "SystemRoot", "WINDIR"]) {
+    if (typeof process.env[name] === "string") env[name] = process.env[name];
+  }
+  return env;
+}
+
 function prepare(values) {
-  assertNoUnknownOptions(values, new Set(["--kit-a", "--kit-b", "--consumer", "--out", "--run"]));
-  const kitA = normalizedAbsolute(option(values, "--kit-a"), "kit A");
-  const kitB = normalizedAbsolute(option(values, "--kit-b"), "kit B");
+  assertNoUnknownOptions(
+    values,
+    new Set([
+      "--kit-a", "--kit-b", "--consumer", "--out", "--run",
+      "--generator-root", "--spec", "--config", "--lockfile",
+    ]),
+  );
+  const runInputPath = normalizedAbsolute(option(values, "--run"), "run input");
+  const input = validateRunInput(readJson(runInputPath, "run input"));
+  const ownedNames = ["--generator-root", "--spec", "--config", "--lockfile"];
+  const ownedCount = ownedNames.filter((name) => values.has(name)).length;
+  if (ownedCount !== 0 && ownedCount !== ownedNames.length) {
+    fail("producer-owned prepare requires --generator-root, --spec, --config, and --lockfile together");
+  }
+  const producerOwned = ownedCount === ownedNames.length;
+  if (!producerOwned && input.oracle.kind !== "test-fixture") {
+    fail("independent oracle preparation requires producer-owned generator execution");
+  }
+
+  const rawKitA = option(values, "--kit-a");
+  const rawKitB = option(values, "--kit-b");
+  const kitA = normalizedAbsolute(rawKitA, "kit A", existsSync(rawKitA));
+  const kitB = normalizedAbsolute(rawKitB, "kit B", existsSync(rawKitB));
   const consumer = normalizedAbsolute(option(values, "--consumer"), "consumer");
   const rawOut = option(values, "--out");
   const out = normalizedAbsolute(rawOut, "output", existsSync(rawOut));
-  const runInputPath = normalizedAbsolute(option(values, "--run"), "run input");
-  for (const [path, label] of [[kitA, "kit A"], [kitB, "kit B"], [consumer, "consumer"]]) assertDirectory(path, label);
+  assertDirectory(consumer, "consumer");
   assertSeparateRoots([["kit A", kitA], ["kit B", kitB], ["consumer", consumer], ["output", out]]);
   if (readdirSync(consumer).length !== 0) fail("consumer directory must be fresh and empty at prepare time");
   assertEmptyOutput(out);
 
-  const input = validateRunInput(readJson(runInputPath, "run input"));
+  let generationEvidence;
+  if (producerOwned) {
+    assertEmptyOutput(kitA);
+    assertEmptyOutput(kitB);
+    const generatorRoot = normalizedAbsolute(option(values, "--generator-root"), "generator root");
+    const spec = normalizedAbsolute(option(values, "--spec"), "spec");
+    const config = normalizedAbsolute(option(values, "--config"), "config");
+    const lockfile = normalizedAbsolute(option(values, "--lockfile"), "lockfile");
+    assertDirectory(generatorRoot, "generator root");
+    for (const [path, label] of [[spec, "spec"], [config, "config"], [lockfile, "lockfile"]]) assertFile(path, label);
+    if (lockfile !== resolve(generatorRoot, "pnpm-lock.yaml")) {
+      fail("lockfile must be the generator checkout pnpm-lock.yaml");
+    }
+    assertSeparateRoots([
+      ["generator root", generatorRoot], ["kit A", kitA], ["kit B", kitB], ["consumer", consumer], ["output", out],
+    ]);
+    for (const [path, label] of [[spec, "spec"], [config, "config"], [lockfile, "lockfile"]]) {
+      for (const [root, rootLabel] of [[kitA, "kit A"], [kitB, "kit B"], [consumer, "consumer"], [out, "output"]]) {
+        if (isInside(root, path)) fail(`${label} must not be inside ${rootLabel}`);
+      }
+    }
+    const commitBefore = assertCleanGeneratorCheckout(generatorRoot);
+    if (commitBefore !== input.generator_commit) fail("run input generator_commit does not match the clean checkout HEAD");
+    const sourceHashes = {
+      spec_sha256: sha256File(spec),
+      config_sha256: sha256File(config),
+      lockfile_sha256: sha256File(lockfile),
+    };
+    for (const [field, actual] of Object.entries(sourceHashes)) {
+      if (input[field] !== actual) fail(`run input ${field} does not match the selected file`);
+    }
+    const modules = assertContainedDependencyTree(generatorRoot);
+    const tsc = resolve(modules, "typescript/bin/tsc");
+    const cli = resolve(generatorRoot, "bin/lockstep.mjs");
+    const installedLockfile = resolve(modules, ".pnpm/lock.yaml");
+    if (!existsSync(tsc) || !existsSync(cli) || !existsSync(installedLockfile)) {
+      fail("generator checkout must have a pnpm frozen install and bin/lockstep.mjs");
+    }
+    assertFile(tsc, "generator TypeScript compiler");
+    assertFile(cli, "generator CLI");
+    assertFile(installedLockfile, "installed pnpm lockfile");
+    if (!isInside(modules, realpathSync(tsc)) || !isInside(modules, realpathSync(installedLockfile))) {
+      fail("generator compiler or installed lockfile resolves outside node_modules");
+    }
+    if (sha256File(installedLockfile) !== sourceHashes.lockfile_sha256) {
+      fail("installed dependencies do not match the generator checkout pnpm-lock.yaml");
+    }
+    const env = generationEnvironment();
+    const steps = [];
+    const runStep = (stage, command, executable, args) => {
+      const result = runProcess(executable, args, generatorRoot, env);
+      steps.push({ stage, command, ...result });
+      if (result.exit_code !== 0) {
+        writeJson(resolve(out, "generation.json"), {
+          schema_version: 1,
+          mode: "producer_owned",
+          generator_commit: commitBefore,
+          ...sourceHashes,
+          installed_lock_sha256: sourceHashes.lockfile_sha256,
+          checkout_clean_before: true,
+          checkout_clean_after: null,
+          inputs_unchanged_after_generation: null,
+          steps,
+        });
+        fail(`${stage} failed with exit ${result.exit_code}`);
+      }
+    };
+    runStep(
+      "build_generator",
+      "node node_modules/typescript/bin/tsc -p tsconfig.build.json",
+      process.execPath,
+      [tsc, "-p", "tsconfig.build.json"],
+    );
+    runStep(
+      "generate_a",
+      "node bin/lockstep.mjs generate <SPEC> --config <CONFIG> --out <KIT_A>",
+      process.execPath,
+      [cli, "generate", spec, "--config", config, "--out", kitA],
+    );
+    runStep(
+      "generate_b",
+      "node bin/lockstep.mjs generate <SPEC> --config <CONFIG> --out <KIT_B>",
+      process.execPath,
+      [cli, "generate", spec, "--config", config, "--out", kitB],
+    );
+    const commitAfter = assertCleanGeneratorCheckout(generatorRoot);
+    const inputsUnchanged =
+      commitAfter === commitBefore &&
+      sha256File(spec) === sourceHashes.spec_sha256 &&
+      sha256File(config) === sourceHashes.config_sha256 &&
+      sha256File(lockfile) === sourceHashes.lockfile_sha256;
+    if (!inputsUnchanged) fail("generator checkout or selected inputs changed during preparation");
+    generationEvidence = {
+      schema_version: 1,
+      mode: "producer_owned",
+      generator_commit: commitBefore,
+      ...sourceHashes,
+      installed_lock_sha256: sourceHashes.lockfile_sha256,
+      checkout_clean_before: true,
+      checkout_clean_after: true,
+      inputs_unchanged_after_generation: true,
+      runtime: { node: process.version, platform: process.platform, arch: process.arch },
+      steps,
+    };
+  } else {
+    for (const [path, label] of [[kitA, "kit A"], [kitB, "kit B"]]) assertDirectory(path, label);
+    generationEvidence = {
+      schema_version: 1,
+      mode: "fixture_input_trees",
+      limitation: "caller-provided test-fixture trees; generator execution was not observed",
+    };
+  }
+
   const manifestA = hashManifest(kitA);
   const manifestB = hashManifest(kitB);
   const diff = manifestDiff(manifestA, manifestB);
+  writeJson(resolve(out, "generation.json"), generationEvidence);
   writeJson(resolve(out, "hash-manifest-a.json"), manifestA);
   writeJson(resolve(out, "hash-manifest-b.json"), manifestB);
   writeJson(resolve(out, "kit-baseline.json"), manifestA);
@@ -660,18 +944,26 @@ function prepare(values) {
     kit_path: kitA,
     consumer_path: consumer,
     fresh_consumer_at_prepare: true,
-    determinism_evidence: {
-      comparison: "two_separately_generated_input_trees",
-      limitation: "prepare compares caller-provided kit trees; it does not invoke the generator",
-    },
+    determinism_evidence: producerOwned
+      ? {
+          mode: "producer_owned",
+          comparison: "two_supervisor_generated_trees",
+          generator_execution: "invoked_and_observed_by_prepare",
+          input_provenance: "recomputed_by_prepare",
+        }
+      : {
+          mode: "fixture_input_trees",
+          comparison: "two_caller_provided_input_trees",
+          limitation: "test-fixture mode compares caller-provided kit trees; it does not invoke the generator",
+        },
     qualifies_for_real_gate: false,
   });
   writeFileSync(resolve(out, "events.jsonl"), "", { flag: "wx" });
   writeJson(resolve(out, "findings.json"), []);
   if (diff.length > 0) fail(`generation is not byte-identical: ${diff.length} file difference(s)`);
-  process.stdout.write(
-    `prepared ${input.run_id}: ${manifestA.length} files, byte-identical caller-provided trees; generator execution not observed\n`,
-  );
+  process.stdout.write(producerOwned
+    ? `prepared ${input.run_id}: ${manifestA.length} files, byte-identical producer-owned generations\n`
+    : `prepared ${input.run_id}: ${manifestA.length} files, byte-identical test-fixture trees; generator execution not observed\n`);
 }
 
 function verify(values) {
@@ -682,9 +974,14 @@ function verify(values) {
   for (const [path, label] of [[bundle, "bundle"], [kit, "kit"], [consumer, "consumer"]]) assertDirectory(path, label);
   assertSeparateRoots([["bundle", bundle], ["kit", kit], ["consumer", consumer]]);
 
+  const token = process.env.PROBE_API_TOKEN;
+  if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
+  let scan = scanSecrets([["bundle", bundle], ["kit", kit], ["consumer", consumer]], token);
+  writeSecretScan(bundle, scan, token);
   const runPath = resolve(bundle, "run.json");
   const run = validatePreparedRun(readJson(runPath, "run.json"));
   if (run.kit_path !== kit || run.consumer_path !== consumer) fail("verify paths do not match the prepared run");
+  const generationEvidence = validateGenerationEvidence(resolve(bundle, "generation.json"), run);
   const baseline = readJson(resolve(bundle, "kit-baseline.json"), "kit-baseline.json");
   if (!Array.isArray(baseline)) fail("kit-baseline.json must be an array");
   const postManifest = hashManifest(kit);
@@ -719,17 +1016,8 @@ function verify(values) {
   writeFileSync(resolve(bundle, "stdout.redacted.txt"), `${commands.map((event) => event.stdout_redacted ?? "").join("\n")}\n`, { flag: "wx" });
   writeFileSync(resolve(bundle, "stderr.redacted.txt"), `${commands.map((event) => event.stderr_redacted ?? "").join("\n")}\n`, { flag: "wx" });
 
-  const token = process.env.PROBE_API_TOKEN;
-  if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
-  const scan = scanSecrets([["bundle", bundle], ["kit", kit], ["consumer", consumer]], token);
-  const scanSummary = `${scan.filesScanned} entries scanned, including ${scan.symlinksScanned} symlink metadata entries and ${scan.dependencyEntriesScanned} dependency entries; ${scan.externalRuntimeTargetsUnscanned} external venv runtime targets intentionally unscanned`;
-  writeFileSync(
-    resolve(bundle, "secret-scan.txt"),
-    scan.findings.length === 0
-      ? `NO_MATCHES: ${scanSummary}, for the configured token, derived forms, and credential patterns\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII\n`
-      : `FAIL: ${scan.findings.length} secret finding(s) across ${scanSummary}\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
-    { flag: "wx" },
-  );
+  scan = scanSecrets([["bundle", bundle], ["kit", kit], ["consumer", consumer]], token);
+  writeSecretScan(bundle, scan, token);
   const determinismDiff = readJson(resolve(bundle, "determinism.diff"), "determinism.diff");
   if (!Array.isArray(determinismDiff)) fail("determinism.diff must be an array");
   const observations = {
@@ -744,6 +1032,8 @@ function verify(values) {
     reported_read_only: success?.method === "GET",
     reported_parsed_json: success?.parsed_json === true,
     input_trees_identical: determinismDiff.length === 0,
+    producer_owned_generation: run.generation_mode === "producer_owned",
+    generator_execution_observed_by_prepare: generationEvidence.mode === "producer_owned",
     configured_token_and_known_patterns_absent_from_scanned_content: scan.findings.length === 0,
   };
   const mechanicsValidated = mutationDiff.length === 0 && determinismDiff.length === 0 && scan.findings.length === 0;
@@ -751,8 +1041,9 @@ function verify(values) {
     "event_stream_is_caller_authored_and_unattested",
     "elapsed_time_is_caller_reported_not_independently_measured",
     "http_exchange_is_not_observed_by_this_validator",
-    "provenance_hashes_are_unattested_inputs",
-    "generator_execution_is_not_invoked_or_observed",
+    ...(run.generation_mode === "producer_owned"
+      ? ["producer_owned_generation_evidence_is_unsigned"]
+      : ["provenance_hashes_are_unattested_inputs", "generator_execution_is_not_invoked_or_observed"]),
     "pii_and_arbitrary_secret_absence_is_not_proven",
   ];
   if (!success) blockers.push("no_reported_successful_call");
@@ -800,9 +1091,13 @@ function verify(values) {
       blockers,
     },
     limitations: [
-      "events, elapsed times, oracle exchange fields, and provenance hashes are caller-reported",
+      run.generation_mode === "producer_owned"
+        ? "prepare recomputed input provenance and invoked two generations, but its evidence is not signed by a trusted runner"
+        : "events, elapsed times, oracle exchange fields, and provenance hashes are caller-reported",
       "this validator checks bundle mechanics and schema only; it does not attest agent identity or network traffic",
-      "prepare compares caller-provided kit trees; generator execution is not invoked or observed",
+      run.generation_mode === "producer_owned"
+        ? "generator execution was observed by prepare; actor, clock, egress, and HTTP exchange remain unattested"
+        : "test-fixture mode compares caller-provided kit trees; generator execution is not invoked or observed",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
       "declared dependency trees and symlink metadata are scanned for the configured token and credential patterns; external venv runtime target content is not read",
       "email detection exempts Python RECORD-attributed installed-package files, narrow Node package metadata, and standard venv activation scripts",
