@@ -8,6 +8,7 @@ import { scoreDirectory } from "../src/dx-score.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { pythonArgv } from "../src/python-floor.js";
+import { canonicalIrSha256 } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -48,7 +49,7 @@ function runOwnedQuickstart(files: Record<string, string>): ReturnType<typeof sp
 
 describe("artifact delivery metadata", () => {
   it("emits compiled dual-module npm metadata and a branded Hatchling package", () => {
-    const { files } = harborFiles();
+    const { ir, files } = harborFiles();
     const pkg = JSON.parse(files["package.json"] ?? "{}") as {
       name?: string;
       version?: string;
@@ -87,6 +88,10 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.mjs"]).toContain(`from ${JSON.stringify(pkg.name)}`);
     expect(files["quickstart.py"]).toContain("with ");
     expect(files["quickstart_async.py"]).toContain("async with ");
+    expect(files["README.md"]).toContain("lockstep publish --npm --pypi --initial-release");
+    expect(files["README.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
+    expect(files["README.md"]).toContain('"initialRelease": true');
+    expect(files["README.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
   });
 
   it("passes PKG-01 through PKG-08 on a generated Harbor kit", () => {

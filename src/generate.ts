@@ -10,7 +10,7 @@ import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, E
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
-import { renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import { canonicalIrSha256, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -6591,6 +6591,13 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   const ids = methodIds(api, "js", true, naming);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
   const graphqlSource = api.source.openapi === "graphql";
+  const releaseVersion = kitVersion(api, publish?.version);
+  const initialReleaseAttestation = JSON.stringify({
+    format: 1,
+    initialRelease: true,
+    version: releaseVersion,
+    irSha256: canonicalIrSha256(api),
+  }, null, 2);
   const lines = [
     `# ${api.name}`,
     "",
@@ -6789,11 +6796,27 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "",
     "## Publish",
     "",
+    "First release:",
+    "",
     "```bash",
-    "lockstep publish " + "--npm --pypi",
+    "lockstep publish --npm --pypi --initial-release",
     "```",
     "",
-    "Dry run by default: it proves the kit strict-compiles, builds the artifacts, and shows what would upload. Add `--live` to publish with your own npm and twine credentials. The version comes from the spec when it is semver, else from `publish.version` in `lockstep.yaml`.",
+    "Later releases must pass the previous reviewed manifest:",
+    "",
+    "```bash",
+    "lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json",
+    "```",
+    "",
+    "Dry run by default: it proves the kit strict-compiles, builds the artifacts, and shows what would upload. Add `--live` to publish the same proved bytes with your own npm and twine credentials. The version comes from the spec when it is semver, else from `publish.version` in `lockstep.yaml`.",
+    "",
+    "For the first CI release, review and commit `.lockstep-initial-release.json` with these exact contents:",
+    "",
+    "```json",
+    initialReleaseAttestation,
+    "```",
+    "",
+    "The attestation binds the first release to this version and IR hash. Later CI runs read the previous `release-manifest.json` from Git history and ignore the attestation.",
     "",
     "## Maintenance",
     "",

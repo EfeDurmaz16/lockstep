@@ -22,6 +22,7 @@ describe("generated release workflow", () => {
     expect(build).not.toContain("npm run artifact:proof");
     expect(build).not.toContain("npm run artifact:pack");
     expect(build).toContain("npm pack --dry-run --json");
+    expect(build.match(/^\s*npm pack.*$/gm)?.every((line) => line.includes("--ignore-scripts"))).toBe(true);
     expect(build).toContain("python -m build --wheel --sdist");
     expect(build).toContain("quickstart.mjs --check");
     expect(build).toContain("--verifytypes acme_api --outputjson > .artifact-proof/pyright.json");
@@ -30,6 +31,11 @@ describe("generated release workflow", () => {
     expect(build).toContain('typeof s!=="number" || s<0.75');
     expect(build).toContain("fetch-depth: 0");
     expect(build).toContain("previous-release-manifest.json");
+    expect(build).toContain("git cat-file -e \"$previous_ref\"");
+    expect(build).toContain(".lockstep-initial-release.json");
+    expect(build).toContain('"initialRelease":true');
+    expect(build).toContain("initial release attestation must bind this version and IR SHA-256");
+    expect(build).not.toContain("|| true");
     expect(build).not.toContain("release-history.json");
     expect(build).toContain("name: release-dists-${{ github.sha }}");
   });

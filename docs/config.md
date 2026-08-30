@@ -123,6 +123,8 @@ scenarios: ./scenarios/proposed.yaml
 
 `lockstep artifact-proof` checks the exact npm tarball, wheel, and sdist; fresh ESM, CommonJS, CLI, MCP, Python, and type consumers; quickstarts; generated smoke tests; version, tag, and changelog authority. Pass `--previous-manifest` to prove an IR change did not reuse a version. For the first release only, pass `--initial-release` explicitly. `lockstep publish` runs the same proof before any dry run or live upload.
 
+The generated CI also refuses to infer a first release. When Git history has no previous `release-manifest.json`, review and commit `.lockstep-initial-release.json` with `format: 1`, `initialRelease: true`, and the exact `version` and `irSha256` values from the generated release manifest. The generated README contains the complete JSON for its current IR. Once history contains a release manifest, CI uses that previous authority and ignores the attestation.
+
 `lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.
 
 Do not put a webhook secret in this file either. `webhooks.signature.secretEnv` names the environment variable; the generated verifier reads it at call time and never logs it.
