@@ -44,7 +44,7 @@ function redactUnknown(
   redactedKeys: ReadonlySet<string>,
   key?: string,
 ): unknown {
-  if (key && redactedKeys.has(key.toLowerCase())) {
+  if (key && (redactedKeys.has(key.toLowerCase()) || secretLikeKey(key))) {
     return REDACTED;
   }
   if (typeof value === "string") return redactString(value, extras);
@@ -59,6 +59,12 @@ function redactUnknown(
     return out;
   }
   return value;
+}
+
+function secretLikeKey(name: string): boolean {
+  const compact = name.toLowerCase().replace(/[-_]/g, "");
+  return compact === "password" || compact === "privatekey" || compact.endsWith("secret") ||
+    compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
 }
 
 export function redactValue(

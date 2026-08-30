@@ -17,6 +17,13 @@ describe("redact", () => {
       email: "ada@example.com",
     });
     expect(redactValue({ token: "secret-value", ok: true })).toEqual({ token: REDACTED, ok: true });
+    expect(redactValue({
+      response_api_key: "response-key",
+      nested: { signingCredential: "credential-value", webhook_signature: "signature-value" },
+    })).toEqual({
+      response_api_key: REDACTED,
+      nested: { signingCredential: REDACTED, webhook_signature: REDACTED },
+    });
     expect(redactValue("Bearer abc", [], "authorization")).toBe(REDACTED);
     expect(redactString("left secret-value right", ["secret-value"])).toBe(`left ${REDACTED} right`);
   });

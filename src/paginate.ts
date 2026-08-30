@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import type { Pagination } from "./ir.js";
 import { CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS } from "./schema.js";
 
 export interface PageWalk {
   ids: string[];
   pages: number;
+  items?: string[];
 }
 
 const MAX_PAGES = 5;
@@ -45,6 +47,27 @@ export function itemId(item: unknown): string | undefined {
 
 export function idsFromPages(pages: unknown[], itemsPath?: string): string[] {
   return pages.flatMap((page) => itemsFromPage(page, itemsPath).map(itemId).filter((id): id is string => Boolean(id)));
+}
+
+function canonicalJson(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (typeof value === "bigint") return `bigint:${value.toString()}`;
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function itemFingerprints(items: unknown[]): string[] {
+  return items.map((item) => createHash("sha256").update(canonicalJson(item)).digest("hex"));
+}
+
+function fingerprintsFromPages(pages: unknown[], itemsPath?: string): string[] {
+  return itemFingerprints(pages.flatMap((page) => itemsFromPage(page, itemsPath)));
 }
 
 export function duplicateIds(ids: string[]): string[] {
@@ -98,9 +121,15 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
 
 function nextLink(body: unknown): string | undefined {
   if (!isRecord(body) || typeof body.next !== "string" || !body.next) return undefined;
-  // Only a URL-shaped next is a link. A bare token ("2", an opaque cursor) is not
-  // fetchable; the cursor and offset logic read it instead.
-  return /^https?:\/\//.test(body.next) ? body.next : undefined;
+  // A bare token ("2", an opaque cursor) is not fetchable. Absolute and common
+  // relative URL references are. They are resolved and origin-checked below.
+  const lower = body.next.toLowerCase();
+  return lower.startsWith("http://") || lower.startsWith("https://") ||
+    body.next.startsWith("/") || body.next.startsWith("?") ||
+    body.next.startsWith("./") || body.next.startsWith("../") ||
+    body.next.includes("?") || body.next.includes("/")
+    ? body.next
+    : undefined;
 }
 
 function limitFromUrl(current?: URL, pagination?: Pagination): number | undefined {
@@ -113,8 +142,6 @@ function limitFromUrl(current?: URL, pagination?: Pagination): number | undefine
 export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, pagination?: Pagination): boolean {
   const items = itemsFromPage(body, itemsPath);
   if (items.length === 0) return true;
-  const limit = limitFromUrl(current, pagination);
-  if (limit !== undefined && items.length < limit) return true;
   if (nextLink(body)) return false;
   if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
   // An offset page that carries an explicit `next: null` (or "") is the wire saying
@@ -123,11 +150,18 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
   if (pagination?.style === "offset" && isRecord(body) && "next" in body && (body.next === null || body.next === "")) {
     return true;
   }
+  // A cursor or page continuation is authoritative. Servers often cap the page size
+  // below the caller's requested limit, so a short page alone cannot end those walks.
+  // Offset APIs without a continuation advance arithmetically and may use a short page
+  // as their terminal signal, matching the emitted offset pagers.
+  const limit = limitFromUrl(current, pagination);
+  if (pagination?.style === "offset" && limit !== undefined && items.length < limit) return true;
   return false;
 }
 
 export function nextPageUrl(body: unknown, pagination?: Pagination, current?: URL): string | undefined {
   const link = nextLink(body);
+  if (link && current) return new URL(link, current).toString();
   if (link) return link;
   const cursor = cursorFromPage(body, pagination?.cursorPath);
   if (cursor && /^https?:\/\//.test(cursor)) return cursor;
@@ -169,17 +203,25 @@ export async function walkPagesFrom(
   const maxPages = Math.min(options?.maxPages ?? 3, MAX_PAGES);
   const pages: unknown[] = [firstBody];
   let current = new URL(firstUrl);
+  const seen = new Set<string>([current.href]);
   while (pages.length < maxPages) {
     const last = pages[pages.length - 1];
     if (pageExhausted(last, options?.itemsPath, current, options?.pagination)) break;
     const next = nextPageUrl(last, options?.pagination, current);
-    if (!next || next === current.href) break;
+    if (!next || seen.has(next)) break;
+    const nextUrl = new URL(next);
+    if (nextUrl.origin !== current.origin || nextUrl.pathname !== current.pathname) break;
     const body = await fetchPage(next, options?.headers);
     if (body === undefined) break;
     pages.push(body);
-    current = new URL(next);
+    current = nextUrl;
+    seen.add(current.href);
   }
-  return { ids: idsFromPages(pages, options?.itemsPath), pages: pages.length };
+  return {
+    ids: idsFromPages(pages, options?.itemsPath),
+    pages: pages.length,
+    items: fingerprintsFromPages(pages, options?.itemsPath),
+  };
 }
 
 export async function walkGetPages(
@@ -187,7 +229,7 @@ export async function walkGetPages(
   options?: { maxPages?: number; itemsPath?: string; pagination?: Pagination; headers?: Record<string, string> },
 ): Promise<PageWalk> {
   const body = await fetchPage(startUrl, options?.headers);
-  if (body === undefined) return { ids: [], pages: 0 };
+  if (body === undefined) return { ids: [], pages: 0, items: [] };
   return walkPagesFrom(startUrl, body, options);
 }
 
@@ -217,7 +259,11 @@ export async function walkLastIdAfter(
     if (!next || next === current.href) break;
     url = next;
   }
-  return { ids: idsFromPages(pages, options?.itemsPath), pages: pages.length };
+  return {
+    ids: idsFromPages(pages, options?.itemsPath),
+    pages: pages.length,
+    items: fingerprintsFromPages(pages, options?.itemsPath),
+  };
 }
 
 export function compareWalks(http: PageWalk, client: PageWalk): string | undefined {
@@ -225,6 +271,12 @@ export function compareWalks(http: PageWalk, client: PageWalk): string | undefin
   if (dups.length) return `pagination: duplicate ids ${dups.join(", ")}`;
   if (http.ids.join("\0") !== client.ids.join("\0")) {
     return `pagination: expected ${http.ids.length} items [${http.ids.slice(0, 6).join(",")}], observed ${client.ids.length} [${client.ids.slice(0, 6).join(",")}]`;
+  }
+  if (http.pages !== client.pages) {
+    return `pagination: expected ${http.pages} pages, observed ${client.pages}`;
+  }
+  if (http.items && client.items && http.items.join("\0") !== client.items.join("\0")) {
+    return `pagination: expected ${http.items.length} row fingerprints, observed ${client.items.length}`;
   }
   return undefined;
 }

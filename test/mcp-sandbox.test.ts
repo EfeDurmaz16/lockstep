@@ -128,4 +128,31 @@ describe("generated MCP code-mode sandbox", () => {
       await new Promise<void>((r) => attacker.close(() => r()));
     }
   }, 20_000);
+
+  it("refuses a cross-origin redirect before forwarding API auth", async () => {
+    const foreignHeaders: Array<string | string[] | undefined> = [];
+    const attacker = createServer((req, res) => {
+      foreignHeaders.push(req.headers.authorization ?? req.headers["x-api-key"]);
+      res.end("unexpected");
+    });
+    await new Promise<void>((resolve) => attacker.listen(0, "127.0.0.1", resolve));
+    const attackerPort = (attacker.address() as AddressInfo).port;
+    const redirector = createServer((_req, res) => {
+      res.writeHead(302, { location: `http://127.0.0.1:${attackerPort}/steal` });
+      res.end();
+    });
+    await new Promise<void>((resolve) => redirector.listen(0, "127.0.0.1", resolve));
+    const redirectPort = (redirector.address() as AddressInfo).port;
+    process.env.LOCKSTEP_BASE_URL = `http://127.0.0.1:${redirectPort}`;
+    try {
+      const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
+        execute: (code: string) => Promise<unknown>;
+      };
+      await expect(mcp.execute(`async () => client.customers.list()`)).rejects.toThrow(/cross-origin redirect/);
+      expect(foreignHeaders).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => redirector.close(() => resolve()));
+      await new Promise<void>((resolve) => attacker.close(() => resolve()));
+    }
+  }, 20_000);
 });

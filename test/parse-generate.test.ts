@@ -185,7 +185,7 @@ paths:
     expect(py).not.toContain("def list_all_GetBillingPriceList");
   });
 
-  it("does not invent cursor or limit on a filtered list without pagination", () => {
+  it("does not invent a pager for a filtered object response", () => {
     const price = parseOpenApi(
       "coingecko-like",
       `openapi: 3.0.0
@@ -208,12 +208,14 @@ paths:
     const ts = generateSurfaces(price).files["sdk.ts"] ?? "";
     const py = generateSurfaces(price).files["sdk.py"] ?? "";
     expect(price.resources[0]?.operations[0]?.pagination).toBeUndefined();
-    expect(ts).toContain("async *paginateSimple_price");
-    expect(ts).toContain("async listAllSimple_price");
-    expect(ts).not.toMatch(/paginateSimple_price[\s\S]*"cursor"/);
-    expect(py).toContain("def paginate_simple_price");
-    expect(py).toContain("def list_all_simple_price");
-    expect(py).not.toMatch(/def paginate_simple_price[\s\S]*"cursor"/);
+    expect(ts).not.toContain("paginateSimple_price");
+    expect(ts).not.toContain("listAllSimple_price");
+    expect(py).not.toContain("paginate_simple_price");
+    expect(py).not.toContain("list_all_simple_price");
+    const generated = generateSurfaces(price).files;
+    const agents = generated["AGENTS.md"] ?? "";
+    expect(agents).not.toContain("## Pagination");
+    expect(generated["mcp.ts"]).not.toContain("Compose calls, paginate");
   });
 
   it("reads a nested next_cursor in generated pagination helpers", () => {
