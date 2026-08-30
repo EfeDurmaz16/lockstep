@@ -87,9 +87,8 @@ describe("generate", () => {
   it("emits sdk, cli, mcp, docs, and a skill", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
-    expect(files["sdk.ts"]).toContain("async *paginateUsers");
-    expect(files["sdk.ts"]).toContain("async listAllUsers");
-    expect(files["sdk.ts"]).toContain("collected into one array");
+    expect(files["sdk.ts"]).not.toContain("async *paginateUsers");
+    expect(files["sdk.ts"]).not.toContain("async listAllUsers");
     expect(files["sdk.ts"]).toContain("maxRetries");
     expect(files["sdk.ts"]).toContain("retry-after");
     expect(files["sdk.ts"]).toContain("class ApiError");
@@ -107,8 +106,8 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("def _path_seg");
     expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()\")");
     expect(files["sdk.py"]).toContain("def getUser");
-    expect(files["sdk.py"]).toContain("def paginate_users");
-    expect(files["sdk.py"]).toContain("def list_all_users");
+    expect(files["sdk.py"]).not.toContain("def paginate_users");
+    expect(files["sdk.py"]).not.toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
     expect(files["sdk.py"]).toContain("last_request");
     expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
@@ -140,7 +139,7 @@ describe("generate", () => {
     expect(ts).toContain("Promise<T>");
     expect(ts).not.toContain("Promise<any>");
     expect(ts).toContain("users: {");
-    expect(ts).toContain("AsyncGenerator<User>");
+    expect(ts).not.toContain("AsyncGenerator<User>");
     expect(ts).toContain("id: string");
     expect(ts).not.toContain('"id": string');
     const harbor = generateSurfaces(parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"))).files["sdk.ts"] ?? "";
@@ -162,7 +161,7 @@ describe("generate", () => {
     expect(raw["sdk.py"]).toContain("def customers:list");
   });
 
-  it("snakes Pascal list operation ids in generated Python", () => {
+  it("does not invent pagination for Pascal list operation ids", () => {
     const ir = parseOpenApi(
       "clerkish",
       `openapi: 3.0.0
@@ -179,9 +178,10 @@ paths:
               schema: { type: array, items: { type: object } }
 `,
     );
-    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py).toContain("def paginate_get_billing_price_list");
-    expect(py).toContain("def list_all_get_billing_price_list");
+    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    expect(py).toContain("def GetBillingPriceList");
+    expect(py).not.toContain("def paginate_get_billing_price_list");
+    expect(py).not.toContain("def list_all_get_billing_price_list");
     expect(py).not.toContain("def list_all_GetBillingPriceList");
   });
 
@@ -426,7 +426,7 @@ paths:
     expect(op?.pathParams.map((p) => p.name)).toEqual(["project_gid"]);
     expect(op?.queryParams.map((p) => p.name)).toEqual(["limit"]);
     const py = generateSurfaces(dup).files["sdk.py"] ?? "";
-    expect(py).toMatch(/def getProjectStatusesForProject\(self, project_gid: str, query: (Optional\[dict\[str, object\]\]|dict\[str, object\] \| None) = None, max_retries: (Optional\[int\]|int \| None) = None/);
+    expect(py).toMatch(/def getProjectStatusesForProject\(self, project_gid: str, query: (Optional\[ProjectsListStatusesParams\]|ProjectsListStatusesParams \| None) = None, max_retries: (Optional\[int\]|int \| None) = None/);
     expect(py).not.toContain("project_gid: str, project_gid: str");
   });
 
@@ -483,7 +483,7 @@ paths:
     expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
     expect(py).toContain('_LEGACY_AUTH_SCHEME = "token"');
     expect(py).toContain('"name": "access_token"');
-    expect(py).toContain("self.token = TokenResource(self)");
+    expect(py).toContain("self.token: TokenResource = TokenResource(self)");
     expect(py).not.toContain("SimpleNamespace");
     expect(py).not.toContain("if self.token:");
   });
@@ -612,7 +612,8 @@ describe("AGENTS.md surface map fidelity", () => {
   it("mirrors real pager signatures instead of a fixed (query?)", () => {
     const ir = parseOpenApi("harbor", harborText);
     const agents = generateSurfaces(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    expect(agents).toMatch(/- customers:.*paginate\(\) \[async iterator\]/);
+    expect(agents).toMatch(/- customers: list\(\), create\(body\), get\(id\), update\(id, body\)/);
+    expect(agents).not.toMatch(/- customers:.*paginate/);
     expect(agents).toMatch(/- orders:.*paginate\(query\?\) \[async iterator\]/);
     const required = JSON.stringify({
       openapi: "3.0.3", info: { title: "R", version: "1" }, servers: [{ url: "https://r.example" }],
