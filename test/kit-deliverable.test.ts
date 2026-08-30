@@ -7,7 +7,8 @@ import { generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { runLocalCheck } from "../src/check.js";
 import { loadProjectFile } from "../src/project.js";
-import { renderCi } from "../src/ci-workflow.js";
+import { renderReleaseWorkflow } from "../src/ci-workflow.js";
+import { packageNames } from "../src/package-artifacts.js";
 
 const specPath = resolve("test/fixtures/kit-cold.yaml");
 const specText = readFileSync(specPath, "utf8");
@@ -20,7 +21,7 @@ describe("kit deliverable", () => {
     expect(first["openapi.yaml"]).toContain("Cold Notes");
     expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
     expect(first["lockstep.yaml"]).toContain("out: .");
-    expect(first["ci/lockstep.yml"]).toBe(renderCi());
+    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0" }));
     expect(first["README.md"]).toContain("## Ownership");
     expect(first["README.md"]).toContain("You own this folder");
     expect(first["README.md"]).toContain("lockstep generate");
@@ -54,7 +55,7 @@ describe("kit deliverable", () => {
     const harborText = readFileSync(harborPath, "utf8");
     const harbor = parseOpenApi(harborPath, harborText);
     const files = generateSurfaces(harbor).files;
-    expect(files["ci/lockstep.yml"]).toBe(renderCi());
+    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0" }));
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(files["README.md"]).toContain("You own this folder");
     const check = await runLocalCheck(harbor, { limit: 4, claims: true, files });

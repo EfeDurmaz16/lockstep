@@ -49,7 +49,8 @@ describe("executable docs", () => {
         token: server.token,
       });
       expect(report.failed).toBe(0);
-      expect(report.runnable).toBe(2);
+      expect(report.runnable).toBe(3);
+      expect(report.examples.filter((row) => row.status === "pass").map((row) => row.lang)).toEqual(["ts", "python", "python-async"]);
       expect(report.unrunnable).toBeGreaterThan(0);
       expect(report.ok).toBe(true);
     } finally {
@@ -217,7 +218,7 @@ paths:
         baseUrl: server.url,
       });
       expect(report.failed).toBe(0);
-      expect(report.runnable).toBe(2);
+      expect(report.runnable).toBe(3);
     } finally {
       await server.close();
     }

@@ -29,7 +29,7 @@ describe("the published version comes from the spec, never a placeholder", () =>
     expect(pkg.version).toBe("1.2.3");
     expect(pkg.license).toBe("MIT");
     expect(files["pyproject.toml"]).toContain('version = "1.2.3"');
-    expect(files["pyproject.toml"]).toContain('license = { text = "MIT" }');
+    expect(files["pyproject.toml"]).toContain('license = "MIT"');
   });
 });
 

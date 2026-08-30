@@ -137,7 +137,7 @@ function runPy(
   env: Record<string, string> = {},
 ): Promise<{ status: number | null; stdout: string; stderr: string }> {
   const script = join(dir, "_idem.py");
-  writeFileSync(script, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\n${code}\n`);
+  writeFileSync(script, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(join(dir, "src"))})\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\n${code}\n`);
   return new Promise((done, fail) => {
     const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...env } });
     let stdout = "";
