@@ -38,7 +38,7 @@ Official SDKs require an api key at construct. The public GET accepts a dummy Be
 | Run | HTTP header | SDK header | Findings |
 | --- | --- | --- | --- |
 | `examples/whop` | `Api-Version-Date: 2026-07-20` | `2026-07-20` | 0. TS and Python matched HTTP |
-| `experiments/whop/lockstep-no-version.yaml` | omitted (2025-01-01 shape) | `2026-07-20` | 2 high: `total_usd: missing field` on both SDKs |
+| Historical 2026-08-20 run | omitted (2025-01-01 shape) | `2026-07-20` | 2 high: `total_usd: missing field` on both SDKs |
 
 Independent curl:
 
@@ -52,19 +52,9 @@ This is version pin, not an SDK path lie. Omit the header and Lockstep HTTP sees
 
 `check` on the thin spec PASSES against the local reference server.
 
-## How to rerun
+## Historical reproducibility
 
-```bash
-cd examples/whop
-npm install
-python3 -m pip install --target .pydeps 'whop-sdk==0.0.41'
-cd ../..
-pnpm lockstep inspect --config examples/whop/lockstep.yaml
-pnpm lockstep generate --config examples/whop/lockstep.yaml
-pnpm lockstep check --config examples/whop/lockstep.yaml
-pnpm lockstep audit --config examples/whop/lockstep.yaml --token unused --out lockstep-audit/whop
-pnpm lockstep inspect experiments/whop/catalog.yaml
-```
+This report retains the 2026-08-20 result. It is not rerunnable from the current `examples/whop` adapters after their Fern 1.0.14 update. `lockstep-no-version.yaml` is now a non-executable archive marker. A current rerun requires a permitted spec source, approved sandbox, GET allowlist, and evidence-retention permission.
 
 Do not POST. Do not create checkouts, transfers, or payouts.
 
