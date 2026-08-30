@@ -6,6 +6,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   readdirSync,
   realpathSync,
   renameSync,
@@ -14,6 +15,8 @@ import {
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 const DEADLINE_MS = 15 * 60 * 1000;
+const RUN_SCHEMA_VERSION = 2;
+const CLOCK_SKEW_MS = 5_000;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
 const LANGUAGES = new Set(["typescript", "python"]);
@@ -31,6 +34,7 @@ const FINDING_CATEGORIES = new Set([
 const FINDING_SEVERITIES = new Set(["blocker", "workaround", "annoyance"]);
 const FINDING_CONFIDENCE = new Set(["low", "medium", "high"]);
 const EVENT_KINDS = new Set(["file_read", "command", "stage_result", "failure", "retry", "call_success", "timeout"]);
+const CONSUMER_DEPENDENCY_ROOTS = new Set([".venv", "venv", "node_modules"]);
 
 function compareText(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -121,16 +125,23 @@ function assertEmptyOutput(path) {
   if (readdirSync(path).length !== 0) fail("output directory must be empty");
 }
 
-function walkFiles(root) {
+function walkFiles(root, options = {}) {
+  const allowSymlinks = options.allowSymlinks === true;
+  const dependencyRoots = options.dependencyRoots ?? new Set();
   const files = [];
-  function visit(directory, prefix) {
+  function visit(directory, prefix, dependency = false) {
     const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) => compareText(a.name, b.name));
     for (const entry of entries) {
       const absolute = resolve(directory, entry.name);
       const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.isSymbolicLink()) fail(`unsafe symlink in scanned tree: ${path}`);
-      if (entry.isDirectory()) visit(absolute, path);
-      else if (entry.isFile()) files.push({ absolute, path });
+      const inDependencyRoot = dependency || dependencyRoots.has(entry.name);
+      if (entry.isSymbolicLink()) {
+        if (!allowSymlinks) fail(`unsafe symlink in scanned tree: ${path}`);
+        files.push({ absolute, path, symlink: true, dependency: inDependencyRoot });
+        continue;
+      }
+      if (entry.isDirectory()) visit(absolute, path, inDependencyRoot);
+      else if (entry.isFile()) files.push({ absolute, path, symlink: false, dependency: inDependencyRoot });
       else fail(`unsupported filesystem entry in scanned tree: ${path}`);
     }
   }
@@ -228,7 +239,7 @@ function validateRunInput(value) {
   const preparedAllowed = new Set([
     ...allowed,
     "schema_version",
-    "started_at_utc",
+    "prepared_at_utc",
     "deadline_ms",
     "kit_path",
     "consumer_path",
@@ -267,12 +278,15 @@ function validateRunInput(value) {
 }
 
 function validatePreparedRun(value) {
-  if (!isRecord(value) || value.schema_version !== 1 || value.deadline_ms !== DEADLINE_MS) {
-    fail("run.json has an unsupported schema or deadline");
+  if (!isRecord(value) || value.schema_version !== RUN_SCHEMA_VERSION) {
+    fail(`run.json prepared evidence schema_version must be ${RUN_SCHEMA_VERSION}; re-run prepare`);
+  }
+  if (value.deadline_ms !== DEADLINE_MS) {
+    fail("run.json has an unsupported deadline");
   }
   const input = validateRunInput(value);
-  if (typeof value.started_at_utc !== "string" || !Number.isFinite(Date.parse(value.started_at_utc))) {
-    fail("run.json started_at_utc is invalid");
+  if (typeof value.prepared_at_utc !== "string" || !Number.isFinite(Date.parse(value.prepared_at_utc))) {
+    fail("run.json prepared_at_utc is invalid");
   }
   if (typeof value.kit_path !== "string" || typeof value.consumer_path !== "string") {
     fail("run.json is missing prepared paths");
@@ -286,7 +300,7 @@ function validatePreparedRun(value) {
   ) {
     fail("run.json prepared evidence contract was modified");
   }
-  return { ...input, started_at_utc: value.started_at_utc, kit_path: value.kit_path, consumer_path: value.consumer_path };
+  return { ...input, prepared_at_utc: value.prepared_at_utc, kit_path: value.kit_path, consumer_path: value.consumer_path };
 }
 
 function parseEvents(path, run) {
@@ -294,6 +308,9 @@ function parseEvents(path, run) {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
   if (lines.length === 0) fail("events.jsonl must contain structured events");
   let previousElapsed = -1;
+  let previousAtMs = -1;
+  let startedAtMs;
+  const verifiedAtMs = Date.now();
   const events = lines.map((line, index) => {
     let event;
     try {
@@ -314,11 +331,20 @@ function parseEvents(path, run) {
       fail(`events.jsonl line ${index + 1} has a non-monotonic elapsed_ms`);
     }
     previousElapsed = event.elapsed_ms;
-    if (typeof event.at_utc !== "string" || !Number.isFinite(Date.parse(event.at_utc))) {
+    const eventAtMs = typeof event.at_utc === "string" ? Date.parse(event.at_utc) : Number.NaN;
+    if (!Number.isFinite(eventAtMs)) {
       fail(`events.jsonl line ${index + 1} has an invalid at_utc`);
     }
-    const expectedTime = Date.parse(run.started_at_utc) + event.elapsed_ms;
-    if (Math.abs(Date.parse(event.at_utc) - expectedTime) > 5_000) {
+    if (eventAtMs < previousAtMs) {
+      fail(`events.jsonl line ${index + 1} has a non-monotonic at_utc`);
+    }
+    if (eventAtMs > verifiedAtMs + CLOCK_SKEW_MS) {
+      fail(`events.jsonl line ${index + 1} is too far in the future`);
+    }
+    previousAtMs = eventAtMs;
+    startedAtMs ??= eventAtMs - event.elapsed_ms;
+    const expectedTime = startedAtMs + event.elapsed_ms;
+    if (Math.abs(eventAtMs - expectedTime) > CLOCK_SKEW_MS) {
       fail(`events.jsonl line ${index + 1} timestamp disagrees with elapsed_ms`);
     }
     if (event.kind === "file_read" && typeof event.path !== "string") fail(`events.jsonl line ${index + 1} lacks path`);
@@ -385,6 +411,9 @@ function parseEvents(path, run) {
   if (events[0].kind !== "file_read" || events[0].elapsed_ms !== 0) {
     fail("probe clock must start at the first recorded filesystem read");
   }
+  if (startedAtMs < Date.parse(run.prepared_at_utc)) {
+    fail("probe clock cannot start before the evidence bundle was prepared");
+  }
   if (!events.some((event) => event.kind === "command")) fail("probe must record at least one command");
   const successes = events.filter((event) => event.kind === "call_success");
   const terminalFailures = events.filter((event) => event.kind === "failure" || event.kind === "timeout");
@@ -408,7 +437,7 @@ function parseEvents(path, run) {
     fail("probe cannot continue after a reported successful read call");
   }
   if (terminalFailures.length === 0 && successes.length === 0) fail("probe has no terminal outcome");
-  return { events, terminal, success: successes[0] };
+  return { events, terminal, success: successes[0], started_at_utc: new Date(startedAtMs).toISOString() };
 }
 
 function validateEvidenceRef(bundle, value, label) {
@@ -519,25 +548,87 @@ const SECRET_PATTERNS = [
   ["email-address", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi],
 ];
 
+function recordEntryPath(line) {
+  const match = /^(?:"((?:[^"]|"")*)"|([^,]*)),/.exec(line);
+  return match ? (match[1] ?? match[2] ?? "").replaceAll('""', '"') : "";
+}
+
+function dependencyEmailExemptions(files, consumerRoot) {
+  const paths = new Set();
+  const nodeMetadataNames = /^(?:package\.json|licen[cs]e(?:\.[a-z0-9]+)?|authors?(?:\.[a-z0-9]+)?|notice(?:\.[a-z0-9]+)?)$/i;
+  const activationPath = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:activate(?:\.(?:csh|fish))?|Activate\.ps1)$/;
+  const recordPath = /(?:^|\/)(?:\.venv|venv)\/(?:lib\/python\d+(?:\.\d+)?|Lib)\/site-packages\/[^/]+\.dist-info\/RECORD$/;
+  for (const file of files) {
+    if (!file.dependency || file.symlink) continue;
+    const segments = file.path.split("/");
+    const name = segments.at(-1) ?? "";
+    if (segments.includes("node_modules") && nodeMetadataNames.test(name)) paths.add(file.path);
+    if (activationPath.test(file.path)) paths.add(file.path);
+    if (!recordPath.test(file.path)) continue;
+    const sitePackages = dirname(dirname(file.absolute));
+    for (const line of readFileSync(file.absolute, "utf8").split(/\r?\n/)) {
+      const entry = recordEntryPath(line);
+      if (!entry) continue;
+      const absolute = resolve(sitePackages, entry);
+      if (!isInside(sitePackages, absolute) || !isInside(consumerRoot, absolute)) continue;
+      paths.add(relative(consumerRoot, absolute).split(sep).join("/"));
+    }
+  }
+  return paths;
+}
+
 function scanSecrets(roots, token) {
   const needles = secretNeedles(token).map(([kind, value]) => [kind, Buffer.from(value)]);
   const findings = [];
   let filesScanned = 0;
-  for (const [rootName, root] of roots) {
-    for (const file of walkFiles(root)) {
-      filesScanned += 1;
-      const content = readFileSync(file.absolute);
-      for (const [kind, needle] of needles) {
-        if (content.includes(needle)) findings.push({ root: rootName, path: file.path, detector: kind });
-      }
-      const text = content.toString("utf8");
-      for (const [kind, pattern] of SECRET_PATTERNS) {
-        pattern.lastIndex = 0;
-        if (pattern.test(text)) findings.push({ root: rootName, path: file.path, detector: kind });
-      }
+  let symlinksScanned = 0;
+  let externalRuntimeTargetsUnscanned = 0;
+  let dependencyEntriesScanned = 0;
+  const declaredRoots = roots.map(([, root]) => realpathSync(root));
+  function inspect(content, rootName, file, emailExemptions) {
+    for (const [kind, needle] of needles) {
+      if (content.includes(needle)) findings.push({ root: rootName, path: file.path, detector: kind });
+    }
+    const text = content.toString("utf8");
+    for (const [kind, pattern] of SECRET_PATTERNS) {
+      // Only files attributed to an installed package by Python RECORD, narrow
+      // package-manager metadata, or standard venv activation paths may carry
+      // vendor emails without being classified as caller PII.
+      if (file.dependency && kind === "email-address" && emailExemptions.has(file.path)) continue;
+      pattern.lastIndex = 0;
+      if (pattern.test(text)) findings.push({ root: rootName, path: file.path, detector: kind });
     }
   }
-  return { filesScanned, findings };
+  for (const [rootName, root] of roots) {
+    const files = walkFiles(root, {
+      allowSymlinks: rootName === "consumer",
+      dependencyRoots: rootName === "consumer" ? CONSUMER_DEPENDENCY_ROOTS : new Set(),
+    });
+    const emailExemptions = rootName === "consumer" ? dependencyEmailExemptions(files, root) : new Set();
+    for (const file of files) {
+      filesScanned += 1;
+      if (file.symlink) symlinksScanned += 1;
+      if (file.dependency) dependencyEntriesScanned += 1;
+      if (!file.symlink) {
+        inspect(readFileSync(file.absolute), rootName, file, emailExemptions);
+        continue;
+      }
+      inspect(Buffer.from(`${file.path}\0${readlinkSync(file.absolute)}`), rootName, file, emailExemptions);
+      let target;
+      try {
+        target = realpathSync(file.absolute);
+      } catch {
+        fail(`consumer symlink target cannot be resolved: ${file.path}`);
+      }
+      if (declaredRoots.some((declaredRoot) => isInside(declaredRoot, target))) continue;
+      const externalRuntimePath = /(?:^|\/)(?:\.venv|venv)\/bin\/python(?:\d+(?:\.\d+)?)?$/;
+      if (!externalRuntimePath.test(file.path) || !lstatSync(target).isFile()) {
+        fail(`consumer symlink target escapes declared scan roots: ${file.path}`);
+      }
+      externalRuntimeTargetsUnscanned += 1;
+    }
+  }
+  return { filesScanned, symlinksScanned, externalRuntimeTargetsUnscanned, dependencyEntriesScanned, findings };
 }
 
 function prepare(values) {
@@ -562,9 +653,9 @@ function prepare(values) {
   writeJson(resolve(out, "kit-baseline.json"), manifestA);
   writeJson(resolve(out, "determinism.diff"), diff);
   writeJson(resolve(out, "run.json"), {
-    schema_version: 1,
+    schema_version: RUN_SCHEMA_VERSION,
     ...input,
-    started_at_utc: new Date().toISOString(),
+    prepared_at_utc: new Date().toISOString(),
     deadline_ms: DEADLINE_MS,
     kit_path: kitA,
     consumer_path: consumer,
@@ -602,7 +693,7 @@ function verify(values) {
   writeJson(resolve(bundle, "kit-integrity.diff"), mutationDiff);
 
   const parsedEvents = parseEvents(resolve(bundle, "events.jsonl"), run);
-  const { events, terminal, success } = parsedEvents;
+  const { events, terminal, success, started_at_utc } = parsedEvents;
   const findings = validateFindings(resolve(bundle, "findings.json"), run);
   validateFindingLinks(events, findings);
   const rawResponse = readFileSync(0, "utf8");
@@ -631,11 +722,12 @@ function verify(values) {
   const token = process.env.PROBE_API_TOKEN;
   if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
   const scan = scanSecrets([["bundle", bundle], ["kit", kit], ["consumer", consumer]], token);
+  const scanSummary = `${scan.filesScanned} entries scanned, including ${scan.symlinksScanned} symlink metadata entries and ${scan.dependencyEntriesScanned} dependency entries; ${scan.externalRuntimeTargetsUnscanned} external venv runtime targets intentionally unscanned`;
   writeFileSync(
     resolve(bundle, "secret-scan.txt"),
     scan.findings.length === 0
-      ? `NO_MATCHES: ${scan.filesScanned} files scanned for the configured token, derived forms, and known patterns\n`
-      : `FAIL: ${scan.findings.length} secret finding(s)\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
+      ? `NO_MATCHES: ${scanSummary}, for the configured token, derived forms, and credential patterns\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII\n`
+      : `FAIL: ${scan.findings.length} secret finding(s) across ${scanSummary}\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
     { flag: "wx" },
   );
   const determinismDiff = readJson(resolve(bundle, "determinism.diff"), "determinism.diff");
@@ -652,7 +744,7 @@ function verify(values) {
     reported_read_only: success?.method === "GET",
     reported_parsed_json: success?.parsed_json === true,
     input_trees_identical: determinismDiff.length === 0,
-    configured_token_and_known_patterns_absent: scan.findings.length === 0,
+    configured_token_and_known_patterns_absent_from_scanned_content: scan.findings.length === 0,
   };
   const mechanicsValidated = mutationDiff.length === 0 && determinismDiff.length === 0 && scan.findings.length === 0;
   const blockers = [
@@ -668,15 +760,20 @@ function verify(values) {
   if (!observations.independent_oracle_configured) blockers.push("independent_oracle_not_configured");
   if (!observations.generated_tree_unchanged_after_probe) blockers.push("generated_tree_changed_after_probe");
   if (!observations.input_trees_identical) blockers.push("input_trees_not_identical");
-  if (!observations.configured_token_and_known_patterns_absent) blockers.push("configured_token_or_known_pattern_detected");
+  if (!observations.configured_token_and_known_patterns_absent_from_scanned_content) blockers.push("configured_token_or_known_pattern_detected");
+  if (scan.externalRuntimeTargetsUnscanned > 0) blockers.push("external_venv_runtime_target_content_unscanned");
   const probeOutcome = terminal.kind === "call_success"
     ? "reported_success"
     : terminal.kind === "timeout"
       ? "reported_timeout"
       : "reported_failure";
+  const completedAtMs = Date.now();
+  if (Date.parse(started_at_utc) > completedAtMs) fail("probe clock cannot start after verification completed");
+  if (Date.parse(terminal.at_utc) > completedAtMs) fail("terminal event cannot occur after verification completed");
   const finalRun = {
     ...readJson(runPath, "run.json"),
-    completed_at_utc: new Date().toISOString(),
+    started_at_utc,
+    completed_at_utc: new Date(completedAtMs).toISOString(),
     status: "EVIDENCE_VALIDATED_ONLY",
     probe_outcome: probeOutcome,
     first_success_elapsed_ms: success?.elapsed_ms ?? null,
@@ -707,6 +804,8 @@ function verify(values) {
       "this validator checks bundle mechanics and schema only; it does not attest agent identity or network traffic",
       "prepare compares caller-provided kit trees; generator execution is not invoked or observed",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
+      "declared dependency trees and symlink metadata are scanned for the configured token and credential patterns; external venv runtime target content is not read",
+      "email detection exempts Python RECORD-attributed installed-package files, narrow Node package metadata, and standard venv activation scripts",
     ],
   };
   replaceJson(runPath, finalRun);

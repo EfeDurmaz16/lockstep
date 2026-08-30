@@ -31,9 +31,14 @@ interface Fixture {
 interface ProbeRun {
   run_id: string;
   language: "typescript" | "python";
-  started_at_utc: string;
+  prepared_at_utc: string;
+  started_at_utc?: string;
   oracle: { base_url: string };
   [key: string]: unknown;
+}
+
+function actorStart(run: ProbeRun): string {
+  return new Date(Date.parse(run.prepared_at_utc) + 1_000).toISOString();
 }
 
 function makeFixture(kind: OracleKind = "independent", language: "typescript" | "python" = "typescript"): Fixture {
@@ -93,8 +98,13 @@ function readEvents(fixture: Fixture): Array<Record<string, unknown>> {
 }
 
 function writeSuccessfulEvidence(fixture: Fixture, elapsedMs = 42_000) {
-  const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8")) as ProbeRun;
-  const at = (elapsed: number) => new Date(Date.parse(run.started_at_utc) + elapsed).toISOString();
+  const runPath = join(fixture.bundle, "run.json");
+  const run = JSON.parse(readFileSync(runPath, "utf8")) as ProbeRun;
+  const startedAtMs = Date.now() - elapsedMs - 100;
+  run.prepared_at_utc = new Date(startedAtMs - 1_000).toISOString();
+  writeFileSync(runPath, `${JSON.stringify(run, null, 2)}\n`);
+  const startedAt = new Date(startedAtMs).toISOString();
+  const at = (elapsed: number) => new Date(Date.parse(startedAt) + elapsed).toISOString();
   const common = (seq: number, stage: string, kind: string, elapsed_ms: number) => ({
     schema_version: 1,
     run_id: run.run_id,
@@ -136,7 +146,7 @@ function writeFinding(fixture: Fixture, overrides: Record<string, unknown> = {})
   writeFileSync(join(fixture.bundle, "findings.json"), `${JSON.stringify([{
     finding_id: "finding-1",
     run_id: run.run_id,
-    observed_at_utc: run.started_at_utc,
+    observed_at_utc: readEvents(fixture)[0]?.at_utc ?? actorStart(run),
     elapsed_ms: 1_000,
     stage: "install",
     category: "setup.context_and_path",
@@ -160,8 +170,14 @@ function writeFinding(fixture: Fixture, overrides: Record<string, unknown> = {})
 }
 
 function writeTerminalEvidence(fixture: Fixture, terminal: "failure" | "timeout") {
-  const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8")) as ProbeRun;
-  const at = (elapsed: number) => new Date(Date.parse(run.started_at_utc) + elapsed).toISOString();
+  const runPath = join(fixture.bundle, "run.json");
+  const run = JSON.parse(readFileSync(runPath, "utf8")) as ProbeRun;
+  const terminalElapsed = terminal === "failure" ? 2_000 : 900_000;
+  const startedAtMs = Date.now() - terminalElapsed - 100;
+  run.prepared_at_utc = new Date(startedAtMs - 1_000).toISOString();
+  writeFileSync(runPath, `${JSON.stringify(run, null, 2)}\n`);
+  const startedAt = new Date(startedAtMs).toISOString();
+  const at = (elapsed: number) => new Date(Date.parse(startedAt) + elapsed).toISOString();
   const runtime = run.language === "python" ? "python" : "node";
   const base = (seq: number, stage: string, kind: string, elapsed_ms: number) => ({
     schema_version: 1,
@@ -229,6 +245,10 @@ describe("cold-start probe black box", () => {
       sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     });
     expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"))).toMatchObject({
+      prepared_at_utc: expect.any(String),
+    });
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"))).not.toHaveProperty("started_at_utc");
 
     writeSuccessfulEvidence(fixture);
     const verified = verify(fixture);
@@ -248,6 +268,8 @@ describe("cold-start probe black box", () => {
       config_sha256: CONFIG_SHA256,
       lockfile_sha256: LOCKFILE_SHA256,
       finding_count: 0,
+      prepared_at_utc: expect.any(String),
+      started_at_utc: expect.any(String),
       determinism_evidence: {
         comparison: "two_separately_generated_input_trees",
       },
@@ -271,7 +293,7 @@ describe("cold-start probe black box", () => {
         reported_read_only: true,
         reported_parsed_json: true,
         input_trees_identical: true,
-        configured_token_and_known_patterns_absent: true,
+        configured_token_and_known_patterns_absent_from_scanned_content: true,
       },
       real_gate: { status: "blocked_untrusted_attestation" },
     });
@@ -279,6 +301,7 @@ describe("cold-start probe black box", () => {
     expect(finalRun.real_gate.blockers).toContain("http_exchange_is_not_observed_by_this_validator");
     expect(finalRun).not.toHaveProperty("gates");
     expect(finalRun).not.toHaveProperty("result");
+    expect(Date.parse(finalRun.started_at_utc)).toBeGreaterThan(Date.parse(finalRun.prepared_at_utc));
     const redacted = readFileSync(join(fixture.bundle, "response.redacted.json"), "utf8");
     expect(redacted).toContain('"field_count": 6');
     expect(redacted).toContain('"value_shape": "string"');
@@ -446,6 +469,157 @@ describe("cold-start probe black box", () => {
     expect(unsafe.stderr).toContain("must not be a symlink");
   });
 
+  it("scans installed-consumer package links and recognizes nested dependency metadata", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const modules = join(fixture.consumer, "node_modules");
+    const metadata = join(fixture.consumer, ".venv", "lib", "python3.9", "site-packages", "vendor-1.0.dist-info");
+    const nestedPackage = join(fixture.consumer, "workspace", "node_modules", "vendor");
+    mkdirSync(modules);
+    mkdirSync(metadata, { recursive: true });
+    mkdirSync(nestedPackage, { recursive: true });
+    writeFileSync(join(metadata, "METADATA"), "Maintainer-email: vendor@example.test\n");
+    writeFileSync(join(metadata, "RECORD"), [
+      "vendor.py,sha256=placeholder,1",
+      "vendor-1.0.dist-info/METADATA,sha256=placeholder,1",
+      "vendor-1.0.dist-info/RECORD,,",
+      "",
+    ].join("\n"));
+    writeFileSync(join(metadata, "..", "vendor.py"), "# vendor@example.test\n");
+    writeFileSync(join(nestedPackage, "package.json"), "{\"author\":\"vendor@example.test\"}\n");
+    symlinkSync(fixture.kitA, join(modules, "harbor"), "dir");
+
+    const verified = verify(fixture);
+    expect(verified.status, verified.stderr).toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toMatch(
+      /NO_MATCHES: \d+ entries scanned, including 1 symlink metadata entries and 5 dependency entries; 0 external venv runtime targets intentionally unscanned/,
+    );
+  });
+
+  it("rejects dependency directory symlinks that escape every declared scan root", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const installed = join(fixture.root, "installed-package");
+    const modules = join(fixture.consumer, "node_modules");
+    mkdirSync(installed);
+    mkdirSync(modules);
+    writeFileSync(join(installed, "sdk.ts"), "export const installed = true;\n");
+    symlinkSync(installed, join(modules, "harbor"), "dir");
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(verified.stderr).toContain("consumer symlink target escapes declared scan roots");
+  });
+
+  it("fails when a consumer symlink path or target contains the configured token", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    symlinkSync(join(fixture.kitA, "sdk.ts"), join(fixture.consumer, TOKEN));
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(verified.stderr).toContain("secret scan failed");
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      `consumer/${TOKEN}: exact`,
+    );
+  });
+
+  it("rejects non-runtime regular-file symlinks outside the declared scan roots", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const externalFile = join(fixture.root, "external-runtime");
+    writeFileSync(externalFile, TOKEN);
+    symlinkSync(externalFile, join(fixture.consumer, "runtime-link"));
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(verified.stderr).toContain("consumer symlink target escapes declared scan roots");
+  });
+
+  it("allows only external venv runtime links as disclosed metadata-only gaps", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const externalFile = join(fixture.root, "python-runtime");
+    const bin = join(fixture.consumer, ".venv", "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(externalFile, TOKEN);
+    symlinkSync(externalFile, join(bin, "python3"));
+
+    const verified = verify(fixture);
+    expect(verified.status, verified.stderr).toBe(0);
+    const scan = readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8");
+    expect(scan).toContain("1 external venv runtime targets intentionally unscanned");
+    const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"));
+    expect(run.real_gate.blockers).toContain("external_venv_runtime_target_content_unscanned");
+  });
+
+  it("rejects an external directory disguised as a venv runtime link", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const externalDirectory = join(fixture.root, "runtime-directory");
+    const bin = join(fixture.consumer, ".venv", "bin");
+    mkdirSync(externalDirectory);
+    mkdirSync(bin, { recursive: true });
+    symlinkSync(externalDirectory, join(bin, "python3"), "dir");
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(verified.stderr).toContain("consumer symlink target escapes declared scan roots");
+  });
+
+  it("still fails on the configured token inside an installed dependency tree", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const modules = join(fixture.consumer, "node_modules");
+    mkdirSync(modules);
+    writeFileSync(join(modules, "leak.txt"), TOKEN);
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(verified.stderr).toContain("secret scan failed");
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      "consumer/node_modules/leak.txt: exact",
+    );
+  });
+
+  it("does not exempt caller emails in ordinary dependency files", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const modules = join(fixture.consumer, "workspace", "node_modules", "vendor");
+    mkdirSync(modules, { recursive: true });
+    writeFileSync(join(modules, "log.txt"), "caller@example.test\n");
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      "consumer/workspace/node_modules/vendor/log.txt: email-address",
+    );
+  });
+
+  it("does not trust a canonical-looking RECORD to exempt paths outside site-packages", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const metadata = join(fixture.consumer, ".venv", "lib", "python3.9", "site-packages", "fake.dist-info");
+    mkdirSync(metadata, { recursive: true });
+    writeFileSync(join(fixture.consumer, "caller.txt"), "caller@example.test\n");
+    writeFileSync(join(metadata, "RECORD"), "../../../../caller.txt,sha256=placeholder,1\n");
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      "consumer/caller.txt: email-address",
+    );
+  });
+
   it("fails closed on invalid run, event, and finding structures and at exactly 15 minutes", () => {
     const invalidRun = makeFixture();
     writeFileSync(invalidRun.runInput, JSON.stringify({
@@ -459,6 +633,15 @@ describe("cold-start probe black box", () => {
     }));
     expect(prepare(invalidRun).status).not.toBe(0);
 
+    const oldSchema = makeFixture();
+    expect(prepare(oldSchema).status).toBe(0);
+    const oldSchemaPath = join(oldSchema.bundle, "run.json");
+    const oldSchemaRun = JSON.parse(readFileSync(oldSchemaPath, "utf8"));
+    writeFileSync(oldSchemaPath, `${JSON.stringify({ ...oldSchemaRun, schema_version: 1 })}\n`);
+    const oldSchemaResult = verify(oldSchema);
+    expect(oldSchemaResult.status).not.toBe(0);
+    expect(oldSchemaResult.stderr).toContain("schema_version must be 2; re-run prepare");
+
     const invalidEvent = makeFixture();
     expect(prepare(invalidEvent).status).toBe(0);
     const invalidEventRun = JSON.parse(readFileSync(join(invalidEvent.bundle, "run.json"), "utf8")) as ProbeRun;
@@ -469,13 +652,77 @@ describe("cold-start probe black box", () => {
       stage: "setup",
       kind: "file_read",
       runtime: "node",
-      at_utc: invalidEventRun.started_at_utc,
+      at_utc: actorStart(invalidEventRun),
       elapsed_ms: 0,
       path: "README.md",
     })}\n`);
     const invalidEventResult = verify(invalidEvent);
     expect(invalidEventResult.status).not.toBe(0);
     expect(invalidEventResult.stderr).toContain("contiguous seq 1");
+
+    const predatedClock = makeFixture();
+    expect(prepare(predatedClock).status).toBe(0);
+    writeSuccessfulEvidence(predatedClock);
+    const predatedRun = JSON.parse(readFileSync(join(predatedClock.bundle, "run.json"), "utf8")) as ProbeRun;
+    const predatedEvents = readEvents(predatedClock);
+    const beforePrepare = Date.parse(predatedRun.prepared_at_utc) - 1_000;
+    for (const event of predatedEvents) {
+      event.at_utc = new Date(beforePrepare + Number(event.elapsed_ms)).toISOString();
+    }
+    writeFileSync(
+      join(predatedClock.bundle, "events.jsonl"),
+      `${predatedEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    );
+    const predatedResult = verify(predatedClock);
+    expect(predatedResult.status).not.toBe(0);
+    expect(predatedResult.stderr).toContain("cannot start before the evidence bundle was prepared");
+
+    const futureClock = makeFixture();
+    expect(prepare(futureClock).status).toBe(0);
+    writeSuccessfulEvidence(futureClock);
+    const futureEvents = readEvents(futureClock);
+    const futureStart = Date.now() + 10_000;
+    for (const event of futureEvents) {
+      event.at_utc = new Date(futureStart + Number(event.elapsed_ms)).toISOString();
+    }
+    writeFileSync(
+      join(futureClock.bundle, "events.jsonl"),
+      `${futureEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    );
+    const futureResult = verify(futureClock);
+    expect(futureResult.status).not.toBe(0);
+    expect(futureResult.stderr).toContain("too far in the future");
+
+    const regressingClock = makeFixture();
+    expect(prepare(regressingClock).status).toBe(0);
+    writeSuccessfulEvidence(regressingClock);
+    const regressingEvents = readEvents(regressingClock);
+    const firstRegressingEvent = regressingEvents[0];
+    const secondRegressingEvent = regressingEvents[1];
+    if (!firstRegressingEvent || !secondRegressingEvent) throw new Error("expected at least two events");
+    secondRegressingEvent.at_utc = new Date(Date.parse(String(firstRegressingEvent.at_utc)) - 1).toISOString();
+    writeFileSync(
+      join(regressingClock.bundle, "events.jsonl"),
+      `${regressingEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    );
+    const regressingResult = verify(regressingClock);
+    expect(regressingResult.status).not.toBe(0);
+    expect(regressingResult.stderr).toContain("non-monotonic at_utc");
+
+    const terminalAfterVerification = makeFixture();
+    expect(prepare(terminalAfterVerification).status).toBe(0);
+    writeSuccessfulEvidence(terminalAfterVerification);
+    const lateTerminalEvents = readEvents(terminalAfterVerification);
+    for (const event of lateTerminalEvents) {
+      event.at_utc = new Date(Date.parse(String(event.at_utc)) + 3_000).toISOString();
+    }
+    writeFileSync(
+      join(terminalAfterVerification.bundle, "events.jsonl"),
+      `${lateTerminalEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    );
+    const terminalAfterResult = verify(terminalAfterVerification);
+    expect(terminalAfterResult.status).not.toBe(0);
+    expect(terminalAfterResult.stderr).toContain("terminal event cannot occur after verification completed");
 
     const prematureTimeout = makeFixture();
     expect(prepare(prematureTimeout).status).toBe(0);
@@ -485,7 +732,7 @@ describe("cold-start probe black box", () => {
     const prematureTimeoutEvent = prematureEvents[2];
     if (!prematureTimeoutEvent) throw new Error("expected timeout event");
     prematureTimeoutEvent.elapsed_ms = 1_001;
-    prematureTimeoutEvent.at_utc = new Date(Date.parse(prematureRun.started_at_utc) + 1_001).toISOString();
+    prematureTimeoutEvent.at_utc = new Date(Date.parse(actorStart(prematureRun)) + 1_001).toISOString();
     writeFileSync(
       join(prematureTimeout.bundle, "events.jsonl"),
       `${prematureEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
@@ -605,7 +852,7 @@ describe("cold-start probe black box", () => {
       ok: false,
       qualifies_for_real_gate: false,
       mechanics_validated: false,
-      observations: { configured_token_and_known_patterns_absent: false },
+      observations: { configured_token_and_known_patterns_absent_from_scanned_content: false },
     });
   });
 });
