@@ -2379,7 +2379,7 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
           const envelope = okData as { data?: Record<string, unknown> | null; errors?: unknown[] };
           const value = envelope.data ? envelope.data[graphql.field] : undefined;
           if (envelope.errors && envelope.errors.length) {
-            if (this.lastResponse) this.lastResponse.graphqlErrors = redactBody(envelope.errors) as unknown[];
+            responseMetadata.graphqlErrors = redactBody(envelope.errors) as unknown[];
             throw new GraphqlError(response.status, envelope.errors, envelope.data, Object.fromEntries(response.headers.entries()), requestId);
           }
           return finish(value as T);
@@ -2557,20 +2557,58 @@ export interface APIResponse<T> {
   readonly requestId?: string;
 }
 
+interface APIResponseHandle<T> {
+  readonly response: Response;
+  readonly requestId?: string;
+  readonly ownedStream: boolean;
+  readonly data: () => Promise<T>;
+}
+
 export class APIPromise<T> extends Promise<T> {
+  private readonly handlePromise: Promise<APIResponseHandle<T>>;
   private readonly resultPromise: Promise<APIResponse<T>>;
-  constructor(resultPromise: Promise<APIResponse<T>>) {
-    super((resolve, reject) => resultPromise.then((result) => resolve(result.data), reject));
+  private readonly startResult: () => void;
+  constructor(handlePromise: Promise<APIResponseHandle<T>>) {
+    let startResult = () => {};
+    const gate = new Promise<void>((resolve) => { startResult = resolve; });
+    const resultPromise = gate.then(() => handlePromise.then(async (handle) => Object.freeze({
+      data: await handle.data(),
+      response: handle.ownedStream ? handle.response : handle.response.clone(),
+      requestId: handle.requestId,
+    })));
+    super((resolve, reject) => { void resultPromise.then((result) => resolve(result.data), reject); });
+    this.handlePromise = handlePromise;
     this.resultPromise = resultPromise;
+    this.startResult = startResult;
+  }
+  private result(): Promise<APIResponse<T>> {
+    this.startResult();
+    return this.resultPromise;
+  }
+  then<TResult1 = T, TResult2 = never>(
+    onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null,
+    onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+  ): Promise<TResult1 | TResult2> {
+    this.startResult();
+    return super.then(onfulfilled, onrejected);
+  }
+  catch<TResult = never>(onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null): Promise<T | TResult> {
+    return this.then(undefined, onrejected);
+  }
+  finally(onfinally?: (() => void) | null): Promise<T> {
+    return this.then((value) => value).finally(onfinally ?? undefined);
   }
   withResponse(): Promise<APIResponse<T>> {
-    void this.catch(() => {});
-    return this.resultPromise.then((result) => Object.freeze({ ...result, response: result.response.clone() }));
+    return this.result().then((result) => Object.freeze({ ...result, response: result.response.clone() }));
   }
-  asResponse(): Promise<Response> { void this.catch(() => {}); return this.resultPromise.then((result) => result.response.clone()); }
+  asResponse(): Promise<Response> {
+    return this.handlePromise.then((handle) => handle.ownedStream ? handle.response : handle.response.clone());
+  }
   map<U>(transform: (value: T) => U | Promise<U>): APIPromise<U> {
-    void this.catch(() => {});
-    return new APIPromise(this.resultPromise.then(async (result) => Object.freeze({ ...result, data: await transform(result.data) })));
+    return new APIPromise(this.handlePromise.then((handle) => Object.freeze({
+      ...handle,
+      data: async () => transform(await handle.data()),
+    })));
   }
 }
 
@@ -2596,6 +2634,7 @@ function errorParam(body: unknown): string | undefined {
 
 const SENSITIVE_HEADER_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
 const SENSITIVE_QUERY_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).query)});
+const ALWAYS_SENSITIVE_HEADER_NAMES = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
 
 function credentialLike(name: string): boolean {
   const compact = name.toLowerCase().replace(/[-_]/g, "");
@@ -2610,7 +2649,7 @@ function bodyCredentialLike(name: string): boolean {
 function redactHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(headers).map(([key, value]) => [
     key,
-    SENSITIVE_HEADER_NAMES.has(key.toLowerCase()) || credentialLike(key) ? "[REDACTED]" : value,
+    ALWAYS_SENSITIVE_HEADER_NAMES.has(key.toLowerCase()) || SENSITIVE_HEADER_NAMES.has(key.toLowerCase()) || credentialLike(key) ? "[REDACTED]" : value,
   ]));
 }
 
@@ -2661,6 +2700,14 @@ function parseRetryAfter(headers: Record<string, string>): number | undefined {
   return Number.isFinite(when) ? Math.max(0, when - Date.now()) : undefined;
 }
 
+function apiErrorMessage(status: number, body: unknown, requestId?: string): string {
+  const record = body && typeof body === "object" ? body as Record<string, unknown> : undefined;
+  const nested = record?.error && typeof record.error === "object" ? record.error as Record<string, unknown> : undefined;
+  const candidate = nested?.message ?? record?.message ?? (typeof record?.error === "string" ? record.error : undefined);
+  const detail = typeof candidate === "string" ? candidate.replace(/\\s+/g, " ").trim().slice(0, 512) : undefined;
+  return [String(status), requestId, detail].filter(Boolean).join(" ");
+}
+
 export class ApiError extends Error {
   readonly status!: number;
   readonly body: unknown;
@@ -2669,7 +2716,7 @@ export class ApiError extends Error {
   readonly type?: string;
   readonly requestId?: string;
   constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string, code?: string, type?: string, cause?: unknown) {
-    super(requestId ? \`\${status} \${requestId}\` : String(status));
+    super(apiErrorMessage(status, redactBody(body), requestId));
     Object.assign(this, { name: "ApiError", status, body: redactBody(body), headers: redactHeaders(headers), requestId, code: code ?? errorCode(body), type });
     if (cause !== undefined) (this as Error & { cause?: unknown }).cause = cause;
   }
@@ -2975,7 +3022,7 @@ ${aliases.join("\n")}
     });
   }
 
-  private async requestResult<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): Promise<APIResponse<T>> {
+  private async requestResult<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): Promise<APIResponseHandle<T>> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
     const baseUrl = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
@@ -3092,24 +3139,30 @@ ${aliases.join("\n")}
         opts?.signal?.removeEventListener("abort", onAbort);
         throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, responseHeaders, requestId);
       }
-      // A live SSE body has one owner. Cloning tees the stream, and cancelling one tee branch
-      // waits for the abandoned branch, so the explicit stream manager keeps the original only.
-      const responseClone = ownedStream ? response : response.clone();
-      const finish = (data: T): APIResponse<T> => Object.freeze({ data, response: responseClone, requestId });
       if (response.ok) {
-        this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId };
-        try {
+        const responseMetadata = { status: response.status, headers: redactHeaders(responseHeaders), requestId, graphqlErrors: undefined as unknown[] | undefined };
+        this.lastResponse = responseMetadata;
+        clearTimeout(timer);
+        opts?.signal?.removeEventListener("abort", onAbort);
+        const rawResponse = response;
+        const data = async (): Promise<T> => {
+          // Parsing owns a clone for ordinary calls. The untouched final response remains
+          // available to asResponse() without issuing another request or depending on
+          // client.lastResponse, which is only a last-call convenience under concurrency.
+          const response = ownedStream ? rawResponse : rawResponse.clone();
+          const finish = (value: T): T => value;
+          try {
 ${okBody}
-        } catch (cause) {
-          if (cause instanceof ApiError) throw cause;
-          if (opts?.signal?.aborted) throw new RequestAbortedError(opts.signal.reason ?? cause);
-          if (timedOut) throw new TimeoutError(cause);
-          throw new ResponseDecodeError(response.status, { error: "invalid response body" }, responseHeaders, requestId, cause);
-        } finally {
-          clearTimeout(timer);
-          opts?.signal?.removeEventListener("abort", onAbort);
-        }
+          } catch (cause) {
+            if (cause instanceof ApiError) throw cause;
+            throw new ResponseDecodeError(response.status, { error: "invalid response body" }, responseHeaders, requestId, cause);
+          }
+        };
+        return Object.freeze({ response: rawResponse, requestId, ownedStream, data });
       }
+      const responseClone = response.clone();
+      const responseMetadata = { status: response.status, headers: redactHeaders(responseHeaders), requestId, graphqlErrors: undefined as unknown[] | undefined };
+      this.lastResponse = responseMetadata;
       let parsed: unknown = undefined;
       let rawError: string;
       try {
@@ -3129,7 +3182,7 @@ ${okBody}
       if (graphql && parsed && typeof parsed === "object") {
         const envelope = parsed as { data?: unknown; errors?: unknown[] };
         if (envelope.errors && envelope.errors.length) {
-          if (this.lastResponse) this.lastResponse.graphqlErrors = redactBody(envelope.errors) as unknown[];
+          responseMetadata.graphqlErrors = redactBody(envelope.errors) as unknown[];
           throw new GraphqlError(response.status, envelope.errors, envelope.data, responseHeaders, requestId);
         }
       }
