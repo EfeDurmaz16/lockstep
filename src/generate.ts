@@ -38,16 +38,28 @@ const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
  */
 const GENERATED_ERROR_TYPES = [
   "ApiError", "AuthenticationError", "ForbiddenError", "RateLimitError",
-  "BadRequestError", "TimeoutError", "NotFoundError", "ConflictError", "LogicalError", "GraphqlError", "ValidationError",
+  "BadRequestError", "UnprocessableEntityError", "TimeoutError", "RequestAbortedError", "ApiConnectionError", "AuthProviderError",
+  "InternalServerError", "ResponseDecodeError", "NotFoundError", "ConflictError",
+  "LogicalError", "GraphqlError", "ValidationError",
+];
+const GENERATED_TS_RUNTIME_TYPES = [
+  "APIResponse", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
+  "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
+  "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+];
+const GENERATED_PY_RUNTIME_TYPES = [
+  "ApiResponse", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential", "AuthProvider",
+  "AsyncAuthProvider", "AuthConfig", "AsyncAuthConfig", "RetryContext", "Backoff", "AsyncBackoff",
+  "Sleep", "AsyncSleep", "AuthProviderError", "UnprocessableEntityError",
 ];
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
-const JS_CLIENT_MEMBERS = new Set(["request", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
+const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
-  "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id",
+  "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
 ]);
 const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
@@ -118,46 +130,6 @@ function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
     else headers.add(auth.name.toLowerCase());
   }
   return { headers: [...headers].sort(), query: [...query].sort() };
-}
-
-function tsApplyAuth(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "none") {
-    return "    if (this.options.token) headers.authorization = this.options.token.includes(\" \") ? this.options.token : `Bearer ${this.options.token}`;\n";
-  }
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return `    if (this.options.token) url.searchParams.set(${JSON.stringify(auth.name)}, this.options.token);\n`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return `    if (this.options.token) headers.cookie = \`${auth.name}=\${this.options.token}\`;\n`;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    return `    if (this.options.token) headers[${JSON.stringify(auth.name.toLowerCase())}] = this.options.token;\n`;
-  }
-  if (auth.kind === "basic") {
-    return `    if (this.options.token) headers.authorization = \`Basic \${btoa(this.options.token.includes(":") ? this.options.token : \`\${this.options.token}:\`)}\`;\n`;
-  }
-  return "    if (this.options.token) headers.authorization = this.options.token.includes(\" \") ? this.options.token : `Bearer ${this.options.token}`;\n";
-}
-
-function pyApplyAuth(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "none") {
-    return `        if self._token:\n            headers["authorization"] = self._token if " " in self._token else f"Bearer {self._token}"`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return `        if self._token:\n            from urllib.parse import urlencode as _qs\n            url = url + ("&" if "?" in url else "?") + _qs({${JSON.stringify(auth.name)}: self._token})`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return `        if self._token:\n            headers["cookie"] = f"${auth.name}={self._token}"`;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    return `        if self._token:\n            headers[${JSON.stringify(auth.name.toLowerCase())}] = self._token`;
-  }
-  if (auth.kind === "basic") {
-    return `        if self._token:\n            import base64\n            raw = self._token if ":" in self._token else f"{self._token}:"\n            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()`;
-  }
-  return `        if self._token:\n            headers["authorization"] = self._token if " " in self._token else f"Bearer {self._token}"`;
 }
 
 function goApplyAuth(api: ApiIR): string {
@@ -249,7 +221,8 @@ function pascalTypeName(raw: string): string {
 
 function schemaAliases(api: ApiIR): Map<string, string> {
   const reserved = new Set([
-    ...GENERATED_ERROR_TYPES, clientClassName(api), "Upload", "UploadValue", "RequestOptions", ...TS_TYPE_RESERVED,
+    ...GENERATED_ERROR_TYPES, ...GENERATED_TS_RUNTIME_TYPES,
+    clientClassName(api), "Upload", "UploadValue", "RequestOptions", ...TS_TYPE_RESERVED,
   ]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
@@ -432,6 +405,7 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry
 function pySchemaAliases(api: ApiIR): Map<string, string> {
   const reserved = new Set([
     ...GENERATED_ERROR_TYPES,
+    ...GENERATED_PY_RUNTIME_TYPES,
     clientClassName(api), asyncClientClassName(api),
     "RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN", "JsonNull", "JSON_NULL",
     ...PY_TYPE_RESERVED,
@@ -932,6 +906,7 @@ function surfaceResourceClassNames(api: ApiIR, names: string[], lang: "js" | "py
   const used = new Set<string>([
     ...schemaNames,
     ...GENERATED_ERROR_TYPES,
+    ...(lang === "js" ? GENERATED_TS_RUNTIME_TYPES : GENERATED_PY_RUNTIME_TYPES),
     "Upload",
     "UploadValue",
     "RequestOptions",
@@ -2006,12 +1981,25 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     return found;
   };
   const stream = hasStreamOps(api);
+  const declaredAuthSchemes = api.authSchemes ?? {};
+  const fallbackAuthName = "$default";
+  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
+    ? declaredAuthSchemes
+    : authOf(api).kind === "none"
+      ? {}
+      : { [fallbackAuthName]: authOf(api) };
+  const authRequirementsFor = (op: Operation) => op.authRequirements ?? api.authRequirements ?? (
+    Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []
+  );
   const streamUsed = new Set(ids.values());
   const streamIds = new Map<Operation, string>();
+  const streamManagerIds = new Map<Operation, string>();
   for (const resource of api.resources) {
     for (const op of resource.operations) {
       if (!op.stream) continue;
-      streamIds.set(op, uniqueIdent(`${methodId(op, "js", sanitize, ids, resource.name)}Iterator`, streamUsed));
+      const base = methodId(op, "js", sanitize, ids, resource.name);
+      streamManagerIds.set(op, uniqueIdent(`${base}Stream`, streamUsed));
+      streamIds.set(op, uniqueIdent(`${base}Iterator`, streamUsed));
     }
   }
   const paramUsed = new Set<string>([
@@ -2100,23 +2088,25 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       // Trailing args carry per-op transport hints; trim any that holds its default.
       const tail = [
         op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? JSON.stringify(op.bodyEncoding) : "\"\"",
-        op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
+        op.stream ? JSON.stringify("text/event-stream") : op.successMediaType ? JSON.stringify(op.successMediaType) : "undefined",
         disc ? JSON.stringify(disc) : "undefined",
         op.graphql ? `{ query: GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], field: ${JSON.stringify(op.graphql.field)} }` : "undefined",
+        JSON.stringify(authRequirementsFor(op)),
       ];
-      while (tail.length && (tail[tail.length - 1] === "undefined" || tail[tail.length - 1] === "\"\"")) tail.pop();
       const call = `this.request<${op.stream ? "Response" : contract.ret}>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts${tail.length ? ", " + tail.join(", ") : ""})`;
       const bodyLines = op.stream
-        ? `    const response = await ${call};
-    const events: unknown[] = [];
-    for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
-    return events;`
+        ? `    return ${call}.map(async (response) => {
+      const events: unknown[] = [];
+      for await (const event of readSseStream(response, (id) => { this.lastEventId = id; })) events.push(event);
+      return events;
+    });`
         : qualifiesForValidation(op)
-          ? `    const value = await ${call};
-    if (this.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
-    return value;`
+          ? `    return ${call}.map((value) => {
+      if (this.options.validate) validateResponse(RESPONSE_SCHEMAS[${JSON.stringify(op.id)}] ?? { kind: "any" }, value);
+      return value;
+    });`
           : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  async ${id}(${contract.params}): Promise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
   }`;
@@ -2139,10 +2129,20 @@ ${bodyLines}
       const queryArg = op.queryParams.length ? "query" : "undefined";
       const headerArg = op.headerParams.length ? "headers" : "undefined";
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
-      return `  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
+      return `  async ${streamManagerIds.get(op)!}(${contract.params}): Promise<SSEStream<unknown>> {
     const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
-    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts);
-    yield* readSseStream(response, (id) => { this.lastEventId = id; });
+    const response = await this.request<Response>(${JSON.stringify(op.method.toUpperCase())}, \`${pathExpr}\`, ${bodyArg}, ${queryArg}, ${op.idempotent ? "true" : "false"}, ${headerArg}, ${cookieArg}, opts, ${JSON.stringify(op.bodyEncoding === "form" || op.bodyEncoding === "multipart" ? op.bodyEncoding : "")}, ${JSON.stringify(op.successMediaType ?? "text/event-stream")}, undefined, undefined, ${JSON.stringify(authRequirementsFor(op))}, true);
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("text/event-stream")) {
+      await response.body?.cancel().catch(() => {});
+      throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, Object.fromEntries(response.headers.entries()), response.headers.get("x-request-id") ?? undefined);
+    }
+    return new SSEStream(response, (id) => { this.lastEventId = id; }, opts?.signal, opts?.timeout ?? this.options.timeout ?? 80_000);
+  }
+
+  async *${streamIds.get(op)!}(${contract.params}): AsyncIterable<unknown> {
+    const stream = await this.${streamManagerIds.get(op)!}(${contract.names.join(", ")});
+    try { yield* stream; } finally { await stream.close(); }
   }`;
     }),
   );
@@ -2153,7 +2153,7 @@ ${bodyLines}
     const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
+      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -2171,18 +2171,21 @@ ${bodyLines}
         ? `    ${PAGER_DEPRECATED.js}: (query${optional}: ${queryType}) => Promise<Array<${item}>>;`
         : `    ${PAGER_DEPRECATED.js}: () => Promise<Array<${item}>>;`);
     }
-    if (rows.filter(({ op }) => op.stream).length === 1) {
-      const streamRow = rows.find(({ op }) => op.stream)!;
+    const streams = rows.filter(({ op }) => op.stream);
+    for (const streamRow of streams) {
       const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
       const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
-      fields.push(`    iterate: (${contract.params}) => AsyncIterable<unknown>;`);
+      const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
+      const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
+      fields.push(`    ${tsProp(streamName)}: (${contract.params}) => Promise<SSEStream<unknown>>;`);
+      fields.push(`    ${tsProp(iterateName)}: (${contract.params}) => AsyncIterable<unknown>;`);
     }
     return `  ${jsIdent(ns)}: {\n${fields.join(memberGap)}\n  };`;
   }).join("\n");
   const rawFields = api.resources.flatMap((resource) => resource.operations.map((op) => {
     const alias = aliasName(aliasesMap, resource, op);
     const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-    return `    ${tsProp(planFor(resource, op).raw.ts)}: (${contract.params}) => Promise<${contract.ret}>;`;
+    return `    ${tsProp(planFor(resource, op).raw.ts)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
   }));
   const rawBindings = api.resources.flatMap((resource) => resource.operations.map((op) => {
     const raw = planFor(resource, op).raw.ts;
@@ -2194,7 +2197,7 @@ ${bodyLines}
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const raw = planFor(resource, op).raw.ts;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  readonly ${tsProp(alias)} = (${contract.params}): Promise<${contract.ret}> => {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
     return this.client.raw.${raw}(${contract.names.join(", ")});
   };`;
     });
@@ -2218,10 +2221,13 @@ ${bodyLines}
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
-    if (streams.length === 1 && streams[0]) {
-      const alias = aliasName(aliasesMap, streams[0].resource, streams[0].op);
-      const contract = tsOpContract(streams[0].op, sanitize, typeAliases, namedFor(streams[0].resource, streams[0].op, alias));
-      members.push(`  readonly iterate = (${contract.params}): AsyncIterable<unknown> => this.client.${streamIds.get(streams[0].op)!}(${contract.names.join(", ")});`);
+    for (const streamRow of streams) {
+      const alias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
+      const contract = tsOpContract(streamRow.op, sanitize, typeAliases, namedFor(streamRow.resource, streamRow.op, alias));
+      const streamName = streams.length === 1 ? "stream" : `${alias}Stream`;
+      const iterateName = streams.length === 1 ? "iterate" : `${alias}Iterate`;
+      members.push(`  readonly ${tsProp(streamName)} = (${contract.params}): Promise<SSEStream<unknown>> => this.client.${streamManagerIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
+      members.push(`  readonly ${tsProp(iterateName)} = (${contract.params}): AsyncIterable<unknown> => this.client.${streamIds.get(streamRow.op)!}(${contract.names.join(", ")});`);
     }
     return `export class ${classId} {
   private readonly client: ${className};
@@ -2235,10 +2241,11 @@ ${members.join("\n\n")}
   );
 
   const sseHelper = stream
-    ? `async function* readSseStream(response: Response, onId: (id: string) => void): AsyncGenerator<unknown> {
+    ? `async function* readSseStream(response: Response, onId: (id: string) => void, onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void): AsyncGenerator<unknown> {
   const body = response.body;
   if (!body) return;
   const reader = body.getReader();
+  onReader?.(reader);
   const decoder = new TextDecoder();
   let pending = "";
   let data: string[] = [];
@@ -2283,6 +2290,72 @@ ${members.join("\n\n")}
   }
 }
 
+/** A live SSE response owned by one call. Breaks and aborts close the body. */
+export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
+  readonly response: Response;
+  lastEventId?: string;
+  private reader?: ReadableStreamDefaultReader<Uint8Array>;
+  private readonly iterator: AsyncGenerator<unknown>;
+  private readonly signal?: AbortSignal;
+  private readonly timeout: number;
+  private readonly onAbort: () => void;
+  private closed = false;
+  constructor(response: Response, onId: (id: string) => void, signal?: AbortSignal, timeout = 80_000) {
+    this.response = response;
+    this.signal = signal;
+    this.timeout = timeout;
+    this.iterator = readSseStream(response, (id) => { this.lastEventId = id; onId(id); }, (reader) => { this.reader = reader; });
+    this.onAbort = () => {
+      const cancelled = this.reader ? this.reader.cancel() : this.response.body?.cancel();
+      if (cancelled) void cancelled.catch(() => {});
+    };
+    if (signal?.aborted) this.onAbort();
+    else signal?.addEventListener("abort", this.onAbort, { once: true });
+  }
+  [Symbol.asyncIterator](): AsyncIterableIterator<T> { return this; }
+  async next(): Promise<IteratorResult<T>> {
+    if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason);
+    if (this.closed) return { done: true, value: undefined as T };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onReadAbort: (() => void) | undefined;
+    try {
+      const timed = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => { reject(new TimeoutError(new Error("stream read timed out"))); }, this.timeout);
+      });
+      const aborted = new Promise<never>((_resolve, reject) => {
+        onReadAbort = () => reject(new RequestAbortedError(this.signal?.reason));
+        this.signal?.addEventListener("abort", onReadAbort, { once: true });
+      });
+      const result = await Promise.race([this.iterator.next(), timed, aborted]) as IteratorResult<T>;
+      if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason);
+      return result;
+    } catch (cause) {
+      await this.close();
+      if (cause instanceof ApiError) throw cause;
+      if (this.signal?.aborted) throw new RequestAbortedError(this.signal.reason ?? cause);
+      if (cause instanceof SyntaxError) {
+        throw new ResponseDecodeError(this.response.status, { error: "invalid SSE event data" }, Object.fromEntries(this.response.headers.entries()), this.response.headers.get("x-request-id") ?? undefined, cause);
+      }
+      throw new ApiConnectionError(cause);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      if (onReadAbort) this.signal?.removeEventListener("abort", onReadAbort);
+    }
+  }
+  async return(): Promise<IteratorResult<T>> {
+    await this.close();
+    return { done: true, value: undefined as T };
+  }
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    this.signal?.removeEventListener("abort", this.onAbort);
+    if (this.reader) await this.reader.cancel().catch(() => {});
+    else await this.response.body?.cancel().catch(() => {});
+    await this.iterator.return(undefined).catch(() => {});
+  }
+}
+
 `
     : "";
   // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
@@ -2294,26 +2367,24 @@ ${members.join("\n\n")}
           const value = envelope.data ? envelope.data[graphql.field] : undefined;
           if (envelope.errors && envelope.errors.length) {
             if (this.lastResponse) this.lastResponse.graphqlErrors = redactBody(envelope.errors) as unknown[];
-            // Partial data comes back with the errors attached; no data at all throws.
-            if (value === undefined || value === null) {
-              throw new GraphqlError(response.status, envelope.errors, Object.fromEntries(response.headers.entries()), requestId);
-            }
+            throw new GraphqlError(response.status, envelope.errors, envelope.data, Object.fromEntries(response.headers.entries()), requestId);
           }
-          return value as T;
+          return finish(value as T);
         }
         if (logicalError && okData !== null && typeof okData === "object" && (okData as Record<string, unknown>)[logicalError] === false) {
           throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
         }
-        return okData as T;`;
+        return finish(okData as T);`;
   const okBody = stream
-    ? `        if (response.status === 204) return {} as T;
-        const ctype = response.headers.get("content-type") ?? "";
-        if (ctype.includes("text/event-stream")) return response as T;
-        if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
+    ? `        const ctype = response.headers.get("content-type") ?? "";
+        if (ownedStream) return finish(response as T);
+        if (response.status === 204) return finish({} as T);
+        if (ctype.includes("text/event-stream")) return finish(response as T);
+        if (ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
-    : `        if (response.status === 204) return {} as T;
+    : `        if (response.status === 204) return finish({} as T);
         const ctype = response.headers.get("content-type") ?? "";
-        if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
+        if (ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
 
   const cursorHelper = hasPaginatedOps(api)
@@ -2409,7 +2480,89 @@ function continuationQuery(
 
   const validationTables = kitValidationTables(api);
   const validationHelper = validationTables ? tsValidationSource(validationTables) : "";
-  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${rowsHelper}${validationHelper}export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string };
+  return `${schemaTypes}${emitParamTypes(paramTypes)}${sseHelper}${formHelper}${gqlDocs}${cursorHelper}${rowsHelper}${validationHelper}export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export interface TransportContext {
+  /** Zero-based attempt number. A transport may use this for tracing, never for replay policy. */
+  attempt: number;
+}
+
+export interface Transport {
+  send(request: Request, context: TransportContext): Promise<Response>;
+}
+
+export type BearerAuth = { kind: "bearer"; token: string };
+export type ApiKeyAuth = { kind: "apiKey"; value: string };
+export type BasicAuth = { kind: "basic"; username: string; password?: string };
+export type AuthCredential = BearerAuth | ApiKeyAuth | BasicAuth;
+export interface AuthContext { readonly attempt: number; readonly signal: AbortSignal }
+export type AuthProvider = AuthCredential | ((context: AuthContext) => AuthCredential | Promise<AuthCredential>);
+export type AuthSchemeSpec = { kind: "none" | "bearer" | "basic" | "apiKey"; in?: "header" | "query" | "cookie"; name?: string; scheme?: string };
+export type AuthRequirementSpec = { schemes: Array<{ name: string; scopes: string[] }> };
+
+const AUTH_SCHEMES: Record<string, AuthSchemeSpec> = ${JSON.stringify(compiledAuthSchemes)};
+const LEGACY_AUTH_SCHEME = ${JSON.stringify(api.authRequirements?.[0]?.schemes[0]?.name ?? Object.keys(compiledAuthSchemes).sort()[0] ?? "")};
+const AUTH_QUERY_NAMES = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
+    .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
+    .map((scheme) => scheme.name as string))});
+
+export interface RetryContext {
+  attempt: number;
+  response?: Response;
+  error?: unknown;
+  retryAfter?: number;
+}
+
+export interface RetryPolicy {
+  /** Delay before the next attempt. Return a non-negative number of milliseconds. */
+  backoff?(context: RetryContext): number;
+  /** Injectable clock boundary for deterministic tests. */
+  sleep?(milliseconds: number, signal?: AbortSignal): Promise<void>;
+  /** Optional wall-clock retry budget, including Retry-After sleeps. */
+  maxElapsedTime?: number;
+}
+
+export interface ClientOptions {
+  baseUrl: string;
+  /** Compatibility credential mapped to the operation's compiled default auth scheme. */
+  token?: string;
+  /** One provider for a single-scheme API, or providers keyed by OpenAPI security scheme name. */
+  auth?: AuthProvider | Record<string, AuthProvider>;
+  maxRetries?: number;
+  timeout?: number;
+  validate?: boolean;
+  headers?: Record<string, string>;
+  fetch?: Fetch;
+  transport?: Transport;
+  retryPolicy?: RetryPolicy;
+}
+
+export interface APIResponse<T> {
+  readonly data: T;
+  /** Untouched clone of the final response. */
+  readonly response: Response;
+  readonly requestId?: string;
+}
+
+export class APIPromise<T> extends Promise<T> {
+  private readonly resultPromise: Promise<APIResponse<T>>;
+  constructor(resultPromise: Promise<APIResponse<T>>) {
+    super((resolve, reject) => resultPromise.then((result) => resolve(result.data), reject));
+    this.resultPromise = resultPromise;
+  }
+  static get [Symbol.species](): PromiseConstructor { return Promise; }
+  withResponse(): Promise<APIResponse<T>> {
+    void this.catch(() => {});
+    return this.resultPromise.then((result) => Object.freeze({ ...result, response: result.response.clone() }));
+  }
+  asResponse(): Promise<Response> { void this.catch(() => {}); return this.resultPromise.then((result) => result.response.clone()); }
+  map<U>(transform: (value: T) => U | Promise<U>): APIPromise<U> {
+    void this.catch(() => {});
+    return new APIPromise(this.resultPromise.then(async (result) => Object.freeze({ ...result, data: await transform(result.data) })));
+  }
+}
+
+export type RequestOptions = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string; lastEventId?: string; maxElapsedTime?: number };
 
 function errorCode(body: unknown): string | undefined {
   if (!body || typeof body !== "object") return undefined;
@@ -2501,14 +2654,24 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly type?: string;
   readonly requestId?: string;
-  constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string, code?: string, type?: string) {
+  constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string, code?: string, type?: string, cause?: unknown) {
     super(requestId ? \`\${status} \${requestId}\` : String(status));
     Object.assign(this, { name: "ApiError", status, body: redactBody(body), headers: redactHeaders(headers), requestId, code: code ?? errorCode(body), type });
+    if (cause !== undefined) (this as Error & { cause?: unknown }).cause = cause;
   }
 }
 
 export class AuthenticationError extends ApiError {
   readonly type = "authentication_error";
+}
+
+export class AuthProviderError extends ApiError {
+  readonly type = "auth_provider_error";
+  constructor(message: string, cause?: unknown) {
+    super(0, { error: message }, {}, undefined, undefined, "auth_provider_error", cause);
+    this.name = "AuthProviderError";
+    this.message = message;
+  }
 }
 
 export class ForbiddenError extends ApiError {
@@ -2521,17 +2684,49 @@ export class RateLimitError extends ApiError {
 }
 
 export class BadRequestError extends ApiError {
-  readonly type = "invalid_request";
+  readonly type: string = "invalid_request";
   param?: string;
+}
+
+export class UnprocessableEntityError extends BadRequestError {
+  readonly type = "unprocessable_entity";
 }
 
 export class TimeoutError extends ApiError {
   readonly type = "timeout";
-  aborted: boolean;
-  constructor(aborted = false) {
-    super(0, { error: aborted ? "aborted" : "timeout" }, {}, undefined, undefined, "timeout");
+  readonly aborted = false;
+  constructor(cause?: unknown) {
+    super(0, { error: "timeout" }, {}, undefined, undefined, "timeout", cause);
     this.name = "TimeoutError";
-    this.aborted = aborted;
+  }
+}
+
+export class RequestAbortedError extends ApiError {
+  readonly type = "request_aborted";
+  readonly aborted = true;
+  constructor(cause?: unknown) {
+    super(0, { error: "request aborted" }, {}, undefined, undefined, "request_aborted", cause);
+    this.name = "RequestAbortedError";
+  }
+}
+
+export class ApiConnectionError extends ApiError {
+  readonly type = "connection_error";
+  constructor(cause?: unknown) {
+    super(0, { error: "connection failed" }, {}, undefined, undefined, "connection_error", cause);
+    this.name = "ApiConnectionError";
+  }
+}
+
+export class InternalServerError extends ApiError {
+  readonly type = "server_error";
+}
+
+export class ResponseDecodeError extends ApiError {
+  readonly type = "response_decode_error";
+  constructor(status: number, body: unknown, headers: Record<string, string>, requestId?: string, cause?: unknown) {
+    super(status, body, headers, requestId, undefined, "response_decode_error", cause);
+    this.name = "ResponseDecodeError";
   }
 }
 
@@ -2555,10 +2750,12 @@ export class LogicalError extends ApiError {
 export class GraphqlError extends ApiError {
   readonly type = "graphql_error";
   readonly errors: unknown[];
-  constructor(status: number, errors: unknown[], headers: Record<string, string> = {}, requestId?: string) {
+  readonly partialData: unknown;
+  constructor(status: number, errors: unknown[], partialData: unknown, headers: Record<string, string> = {}, requestId?: string) {
     super(status, { errors }, headers, requestId, undefined, "graphql_error");
     this.name = "GraphqlError";
     this.errors = redactBody(errors) as unknown[];
+    this.partialData = redactBody(partialData);
   }
 }
 
@@ -2581,9 +2778,15 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
     err.retryAfter = parseRetryAfter(headers);
     return err;
   }
-  if (status === 400 || status === 422) {
+  if (status === 400) {
     const err = new BadRequestError(status, body, headers, requestId, errorCode(body), "invalid_request");
     err.name = "BadRequestError";
+    err.param = errorParam(body);
+    return err;
+  }
+  if (status === 422) {
+    const err = new UnprocessableEntityError(status, body, headers, requestId, errorCode(body), "unprocessable_entity");
+    err.name = "UnprocessableEntityError";
     err.param = errorParam(body);
     return err;
   }
@@ -2595,6 +2798,11 @@ function errorFromStatus(status: number, body: unknown, requestId?: string, head
   if (status === 409) {
     const err = new ConflictError(status, body, headers, requestId, errorCode(body), "conflict");
     err.name = "ConflictError";
+    return err;
+  }
+  if (status >= 500) {
+    const err = new InternalServerError(status, body, headers, requestId, errorCode(body), "server_error");
+    err.name = "InternalServerError";
     return err;
   }
   return new ApiError(status, body, headers, requestId);
@@ -2609,8 +2817,11 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
   raw: {
 ${rawFields.join("\n")}
   };
-  private options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> };
-  constructor(options: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number; validate?: boolean; headers?: Record<string, string> }) {
+  private options: ClientOptions;
+  constructor(options: ClientOptions) {
+    if (options.maxRetries !== undefined && (!Number.isInteger(options.maxRetries) || options.maxRetries < 0)) throw new TypeError("maxRetries must be a non-negative integer");
+    if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new TypeError("timeout must be a positive number");
+    if (options.fetch && options.transport) throw new TypeError("provide fetch or transport, not both");
     this.options = options;
     this.raw = {
 ${rawBindings.join("\n")}
@@ -2618,9 +2829,138 @@ ${rawBindings.join("\n")}
 ${aliases.join("\n")}
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }): Promise<T> {
+  private request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
+    return new APIPromise(this.requestResult<T>(method, path, body, query, retry, extraHeaders, extraCookies, opts, bodyEncoding, accept, logicalError, graphql, authRequirements, ownedStream));
+  }
+
+  private async resolveCredential(provider: AuthProvider, context: AuthContext, timedOut: () => boolean): Promise<AuthCredential> {
+    try {
+      if (typeof provider !== "function") return provider;
+      const pending = Promise.resolve(provider(context));
+      return await new Promise<AuthCredential>((resolve, reject) => {
+        const abort = () => reject(timedOut() ? new TimeoutError(context.signal.reason) : new RequestAbortedError(context.signal.reason));
+        if (context.signal.aborted) return abort();
+        context.signal.addEventListener("abort", abort, { once: true });
+        pending.then(
+          (credential) => { context.signal.removeEventListener("abort", abort); resolve(credential); },
+          (cause) => { context.signal.removeEventListener("abort", abort); reject(cause); },
+        );
+      });
+    } catch (cause) {
+      if (cause instanceof TimeoutError || cause instanceof RequestAbortedError) throw cause;
+      throw new AuthProviderError("authentication provider failed", cause);
+    }
+  }
+
+  private legacyCredential(scheme: AuthSchemeSpec): AuthCredential | undefined {
+    const token = this.options.token;
+    if (!token) return undefined;
+    if (scheme.kind === "basic") {
+      const cut = token.indexOf(":");
+      return cut < 0
+        ? { kind: "basic", username: token, password: "" }
+        : { kind: "basic", username: token.slice(0, cut), password: token.slice(cut + 1) };
+    }
+    if (scheme.kind === "apiKey") return { kind: "apiKey", value: token };
+    return { kind: "bearer", token };
+  }
+
+  private async applyAuth(url: URL, headers: Record<string, string>, requirements: AuthRequirementSpec[], context: AuthContext, timedOut: () => boolean): Promise<void> {
+    if (!requirements.length || requirements.some((alternative) => alternative.schemes.length === 0)) return;
+    const configured = this.options.auth;
+    const isCredential = (value: unknown): value is AuthCredential => Boolean(value && typeof value === "object" && "kind" in value);
+    const providerMap = configured && typeof configured === "object" && !isCredential(configured)
+      ? configured as Record<string, AuthProvider>
+      : undefined;
+    for (const alternative of requirements) {
+      const resolved: Array<{ scheme: AuthSchemeSpec; credential: AuthCredential }> = [];
+      let complete = true;
+      for (const required of alternative.schemes) {
+        const scheme = AUTH_SCHEMES[required.name];
+        if (!scheme || scheme.kind === "none") { complete = false; break; }
+        const explicit = (scheme.kind === "bearer" || scheme.kind === "basic")
+          ? headers.authorization !== undefined
+          : scheme.in === "query" && scheme.name
+            ? url.searchParams.has(scheme.name)
+            : scheme.in === "cookie" && scheme.name
+              ? (headers.cookie ?? "").split(";").some((part) => part.trim().startsWith(\`\${scheme.name}=\`))
+              : scheme.name
+                ? headers[scheme.name.toLowerCase()] !== undefined
+                : false;
+        if (explicit) continue;
+        const provider = providerMap?.[required.name] ?? (
+          alternative.schemes.length === 1 && configured && (typeof configured === "function" || isCredential(configured))
+            ? configured as AuthProvider
+            : undefined
+        );
+        const credential = provider
+          ? await this.resolveCredential(provider, context, timedOut)
+          : required.name === LEGACY_AUTH_SCHEME
+            ? this.legacyCredential(scheme)
+            : undefined;
+        if (!credential || credential.kind !== scheme.kind) { complete = false; break; }
+        resolved.push({ scheme, credential });
+      }
+      if (!complete) continue;
+      for (const { scheme, credential } of resolved) {
+        if (credential.kind === "bearer" && headers.authorization === undefined) headers.authorization = credential.token.includes(" ") ? credential.token : \`Bearer \${credential.token}\`;
+        else if (credential.kind === "basic" && headers.authorization === undefined) headers.authorization = \`Basic \${btoa(\`\${credential.username}:\${credential.password ?? ""}\`)}\`;
+        else if (credential.kind === "apiKey" && scheme.in === "query" && scheme.name && !url.searchParams.has(scheme.name)) url.searchParams.set(scheme.name, credential.value);
+        else if (credential.kind === "apiKey" && scheme.in === "cookie" && scheme.name) {
+          const present = (headers.cookie ?? "").split(";").some((part) => part.trim().startsWith(\`\${scheme.name}=\`));
+          if (!present) headers.cookie = [headers.cookie, \`\${scheme.name}=\${credential.value}\`].filter(Boolean).join("; ");
+        } else if (credential.kind === "apiKey" && scheme.name && headers[scheme.name.toLowerCase()] === undefined) headers[scheme.name.toLowerCase()] = credential.value;
+      }
+      return;
+    }
+    throw new AuthProviderError("authentication required; provide auth for one declared security alternative");
+  }
+
+  private async send(url: URL, init: RequestInit, attempt: number): Promise<Response> {
+    let current = new URL(url);
+    let currentInit = init;
+    for (let redirects = 0; redirects <= 5; redirects += 1) {
+      const request = new Request(current, { ...currentInit, redirect: "manual" });
+      const response = this.options.transport
+        ? await this.options.transport.send(request, { attempt })
+        : await (this.options.fetch ?? globalThis.fetch)(request);
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      const location = response.headers.get("location");
+      if (!location) return response;
+      if (redirects === 5) throw new ApiConnectionError(new Error("too many redirects"));
+      const next = new URL(location, current);
+      if (next.origin !== current.origin) {
+        await response.body?.cancel().catch(() => {});
+        throw new ApiConnectionError(new Error("refused cross-origin redirect from authenticated SDK request"));
+      }
+      for (const name of AUTH_QUERY_NAMES) {
+        if (next.searchParams.has(name)) continue;
+        for (const value of current.searchParams.getAll(name)) next.searchParams.append(name, value);
+      }
+      await response.body?.cancel().catch(() => {});
+      if (response.status === 303 || ((response.status === 301 || response.status === 302) && currentInit.method === "POST")) {
+        currentInit = { ...currentInit, method: "GET", body: undefined };
+      }
+      current = next;
+    }
+    throw new ApiConnectionError(new Error("too many redirects"));
+  }
+
+  private async sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
+    if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new TypeError("retry delay must be a non-negative number");
+    if (this.options.retryPolicy?.sleep) return this.options.retryPolicy.sleep(milliseconds, signal);
+    if (signal?.aborted) throw new RequestAbortedError(signal.reason);
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, milliseconds);
+      const abort = () => { clearTimeout(timer); reject(new RequestAbortedError(signal?.reason)); };
+      signal?.addEventListener("abort", abort, { once: true });
+      if (signal) setTimeout(() => signal.removeEventListener("abort", abort), milliseconds);
+    });
+  }
+
+  private async requestResult<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: Record<string, string | number | boolean | undefined>, extraCookies?: Record<string, string | number | boolean | undefined>, opts?: RequestOptions, bodyEncoding: "" | "form" | "multipart" = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): Promise<APIResponse<T>> {
     const root = this.options.baseUrl.endsWith("/") ? this.options.baseUrl.slice(0, -1) : this.options.baseUrl;
-    const url = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
+    const baseUrl = new URL(root + (path.startsWith("/") ? path : \`/\${path}\`));
     if (query) {
       for (const [key, value] of Object.entries(query)) {
         // Omit undefined and null (never serialize the literal "null").
@@ -2628,104 +2968,164 @@ ${aliases.join("\n")}
         if (Array.isArray(value)) {
           // OpenAPI form/explode default: one key per item, not a comma-joined value.
           for (const item of value) {
-            if (item !== undefined && item !== null) url.searchParams.append(key, String(item));
+            if (item !== undefined && item !== null) baseUrl.searchParams.append(key, String(item));
           }
         } else {
-          url.searchParams.set(key, String(value));
+          baseUrl.searchParams.set(key, String(value));
         }
       }
     }
-    const headers: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
+    const baseHeaders: Record<string, string> = { accept: accept ?? "application/json", "user-agent": "lockstep-generated/0.1" };
     const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;
     // A GraphQL request is a document; the caller's body is the variables.
     const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
     // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
     const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); appendMultipartBody(fd, payload); return fd; })() : undefined;
-${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.headers ?? {})) headers[key.toLowerCase()] = value;
-    if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
+    for (const [key, value] of Object.entries(this.options.headers ?? {})) baseHeaders[key.toLowerCase()] = value;
+    if (payload !== undefined && bodyEncoding !== "multipart") baseHeaders["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
       for (const [key, value] of Object.entries(extraHeaders)) {
         // Header names are case-insensitive on the wire; a spec-declared
         // Content-Type must overwrite the transport default, not join it.
-        if (value !== undefined) headers[key.toLowerCase()] = String(value);
+        if (value !== undefined) baseHeaders[key.toLowerCase()] = String(value);
       }
     }
     if (bodyEncoding === "multipart") {
-      for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === "content-type") delete headers[key];
+      for (const key of Object.keys(baseHeaders)) {
+        if (key.toLowerCase() === "content-type") delete baseHeaders[key];
       }
     }
-    if (opts?.lastEventId !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === "last-event-id")) {
-      headers["Last-Event-ID"] = opts.lastEventId;
+    if (opts?.lastEventId !== undefined && !Object.keys(baseHeaders).some((key) => key.toLowerCase() === "last-event-id")) {
+      baseHeaders["Last-Event-ID"] = opts.lastEventId;
     }
     if (extraCookies) {
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
-      if (parts.length) headers.cookie = parts.join("; ");
+      if (parts.length) baseHeaders.cookie = parts.join("; ");
     }
     const unsafe = ${TS_UNSAFE_EXPR};
     if (unsafe) {
-      const existing = Object.keys(headers).find((key) => key.toLowerCase() === ${IDEMPOTENCY_HEADER_JSON});
-      const supplied = opts?.idempotencyKey ?? (existing === undefined ? undefined : headers[existing]);
-      if (existing !== undefined) delete headers[existing];
-      if (supplied !== undefined) headers[${IDEMPOTENCY_HEADER_JSON}] = String(supplied);
+      const existing = Object.keys(baseHeaders).find((key) => key.toLowerCase() === ${IDEMPOTENCY_HEADER_JSON});
+      const supplied = opts?.idempotencyKey ?? (existing === undefined ? undefined : baseHeaders[existing]);
+      if (existing !== undefined) delete baseHeaders[existing];
+      if (supplied !== undefined) baseHeaders[${IDEMPOTENCY_HEADER_JSON}] = String(supplied);
     }
-    const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && headers[${IDEMPOTENCY_HEADER_JSON}] !== undefined) ? 2 : 0);
+    const requested = opts?.maxRetries ?? this.options.maxRetries ?? (retry || (unsafe && baseHeaders[${IDEMPOTENCY_HEADER_JSON}] !== undefined) ? 2 : 0);
+    if (!Number.isInteger(requested) || requested < 0) throw new TypeError("maxRetries must be a non-negative integer");
     // The key is a ceiling on the budget, not a default the caller can raise past. An unsafe
     // write the spec does not call idempotent, sent without a key, has nothing to dedupe on,
     // so an ambiguous 429 or 5xx is handed back rather than replayed.
-    const maxRetries = unsafe && !retry && headers[${IDEMPOTENCY_HEADER_JSON}] === undefined ? 0 : requested;
-    this.lastRequest = { method, url: redactUrl(url, path), headers: redactHeaders(headers), body: redactBody(payload) };
+    const maxRetries = unsafe && !retry && baseHeaders[${IDEMPOTENCY_HEADER_JSON}] === undefined ? 0 : requested;
     const timeoutMs = opts?.timeout ?? this.options.timeout ?? 80_000;
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("timeout must be a positive number");
+    const maxElapsedTime = opts?.maxElapsedTime ?? this.options.retryPolicy?.maxElapsedTime ?? Number.POSITIVE_INFINITY;
+    if (Number.isNaN(maxElapsedTime) || maxElapsedTime <= 0) throw new TypeError("maxElapsedTime must be a positive number");
+    const started = Date.now();
     let last: ApiError | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      const url = new URL(baseUrl);
+      const headers = { ...baseHeaders };
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let timedOut = false;
+      const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
       const onAbort = () => controller.abort();
       if (opts?.signal) {
         if (opts.signal.aborted) {
           clearTimeout(timer);
-          throw new TimeoutError(true);
+          throw new RequestAbortedError(opts.signal.reason);
         }
         opts.signal.addEventListener("abort", onAbort, { once: true });
       }
+      try {
+        await this.applyAuth(url, headers, authRequirements, { attempt, signal: controller.signal }, () => timedOut);
+      } catch (cause) {
+        clearTimeout(timer);
+        opts?.signal?.removeEventListener("abort", onAbort);
+        throw cause;
+      }
+      this.lastRequest = { method, url: redactUrl(url, path), headers: redactHeaders(headers), body: redactBody(payload) };
       let response: Response;
       try {
-        response = await fetch(url, {
+        response = await this.send(url, {
           method,
           headers,
           body: payload === undefined ? undefined : bodyEncoding !== "" ? formBody : JSON.stringify(payload),
           signal: controller.signal,
-        });
+        }, attempt);
       } catch (err) {
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
-        if (err instanceof Error && err.name === "AbortError") {
-          throw new TimeoutError(false);
+        if (opts?.signal?.aborted) throw new RequestAbortedError(opts.signal.reason ?? err);
+        const failure = timedOut ? new TimeoutError(err) : err instanceof ApiError ? err : new ApiConnectionError(err);
+        last = failure;
+        const replayable = retry || !unsafe || baseHeaders[${IDEMPOTENCY_HEADER_JSON}] !== undefined;
+        if (!replayable || attempt >= maxRetries) throw failure;
+        const baseDelay = Math.min(1000 * 2 ** attempt, 8000);
+        const delay = this.options.retryPolicy?.backoff?.({ attempt, error: failure }) ?? Math.max(0, baseDelay - Math.random() * 0.2 * baseDelay);
+        if (Date.now() - started + delay > maxElapsedTime) throw failure;
+        await this.sleep(delay, opts?.signal);
+        continue;
+      }
+      const responseHeaders = Object.fromEntries(response.headers.entries());
+      const requestId = response.headers.get("x-request-id") ?? undefined;
+      if (response.ok && accept === "text/event-stream" && !(response.headers.get("content-type") ?? "").toLowerCase().includes("text/event-stream")) {
+        this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId };
+        const bodyStream = response.body;
+        if (bodyStream) await bodyStream.cancel().catch(() => {});
+        clearTimeout(timer);
+        opts?.signal?.removeEventListener("abort", onAbort);
+        throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, responseHeaders, requestId);
+      }
+      // A live SSE body has one owner. Cloning tees the stream, and cancelling one tee branch
+      // waits for the abandoned branch, so the explicit stream manager keeps the original only.
+      const responseClone = ownedStream ? response : response.clone();
+      const finish = (data: T): APIResponse<T> => Object.freeze({ data, response: responseClone, requestId });
+      if (response.ok) {
+        this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId };
+        try {
+${okBody}
+        } catch (cause) {
+          if (cause instanceof ApiError) throw cause;
+          if (opts?.signal?.aborted) throw new RequestAbortedError(opts.signal.reason ?? cause);
+          if (timedOut) throw new TimeoutError(cause);
+          throw new ResponseDecodeError(response.status, { error: "invalid response body" }, responseHeaders, requestId, cause);
+        } finally {
+          clearTimeout(timer);
+          opts?.signal?.removeEventListener("abort", onAbort);
         }
-        throw err;
+      }
+      let parsed: unknown = undefined;
+      let rawError: string;
+      try {
+        rawError = await response.text();
+      } catch (cause) {
+        clearTimeout(timer);
+        opts?.signal?.removeEventListener("abort", onAbort);
+        if (opts?.signal?.aborted) throw new RequestAbortedError(opts.signal.reason ?? cause);
+        if (timedOut) throw new TimeoutError(cause);
+        throw new ApiConnectionError(cause);
+      }
+      if (rawError) {
+        try { parsed = JSON.parse(rawError); } catch { parsed = rawError; }
       }
       clearTimeout(timer);
       opts?.signal?.removeEventListener("abort", onAbort);
-      if (response.ok) {
-        const requestId = response.headers.get("x-request-id") ?? undefined;
-        this.lastResponse = { status: response.status, headers: redactHeaders(Object.fromEntries(response.headers.entries())), requestId };
-${okBody}
+      if (graphql && parsed && typeof parsed === "object") {
+        const envelope = parsed as { data?: unknown; errors?: unknown[] };
+        if (envelope.errors && envelope.errors.length) {
+          if (this.lastResponse) this.lastResponse.graphqlErrors = redactBody(envelope.errors) as unknown[];
+          throw new GraphqlError(response.status, envelope.errors, envelope.data, responseHeaders, requestId);
+        }
       }
-      let parsed: unknown = undefined;
-      const requestId = response.headers.get("x-request-id") ?? undefined;
-      try { parsed = await response.json(); } catch { parsed = await response.text(); }
-      last = errorFromStatus(response.status, parsed, requestId, Object.fromEntries(response.headers.entries()));
-      const retryable = retry || unsafe;
-      if (!retryable || (response.status !== 429 && response.status < 500) || attempt >= maxRetries) break;
-      const retryAfter = parseRetryAfter(Object.fromEntries(response.headers.entries()));
-      let delay: number;
-      if (retryAfter !== undefined) delay = Math.min(60_000, retryAfter);
-      else {
-        const base = Math.min(1000 * 2 ** attempt, 8000);
-        const jitter = Math.random() * 0.2 * base;
-        delay = Math.max(0, base - jitter);
-      }
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      last = errorFromStatus(response.status, parsed, requestId, responseHeaders);
+      const replayable = retry || !unsafe || baseHeaders[${IDEMPOTENCY_HEADER_JSON}] !== undefined;
+      const retryableStatus = response.status === 408 || response.status === 409 || response.status === 429 || response.status >= 500;
+      if (!replayable || !retryableStatus || attempt >= maxRetries) break;
+      const retryAfter = parseRetryAfter(responseHeaders);
+      const baseDelay = Math.min(1000 * 2 ** attempt, 8000);
+      const delay = this.options.retryPolicy?.backoff?.({ attempt, response: responseClone, retryAfter })
+        ?? (retryAfter !== undefined ? Math.min(60_000, retryAfter) : Math.max(0, baseDelay - Math.random() * 0.2 * baseDelay));
+      if (Date.now() - started + delay > maxElapsedTime) break;
+      await this.sleep(delay, opts?.signal);
     }
     throw last ?? new ApiError(0, undefined);
   }
@@ -2740,6 +3140,21 @@ ${streamIterators.join("\n\n")}
 }
 
 function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonFloor = "3.9", naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+  const declaredAuthSchemes = api.authSchemes ?? {};
+  const compatibilityScheme = authOf(api);
+  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
+    ? declaredAuthSchemes
+    : compatibilityScheme.kind === "none"
+      ? {}
+      : { legacy: compatibilityScheme };
+  const legacyAuthScheme = api.authRequirements?.[0]?.schemes[0]?.name
+    ?? Object.keys(compiledAuthSchemes).sort()[0]
+    ?? "";
+  const authRequirementsFor = (op: Operation) => op.authRequirements ?? api.authRequirements ?? (
+    Object.keys(compiledAuthSchemes).length
+      ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
+      : []
+  );
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const planFor = (resource: Resource, op: Operation): SurfaceOperationPlan => {
     const found = surfacePlan.operations.find((row) => row.sourceResource === resource.name && row.operationId === op.id && row.path === op.path && row.method === op.method.toUpperCase());
@@ -2771,7 +3186,6 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
             if encoded:
                 url = url + ("&" if "?" in url else "?") + encoded
         headers = {"accept": accept, "user-agent": "lockstep-generated/0.1"}
-${pyApplyAuth(api)}
         for key, value in self._default_headers.items():
             headers[key.lower()] = str(value)
         data = None
@@ -2839,6 +3253,8 @@ ${pyApplyAuth(api)}
   const pySetup = (acceptExpr: string) => `        unsafe = ${PY_UNSAFE_EXPR}
         url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, ${acceptExpr}, last_event_id, form, multipart, graphql_query)
         requested = max_retries if max_retries is not None else (self.max_retries if self.max_retries is not None else (2 if (retry or (unsafe and ${IDEMPOTENCY_HEADER_JSON} in headers)) else 0))
+        if not isinstance(requested, int) or isinstance(requested, bool) or requested < 0:
+            raise TypeError("max_retries must be a non-negative integer")
         # The key is a ceiling on the budget, not a default the caller can raise past.
         retries = 0 if (unsafe and not retry and ${IDEMPOTENCY_HEADER_JSON} not in headers) else requested`;
   const className = clientClassName(api);
@@ -2945,7 +3361,7 @@ ${pyApplyAuth(api)}
             : "";
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
 ${qualifiesForValidation(op) ? `        if self._validate:
             _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
 ` : ""}${lie}        return data`;
@@ -3003,12 +3419,12 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         const streamHeaders = op.headerParams.length ? "headers" : "None";
         const streamBody = op.body ? "body" : "None";
         const streamCookies = op.cookieParams.length ? "cookies" : "None";
-        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id)`;
+        const open = `lambda: self._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
         if (asyncMode) {
           return `    def ${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:
         return _AsyncSseStream(${open}, self._set_last_event_id)
 
-    async def ${helper.iterate}(${args.join(", ")}):
+    async def ${helper.iterate}(${args.join(", ")}) -> AsyncIterator[object]:
         async with self.${helper.stream}(${names.join(", ")}) as stream:
             async for event in stream:
                 yield event`;
@@ -3016,7 +3432,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         return `    def ${helper.stream}(${args.join(", ")}) -> _SseStream:
         return _SseStream(${open}, self._set_last_event_id)
 
-    def ${helper.iterate}(${args.join(", ")}):
+    def ${helper.iterate}(${args.join(", ")}) -> Iterator[object]:
         with self.${helper.stream}(${names.join(", ")}) as stream:
             yield from stream`;
       }),
@@ -3025,24 +3441,30 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const asyncStreamHelpers = pyStreamHelpers(true);
 
   const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
-  const responseModels = new Map<string, { name: string; nullable: boolean }>();
+  const responseModels = new Map<string, { name: string; nullable: boolean; array: boolean; itemNullable: boolean }>();
   const modelNames = reg.used;
   const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
     if (op.stream) return [];
     const schema = resolveSchema(op.success, api.schemas);
-    if (schema.kind !== "object") return [];
+    const itemSchema = schema.kind === "array" ? resolveSchema(schema.items, api.schemas) : schema;
+    if (itemSchema.kind !== "object") return [];
     const planned = planFor(resource, op);
     const alias = aliasName(aliasesMap, resource, op);
     const base = planned.semantic.py.resourceClass.replace(/Resource$/, "");
     const model = uniqueIdent(`${base}${pascalTypeName(alias)}ResponseModel`, modelNames);
-    responseModels.set(opKey(resource, op), { name: model, nullable: schema.nullable });
+    responseModels.set(opKey(resource, op), {
+      name: model,
+      nullable: schema.kind === "array" || schema.kind === "object" ? schema.nullable : false,
+      array: schema.kind === "array",
+      itemNullable: schema.kind === "array" && itemSchema.nullable,
+    });
     const usedFields = new Set<string>(PYDANTIC_MODEL_RESERVED);
-    const fields = Object.entries(schema.properties).map(([wire, field]) => {
+    const fields = Object.entries(itemSchema.properties).map(([wire, field]) => {
       const candidate = pyIdent(wire);
       const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
       const attr = uniqueIdent(safe, usedFields);
       const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
-      const required = schema.required.includes(wire);
+      const required = itemSchema.required.includes(wire);
       const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
       return required
         ? `    ${attr}: ${rendered}${aliasArg ? ` = _Field(${aliasArg.slice(2)})` : ""}`
@@ -3063,7 +3485,6 @@ ${fields.length ? fields.join("\n") : "    pass"}
     const args: string[] = [
       "self",
       ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-      "*",
     ];
     const used = new Set([...pathNames, "max_retries", "timeout", "idempotency_key", "last_event_id"]);
     const setup: string[] = [];
@@ -3103,8 +3524,12 @@ ${fields.length ? fields.join("\n") : "    pass"}
         }));
         const plannedBody = inputs.body?.kind === "fields" ? inputs.body : undefined;
         const extraBody = plannedBody?.extraBody;
-        const bodySelector = plannedBody?.bodySelector?.name;
-        const bodyBag = bag("body", fields, plannedBody?.fields ?? [], (param) => pyType(
+        const bodySelector = plannedBody?.bodySelector?.name ?? (op.stream ? uniqueIdent("body", used) : undefined);
+        if (bodySelector && op.stream) {
+          args.push(`${bodySelector}: ${pyUnion(["dict[str, object]", ...(bodySchema.nullable ? ["JsonNull"] : []), "_NotGiven"], pep604)} = NOT_GIVEN`);
+        }
+        args.push("*");
+        const bodyBag = bag("body", bodySelector ? fields.map((field) => ({ ...field, required: false })) : fields, plannedBody?.fields ?? [], (param) => pyType(
           param.schema,
           typeAliases,
           false,
@@ -3122,7 +3547,9 @@ ${fields.length ? fields.join("\n") : "    pass"}
         ];
         const objectBranchSelected = objectBranchInputs.length ? objectBranchInputs.join(" or ") : "False";
         if (bodySelector) {
-          args.push(`${bodySelector}: ${pyUnion(["dict[str, object]", ...(bodySchema.nullable ? ["JsonNull"] : []), "_NotGiven"], pep604)} = NOT_GIVEN`);
+          if (!op.stream) {
+            args.push(`${bodySelector}: ${pyUnion(["dict[str, object]", ...(bodySchema.nullable ? ["JsonNull"] : []), "_NotGiven"], pep604)} = NOT_GIVEN`);
+          }
           if (bodySchema.nullable) {
             setup.push(`        if ${bodySelector} is JSON_NULL:`);
             setup.push(`            if ${objectBranchSelected}: raise ValueError("body cannot be combined with body fields or extra_body")`);
@@ -3158,6 +3585,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
         callArgs.push("body");
       }
     }
+    if (!args.includes("*")) args.push("*");
     const query = bag("query", op.queryParams, inputs.query, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (query) callArgs.push(query);
     const semanticHeaders = op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER);
@@ -3228,12 +3656,22 @@ ${members.join("\n\n")}`;
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
       const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      const returnType = model ? (model.nullable ? opt(model.name) : model.name) : rawReturn;
+      const modelType = model
+        ? model.array
+          ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
+          : model.name
+        : undefined;
+      const returnType = model && modelType ? (model.nullable ? opt(modelType) : modelType) : rawReturn;
       const invoke = `self._client.raw.${planned.raw.py}(${contract.callArgs.join(", ")})`;
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
+      const validated = model?.array
+        ? `[${model.itemNullable ? `None if item is None else ` : ""}${model.name}.model_validate(item, strict=self._client._strict_response_validation) for item in data]`
+        : model
+          ? `${model.name}.model_validate(data, strict=self._client._strict_response_validation)`
+          : "data";
       const body = model
-        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        return ${model.name}.model_validate(data, strict=self._client._strict_response_validation)`
+        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        return ${validated}`
         : `${setup}        return ${call}`;
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
@@ -3253,9 +3691,15 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
     }
     const streams = rows.filter(({ op }) => op.stream);
     if (streams.length === 1 && streams[0]) {
-      const helper = pyStreamIds.get(streams[0].op)!;
-      members.push(`    def stream(self, *args, **kwargs):\n        return self._client.${helper.stream}(*args, **kwargs)`);
-      members.push(`    def iterate(self, *args, **kwargs):\n        return self._client.${helper.iterate}(*args, **kwargs)`);
+      const streamRow = streams[0];
+      const helper = pyStreamIds.get(streamRow.op)!;
+      const streamAlias = aliasName(aliasesMap, streamRow.resource, streamRow.op);
+      const contract = pySemanticContract(streamRow.resource, streamRow.op, streamAlias);
+      const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
+      members.push(`    def stream(${contract.args.join(", ")}) -> ${asyncMode ? "_AsyncSseStream" : "_SseStream"}:
+${setup}        return self._client.${helper.stream}(${contract.callArgs.join(", ")})`);
+      members.push(`    def iterate(${contract.args.join(", ")}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
+${setup}        return self._client.${helper.iterate}(${contract.callArgs.join(", ")})`);
     }
     return `class ${resourceClass}:
     def __init__(self, client: ${clientType}) -> None:
@@ -3263,6 +3707,101 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
 
 ${members.join("\n\n")}`;
   }));
+
+  const pyWithRawApiDefs = [false, true].map((asyncMode) => {
+    const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
+    const wrappedType = asyncMode ? "AsyncRawAPI" : "RawAPI";
+    const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
+      const alias = aliasName(aliasesMap, resource, op);
+      const raw = planFor(resource, op).raw.py;
+      const pathNames = sanitize
+        ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+        : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
+      const args = [
+        "self",
+        ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
+        ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
+        ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
+        ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
+        ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
+        `max_retries: ${opt("int")} = None`,
+        `timeout: ${opt("float")} = None`,
+        `idempotency_key: ${opt("str")} = None`,
+        ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
+      ];
+      const names = [
+        ...pathNames,
+        ...(op.body ? ["body"] : []),
+        ...(op.queryParams.length ? ["query"] : []),
+        ...(op.headerParams.length ? ["headers"] : []),
+        ...(op.cookieParams.length ? ["cookies"] : []),
+        "max_retries", "timeout", "idempotency_key",
+        ...(op.stream ? ["last_event_id"] : []),
+      ];
+      const resultType = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
+        token = _CAPTURED_RESPONSE.set(None)
+        try:
+            data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${names.join(", ")})
+            return _captured_with_data(data)
+        finally:
+            _CAPTURED_RESPONSE.reset(token)`;
+    }));
+    return `class ${apiClass}:
+    def __init__(self, wrapped: ${wrappedType}) -> None:
+        self._wrapped = wrapped
+
+${members.join("\n\n")}`;
+  });
+
+  const pyWithRawResourceDefs = pyGroups.flatMap(([_ns, rows]) => [false, true].map((asyncMode) => {
+    const firstPlan = planFor(rows[0]!.resource, rows[0]!.op);
+    const resourceClass = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
+    const wrapperClass = `_WithRaw${resourceClass}`;
+    const members = rows.map(({ resource, op }) => {
+      const alias = aliasName(aliasesMap, resource, op);
+      const planned = planFor(resource, op);
+      const contract = pySemanticContract(resource, op, alias);
+      const model = responseModels.get(opKey(resource, op));
+      const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
+      const modelType = model
+        ? model.array
+          ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
+          : model.name
+        : undefined;
+      const resultType = model && modelType ? (model.nullable ? opt(modelType) : modelType) : rawReturn;
+      const publicNames = contract.args.slice(1).filter((arg) => arg !== "*").map((arg) => (arg.split(":", 1)[0] ?? "").trim());
+      const positional = publicNames.slice(0, op.pathParams.length);
+      const keyword = publicNames.slice(op.pathParams.length).map((name) => `${name}=${name}`);
+      return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ApiResponse[${resultType}]:
+        token = _CAPTURED_RESPONSE.set(None)
+        try:
+            data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
+            return _captured_with_data(data)
+        finally:
+            _CAPTURED_RESPONSE.reset(token)`;
+    });
+    return `class ${wrapperClass}:
+    def __init__(self, wrapped: ${resourceClass}) -> None:
+        self._wrapped = wrapped
+
+${members.join("\n\n")}`;
+  }));
+
+  const pyWithRawContainer = (asyncMode: boolean) => {
+    const cls = asyncMode ? "_AsyncWithRawResponse" : "_WithRawResponse";
+    const clientType = asyncMode ? `Async${className}` : className;
+    const rawWrapper = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
+    const aliases = pyGroups.map(([ns, rows]) => {
+      const planned = planFor(rows[0]!.resource, rows[0]!.op);
+      const resourceClass = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
+      return `        self.${pyIdent(ns)} = _WithRaw${resourceClass}(client.${pyIdent(ns)})`;
+    });
+    return `class ${cls}:
+    def __init__(self, client: ${clientType}) -> None:
+        self.raw = ${rawWrapper}(client.raw)
+${aliases.join("\n")}`;
+  };
 
   const pyAliases = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
@@ -3275,19 +3814,23 @@ ${members.join("\n\n")}`;
   // class body annotation is a string, and the functional form quotes what it names.
   const hoisted = [...reg.types.values()];
   const types = `${schemaTypes}${hoisted.length ? `${hoisted.join("\n\n")}\n\n` : ""}${pyModelDefs.length ? `${pyModelDefs.join("\n\n")}\n\n` : ""}`;
-  const extras = ["Any"];
-  if (!pep604) extras.push("Optional", "Union");
+  const extras = ["Any", "AsyncIterator", "Awaitable", "Callable", "Generic", "Iterator", "Mapping", "TypeVar", "Union"];
+  if (!pep604) extras.push("Optional");
   if (types.includes("Literal[")) extras.push("Literal");
   const typing = types.includes("TypedDict")
     ? `from typing import ${extras.join(", ")}
 
 from typing_extensions import NotRequired, TypedDict`
-    : `from typing import ${extras.join(", ")}`;
+    : `from typing import ${extras.join(", ")}
+
+from typing_extensions import TypedDict`;
   const asyncClassName = `Async${className}`;
   return `from __future__ import annotations
 
 # This package ships a sync client and an async client. Sync is the default import.
 import asyncio
+import base64
+import inspect
 import json
 import math
 import os
@@ -3295,10 +3838,11 @@ import random
 import secrets
 import socket
 import time
-import urllib.error
-import urllib.request
+from contextvars import ContextVar
 from email.utils import parsedate_to_datetime
+from typing import NamedTuple
 from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
+import httpx
 ${typing}
 from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field
 
@@ -3316,6 +3860,70 @@ class JsonNull:
 
 
 JSON_NULL = JsonNull()
+
+
+class BearerAuth(NamedTuple):
+    token: str
+    kind: str = "bearer"
+
+
+class ApiKeyAuth(NamedTuple):
+    value: str
+    kind: str = "apiKey"
+
+
+class BasicAuth(NamedTuple):
+    username: str
+    password: str = ""
+    kind: str = "basic"
+
+
+_ResponseT = TypeVar("_ResponseT")
+
+
+class ApiResponse(tuple, Generic[_ResponseT]):
+    """Call-scoped result. The default SDK methods continue to return data directly."""
+    __slots__ = ()
+
+    def __new__(cls, data: _ResponseT, response: httpx.Response, request_id: ${opt("str")} = None):
+        return tuple.__new__(cls, (data, response, request_id))
+
+    @property
+    def data(self) -> _ResponseT:
+        return self[0]
+
+    @property
+    def response(self) -> httpx.Response:
+        return self[1]
+
+    @property
+    def request_id(self) -> ${opt("str")}:
+        return self[2]
+
+
+AuthCredential = Union[BearerAuth, ApiKeyAuth, BasicAuth]
+AuthProvider = Union[AuthCredential, Callable[[], AuthCredential]]
+AsyncAuthProvider = Union[AuthCredential, Callable[[], Union[AuthCredential, Awaitable[AuthCredential]]]]
+AuthConfig = Union[AuthProvider, Mapping[str, AuthProvider]]
+AsyncAuthConfig = Union[AsyncAuthProvider, Mapping[str, AsyncAuthProvider]]
+
+
+class RetryContext(TypedDict, total=False):
+    attempt: int
+    response: httpx.Response
+    error: object
+    retry_after: float
+
+
+Backoff = Callable[[RetryContext], float]
+AsyncBackoff = Callable[[RetryContext], Union[float, Awaitable[float]]]
+Sleep = Callable[[float], None]
+AsyncSleep = Callable[[float], Union[None, Awaitable[None]]]
+
+
+_CAPTURED_RESPONSE = ContextVar("lockstep_captured_response", default=None)
+_AUTH_SCHEMES = ${JSON.stringify(compiledAuthSchemes, null, 2)}
+_LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)}
 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
@@ -3533,10 +4141,15 @@ class _SseStream:
         self._on_id = on_id
         self._response = None
         self._events = None
+        self.last_event_id = None
+
+    def _record_id(self, event_id: str) -> None:
+        self.last_event_id = event_id
+        self._on_id(event_id)
 
     def __enter__(self):
         self._response = self._open_response()
-        self._events = _sse_frames(self._response, self._on_id)
+        self._events = _sse_frames(self._response.iter_lines(), self._record_id)
         return self
 
     def __iter__(self):
@@ -3547,7 +4160,14 @@ class _SseStream:
     def __next__(self):
         if self._events is None:
             raise RuntimeError("use stream inside with")
-        return next(self._events)
+        try:
+            return next(self._events)
+        except httpx.TimeoutException as cause:
+            self.close()
+            raise TimeoutError(cause) from cause
+        except httpx.TransportError as cause:
+            self.close()
+            raise ApiConnectionError(cause) from cause
 
     def close(self) -> None:
         response, self._response = self._response, None
@@ -3563,15 +4183,18 @@ class _AsyncSseStream:
     def __init__(self, open_response, on_id) -> None:
         self._open_response = open_response
         self._on_id = on_id
-        self._session = None
         self._response = None
         self._events = None
+        self.last_event_id = None
+
+    def _record_id(self, event_id: str) -> None:
+        self.last_event_id = event_id
+        self._on_id(event_id)
 
     async def __aenter__(self):
-        session, response = await self._open_response()
-        self._session = session
+        response = await self._open_response()
         self._response = response
-        self._events = _asse_frames(response.aiter_lines(), self._on_id)
+        self._events = _asse_frames(response.aiter_lines(), self._record_id)
         return self
 
     def __aiter__(self):
@@ -3580,18 +4203,25 @@ class _AsyncSseStream:
     async def __anext__(self):
         if self._events is None:
             raise RuntimeError("use stream inside async with")
-        return await self._events.__anext__()
+        try:
+            return await self._events.__anext__()
+        except asyncio.CancelledError:
+            await self.aclose()
+            raise
+        except httpx.TimeoutException as cause:
+            await self.aclose()
+            raise TimeoutError(cause) from cause
+        except httpx.TransportError as cause:
+            await self.aclose()
+            raise ApiConnectionError(cause) from cause
 
     async def aclose(self) -> None:
         events, self._events = self._events, None
         response, self._response = self._response, None
-        session, self._session = self._session, None
         if events is not None:
             await events.aclose()
         if response is not None:
             await response.aclose()
-        if session is not None:
-            await session.aclose()
 
     async def __aexit__(self, exc_type, exc, traceback) -> None:
         await self.aclose()
@@ -3647,13 +4277,15 @@ def _retry_after_ms(headers: object) -> ${opt("float")}:
 
 
 ${pyValidationHelper}class ApiError(RuntimeError):
-    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None) -> None:
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None, cause: object = None) -> None:
         self.status = status
         self.body = _redact_body(body)
         self.request_id = request_id
         self.headers = _redact_headers(headers or {})
         self.code = code if code is not None else _error_code(body)
         self.type = type
+        if cause is not None:
+            self.__cause__ = cause if isinstance(cause, BaseException) else RuntimeError(str(cause))
         super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
 
 
@@ -3679,10 +4311,42 @@ class BadRequestError(ApiError):
         self.param = _error_param(body)
 
 
+class UnprocessableEntityError(BadRequestError):
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers)
+        self.type = "unprocessable_entity"
+
+
 class TimeoutError(ApiError):
-    def __init__(self, status: int = 0, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, aborted: bool = False) -> None:
-        super().__init__(status, body, request_id, headers, None, "timeout")
-        self.aborted = aborted
+    def __init__(self, cause: object = None) -> None:
+        super().__init__(0, {"error": "timeout"}, None, None, None, "timeout", cause)
+        self.aborted = False
+
+
+class RequestAbortedError(ApiError):
+    def __init__(self, cause: object = None) -> None:
+        super().__init__(0, {"error": "request aborted"}, None, None, None, "request_aborted", cause)
+        self.aborted = True
+
+
+class ApiConnectionError(ApiError):
+    def __init__(self, cause: object = None) -> None:
+        super().__init__(0, {"error": "connection failed"}, None, None, None, "connection_error", cause)
+
+
+class AuthProviderError(ApiError):
+    def __init__(self, message: str, cause: object = None) -> None:
+        super().__init__(0, {"error": message}, None, None, None, "auth_provider_error", cause)
+
+
+class ResponseDecodeError(ApiError):
+    def __init__(self, status: int, headers: object, request_id: ${opt("str")} = None, cause: object = None) -> None:
+        super().__init__(status, {"error": "invalid response body"}, request_id, dict(headers.items()) if hasattr(headers, "items") else {}, None, "response_decode_error", cause)
+
+
+class InternalServerError(ApiError):
+    def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+        super().__init__(status, body, request_id, headers, _error_code(body), "server_error")
 
 
 class NotFoundError(ApiError):
@@ -3696,21 +4360,24 @@ class ConflictError(ApiError):
 
 
 class GraphqlError(ApiError):
-    def __init__(self, status: int, errors: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
+    def __init__(self, status: int, errors: object = None, partial_data: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
         self.errors = _redact_body(errors)
+        self.partial_data = _redact_body(partial_data)
 
 
 def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
-    """Partial data comes back with the errors attached to last_response; no data at all raises."""
+    """A non-empty GraphQL errors array always fails and preserves partial data."""
     data = payload.get("data") if isinstance(payload, dict) else None
     errors = payload.get("errors") if isinstance(payload, dict) else None
     value = data.get(field) if isinstance(data, dict) else None
     if errors:
         if isinstance(last_response, dict):
             last_response["graphql_errors"] = _redact_body(errors)
-        if value is None:
-            raise GraphqlError(200, errors)
+        status = int(last_response.get("status", 200)) if isinstance(last_response, dict) else 200
+        request_id = last_response.get("request_id") if isinstance(last_response, dict) else None
+        headers = last_response.get("headers", {}) if isinstance(last_response, dict) else {}
+        raise GraphqlError(status, errors, data, request_id, headers)
     return value
 
 
@@ -3722,12 +4389,16 @@ def _error_from_status(status: int, body: object = None, request_id: ${opt("str"
         return ForbiddenError(status, body, request_id, hdrs)
     if status == 429:
         return RateLimitError(status, body, request_id, hdrs)
-    if status in (400, 422):
+    if status == 400:
         return BadRequestError(status, body, request_id, hdrs)
+    if status == 422:
+        return UnprocessableEntityError(status, body, request_id, hdrs)
     if status == 404:
         return NotFoundError(status, body, request_id, hdrs)
     if status == 409:
         return ConflictError(status, body, request_id, hdrs)
+    if status >= 500:
+        return InternalServerError(status, body, request_id, hdrs)
     return ApiError(status, body, request_id, hdrs)
 
 
@@ -3814,19 +4485,132 @@ def _retry_delay(attempt: int, headers: object) -> float:
     return max(0.0, base - jitter)
 
 
+def _is_credential(value: object) -> bool:
+    if isinstance(value, (BearerAuth, ApiKeyAuth, BasicAuth)):
+        return True
+    return isinstance(value, dict) and value.get("kind") in ("bearer", "apiKey", "basic")
+
+
+def _credential_kind(value: object) -> object:
+    return value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
+
+
+def _credential_value(value: object, name: str, default: object = None) -> object:
+    return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
+
+
+def _legacy_credential(token: ${opt("str")}, scheme: dict) -> object:
+    if not token:
+        return None
+    kind = scheme.get("kind")
+    if kind == "basic":
+        username, separator, password = token.partition(":")
+        return BasicAuth(username, password if separator else "")
+    if kind == "apiKey":
+        return ApiKeyAuth(token)
+    return BearerAuth(token)
+
+
+def _provider_for(configured: object, scheme_name: str, alternative_size: int) -> object:
+    if isinstance(configured, dict) and not _is_credential(configured):
+        return configured.get(scheme_name)
+    return configured if alternative_size == 1 else None
+
+
+def _has_explicit_auth(url: str, headers: dict, scheme: dict) -> bool:
+    lowered = {str(key).lower(): str(value) for key, value in headers.items()}
+    kind = scheme.get("kind")
+    if kind in ("bearer", "basic"):
+        return "authorization" in lowered
+    if kind != "apiKey" or not scheme.get("name"):
+        return False
+    wire_name = str(scheme.get("name"))
+    if scheme.get("in") == "query":
+        return any(key == wire_name for key, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True))
+    if scheme.get("in") == "cookie":
+        return any(part.strip().startswith(wire_name + "=") for part in lowered.get("cookie", "").split(";") if part.strip())
+    return wire_name.lower() in lowered
+
+
+def _apply_credentials(url: str, headers: dict, resolved: list) -> tuple:
+    parsed = urlsplit(url)
+    query = list(parse_qsl(parsed.query, keep_blank_values=True))
+    query_names = {key for key, _ in query}
+    for scheme, credential in resolved:
+        kind = scheme.get("kind")
+        if kind == "bearer" and "authorization" not in {key.lower() for key in headers}:
+            raw = str(_credential_value(credential, "token", ""))
+            headers["authorization"] = raw if " " in raw else "Bearer " + raw
+        elif kind == "basic" and "authorization" not in {key.lower() for key in headers}:
+            raw = str(_credential_value(credential, "username", "")) + ":" + str(_credential_value(credential, "password", ""))
+            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()
+        elif kind == "apiKey":
+            wire_name = scheme.get("name")
+            value = str(_credential_value(credential, "value", ""))
+            if scheme.get("in") == "query" and wire_name and wire_name not in query_names:
+                query.append((wire_name, value))
+                query_names.add(wire_name)
+            elif scheme.get("in") == "cookie" and wire_name:
+                current = headers.get("cookie", "")
+                present = any(part.strip().startswith(str(wire_name) + "=") for part in current.split(";") if part.strip())
+                if not present:
+                    headers["cookie"] = "; ".join(part for part in (current, str(wire_name) + "=" + value) if part)
+            elif wire_name and str(wire_name).lower() not in {key.lower() for key in headers}:
+                headers[str(wire_name).lower()] = value
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query, doseq=True), parsed.fragment)), headers
+
+
+def _response_result(response: httpx.Response, data: _ResponseT) -> ApiResponse[_ResponseT]:
+    result = ApiResponse(data=data, response=response, request_id=response.headers.get("x-request-id"))
+    _CAPTURED_RESPONSE.set(result)
+    return result
+
+
+def _captured_with_data(data: _ResponseT) -> ApiResponse[_ResponseT]:
+    captured = _CAPTURED_RESPONSE.get()
+    if captured is None:
+        raise RuntimeError("no response was captured for this call")
+    return ApiResponse(data=data, response=captured.response, request_id=captured.request_id)
+
+
 ${pyRawApiDefs.join("\n\n")}
 
 
 ${pyResourceDefs.join("\n\n")}
 
 
+${pyWithRawApiDefs.join("\n\n")}
+
+
+${pyWithRawResourceDefs.join("\n\n")}
+
+
+${pyWithRawContainer(false)}
+
+
+${pyWithRawContainer(true)}
+
+
 class ${className}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AuthConfig")} = None, http_client: ${opt("httpx.Client")} = None, backoff: ${opt("Backoff")} = None, sleep: ${opt("Sleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
+        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
+            raise TypeError("max_retries must be a non-negative integer")
+        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
+            raise TypeError("timeout must be a positive number")
+        if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
+            raise TypeError("max_elapsed_time must be a positive number")
         self._validate = validate
         self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
+        self._auth = auth
+        self._http = http_client if http_client is not None else httpx.Client(follow_redirects=False)
+        self._owns_http = http_client is None
+        self._closed = False
+        self._backoff = backoff
+        self._sleep = sleep or time.sleep
+        self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
         self.max_retries = max_retries
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
@@ -3834,86 +4618,217 @@ class ${className}:
 ${stream ? "        self.last_event_id = None\n" : ""}
         self.raw = RawAPI(self)
 ${pyAliases(false).join("\n")}
+        self.with_raw_response = _WithRawResponse(self)
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self._owns_http:
+            self._http.close()
+
+    def __enter__(self):
+        if self._closed:
+            raise RuntimeError("client is closed")
+        return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        self.close()
+
+    def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
+        if not requirements or any(not alternative.get("schemes") for alternative in requirements):
+            return url, headers
+        for alternative in requirements:
+            resolved = []
+            complete = True
+            required_schemes = alternative.get("schemes", [])
+            for required in required_schemes:
+                scheme_name = required.get("name")
+                scheme = _AUTH_SCHEMES.get(scheme_name)
+                if not isinstance(scheme, dict) or scheme.get("kind") == "none":
+                    complete = False
+                    break
+                if _has_explicit_auth(url, headers, scheme):
+                    continue
+                provider = _provider_for(self._auth, scheme_name, len(required_schemes))
+                credential = None
+                if provider is not None:
+                    try:
+                        credential = provider() if callable(provider) else provider
+                    except BaseException as cause:
+                        raise AuthProviderError("authentication provider failed", cause) from cause
+                    if inspect.isawaitable(credential):
+                        close = getattr(credential, "close", None)
+                        if callable(close):
+                            close()
+                        raise AuthProviderError("async authentication provider requires the async client")
+                elif scheme_name == _LEGACY_AUTH_SCHEME:
+                    credential = _legacy_credential(self._token, scheme)
+                if credential is None or _credential_kind(credential) != scheme.get("kind"):
+                    complete = False
+                    break
+                resolved.append((scheme, credential))
+            if complete:
+                return _apply_credentials(url, headers, resolved)
+        raise AuthProviderError("authentication required; provide auth for one declared security alternative")
+
+    def _send(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
+        current_url = url
+        current_method = method
+        current_data = data
+        auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
+        for redirects in range(6):
+            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
+            response = self._http.send(request, stream=stream, follow_redirects=False)
+            if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
+                return response
+            if redirects == 5:
+                response.close()
+                raise ApiConnectionError(ValueError("too many redirects"))
+            next_url = urljoin(current_url, response.headers["location"])
+            if (urlsplit(next_url).scheme, urlsplit(next_url).netloc) != (urlsplit(current_url).scheme, urlsplit(current_url).netloc):
+                response.close()
+                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
+            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
+            next_parts = urlsplit(next_url)
+            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
+            next_names = {key for key, _value in next_query}
+            for name in auth_query_names:
+                if name in previous_query and name not in next_names:
+                    next_query.append((name, previous_query[name]))
+            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
+            response.close()
+            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
+                current_method = "GET"
+                current_data = None
+            current_url = next_url
+        raise ApiConnectionError(ValueError("too many redirects"))
+
+    def _wait_before_retry(self, attempt: int, response: object = None, error: object = None, started: float = 0.0) -> bool:
+        retry_after = _retry_after_ms(response.headers) / 1000.0 if response is not None and _retry_after_ms(response.headers) is not None else None
+        if self._backoff is not None:
+            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
+        else:
+            delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
+        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
+            raise TypeError("retry delay must be a non-negative finite number")
+        if time.monotonic() - started + delay > self._max_elapsed_time:
+            return False
+        self._sleep(delay)
+        return True
 
 ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None):
+    def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, auth_requirements: list = None):
         """Open a Server-Sent Events response and hand back the live stream, unread."""
 ${pySetup('"text/event-stream"')}
+        if self._closed:
+            raise RuntimeError("client is closed")
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
+        started = time.monotonic()
         for attempt in range(retries + 1):
-            request = urllib.request.Request(url, data=data, headers=headers, method=method)
+            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
             try:
-                response = urllib.request.urlopen(request, timeout=timeout_s)
-            except urllib.error.HTTPError as error:
-                raw_error = error.read()
+                response = self._send(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
+            except httpx.TimeoutException as cause:
+                last = TimeoutError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            except httpx.TransportError as cause:
+                last = ApiConnectionError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("x-request-id")}
+            if response.status_code >= 400:
+                raw_error = response.read()
+                response.close()
                 try:
                     parsed = json.loads(raw_error.decode()) if raw_error else None
                 except Exception:
-                    parsed = raw_error.decode() if raw_error else None
-                request_id = error.headers.get("X-Request-Id") if error.headers else None
-                last = _error_from_status(error.code, parsed, request_id, error.headers)
-                if not (retry or unsafe) or (error.code != 429 and error.code < 500) or attempt >= retries:
+                    parsed = raw_error.decode(errors="replace") if raw_error else None
+                last = _error_from_status(response.status_code, parsed, response.headers.get("x-request-id"), response.headers)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
+                if not replayable or not retryable_status or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
                     raise last
-                time.sleep(_retry_delay(attempt, error.headers))
                 continue
-            self.last_response = {"status": int(response.status), "headers": _redact_headers(response.headers or {}), "request_id": response.headers.get("X-Request-Id") if response.headers else None}
+            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
+                status = response.status_code
+                response.close()
+                raise ResponseDecodeError(status, response.headers, response.headers.get("x-request-id"), ValueError("expected text/event-stream"))
             return response
         raise last if last else ApiError(0)
 
 `
     : ""}${pyPrepare}
 
-    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json") -> Any:
+    def _request(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json", auth_requirements: list = None) -> Any:
 ${pySetup("accept")}
+        if self._closed:
+            raise RuntimeError("client is closed")
         timeout_s = self.timeout if timeout is None else timeout
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise TypeError("timeout must be a positive number")
         last: ${opt("ApiError")} = None
+        started = time.monotonic()
         for attempt in range(retries + 1):
-            request = urllib.request.Request(url, data=data, headers=headers, method=method)
+            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
+            self.last_request = {"method": method, "url": _redact_url(attempt_url, path), "headers": _redact_headers(attempt_headers), "body": self.last_request.get("body") if isinstance(self.last_request, dict) else None}
             try:
-                with urllib.request.urlopen(request, timeout=timeout_s) as response:
-                    raw = response.read()
-                    request_id = response.headers.get("X-Request-Id") if response.headers else None
-                    self.last_response = {"status": int(response.status), "headers": _redact_headers(response.headers or {}), "request_id": request_id}
-                    if not raw:
-                        return {}
-                    ctype = (response.headers.get("Content-Type") or "").lower()
-                    ${stream
-                      ? `text = raw.decode()
-                    if "text/event-stream" in ctype:
-                        return _parse_sse(text)
-                    if ctype and "json" not in ctype:
-                        return text
-                    return json.loads(text)`
-                      : `if ctype and "json" not in ctype:
-                        return raw.decode()
-                    parsed = json.loads(raw.decode())
-                    if graphql_field is not None:
-                        return _graphql_unwrap(parsed, graphql_field, self.last_response)
-                    return parsed`}
-            except urllib.error.HTTPError as error:
-                raw_error = error.read()
-                parsed: object
+                response = self._send(method, attempt_url, data, attempt_headers, timeout_s)
+            except httpx.TimeoutException as cause:
+                last = TimeoutError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            except httpx.TransportError as cause:
+                last = ApiConnectionError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            request_id = response.headers.get("x-request-id")
+            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
+            raw = response.content
+            ctype = (response.headers.get("content-type") or "").lower()
+            if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
+                raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))
+            parsed: object = None
+            if raw:
                 try:
-                    parsed = json.loads(raw_error.decode()) if raw_error else None
-                except Exception:
-                    parsed = raw_error.decode() if raw_error else None
-                request_id = error.headers.get("X-Request-Id") if error.headers else None
-                last = _error_from_status(error.code, parsed, request_id, error.headers)
-                retryable = retry or unsafe
-                if not retryable or (error.code != 429 and error.code < 500) or attempt >= retries:
-                    raise last from error
-                time.sleep(_retry_delay(attempt, error.headers))
-            except (socket.timeout, _BuiltinTimeoutError) as error:
-                raise TimeoutError(0, {"error": "timeout"}) from error
-            except urllib.error.URLError as error:
-                reason = getattr(error, "reason", error)
-                if isinstance(reason, (socket.timeout, _BuiltinTimeoutError)) or "timed out" in str(error).lower():
-                    raise TimeoutError(0, {"error": "timeout"}) from error
-                raise
+                    if ctype and "json" not in ctype and "text/event-stream" not in ctype:
+                        parsed = raw.decode()
+                    elif "text/event-stream" in ctype:
+                        parsed = _parse_sse(raw.decode())
+                    else:
+                        parsed = json.loads(raw.decode())
+                except Exception as cause:
+                    if response.status_code >= 400:
+                        parsed = raw.decode(errors="replace")
+                    else:
+                        raise ResponseDecodeError(response.status_code, response.headers, request_id, cause) from cause
+            else:
+                parsed = {}
+            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
+                _graphql_unwrap(parsed, graphql_field, self.last_response)
+            if response.status_code >= 400:
+                last = _error_from_status(response.status_code, parsed, request_id, response.headers)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
+                if not replayable or not retryable_status or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
+                    raise last
+                continue
+            if graphql_field is not None:
+                parsed = _graphql_unwrap(parsed, graphql_field, self.last_response)
+            return _response_result(response, parsed).data
         raise last if last else ApiError(0)
 
 ${methods.join("\n\n")}
@@ -3924,12 +4839,26 @@ ${syncStreamHelpers.join("\n\n")}
 
 
 class ${asyncClassName}:
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None) -> None:
+    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AsyncAuthConfig")} = None, http_client: ${opt("httpx.AsyncClient")} = None, backoff: ${opt("AsyncBackoff")} = None, sleep: ${opt("AsyncSleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
+        if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
+            raise TypeError("max_retries must be a non-negative integer")
+        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
+            raise TypeError("timeout must be a positive number")
+        if max_elapsed_time is not None and (not math.isfinite(max_elapsed_time) or max_elapsed_time <= 0):
+            raise TypeError("max_elapsed_time must be a positive number")
         self._validate = validate
         self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
         self.base_url = base_url.rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
+        self._auth = auth
+        self._http = http_client if http_client is not None else httpx.AsyncClient(follow_redirects=False)
+        self._owns_http = http_client is None
+        self._http_loop = None
+        self._closed = False
+        self._backoff = backoff
+        self._sleep = sleep or asyncio.sleep
+        self._max_elapsed_time = float("inf") if max_elapsed_time is None else max_elapsed_time
         self.max_retries = max_retries
         self.timeout = 80.0 if timeout is None else timeout
         self.last_request = None
@@ -3937,88 +4866,252 @@ class ${asyncClassName}:
 ${stream ? "        self.last_event_id = None\n" : ""}
         self.raw = AsyncRawAPI(self)
 ${pyAliases(true).join("\n")}
+        self.with_raw_response = _AsyncWithRawResponse(self)
+
+    async def aclose(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self._owns_http:
+            if self._http_loop is None or not self._http_loop.is_closed():
+                await self._http.aclose()
+
+    async def __aenter__(self):
+        if self._closed:
+            raise RuntimeError("client is closed")
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        await self.aclose()
+
+    async def _ensure_http_client(self) -> None:
+        """Keep one owned pool per event loop; injected clients remain exactly caller-owned."""
+        if not self._owns_http:
+            return
+        loop = asyncio.get_running_loop()
+        if self._http_loop is None:
+            self._http_loop = loop
+            return
+        if self._http_loop is loop:
+            return
+        if not self._http_loop.is_closed():
+            raise RuntimeError("async client cannot be shared across active event loops")
+        try:
+            await self._http.aclose()
+        except RuntimeError as cause:
+            # httpx marks the pool closed before an asyncio transport tries to
+            # schedule its final callback on the already-closed owner loop.
+            if "event loop is closed" not in str(cause).lower():
+                raise
+        self._http = httpx.AsyncClient(follow_redirects=False)
+        self._http_loop = loop
+
+    async def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
+        if not requirements or any(not alternative.get("schemes") for alternative in requirements):
+            return url, headers
+        for alternative in requirements:
+            resolved = []
+            complete = True
+            required_schemes = alternative.get("schemes", [])
+            for required in required_schemes:
+                scheme_name = required.get("name")
+                scheme = _AUTH_SCHEMES.get(scheme_name)
+                if not isinstance(scheme, dict) or scheme.get("kind") == "none":
+                    complete = False
+                    break
+                if _has_explicit_auth(url, headers, scheme):
+                    continue
+                provider = _provider_for(self._auth, scheme_name, len(required_schemes))
+                credential = None
+                if provider is not None:
+                    try:
+                        credential = provider() if callable(provider) else provider
+                        if inspect.isawaitable(credential):
+                            credential = await credential
+                    except asyncio.CancelledError:
+                        raise
+                    except BaseException as cause:
+                        raise AuthProviderError("authentication provider failed", cause) from cause
+                elif scheme_name == _LEGACY_AUTH_SCHEME:
+                    credential = _legacy_credential(self._token, scheme)
+                if credential is None or _credential_kind(credential) != scheme.get("kind"):
+                    complete = False
+                    break
+                resolved.append((scheme, credential))
+            if complete:
+                return _apply_credentials(url, headers, resolved)
+        raise AuthProviderError("authentication required; provide auth for one declared security alternative")
+
+    async def _asend(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
+        current_url = url
+        current_method = method
+        current_data = data
+        auth_query_names = {str(scheme.get("name")) for scheme in _AUTH_SCHEMES.values() if scheme.get("kind") == "apiKey" and scheme.get("in") == "query" and scheme.get("name")}
+        for redirects in range(6):
+            request = self._http.build_request(current_method, current_url, content=current_data, headers=headers, timeout=timeout)
+            response = await self._http.send(request, stream=stream, follow_redirects=False)
+            if response.status_code not in (301, 302, 303, 307, 308) or not response.headers.get("location"):
+                return response
+            if redirects == 5:
+                await response.aclose()
+                raise ApiConnectionError(ValueError("too many redirects"))
+            next_url = urljoin(current_url, response.headers["location"])
+            if (urlsplit(next_url).scheme, urlsplit(next_url).netloc) != (urlsplit(current_url).scheme, urlsplit(current_url).netloc):
+                await response.aclose()
+                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
+            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
+            next_parts = urlsplit(next_url)
+            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
+            next_names = {key for key, _value in next_query}
+            for name in auth_query_names:
+                if name in previous_query and name not in next_names:
+                    next_query.append((name, previous_query[name]))
+            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
+            await response.aclose()
+            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
+                current_method = "GET"
+                current_data = None
+            current_url = next_url
+        raise ApiConnectionError(ValueError("too many redirects"))
+
+    async def _wait_before_retry(self, attempt: int, response: object = None, error: object = None, started: float = 0.0) -> bool:
+        retry_after = _retry_after_ms(response.headers) / 1000.0 if response is not None and _retry_after_ms(response.headers) is not None else None
+        if self._backoff is not None:
+            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
+            if inspect.isawaitable(delay):
+                delay = await delay
+        else:
+            delay = retry_after if retry_after is not None else _retry_delay(attempt, {})
+        if not isinstance(delay, (int, float)) or isinstance(delay, bool) or not math.isfinite(delay) or delay < 0:
+            raise TypeError("retry delay must be a non-negative finite number")
+        if time.monotonic() - started + delay > self._max_elapsed_time:
+            return False
+        try:
+            waited = self._sleep(delay)
+            if inspect.isawaitable(waited):
+                await waited
+        except asyncio.CancelledError as cause:
+            raise RequestAbortedError(cause) from cause
+        return True
 
 ${stream
     ? `    def _set_last_event_id(self, event_id: str) -> None:
         self.last_event_id = event_id
 
-    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None):
-        """Open a Server-Sent Events response and hand back the live session and stream, unread."""
-        import httpx
+    async def _open_sse(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, auth_requirements: list = None):
+        """Open a Server-Sent Events response from the pooled client, unread."""
 ${pySetup('"text/event-stream"')}
+        if self._closed:
+            raise RuntimeError("client is closed")
+        await self._ensure_http_client()
         timeout_s = self.timeout if timeout is None else timeout
         last: ${opt("ApiError")} = None
+        started = time.monotonic()
         for attempt in range(retries + 1):
-            session = httpx.AsyncClient(timeout=httpx.Timeout(timeout_s), follow_redirects=True)
+            attempt_url, attempt_headers = await self._apply_auth(url, dict(headers), auth_requirements or [])
             try:
-                response = await session.send(session.build_request(method, url, content=data, headers=headers), stream=True)
-            except BaseException:
-                await session.aclose()
-                raise
+                response = await self._asend(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
+            except asyncio.CancelledError as cause:
+                raise RequestAbortedError(cause) from cause
+            except httpx.TimeoutException as cause:
+                last = TimeoutError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            except httpx.TransportError as cause:
+                last = ApiConnectionError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
             if response.status_code >= 400:
                 raw_error = await response.aread()
                 await response.aclose()
-                await session.aclose()
                 try:
                     parsed = json.loads(raw_error.decode()) if raw_error else None
                 except Exception:
-                    parsed = raw_error.decode() if raw_error else None
+                    parsed = raw_error.decode(errors="replace") if raw_error else None
                 last = _error_from_status(response.status_code, parsed, response.headers.get("X-Request-Id"), response.headers)
-                if not (retry or unsafe) or (response.status_code != 429 and response.status_code < 500) or attempt >= retries:
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
+                if not replayable or not retryable_status or attempt >= retries or not await self._wait_before_retry(attempt, response=response, started=started):
                     raise last
-                await asyncio.sleep(_retry_delay(attempt, response.headers))
                 continue
             self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("X-Request-Id")}
-            return session, response
+            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
+                status = response.status_code
+                await response.aclose()
+                raise ResponseDecodeError(status, response.headers, response.headers.get("x-request-id"), ValueError("expected text/event-stream"))
+            return response
         raise last if last else ApiError(0)
 
 `
     : ""}${pyPrepare}
 
-    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json") -> Any:
-        import httpx
+    async def _arequest(self, method: str, path: str, body: ${opt("dict[str, object]")} = None, query: ${opt("dict[str, object]")} = None, retry: bool = False, extra_headers: ${opt("dict[str, object]")} = None, extra_cookies: ${opt("dict[str, object]")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, idempotency_key: ${opt("str")} = None, last_event_id: ${opt("str")} = None, form: bool = False, multipart: bool = False, graphql_query: ${opt("str")} = None, graphql_field: ${opt("str")} = None, accept: str = "application/json", auth_requirements: list = None) -> Any:
 ${pySetup("accept")}
+        if self._closed:
+            raise RuntimeError("client is closed")
+        await self._ensure_http_client()
         timeout_s = self.timeout if timeout is None else timeout
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise TypeError("timeout must be a positive number")
         last: ${opt("ApiError")} = None
-        timeout_cfg = httpx.Timeout(timeout_s)
-        async with httpx.AsyncClient(timeout=timeout_cfg, follow_redirects=True) as session:
-            for attempt in range(retries + 1):
+        started = time.monotonic()
+        for attempt in range(retries + 1):
+            attempt_url, attempt_headers = await self._apply_auth(url, dict(headers), auth_requirements or [])
+            self.last_request = {"method": method, "url": _redact_url(attempt_url, path), "headers": _redact_headers(attempt_headers), "body": self.last_request.get("body") if isinstance(self.last_request, dict) else None}
+            try:
+                response = await self._asend(method, attempt_url, data, attempt_headers, timeout_s)
+            except asyncio.CancelledError as cause:
+                raise RequestAbortedError(cause) from cause
+            except httpx.TimeoutException as cause:
+                last = TimeoutError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            except httpx.TransportError as cause:
+                last = ApiConnectionError(cause)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                if not replayable or attempt >= retries or not await self._wait_before_retry(attempt, error=last, started=started):
+                    raise last from cause
+                continue
+            request_id = response.headers.get("x-request-id")
+            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
+            raw = response.content
+            ctype = (response.headers.get("content-type") or "").lower()
+            if response.status_code < 400 and accept == "text/event-stream" and "text/event-stream" not in ctype:
+                raise ResponseDecodeError(response.status_code, response.headers, request_id, ValueError("expected text/event-stream"))
+            parsed: object = None
+            if raw:
                 try:
-                    response = await session.request(method, url, content=data, headers=headers)
-                    request_id = response.headers.get("X-Request-Id") or response.headers.get("x-request-id")
-                    self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
+                    if ctype and "json" not in ctype and "text/event-stream" not in ctype:
+                        parsed = raw.decode()
+                    elif "text/event-stream" in ctype:
+                        parsed = _parse_sse(raw.decode())
+                    else:
+                        parsed = json.loads(raw.decode())
+                except Exception as cause:
                     if response.status_code >= 400:
-                        raw_error = response.content
-                        parsed: object
-                        try:
-                            parsed = json.loads(raw_error.decode()) if raw_error else None
-                        except Exception:
-                            parsed = raw_error.decode() if raw_error else None
-                        last = _error_from_status(response.status_code, parsed, request_id, response.headers)
-                        retryable = retry or unsafe
-                        if not retryable or (response.status_code != 429 and response.status_code < 500) or attempt >= retries:
-                            raise last
-                        await asyncio.sleep(_retry_delay(attempt, response.headers))
-                        continue
-                    raw = response.content
-                    if not raw:
-                        return {}
-                    ctype = (response.headers.get("Content-Type") or "").lower()
-                    ${stream
-                      ? `text = raw.decode()
-                    if "text/event-stream" in ctype:
-                        return _parse_sse(text)
-                    if ctype and "json" not in ctype:
-                        return text
-                    return json.loads(text)`
-                      : `if ctype and "json" not in ctype:
-                        return raw.decode()
-                    parsed = json.loads(raw.decode())
-                    if graphql_field is not None:
-                        return _graphql_unwrap(parsed, graphql_field, self.last_response)
-                    return parsed`}
-                except httpx.TimeoutException as error:
-                    raise TimeoutError(0, {"error": "timeout"}) from error
+                        parsed = raw.decode(errors="replace")
+                    else:
+                        raise ResponseDecodeError(response.status_code, response.headers, request_id, cause) from cause
+            else:
+                parsed = {}
+            if graphql_field is not None and isinstance(parsed, dict) and parsed.get("errors"):
+                _graphql_unwrap(parsed, graphql_field, self.last_response)
+            if response.status_code >= 400:
+                last = _error_from_status(response.status_code, parsed, request_id, response.headers)
+                replayable = retry or not unsafe or ${IDEMPOTENCY_HEADER_JSON} in headers
+                retryable_status = response.status_code in (408, 409, 429) or response.status_code >= 500
+                if not replayable or not retryable_status or attempt >= retries or not await self._wait_before_retry(attempt, response=response, started=started):
+                    raise last
+                continue
+            if graphql_field is not None:
+                parsed = _graphql_unwrap(parsed, graphql_field, self.last_response)
+            return _response_result(response, parsed).data
         raise last if last else ApiError(0)
 
 ${asyncMethods.join("\n\n")}
@@ -4559,26 +5652,6 @@ export function mcpToolsListJson(api: ApiIR): string {
  * carries no marker and stays unauthenticated, so a deliberate 401 is still reachable.
  * The token never enters the worker, so this is the only place it is attached.
  */
-function mcpProxyAuthBody(api: ApiIR): string {
-  const auth = authOf(api);
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    const name = JSON.stringify(auth.name);
-    return `  const u = new URL(url); if (u.searchParams.get(${name}) === AMBIENT) { u.searchParams.set(${name}, token); return u.toString(); } return url;`;
-  }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    const marker = JSON.stringify(`${auth.name}=`);
-    return `  const from = ${marker} + AMBIENT; if (headers.cookie && headers.cookie.includes(from)) headers.cookie = headers.cookie.replace(from, ${marker} + token); return url;`;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    const name = JSON.stringify(auth.name.toLowerCase());
-    return `  if (headers[${name}] === AMBIENT) headers[${name}] = token; return url;`;
-  }
-  if (auth.kind === "basic") {
-    return `  const from = "Basic " + Buffer.from(AMBIENT + ":").toString("base64"); if (headers.authorization === from) headers.authorization = "Basic " + Buffer.from(token.includes(":") ? token : token + ":").toString("base64"); return url;`;
-  }
-  return `  if (headers.authorization === "Bearer " + AMBIENT) headers.authorization = "Bearer " + token; return url;`;
-}
-
 /**
  * The worker that runs caller-supplied JavaScript. It is created with `eval: true`, so
  * this is its whole program. It never receives the token: its `fetch` is forwarded to the
@@ -4592,18 +5665,13 @@ function mcpWorkerSource(): string {
     'const vm = require("node:vm");',
     "let seq = 0;",
     "const pending = new Map();",
-    "globalThis.fetch = function (input, init) {",
-    "  init = init || {};",
+    "globalThis.fetch = async function (input, init) {",
+    "  const request = input instanceof Request ? input : new Request(input, init);",
     "  const id = ++seq;",
-    '  const url = typeof input === "string" ? input : (input && input.url) ? input.url : String(input);',
+    "  const url = request.url;",
     "  const headers = {};",
-    "  const h = init.headers;",
-    "  if (h) {",
-    '    if (typeof h.forEach === "function" && typeof h.entries === "function") { h.forEach(function (v, k) { headers[k] = v; }); }',
-    "    else if (Array.isArray(h)) { for (const pair of h) headers[pair[0]] = pair[1]; }",
-    "    else { for (const k of Object.keys(h)) headers[k] = h[k]; }",
-    "  }",
-    "  let body = init.body;",
+    "  request.headers.forEach(function (value, key) { headers[key] = value; });",
+    '  let body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();',
     "  // Structured bodies cannot cross the thread boundary; marshal them here.",
     '  if (typeof FormData !== "undefined" && body instanceof FormData) {',
     '    const boundary = "----lockstepWorkerBoundary7MA4YWxkTrZu0gW";',
@@ -4614,7 +5682,7 @@ function mcpWorkerSource(): string {
     "  }",
     "  return new Promise(function (resolve, reject) {",
     "    pending.set(id, { resolve: resolve, reject: reject });",
-    '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: (init.method || "GET").toUpperCase(), headers: headers, body: typeof body === "string" ? body : (body == null ? undefined : String(body)) });',
+    '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: request.method, headers: headers, body: body });',
     "  });",
     "};",
     'parentPort.on("message", function (msg) {',
@@ -4639,7 +5707,7 @@ function mcpWorkerSource(): string {
     "        const mod = await import(workerData.sdkUrl);",
     "        const Client = mod[workerData.className];",
     "        const options = { baseUrl: workerData.baseUrl };",
-    "        const client = new Client({ baseUrl: workerData.baseUrl, token: workerData.ambient });",
+    "        const client = new Client({ baseUrl: workerData.baseUrl, auth: workerData.auth });",
     "        sandbox = { client: client, spec: workerData.spec, Client: Client, options: options };",
     "        sandbox[workerData.className] = Client;",
     "      }",
@@ -4649,7 +5717,8 @@ function mcpWorkerSource(): string {
     '      parentPort.postMessage({ kind: "result", ok: true, json: value === undefined ? undefined : JSON.stringify(value) });',
     "    } catch (error) {",
     '      const status = error && typeof error === "object" && "status" in error ? Number(error.status) : undefined;',
-    "      const message = error instanceof Error ? error.message : String(error);",
+    '      const cause = error && typeof error === "object" && "cause" in error ? error.cause : undefined;',
+    "      const message = cause instanceof Error ? cause.message : error instanceof Error ? error.message : String(error);",
     '      parentPort.postMessage({ kind: "result", ok: false, message: message, status: status });',
     "    }",
     "  })();",
@@ -4677,7 +5746,32 @@ function generateMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
     })),
   );
   const tools = mcpMetaTools(api, naming);
-  const hasAuth = authOf(api).kind !== "none";
+  const declaredAuthSchemes = api.authSchemes ?? {};
+  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
+    ? declaredAuthSchemes
+    : authOf(api).kind === "none"
+      ? {}
+      : { $default: authOf(api) };
+  const requiredAuthNames = new Set(operationsOf(api).flatMap((op) => (
+    op.authRequirements ?? api.authRequirements ?? (
+      Object.keys(compiledAuthSchemes).length
+        ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
+        : []
+    )
+  ).flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name))));
+  const usedEnvNames = new Set<string>();
+  const mcpAuthSchemes = Object.fromEntries(Object.entries(compiledAuthSchemes)
+    .filter(([name]) => requiredAuthNames.has(name))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, scheme], index) => {
+      const base = `LOCKSTEP_AUTH_${name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "DEFAULT"}`;
+      const env = uniqueIdent(base, usedEnvNames);
+      return [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }];
+    }));
+  const legacyAuthScheme = api.authRequirements?.[0]?.schemes[0]?.name
+    ?? Object.keys(compiledAuthSchemes).sort()[0]
+    ?? "";
+  const hasAuth = Object.keys(mcpAuthSchemes).length > 0;
 
   return `import { Worker } from "node:worker_threads";
 
@@ -4702,7 +5796,8 @@ const CLASS_NAME = ${JSON.stringify(className)};
 // A public, non-secret stand-in for the ambient credential. The default client carries
 // it; the parent swaps it for the real token on same-origin requests. Reading it back
 // reveals nothing worth stealing.
-const AMBIENT = ${hasAuth ? JSON.stringify("__lockstep_ambient_credential__") : "undefined"};
+const AUTH_SCHEMES: Record<string, { kind: "none" | "bearer" | "basic" | "apiKey"; in?: "header" | "query" | "cookie"; name?: string; scheme?: string; marker: string; env: string }> = ${JSON.stringify(mcpAuthSchemes)};
+const LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)};
 const WORKER_SOURCE = ${JSON.stringify(mcpWorkerSource())};
 
 type WorkerMessage = {
@@ -4718,10 +5813,29 @@ type WorkerMessage = {
   status?: number;
 };
 
-function addAuth(url: string, headers: Record<string, string>, token: string | undefined, origin: string): string {
-  if (!token) return url;
+function addAuth(url: string, headers: Record<string, string>, credentials: Record<string, string>, origin: string): string {
   try { if (new URL(url).origin !== origin) return url; } catch { return url; }
-${mcpProxyAuthBody(api)}
+  const target = new URL(url);
+  for (const [name, scheme] of Object.entries(AUTH_SCHEMES)) {
+    const credential = credentials[name];
+    if (!credential) continue;
+    if (scheme.kind === "bearer") {
+      if (headers.authorization === "Bearer " + scheme.marker) headers.authorization = credential.includes(" ") ? credential : "Bearer " + credential;
+    } else if (scheme.kind === "basic") {
+      const marker = "Basic " + Buffer.from(scheme.marker + ":").toString("base64");
+      if (headers.authorization === marker) headers.authorization = "Basic " + Buffer.from(credential.includes(":") ? credential : credential + ":").toString("base64");
+    } else if (scheme.kind === "apiKey" && scheme.in === "query" && scheme.name) {
+      if (target.searchParams.get(scheme.name) === scheme.marker) target.searchParams.set(scheme.name, credential);
+    } else if (scheme.kind === "apiKey" && scheme.in === "cookie" && scheme.name) {
+      const parts = (headers.cookie ?? "").split(";").map((part) => part.trim()).filter(Boolean);
+      const marked = scheme.name + "=" + scheme.marker;
+      if (parts.includes(marked)) headers.cookie = parts.map((part) => part === marked ? scheme.name + "=" + credential : part).join("; ");
+    } else if (scheme.kind === "apiKey" && scheme.name) {
+      const header = scheme.name.toLowerCase();
+      if (headers[header] === scheme.marker) headers[header] = credential;
+    }
+  }
+  return target.toString();
 }
 
 async function sameOriginFetch(url: string, init: RequestInit, origin: string): Promise<Response> {
@@ -4748,14 +5862,26 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
   // Read the environment per call, not at import: the token and base URL may be set
   // after this module loads, and the token must never be captured in a module constant.
   const baseUrl = process.env.LOCKSTEP_BASE_URL ?? DEFAULT_BASE_URL;
-  const token = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
+  const legacyToken = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
+  const credentials: Record<string, string> = {};
+  const ambientAuth: Record<string, object> = {};
+  for (const [name, scheme] of Object.entries(AUTH_SCHEMES)) {
+    const credential = process.env[scheme.env] ?? (name === LEGACY_AUTH_SCHEME ? legacyToken : undefined);
+    if (!credential) continue;
+    credentials[name] = credential;
+    ambientAuth[name] = scheme.kind === "bearer"
+      ? { kind: "bearer", token: scheme.marker }
+      : scheme.kind === "basic"
+        ? { kind: "basic", username: scheme.marker, password: "" }
+        : { kind: "apiKey", value: scheme.marker };
+  }
   let origin = "";
   try { origin = new URL(baseUrl).origin; } catch { origin = ""; }
   return new Promise<unknown>((resolve, reject) => {
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
       env: { LOCKSTEP_BASE_URL: baseUrl },
-      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, ambient: token === undefined ? undefined : AMBIENT },
+      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, auth: ambientAuth },
     });
     let settled = false;
     const stop = () => { clearTimeout(timer); void worker.terminate(); };
@@ -4769,7 +5895,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
       if (msg?.kind === "fetch") {
         try {
           const headers = msg.headers ?? {};
-          const url = addAuth(msg.url ?? "", headers, token, origin);
+          const url = addAuth(msg.url ?? "", headers, credentials, origin);
           const res = await sameOriginFetch(url, { method: msg.method, headers, body: msg.body }, origin);
           const body = await res.text();
           worker.postMessage({ kind: "fetchResult", id: msg.id, status: res.status, statusText: res.statusText, headers: [...res.headers.entries()], body });
