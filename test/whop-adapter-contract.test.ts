@@ -55,6 +55,7 @@ describe("Whop Fern adapter contract", () => {
       }>;
     };
     const client = config.clients.find((item) => item.id === "published-ts");
+    const ir = parseOpenApi(resolve(ROOT, "openapi.yaml"), text(`${ROOT}/openapi.yaml`));
 
     expect(pkg.dependencies["@whop/sdk"]).toBe(VERSION);
     expect(lock.packages["node_modules/@whop/sdk"]).toMatchObject({ version: VERSION, integrity: NPM_INTEGRITY });
@@ -64,6 +65,10 @@ describe("Whop Fern adapter contract", () => {
       version: VERSION,
       provenance: { ecosystem: "npm", integrity: NPM_INTEGRITY },
     });
+    expect(ir.authSchemes).toEqual({
+      BearerAuth: { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" },
+    });
+    expect(ir.authRequirements).toEqual([{ schemes: [{ name: "BearerAuth", scopes: [] }] }]);
   });
 
   it("pins the Python package and wheel hash in the generated dependency lock", () => {
