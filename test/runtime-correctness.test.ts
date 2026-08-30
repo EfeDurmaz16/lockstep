@@ -11,6 +11,7 @@ import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { compare, runHttp, runTs, type Step } from "../src/harness.js";
 import { MultipartUpload } from "../src/formbody.js";
 import { parseOpenApi } from "../src/parse.js";
+import { pythonArgv } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 
 const run = promisify(execFile);
@@ -105,7 +106,8 @@ async function listen(handler: (req: IncomingMessage, res: ServerResponse) => vo
 }
 
 async function runPy(dir: string, source: string) {
-  const result = await run("python3", ["-c", source], {
+  const python = pythonArgv();
+  const result = await run(python.command, [...python.args, "-c", source], {
     env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", SDK_PATH: join(dir, "sdk.py") },
     timeout: 15_000,
   });
@@ -277,19 +279,19 @@ spec.loader.exec_module(sdk)
 client = sdk.BinaryClient(${JSON.stringify(server.url)}, headers={"content-type": "application/json"})
 tokens = iter(["collision", "safe"])
 sdk.secrets.token_hex = lambda _: next(tokens, "safe2")
-client.files.create({
-    "inline_file": sdk.Upload(b"prefix----lockstep-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
-    "referenced_file": sdk.Upload(bytes([2, 254, 3]), "ref.bin", "application/x-ref"),
-    "purpose": "archive",
-    "auth_token": "body-secret",
-})
+client.files.create(
+    inline_file=sdk.Upload(b"prefix----lockstep-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
+    referenced_file=sdk.Upload(bytes([2, 254, 3]), "ref.bin", "application/x-ref"),
+    purpose="archive",
+    auth_token="body-secret",
+)
 rejected = False
 try:
-    client.files.create({
-        "inline_file": sdk.Upload(b"x", "bad\\r\\nX-Injected: yes", "application/octet-stream"),
-        "referenced_file": sdk.Upload(b"y", "ref.bin", "application/octet-stream"),
-        "purpose": "archive",
-    })
+    client.files.create(
+        inline_file=sdk.Upload(b"x", "bad\\r\\nX-Injected: yes", "application/octet-stream"),
+        referenced_file=sdk.Upload(b"y", "ref.bin", "application/octet-stream"),
+        purpose="archive",
+    )
 except ValueError:
     rejected = True
 print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}))
