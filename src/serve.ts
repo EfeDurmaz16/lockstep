@@ -655,6 +655,7 @@ function wrapList(
   rows: Record<string, unknown>[],
   next: string | null,
   schemas: Record<string, Schema>,
+  paginationMeta?: { currentPage: number; limit: number; totalItems: number },
 ): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
   // A param-free GET whose success schema is the record itself reads as a list to the
@@ -713,6 +714,16 @@ function wrapList(
     }
     if (paginationShape?.properties.total_count) page.pagination.total_count = rows.length;
     if (paginationShape?.properties.max_page) page.pagination.max_page = next ? 2 : 1;
+    if (paginationMeta) {
+      if (paginationShape?.properties.currentPage) page.pagination.currentPage = paginationMeta.currentPage;
+      if (paginationShape?.properties.current_page) page.pagination.current_page = paginationMeta.currentPage;
+      if (paginationShape?.properties.limit) page.pagination.limit = paginationMeta.limit;
+      if (paginationShape?.properties.totalItems) page.pagination.totalItems = paginationMeta.totalItems;
+      if (paginationShape?.properties.total_items) page.pagination.total_items = paginationMeta.totalItems;
+      const totalPages = Math.ceil(paginationMeta.totalItems / paginationMeta.limit);
+      if (paginationShape?.properties.totalPages) page.pagination.totalPages = totalPages;
+      if (paginationShape?.properties.total_pages) page.pagination.total_pages = totalPages;
+    }
   }
   return page;
 }
@@ -1069,18 +1080,31 @@ export async function startReferenceServer(
           .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
           .map((scheme) => scheme.name!));
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-        rows = applyListFilter(rows, url.searchParams.entries(), (key) =>
+        const body = op.pagination?.location === "body"
+          ? parseBody(req, (await readBody(req)) || "{}")
+          : undefined;
+        const invalid = body === undefined ? undefined : bodyError(body, op.body, ir.schemas, true);
+        if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
+        const bodyRecord = isRecord(body) ? body : {};
+        const entries: Iterable<[string, string]> = op.pagination?.location === "body"
+          ? Object.entries(bodyRecord).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])
+          : url.searchParams.entries();
+        rows = applyListFilter(rows, entries, (key) =>
           key === op.pagination?.param || key === op.pagination?.limitParam ||
           authQueryNames.has(key));
-        const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);
+        const paginationValue = (name: string, fallback: string) => op.pagination?.location === "body"
+          ? bodyRecord[name] ?? fallback
+          : url.searchParams.get(name) ?? fallback;
+        const limit = Number(paginationValue(op.pagination?.limitParam ?? "limit", "10"));
         const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 10;
         const style = op.pagination?.style ?? "cursor";
-        const rawPage = Number(url.searchParams.get(op.pagination?.param ?? "page") ?? (style === "page" ? 1 : 0));
+        const rawPage = Number(paginationValue(op.pagination?.param ?? "page", style === "page" ? "1" : "0"));
         const start = style === "page" ? Math.max(0, (rawPage - 1) * pageSize) : Math.max(0, rawPage);
         const slice = rows.slice(start, start + pageSize);
         const hasMore = start + pageSize < rows.length;
         const next = hasMore ? String(style === "page" ? rawPage + 1 : start + pageSize) : null;
-        return send(op.successStatus || 200, wrapList(op, slice, next, ir.schemas));
+        const currentPage = style === "page" ? rawPage : Math.floor(start / pageSize) + 1;
+        return send(op.successStatus || 200, wrapList(op, slice, next, ir.schemas, { currentPage, limit: pageSize, totalItems: rows.length }));
       }
 
       if (op.kind === "create") {

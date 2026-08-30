@@ -1516,18 +1516,18 @@ function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination && isPageable(op, api.schemas)));
 }
 
-/** Pagers currently inject query parameters only. A required REST body cannot
- * be omitted, and GraphQL pagination variables live in its body, not query. */
-function requiresBody(op: Operation): boolean {
+/** JSON body pagination is explicit in the IR. Other required REST bodies and
+ * GraphQL variables still have no generic pager contract. */
+function requiresUnsupportedPagerBody(op: Operation): boolean {
+  if (op.graphql) return true;
+  if (op.pagination?.location === "body") return op.bodyEncoding !== undefined && op.bodyEncoding !== "json";
   return Boolean(op.body) && (op.bodyRequired || Boolean(op.graphql));
 }
 
 /**
- * Which list ops get an async-generator pager. A pager only accepts a query, so it cannot
- * supply a required request body: emitting one calls the list method with the body missing
- * (TS2554) or the query where the body belongs (TS2353). Across the corpus every required-body
- * list op is pag=none, so there is no cursor to advance and nothing is lost by skipping it.
- * The plain list method still exists and works.
+ * Which list ops get an async-generator pager. Emission requires declared continuation
+ * authority and a response row shape. JSON body pagination carries its own stable clone;
+ * unsupported body encodings and GraphQL remain on the plain operation method.
  */
 function listResponseField(op: Operation, schemas: Record<string, Schema>): Schema | undefined {
   const direct = unionArraySchema(op.success, schemas);
@@ -1555,7 +1555,8 @@ function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): b
 }
 
 function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
-  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op) && hasListResponseShape(op, schemas);
+  return Boolean(op.pagination) && op.kind === "list" && op.pathParams.length === 0 && !op.stream
+    && !requiresUnsupportedPagerBody(op) && hasListResponseShape(op, schemas);
 }
 
 function tsListAll(
@@ -1566,6 +1567,7 @@ function tsListAll(
   ids: Map<string, string>,
   resourceName: string,
   queryTypeName?: string,
+  bodyTypeName?: string,
   generateStyle?: GenerateStyle,
   lock?: Lockfile,
   hoist?: Hoist,
@@ -1578,11 +1580,12 @@ function tsListAll(
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam;
   // The paginator advances a numeric counter or a wire cursor, but the spec may type
-  // the query param as a string (a page number carried as text, an opaque cursor). Send
-  // the injected value in the param's declared scalar type so the call type-checks.
+  // the declared query or body field as a string. Send the injected value in that
+  // field's scalar type so the generated call type-checks.
+  const paginationBody = op.pagination?.location === "body" ? asObject(op.body ?? { kind: "any" }, api.schemas) : undefined;
   const kindOf = (name: string): "string" | "integer" | "number" | "boolean" | undefined => {
-    const param = op.queryParams.find((p) => p.name === name);
-    return param ? scalarKind(param.schema, api.schemas) : undefined;
+    const schema = paginationBody?.properties[name] ?? op.queryParams.find((p) => p.name === name)?.schema;
+    return schema ? scalarKind(schema, api.schemas) : undefined;
   };
   const coerce = (expr: string, kind: ReturnType<typeof kindOf>, nullable = false): string => {
     const wrap = kind === "string" ? `String(${expr})` : kind === "integer" || kind === "number" ? `Number(${expr})` : expr;
@@ -1650,6 +1653,81 @@ ${wrap}`;
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
+  if (op.pagination.location === "body") {
+    const bodyType = bodyTypeName ?? "Record<string, unknown>";
+    const bodyRequired = Boolean(paginationBody?.required.length);
+    const bodyDefault = bodyRequired ? "" : " = {}";
+    const extraQuery = queryType ? `, query?: ${queryType}` : "";
+    const callQuery = queryType ? ", query" : "";
+    const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(body: ${bodyType}${bodyDefault}${extraQuery}): Promise<Array<${item}>> {
+    const rows: Array<${item}> = [];
+    for await (const row of this.${id}(body${callQuery})) rows.push(row);
+    return rows;
+  }`;
+    const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
+    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
+    if (style === "page") {
+      const advance = named
+        ? `      const nextValue = ${named};
+      if (rows.length === 0 || nextValue == null) break;
+      const nextPage = Number(nextValue);
+      if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
+      pageNo = nextPage;`
+        : `      if (rows.length === 0) break;
+      pageNo += 1;`;
+      return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}): AsyncGenerator<${item}> {
+    const template = { ...body };
+    let pageNo = Number(body[${JSON.stringify(cursorKey)}] ?? 1);
+    if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
+${bodyLimitRead}    for (;;) {
+      const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${bodyLimitArg} };
+      const page = await this.${list}(requestBody${callQuery});
+      const rows = ${rows};
+      for (const row of rows) yield row;
+${advance}
+    }
+  }
+
+${pageWrap}`;
+    }
+    if (style === "offset") {
+      return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}): AsyncGenerator<${item}> {
+    const template = { ...body };
+    let offset = Number(body[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+${bodyLimitRead}    for (;;) {
+      const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${bodyLimitArg} };
+      const page = await this.${list}(requestBody${callQuery});
+      const rows = ${rows};
+      for (const row of rows) yield row;
+      const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
+      if (rec && "next" in rec && (rec.next === null || rec.next === "")) break;
+      if (rows.length === 0) break;
+${shortPageStop}      offset += rows.length;
+    }
+  }
+
+${pageWrap}`;
+    }
+    return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}): AsyncGenerator<${item}> {
+    const template = { ...body };
+    let cursor: string | number | undefined = body[${JSON.stringify(cursorKey)}] as string | number | undefined;
+    const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
+${bodyLimitRead}    for (;;) {
+      const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${bodyLimitArg} };
+      const page = await this.${list}(requestBody${callQuery});
+      const rows = ${rows};
+      for (const row of rows) yield row;
+      const next: unknown = ${next};
+      if (next == null || String(next) === "" || rows.length === 0) break;
+      const key = String(next);
+      if (seenCursors.has(key)) break;
+      seenCursors.add(key);
+      cursor = ${coerce("next", cursorKind, true)};
+    }
+  }
+
+${pageWrap}`;
+  }
   const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(query${queryOptional}: ${pageQuery}): Promise<Array<${item}>> {
     const rows: Array<${item}> = [];
     for await (const row of this.${id}(query)) rows.push(row);
@@ -1754,7 +1832,7 @@ ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
 ${pageWrap}`;
 }
 
-function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean, asyncMode = false): string {
+function pyListAllFn(op: Operation, api: ApiIR, sanitize: boolean, ids: Map<string, string>, resourceName: string, pep604: boolean, bodyTypeName?: string, asyncMode = false): string {
   const id = pagerMethodId(op, "py", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "py", sanitize, ids, resourceName, "deprecated");
   const list = methodId(op, "py", sanitize, ids, resourceName);
@@ -1789,6 +1867,91 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
     const pad = " ".repeat(indent);
     return asyncMode ? `${pad}for row in rows:\n${pad}    yield row` : `${pad}yield from rows`;
   };
+  if (op.pagination?.location === "body") {
+    const bodyObject = asObject(op.body ?? { kind: "any" }, api.schemas);
+    const bodyType = bodyTypeName ?? "dict[str, object]";
+    const bodyRequired = Boolean(bodyObject?.required.length);
+    const bodyAnnotation = bodyRequired ? bodyType : pyOptional(bodyType, pep604);
+    const bodyDefault = bodyRequired ? "" : " = None";
+    const extraQuery = op.queryParams.length ? `, ${queryArg}` : "";
+    const callQuery = op.queryParams.length ? ", query" : "";
+    const wrap = asyncMode
+      ? `
+
+    ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+        return [row async for row in self.${id}(body${callQuery})]`
+      : `
+
+    ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+        return list(self.${id}(body${callQuery}))`;
+    const bodyLimitRead = limitKey ? `        limit = template.get(${JSON.stringify(limitKey)}, 100)\n` : "";
+    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
+    if (style === "page") {
+      const advance = op.pagination.cursorPath
+        ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            if not rows or nxt is None:
+                break
+            try:
+                next_page = int(nxt)
+            except (TypeError, ValueError):
+                break
+            if next_page <= page_no:
+                break
+            page_no = next_page`
+        : `            if not rows:
+                break
+            page_no += 1`;
+      return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+        template = dict(body or {})
+        try:
+            page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            page_no = 1
+        if page_no < 1:
+            page_no = 1
+${bodyLimitRead}        while True:
+            request_body = {**template, ${JSON.stringify(cursorKey)}: page_no${bodyLimitArg}}
+            page = ${awaitList}self.${list}(request_body${callQuery})
+            rows = ${rows}
+${yieldRows(12)}
+${advance}${wrap}`;
+    }
+    if (style === "offset") {
+      return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+        template = dict(body or {})
+        try:
+            offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            offset = 0
+${bodyLimitRead}        while True:
+            request_body = {**template, ${JSON.stringify(cursorKey)}: offset${bodyLimitArg}}
+            page = ${awaitList}self.${list}(request_body${callQuery})
+            rows = ${rows}
+${yieldRows(12)}
+            if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
+                break
+            if not rows:
+                break${pyShortPageStop}
+            offset += len(rows)${wrap}`;
+    }
+    return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+        template = dict(body or {})
+        cursor = template.get(${JSON.stringify(cursorKey)})
+        seen_cursors = set() if cursor is None else {str(cursor)}
+${bodyLimitRead}        while True:
+            request_body = {**template, ${JSON.stringify(cursorKey)}: cursor${bodyLimitArg}}
+            page = ${awaitList}self.${list}(request_body${callQuery})
+            rows = ${rows}
+${yieldRows(12)}
+            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
+            if nxt is None or nxt == "" or not rows:
+                break
+            cursor_key = str(nxt)
+            if cursor_key in seen_cursors:
+                break
+            seen_cursors.add(cursor_key)
+            cursor = nxt${wrap}`;
+  }
   const noQuery = !op.pagination && !op.queryParams.length;
   const wrap = noQuery
     ? asyncMode
@@ -2130,7 +2293,7 @@ ${bodyLines}
       .filter((op) => isPageable(op, api.schemas))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
+        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), namedBody(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
       }),
   );
   const streamIterators = api.resources.flatMap((resource) =>
@@ -2174,15 +2337,18 @@ ${bodyLines}
     for (const list of lists) {
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const queryType = namedQuery(list.resource, list.op, alias);
-      const optional = list.op.queryParams.some((param) => param.required) ? "" : "?";
+      const bodyType = namedBody(list.resource, list.op, alias);
+      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const optional = list.op.pagination?.location === "body"
+        ? (bodyObject?.required.length ? "" : "?")
+        : (list.op.queryParams.some((param) => param.required) ? "" : "?");
       const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response"));
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagers);
-      fields.push(queryType
-        ? `    ${primary}: (query${optional}: ${queryType}) => AsyncGenerator<${item}>;`
-        : `    ${primary}: () => AsyncGenerator<${item}>;`);
-      if (single) fields.push(queryType
-        ? `    ${PAGER_DEPRECATED.js}: (query${optional}: ${queryType}) => Promise<Array<${item}>>;`
-        : `    ${PAGER_DEPRECATED.js}: () => Promise<Array<${item}>>;`);
+      const pagerArgs = list.op.pagination?.location === "body"
+        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query?: ${queryType}` : ""}`
+        : queryType ? `query${optional}: ${queryType}` : "";
+      fields.push(`    ${primary}: (${pagerArgs}) => AsyncGenerator<${item}>;`);
+      if (single) fields.push(`    ${PAGER_DEPRECATED.js}: (${pagerArgs}) => Promise<Array<${item}>>;`);
     }
     const streams = rows.filter(({ op }) => op.stream);
     for (const streamRow of streams) {
@@ -2220,17 +2386,23 @@ ${bodyLines}
     for (const list of lists) {
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const queryType = namedQuery(list.resource, list.op, alias);
-      const optional = list.op.queryParams.some((param) => param.required) ? "" : "?";
+      const bodyType = namedBody(list.resource, list.op, alias);
+      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const optional = list.op.pagination?.location === "body"
+        ? (bodyObject?.required.length ? "" : "?")
+        : (list.op.queryParams.some((param) => param.required) ? "" : "?");
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
       const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
-      members.push(queryType
-        ? `  readonly ${primary} = (query${optional}: ${queryType}) => this.client.${rawPrimary}(query);`
-        : `  readonly ${primary} = () => this.client.${rawPrimary}();`);
+      const pagerArgs = list.op.pagination?.location === "body"
+        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query?: ${queryType}` : ""}`
+        : queryType ? `query${optional}: ${queryType}` : "";
+      const pagerNames = list.op.pagination?.location === "body"
+        ? `body${queryType ? ", query" : ""}`
+        : queryType ? "query" : "";
+      members.push(`  readonly ${primary} = (${pagerArgs}) => this.client.${rawPrimary}(${pagerNames});`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
-        members.push(queryType
-          ? `  readonly ${PAGER_DEPRECATED.js} = (query${optional}: ${queryType}) => this.client.${rawDeprecated}(query);`
-          : `  readonly ${PAGER_DEPRECATED.js} = () => this.client.${rawDeprecated}();`);
+        members.push(`  readonly ${PAGER_DEPRECATED.js} = (${pagerArgs}) => this.client.${rawDeprecated}(${pagerNames});`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
@@ -2518,6 +2690,12 @@ const LEGACY_AUTH_SCHEME = ${JSON.stringify(api.authRequirements?.[0]?.schemes[0
 const AUTH_QUERY_NAMES = new Set<string>(${JSON.stringify(Object.values(compiledAuthSchemes)
     .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
     .map((scheme) => scheme.name as string))});
+const DEFAULT_BASE_URL = ${JSON.stringify(api.baseUrl)};
+
+function defaultBaseUrl(): string {
+  const runtime = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  return runtime?.env?.LOCKSTEP_BASE_URL ?? DEFAULT_BASE_URL;
+}
 
 export interface RetryContext {
   attempt: number;
@@ -2536,7 +2714,8 @@ export interface RetryPolicy {
 }
 
 export interface ClientOptions {
-  baseUrl: string;
+  /** Explicit override. Defaults to LOCKSTEP_BASE_URL, then the first OpenAPI server URL. */
+  baseUrl?: string;
   /** Compatibility credential mapped to the operation's compiled default auth scheme. */
   token?: string;
   /** One provider for a single-scheme API, or providers keyed by OpenAPI security scheme name. */
@@ -2878,12 +3057,12 @@ ${stream ? "  /** Id of the last SSE event yielded. Pass it back as Last-Event-I
   raw: {
 ${rawFields.join("\n")}
   };
-  private options: ClientOptions;
-  constructor(options: ClientOptions) {
+  private options: ClientOptions & { baseUrl: string };
+  constructor(options: ClientOptions = {}) {
     if (options.maxRetries !== undefined && (!Number.isInteger(options.maxRetries) || options.maxRetries < 0)) throw new TypeError("maxRetries must be a non-negative integer");
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new TypeError("timeout must be a positive number");
     if (options.fetch && options.transport) throw new TypeError("provide fetch or transport, not both");
-    this.options = options;
+    this.options = { ...options, baseUrl: options.baseUrl ?? defaultBaseUrl() };
     this.raw = {
 ${rawBindings.join("\n")}
     };
@@ -3353,8 +3532,16 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     const body = resolveSchema(op.body, api.schemas);
     return body.kind === "any" ? body : { ...body, nullable: false };
   };
-  const pyBodyType = (op: Operation, rendered: string): string => pyUnion([
-    rendered,
+  const pyWireBodyTypes = new Map<Operation, string>();
+  const pyWireBodyType = (op: Operation, alias: string): string => {
+    const cached = pyWireBodyTypes.get(op);
+    if (cached) return cached;
+    const rendered = pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
+    pyWireBodyTypes.set(op, rendered);
+    return rendered;
+  };
+  const pyBodyType = (op: Operation, alias: string): string => pyUnion([
+    pyWireBodyType(op, alias),
     ...(nullableBody(op) ? ["JsonNull"] : []),
     ...(op.bodyRequired ? [] : ["_NotGiven"]),
   ], pep604);
@@ -3396,7 +3583,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         const args = [
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
+          ...(op.body ? [`body: ${pyBodyType(op, opAlias)}${pyBodyDefault(op)}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -3442,23 +3629,30 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => isPageable(op, api.schemas))
-      .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, false)),
+      .map((op) => {
+        const alias = aliasName(aliasesMap, resource, op);
+        return pyListAllFn(op, api, sanitize, ids, resource.name, pep604, op.body ? pyWireBodyType(op, alias) : undefined, false);
+      }),
   );
   const asyncListAll = api.resources.flatMap((resource) =>
     resource.operations
       .filter((op) => isPageable(op, api.schemas))
-      .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
+      .map((op) => {
+        const alias = aliasName(aliasesMap, resource, op);
+        return pyListAllFn(op, api, sanitize, ids, resource.name, pep604, op.body ? pyWireBodyType(op, alias) : undefined, true);
+      }),
   );
   const pyStreamHelpers = (asyncMode: boolean) =>
     api.resources.flatMap((resource) =>
       resource.operations.filter((op) => op.stream).map((op) => {
+        const alias = aliasName(aliasesMap, resource, op);
         const pathNames = sanitize
           ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
           : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
         const args = [
           "self",
           ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, undefined, op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
+          ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -3652,10 +3846,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
           ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
           : bodyBag);
       } else {
-        const rendered = bodySchema.kind === "object" && bodySchema.additional
-          ? "dict[str, object]"
-          : pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
-        args.push(`body: ${pyBodyType(op, rendered)}${pyBodyDefault(op)}`);
+        args.push(`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`);
         callArgs.push("body");
       }
     }
@@ -3690,7 +3881,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
       const args = [
         "self",
         ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
+        ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
         ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
         ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
         ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -3757,14 +3948,24 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const primary = uniqueIdent(nsPagerName("py", alias, single), usedPagers);
       const rawPrimary = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
-      members.push(`    def ${primary}(self, *, query: ${opt("dict[str, object]")} = None) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
+      const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const bodyType = list.op.body ? pyWireBodyType(list.op, alias) : "dict[str, object]";
+      const bodyRequired = Boolean(bodyObject?.required.length);
+      const bodyArg = bodyRequired ? `body: ${bodyType}` : `body: ${opt(bodyType)} = None`;
+      const args = list.op.pagination?.location === "body"
+        ? `${bodyArg}${list.op.queryParams.length ? `, *, query: ${opt("dict[str, object]")} = None` : ""}`
+        : `*, query: ${opt("dict[str, object]")} = None`;
+      const names = list.op.pagination?.location === "body"
+        ? `body${list.op.queryParams.length ? ", query" : ""}`
+        : "query";
+      members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
         """Iterate through every item returned by this resource."""
-        return self._client.${rawPrimary}(query)`);
+        return self._client.${rawPrimary}(${names})`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
-        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, *, query: ${opt("dict[str, object]")} = None) -> list[object]:
+        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, ${args}) -> list[object]:
         """Collect every item from the generated paginator."""
-        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(query)`);
+        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(${names})`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
@@ -3802,7 +4003,7 @@ ${members.join("\n\n")}`;
       const args = [
         "self",
         ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-        ...(op.body ? [`body: ${pyBodyType(op, pyType(pyWireBodySchema(op), typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined))}${pyBodyDefault(op)}`] : []),
+        ...(op.body ? [`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`] : []),
         ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
         ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
         ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -4739,7 +4940,7 @@ ${pyWithRawContainer(true)}
 class ${className}:
     """Synchronous generated client for ${escapePyDoc(api.name)}."""
 
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AuthConfig")} = None, http_client: ${opt("httpx.Client")} = None, backoff: ${opt("Backoff")} = None, sleep: ${opt("Sleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
+    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AuthConfig")} = None, http_client: ${opt("httpx.Client")} = None, backoff: ${opt("Backoff")} = None, sleep: ${opt("Sleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
         if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
             raise TypeError("max_retries must be a non-negative integer")
         if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
@@ -4749,7 +4950,7 @@ class ${className}:
         self._validate = validate
         self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
-        self.base_url: str = base_url.rstrip("/")
+        self.base_url: str = (base_url if base_url is not None else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}).rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self._auth = auth
         self._http = http_client if http_client is not None else httpx.Client(follow_redirects=False)
@@ -4989,7 +5190,7 @@ ${syncStreamHelpers.join("\n\n")}
 class ${asyncClassName}:
     """Asynchronous generated client for ${escapePyDoc(api.name)}."""
 
-    def __init__(self, base_url: str, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AsyncAuthConfig")} = None, http_client: ${opt("httpx.AsyncClient")} = None, backoff: ${opt("AsyncBackoff")} = None, sleep: ${opt("AsyncSleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
+    def __init__(self, base_url: ${opt("str")} = None, token: ${opt("str")} = None, max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None, validate: bool = False, strict_response_validation: bool = False, headers: ${opt("dict[str, str]")} = None, auth: ${opt("AsyncAuthConfig")} = None, http_client: ${opt("httpx.AsyncClient")} = None, backoff: ${opt("AsyncBackoff")} = None, sleep: ${opt("AsyncSleep")} = None, max_elapsed_time: ${opt("float")} = None) -> None:
         if max_retries is not None and (not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0):
             raise TypeError("max_retries must be a non-negative integer")
         if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
@@ -4999,7 +5200,7 @@ class ${asyncClassName}:
         self._validate = validate
         self._strict_response_validation = strict_response_validation
         self._default_headers = headers or {}
-        self.base_url: str = base_url.rstrip("/")
+        self.base_url: str = (base_url if base_url is not None else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}).rstrip("/")
         self._token = os.environ.get("LOCKSTEP_TOKEN") if token is None else (token or None)
         self._auth = auth
         self._http = http_client if http_client is not None else httpx.AsyncClient(follow_redirects=False)
@@ -7217,16 +7418,20 @@ def json_default(value):
     raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")
 
 
+def json_value(value):
+    return json.loads(json.dumps(value, default=json_default, sort_keys=True, separators=(",", ":")))
+
+
 CHECK_AUTH = ${checkAuthPy}
 server, thread = start_check_server()
 base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
 try:
     with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
         ${runnablePy}
-        actual_json = json.dumps(row, default=json_default, sort_keys=True, separators=(",", ":"))
-        if CHECKING and actual_json != json.dumps(EXPECTED, sort_keys=True, separators=(",", ":")):
+        actual = json_value(row)
+        if CHECKING and actual != EXPECTED:
             raise RuntimeError("quickstart result did not match the generated check oracle")
-        print(actual_json)
+        print(json.dumps(actual, sort_keys=True, separators=(",", ":")))
 finally:
     if server:
         server.shutdown()
@@ -7251,6 +7456,10 @@ def json_default(value):
     raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")
 
 
+def json_value(value):
+    return json.loads(json.dumps(value, default=json_default, sort_keys=True, separators=(",", ":")))
+
+
 async def main():
     CHECK_AUTH = ${checkAuthPy}
     server, thread = start_check_server()
@@ -7258,10 +7467,10 @@ async def main():
     try:
         async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
             ${runnableAsyncPy}
-            actual_json = json.dumps(row, default=json_default, sort_keys=True, separators=(",", ":"))
-            if CHECKING and actual_json != json.dumps(EXPECTED, sort_keys=True, separators=(",", ":")):
+            actual = json_value(row)
+            if CHECKING and actual != EXPECTED:
                 raise RuntimeError("quickstart result did not match the generated check oracle")
-            print(actual_json)
+            print(json.dumps(actual, sort_keys=True, separators=(",", ":")))
     finally:
         if server:
             server.shutdown()

@@ -85,6 +85,8 @@ export type PaginationStyle = "cursor" | "page" | "offset";
 export interface Pagination {
   style: PaginationStyle;
   param: string;
+  /** Where the declared continuation parameter is carried. Absent means query for older IR. */
+  location?: "query" | "body";
   limitParam?: string;
   itemsPath?: string;
   cursorPath?: string;

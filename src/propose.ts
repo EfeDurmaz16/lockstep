@@ -458,6 +458,16 @@ function paginationScenario(
   // client used to forward it, while the semantic SDK correctly exposes only
   // modeled inputs, which made generated-vs-HTTP checks disagree by construction.
   const limitQuery = paging.limitParam ? { [paging.limitParam]: 2 } : {};
+  const pageInput = (
+    values: Record<string, string | number | boolean | undefined>,
+  ): Pick<ScenarioStep, "body" | "query"> => {
+    if (paging.location !== "body") return { query: values };
+    const required = todoBody(list);
+    const base = required && typeof required === "object" && !Array.isArray(required)
+      ? required as Record<string, unknown>
+      : {};
+    return { body: { ...base, ...values } };
+  };
   if (paging.style === "page") {
     return candidate({
       name: `list-${resource.name}-page-2`,
@@ -470,13 +480,13 @@ function paginationScenario(
         {
           operation,
           name: `list ${resource.name} page 1`,
-          query: { ...limitQuery, [paging.param]: 1 },
+          ...pageInput({ ...limitQuery, [paging.param]: 1 }),
           walkPages: 3,
         },
         {
           operation,
           name: `list ${resource.name} page 2`,
-          query: { ...limitQuery, [paging.param]: 2 },
+          ...pageInput({ ...limitQuery, [paging.param]: 2 }),
         },
       ],
     });
@@ -495,13 +505,13 @@ function paginationScenario(
         {
           operation,
           name: `list ${resource.name} page 1`,
-          query: limitQuery,
+          ...pageInput(limitQuery),
           walkPages: 3,
         },
         {
           operation,
           name: `list ${resource.name} page 2`,
-          query: { ...limitQuery, [paging.param]: 2 },
+          ...pageInput({ ...limitQuery, [paging.param]: 2 }),
         },
       ],
     });
@@ -521,7 +531,7 @@ function paginationScenario(
         {
           operation,
           name: `list ${resource.name} page 1`,
-          query: limitQuery,
+          ...pageInput(limitQuery),
           walkPages: 3,
         },
       ],
@@ -538,14 +548,14 @@ function paginationScenario(
       {
         operation,
         name: `list ${resource.name} page 1`,
-        query: limitQuery,
+        ...pageInput(limitQuery),
         capture: { cursor: paging.cursorPath },
         walkPages: 3,
       },
       {
         operation,
         name: `list ${resource.name} page 2`,
-        query: { ...limitQuery, [paging.param]: "$cursor" },
+        ...pageInput({ ...limitQuery, [paging.param]: "$cursor" }),
       },
     ],
   });
