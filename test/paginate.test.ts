@@ -102,7 +102,7 @@ function runGeneratedPython(
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 client = sdk.${className}(${JSON.stringify(baseUrl)})
-print(json.dumps(list(client.things.paginate({"limit": 1}))))
+print(json.dumps(list(client.things.paginate(query={"limit": 1}))))
 `);
   return new Promise((resolvePromise, reject) => {
     const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
@@ -617,11 +617,11 @@ describe("cursor zero and repeated cursor termination", () => {
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
 def sync_rows():
-    return [row["id"] for row in sdk.${className}(${JSON.stringify(server.url)}).things.paginate({"limit": 1})]
+    return [row["id"] for row in sdk.${className}(${JSON.stringify(server.url)}).things.paginate(query={"limit": 1})]
 
 async def async_rows():
     client = sdk.Async${className}(${JSON.stringify(server.url)})
-    return [row["id"] async for row in client.things.paginate({"limit": 1})]
+    return [row["id"] async for row in client.things.paginate(query={"limit": 1})]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -645,7 +645,7 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
       expect(await collect(new Client({ baseUrl: server.url }).things.paginate({ limit: 2 }))).toEqual(["first", "second"]);
       const shortPython = await runPythonProbe(dir, `import json, sdk
 client = sdk.${className}(${JSON.stringify(server.url)})
-print(json.dumps([row["id"] for row in client.things.paginate({"limit": 2})]))
+print(json.dumps([row["id"] for row in client.things.paginate(query={"limit": 2})]))
 `);
       expect(shortPython.status, shortPython.stderr).toBe(0);
       expect(JSON.parse(shortPython.stdout)).toEqual(["first", "second"]);

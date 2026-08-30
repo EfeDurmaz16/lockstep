@@ -21,6 +21,7 @@ const SPEC = JSON.stringify({
             "application/json": {
               schema: {
                 type: "object",
+                additionalProperties: false,
                 required: ["email"],
                 properties: {
                   email: { type: "string" },

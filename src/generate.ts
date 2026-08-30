@@ -45,6 +45,13 @@ const GENERATED_ERROR_TYPES = [
 const JS_CLIENT_MEMBERS = new Set(["request", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
 const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
+const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
+const PY_OPERATION_CONTROL_NAMES = new Set([
+  "body", "query", "headers", "cookies", "max_retries", "timeout", "idempotency_key", "last_event_id",
+]);
+const PYDANTIC_MODEL_RESERVED = new Set([
+  "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
+]);
 // The Go client's struct fields and transport method; an operation named after one
 // (an OAuth "Token" endpoint) must not shadow them.
 const GO_CLIENT_MEMBERS = new Set(["BaseURL", "Token", "HTTP", "request"]);
@@ -241,7 +248,9 @@ function pascalTypeName(raw: string): string {
 }
 
 function schemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...TS_TYPE_RESERVED]);
+  const reserved = new Set([
+    ...GENERATED_ERROR_TYPES, clientClassName(api), "Upload", "UploadValue", "RequestOptions", ...TS_TYPE_RESERVED,
+  ]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -421,7 +430,12 @@ function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry
 }
 
 function pySchemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set([...GENERATED_ERROR_TYPES, clientClassName(api), ...PY_TYPE_RESERVED]);
+  const reserved = new Set([
+    ...GENERATED_ERROR_TYPES,
+    clientClassName(api), asyncClientClassName(api),
+    "RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN",
+    ...PY_TYPE_RESERVED,
+  ]);
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
@@ -744,7 +758,7 @@ function resourceAlias(
 ): string {
   if (op.graphql) return aliasIdent(op.graphql.field, lang);
   const named = nameOperation(op, naming);
-  return lang === "py" ? pyIdent(named.method) : named.method;
+  return aliasIdent(named.method, lang);
 }
 
 function lastPathHint(op: Operation): string {
@@ -763,7 +777,7 @@ function compactPathIdent(path: string): string {
 }
 
 function aliasIdent(raw: string, lang: "js" | "py"): string {
-  return lang === "py" ? pyIdent(raw) : jsIdent(raw);
+  return lang === "py" ? pyIdent(camelToSnake(raw)) : jsIdent(raw);
 }
 
 /** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
@@ -816,8 +830,6 @@ function uniqueIdent(base: string, used: Set<string>): string {
 }
 
 function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean, naming?: NamingOverlay): Map<string, string> {
-  const planned = surfacePlans.get(api);
-  if (planned) return new Map(lang === "js" ? planned.tsIds : planned.pyIds);
   const used = new Set(
     [
       ...(lang === "js" ? JS_CLIENT_MEMBERS : PY_CLIENT_MEMBERS),
@@ -845,8 +857,8 @@ function methodId(op: Operation, lang: "js" | "py", sanitize: boolean, ids?: Map
   return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
 }
 
-function uniqueParamNames(params: { name: string }[], ident: (raw: string) => string): string[] {
-  const used = new Set<string>();
+function uniqueParamNames(params: { name: string }[], ident: (raw: string) => string, reserved: Iterable<string> = []): string[] {
+  const used = new Set<string>(reserved);
   return params.map((param) => uniqueIdent(ident(param.name), used));
 }
 
@@ -875,25 +887,25 @@ export interface SurfacePlan {
   readonly operations: readonly SurfaceOperationPlan[];
 }
 
-interface InternalSurfacePlan extends SurfacePlan {
-  readonly tsIds: ReadonlyMap<string, string>;
-  readonly pyIds: ReadonlyMap<string, string>;
-  readonly tsAliases: ReadonlyMap<string, string>;
-  readonly pyAliases: ReadonlyMap<string, string>;
-}
-
-const surfacePlans = new WeakMap<ApiIR, InternalSurfacePlan>();
-
-function surfaceResourceClassNames(names: string[], lang: "js" | "py"): Map<string, string> {
+function surfaceResourceClassNames(api: ApiIR, names: string[], lang: "js" | "py"): Map<string, { sync: string; async?: string }> {
+  const schemaNames = lang === "js" ? schemaAliases(api).values() : pySchemaAliases(api).values();
   const used = new Set<string>([
+    ...schemaNames,
     ...GENERATED_ERROR_TYPES,
     "Upload",
+    "UploadValue",
     "RequestOptions",
+    "RawAPI",
+    "AsyncRawAPI",
+    clientClassName(api),
+    asyncClientClassName(api),
   ]);
-  const out = new Map<string, string>();
+  const out = new Map<string, { sync: string; async?: string }>();
   for (const name of names) {
     const base = `${pascalTypeName(name)}Resource`;
-    out.set(name, uniqueIdent(lang === "py" ? pyIdent(base) : jsIdent(base), used));
+    const sync = uniqueIdent(lang === "py" ? pyIdent(base) : jsIdent(base), used);
+    const asyncName = lang === "py" ? uniqueIdent(`Async${sync}`, used) : undefined;
+    out.set(name, Object.freeze({ sync, ...(asyncName ? { async: asyncName } : {}) }));
   }
   return out;
 }
@@ -904,16 +916,14 @@ export function buildSurfacePlan(
   sanitize = true,
   naming?: NamingOverlay,
 ): SurfacePlan {
-  const prior = surfacePlans.get(api);
-  if (prior) return prior;
   const tsIds = methodIds(api, "js", sanitize, naming);
   const pyIds = methodIds(api, "py", sanitize, naming);
   const tsAliases = resourceAliasMaps(api, "js", sanitize, tsIds, naming);
   const pyAliases = resourceAliasMaps(api, "py", sanitize, pyIds, naming);
   const tsResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "js", naming, resource.name))))];
   const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
-  const tsClasses = surfaceResourceClassNames(tsResources, "js");
-  const pyClasses = surfaceResourceClassNames(pyResources, "py");
+  const tsClasses = surfaceResourceClassNames(api, tsResources, "js");
+  const pyClasses = surfaceResourceClassNames(api, pyResources, "py");
   const operations = api.resources.flatMap((resource) => resource.operations.map((op): SurfaceOperationPlan => {
     const key = opKey(resource, op);
     const tsResource = surfaceNs(op, "js", naming, resource.name);
@@ -928,12 +938,12 @@ export function buildSurfacePlan(
       sourceResource: resource.name,
       raw: Object.freeze({ ts: tsIds.get(key) ?? jsIdent(op.id), py: pyIds.get(key) ?? pyIdent(op.id) }),
       semantic: Object.freeze({
-        ts: Object.freeze({ resource: tsResource, method: tsMethod, resourceClass: tsClasses.get(tsResource) ?? "ApiResource" }),
+        ts: Object.freeze({ resource: tsResource, method: tsMethod, resourceClass: tsClasses.get(tsResource)?.sync ?? "ApiResource" }),
         py: Object.freeze({
           resource: pyResource,
           method: pyMethod,
-          resourceClass: pyClasses.get(pyResource) ?? "ApiResource",
-          asyncResourceClass: `Async${pyClasses.get(pyResource) ?? "ApiResource"}`,
+          resourceClass: pyClasses.get(pyResource)?.sync ?? "ApiResource",
+          asyncResourceClass: pyClasses.get(pyResource)?.async ?? "AsyncApiResource",
         }),
       }),
       cli: Object.freeze({ resource: tsResource, command: tsMethod }),
@@ -941,15 +951,10 @@ export function buildSurfacePlan(
       docs: Object.freeze({ resource: tsResource, method: tsMethod }),
     });
   }));
-  const plan: InternalSurfacePlan = Object.freeze({
+  const plan: SurfacePlan = Object.freeze({
     version: 1,
     operations: Object.freeze(operations),
-    tsIds,
-    pyIds,
-    tsAliases,
-    pyAliases,
   });
-  surfacePlans.set(api, plan);
   return plan;
 }
 
@@ -977,8 +982,6 @@ function resourceAliasMaps(
   _ids: Map<string, string>,
   naming?: NamingOverlay,
 ): Map<string, string> {
-  const planned = surfacePlans.get(api);
-  if (planned) return new Map(lang === "js" ? planned.tsAliases : planned.pyAliases);
   const out = new Map<string, string>();
   const usedByNs = new Map<string, Set<string>>();
   const rows: Array<{ resource: Resource; op: Operation; ns: string }> = [];
@@ -1038,7 +1041,7 @@ function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gql
   // name it; the SDL front end already grouped ops by the type graph.
   const resource = op.graphql && gqlResource ? gqlResource : nameOperation(op, naming).resource;
   return lang === "py"
-    ? reserveClientMember(pyIdent(resource), PY_CLIENT_MEMBERS)
+    ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
     : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
 }
 
@@ -1264,7 +1267,9 @@ function tsOpContract(
   typeAliases: Map<string, string>,
   named?: { query?: string; body?: string; response?: string; hoist?: Hoist },
 ): { params: string; names: string[]; pathNames: string[]; pathNameMap: Map<string, string>; ret: string } {
-  const pathNames = sanitize ? uniqueParamNames(op.pathParams, jsIdent) : op.pathParams.map((param) => param.name);
+  const pathNames = sanitize
+    ? uniqueParamNames(op.pathParams, jsIdent, TS_OPERATION_CONTROL_NAMES)
+    : uniqueParamNames(op.pathParams, (name) => name, TS_OPERATION_CONTROL_NAMES);
   const pathNameMap = new Map(op.pathParams.map((param, i) => [param.name, pathNames[i] ?? param.name]));
   const pathArgs = op.pathParams.map((param, i) => `${pathNames[i] ?? param.name}: ${tsType(param.schema, typeAliases)}`).join(", ");
   const extra: string[] = [];
@@ -1912,7 +1917,11 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       streamIds.set(op, uniqueIdent(`${methodId(op, "js", sanitize, ids, resource.name)}Iterator`, streamUsed));
     }
   }
-  const paramUsed = new Set<string>([...typeAliases.values(), "RequestOptions", "ApiError", className, "T"]);
+  const paramUsed = new Set<string>([
+    ...typeAliases.values(),
+    ...surfacePlan.operations.map((row) => row.semantic.ts.resourceClass),
+    "RequestOptions", "ApiError", className, "T",
+  ]);
   const reg = newTypeRegistry(paramUsed);
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitTsTypes(api, typeAliases, reg);
@@ -2727,7 +2736,12 @@ ${pyApplyAuth(api)}
   const pyValidationTables = kitValidationTables(api);
   const pyValidationHelper = pyValidationTables ? pyValidationSource(pyValidationTables) : "";
   const aliasesMap = resourceAliasMaps(api, "py", sanitize, ids, naming);
-  const reg = newTypeRegistry(new Set([...typeAliases.values(), ...PY_TYPE_RESERVED, "ApiError", className, `Async${className}`]));
+  const reg = newTypeRegistry(new Set([
+    ...typeAliases.values(),
+    ...surfacePlan.operations.flatMap((row) => [row.semantic.py.resourceClass, row.semantic.py.asyncResourceClass]),
+    ...PY_TYPE_RESERVED,
+    "ApiError", className, `Async${className}`, "RawAPI", "AsyncRawAPI",
+  ]));
   // Rendered first so a component's nested shapes claim their names before any operation does.
   const schemaTypes = emitPyTypes(api, typeAliases, pep604, reg);
   const pyRoot = (op: Operation, alias: string) => `${pascalTypeName(surfaceNs(op, "py", naming, gqlResourceOf(api, op)))}${pascalTypeName(alias)}`;
@@ -2762,7 +2776,9 @@ ${pyApplyAuth(api)}
       orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
         const id = methodId(op, "py", sanitize, ids, resource.name);
         const opAlias = aliasName(aliasesMap, resource, op);
-        const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((p) => p.name);
+        const pathNames = sanitize
+          ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+          : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
         const pathNameMap = new Map(op.pathParams.map((p, i) => [p.name, pathNames[i] ?? p.name]));
         const args = [
           "self",
@@ -2818,7 +2834,9 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const pyStreamHelpers = (asyncMode: boolean) =>
     api.resources.flatMap((resource) =>
       resource.operations.filter((op) => op.stream).map((op) => {
-        const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((param) => param.name);
+        const pathNames = sanitize
+          ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+          : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
         const args = [
           "self",
           ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
@@ -2875,8 +2893,8 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const asyncStreamHelpers = pyStreamHelpers(true);
 
   const pyGroups = groupSurfaceEntries(api, "py", naming, resolved.conventionalOrder);
-  const responseModels = new Map<string, string>();
-  const modelNames = new Set<string>([...typeAliases.values(), ...reg.types.keys(), ...PY_TYPE_RESERVED, className, `Async${className}`]);
+  const responseModels = new Map<string, { name: string; nullable: boolean }>();
+  const modelNames = reg.used;
   const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
     if (op.stream) return [];
     const schema = resolveSchema(op.success, api.schemas);
@@ -2885,10 +2903,12 @@ ${qualifiesForValidation(op) ? `        if self._validate:
     const alias = aliasName(aliasesMap, resource, op);
     const base = planned.semantic.py.resourceClass.replace(/Resource$/, "");
     const model = uniqueIdent(`${base}${pascalTypeName(alias)}ResponseModel`, modelNames);
-    responseModels.set(opKey(resource, op), model);
-    const usedFields = new Set<string>();
+    responseModels.set(opKey(resource, op), { name: model, nullable: schema.nullable });
+    const usedFields = new Set<string>(PYDANTIC_MODEL_RESERVED);
     const fields = Object.entries(schema.properties).map(([wire, field]) => {
-      const attr = uniqueIdent(pyIdent(wire), usedFields);
+      const candidate = pyIdent(wire);
+      const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
+      const attr = uniqueIdent(safe, usedFields);
       const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
       const required = schema.required.includes(wire);
       const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
@@ -2902,17 +2922,13 @@ ${qualifiesForValidation(op) ? `        if self._validate:
 ${fields.length ? fields.join("\n") : "    pass"}
 
     def __getitem__(self, key: str) -> object:
-        return self.model_dump(by_alias=True)[key]
-
-    def get(self, key: str, default: object = None) -> object:
-        return self.model_dump(by_alias=True).get(key, default)
-
-    def items(self):
-        return self.model_dump(by_alias=True).items()`];
+        return self.model_dump(by_alias=True)[key]`];
   }));
 
   const pySemanticContract = (op: Operation, alias: string) => {
-    const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((param) => param.name);
+    const pathNames = sanitize
+      ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+      : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
     const args: string[] = [
       "self",
       ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
@@ -2928,7 +2944,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
     ): string | undefined => {
       if (!params.length) return undefined;
       const entries = params.map((param) => {
-        const name = uniqueIdent(pyIdent(param.name), used);
+        const name = uniqueIdent(aliasIdent(param.name, "py"), used);
         const rendered = fieldType(param);
         args.push(param.required
           ? `${name}: ${rendered}`
@@ -2945,7 +2961,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
 
     if (op.body) {
       const bodySchema = resolveSchema(op.body, api.schemas);
-      if (bodySchema.kind === "object") {
+      if (bodySchema.kind === "object" && !bodySchema.additional && Object.keys(bodySchema.properties).length > 0) {
         const optionalBody = op.method === "get" || gqlOptionalBody(op);
         const fields = Object.entries(bodySchema.properties).map(([name, schema]) => ({
           name,
@@ -2964,15 +2980,19 @@ ${fields.length ? fields.join("\n") : "    pass"}
         )) ?? "{}";
         callArgs.push(optionalBody ? `${bodyBag} if ${bodyBag} else None` : bodyBag);
       } else {
-        const rendered = pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
+        const rendered = bodySchema.kind === "object" && bodySchema.additional
+          ? (bodySchema.nullable ? opt("dict[str, object]") : "dict[str, object]")
+          : pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined);
         args.push(`body: ${rendered}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`);
         callArgs.push("body");
       }
     }
     const query = bag("query", op.queryParams, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (query) callArgs.push(query);
-    const headers = bag("headers", op.headerParams, (param) => pyType(param.schema, typeAliases, false, pep604));
+    const semanticHeaders = op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER);
+    const headers = bag("headers", semanticHeaders, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (headers) callArgs.push(headers);
+    else if (op.headerParams.length) callArgs.push("None");
     const cookies = bag("cookies", op.cookieParams, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (cookies) callArgs.push(cookies);
     args.push(
@@ -2991,7 +3011,9 @@ ${fields.length ? fields.join("\n") : "    pass"}
     const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
       const alias = aliasName(aliasesMap, resource, op);
       const raw = planFor(resource, op).raw.py;
-      const pathNames = sanitize ? uniqueParamNames(op.pathParams, pyIdent) : op.pathParams.map((param) => param.name);
+      const pathNames = sanitize
+        ? uniqueParamNames(op.pathParams, pyIdent, PY_OPERATION_CONTROL_NAMES)
+        : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
       const args = [
         "self",
         ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
@@ -3035,12 +3057,12 @@ ${members.join("\n\n")}`;
       const contract = pySemanticContract(op, alias);
       const model = responseModels.get(opKey(resource, op));
       const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      const returnType = model ?? rawReturn;
+      const returnType = model ? (model.nullable ? opt(model.name) : model.name) : rawReturn;
       const invoke = `self._client.raw.${planned.raw.py}(${contract.callArgs.join(", ")})`;
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       const body = model
-        ? `${setup}        data = ${call}\n        return ${model}.model_validate(data, strict=self._client._strict_response_validation)`
+        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        return ${model.name}.model_validate(data, strict=self._client._strict_response_validation)`
         : `${setup}        return ${call}`;
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
@@ -5925,7 +5947,6 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const naming = namingFromLock(api, options?.lockfile, options?.naming);
   setLockForAliases(api, options?.lockfile);
   const lock = buildLockfile(api, { naming: options?.naming, lockfile: options?.lockfile });
-  surfacePlans.delete(api);
   // The written lock pins the surfaces' final aliases; computing the maps here
   // is deterministic and identical to what the emitters below derive.
   {
@@ -5933,7 +5954,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     const pyAliases = resourceAliasMaps(api, "py", sanitize, methodIds(api, "py", sanitize, naming), naming);
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
-  const surfacePlan = buildSurfacePlan(api, sanitize, naming) as InternalSurfacePlan;
+  const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const files: Record<string, string> = {
     "sdk.ts": generateTsSdk(api, sanitize, naming, options?.style, lock),
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),

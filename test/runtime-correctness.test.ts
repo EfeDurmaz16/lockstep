@@ -279,19 +279,19 @@ spec.loader.exec_module(sdk)
 client = sdk.BinaryClient(${JSON.stringify(server.url)}, headers={"content-type": "application/json"})
 tokens = iter(["collision", "safe"])
 sdk.secrets.token_hex = lambda _: next(tokens, "safe2")
-client.files.create(
-    inline_file=sdk.Upload(b"prefix----lockstep-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
-    referenced_file=sdk.Upload(bytes([2, 254, 3]), "ref.bin", "application/x-ref"),
-    purpose="archive",
-    auth_token="body-secret",
-)
+client.files.create(body={
+    "inline_file": sdk.Upload(b"prefix----lockstep-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
+    "referenced_file": sdk.Upload(bytes([2, 254, 3]), "ref.bin", "application/x-ref"),
+    "purpose": "archive",
+    "auth_token": "body-secret",
+})
 rejected = False
 try:
-    client.files.create(
-        inline_file=sdk.Upload(b"x", "bad\\r\\nX-Injected: yes", "application/octet-stream"),
-        referenced_file=sdk.Upload(b"y", "ref.bin", "application/octet-stream"),
-        purpose="archive",
-    )
+    client.files.create(body={
+        "inline_file": sdk.Upload(b"x", "bad\\r\\nX-Injected: yes", "application/octet-stream"),
+        "referenced_file": sdk.Upload(b"y", "ref.bin", "application/octet-stream"),
+        "purpose": "archive",
+    })
 except ValueError:
     rejected = True
 print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}))

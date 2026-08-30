@@ -189,9 +189,9 @@ describe("a retried write carries the caller's idempotency key", () => {
 for key, cls in (("order-sync", sdk.BankClient), ("order-async", sdk.AsyncBankClient)):
     for _attempt in (1, 2):
         client = cls(${JSON.stringify(bank.url)}, token="t")
-        call = client.payments.create({"amount": 1000}, {"Idempotency-Key": key})
+        call = client.payments.create(body={"amount": 1000}, idempotency_key=key)
         out.append(asyncio.run(call) if cls is sdk.AsyncBankClient else call)
-print(json.dumps(out))`,
+print(json.dumps([row.model_dump(by_alias=True) for row in out]))`,
       );
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
@@ -278,10 +278,11 @@ for cls in (sdk.BankClient, sdk.AsyncBankClient):
     for headers in (None, {"Idempotency-Key": "order-1"}):
         client = cls(${JSON.stringify(server.url)}, token="t", max_retries=3)
         try:
+            idempotency_key = headers.get("Idempotency-Key") if headers else None
             if cls is sdk.AsyncBankClient:
-                asyncio.run(client.payments.create({"amount": 1000}, headers))
+                asyncio.run(client.payments.create(body={"amount": 1000}, idempotency_key=idempotency_key))
             else:
-                client.payments.create({"amount": 1000}, headers)
+                client.payments.create(body={"amount": 1000}, idempotency_key=idempotency_key)
         except Exception as err:
             out.append(type(err).__name__)
 print(json.dumps(out))`,
