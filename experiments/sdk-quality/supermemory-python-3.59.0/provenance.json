@@ -1,0 +1,59 @@
+{
+  "apiEvidence": {
+    "sha256": "0e797efd400343300e881b2edc31d57a4377e27d929baf6c86f6f32c2d330856",
+    "source": "https://storage.googleapis.com/stainless-sdk-openapi-specs/supermemory--inc/supermemory-new-4bec4aac7a4fd11299c105dd60bc086c0aaf51d5cd0f63075efefa56bc19a67f.yml"
+  },
+  "apiId": "supermemory-v3-v4",
+  "commonOperations": [
+    "DELETE /v3/connections/{p}",
+    "DELETE /v3/documents/bulk",
+    "DELETE /v3/documents/{p}",
+    "DELETE /v4/memories",
+    "GET /v3/connections/{p}",
+    "GET /v3/connections/{p}/resources",
+    "GET /v3/documents/processing",
+    "GET /v3/documents/{p}",
+    "GET /v3/settings",
+    "PATCH /v3/documents/{p}",
+    "PATCH /v3/settings",
+    "PATCH /v4/memories",
+    "POST /v3/connections/list",
+    "POST /v3/connections/{p}",
+    "POST /v3/connections/{p}/configure",
+    "POST /v3/connections/{p}/connection",
+    "POST /v3/connections/{p}/documents",
+    "POST /v3/connections/{p}/import",
+    "POST /v3/documents",
+    "POST /v3/documents/batch",
+    "POST /v3/documents/file",
+    "POST /v3/documents/list",
+    "POST /v3/search",
+    "POST /v4/search"
+  ],
+  "format": 1,
+  "left": {
+    "artifactId": "lockstep-supermemory-python",
+    "artifactSha256": "79604333908f998ad47479facd0833d7f4f09a6e68f78f9e9b5e4dfe3e284a64",
+    "kind": "generated-sdk",
+    "language": "Python",
+    "source": "lockstep-gtm commit cdf053bb6ff37db4779fb0ab81273ee2cb99f607 kits/supermemory/sdk.py",
+    "version": "3.0.0"
+  },
+  "limitations": [
+    "This is a same-API pair, not a same-spec claim. The published SDK pipeline references the pinned API document, but its private generator configuration is unavailable.",
+    "The review set contains only the 24 operations mapped on both sides. Sixteen spec-only operations are excluded and may be intentional omissions.",
+    "This provenance supports a static source review. It records no live HTTP behavior and made no write request.",
+    "This pair is not a claim that the generated client is better than Stainless or any commercial generator."
+  ],
+  "pairId": "supermemory-python-3.59.0",
+  "relation": "same-api",
+  "right": {
+    "artifactId": "supermemory-python-official",
+    "artifactSha256": "3c66ae0fcb082241d8a600b4f8aaebe68159aee7cd24c2ce1aae533ea404bb2d",
+    "kind": "published-sdk",
+    "language": "Python",
+    "source": "https://pypi.org/project/supermemory/3.59.0/ wheel supermemory-3.59.0-py3-none-any.whl; supermemoryai/python-sdk commit 600bebede5504bd55c0cae3555b90218253da119 .stats.yml points at apiEvidence.source",
+    "version": "3.59.0"
+  },
+  "snapshotDate": "2026-08-28"
+}
