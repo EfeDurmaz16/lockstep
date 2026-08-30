@@ -4454,6 +4454,7 @@ function generateDocs(api: ApiIR): string {
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids);
+  const graphqlSource = api.source.openapi === "graphql";
   const lines = [
     `# ${api.name}`,
     "",
@@ -4531,7 +4532,7 @@ function generateDocs(api: ApiIR): string {
         example.py,
         "```",
         "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and both pass \`lockstep check\`.`,
+        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and are included in \`lockstep check\`'s sampled SDK-vs-HTTP scenarios.`,
         "",
         "Expected output from the Lockstep reference server:",
         "",
@@ -4595,11 +4596,18 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Regenerate",
     "",
-    "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
-    "When generation starts from a spec file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
+    ...(graphqlSource
+      ? [
+          "Keep the original GraphQL SDL. This output does not include a regeneration-ready GraphQL project source.",
+          "Regenerate from the original `.graphql` file, not the bundled `openapi.yaml` path.",
+        ]
+      : [
+          "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
+          "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
+        ]),
     "",
     "```bash",
-    "lockstep generate",
+    graphqlSource ? "lockstep generate /path/to/schema.graphql --out ." : "lockstep generate",
     "```",
     "",
     "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
@@ -4616,8 +4624,8 @@ function generateDocs(api: ApiIR): string {
     "",
     "On every spec change:",
     "",
-    "1. Update `openapi.yaml`.",
-    "2. `lockstep generate`",
+    graphqlSource ? "1. Update the original GraphQL SDL." : "1. Update `openapi.yaml`.",
+    graphqlSource ? "2. `lockstep generate /path/to/schema.graphql --out .`" : "2. `lockstep generate`",
     "3. `lockstep check` runs four sampled generated-kit checks against a reference server built from that spec.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
@@ -4626,7 +4634,7 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Limits",
     "",
-    "This kit ships proof. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the claim.",
+    "This kit ships sampled generated-surface checks against a spec-derived reference server. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the failed sample.",
     "",
   );
   const webhooks = api.webhooks;

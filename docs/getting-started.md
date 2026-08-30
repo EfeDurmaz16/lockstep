@@ -72,9 +72,9 @@ pnpm lockstep trust --out lockstep-trust
 pnpm lockstep diff --observe
 ```
 
-`generate` writes the kit folder: SDKs, CLI, MCP, docs, CI, `package.json`, `py.typed`, `lockstep.lock`, and a README that says how to regenerate. `polish` writes prose-only comments into that lockfile. `upgrade` applies a naming bump to frozen units only after `--accept`. That folder is theirs. It does not claim to beat a hand-written SDK.
+`generate` writes the kit folder: SDKs, CLI, an MCP-shaped dispatch module, docs, CI, `package.json`, `py.typed`, `lockstep.lock`, and a README that says how to regenerate. `polish` writes prose-only comments into that lockfile. `upgrade` applies a naming bump to frozen units only after `--accept`. That folder is theirs. It does not claim to beat a hand-written SDK.
 
-`check` starts a local reference server from the model and proves four claims. That is not a published-client audit. M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices pass. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48.
+`check` starts a spec-derived local reference server and runs four sampled generated-kit checks. That is not a published-client audit. M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices pass those sampled checks. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48.
 
 `trust` is the integrator command. It GETs the live base URL, judges the spec against the wire, and names published-SDK lag from the adapter registry. No accounts.
 

@@ -5,14 +5,14 @@ Lockstep is usable as a compiler and conformance harness. It is not proof that a
 ## Supported boundary
 
 - OpenAPI is local input. Remote `$ref` URLs are not fetched.
-- GraphQL SDL is local input to `inspect` and `serve` only. It compiles to IR and to a reference server on one POST endpoint. `generate` refuses it, because the generated surfaces still send a REST request. See DECISIONS.md, "GraphQL is a second input format".
-- TypeScript and Python execute in the four-claim harness. Go is generated output only.
+- GraphQL SDL is local input to `inspect`, `serve`, `generate`, and `check`. Generated clients send GraphQL documents and variables, and the harness applies GraphQL error semantics. The generated folder does not preserve the SDL under a regeneration-ready project path, so regenerate from the original `.graphql` file.
+- TypeScript and Python execute in the sampled-check harness. Go is generated output only.
 - `lockstep check` compares generated surfaces to a local HTTP reference server. It is not a published-client audit.
 - Customer audits need an explicit published-SDK adapter. `lockstep adapt` drafts one for human review.
 - `lockstep adapt` reads a package's shipped TypeScript declarations. It never imports or constructs the client, so lazily built resources still show up, but a package that ships no `.d.ts` is refused instead of guessed at. Pass `--exports` with a reviewed tree for those.
 - Live third-party work is GET only. Observe, trust, and patrol do not POST.
 - Generated SSE helpers read the live response as it arrives, in TypeScript and in both Python clients, with no event ceiling. `lastEventId` / `last_event_id` records the last dispatched event. Resume is explicit per call through `RequestOptions.lastEventId` in TypeScript or `last_event_id` in Python. Python `stream()` requires `with` or `async with`; `iterate()` manages cleanup for callers. GET streams with request bodies are rejected during generation because every executing surface cannot send them faithfully. The clients do not reconnect on their own, and Realtime sockets are still out of scope.
-- Generated MCP defaults to code mode with `search` and `execute`, capped at 15 catalog results. `generate.mcp: classic` emits one tool per operation and is refused above 15 operations.
+- The generated MCP-shaped dispatch module defaults to code mode with `search` and `execute`, capped at 15 catalog results. It has no JSON-RPC transport or server entrypoint. `generate.mcp: classic` emits one handler per operation and is refused above 15 operations.
 - The npm package is private. Install from this repository or a packed tarball.
 - Generated TypeScript ships source. Its export points at `sdk.ts`; there is no generated build or `dist`.
 - Claims 2 and 3 strict typecheck the generated `sdk.ts`, `cli.ts`, and `mcp.ts` as one TypeScript program. That needs node's ambient types, so `@types/node` is a runtime dependency of lockstep and resolves from the installed package rather than from the project being checked. A packed install runs the same gate the development checkout runs, and claims 2 and 3 say `strict typecheck clean` when it ran. Where the types do not resolve at all, claims 2 and 3 report `strict typecheck unavailable`, the result is FAIL, and `lockstep check` exits 1. The gate never reports green on TypeScript it did not compile. The cost is that installing lockstep puts `@types/node` in the consumer's tree; under npm's flat layout that can hoist node globals into a project that declared none.

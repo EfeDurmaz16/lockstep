@@ -1,0 +1,83 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { generateSurfaces } from "../src/generate.js";
+import { parseGraphql } from "../src/graphql.js";
+import { parseOpenApi } from "../src/parse.js";
+
+const USER_DOCS = [
+  "README.md",
+  "docs/architecture.md",
+  "docs/change-impact.md",
+  "docs/ci.md",
+  "docs/cli.md",
+  "docs/generate.md",
+  "docs/getting-started.md",
+  "docs/install.md",
+  "docs/limitations.md",
+  "docs/verification.md",
+];
+
+describe("generated-kit proof scope copy", () => {
+  it("keeps tracked user docs explicit about sampling and the MCP transport boundary", () => {
+    const text = USER_DOCS.map((path) => readFileSync(resolve(path), "utf8")).join("\n");
+
+    expect(text).not.toMatch(/proves? (?:the )?four (?:kit )?claims/i);
+    expect(text).not.toContain("MCP server. Code mode");
+    expect(text).not.toContain("code-mode MCP, docs");
+    expect(text).not.toContain("is covered by `lockstep check`");
+    expect(text).not.toContain("Verification is the proof");
+    expect(text).not.toContain("Four claims:");
+    expect(text).not.toContain("Prove claim one");
+    expect(text).not.toContain("Surfaces agree with HTTP");
+    expect(text).not.toContain("MCP tool, docs path");
+    expect(text).not.toContain("Generated MCP defaults");
+    expect(text).not.toContain("pass those claims");
+    expect(text).not.toContain("four-claim harness");
+    expect(text).not.toContain("GraphQL SDL is local input to `inspect` and `serve` only");
+    expect(text).toContain("four sampled generated-kit checks");
+    expect(text).toContain("MCP-shaped dispatch module");
+    expect(text).toContain("No JSON-RPC transport or server entrypoint");
+    expect(text).toContain("a source copy at `openapi.yaml`");
+    expect(text).toContain("GraphQL output is not a regeneration-ready kit project");
+  });
+
+  it("does not turn the generated README's sampled checks into a proof claim", () => {
+    const spec = [
+      "openapi: 3.0.3",
+      "info: { title: Sample, version: '1' }",
+      "paths:",
+      "  /widgets:",
+      "    get:",
+      "      operationId: listWidgets",
+      "      responses:",
+      "        '200':",
+      "          description: widgets",
+      "          content:",
+      "            application/json:",
+      "              schema:",
+      "                type: array",
+      "                items: { type: string }",
+      "",
+    ].join("\n");
+    const ir = parseOpenApi("sample", spec);
+    const readme = generateSurfaces(ir, { specText: spec }).files["README.md"] ?? "";
+
+    expect(readme).toContain("four sampled generated-kit checks");
+    expect(readme).toContain("sampled generated-surface checks against a spec-derived reference server");
+    expect(readme).toContain("included in `lockstep check`'s sampled SDK-vs-HTTP scenarios");
+    expect(readme).toContain("When generation starts from an OpenAPI file");
+    expect(readme).not.toContain("This kit ships proof");
+    expect(readme).not.toContain("both pass `lockstep check`");
+  });
+
+  it("does not claim a generated GraphQL folder can regenerate from openapi.yaml", () => {
+    const sdl = "type Query { ping: String! }\n";
+    const ir = parseGraphql("schema.graphql", sdl);
+    const readme = generateSurfaces(ir, { specText: sdl }).files["README.md"] ?? "";
+
+    expect(readme).toContain("does not include a regeneration-ready GraphQL project source");
+    expect(readme).toContain("Regenerate from the original `.graphql` file");
+    expect(readme).not.toContain("When generation starts from an OpenAPI file");
+  });
+});

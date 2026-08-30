@@ -1,9 +1,9 @@
 # Architecture
 
-Dominant property: **fidelity**. Surfaces agree with HTTP, and a spec change names the surfaces it hits.
+Dominant property: **fidelity under executed evidence**. Sampled checks compare generated surfaces with spec-derived HTTP, audits compare executed published clients with live HTTP, and a spec change names the surfaces it hits.
 
 ```text
-OpenAPI ──parse──► IR ──generate──► TS / Python / Go / CLI / MCP / docs / skills
+OpenAPI ──parse──► IR ──generate──► TS / Python / Go / CLI / MCP dispatch / docs / skills
                      │
                      ├──propose──► scenarios (human fills TODO_*)
                      │

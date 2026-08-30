@@ -14,13 +14,13 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `sdk.py` | Python client. TypedDicts and return annotations |
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
-| `mcp.ts` | MCP server. Code mode `search` plus `execute` by default, or one tool per operation with `generate.mcp: classic`. Cap 15 tools |
+| `mcp.ts` | MCP-shaped dispatch module. No JSON-RPC transport or server entrypoint. Code mode `search` plus `execute` by default, or one handler per operation with `generate.mcp: classic`. Cap 15 handlers |
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |
 | `ci/lockstep.yml` | Customer-kit workflow: `lockstep inspect`, `lockstep generate`, `lockstep check` |
-| `openapi.yaml` | Copy of the input spec when generate is given a file |
-| `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
+| `openapi.yaml` | Copy of the OpenAPI input when generate is given an OpenAPI file |
+| `lockstep.yaml` | OpenAPI project file so `lockstep generate` works from the kit folder. GraphQL output is not regeneration-ready |
 | `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |
 | `py.typed` | PEP 561 marker next to `sdk.py` |
 | `pyproject.toml` | Python package metadata and setuptools build |

@@ -11,11 +11,11 @@ pnpm lockstep help --all
 | Command | Job |
 | --- | --- |
 | `inspect` | Read the model |
-| `generate` | Write SDK, CLI, MCP, docs, skills, package.json, lockfile |
+| `generate` | Write SDK, CLI, MCP-shaped dispatch module, docs, skills, package.json, lockfile |
 | `polish` | Prose-only docs into `lockstep.lock` |
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |
-| `check` | Generated clients vs a local reference server |
-| `check --against <url>` | Prove claim one against an independent HTTP oracle. Uncovered ops are gaps, never red |
+| `check` | Sample generated surfaces against a local reference server |
+| `check --against <url>` | Sample generated SDKs against an independent HTTP oracle on covered GETs. Zero coverage is inconclusive; uncovered ops are gaps, never red |
 | `check --emulate <service>` | Same, standing up the oracle with the optional `emulate` peer |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |
