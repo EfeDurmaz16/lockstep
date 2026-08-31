@@ -228,6 +228,15 @@ function stubValue(
   return exampleValue(resolved, key, index, schemas, 0, seen);
 }
 
+export function requiredExampleValue(
+  schema: Schema,
+  key: string,
+  index: number,
+  schemas: Record<string, Schema>,
+): unknown {
+  return stubValue(schema, key, index, schemas, new Set());
+}
+
 /** A declared string format is a contract on the value, not prose. `created_at_1`
  *  in a `date-time` field is a lie a published client's own validator rejects, so
  *  the stub answers with a value of the declared shape. The clock matches the one

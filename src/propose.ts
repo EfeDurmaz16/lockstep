@@ -10,7 +10,7 @@ import {
 } from "./ir.js";
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
 import { asObject, carriesIdentity, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
-import { exampleValue } from "./serve.js";
+import { requiredExampleValue } from "./serve.js";
 import { specWireFindings } from "./spec-wire.js";
 import { stringify as stringifyYaml } from "yaml";
 
@@ -280,7 +280,7 @@ function completeBody(
 ): CompletedBody {
   const declared = declaredBody(schema, current, schemas);
   if (declared.complete) return { value: declared.value, needs: [] };
-  const seed = exampleValue(schema, "body", 1, schemas);
+  const seed = requiredExampleValue(schema, "body", 1, schemas);
   return { value: mergeBodySeed(seed, declared.value), needs: ["body"] };
 }
 
