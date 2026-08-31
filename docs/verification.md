@@ -8,11 +8,11 @@ HTTP is the oracle. Compile success is not conformance.
 | --- | --- | --- |
 | `lockstep check` | Four claims: SDK=HTTP, CLI=SDK, MCP execute=SDK, docs run | Local reference server from the spec |
 | `lockstep audit` | Published clients you already ship | Live `api.baseUrl` |
-| `lockstep trust` | Spec vs live GET, plus registry surface lag | Live `--base-url` or the spec server |
+| `lockstep trust` | Response and auth-class drift vs live GET, plus registry surface lag and explicit coverage | Live `--base-url` or the spec server |
 
 `check` is the customer conformance command. It names which claim failed. It is not a published-client audit.
 
-`trust` is for the integrator who does not own the API. GET only. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
+`trust` is for the integrator who does not own the API. GET only. The default is eight probes; `--limit` can lower or raise it, and every artifact names the probeable GETs not run. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
 
 `audit` needs adapters. `lockstep adapt` can draft one from a throwaway npm or PyPI install. It does not install into the project. Review the draft, then point `clients[].path` at that file. The file does not have to be named `sdk.py`.
 

@@ -940,3 +940,78 @@ steer them back. The name wins: `listAll` now awaits to every row as one array
 (buffered; `paginate` streams), in both languages, and is no longer deprecated.
 This is a return-type break for anyone iterating the old alias with
 `for await`; the failure is loud (a Promise is not iterable), never silent.
+
+## Trust compares operations inside a declared auth class (2026-08-31)
+
+A response can satisfy its 200 schema and still be the wrong response for the
+credential that called it. OpenRouter proved the case: thirteen GET operations
+inherit `security: [{ apiKey: [] }]`, say that a management key is required, and
+declare 401 and 403. A non-management inference key received twelve refusals and
+one schema-valid 200 from `/credits` whose billing totals were zero. Per-response
+schema comparison accepted the body and reported no finding.
+
+`Operation.security` now preserves `operation.security ?? root.security` in the
+IR. Each OpenAPI Security Requirement Object keeps its named schemes and scopes;
+schemes inside one object are AND, objects in the array are OR, and an explicit
+empty array means public. Trust adds the authored auth obligation from the
+operation description. Markdown links are reduced to their visible label, then
+sentences are retained only when they use explicit credential requirement
+grammar such as `management key required`, `requires an API key`, `must
+authenticate`, `admin role required`, or `requires billing:read scope`.
+`Must provide` and `must use` qualify only when their direct object is a
+credential, so pagination and response-shape prose do not form auth classes.
+`Only` qualifies a credential only when access language follows it, such as
+`only management keys can access`; token counts and API keys with usage remain
+resource prose.
+Retained clauses are case-folded,
+whitespace-normalized, compared exactly, and kept in the class key. Unique prose
+therefore forms a unique class and cannot pollute the broader security class.
+There is no vendor or path list and no model in the decision. Resource phrases
+such as token counts, active roles, API keys with usage, or permission labels do
+not qualify as credential requirements.
+
+Trust carries one ambient token transport. A security requirement votes only if
+one of its OR alternatives is public or contains one declared scheme whose wire
+transport matches that token. An AND of schemes or an alternative that needs a
+different header, query key, or cookie abstains. A uniform 401 produced by the
+wrong credential shape is not evidence about the operation's auth class.
+The ambient transport follows root security when present. Without root security,
+it follows the uniquely most common transport named by operation-level security;
+a split tie abstains instead of falling back to component declaration order. If
+every secured operation offers the same tied transports as OR alternatives, the
+first authored alternative is valid for the whole set and becomes ambient.
+Schemes inside an AND requirement are never ambient candidates by themselves;
+a singleton OR alternative wins over an unsatisfiable multi-scheme alternative.
+
+The live vote has two outcomes: any 2xx is accepted; 401 and 403 are auth
+refusals. 402, 404, 429, network failures, and 5xx do not vote because payment,
+missing data, throttling, transport, and availability do not establish auth
+behaviour. A class needs at least four voting operations, with exactly one
+outcome in the minority. Three matching peers establish repeatable behaviour;
+a split class is evidence of ambiguity but not evidence of which operation is
+wrong.
+
+Every class is recorded as uniform, drift, ambiguous, insufficient, or
+unsupported. Ambiguous means both outcomes have more than one operation;
+insufficient means fewer than four operations voted; unsupported means the
+ambient token transport cannot satisfy the declared security requirement. These
+states remain visible in the verdict, Markdown, JSON, HTML, and console output.
+No-finding is therefore not presented as uniform evidence when the vote was
+split, too small, or made with an incompatible credential transport.
+
+A lone 2xx among refusals is critical. It can expose privileged data or return a
+believable false value, as `/credits` did. A lone refusal among 2xx responses is
+high. It blocks a usable operation loudly but does not return accepted false
+data. Both rationales live beside the implementation so severity cannot drift
+away from the vote.
+
+Trust still defaults to eight GET probes. That default is retained because
+raising it silently changes live traffic, latency, and rate-limit exposure.
+`--limit` now lowers or raises the default without a hidden cap. The console,
+verdict, Markdown files, JSON, HTML, and embedded `lines` name the total
+probeable operations, how many ran, and how many were not probed. A bounded run
+may be partial, but it may not look complete. Probeable means a safe non-stream
+GET with no path variable and no required query, header, or cookie input. Trust
+does not invent an identifier and count that guess as coverage. A required
+api-key parameter is already supplied when it is the inferred ambient token
+transport, so it does not remove an otherwise runnable GET from coverage.

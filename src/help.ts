@@ -161,8 +161,10 @@ Uses evolve.before and evolve.after from lockstep.yaml when omitted.
   trust: `lockstep trust [openapi] [--base-url url] [--out dir] [--limit N] [--registry file]
 
 Integrator report. GET only against the live base URL (or the spec server).
-Writes a folder with VERDICT.md, spec-vs-wire findings, and published-client
-surface lag from the adapter registry. --registry selects that file.
+Writes a folder with VERDICT.md, spec-vs-wire findings, auth-class drift, and
+published-client surface lag from the adapter registry. The default is 8 GETs;
+--limit can lower or raise it, and every report names unprobed coverage.
+--registry selects that file.
 Without it, trust reads experiments/adapt/registry.json.
 No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
 Uses api.spec in lockstep.yaml when the path is omitted.
