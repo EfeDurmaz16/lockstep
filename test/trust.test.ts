@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { operationRef, operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
-import { authClassDrift, formatTrust, runTrust, trustGetCandidates, trustVerdict, writeTrustFolder } from "../src/trust.js";
+import { authClassDrift, formatTrust, runTrust, trustExitCode, trustGetCandidates, trustVerdict, writeTrustFolder } from "../src/trust.js";
 import { formatHelp } from "../src/help.js";
 import { defaultRegistryPath } from "../src/adapt.js";
 import { liveHostReachable, warnOfflineSkip } from "./helpers/live-host.js";
@@ -97,6 +97,92 @@ function openRouterAuthIr() {
 }
 
 describe("lockstep trust", () => {
+  it("sends an operation-level query API key when the root is explicitly public", async () => {
+    const token = "query_transport_test_key";
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      seen.push(url.searchParams.get("api_key") ?? "");
+      const authorized = req.method === "GET" && url.pathname === "/widgets" && url.searchParams.get("api_key") === token;
+      res.statusCode = authorized ? 200 : 401;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(authorized ? { ok: true } : { error: "unauthorized" }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const ir = parseOpenApi(
+      "public-root-query-key",
+      `openapi: 3.1.0
+info: { title: Public Root Query Key, version: "1" }
+servers: [{ url: ${baseUrl} }]
+components:
+  securitySchemes:
+    QueryKey: { type: apiKey, in: query, name: api_key }
+security: []
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      security: [{ QueryKey: [] }]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties: { ok: { type: boolean } }
+`,
+    );
+    try {
+      const report = await runTrust(ir, {
+        baseUrl,
+        token,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+
+      expect(ir.authScheme).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
+      expect(seen).toEqual([token]);
+      expect(report.probed).toEqual([
+        { operationId: "listWidgets", method: "GET", path: "/widgets", status: 200, ok: true },
+      ]);
+      expect(report.authClasses[0]).toMatchObject({ state: "insufficient" });
+      expect(trustExitCode(report)).toBe(0);
+    } finally {
+      await new Promise<void>((done, fail) => {
+        server.close((error) => (error ? fail(error) : done()));
+        server.closeAllConnections();
+      });
+    }
+  });
+
+  it("fails closed when --limit 0 runs no live GET evidence", async () => {
+    const ir = parseOpenApi(
+      "zero-trust-coverage",
+      `openapi: 3.1.0
+info: { title: Zero Trust Coverage, version: "1" }
+servers: [{ url: http://127.0.0.1:1 }]
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses: { "200": { description: ok } }
+`,
+    );
+    const report = await runTrust(ir, {
+      baseUrl: ir.baseUrl,
+      limit: 0,
+      registry: resolve("test/fixtures/no-openrouter-registry.json"),
+    });
+
+    expect(report.coverage).toEqual({ probeable: 1, probed: 0, skipped: 1, limit: 0 });
+    expect(report.verdict).toContain("No live GET evidence ran");
+    expect(report.verdict).toContain("Do not treat this report as a verified claim");
+    expect(report.verdict).not.toContain("Required fields held");
+    expect(trustExitCode(report)).toBe(1);
+  });
+
   it("counts only GETs that need no invented identifier or required input", () => {
     const ir = parseOpenApi(
       "probeable-gets",

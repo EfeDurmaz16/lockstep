@@ -29,6 +29,30 @@ paths:
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
   });
 
+  it("selects an operation security transport when root security is explicitly public", () => {
+    const ir = parseOpenApi(
+      "public-root-operation-security.yaml",
+      `openapi: 3.1.0
+info: { title: Public Root Operation Security, version: "1" }
+components:
+  securitySchemes:
+    RequiredQuery: { type: apiKey, in: query, name: api_key }
+security: []
+paths:
+  /widgets:
+    get:
+      operationId: widgets
+      security: [{ RequiredQuery: [] }]
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(ir.authScheme).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
+    expect(operationsOf(ir)[0]?.security).toEqual([
+      { schemes: [{ name: "RequiredQuery", scopes: [] }] },
+    ]);
+  });
+
   it("selects the first transport when every operation offers the same auth alternatives", () => {
     const ir = parseOpenApi(
       "operation-security-or.yaml",

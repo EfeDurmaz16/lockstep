@@ -532,10 +532,12 @@ function authSchemeFromOperations(
 function detectAuth(doc: Json, declared = declaredSecuritySchemes(doc)): AuthScheme {
   const required = authSchemeFromRequirement(doc.security, declared);
   if (required) return required;
-  if (Array.isArray(doc.security)) return { kind: "none" };
+  const rootSecurity = Array.isArray(doc.security) ? doc.security : undefined;
+  if (rootSecurity?.length) return { kind: "none" };
   const operationRequired = authSchemeFromOperations(doc, declared);
   if (operationRequired.scheme) return operationRequired.scheme;
   if (operationRequired.seen) return { kind: "none" };
+  if (rootSecurity) return { kind: "none" };
   const first = Object.values(declared)[0];
   if (first) return first;
   const inferred = inferHeaderKeyAuth(doc);

@@ -319,6 +319,7 @@ function failedGetReason(failed: TrustProbe[]): string {
 }
 
 function coverageSentence(coverage: TrustCoverage): string {
+  if (coverage.probeable === 0) return "The spec exposed no automatically probeable GET operations.";
   if (coverage.skipped === 0) return `All ${coverage.probeable} probeable GET operations were probed.`;
   return `${coverage.skipped} of ${coverage.probeable} probeable GET operations were not probed.`;
 }
@@ -343,6 +344,9 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
   const blocking = report.findings.filter((item) => item.severity !== "informational");
   const lag = report.surfaceLag.filter((item) => item.uncovered.length);
   const failed = report.probed.filter((item) => !item.ok);
+  if (report.coverage.probed === 0) {
+    return withEvidenceSummary("No live GET evidence ran. Do not treat this report as a verified claim.", report);
+  }
   if (blocking.length) {
     return withEvidenceSummary(
       `Live GET evidence disagrees with the spec on ${blocking.length} point${blocking.length === 1 ? "" : "s"}. Do not treat the spec as a complete claim.`,
@@ -365,6 +369,11 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
     `Required fields held on the GETs we ran. Known published clients cover the spec operations we could map.`,
     report,
   );
+}
+
+export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage">): 0 | 1 {
+  if (report.coverage.probed === 0) return 1;
+  return report.findings.some((item) => item.severity !== "informational") ? 1 : 0;
 }
 
 export async function runTrust(

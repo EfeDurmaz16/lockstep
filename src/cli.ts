@@ -47,7 +47,7 @@ import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
 import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
 import { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } from "./incident-rules.js";
-import { formatTrust, runTrust, writeTrustFolder } from "./trust.js";
+import { formatTrust, runTrust, trustExitCode, writeTrustFolder } from "./trust.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
@@ -997,7 +997,7 @@ async function main(): Promise<void> {
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
     process.stdout.write(`Wrote ${out}\n`);
-    process.exit(report.findings.some((item) => item.severity !== "informational") ? 1 : 0);
+    process.exit(trustExitCode(report));
   }
   if (command === "run") {
     if (!argv[0]) usage();
