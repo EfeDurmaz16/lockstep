@@ -1,0 +1,1336 @@
+{
+  "format": 1,
+  "dataset": "nightly-public-openapi-v1",
+  "datasetSha256": "6af2852cf7367727f614e6284a080391bc18d93a0ce0d274989a1666f675645e",
+  "inputSetSha256": "e59492f70e9fd0ae279412179620f3573d26724a452c66d64acdc2d44a0c9b18",
+  "entries": [
+    {
+      "id": "1password-connect",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/1password.local/connect/1.5.7/openapi.json",
+      "file": "corpus/raw/1password-connect.json",
+      "bytes": 55679,
+      "rawSha256": "cf419ac953e31ab216a0450ccd1bf9105201c215d34e9860213aa03338351e43",
+      "canonicalDocumentSha256": "6ae61a9eae0560d9c02562ffacdc87b1e547d9718312119bcfff3b629b12d8e5"
+    },
+    {
+      "id": "1password-events",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/1password.com/events/1.0.0/openapi.json",
+      "file": "corpus/raw/1password-events.json",
+      "bytes": 14312,
+      "rawSha256": "a0b312c4d85d4bc07894225260c79e88e8a1d568218bb9c297b4fd0d78b85a22",
+      "canonicalDocumentSha256": "d1ef9c07205f3e297ba92ec7dfc08158afa1c2eafa181c60afc508553aee403b"
+    },
+    {
+      "id": "ably",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/ably.io/platform/1.1.0/openapi.json",
+      "file": "corpus/raw/ably.json",
+      "bytes": 61622,
+      "rawSha256": "e2d7989f73b78ac62ff925692797e6c7a07e0c5423e7bb5a118174848f294d41",
+      "canonicalDocumentSha256": "13f68f94a3da6a336268c52d09d4701288def142aca33bfeae3c940fafdcab5f"
+    },
+    {
+      "id": "adobe-aem",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adobe.com/aem/3.7.1-pre.0/openapi.json",
+      "file": "corpus/raw/adobe-aem.json",
+      "bytes": 98130,
+      "rawSha256": "ec812606758838d0b58608eef3dab96a4336f08d0d765cee4a966866d685e895",
+      "canonicalDocumentSha256": "bed776cb3831ee22cfcd9516b01da64e6f632677e786c4016028e38c91791f56"
+    },
+    {
+      "id": "adyen-checkout",
+      "sourceIdentity": "url:https://raw.githubusercontent.com/Adyen/adyen-openapi/main/json/CheckoutService-v71.json",
+      "file": "corpus/raw/adyen-checkout.json",
+      "bytes": 935759,
+      "rawSha256": "fd59f89f18d134f901d6d42b7aabad1c8afd4e2eb733823ba50944c034f1095a",
+      "canonicalDocumentSha256": "89ce01e61c9a47fce56cc871a1d526bea6faa57801200c49e5b005c2db309279"
+    },
+    {
+      "id": "amadeus",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amadeus.com/2.2.0/openapi.json",
+      "file": "corpus/raw/amadeus.json",
+      "bytes": 107534,
+      "rawSha256": "15e9339b4ac6a5bcdb57ccb460f85c569e13df2970f89084f9a17cbcc0e66f1f",
+      "canonicalDocumentSha256": "2fe736799f0bfe9fc08e9028146809659f98d6c8c5c20e5165c4e05befe63bf9"
+    },
+    {
+      "id": "api-video",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/api.video/1/openapi.json",
+      "file": "corpus/raw/api-video.json",
+      "bytes": 243708,
+      "rawSha256": "55aea415ca88ec377c3dc8f795618f1462e068866ccc9e6c22e5eac8e37f8963",
+      "canonicalDocumentSha256": "ea6313b6d15c435fbe9d6815332af8519c45e84632351baca033dfc884c12435"
+    },
+    {
+      "id": "apideck-accounting",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apideck.com/accounting/9.3.0/openapi.json",
+      "file": "corpus/raw/apideck-accounting.json",
+      "bytes": 488359,
+      "rawSha256": "c44f6890e394847a68ec7290d345adb0f2b2d2a8ffc787a6ff743add857e9a39",
+      "canonicalDocumentSha256": "b22d6ca86905253f14dec58e4152b283b8a03a5e1506a1d68ec70c021ca5e792"
+    },
+    {
+      "id": "appcenter",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/appcenter.ms/v0.1/openapi.json",
+      "file": "corpus/raw/appcenter.json",
+      "bytes": 3137079,
+      "rawSha256": "fe9fed0642e8171fae76f1fa203da167b99913a3ce9c68c108e44b91224ce426",
+      "canonicalDocumentSha256": "509e71f3c259503a190991822d75bd9ad4801667fc722ae4d23b6247d0146cc4"
+    },
+    {
+      "id": "apple-app-store-connect",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apple.com/app-store-connect/1.4.1/openapi.json",
+      "file": "corpus/raw/apple-app-store-connect.json",
+      "bytes": 1147700,
+      "rawSha256": "eb14e66ac73aff98ebe07cbf98f962066df58814ec86a36490a8de550fc4b1be",
+      "canonicalDocumentSha256": "5490b2b8afe75a71088300d00b68982cec2395d45ae7663af010bdd35e16523d"
+    },
+    {
+      "id": "appwrite",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/appwrite.io/client/0.9.3/openapi.json",
+      "file": "corpus/raw/appwrite.json",
+      "bytes": 183121,
+      "rawSha256": "e8aae9c22146a9ca800c6caa4c02ebc538dbc6bb7907cf74a1e8fa5f067a585c",
+      "canonicalDocumentSha256": "0cd01ca83bc5f344d0d37325ec1b23e0cfc3a7d28a9954c7167843308dd2f6f5"
+    },
+    {
+      "id": "archive-org-search",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/archive.org/search/1.0.0/openapi.json",
+      "file": "corpus/raw/archive-org-search.json",
+      "bytes": 8894,
+      "rawSha256": "89ca95476f14193b50a1bc7d4c788b911c888d5a4526992cd3c3dce9c2f87645",
+      "canonicalDocumentSha256": "2aaa74c38356f0a262f4b0bdb4c6400caeee538520028b03b98fcd2e6e26a5a4"
+    },
+    {
+      "id": "asana",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/asana.com/1.0/openapi.json",
+      "file": "corpus/raw/asana.json",
+      "bytes": 604802,
+      "rawSha256": "40c1c94d476c897f707c2974a3aeedee1d0b8a6eab8b7654819c0effa0f8ffa6",
+      "canonicalDocumentSha256": "ec8e03ed153f73a98987047ca70587cb9a4f2ea55366654b6b324367d61fde3a"
+    },
+    {
+      "id": "balldontlie",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/balldontlie.io/1.0.0/openapi.json",
+      "file": "corpus/raw/balldontlie.json",
+      "bytes": 4053,
+      "rawSha256": "c48e102e0803ce7a3c389a9112b4afe75ba171596e44c3a4e3ad3e9f270c4660",
+      "canonicalDocumentSha256": "69fc3573a73be97ee633c534f056a84cfd9fcf502e07e8311d163a53e935de8f"
+    },
+    {
+      "id": "betfair",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/betfair.com/1.0.1423/openapi.json",
+      "file": "corpus/raw/betfair.json",
+      "bytes": 39103,
+      "rawSha256": "0c9f9fa2bd314ff92fe3edde1a114c7153c6b788886daa6e79b4bc2f6be1dff4",
+      "canonicalDocumentSha256": "a9a481fc65ee34039c451de8b5991ca77277a0b739a879672f62ac02066cdcc8"
+    },
+    {
+      "id": "bigoven",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bigoven.com/partner/openapi.json",
+      "file": "corpus/raw/bigoven.json",
+      "bytes": 202663,
+      "rawSha256": "754cdf4079a4dde7404bd4e1e7a89d84028b9239b1fcc60f72913747915902e2",
+      "canonicalDocumentSha256": "0d93f314e5990797f4bd0f97f293b6c711131afc08d24fa6491f96c254570baa"
+    },
+    {
+      "id": "bitbucket",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bitbucket.org/2.0/openapi.json",
+      "file": "corpus/raw/bitbucket.json",
+      "bytes": 1205553,
+      "rawSha256": "f41a6949a8b64b022f53c0791ef599768c5b45a5ed48dc6e7057ea04594759d7",
+      "canonicalDocumentSha256": "26d05deba23a52c91bd534792a976191f2ec46587995ae29941ad7dfd69552f9"
+    },
+    {
+      "id": "box",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/box.com/2.0.0/openapi.json",
+      "file": "corpus/raw/box.json",
+      "bytes": 1452351,
+      "rawSha256": "d377227c5cf71625eb9d7567dd096ba2507568712c5e3fb5691b5d13c11e6a58",
+      "canonicalDocumentSha256": "e1cf7fd5dfdb73cbedd2dd0451c5af13837d81b2aade4aa412ccd37ecbd265d1"
+    },
+    {
+      "id": "braze",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/braze.com/1.0.0/openapi.json",
+      "file": "corpus/raw/braze.json",
+      "bytes": 105312,
+      "rawSha256": "234285181f253d8d6799a6d94d700582ea97c5114167ef127f582785cf30668c",
+      "canonicalDocumentSha256": "198b55ab5466c572a64131a5d33c86943966bf92277df87987d0f4f0e7cc788b"
+    },
+    {
+      "id": "brex",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/brex.io/2021.12/openapi.json",
+      "file": "corpus/raw/brex.json",
+      "bytes": 124343,
+      "rawSha256": "ac614ca39dbe691fe54492c25b7168b0f18bcb1ebeaa528086db75cb8a6346ef",
+      "canonicalDocumentSha256": "442db873a60cf543f24c207be2d56bbc90681f8946114bfbf39fb5d9a501fbd9"
+    },
+    {
+      "id": "bungie",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bungie.net/2.18.0/openapi.json",
+      "file": "corpus/raw/bungie.json",
+      "bytes": 1729805,
+      "rawSha256": "09875f2e1f9b223a52b2cc25e24199f77e5704df039a2ad06a86aeb5afafa791",
+      "canonicalDocumentSha256": "9d9a391d4fa8ba6c982e7cb696cdc041ac65d6bdb5ae9cfe53c4ed1ac859c466"
+    },
+    {
+      "id": "bunq",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bunq.com/1.0/openapi.json",
+      "file": "corpus/raw/bunq.json",
+      "bytes": 1948671,
+      "rawSha256": "3ab1b332125ec95441553aa98fb7e6f4c7d10d39d6ae17d6a61969f3e780eab0",
+      "canonicalDocumentSha256": "c42fe937c4cf6a4bd641ce91b4513f30d31a53df2299285ec56efc8d8c806aec"
+    },
+    {
+      "id": "circleci",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/circleci.com/v1/openapi.json",
+      "file": "corpus/raw/circleci.json",
+      "bytes": 38048,
+      "rawSha256": "1aecb0fe4075b7dce69ed91e5c12b872e09f83064192679ae52ff64513d32c95",
+      "canonicalDocumentSha256": "92c1fa070cab6c2f4436a996aed1bb13fdd3f6382056642f30b0f33019c8ebce"
+    },
+    {
+      "id": "clever",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/clever.com/1.2.0/openapi.json",
+      "file": "corpus/raw/clever.json",
+      "bytes": 69298,
+      "rawSha256": "847acc2c81b2c88ef45e331df72536b3297c33f726b599fb2305e22f3ab93712",
+      "canonicalDocumentSha256": "533208f4bb8be27f8f02adb98601bf063539efae2f7344d32bf5d787de57f108"
+    },
+    {
+      "id": "clever-cloud",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/clever-cloud.com/1.0.0/openapi.json",
+      "file": "corpus/raw/clever-cloud.json",
+      "bytes": 288164,
+      "rawSha256": "7b4c4de4ce693e739fd8a28185a6236d9d1637bd28ea50f94c6e373726d56211",
+      "canonicalDocumentSha256": "3b8c2d458cd3c10e84a691e338425354a22af00526bd798f5d68d17bea18b8d9"
+    },
+    {
+      "id": "ebay-sell-account",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/api.ebay.com/sell-account/v1.9.0/openapi.json",
+      "file": "corpus/raw/ebay-sell-account.json",
+      "bytes": 250372,
+      "rawSha256": "e6fc413676effa99a2ff4b3acfcbe1d8230556eed188f9b503e6b820fccc1eed",
+      "canonicalDocumentSha256": "6a4247ab9c48b0929ca6c4943d604555470e8b8188ce6c1db1932edb7c8063c5"
+    },
+    {
+      "id": "examples-widget-openapi",
+      "sourceIdentity": "file:examples/widget/openapi.yaml",
+      "file": "examples/widget/openapi.yaml",
+      "bytes": 2574,
+      "rawSha256": "1b729b2a2f98dc910a1f7966740172187e928a7a965a617f614663dfb5af39ae",
+      "canonicalDocumentSha256": "e058bd64eb1b07ff77a31aa3b630a3d06e4ec420b70e49ea685eed384defe12b"
+    },
+    {
+      "id": "github",
+      "sourceIdentity": "url:https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+      "file": "corpus/raw/github.json",
+      "bytes": 12938766,
+      "rawSha256": "aec81d8b95d6eb5af61ef8d28c4f54a6b893594dded7d5bc60134d4d73c622d7",
+      "canonicalDocumentSha256": "d534171132e721877f9ff113f7dc0f47d4938c1680597f3bb0b25233d0b95a04"
+    },
+    {
+      "id": "guru-6-dot-authentiqio-appspot-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/6-dot-authentiqio.appspot.com/6/openapi.json",
+      "file": "corpus/raw/guru/6-dot-authentiqio.appspot.com.json",
+      "bytes": 27382,
+      "rawSha256": "c80f55a97519b0b77838e17d309a1dea17c9659a3316c17b9b084c4ed7037a82",
+      "canonicalDocumentSha256": "ecde6691986617bc962342003f403fad7540c27183ca1be074865f5f20e3dfdf"
+    },
+    {
+      "id": "guru-ably-net-control",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/ably.net/control/1.0.14/openapi.json",
+      "file": "corpus/raw/guru/ably.net_control.json",
+      "bytes": 212886,
+      "rawSha256": "d36c6c5cc58cb2556019d5a174024b6c6609f5ebc23698e1c7dcdb2c7c289e02",
+      "canonicalDocumentSha256": "c2cae96d300fbdeb40dabcfa39ff2cd25aca73fe66d98b2650a26025f78a931e"
+    },
+    {
+      "id": "guru-abstractapi-com-geolocation",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/abstractapi.com/geolocation/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/abstractapi.com_geolocation.json",
+      "bytes": 6998,
+      "rawSha256": "5f6e8c821cc406727963c89fcd62b5fdf145029fee58c179058ce9b8ad6196d7",
+      "canonicalDocumentSha256": "8ac127eed10ff4c16096e9cf2d4d52cb8bd4385e4e178667e5984f776a559d80"
+    },
+    {
+      "id": "guru-adyen-com-accountservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/AccountService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_AccountService.json",
+      "bytes": 212123,
+      "rawSha256": "908d8242ca116c739c7c2b83875e50d7dcc18052ac8f4c1b31ae5d618878006e",
+      "canonicalDocumentSha256": "798210d41a776af495caa134f09e9795680e17c22bf43544be3aa9b58f176b5f"
+    },
+    {
+      "id": "guru-adyen-com-balancecontrolservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BalanceControlService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalanceControlService.json",
+      "bytes": 10990,
+      "rawSha256": "e9b33b8b7b686c54001b31731899aa2c5355691fa3b78784ebd45e112629f635",
+      "canonicalDocumentSha256": "e18b6dd1678a53f8fe884f1346235369d9b8a69efe8db837e35a5a045b6ca667"
+    },
+    {
+      "id": "guru-adyen-com-balanceplatformconfigurationnotification-v1",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BalancePlatformConfigurationNotification-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformConfigurationNotification-v1.json",
+      "bytes": 91984,
+      "rawSha256": "76984b2b006ad13199e55faac7bfecb9f2f2413ded92bdeaae7e2379831fed5d",
+      "canonicalDocumentSha256": "7e90334516b22ab918e7f74ff5cd37efb0caefca9303861e00f2dbea516b532a"
+    },
+    {
+      "id": "guru-adyen-com-balanceplatformpaymentnotification-v1",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BalancePlatformPaymentNotification-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformPaymentNotification-v1.json",
+      "bytes": 84740,
+      "rawSha256": "1f5a690680381218ffca7754d1fa4cfde76d14ec1c8737b1930324591df40ce7",
+      "canonicalDocumentSha256": "1cdc694146ac77afd73f284d16710809c733972b36f0efb9ca5a2a09e2862e3f"
+    },
+    {
+      "id": "guru-adyen-com-balanceplatformreportnotification-v1",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BalancePlatformReportNotification-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformReportNotification-v1.json",
+      "bytes": 8273,
+      "rawSha256": "f117cb08f9f8ca580f4169dcf6cff21d29044d754fc263ada9518961bf114329",
+      "canonicalDocumentSha256": "2d05510121ef13ab1a7918c636ddee10a4fb431a9f0477b59127f9cb88ca6482"
+    },
+    {
+      "id": "guru-adyen-com-balanceplatformservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BalancePlatformService/2/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformService.json",
+      "bytes": 311733,
+      "rawSha256": "b9b512fa0dab50c9664a49b0e28d503dfd26e05ff854a17ba81202ac6e882142",
+      "canonicalDocumentSha256": "ee525c985044a54a930ac3e016605e835d1bc332e1d1faaf45963e789b145e63"
+    },
+    {
+      "id": "guru-adyen-com-balanceplatformtransfernotification-v3",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BalancePlatformTransferNotification-v3/3/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BalancePlatformTransferNotification-v3.json",
+      "bytes": 57431,
+      "rawSha256": "8cb9d919480995d998e8d0d048ff09d0d34737d70e2617be12908093ee0d24ce",
+      "canonicalDocumentSha256": "87a252c294713160e0239a9d61d062b4c74acd3a7912888e794b5b213e52dd48"
+    },
+    {
+      "id": "guru-adyen-com-binlookupservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/BinLookupService/54/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_BinLookupService.json",
+      "bytes": 35291,
+      "rawSha256": "fd58b45bd7f4978caac5f4f83428d73797d986bbd4ade3f4515eae7153c694e9",
+      "canonicalDocumentSha256": "52d6968dfb91dfe017ea95dd7b8322f4fbdfa2230dac691bd858ac3cfa8f9a1b"
+    },
+    {
+      "id": "guru-adyen-com-checkoutservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/CheckoutService/70/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_CheckoutService.json",
+      "bytes": 778345,
+      "rawSha256": "8b1a8042d8d63c3176ca378ace46d6e4b45dbc89d633b7c504a8deb678949489",
+      "canonicalDocumentSha256": "6fa0dfd4809c138db7e91c67e4d05b59440923252c718878c6691c3631d7ef14"
+    },
+    {
+      "id": "guru-adyen-com-checkoututilityservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/CheckoutUtilityService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_CheckoutUtilityService.json",
+      "bytes": 4367,
+      "rawSha256": "a72a663f851c8e352908e2861b0b7fcddfad8a108e5dac7a1b64149b476b4ebb",
+      "canonicalDocumentSha256": "87a28992ddef7c5cc98310b0c99e0e6fdc003253c1311779b6d0edbe029c3442"
+    },
+    {
+      "id": "guru-adyen-com-dataprotectionservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/DataProtectionService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_DataProtectionService.json",
+      "bytes": 7378,
+      "rawSha256": "919b94583e7c57236419ab6ec94fc4fac6a759643fef3a3aceafec6f4bd7bae8",
+      "canonicalDocumentSha256": "659ac806d426bce50c2254f92c7ff8f5bee3e7d0f7a36db060b1d6a0c8f7c4c5"
+    },
+    {
+      "id": "guru-adyen-com-fundservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/FundService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_FundService.json",
+      "bytes": 82289,
+      "rawSha256": "0bde9a2721d3a8fda87ad85a190e3a52d29db2fcf2c2cca8575a0819235ccc70",
+      "canonicalDocumentSha256": "8cc646cf5f39bfa134a1ee05cd7c2c0b0a88209e6fa59b8555e1d6eefaaaddf4"
+    },
+    {
+      "id": "guru-adyen-com-hopservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/HopService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_HopService.json",
+      "bytes": 27716,
+      "rawSha256": "db76302b52ef9ed0fba596430b6a8b91467f0aa511d1bfbd39f1d1a539be833d",
+      "canonicalDocumentSha256": "8b8682325bd84120ca9f6ac9bf933e23aaaf5aa1069945ab07a36c0e2f1b1040"
+    },
+    {
+      "id": "guru-adyen-com-legalentityservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/LegalEntityService/3/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_LegalEntityService.json",
+      "bytes": 228325,
+      "rawSha256": "42c7a8f89663ddad422e0d8c24f00492feeaf18bfb26103c34d4a71b1943eff0",
+      "canonicalDocumentSha256": "41dd5215b1df6c362c61d277541c25f6409eb9f8e6b5460e142ed59bd4652caf"
+    },
+    {
+      "id": "guru-adyen-com-managementnotificationservice-v1",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/ManagementNotificationService-v1/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_ManagementNotificationService-v1.json",
+      "bytes": 28504,
+      "rawSha256": "e752b517145f5dee113331294fe1d2095ce04c338ce227fd84f54ec9da737503",
+      "canonicalDocumentSha256": "fb0695d5c4677fbc34815455c23a3550f830178ff39d69bbd2121a19cd23cea5"
+    },
+    {
+      "id": "guru-adyen-com-managementservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/ManagementService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_ManagementService.json",
+      "bytes": 936066,
+      "rawSha256": "64581e597b39b01239da056b7b3838df544e3fc9d2c53e5b5b8188a85a7db667",
+      "canonicalDocumentSha256": "2959952de5d46f6ac9934f3ed4483f9960df490c901b3e0354e39055fc443063"
+    },
+    {
+      "id": "guru-adyen-com-marketpaynotificationservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/MarketPayNotificationService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_MarketPayNotificationService.json",
+      "bytes": 221235,
+      "rawSha256": "aee3a73fbb817ab8c664e5b38df16a985fb8552ff959a24aac35ee106200f391",
+      "canonicalDocumentSha256": "3a082a34cd6998dd65cfa01d653e5a4c20a22b7ae4cd0ddabc9ceb2ef3e42506"
+    },
+    {
+      "id": "guru-adyen-com-notificationconfigurationservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/NotificationConfigurationService/6/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_NotificationConfigurationService.json",
+      "bytes": 53080,
+      "rawSha256": "35e473e631da3d144a3e20b16f6e09b35dd1f0a239538458bbb84159ffa70a0e",
+      "canonicalDocumentSha256": "346b0e6cdbd323404f7a510c9dbb8fb9eba9837b330ac39157bffd477f38d4c5"
+    },
+    {
+      "id": "guru-adyen-com-paymentservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/PaymentService/68/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_PaymentService.json",
+      "bytes": 329234,
+      "rawSha256": "350affd704fc16ef15304985a3aea67725baaae0c17617e3504bf7e593ced4ff",
+      "canonicalDocumentSha256": "2111dc685ad62c6c8f11fce649d96128f434a618fa9714dc8f19344fe12ff202"
+    },
+    {
+      "id": "guru-adyen-com-payoutservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/PayoutService/68/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_PayoutService.json",
+      "bytes": 102647,
+      "rawSha256": "647c4d36bccd00bb6c4e4ecba282615c3ab395a6cb93b8c16a653054e284f7ef",
+      "canonicalDocumentSha256": "d92283559237af98ee411afc8fe3d624c3873c8e969f976fa62d6062e1d35eef"
+    },
+    {
+      "id": "guru-adyen-com-recurringservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/RecurringService/68/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_RecurringService.json",
+      "bytes": 53080,
+      "rawSha256": "b94b4e0f64a448083d90760a282dc86ecc1621bc5c33e0e67c160a6700763294",
+      "canonicalDocumentSha256": "ba1446022795f68892a5aa6c15b9e1a4a05c051127fd2bd2929f8aea12b2bd06"
+    },
+    {
+      "id": "guru-adyen-com-storedvalueservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/StoredValueService/46/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_StoredValueService.json",
+      "bytes": 45838,
+      "rawSha256": "a9172107c9fb1bd9db5a2291d673a125b84fb2fbb506d83d951b43f62931b3af",
+      "canonicalDocumentSha256": "4a21d007afa28e4aa074dc00f70ac12e08348935b66e4cc932a6e7f0b2c4fc18"
+    },
+    {
+      "id": "guru-adyen-com-testcardservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/TestCardService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_TestCardService.json",
+      "bytes": 10681,
+      "rawSha256": "9bc53b6c0228ea410176d3c9ce625e82190bf9c7d826b8464a6589dca9c65ba2",
+      "canonicalDocumentSha256": "d5b6b8fff3c450eef910d4b6f69e95fac435da7c1e9f1b005c54a463294a28d3"
+    },
+    {
+      "id": "guru-adyen-com-tfmapiservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/TfmAPIService/1/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_TfmAPIService.json",
+      "bytes": 51524,
+      "rawSha256": "f0af3b1ed1e14634e2be426dd09a1579dcc58d43d27e234661f6731eeb06ab8a",
+      "canonicalDocumentSha256": "38f2f6b3e592a4f4113894d01827054003e05499971b88899cfeaa164d44e989"
+    },
+    {
+      "id": "guru-adyen-com-transferservice",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/adyen.com/TransferService/3/openapi.json",
+      "file": "corpus/raw/guru/adyen.com_TransferService.json",
+      "bytes": 85164,
+      "rawSha256": "9e98283ab4506278d10387d64ba20177a380c3dbcf0f625f8fe7b823112a401a",
+      "canonicalDocumentSha256": "b48f99013242296575ce1a1cdf7865e47c58033396f587363426c269e7643a68"
+    },
+    {
+      "id": "guru-agco-ats-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/agco-ats.com/v1/openapi.json",
+      "file": "corpus/raw/guru/agco-ats.com.json",
+      "bytes": 771065,
+      "rawSha256": "cfefeea428cb467d5f5c040bd89db18d74b7876c8485170d051a81f3407564cc",
+      "canonicalDocumentSha256": "7bb8434927b8772c1cba4db9891c3e2667782c8e768f16eabc9d99ced8c4dcb3"
+    },
+    {
+      "id": "guru-airbyte-local-config",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/airbyte.local/config/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/airbyte.local_config.json",
+      "bytes": 220277,
+      "rawSha256": "ea13f9366724dd101d7181cf78a5aa39326090c2da7bc29579080cb169796c22",
+      "canonicalDocumentSha256": "0c0af2e2ee73ee8be2dde25972d6a51e3df65019d20cf5098725582b3644d06b"
+    },
+    {
+      "id": "guru-alertersystem-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/alertersystem.com/1.6.0/openapi.json",
+      "file": "corpus/raw/guru/alertersystem.com.json",
+      "bytes": 2430387,
+      "rawSha256": "b519bc71012c46c30501f48686bd47872938885689e31f9d736a5cad73ea3601",
+      "canonicalDocumentSha256": "3f69d3929fb3b7ca85a3cc5c4fc4aa7a99cb730a24b05d7e736c37fabd4a38c7"
+    },
+    {
+      "id": "guru-amadeus-com-amadeus-flight-price-analysis",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amadeus.com/amadeus-flight-price-analysis/1.0.1/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-flight-price-analysis.json",
+      "bytes": 18274,
+      "rawSha256": "5958cb272e4eaa44c89c68db56b90de22ac7257d8ee8cd507f5d40fb2269799f",
+      "canonicalDocumentSha256": "ff8258c2b8249c645f503ab0a4b89458004a1a9972d73a86b2c722d447fb6cc9"
+    },
+    {
+      "id": "guru-amadeus-com-amadeus-location-score",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amadeus.com/amadeus-location-score/1.0.2/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-location-score.json",
+      "bytes": 21139,
+      "rawSha256": "b9ee3d77f0074ec42626055c427985dd8e44a08a0d416caa74d18d4c95b87a2a",
+      "canonicalDocumentSha256": "438b2c7765fa02949b04c5efede508636ab0255fa1a272a02b234d9726eb5d2a"
+    },
+    {
+      "id": "guru-amadeus-com-amadeus-travel-recommendations",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amadeus.com/amadeus-travel-recommendations/1.0.3/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-travel-recommendations.json",
+      "bytes": 17312,
+      "rawSha256": "3d55e394188137707e8c2c611a512dc855ca9b471cf2e6b0abcfa18b2d608277",
+      "canonicalDocumentSha256": "9af848a1c982fdf5715d89ade3d329b1d9f1d5b270cc8bdcae8bfc80e884c57f"
+    },
+    {
+      "id": "guru-amadeus-com-amadeus-trip-parser",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amadeus.com/amadeus-trip-parser/3.0.1/openapi.json",
+      "file": "corpus/raw/guru/amadeus.com_amadeus-trip-parser.json",
+      "bytes": 185426,
+      "rawSha256": "484220481e63a9dc35e09ff6df526b52fddeddd19c15c1af61efb86b3b978499",
+      "canonicalDocumentSha256": "4adc825ca004fe3d660bd574364c217b634a8d903f21b8c0c2ef2d45d14b853c"
+    },
+    {
+      "id": "guru-amazonaws-com-accessanalyzer",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/accessanalyzer/2019-11-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_accessanalyzer.json",
+      "bytes": 258123,
+      "rawSha256": "1e2af482b5800f688f1aa0fd92e0356e6f4239d26694dd70eb0f3f7d76fc685a",
+      "canonicalDocumentSha256": "07ffeda400e76c4cd90226610c7825ca47e1b513ae45209ba87918b47e22990d"
+    },
+    {
+      "id": "guru-amazonaws-com-acm",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/acm/2015-12-08/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_acm.json",
+      "bytes": 131975,
+      "rawSha256": "4553f484f218534f697f29590ed72ad5354b572ff6201e6b296563a0450df341",
+      "canonicalDocumentSha256": "19648c512b009cc2b172eff300bc8e1a643d3ff14f9e6f5615d3e0d34cbe00df"
+    },
+    {
+      "id": "guru-amazonaws-com-acm-pca",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/acm-pca/2017-08-22/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_acm-pca.json",
+      "bytes": 223542,
+      "rawSha256": "804a0ccbf0427a82c3d7a5e956568ba5b84084f1c310f0c30c0142d6bebb0ffa",
+      "canonicalDocumentSha256": "549bad0b50eb8cda7873888eb55864da2bc5bc33496fefd851653f594480d158"
+    },
+    {
+      "id": "guru-amazonaws-com-alexaforbusiness",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/alexaforbusiness/2017-11-09/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_alexaforbusiness.json",
+      "bytes": 469937,
+      "rawSha256": "f4844323564533913a77ed386443208b70b8a329d7d2d91a2d92ba2e93479cbb",
+      "canonicalDocumentSha256": "d128b66a22af8d68faeae6a33d0cdf13dfba31120da11de44a96556770d14705"
+    },
+    {
+      "id": "guru-amazonaws-com-amp",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/amp/2020-08-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_amp.json",
+      "bytes": 118578,
+      "rawSha256": "3aa9a31eefb9cfcaed24699fa47def4cced10808d47353b29e304a3de2b0ee50",
+      "canonicalDocumentSha256": "cff00e32d130e0197716cb4e47b3f0813c58243e5856123b67eae7a56c37630e"
+    },
+    {
+      "id": "guru-amazonaws-com-amplify",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/amplify/2017-07-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_amplify.json",
+      "bytes": 278931,
+      "rawSha256": "da1a936aae5f37f05e135d2aff50e89970457890c1295fd08eb36814140f5a9e",
+      "canonicalDocumentSha256": "9bbb1e11c01f88ec6940e5d38e0402eb7ea8524abe3da13cb3b9e5185333f55f"
+    },
+    {
+      "id": "guru-amazonaws-com-amplifybackend",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/amplifybackend/2020-08-11/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_amplifybackend.json",
+      "bytes": 270108,
+      "rawSha256": "bd3656107df5e5a5b9231032b31ed72474511a136d85eacbf590022029113160",
+      "canonicalDocumentSha256": "e710fc94e27668041576b6c092af0ca55559ea9a344cc1ba2d3153c29f4013ef"
+    },
+    {
+      "id": "guru-amazonaws-com-apigateway",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/apigateway/2015-07-09/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apigateway.json",
+      "bytes": 668993,
+      "rawSha256": "975051bce590011c6249f4a9288e9971c75c197ee295e46c19b69e81c9075c8c",
+      "canonicalDocumentSha256": "6a502673f34e0e116be2fdc019a478e3cb15ccd45e9e8216962d7281ad54acc3"
+    },
+    {
+      "id": "guru-amazonaws-com-apigatewaymanagementapi",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/apigatewaymanagementapi/2018-11-29/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apigatewaymanagementapi.json",
+      "bytes": 15413,
+      "rawSha256": "d48bd32bb442edf7b916cc521c91df3240555844997e55464dfc82682fe54023",
+      "canonicalDocumentSha256": "1a9a3b63b2832624ef1cc9caa08f94eeff2f6ade1be20725f24a03fbc8a4c4f5"
+    },
+    {
+      "id": "guru-amazonaws-com-apigatewayv2",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/apigatewayv2/2018-11-29/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apigatewayv2.json",
+      "bytes": 651762,
+      "rawSha256": "5b0d5f3d62ab19766cff46e3183b878237ab20394a6f676fedf8b0fade85db50",
+      "canonicalDocumentSha256": "cdd9b70ee1917c237f7a53f3304f1499b73ea908f295542cfdb4b05761197d20"
+    },
+    {
+      "id": "guru-amazonaws-com-appconfig",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/appconfig/2019-10-09/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appconfig.json",
+      "bytes": 244271,
+      "rawSha256": "21b9c1aec7ce2a523a19404604ee42080f5e04bf2f819c8d38b7b1037f7ecf08",
+      "canonicalDocumentSha256": "a6df5261401d628644aa23b288414344d47080f114cc188dcacec9d03826bf10"
+    },
+    {
+      "id": "guru-amazonaws-com-appflow",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/appflow/2020-08-23/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appflow.json",
+      "bytes": 408504,
+      "rawSha256": "a59df182de630fa7944b007c7beaa20a64be2a2bcf4ec78c328f646580d72b9b",
+      "canonicalDocumentSha256": "557187b439d5925cfa87abbc64c494f5411c115376fbdf401dd0ea434868a377"
+    },
+    {
+      "id": "guru-amazonaws-com-appintegrations",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/appintegrations/2020-07-29/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appintegrations.json",
+      "bytes": 96420,
+      "rawSha256": "47fac2d90739be2c6143df3e1021715f713a7183513c4dce33fbe6a5093660a2",
+      "canonicalDocumentSha256": "cd4354f8c52429ec6bf8bfa34e35f468d93b702e6f3fae69076d654dfc9a40f4"
+    },
+    {
+      "id": "guru-amazonaws-com-application-autoscaling",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/application-autoscaling/2016-02-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_application-autoscaling.json",
+      "bytes": 256358,
+      "rawSha256": "2b47f49fa9f07993eb1fcd79c5fe0ff9cf292b1b02837015f86606af37cc85bb",
+      "canonicalDocumentSha256": "59aba2d9bdf9fbf4a8c9999cbb9ec41a32f8e113cc94ac1fb1140ab53e36c21e"
+    },
+    {
+      "id": "guru-amazonaws-com-application-insights",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/application-insights/2018-11-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_application-insights.json",
+      "bytes": 173957,
+      "rawSha256": "10cc000cd0975499a954c643bd967edf2e6edda31f7ddd735f23aceb06e77f5e",
+      "canonicalDocumentSha256": "0b9f16b72a0d24f8752c9642fa16c3a58f0662689e799108e706d5b200ac7045"
+    },
+    {
+      "id": "guru-amazonaws-com-applicationcostprofiler",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/applicationcostprofiler/2020-09-10/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_applicationcostprofiler.json",
+      "bytes": 43638,
+      "rawSha256": "de8b21ebef06f6dc65359c1780604182e45a4fe9b5d5df39f14e5707a9be7ba2",
+      "canonicalDocumentSha256": "053f95ec12664accd87ad2faa944d98fc92b387594d9f5827c5ee53a74783d74"
+    },
+    {
+      "id": "guru-amazonaws-com-appmesh",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/appmesh/2019-01-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appmesh.json",
+      "bytes": 435779,
+      "rawSha256": "b30d71eb8a69aafe2c562eabc8f4d86a560cf6a6912151f13b2bbad46a1a41ad",
+      "canonicalDocumentSha256": "fac23134a8724812f3d292768f0ba92a3d46bbc27e1e1053e9776b52a924867c"
+    },
+    {
+      "id": "guru-amazonaws-com-apprunner",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/apprunner/2020-05-15/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_apprunner.json",
+      "bytes": 263260,
+      "rawSha256": "4dd5ceb0a74c2e9f2e330315e808197aad5475f8f283616ea5ac6accd1742c49",
+      "canonicalDocumentSha256": "64d0a8fe393d93bfced4159a502f3181e47f5c610546692f3a1c4874103a5598"
+    },
+    {
+      "id": "guru-amazonaws-com-appstream",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/appstream/2016-12-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appstream.json",
+      "bytes": 425537,
+      "rawSha256": "2b064b58ab982c0bb75b72ca2d7679df751213359327a20b4eba753286ade2d6",
+      "canonicalDocumentSha256": "71f7e5fb4faaee7ccf9bfeaed8410e5c17891ec3354876bf9f2879fba1828421"
+    },
+    {
+      "id": "guru-amazonaws-com-appsync",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/appsync/2017-07-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_appsync.json",
+      "bytes": 366097,
+      "rawSha256": "47dac553df01302f54aece5ea7e42a01a0f6b95339afe9ce55660c643def5503",
+      "canonicalDocumentSha256": "384ea0c8664f4c5a2446cf65cd47e10996ed424d415eea3443276b820c5a0fe4"
+    },
+    {
+      "id": "guru-amazonaws-com-athena",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/athena/2017-05-18/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_athena.json",
+      "bytes": 396529,
+      "rawSha256": "18cf5e2951e8b731f8877c4cd2a708a418dcd88b3b745c1fbb50a9f6e904eb90",
+      "canonicalDocumentSha256": "98d9190496d52865cc28b0e041b81e3e2740a1a092733722050e01209bbbb965"
+    },
+    {
+      "id": "guru-amazonaws-com-auditmanager",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/auditmanager/2017-07-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_auditmanager.json",
+      "bytes": 427693,
+      "rawSha256": "efdd4e465a10936ea6fb51d881a4f2e3c1115065b3bec366df948e39a0b7a1ba",
+      "canonicalDocumentSha256": "ffdfb002aff6fcb87a43f2ae921dae33dfa642c8845e9cd76e8ba9aeff636269"
+    },
+    {
+      "id": "guru-amazonaws-com-autoscaling",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/autoscaling/2011-01-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_autoscaling.json",
+      "bytes": 913860,
+      "rawSha256": "cf7a84f315d6589a7724bdf8672b4635b8b23426258ab5ab1b76888f450738aa",
+      "canonicalDocumentSha256": "620b5993a0a89f91f77862b2b40ac13db20aa4163e2da90c2c46aa3b2cbff6d6"
+    },
+    {
+      "id": "guru-amazonaws-com-autoscaling-plans",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/autoscaling-plans/2018-01-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_autoscaling-plans.json",
+      "bytes": 87185,
+      "rawSha256": "de7bb0df79beab0f5a610bcda824c423eeeb32f1bfe2aaf70d997c37f01e5bce",
+      "canonicalDocumentSha256": "3aa9d9d6061d0592ec5be40dec328a98eebe12a02c74bb148d83f414005ec1b4"
+    },
+    {
+      "id": "guru-amazonaws-com-awsmigrationhub",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/AWSMigrationHub/2017-05-31/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_AWSMigrationHub.json",
+      "bytes": 130960,
+      "rawSha256": "204a6298ed44299f7d716d7a338c15d1e068fed73fa67332ebaf29ea16d834cd",
+      "canonicalDocumentSha256": "89445b25c96337aa5b938c7fd3a3095d8c4af6073df1f11ef259d99179cfce97"
+    },
+    {
+      "id": "guru-amazonaws-com-backup",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/backup/2018-11-15/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_backup.json",
+      "bytes": 544292,
+      "rawSha256": "d76b4403ae8d08734472ef6a4f961c7580ce9a673c2872bcd48c2fbd43db33b8",
+      "canonicalDocumentSha256": "e0f2d818702a8ee31b9cd0022c64f705c3e5218cb53783e37035ae0a203db59d"
+    },
+    {
+      "id": "guru-amazonaws-com-batch",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/batch/2016-08-10/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_batch.json",
+      "bytes": 526647,
+      "rawSha256": "b396be900c572938b588b9586fd7c7bde3aba4c8b7c0d4c13aa011cf6573872b",
+      "canonicalDocumentSha256": "6933c7e49178436a3f9e205bbd796a63472feace02c0f2f8e8032bdfbe9b7808"
+    },
+    {
+      "id": "guru-amazonaws-com-braket",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/braket/2019-09-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_braket.json",
+      "bytes": 122274,
+      "rawSha256": "eb6f729ad5151e02d3ac419cb6ebda3a009830a2619e8f3c9d931f1c0c6e0845",
+      "canonicalDocumentSha256": "317be51bbd9eb5aa35a4cc0f10979379aa31f08a9f7bc5f9f1f3cf20302f088d"
+    },
+    {
+      "id": "guru-amazonaws-com-budgets",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/budgets/2016-10-20/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_budgets.json",
+      "bytes": 182058,
+      "rawSha256": "6c26cc587e50aa3372e3297dd50ce76bf348c587067c787568522c76d28531d7",
+      "canonicalDocumentSha256": "ebe641c56126aede739122a8d33beaf90887c1806b8e8e67393f464252f4c738"
+    },
+    {
+      "id": "guru-amazonaws-com-ce",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/ce/2017-10-25/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_ce.json",
+      "bytes": 419597,
+      "rawSha256": "273b220d2ecdf5085c1ab4c8ee384cf3c2b384903f34ae494862cb68953d905c",
+      "canonicalDocumentSha256": "8a33586b56e8621ac05795a9f8b03e023f320358d6eb3df39b7c7e235d32d58f"
+    },
+    {
+      "id": "guru-amazonaws-com-chime",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/chime/2018-05-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_chime.json",
+      "bytes": 1162687,
+      "rawSha256": "9f971894d5f0aca61a904ac82e3857898b2e58a70a117a899fdaca5f8fd88cf6",
+      "canonicalDocumentSha256": "914d8ca2241a725526b9f739363baa8c08fdf61133b31f10f1f5a764198c928e"
+    },
+    {
+      "id": "guru-amazonaws-com-cloud9",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloud9/2017-09-23/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloud9.json",
+      "bytes": 96406,
+      "rawSha256": "50cac89881667cb185b8b4130d35fc9d268108f96811cb5aaec67b3b0cc8821b",
+      "canonicalDocumentSha256": "dfbb559d48c2745714c1bdc6d1c249344369463c02e326f5262ce35b1590d977"
+    },
+    {
+      "id": "guru-amazonaws-com-clouddirectory",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/clouddirectory/2017-01-11/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_clouddirectory.json",
+      "bytes": 633783,
+      "rawSha256": "3889127abce86a6d179c959838ab7cfc4e6fb20408ba6119439f7c082025790e",
+      "canonicalDocumentSha256": "1e5d516131e317121d546ceb774d9d434b10fa46b5433ab112eda063bb7394ff"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudformation",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudformation/2010-05-15/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudformation.json",
+      "bytes": 1092600,
+      "rawSha256": "b1c23965bd66b02d452519e7c1e3ef9af4f6376e7852f05c48938c74d452e07e",
+      "canonicalDocumentSha256": "3538bccc8e95b3b1abdb7587b71f881a225e9f2859719f22b86d078c3d414bb0"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudfront",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudfront/2020-05-31/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudfront.json",
+      "bytes": 988509,
+      "rawSha256": "c5ef5a590dc8d4aedfabb1d3ee20a3b8dea4e394e89975d5762793b7743780df",
+      "canonicalDocumentSha256": "49d58acc3f137c85e2dfd79ca6e011f8c66c7aa1600fd21eb1c0118df7238a9b"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudhsm",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudhsm/2014-05-30/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudhsm.json",
+      "bytes": 116698,
+      "rawSha256": "a7d570ffdd202c91630a58490702ceb891a4e469575ad94b2917434ca6f40ffa",
+      "canonicalDocumentSha256": "4d27b1686dc629220b0d872d3e55f89f5c01988f76e929357d64ff3f7ffb8722"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudhsmv2",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudhsmv2/2017-04-28/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudhsmv2.json",
+      "bytes": 106298,
+      "rawSha256": "5a35dd9912f421c7902d7bbe7f195199e31144a7ecb7dfe971a11fc8e3289401",
+      "canonicalDocumentSha256": "ad8ac35aaa239e5f7f372f32ef911653be71cd02175e0281963a79a92740caf0"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudsearch",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudsearch/2013-01-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudsearch.json",
+      "bytes": 293415,
+      "rawSha256": "1136456c1d2154afbcc5f26959ea9c5895e8cc2a4254afff5bf166cdb23f6b86",
+      "canonicalDocumentSha256": "17577a5ea18d4539989f31053371ebb177f1ee4af5aeca30b4fa36ce331a6154"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudsearchdomain",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudsearchdomain/2013-01-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudsearchdomain.json",
+      "bytes": 61887,
+      "rawSha256": "ccc7f5fd7710013314f87d86619d5b21e826206b5000a27568a5f93cbde3a986",
+      "canonicalDocumentSha256": "31269a47a8b77c80710bb74a965ff2d3f13bf85bcad36431bf9d790d9d7cab34"
+    },
+    {
+      "id": "guru-amazonaws-com-cloudtrail",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/cloudtrail/2013-11-01/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_cloudtrail.json",
+      "bytes": 441534,
+      "rawSha256": "f978b99694a4856404fcdd2a69f9dbb82b292809caccf49a8bcd0c26a973cc34",
+      "canonicalDocumentSha256": "99141613ffe68a14b557b4a4fb23abf8ce16ce36a90c5904ff07bc6d6550469c"
+    },
+    {
+      "id": "guru-amazonaws-com-codeartifact",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/codeartifact/2018-09-22/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codeartifact.json",
+      "bytes": 326094,
+      "rawSha256": "65dc6ef91f014c23b7054acaa466627345f74d9e96100741119a1d327b9617a9",
+      "canonicalDocumentSha256": "5b4f38c551b6b2db86aaf588987002d7afb98c1f73af088bca6709ee4d1d20a0"
+    },
+    {
+      "id": "guru-amazonaws-com-codebuild",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/codebuild/2016-10-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codebuild.json",
+      "bytes": 400595,
+      "rawSha256": "7d51ff87af0df828525646b955f65ca6d95cda38d7c414b6b1617b2796bb2cea",
+      "canonicalDocumentSha256": "9e3fc85e7fe202d2b3f9f5e046f6d551001b054a02fe0f281a00d1582f66eed3"
+    },
+    {
+      "id": "guru-amazonaws-com-codecommit",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/codecommit/2015-04-13/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codecommit.json",
+      "bytes": 792956,
+      "rawSha256": "50af90ebc0363d9352a0139e55b0ea5fa5daa6d77f7fc57491114f6f9e1f8b2b",
+      "canonicalDocumentSha256": "0c2729e13fadce67659c52a70a14d57375ea6310c65115726d8dd83618581a37"
+    },
+    {
+      "id": "guru-amazonaws-com-codedeploy",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/codedeploy/2014-10-06/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codedeploy.json",
+      "bytes": 417719,
+      "rawSha256": "c067be39889b0aeb68eb948d8e561c6ba4d337b138e56ca2bf10b4b651cf42c1",
+      "canonicalDocumentSha256": "02c9b31fcbffc9b365f35ebb59a9a53f4f6fce1204f1df93f3805875f2421acd"
+    },
+    {
+      "id": "guru-amazonaws-com-codeguru-reviewer",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/codeguru-reviewer/2019-09-19/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codeguru-reviewer.json",
+      "bytes": 157627,
+      "rawSha256": "b187233156a382e2685be1f3429cfabcbce32d67b218f61d9b534794c97f2d6e",
+      "canonicalDocumentSha256": "98157d91fdb9b62b659304825039b0f9677614c5140703ccc20567fa0b3b8b86"
+    },
+    {
+      "id": "guru-amazonaws-com-codeguruprofiler",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amazonaws.com/codeguruprofiler/2019-07-18/openapi.json",
+      "file": "corpus/raw/guru/amazonaws.com_codeguruprofiler.json",
+      "bytes": 176734,
+      "rawSha256": "6ab7743a54cac4bd8abdcc09f04474641e626b055b92476d44e9028db658f6a9",
+      "canonicalDocumentSha256": "577094d43eb44ce01c5ce3b4d9f68adf98f3763fb86c5ad56e30ae78e665859f"
+    },
+    {
+      "id": "guru-amentum-space-atmosphere",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/amentum.space/atmosphere/1.1.1/openapi.json",
+      "file": "corpus/raw/guru/amentum.space_atmosphere.json",
+      "bytes": 29760,
+      "rawSha256": "e056ad4a39a3248a199e908defc3af214d3ce8f8a910654ebfc29179a475af83",
+      "canonicalDocumentSha256": "10a757b97024a4575bb15333d2804423672028eada4a272bf2234b65232ecd77"
+    },
+    {
+      "id": "guru-anchore-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/anchore.io/0.1.20/openapi.json",
+      "file": "corpus/raw/guru/anchore.io.json",
+      "bytes": 252760,
+      "rawSha256": "664fde9931941ae811ff98d087e40306553024928ed206547173704029a932ae",
+      "canonicalDocumentSha256": "31068cc37d7ddec884adad86873141251ab799c6bb7e7076c3c827ea18094dc0"
+    },
+    {
+      "id": "guru-apache-org",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apache.org/2.5.1/openapi.json",
+      "file": "corpus/raw/guru/apache.org.json",
+      "bytes": 192450,
+      "rawSha256": "d64b718d898f5f0d3da615e61a9491e31f603dff4dbd64ba6365b472026b1b87",
+      "canonicalDocumentSha256": "03cfb5878113a090c8006495e0121ee91322aa1901cf9be5faf85b77d8fac55f"
+    },
+    {
+      "id": "guru-apacta-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apacta.com/0.0.42/openapi.json",
+      "file": "corpus/raw/guru/apacta.com.json",
+      "bytes": 566315,
+      "rawSha256": "b33e191699b0af460274782a4cef0ddc5dbea468840bae5ef7aa366cb05703fe",
+      "canonicalDocumentSha256": "1a8d1b80ffd78762cde05f28bc649f4da1e3548900318e6f940e2a184346e5ff"
+    },
+    {
+      "id": "guru-api-gov-uk-vehicle-enquiry",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/api.gov.uk/vehicle-enquiry/1.1.0/openapi.json",
+      "file": "corpus/raw/guru/api.gov.uk_vehicle-enquiry.json",
+      "bytes": 9297,
+      "rawSha256": "34e6330d017214f3ec26e522324bf08d3cebab3d582f13bc820f6344a45f3be6",
+      "canonicalDocumentSha256": "ba3b8f3c7120b284a1d8623882e2722bf1f49f9c3d2e2cb2ad4bc38a68eb880d"
+    },
+    {
+      "id": "guru-api2cart-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/api2cart.com/1.1/openapi.json",
+      "file": "corpus/raw/guru/api2cart.com.json",
+      "bytes": 636737,
+      "rawSha256": "78997cdda157e3673aa71c4957562fd246a0368ffa88d74309bb7127db984f97",
+      "canonicalDocumentSha256": "e6de93c64b53827b2a477a7c7eaa2cab5186c2f36eb7e593d6e7b1c41fd9fdb6"
+    },
+    {
+      "id": "guru-api2pdf-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/api2pdf.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/api2pdf.com.json",
+      "bytes": 26043,
+      "rawSha256": "017ad88f15603c158ad7b89dbe7547aa697bf0266cdeed854be484be1d30da42",
+      "canonicalDocumentSha256": "20a460e08a770177ac1be8fec3ee33bc2b88040867b667f6327e88b7add194a3"
+    },
+    {
+      "id": "guru-apicurio-local-registry",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apicurio.local/registry/2.4.x/openapi.json",
+      "file": "corpus/raw/guru/apicurio.local_registry.json",
+      "bytes": 158237,
+      "rawSha256": "66b1813fe1ad392bb874532dfa880795ea768a8300416b5e8445009d6139349a",
+      "canonicalDocumentSha256": "39449a049f8eddfc6e3464a70e15358187068d522a6ce740354a6f6bc3c06c1e"
+    },
+    {
+      "id": "guru-apidapp-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apidapp.com/2019-02-14T164701Z/openapi.json",
+      "file": "corpus/raw/guru/apidapp.com.json",
+      "bytes": 43600,
+      "rawSha256": "03f9b7b50e7e053302ac498bc8db310707ec271f656664ea177387fe47db6b33",
+      "canonicalDocumentSha256": "53a3e79a3666e46b1d6d80d29236859ed664c81cae197d7d3136450c893e3f92"
+    },
+    {
+      "id": "guru-apigee-local-registry",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apigee.local/registry/0.0.1/openapi.json",
+      "file": "corpus/raw/guru/apigee.local_registry.json",
+      "bytes": 102716,
+      "rawSha256": "d1b9f5e864a39d9ff655dfe5a282ff856722ade8c68345ae43e976c696e78fda",
+      "canonicalDocumentSha256": "3425f28e6fc173c5a5565611141072028f22de243d26707c4acd349f5ddb58f3"
+    },
+    {
+      "id": "guru-apigee-net-marketcheck-cars",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apigee.net/marketcheck-cars/2.01/openapi.json",
+      "file": "corpus/raw/guru/apigee.net_marketcheck-cars.json",
+      "bytes": 514281,
+      "rawSha256": "01735c3964b66a27eb9e53bda8b1384e871271ebdf8900ed162d23b476dfb27f",
+      "canonicalDocumentSha256": "044996265d478041e146f41c2857209844a443270cad1a69d4850dcf04194a2f"
+    },
+    {
+      "id": "guru-apimatic-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apimatic.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/apimatic.io.json",
+      "bytes": 3647,
+      "rawSha256": "9b2060fac09b4bed40aaed4fc2cbc147bbcbdce30706dc627f27314c29b7403d",
+      "canonicalDocumentSha256": "272230ffcd094adc1177614ed9daaf13eb39c30eada06c8c8770ad5cb17c336c"
+    },
+    {
+      "id": "guru-apis-guru",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apis.guru/2.2.0/openapi.json",
+      "file": "corpus/raw/guru/apis.guru.json",
+      "bytes": 16679,
+      "rawSha256": "23a8f7c4e3084ec7f0a62ac9d08ecf9b5874a0dc0eb45b7064d2e689390fae1d",
+      "canonicalDocumentSha256": "e6cf961573f775a69d87a38dcd313f7ea8efc83c0ba85c72eb97ab19f4ea3330"
+    },
+    {
+      "id": "guru-apisetu-gov-in-aaharjh",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apisetu.gov.in/aaharjh/3.0.0/openapi.json",
+      "file": "corpus/raw/guru/apisetu.gov.in_aaharjh.json",
+      "bytes": 38391,
+      "rawSha256": "72fef894db78ea4a68374dc7992e8304156114ea8f66e5ffc96e290f960d00e7",
+      "canonicalDocumentSha256": "cc0dadebd5d5088f108bbb73764ea2e8f74449275f6112354db8d280f6664e06"
+    },
+    {
+      "id": "guru-apispot-io-whois",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apispot.io/whois/1.0/openapi.json",
+      "file": "corpus/raw/guru/apispot.io_whois.json",
+      "bytes": 8296,
+      "rawSha256": "a2303a1f5aea8c377b1ac0087640e66bc166991e922b4be4368309eb83f5cc8c",
+      "canonicalDocumentSha256": "b3e7582ebaa2b24bab6668fd9917e4b7cc9e3e503c01d40e06f104bf8ee12056"
+    },
+    {
+      "id": "guru-apiz-ebay-com-commerce-identity",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apiz.ebay.com/commerce-identity/v1.1.0/openapi.json",
+      "file": "corpus/raw/guru/apiz.ebay.com_commerce-identity.json",
+      "bytes": 15699,
+      "rawSha256": "ba2ad8e8895bb7ee73280eb80601cbe883511b5d168a891ab17dc7a41a04647f",
+      "canonicalDocumentSha256": "2a75e1da994102a80afd00efcedf803bddb7c2174d91964f13c41a4a88fc2367"
+    },
+    {
+      "id": "guru-apptigent-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/apptigent.com/2021.1.01/openapi.json",
+      "file": "corpus/raw/guru/apptigent.com.json",
+      "bytes": 220795,
+      "rawSha256": "fb4547decf36d0f3a490995fdaba27ca33c6173a28820cbe27f1972c300c127e",
+      "canonicalDocumentSha256": "55f6ea588796f27d11a9a33a499fdb904fff01e9aed0110906fa1161da6db39e"
+    },
+    {
+      "id": "guru-arespass-net",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/arespass.net/1.0/openapi.json",
+      "file": "corpus/raw/guru/arespass.net.json",
+      "bytes": 17766,
+      "rawSha256": "5028f38d4bb8e5f2b9ea3686c58727817b0ad10f4301fdbc74a9498f30063c0c",
+      "canonicalDocumentSha256": "2f797d88f199db6beb6f93db16a3d3ff16ea098a26752d49dd5e4b773820f2a1"
+    },
+    {
+      "id": "guru-art19-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/art19.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/art19.com.json",
+      "bytes": 246850,
+      "rawSha256": "d55de312ec03e1138b0bbe39249dfa42fbc88f8b2ffab94fb5c671171580fe76",
+      "canonicalDocumentSha256": "b6815fedf72e04ed2f61b6084ef27e5749de0b6f501b9b846bd67984168b1468"
+    },
+    {
+      "id": "guru-asuarez-dev-searchly",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/asuarez.dev/searchly/1.0/openapi.json",
+      "file": "corpus/raw/guru/asuarez.dev_searchly.json",
+      "bytes": 18115,
+      "rawSha256": "1c00d979529bea0957df98a0ea824b5e915a0e688382254fc1755affc4769d4e",
+      "canonicalDocumentSha256": "adabe7aae7924af5a837fea7d9aa5a32ed3e4db734f532a34dfb6353777d711e"
+    },
+    {
+      "id": "guru-atlassian-com-jira",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/atlassian.com/jira/1001.0.0-SNAPSHOT/openapi.json",
+      "file": "corpus/raw/guru/atlassian.com_jira.json",
+      "bytes": 2570764,
+      "rawSha256": "866a6ae6a8d5b292a7b2477f6e1fa95bffbf133c4f848b28dac8989a0c6e309a",
+      "canonicalDocumentSha256": "79f3e478b7d6844f1fcd8c8b30d1533f6a65b720195ac333c956ed575eb15f36"
+    },
+    {
+      "id": "guru-ato-gov-au",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/ato.gov.au/0.0.6/openapi.json",
+      "file": "corpus/raw/guru/ato.gov.au.json",
+      "bytes": 147712,
+      "rawSha256": "dc1931c428fc3f4dc6c6d00fe5e261db2648620f31493038ae6ac5e5a90c28b5",
+      "canonicalDocumentSha256": "6501ac4dfb23a70823bf226df7a42333acb8973e81b5b744e93dfdd430a2fdbf"
+    },
+    {
+      "id": "guru-authentiq-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/authentiq.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/authentiq.io.json",
+      "bytes": 31244,
+      "rawSha256": "05050d00256d5047841efb951e6f659646d6d6974c21836f0bb2b7434d2f38f6",
+      "canonicalDocumentSha256": "42cee2a2ecfd76d865bd986a34e6ad3934663371c51b2c977bf6667d465045cb"
+    },
+    {
+      "id": "guru-autodealerdata-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/autodealerdata.com/1.0/openapi.json",
+      "file": "corpus/raw/guru/autodealerdata.com.json",
+      "bytes": 110515,
+      "rawSha256": "060fee5261a7973096764d9e669f901b4a4491aca130a13b643549a18a8169ee",
+      "canonicalDocumentSha256": "c81db172afb6f90602bdbb7993a89a70519f4e03bc7526595b9bc508e06f3adb"
+    },
+    {
+      "id": "guru-axesso-de",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/axesso.de/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/axesso.de.json",
+      "bytes": 10606,
+      "rawSha256": "307c6e927629b42d44e878d11379bc894715f2ac095698cfb549898a79497c8a",
+      "canonicalDocumentSha256": "2d5ad952ceb42135ce1a509bf5376932d16feddf34501643a96b6e554b93d3c7"
+    },
+    {
+      "id": "guru-bbc-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bbc.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bbc.com.json",
+      "bytes": 247374,
+      "rawSha256": "22c4d7d028a589d53984f1d87f224163b4a69594dd471990deac861b9c22243d",
+      "canonicalDocumentSha256": "02208918b245937bb50701f103c868fe4ce0147b89c390a1a6ebf58f2033ee68"
+    },
+    {
+      "id": "guru-bbci-co-uk",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bbci.co.uk/1.0/openapi.json",
+      "file": "corpus/raw/guru/bbci.co.uk.json",
+      "bytes": 94208,
+      "rawSha256": "0da4e53dce293a52c24dcea2234834f8513df08d05772851323a885a43981f8f",
+      "canonicalDocumentSha256": "dade0a94aed275e6047721c6131c5de9ef3073ec4f4e78d0c5f30ccd9620a007"
+    },
+    {
+      "id": "guru-bclaws-ca-bclaws",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bclaws.ca/bclaws/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bclaws.ca_bclaws.json",
+      "bytes": 15725,
+      "rawSha256": "c8e9c08e5ad29c3d7348d1387cdfed022ff04a158c3c019d17d03a5575545fb1",
+      "canonicalDocumentSha256": "d595dbcdf1d46e5b528d1e79daa2c1fbd7d3ef8030c32bdef78f26db30c5d44c"
+    },
+    {
+      "id": "guru-beezup-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/beezup.com/2.0/openapi.json",
+      "file": "corpus/raw/guru/beezup.com.json",
+      "bytes": 902764,
+      "rawSha256": "8be82bd5ef2ee1e5fd1f808455d94de890db185ae6d7a12640f672f08fd79e33",
+      "canonicalDocumentSha256": "053b00f00bdfc53b31f5549fd86b1dddcdd8a85ffbb8edc59eeed2c33ab38650"
+    },
+    {
+      "id": "guru-bhagavadgita-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bhagavadgita.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/bhagavadgita.io.json",
+      "bytes": 21132,
+      "rawSha256": "c93fa46829aa1eb54bf5bfdf867c22a852e32b072a147c7c3aa06130d8b965f1",
+      "canonicalDocumentSha256": "22ad228f4fdea7418cada4cbb246ebfed6b43a4cd946ce8e000724909c0b7aca"
+    },
+    {
+      "id": "guru-biapi-pro",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/biapi.pro/2.0/openapi.json",
+      "file": "corpus/raw/guru/biapi.pro.json",
+      "bytes": 441655,
+      "rawSha256": "530a0dc2336f05cfec3de1bd326273f14eaa7c6d2b134f53579f02ed487b7724",
+      "canonicalDocumentSha256": "b6fe2ebe2ac34e9d975474faa47574f58b9c35162b3c29d411d998b7b9676fd0"
+    },
+    {
+      "id": "guru-bigdatacloud-net",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bigdatacloud.net/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bigdatacloud.net.json",
+      "bytes": 4838,
+      "rawSha256": "672b552a5033fb51c78290e0342f3114d7b074c90c12beab0286dcc8e2e541c5",
+      "canonicalDocumentSha256": "ab49381ada25d3eb637b789a5c9b66da4a857c1caf51431717199a339590c6df"
+    },
+    {
+      "id": "guru-bigredcloud-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bigredcloud.com/v1/openapi.json",
+      "file": "corpus/raw/guru/bigredcloud.com.json",
+      "bytes": 321656,
+      "rawSha256": "21ffe9972033187da2eaa594086f4ce64e39cab61af2450c904d2c6c06d4a8a5",
+      "canonicalDocumentSha256": "2c1dee88c3c85bd2e2b96bf4a598c6e69253163008121196caf3977d2f926ac6"
+    },
+    {
+      "id": "guru-bikewise-org",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bikewise.org/v2/openapi.json",
+      "file": "corpus/raw/guru/bikewise.org.json",
+      "bytes": 12107,
+      "rawSha256": "cc1c87fca27da236fc2d86a910d6bbe74ff93da4d8f683e69761508f555e7446",
+      "canonicalDocumentSha256": "d4335b41af00a60153b5af9f9547033488fdbf22d01bdd116bb6e2e5186832df"
+    },
+    {
+      "id": "guru-billbee-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/billbee.io/v1/openapi.json",
+      "file": "corpus/raw/guru/billbee.io.json",
+      "bytes": 265176,
+      "rawSha256": "af99e45f36fe8858a621fa61b9c6ea489b621c3468e0bb5a88140f73e94da22c",
+      "canonicalDocumentSha256": "e6cae6efeb1505b61e07c2e82205f9f7214a529006d643b5c209129a4fc6ca74"
+    },
+    {
+      "id": "guru-billingo-hu",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/billingo.hu/3.0.7/openapi.json",
+      "file": "corpus/raw/guru/billingo.hu.json",
+      "bytes": 119624,
+      "rawSha256": "a29f85aa7f7ac72f734d20bb07d705728bd2a0dcb5268d94711ebe22a9d676fb",
+      "canonicalDocumentSha256": "3e2c46f4ab3fcb86992319ac6790be39426bed375c821e327a36ccd83309004c"
+    },
+    {
+      "id": "guru-bintable-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bintable.com/1.0.0-oas3/openapi.json",
+      "file": "corpus/raw/guru/bintable.com.json",
+      "bytes": 4588,
+      "rawSha256": "4a46e7bd8a611d6bfcda22fa155eb12ce6881cdd1cfbfccb6734340b88aea9bd",
+      "canonicalDocumentSha256": "a0eeae1fa6a0a3a5a9c888a2fe180024bd125afb729ae419bcd74a194d424516"
+    },
+    {
+      "id": "guru-biztoc-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/biztoc.com/v1/openapi.json",
+      "file": "corpus/raw/guru/biztoc.com.json",
+      "bytes": 1197,
+      "rawSha256": "96ad25817d04187b2f6c2ac38a56a6699391904c61c40a309ffbc2f9346dac3f",
+      "canonicalDocumentSha256": "f7c97a48f1cea823250a057b3d4c39c33836dcebf46d0056c8758f4e73ebc940"
+    },
+    {
+      "id": "guru-bluemix-net-containers",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bluemix.net/containers/3.0.0/openapi.json",
+      "file": "corpus/raw/guru/bluemix.net_containers.json",
+      "bytes": 214607,
+      "rawSha256": "6950494a3f30ca0fc04d0e4a8f3d2a494d8e15af777720ab1d4d7598556cfc2e",
+      "canonicalDocumentSha256": "54ccd626aae9a92da14c8bed247c48f546719d82abde27b7d802ab64d39fe6f7"
+    },
+    {
+      "id": "guru-botify-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/botify.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/botify.com.json",
+      "bytes": 101216,
+      "rawSha256": "b559a1f45f08d5b94031cf366d509d691c9a1eae726094929c80230eae679d67",
+      "canonicalDocumentSha256": "31d4d5dc4a45849988dfef60aa87bd4124917a915268654d1f21f6ba8813f493"
+    },
+    {
+      "id": "guru-botschaft-local",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/botschaft.local/0.1.0/openapi.json",
+      "file": "corpus/raw/guru/botschaft.local.json",
+      "bytes": 17383,
+      "rawSha256": "9d0b2fa7f0dc956609925089812cd0a08296029715c8903212c3acbfd7bd49e9",
+      "canonicalDocumentSha256": "8d2976a2d1575253c2a0ec904e6c460db8cbac276b91a45ab1e5a9a67d792ec2"
+    },
+    {
+      "id": "guru-brainbi-net",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/brainbi.net/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/brainbi.net.json",
+      "bytes": 14977,
+      "rawSha256": "cdc2584dec771b4c4573df3812052bd81cb0896be7213dedec46cbd54cfb7714",
+      "canonicalDocumentSha256": "47157ff29bad311bb3dbd342ba6de08543fbda07631e19316086b00916fcec53"
+    },
+    {
+      "id": "guru-britbox-co-uk",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/britbox.co.uk/3.730.300-ref-1-39-0/openapi.json",
+      "file": "corpus/raw/guru/britbox.co.uk.json",
+      "bytes": 537470,
+      "rawSha256": "b9f4162f026c7fefbd1e69854306e3bf19fee4a3ec004fb784d1e6c4e83c3040",
+      "canonicalDocumentSha256": "9b206fac285da34873090c77af1fcd3a173c8e0ee353b7946be5a97fd62b400d"
+    },
+    {
+      "id": "guru-bulksms-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/bulksms.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/bulksms.com.json",
+      "bytes": 83268,
+      "rawSha256": "8d96fb91a64990f0aef8786737d67338d532d7fce8720aa41ea1e99ebf5eef14",
+      "canonicalDocumentSha256": "c1ca0860e19df98ad26e169533089f125c76e9f75e39fbf62c52a5a187640ac6"
+    },
+    {
+      "id": "guru-byautomata-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/byautomata.io/1.0.1/openapi.json",
+      "file": "corpus/raw/guru/byautomata.io.json",
+      "bytes": 25232,
+      "rawSha256": "a7eb58597c14b3b3ca0836a82f2e71058407acf878099e97fcac68ead67bc497",
+      "canonicalDocumentSha256": "75eaa3d659a3806e97748d487c2c2910659c8485026fe4592717f85789007924"
+    },
+    {
+      "id": "guru-c19qrserver-local",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/c19qrserver.local/1.1/openapi.json",
+      "file": "corpus/raw/guru/c19qrserver.local.json",
+      "bytes": 24043,
+      "rawSha256": "6ddadbbba74a52e46681392313f1439d2e2835e2f5e8fb5d5eea9e8354ab283d",
+      "canonicalDocumentSha256": "6d85b502854649e40c37c8328c77daad4068bf891629cfbb5036c2618de73985"
+    },
+    {
+      "id": "guru-callfire-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/callfire.com/V2/openapi.json",
+      "file": "corpus/raw/guru/callfire.com.json",
+      "bytes": 617538,
+      "rawSha256": "c8d257319e463251626a7b102c749b5089591c1972db26e6729ae3c666c5e6d5",
+      "canonicalDocumentSha256": "37928e8b5a9331825311d3e63cfdc4ad91f86b9ffc2867250ea71c22793c6fab"
+    },
+    {
+      "id": "guru-calorieninjas-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/calorieninjas.com/1.0.0/openapi.json",
+      "file": "corpus/raw/guru/calorieninjas.com.json",
+      "bytes": 2289,
+      "rawSha256": "d1d0524083e965140a70ea9b81c0e0c29919bde103a4ddb14e3dacf0da7b6dd3",
+      "canonicalDocumentSha256": "f1bff1e1058c950093b61ec441c1d2612dd5dc72a556cf8035b42d4e07d3a9c4"
+    },
+    {
+      "id": "guru-canada-holidays-ca",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/canada-holidays.ca/1.8.0/openapi.json",
+      "file": "corpus/raw/guru/canada-holidays.ca.json",
+      "bytes": 44648,
+      "rawSha256": "46fe3254f7fd63885f0f7cf8c32b3659b2894f46184cd16e5802c85e6a2dc6e5",
+      "canonicalDocumentSha256": "7a357cedc5117bfbb334f27069b08f99095641aca75407fe6f179210be30ffce"
+    },
+    {
+      "id": "guru-cdcgov-local-prime-data-hub",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/cdcgov.local/prime-data-hub/0.2.0-oas3/openapi.json",
+      "file": "corpus/raw/guru/cdcgov.local_prime-data-hub.json",
+      "bytes": 43476,
+      "rawSha256": "0ac39c660ca10fac432ed0c598a741c2af116bc1d5c12e3088fd37952bb60a4b",
+      "canonicalDocumentSha256": "df8563683210caf9cc5f46bee73a37bb1573f8b81f70037f50405b511a120df6"
+    },
+    {
+      "id": "guru-chaingateway-io",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/chaingateway.io/1.0/openapi.json",
+      "file": "corpus/raw/guru/chaingateway.io.json",
+      "bytes": 74870,
+      "rawSha256": "fed4b3a18b50d715b45762f7063995dfb288e961540a005841ca3dcbc542e51c",
+      "canonicalDocumentSha256": "419589696a6e6d08841bd929725de0a66eb49fe59daa88dde701933365a7de77"
+    },
+    {
+      "id": "guru-change-local",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/change.local/v1/openapi.json",
+      "file": "corpus/raw/guru/change.local.json",
+      "bytes": 18662,
+      "rawSha256": "a6b8589197c81871ed35e53adca0f2dbbfe28cff994240e8c8894be7cc566a67",
+      "canonicalDocumentSha256": "e549192b2002f9d0a9813fc0d693ecb4c64bf270a82591ffb5848b5c0676de57"
+    },
+    {
+      "id": "guru-chompthis-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/chompthis.com/1.0.0-oas3/openapi.json",
+      "file": "corpus/raw/guru/chompthis.com.json",
+      "bytes": 44662,
+      "rawSha256": "2d4114ac671fcb4e285f69585aca1240b76a67f08ced430d89c40e8e5cf8031c",
+      "canonicalDocumentSha256": "4cdd7be0e18fe88a738163f1f87c5f7a9ade98d958849b65955fe23efea8c6a7"
+    },
+    {
+      "id": "guru-circl-lu-hashlookup",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/circl.lu/hashlookup/1.2/openapi.json",
+      "file": "corpus/raw/guru/circl.lu_hashlookup.json",
+      "bytes": 9405,
+      "rawSha256": "5f61e4b09646fb7a3202e682bc9c3218565808be76dbce31fdddfacd95124d4b",
+      "canonicalDocumentSha256": "68e1c9a1e06fbaec09c89deecd1e64058b69cb9becfacbf68772166d71395569"
+    },
+    {
+      "id": "guru-circuitsandbox-net",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/circuitsandbox.net/2.9.235/openapi.json",
+      "file": "corpus/raw/guru/circuitsandbox.net.json",
+      "bytes": 339458,
+      "rawSha256": "7ee1f03a9aea5f00630891e87df8669c7bedfe718377d223efe022f946b526a0",
+      "canonicalDocumentSha256": "4563fac26244c2006fa5fe04466d00cde8bdec13623655a0b8edb31f0603392f"
+    },
+    {
+      "id": "guru-clickmeter-com",
+      "sourceIdentity": "url:https://api.apis.guru/v2/specs/clickmeter.com/v2/openapi.json",
+      "file": "corpus/raw/guru/clickmeter.com.json",
+      "bytes": 297582,
+      "rawSha256": "52b9b006edb9f67a3fb8dfdf7086808c8f1ae3cde08952b0b4d10b2decef07c1",
+      "canonicalDocumentSha256": "46c6b0ad4558f642e7a3d77e21519ede708b6195068e8b263a61d423ccc5a1aa"
+    },
+    {
+      "id": "paypal-orders",
+      "sourceIdentity": "url:https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json",
+      "file": "corpus/raw/paypal-orders.json",
+      "bytes": 971284,
+      "rawSha256": "14db0b9e0d7440e38595b823724599edc7ab8b7a2b41ac442463e81b7d477fd6",
+      "canonicalDocumentSha256": "859d924aa5e1c96ba1eda467f564be571cf7ad494ac0814460110ba6f751a757"
+    }
+  ]
+}

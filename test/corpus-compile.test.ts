@@ -1,7 +1,71 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compileCorpusSpec } from "../src/corpus-compile.js";
+import { compileCorpusManifest, compileCorpusSpec } from "../src/corpus-compile.js";
+import {
+  compareCorpusBuildTrees,
+  corpusCompileEvidence,
+  corpusEvidenceExitCode,
+  type CorpusRunnerEvidence,
+} from "../src/corpus-evidence.js";
+import { formatCorpusLock, type CorpusLockEntry } from "../src/corpus-lock.js";
+import { currentCorpusPolicyLock, formatCorpusPolicyLock } from "../src/corpus-policy.js";
+import { loadCorpusRegistry, sha256Bytes, sha256Canonical } from "../src/corpus-registry.js";
+
+const RUNNER: CorpusRunnerEvidence = {
+  gitCommit: "a".repeat(40),
+  clean: true,
+  pnpmLockSha256: "b".repeat(64),
+  nodeVersion: "v26.7.0",
+  typescriptVersion: "5.9.3",
+  build: {
+    entrypoint: "dist/src/cli.js",
+    entrypointSha256: "c".repeat(64),
+    files: 10,
+    currentSha256: "d".repeat(64),
+    freshSha256: "d".repeat(64),
+    fresh: true,
+  },
+  pythonRuntime: { floor: "3.9", version: "3.9.18", dependencies: { httpx: "0.28.1" } },
+  platform: "darwin",
+  arch: "arm64",
+};
+
+function manifestLab(content?: string): { root: string; manifest: string; lock: string; policy: string } {
+  const root = mkdtempSync(join(tmpdir(), "corpus-compile-"));
+  const manifest = join(root, "manifest.json");
+  const file = "spec.yaml";
+  if (content !== undefined) writeFileSync(join(root, file), content);
+  writeFileSync(manifest, JSON.stringify({
+    format: 1,
+    dataset: "compile-test-v1",
+    updated: "2026-08-31",
+    specs: [{ id: "spec", name: "Spec", file, kind: "test", why: "test" }],
+  }));
+  const registry = loadCorpusRegistry(manifest, { root });
+  const bytes = Buffer.from(content ?? "missing");
+  const entries: CorpusLockEntry[] = [{
+    id: "spec",
+    sourceIdentity: "file:spec.yaml",
+    file,
+    bytes: bytes.byteLength,
+    rawSha256: sha256Bytes(bytes),
+    canonicalDocumentSha256: sha256Canonical({ id: "spec" }),
+  }];
+  const lock = join(root, "lock.json");
+  writeFileSync(lock, formatCorpusLock({
+    format: 1,
+    dataset: registry.dataset,
+    datasetSha256: registry.datasetSha256,
+    inputSetSha256: sha256Canonical(entries),
+    entries,
+  }));
+  const policy = join(root, "policy.json");
+  writeFileSync(policy, formatCorpusPolicyLock(currentCorpusPolicyLock(registry)));
+  return { root, manifest, lock, policy };
+}
 
 describe("corpus-compile helper", () => {
   it("reports a clean result for a spec that parses, generates, and typechecks", () => {
@@ -15,5 +79,64 @@ describe("corpus-compile helper", () => {
     expect(result.status).toBe("parse-fail");
     expect(result.tscErrors).toBe(0);
     expect(result.detail).toBeTruthy();
+  });
+
+  it("separates measurement integrity from a validly measured compiler failure", () => {
+    const lab = manifestLab("not even yaml : : : {{{");
+    const report = compileCorpusManifest(lab.manifest, { root: lab.root, lockPath: "lock.json", policyPath: "policy.json" });
+    const evidence = corpusCompileEvidence(report, RUNNER);
+    expect(report.results[0]?.status).toBe("parse-fail");
+    expect(corpusEvidenceExitCode(evidence)).toBe(1);
+    expect(evidence.integrity.verdict).toBe("pass");
+    expect(evidence.quality.verdict).toBe("fail");
+    expect(evidence.promotion.verdict).toBe("fail");
+  });
+
+  it("fails integrity when a required locked input is missing", () => {
+    const lab = manifestLab();
+    const report = compileCorpusManifest(lab.manifest, { root: lab.root, lockPath: "lock.json", policyPath: "policy.json" });
+    const evidence = corpusCompileEvidence(report, RUNNER);
+    expect(report.missing).toEqual(["spec"]);
+    expect(corpusEvidenceExitCode(evidence)).toBe(1);
+    expect(evidence.integrity.verdict).toBe("fail");
+  });
+
+  it("fails before parsing when current bytes differ from the lock", () => {
+    const text = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+    const lab = manifestLab(text);
+    writeFileSync(join(lab.root, "spec.yaml"), `${text}\n# changed\n`);
+    const report = compileCorpusManifest(lab.manifest, { root: lab.root, lockPath: "lock.json", policyPath: "policy.json" });
+    expect(report.results).toHaveLength(0);
+    expect(report.changed).toHaveLength(1);
+    expect(corpusEvidenceExitCode(corpusCompileEvidence(report, RUNNER))).toBe(1);
+  });
+
+  it("refuses full-corpus promotion from a dirty runner even when every spec is clean", () => {
+    const text = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+    const lab = manifestLab(text);
+    const report = compileCorpusManifest(lab.manifest, { root: lab.root, lockPath: "lock.json", policyPath: "policy.json" });
+    const evidence = corpusCompileEvidence(report, { ...RUNNER, clean: false });
+    expect(evidence.integrity.verdict).toBe("pass");
+    expect(evidence.quality.verdict).toBe("pass");
+    expect(evidence.promotion).toEqual({ verdict: "fail", reasons: ["runner worktree is dirty"] });
+    expect(corpusEvidenceExitCode(evidence)).toBe(1);
+  });
+
+  it("binds promotion to the executed build tree and rejects a stale ignored dist", () => {
+    const root = mkdtempSync(join(tmpdir(), "corpus-build-binding-"));
+    const current = join(root, "dist");
+    const fresh = join(root, "fresh-dist");
+    mkdirSync(join(current, "src"), { recursive: true });
+    mkdirSync(join(fresh, "src"), { recursive: true });
+    writeFileSync(join(current, "src/cli.js"), "export const version = 1;\n");
+    writeFileSync(join(fresh, "src/cli.js"), "export const version = 1;\n");
+    const matched = compareCorpusBuildTrees(root, current, fresh, join(current, "src/cli.js"));
+    expect(matched.fresh).toBe(true);
+    expect(matched.entrypoint).toBe("dist/src/cli.js");
+
+    writeFileSync(join(current, "src/cli.js"), "export const version = 0;\n");
+    const stale = compareCorpusBuildTrees(root, current, fresh, join(current, "src/cli.js"));
+    expect(stale.fresh).toBe(false);
+    expect(stale.currentSha256).not.toBe(stale.freshSha256);
   });
 });

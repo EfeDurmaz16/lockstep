@@ -10,6 +10,10 @@ import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
 import { checkCorpusManifest, formatCorpusCheck } from "./corpus-check.js";
+import { fetchCorpus, formatCorpusFetch } from "./corpus-fetch.js";
+import { corpusCheckEvidence, corpusCompileEvidence, corpusEvidenceExitCode } from "./corpus-evidence.js";
+import { loadCorpusRegistry } from "./corpus-registry.js";
+import { freezeCorpusPolicy } from "./corpus-policy.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -90,6 +94,27 @@ function argsAll(name: string, argv: string[]): string[] {
   return out;
 }
 
+function positiveNumberFlag(name: string, raw: string | undefined, integer = false): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0 || (integer && !Number.isInteger(value))) {
+    process.stderr.write(`${name} must be a positive${integer ? " integer" : " number"}\n`);
+    process.exit(2);
+  }
+  return value;
+}
+
+function strictFlagValue(name: string, argv: string[]): string | undefined {
+  const index = argv.indexOf(name);
+  if (index === -1) return undefined;
+  const value = argv[index + 1];
+  if (!value || value.startsWith("-")) {
+    process.stderr.write(`${name} requires a value\n`);
+    process.exit(2);
+  }
+  return value;
+}
+
 const VALUE_FLAGS = new Set([
   "--out",
   "--config",
@@ -120,7 +145,8 @@ const VALUE_FLAGS = new Set([
   "--emulate",
   "--jobs",
   "--timeout",
-  "--min-clean",
+  "--lock",
+  "--policy-lock",
   "--previous-manifest",
 ]);
 
@@ -133,6 +159,7 @@ const BOOLEAN_FLAGS = new Set([
   "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
   "--live", "--npm", "--pypi",
   "--initial-release",
+  "--update-lock",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -495,10 +522,9 @@ async function demoLies(): Promise<void> {
 }
 
 async function corpusStats(manifestPath: string): Promise<void> {
-  const manifest = JSON.parse(readFileSync(resolve(manifestPath), "utf8")) as {
-    specs: { name: string; file: string }[];
-  };
-  for (const spec of manifest.specs) {
+  const registry = loadCorpusRegistry(manifestPath);
+  process.stdout.write(`dataset ${registry.dataset}: ${registry.unique} unique documents, ${registry.aliasCount} aliases\n`);
+  for (const spec of registry.specs) {
     try {
       process.stdout.write(`# ${spec.name}\n`);
       stats(spec.file);
@@ -666,23 +692,47 @@ async function main(): Promise<void> {
     if (!argv[0]) usage();
     return corpusStats(argv[0]);
   }
+  if (command === "corpus-fetch") {
+    if (!argv[0]) usage();
+    const report = await fetchCorpus(argv[0], {
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      updateLock: argv.includes("--update-lock"),
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatCorpusFetch(report));
+    process.exit(report.ok ? 0 : 1);
+  }
+  if (command === "corpus-policy-freeze") {
+    if (!argv[0]) usage();
+    const registry = loadCorpusRegistry(argv[0]);
+    const frozen = freezeCorpusPolicy(registry, strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json");
+    process.stdout.write(`${JSON.stringify(frozen)}\n`);
+    return;
+  }
   if (command === "corpus-compile") {
     if (!argv[0]) usage();
-    process.stdout.write(formatCorpusCompile(compileCorpusManifest(argv[0])));
-    return;
+    const report = compileCorpusManifest(argv[0], {
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
+    });
+    const evidence = corpusCompileEvidence(report);
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCompile(report));
+    process.exit(corpusEvidenceExitCode(evidence));
   }
   if (command === "corpus-check") {
     if (!argv[0]) usage();
-    const jobsRaw = arg("--jobs", argv);
-    const timeoutRaw = arg("--timeout", argv);
+    const jobsRaw = strictFlagValue("--jobs", argv);
+    const timeoutRaw = strictFlagValue("--timeout", argv);
+    const timeoutSeconds = positiveNumberFlag("--timeout", timeoutRaw);
     const report = await checkCorpusManifest(argv[0], {
-      jobs: jobsRaw ? Number(jobsRaw) : undefined,
-      timeoutMs: timeoutRaw ? Number(timeoutRaw) * 1000 : undefined,
-      only: arg("--only", argv),
+      jobs: positiveNumberFlag("--jobs", jobsRaw, true),
+      timeoutMs: timeoutSeconds === undefined ? undefined : timeoutSeconds * 1000,
+      only: strictFlagValue("--only", argv),
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
     });
-    process.stdout.write(formatCorpusCheck(report));
-    const minClean = arg("--min-clean", argv);
-    process.exit(minClean && report.clean < Number(minClean) ? 1 : 0);
+    const evidence = corpusCheckEvidence(report);
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCheck(report));
+    process.exit(corpusEvidenceExitCode(evidence));
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);

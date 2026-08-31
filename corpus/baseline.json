@@ -1,5 +1,0 @@
-{
-  "updated": "2026-08-26",
-  "checkClean": 188,
-  "note": "local census: 192/192 specs pass all four claims; the floor leaves margin for CI timeout flake. Raise it as the corpus grows."
-}
