@@ -665,7 +665,10 @@ async function main(): Promise<void> {
     const emulate = arg("--emulate", argv);
     if (ir.omitted?.length) {
       if (against || emulate) {
-        const report = await runOracleCheck(ir, against ?? `emulator:${emulate}`, { limit });
+        const source = emulate
+          ? { kind: "emulator-fixture" as const, service: emulate }
+          : { kind: "independent-http" as const };
+        const report = await runOracleCheck(ir, against ?? `emulator:${emulate}`, { limit, source });
         process.stdout.write(formatOracleCheck(report));
         process.exit(1);
       }
@@ -680,7 +683,12 @@ async function main(): Promise<void> {
     const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
-      const run = (url: string) => runOracleCheck(ir, url, opts);
+      const run = (url: string, evidence?: import("./emulator-driver.js").EmulatorFixtureEvidence) => runOracleCheck(ir, url, {
+        ...opts,
+        source: evidence
+          ? { kind: "emulator-fixture", service: evidence.service, evidence }
+          : { kind: "independent-http" },
+      });
       const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
       process.stdout.write(formatOracleCheck(report));
       process.exit(report.ok ? 0 : 1);

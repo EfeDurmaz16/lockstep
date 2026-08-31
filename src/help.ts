@@ -130,11 +130,13 @@ direct mcp.ts dispatch calls equal the SDK, and two README examples run.
 --against compares generated TypeScript, sync Python, and async Python
 with an independent HTTP oracle on covered GETs. Zero coverage is
 INCONCLUSIVE and exits 1. Operations the oracle does not implement
-(404 or 501) are recorded as emulator gaps and never fail the run.
+(404 or 501) are recorded as target gaps and never fail the run.
 The generated server votes where comparison is meaningful; the oracle
 wins ties.
---emulate stands one up with the optional emulate peer, or points you
-back at --against when it is not installed.
+--emulate starts a loopback-only fixture with the exact supported emulate
+peer, records its version and fixed seed-recipe evidence, and closes it.
+It measures generator compatibility, not live vendor truth. Use --against
+for an independent oracle.
 
 Names which claim failed. Exit 1 on a real break.
 That is not a published-client audit. Use audit for that.

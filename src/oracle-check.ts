@@ -11,12 +11,20 @@ import { listItemsPath, volatileFieldNames } from "./schema.js";
 import { VOLATILE_KEY } from "./normalize.js";
 import { startReferenceServer } from "./serve.js";
 import { writeGenerated } from "./write.js";
+import { assertEmulatorFixtureSession, type EmulatorFixtureEvidence } from "./emulator-driver.js";
+
+export { withEmulator } from "./emulator-driver.js";
+
+export type OracleSource =
+  | { kind: "independent-http" }
+  | { kind: "emulator-fixture"; service: string; evidence?: EmulatorFixtureEvidence };
 
 export interface OracleCheckOptions {
   limit?: number;
   files?: Record<string, string>;
   token?: string;
   headers?: Record<string, string>;
+  source?: OracleSource;
 }
 
 export interface OracleGap {
@@ -32,8 +40,18 @@ export interface OracleVote {
   cause?: string;
 }
 
+export interface OracleAbstention {
+  operationId: string;
+  reason: "auth-gated" | "item-count-difference";
+  targetStatus?: number;
+  referenceStatus?: number;
+  targetItems?: number;
+  referenceItems?: number;
+}
+
 export interface OracleClaim {
   title: string;
+  verified: boolean;
   ok: boolean;
   detail: string;
 }
@@ -42,14 +60,16 @@ export interface OracleCheckReport {
   name: string;
   version: string;
   oracleUrl: string;
+  source: OracleSource;
   operations: number;
   covered: number;
   gaps: OracleGap[];
   votes: OracleVote[];
+  abstentions: OracleAbstention[];
   specFindings: string[];
   findings: number;
   ok: boolean;
-  /** True when no operation was covered: nothing was verified. */
+  /** True when no finding exists but at least one required claim was not verified. */
   inconclusive: boolean;
   claims: OracleClaim[];
   lines: string[];
@@ -165,6 +185,128 @@ function firstFor(mismatches: Mismatch[], step: string): Mismatch | undefined {
   return mismatches.find((row) => row.step === step);
 }
 
+function credentialLike(name: string): boolean {
+  return /auth|credential|key|password|secret|sig|token/i.test(name);
+}
+
+function secretVariants(value: string): string[] {
+  if (!value) return [];
+  const variants = new Set([value]);
+  try {
+    variants.add(decodeURIComponent(value.replace(/\+/g, "%20")));
+  } catch {}
+  for (const item of [...variants]) variants.add(encodeURIComponent(item));
+  return [...variants].filter(Boolean);
+}
+
+function oracleUrlSecrets(raw: string): string[] {
+  try {
+    const url = new URL(raw);
+    const rawQuery = raw.includes("?") ? raw.slice(raw.indexOf("?") + 1).split("#", 1)[0] ?? "" : "";
+    const rawFragment = raw.includes("#") ? raw.slice(raw.indexOf("#") + 1) : "";
+    const values = [
+      url.username,
+      url.password,
+      ...[...url.searchParams.values()],
+      ...rawQuery.split("&").map((pair) => pair.includes("=") ? pair.slice(pair.indexOf("=") + 1) : ""),
+      url.hash.slice(1),
+      rawFragment,
+    ];
+    return [...new Set(values.flatMap(secretVariants))];
+  } catch {
+    return [];
+  }
+}
+
+function headerSecrets(headers?: Record<string, string>): string[] {
+  return Object.entries(headers ?? {})
+    .filter(([name]) => credentialLike(name))
+    .flatMap(([, value]) => secretVariants(value));
+}
+
+function validateOracleUrl(raw: string): void {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("oracle URL must be an absolute HTTP or HTTPS URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("oracle URL must use HTTP or HTTPS");
+  }
+  if (url.username || url.password) {
+    throw new Error("oracle URL must not include userinfo; pass credentials with --token or --header");
+  }
+}
+
+function displayOracleUrl(raw: string, redactList: string[]): string {
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password) {
+      url.username = "redacted";
+      url.password = "";
+    }
+    for (const name of new Set(url.searchParams.keys())) url.searchParams.set(name, "redacted");
+    url.hash = "";
+    return redactString(url.toString(), redactList);
+  } catch {
+    return redactString(raw, redactList);
+  }
+}
+
+function axisCauses(
+  mismatches: Mismatch[],
+  covered: { candidate: Candidate; obs: Observation }[],
+  attribution: "client" | "reference-server",
+  redactList: string[],
+): OracleVote[] {
+  const stepToOperation = new Map(covered.map(({ candidate }) => [candidate.step.name, candidate.step.operationId]));
+  const grouped = new Map<string, string[]>();
+  for (const mismatch of mismatches) {
+    const operationId = stepToOperation.get(mismatch.step) ?? mismatch.operationId ?? mismatch.step;
+    const causes = grouped.get(operationId) ?? [];
+    const cause = redactString(mismatch.cause, redactList);
+    if (!causes.includes(cause)) causes.push(cause);
+    grouped.set(operationId, causes);
+  }
+  return [...grouped].map(([operationId, causes]) => ({
+    operationId,
+    ok: false,
+    attribution,
+    cause: causes.join(" | "),
+  }));
+}
+
+function abstentionSummary(abstentions: OracleAbstention[]): string {
+  const auth = abstentions.filter((row) => row.reason === "auth-gated").length;
+  const count = abstentions.filter((row) => row.reason === "item-count-difference").length;
+  return [
+    ...(auth ? [`${auth} auth-gated`] : []),
+    ...(count ? [`${count} item-count difference${count === 1 ? "" : "s"}`] : []),
+  ].join(", ");
+}
+
+function sourceWords(source: OracleSource): {
+  command: "--against" | "--emulate";
+  definite: string;
+  short: string;
+} {
+  return source.kind === "emulator-fixture"
+    ? { command: "--emulate", definite: "the emulator fixture", short: "fixture" }
+    : { command: "--against", definite: "the independent oracle", short: "oracle" };
+}
+
+function sourceLines(source: OracleSource, oracleUrl: string, contacted: boolean): string[] {
+  if (source.kind === "independent-http") return [`Oracle${contacted ? "" : " not contacted"}: ${oracleUrl}`];
+  if (!source.evidence) return [`Emulator fixture not started: ${source.service}`];
+  const evidence = source.evidence;
+  return [
+    `Emulator fixture${contacted ? "" : " not contacted"}: ${evidence.service} via ${evidence.package}@${evidence.version}`,
+    `Fixture evidence: seed config sha256=${evidence.seedConfigSha256}; package.json sha256=${evidence.packageJsonSha256}; dist sha256=${evidence.packageDistSha256}`,
+    `Fixture runtime: reset=${String(evidence.reset)}; bind=${evidence.bindAddress}; port=${evidence.portPolicy}`,
+  ];
+}
+
 /**
  * Compare generated TypeScript, sync Python, and async Python clients with an
  * independent HTTP oracle on covered GET operations.
@@ -192,23 +334,54 @@ export async function runOracleCheck(
   options: OracleCheckOptions = {},
 ): Promise<OracleCheckReport> {
   const limit = options.limit ?? 20;
+  const source = options.source ?? { kind: "independent-http" };
+  const words = sourceWords(source);
+  const nothingVerified = source.kind === "emulator-fixture"
+    ? "the emulator fixture is reachable but shares no covered operation with the spec, so nothing was verified"
+    : NOTHING_VERIFIED;
+  const noDiscoveryCandidate = source.kind === "emulator-fixture"
+    ? "the spec has no discoverable param-free GET, so the emulator fixture was not contacted and nothing was verified"
+    : NO_DISCOVERY_CANDIDATE;
+  const token = options.token;
+  const headers = options.headers;
   if (!Number.isInteger(limit) || limit <= 0) throw new Error("oracle check limit must be a positive integer");
+  const omittedFixtureNotStarted = source.kind === "emulator-fixture" && Boolean(ir.omitted?.length) && !source.evidence;
+  if (!omittedFixtureNotStarted) validateOracleUrl(oracleUrl);
+  const redactList = [...new Set([
+    ...secretVariants(token ?? ""),
+    ...headerSecrets(headers),
+    ...oracleUrlSecrets(oracleUrl),
+  ])].sort((left, right) => right.length - left.length);
+  const reportUrl = omittedFixtureNotStarted ? "" : displayOracleUrl(oracleUrl, redactList);
+  const safeTargetDiagnostic = (value: string): string => redactString(value.split(oracleUrl).join(reportUrl), redactList);
+  const targetCall = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`${label} failed: ${safeTargetDiagnostic(message)}`);
+    }
+  };
+  if (source.kind === "emulator-fixture") {
+    if (source.evidence) assertEmulatorFixtureSession(oracleUrl, source.service, source.evidence);
+    else if (!ir.omitted?.length) throw new Error("emulator fixture checks require evidence from an active Lockstep session");
+  }
   if (ir.omitted?.length) {
     const detail = `not run; ${ir.omitted.length} declared operation${ir.omitted.length === 1 ? " was" : "s were"} omitted: ${ir.omitted.map(omissionLine).join("; ")}`;
     const claims: OracleClaim[] = [
-      { title: "SDK equals the independent oracle", ok: false, detail },
-      { title: "generated reference server equals the independent oracle", ok: false, detail },
+      { title: `SDK equals ${words.definite}`, verified: false, ok: false, detail },
+      { title: `generated reference server equals ${words.definite}`, verified: false, ok: false, detail },
     ];
     const lines = [
-      "LOCKSTEP CHECK --against",
+      `LOCKSTEP CHECK ${words.command}`,
       "",
       "API",
       `${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations`,
-      `Oracle not contacted: ${oracleUrl}`,
+      ...sourceLines(source, reportUrl, false),
       ...ir.omitted.map((row) => `  - ${omissionLine(row)}`),
       "",
       "Claims",
-      ...claims.flatMap((claim) => `✗ ${claim.title}\n  ${claim.detail}`.split("\n")),
+      ...claims.flatMap((claim) => `? ${claim.title}\n  ${claim.detail}`.split("\n")),
       "",
       "Result: INCONCLUSIVE",
       "the IR is incomplete, so no oracle vote ran",
@@ -218,11 +391,13 @@ export async function runOracleCheck(
     return {
       name: ir.name,
       version: ir.version,
-      oracleUrl,
+      oracleUrl: reportUrl,
+      source,
       operations: ir.source.operationCount,
       covered: 0,
       gaps: [],
       votes: [],
+      abstentions: [],
       specFindings: [],
       findings: 0,
       ok: false,
@@ -231,9 +406,6 @@ export async function runOracleCheck(
       lines,
     };
   }
-  const token = options.token;
-  const headers = options.headers;
-  const redactList = token ? [token] : [];
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
   const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-oracle-"));
@@ -241,18 +413,20 @@ export async function runOracleCheck(
 
   // Phase 1: coverage discovery against the independent oracle.
   const roots = paramFreeGets(ir).slice(0, limit);
-  const rootObs = await runHttp(ir, roots.map((candidate) => candidate.step), { baseUrl: oracleUrl, token, headers });
+  const rootObs = await targetCall("oracle discovery", () =>
+    runHttp(ir, roots.map((candidate) => candidate.step), { baseUrl: oracleUrl, token, headers }));
   const reached = rootObs.some((row) => row.status !== undefined);
   if (roots.length && !reached) {
-    const why = rootObs.find((row) => row.error)?.error ?? "no HTTP response";
-    throw new Error(`the oracle at ${oracleUrl} is unreachable: ${why}`);
+    const why = safeTargetDiagnostic(rootObs.find((row) => row.error)?.error ?? "no HTTP response");
+    throw new Error(`${words.definite} at ${reportUrl} is unreachable: ${why}`);
   }
 
   const gaps: OracleGap[] = [];
   const covered: { candidate: Candidate; obs: Observation }[] = [];
   const seeds = new Map<string, string | number>();
-  const gapReason = (obs: Observation | undefined): string =>
-    obs?.error ?? (obs?.status === undefined ? "no HTTP response" : `HTTP ${obs.status}`);
+  const gapReason = (obs: Observation | undefined): string => safeTargetDiagnostic(
+    obs?.error ?? (obs?.status === undefined ? "no HTTP response" : `HTTP ${obs.status}`),
+  );
 
   roots.forEach((candidate, index) => {
     const obs = rootObs[index];
@@ -271,7 +445,8 @@ export async function runOracleCheck(
 
   const byId = seededGetById(ir, seeds).slice(0, Math.max(0, limit - roots.length));
   if (byId.length) {
-    const byIdObs = await runHttp(ir, byId.map((c) => c.step), { baseUrl: oracleUrl, token, headers });
+    const byIdObs = await targetCall("oracle seeded discovery", () =>
+      runHttp(ir, byId.map((c) => c.step), { baseUrl: oracleUrl, token, headers }));
     byId.forEach((candidate, index) => {
       const obs = byIdObs[index];
       if (!obs?.ok) {
@@ -298,8 +473,9 @@ export async function runOracleCheck(
   const singularCount = covered.length - collectionCount - seededCount;
 
   // Phase 2: the vote on covered operations only.
-  const server = await startReferenceServer(ir, 0, { token });
+  let server: Awaited<ReturnType<typeof startReferenceServer>> | undefined;
   const votes: OracleVote[] = [];
+  const abstentions: OracleAbstention[] = [];
   const specFindings: string[] = [];
   let clientMismatches: Mismatch[] = [];
   let refMismatches: Mismatch[] = [];
@@ -308,11 +484,14 @@ export async function runOracleCheck(
     if (coveredSteps.length) {
       const clientObs: Observation[] = [];
       const generatedTarget = { baseUrl: oracleUrl, token, headers, target: "generated-semantic" as const, surfacePlan };
-      const tsObs = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, coveredSteps, generatedTarget);
+      const tsObs = await targetCall("generated TypeScript oracle vote", () =>
+        runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, coveredSteps, generatedTarget));
       clientObs.push(...tsObs.map((row) => ({ ...row, label: "generated TypeScript", clientId: "generated-ts" })));
-      const pyObs = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, coveredSteps, generatedTarget);
+      const pyObs = await targetCall("generated Python oracle vote", () =>
+        runPython(join(dir, "sdk.py"), clientClassName(ir), ir, coveredSteps, generatedTarget));
       clientObs.push(...pyObs.map((row) => ({ ...row, label: "generated Python", clientId: "generated-py" })));
-      const pyAsyncObs = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, generatedTarget);
+      const pyAsyncObs = await targetCall("generated async Python oracle vote", () =>
+        runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, generatedTarget));
       clientObs.push(...pyAsyncObs.map((row) => ({ ...row, label: "generated Python async", clientId: "generated-py-async" })));
 
       // Client vs oracle: both hit the oracle, so a faithful SDK matches it exactly.
@@ -332,22 +511,41 @@ export async function runOracleCheck(
       // (the empty-emulator case) is a data difference, not a bug, so the reference server
       // abstains on it rather than false-red. The client-vs-oracle vote still stands there.
       if (refCovered.length) {
+        server = await startReferenceServer(ir, 0, { token });
         const refSteps = refCovered.map((row) => row.candidate.step);
         const genObs = await runHttp(ir, refSteps, { baseUrl: server.url, token });
         const oracleForRef: Observation[] = [];
         const genForRef: Observation[] = [];
         refCovered.forEach((row, index) => {
           const gen = genObs[index];
-          if (!gen) return;
+          if (!gen) throw new Error(`generated reference server produced no observation for ${row.candidate.step.operationId}`);
           // Abstain only when auth gated the op on either side (the oracle waives auth, the
           // fixture enforces the spec, or the reverse): there is nothing to compare, and the
           // SDK vote still stands. A 5xx or other error stays in the compare and reds, so a
           // generation defect in the reference server is never swallowed.
           const authGated = (status: number | undefined) => status === 401 || status === 403;
-          if (authGated(row.obs.status) || authGated(gen.status)) return;
+          if (authGated(row.obs.status) || authGated(gen.status)) {
+            abstentions.push({
+              operationId: row.candidate.step.operationId,
+              reason: "auth-gated",
+              targetStatus: row.obs.status,
+              referenceStatus: gen.status,
+            });
+            return;
+          }
           const oracleCount = itemCount(row.obs.value, row.candidate.op, ir);
           const refCount = itemCount(gen.value, row.candidate.op, ir);
-          if (oracleCount !== undefined && refCount !== undefined && oracleCount !== refCount) return;
+          if (oracleCount !== undefined && refCount !== undefined && oracleCount !== refCount) {
+            abstentions.push({
+              operationId: row.candidate.step.operationId,
+              reason: "item-count-difference",
+              targetStatus: row.obs.status,
+              referenceStatus: gen.status,
+              targetItems: oracleCount,
+              referenceItems: refCount,
+            });
+            return;
+          }
           oracleForRef.push(stripVolatileHeaders(row.obs));
           genForRef.push(stripVolatileHeaders({ ...gen, label: REFERENCE_LABEL }));
         });
@@ -371,80 +569,92 @@ export async function runOracleCheck(
       }
     }
   } finally {
-    await server.close();
+    await server?.close();
   }
 
-  const inconclusive = covered.length === 0;
-  const inconclusiveReason = roots.length === 0 ? NO_DISCOVERY_CANDIDATE : NOTHING_VERIFIED;
-  // Claims read from the deduplicated votes, not the raw mismatch lists: a divergence the
-  // client already owns (attributed client-first) is not also charged to the reference server.
-  const clientCauses = votes.filter((v) => v.attribution === "client");
-  const refCauses = votes.filter((v) => v.attribution === "reference-server");
+  const clientVerified = covered.length > 0;
+  const coverageInconclusiveReason = roots.length === 0 ? noDiscoveryCandidate : nothingVerified;
+  // Aggregate attribution stays client-first, but independent claims read their own
+  // comparison axis. One operation can break both claims and must make both red.
+  const clientCauses = axisCauses(clientMismatches, covered, "client", redactList);
+  const refCauses = axisCauses(refMismatches, covered, "reference-server", redactList);
   const findings = clientCauses.length + refCauses.length;
-  const clientOk = !inconclusive && clientCauses.length === 0;
-  const refOk = !inconclusive && refCauses.length === 0;
-  const ok = clientOk && refOk;
-  const abstained = collectionCount - refCompared;
+  const abstained = abstentions.length;
+  const refVerified = refCompared > 0;
+  const referenceInconclusiveReason = !clientVerified
+    ? coverageInconclusiveReason
+    : collectionCount
+      ? `${collectionCount} collection read${collectionCount === 1 ? "" : "s"} abstained: ${abstentionSummary(abstentions)}`
+      : "no collection reads could compare the generated reference server";
+  const clientOk = clientVerified && clientCauses.length === 0;
+  const refOk = refVerified && refCauses.length === 0;
+  const inconclusive = findings === 0 && (!clientVerified || !refVerified);
+  const inconclusiveReason = !clientVerified ? coverageInconclusiveReason : referenceInconclusiveReason;
+  const ok = findings === 0 && clientVerified && refVerified;
 
   const claims: OracleClaim[] = [
     {
-      title: "SDK equals the independent oracle",
+      title: `SDK equals ${words.definite}`,
+      verified: clientVerified,
       ok: clientOk,
-      detail: inconclusive
-        ? inconclusiveReason
+      detail: !clientVerified
+        ? coverageInconclusiveReason
         : clientOk
-          ? `${covered.length} covered operation${covered.length === 1 ? "" : "s"}, TypeScript, Python, and async Python matched the oracle`
+          ? `${covered.length} covered operation${covered.length === 1 ? "" : "s"}, TypeScript, Python, and async Python matched ${words.definite}`
           : clientCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
     },
     {
-      title: "generated reference server equals the independent oracle",
+      title: `generated reference server equals ${words.definite}`,
+      verified: refVerified,
       ok: refOk,
-      detail: inconclusive
-        ? inconclusiveReason
+      detail: !refVerified
+        ? referenceInconclusiveReason
         : refOk
-          ? refCompared
-            ? `${refCompared} reference read${refCompared === 1 ? "" : "s"} agreed with the oracle${abstained ? `, ${abstained} abstained on data population` : ""}`
-            : collectionCount
-              ? `${collectionCount} collection read${collectionCount === 1 ? "" : "s"} abstained: the oracle and reference server hold different data`
-              : "no collection reads to compare"
+          ? `${refCompared} reference read${refCompared === 1 ? "" : "s"} agreed with ${words.definite}${abstained ? `, ${abstained} abstained (${abstentionSummary(abstentions)})` : ""}`
           : refCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
     },
   ];
 
-  const coverageLine = inconclusive
-    ? `0 covered (${inconclusiveReason}), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"}`
-    : `${covered.length} covered (${collectionCount} collection, ${singularCount} singular, ${seededCount} seeded by id), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"} (out of the vote, never red)`;
+  const coverageLine = !clientVerified
+    ? `0 covered (${coverageInconclusiveReason}), ${gaps.length} ${words.short} gap${gaps.length === 1 ? "" : "s"}`
+    : `${covered.length} covered (${collectionCount} collection, ${singularCount} singular, ${seededCount} seeded by id), ${gaps.length} ${words.short} gap${gaps.length === 1 ? "" : "s"} (out of the vote, never red)`;
 
   const lines = [
-    "LOCKSTEP CHECK --against",
+    `LOCKSTEP CHECK ${words.command}`,
     "",
     "API",
     `${ir.name} ${ir.version}, ${ir.source.operationCount} operations`,
-    `Oracle: ${oracleUrl}`,
+    ...sourceLines(source, reportUrl, roots.length > 0),
     "",
     "Phase 1: coverage",
     coverageLine,
     ...gaps.slice(0, 20).map((gap) => `  - ${gap.operationId}: ${gap.status || "no response"}${gap.reason ? ` (${gap.reason})` : ""}`),
     ...(gaps.length > 20 ? [`  ... ${gaps.length - 20} more gaps`] : []),
     "",
-    "Phase 2: three-source vote (client, generated server, oracle; oracle wins ties)",
-    ...claims.map((claim) => `${claim.ok ? "✓" : "✗"} ${claim.title}\n  ${claim.detail}`).flatMap((line) => line.split("\n")),
-    ...(specFindings.length ? ["", "Spec vs oracle (informational)", ...specFindings.slice(0, 20).map((row) => `  - ${row}`)] : []),
+    source.kind === "emulator-fixture"
+      ? "Phase 2: three-source compatibility check (client, generated server, emulator fixture)"
+      : "Phase 2: three-source vote (client, generated server, oracle; oracle wins ties)",
+    ...claims.map((claim) => `${!claim.verified ? "?" : claim.ok ? "✓" : "✗"} ${claim.title}\n  ${claim.detail}`).flatMap((line) => line.split("\n")),
+    ...(specFindings.length ? ["", `Spec vs ${words.short} (informational)`, ...specFindings.slice(0, 20).map((row) => `  - ${row}`)] : []),
     "",
     `Result: ${inconclusive ? "INCONCLUSIVE" : ok ? "PASS" : "FAIL"}`,
     ...(inconclusive ? [inconclusiveReason] : []),
     "",
-    "That is not a published-client audit. Use audit for that.",
+    ...(source.kind === "emulator-fixture"
+      ? ["An emulator fixture measures generator compatibility, not live vendor truth. Use --against for an independent oracle."]
+      : ["That is not a published-client audit. Use audit for that."]),
   ];
 
   return {
     name: ir.name,
     version: ir.version,
-    oracleUrl,
+    oracleUrl: reportUrl,
+    source,
     operations: ir.source.operationCount,
     covered: covered.length,
     gaps,
     votes,
+    abstentions,
     specFindings,
     findings,
     ok,
@@ -456,40 +666,4 @@ export async function runOracleCheck(
 
 export function formatOracleCheck(report: OracleCheckReport): string {
   return `${report.lines.join("\n")}\n`;
-}
-
-/**
- * Drive the optional `emulate` peer (github.com/vercel-labs/emulate) for one service so
- * a user who has it installed gets one command. It is a peer, not a hard dependency: 14
- * services is heavy. Absent, this points the user back at --against.
- */
-export async function withEmulator<T>(service: string, fn: (url: string) => Promise<T>): Promise<T> {
-  const specifier = "emulate";
-  // Import and inspect the error: emulate is ESM with an exports map, so a CJS
-  // require.resolve check reports it missing even when it is installed.
-  let mod: {
-    createEmulator?: (opts: { service: string }) => Promise<{ url: string; close?: () => Promise<void> }>;
-    default?: { createEmulator?: (opts: { service: string }) => Promise<{ url: string; close?: () => Promise<void> }> };
-  };
-  try {
-    mod = await import(specifier);
-  } catch (error) {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      throw new Error(
-        `--emulate needs the optional "emulate" package (github.com/vercel-labs/emulate), which is not installed. ` +
-          `Install it as a peer, or run an oracle yourself and pass check --against <url>.`,
-      );
-    }
-    throw error;
-  }
-  const create = mod.createEmulator ?? mod.default?.createEmulator;
-  if (typeof create !== "function") {
-    throw new Error(`the installed "emulate" package has no createEmulator export; run your oracle and pass check --against <url>.`);
-  }
-  const emulator = await create({ service });
-  try {
-    return await fn(String(emulator.url));
-  } finally {
-    await emulator.close?.();
-  }
 }
