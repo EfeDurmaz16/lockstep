@@ -983,11 +983,15 @@ async function main(): Promise<void> {
     const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
     const out = resolve(arg("--out", argv) ?? "lockstep-trust");
     const limitRaw = arg("--limit", argv);
+    const limit = limitRaw === undefined ? undefined : Number(limitRaw);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 0)) {
+      throw new Error("trust --limit must be a non-negative integer");
+    }
     const token = process.env.LOCKSTEP_TOKEN;
     const report = await runTrust(ir, {
       baseUrl,
       token,
-      limit: limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined,
+      limit,
       registry: arg("--registry", argv),
     });
     writeTrustFolder(out, report, token);

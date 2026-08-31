@@ -21,10 +21,46 @@ export interface TrustProbe {
   ok: boolean;
 }
 
-export interface TrustFinding {
+export interface SpecWireFinding {
+  kind: "spec-wire";
   step: string;
   cause: string;
   severity: Severity;
+}
+
+export interface AuthClass {
+  rule: string;
+  operationIds: string[];
+}
+
+export interface AuthClassFinding {
+  kind: "auth-class";
+  step: string;
+  cause: string;
+  severity: Severity;
+  class: AuthClass;
+  conforming: TrustProbe[];
+  outlier: TrustProbe;
+}
+
+export type TrustFinding = SpecWireFinding | AuthClassFinding;
+
+export type AuthClassAssessmentState = "uniform" | "drift" | "ambiguous" | "insufficient" | "unsupported";
+
+export interface AuthClassAssessment {
+  class: AuthClass;
+  state: AuthClassAssessmentState;
+  accepted: string[];
+  refused: string[];
+  nonVoting: string[];
+  reason?: string;
+}
+
+export interface TrustCoverage {
+  probeable: number;
+  probed: number;
+  skipped: number;
+  limit: number;
 }
 
 export interface TrustReport {
@@ -32,43 +68,233 @@ export interface TrustReport {
   version: string;
   baseUrl: string;
   date: string;
+  coverage: TrustCoverage;
   probed: TrustProbe[];
+  authClasses: AuthClassAssessment[];
   findings: TrustFinding[];
   surfaceLag: SurfaceLag[];
   verdict: string;
   lines: string[];
 }
 
-const MAX_GETS = 8;
+export const DEFAULT_GET_LIMIT = 8;
+const MIN_AUTH_CLASS_SIZE = 4;
 
 function isProbe(op: Operation): boolean {
   return /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
 }
 
-export function trustGets(ir: ApiIR, limit = MAX_GETS): Step[] {
-  const ops = ir.resources
+function trustLimit(limit = DEFAULT_GET_LIMIT): number {
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new Error("trust --limit must be a non-negative integer");
+  }
+  return limit;
+}
+
+function suppliedByAmbientToken(ir: ApiIR, location: "query" | "header" | "cookie", name: string): boolean {
+  const auth = ir.authScheme;
+  return auth?.kind === "apiKey" && auth.in === location && auth.name?.toLowerCase() === name.toLowerCase();
+}
+
+function hasUnfilledRequiredInput(ir: ApiIR, op: Operation): boolean {
+  return [
+    ...op.queryParams.map((param) => ({ param, location: "query" as const })),
+    ...op.headerParams.map((param) => ({ param, location: "header" as const })),
+    ...op.cookieParams.map((param) => ({ param, location: "cookie" as const })),
+  ].some(({ param, location }) => param.required && !suppliedByAmbientToken(ir, location, param.name));
+}
+
+export function trustGetCandidates(ir: ApiIR): Step[] {
+  return ir.resources
     .flatMap((resource) => resource.operations)
     .filter((op) => op.method === "get" && !op.destructive && !op.stream)
-    .filter((op) => op.pathParams.length === 0 || op.pathParams.length === 1)
+    // Auto-probing invents no identifiers or required inputs. This is the set a
+    // stranger can run from the spec plus an optional token, so it is the honest
+    // denominator for coverage.
+    .filter((op) => op.pathParams.length === 0)
+    .filter((op) => !hasUnfilledRequiredInput(ir, op))
     .sort((a, b) => {
       const probe = Number(isProbe(b)) - Number(isProbe(a));
       if (probe) return probe;
       return a.pathParams.length - b.pathParams.length;
+    })
+    .map((op) => {
+      const args: Record<string, unknown> = {};
+      for (const param of op.pathParams) args[param.name] = "1";
+      const query: Record<string, string | number | boolean | undefined> = {};
+      if (op.pagination?.limitParam || op.queryParams.some((param) => param.name === "limit")) {
+        query[op.pagination?.limitParam ?? "limit"] = 2;
+      }
+      const ref = operationRef(ir, op);
+      return {
+        name: ref,
+        operationId: ref,
+        args,
+        query: Object.keys(query).length ? query : undefined,
+      };
     });
-  return ops.slice(0, Math.min(limit, MAX_GETS)).map((op) => {
-    const args: Record<string, unknown> = {};
-    for (const param of op.pathParams) args[param.name] = "1";
-    const query: Record<string, string | number | boolean | undefined> = {};
-    if (op.pagination?.limitParam || op.queryParams.some((param) => param.name === "limit")) {
-      query[op.pagination?.limitParam ?? "limit"] = 2;
-    }
-    return {
-      name: op.id,
-      operationId: operationRef(ir, op),
-      args,
-      query: Object.keys(query).length ? query : undefined,
-    };
+}
+
+export function trustGets(ir: ApiIR, limit = DEFAULT_GET_LIMIT): Step[] {
+  return trustGetCandidates(ir).slice(0, trustLimit(limit));
+}
+
+const CREDENTIAL = String.raw`(?:(?:management|admin|service|api|access|bearer|secret|client)\s+)?(?:keys?|tokens?|credentials?)`;
+const AUTHORIZATION_QUALIFIER = String.raw`(?:[a-z0-9:_-]+\s+)?(?:roles?|scopes?|permissions?)`;
+const AUTH_REQUIREMENTS = [
+  new RegExp(String.raw`\b(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\s+(?:is\s+|are\s+)?required\b`, "i"),
+  new RegExp(String.raw`\brequires?\s+(?:an?\s+|the\s+)?(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\b`, "i"),
+  /\bmust\s+(?:authenticate|authorize)\b/i,
+  new RegExp(String.raw`\bmust\s+(?:provide|use)\s+(?:an?\s+|the\s+|your\s+)?${CREDENTIAL}\b`, "i"),
+  new RegExp(String.raw`\bonly\s+(?:${CREDENTIAL}\s+(?:(?:can|may|must)\s+(?:access|call|read|write|manage|administer|fetch|create|update|delete|list|invoke|authenticate|authorize|use)\b|are\s+(?:accepted|allowed|supported|authorized)\b|have\s+access\b)|authenticated(?:\s+(?:callers?|users?|clients?))?|authorized(?:\s+(?:callers?|users?|clients?))?)\b`, "i"),
+];
+
+function authClauses(op: Operation): string[] {
+  const visible = (op.description ?? "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[`*_]/g, "");
+  const clauses = visible.match(/[^.!?\n]+[.!?]?/g) ?? [];
+  return [...new Set(clauses
+    .map((clause) => clause.normalize("NFKC").toLowerCase().replace(/[.!?]+$/g, "").replace(/\s+/g, " ").trim())
+    .filter((clause) => AUTH_REQUIREMENTS.some((requirement) => requirement.test(clause))))]
+    .sort();
+}
+
+function securityRule(ir: ApiIR, op: Operation): string {
+  if (op.security !== undefined) {
+    if (op.security.length === 0) return "public";
+    return op.security
+      .map((requirement) => requirement.schemes.length
+        ? [...requirement.schemes]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((scheme) => {
+            const scopes = [...scheme.scopes].sort();
+            return `${scheme.name}${scopes.length ? `[${scopes.join(",")}]` : ""}`;
+          })
+          .join(" and ")
+        : "public")
+      .sort()
+      .join(" or ");
+  }
+  const auth = ir.authScheme ?? { kind: ir.auth };
+  return [auth.kind, auth.in, auth.name, auth.scheme].filter(Boolean).join(":");
+}
+
+function authClassRule(ir: ApiIR, op: Operation): string {
+  const clauses = authClauses(op);
+  return [securityRule(ir, op), ...clauses].join("; ");
+}
+
+function sameAuthTransport(left: NonNullable<ApiIR["authScheme"]>, right: NonNullable<ApiIR["authScheme"]>): boolean {
+  return left.kind === right.kind && left.in === right.in && left.name?.toLowerCase() === right.name?.toLowerCase() && left.scheme === right.scheme;
+}
+
+function canProbeAuthClass(ir: ApiIR, op: Operation): boolean {
+  if (op.security === undefined || op.security.length === 0) return true;
+  const ambient = ir.authScheme;
+  if (!ambient) return false;
+  return op.security.some((requirement) => {
+    if (requirement.schemes.length === 0) return true;
+    if (requirement.schemes.length !== 1) return false;
+    const declared = ir.securitySchemes?.[requirement.schemes[0]!.name];
+    return declared ? sameAuthTransport(declared, ambient) : false;
   });
+}
+
+function authOutcome(probe: TrustProbe): "accepted" | "refused" | undefined {
+  if (probe.status !== undefined && probe.status >= 200 && probe.status < 300) return "accepted";
+  if (probe.status === 401 || probe.status === 403) return "refused";
+  return undefined;
+}
+
+/**
+ * Four members are the minimum: three matching peers establish repeatable live
+ * behaviour before one dissent is called an outlier. We report singleton drift
+ * only; a split class is ambiguity, not evidence of which operation is wrong.
+ * A lone 2xx among auth refusals is critical because it can expose privileged or
+ * believable false data. A lone refusal among 2xx responses is high because it
+ * loudly blocks a usable operation without returning accepted false data.
+ */
+function analyzeAuthClasses(
+  probed: TrustProbe[],
+  ir: ApiIR,
+): { findings: AuthClassFinding[]; assessments: AuthClassAssessment[] } {
+  const groups = new Map<string, Array<{ probe: TrustProbe; supported: boolean }>>();
+  for (const probe of probed) {
+    const op = operationForRef(ir, probe.operationId);
+    const rule = authClassRule(ir, op);
+    const rows = groups.get(rule) ?? [];
+    rows.push({ probe, supported: canProbeAuthClass(ir, op) });
+    groups.set(rule, rows);
+  }
+
+  const findings: AuthClassFinding[] = [];
+  const assessments: AuthClassAssessment[] = [];
+  for (const [rule, votes] of groups) {
+    const rows = votes.map(({ probe }) => probe);
+    const declaredClass = { rule, operationIds: rows.map((row) => row.operationId) };
+    const unsupported = votes.filter(({ supported }) => !supported).map(({ probe }) => probe.operationId);
+    const accepted = votes.filter(({ probe, supported }) => supported && authOutcome(probe) === "accepted").map(({ probe }) => probe);
+    const refused = votes.filter(({ probe, supported }) => supported && authOutcome(probe) === "refused").map(({ probe }) => probe);
+    const nonVoting = votes
+      .filter(({ probe, supported }) => supported && !authOutcome(probe))
+      .map(({ probe }) => probe.operationId);
+    const evidence = {
+      class: declaredClass,
+      accepted: accepted.map((row) => row.operationId),
+      refused: refused.map((row) => row.operationId),
+      nonVoting,
+    };
+    if (unsupported.length) {
+      assessments.push({
+        ...evidence,
+        state: "unsupported",
+        nonVoting: [...nonVoting, ...unsupported],
+        reason: "the ambient token transport cannot satisfy this declared security requirement",
+      });
+      continue;
+    }
+    if (accepted.length + refused.length < MIN_AUTH_CLASS_SIZE) {
+      assessments.push({
+        ...evidence,
+        state: "insufficient",
+        reason: `fewer than ${MIN_AUTH_CLASS_SIZE} operations returned 2xx or 401/403`,
+      });
+      continue;
+    }
+    const outlier = accepted.length === 1 && refused.length >= MIN_AUTH_CLASS_SIZE - 1
+      ? accepted[0]
+      : refused.length === 1 && accepted.length >= MIN_AUTH_CLASS_SIZE - 1
+        ? refused[0]
+        : undefined;
+    if (!outlier) {
+      assessments.push({
+        ...evidence,
+        state: accepted.length === 0 || refused.length === 0 ? "uniform" : "ambiguous",
+        ...(accepted.length && refused.length ? { reason: "both outcomes have more than one operation" } : {}),
+      });
+      continue;
+    }
+    const conforming = outlier === accepted[0] && accepted.length === 1 ? refused : accepted;
+    const acceptedOutlier = authOutcome(outlier) === "accepted";
+    assessments.push({ ...evidence, state: "drift" });
+    findings.push({
+      kind: "auth-class",
+      step: outlier.operationId,
+      cause: acceptedOutlier
+        ? `auth class "${rule}": ${outlier.method} ${outlier.path} returned ${outlier.status} while ${conforming.length} peers returned 401/403`
+        : `auth class "${rule}": ${outlier.method} ${outlier.path} returned ${outlier.status} while ${conforming.length} peers returned 2xx`,
+      severity: acceptedOutlier ? "critical" : "high",
+      class: declaredClass,
+      conforming,
+      outlier,
+    });
+  }
+  return { findings, assessments };
+}
+
+export function authClassDrift(probed: TrustProbe[], ir: ApiIR): AuthClassFinding[] {
+  return analyzeAuthClasses(probed, ir).findings;
 }
 
 function failedGetLabel(item: TrustProbe): string {
@@ -92,37 +318,69 @@ function failedGetReason(failed: TrustProbe[]): string {
   return labels.join(", ");
 }
 
-export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag" | "probed">): string {
+function coverageSentence(coverage: TrustCoverage): string {
+  if (coverage.skipped === 0) return `All ${coverage.probeable} probeable GET operations were probed.`;
+  return `${coverage.skipped} of ${coverage.probeable} probeable GET operations were not probed.`;
+}
+
+function authClassStateCounts(authClasses: AuthClassAssessment[]): Record<AuthClassAssessmentState, number> {
+  return authClasses.reduce<Record<AuthClassAssessmentState, number>>((counts, assessment) => {
+    counts[assessment.state] += 1;
+    return counts;
+  }, { uniform: 0, drift: 0, ambiguous: 0, insufficient: 0, unsupported: 0 });
+}
+
+function authClassSummary(authClasses: AuthClassAssessment[]): string {
+  const counts = authClassStateCounts(authClasses);
+  return `Auth classes: ${authClasses.length} assessed, ${counts.uniform} uniform, ${counts.drift} drift, ${counts.ambiguous} ambiguous, ${counts.insufficient} insufficient, ${counts.unsupported} unsupported.`;
+}
+
+function withEvidenceSummary(message: string, report: Pick<TrustReport, "coverage" | "authClasses">): string {
+  return `${message} ${coverageSentence(report.coverage)} ${authClassSummary(report.authClasses)}`;
+}
+
+export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag" | "probed" | "coverage" | "authClasses">): string {
   const blocking = report.findings.filter((item) => item.severity !== "informational");
   const lag = report.surfaceLag.filter((item) => item.uncovered.length);
   const failed = report.probed.filter((item) => !item.ok);
   if (blocking.length) {
-    return `The spec does not match live GET on ${blocking.length} point${blocking.length === 1 ? "" : "s"}. Do not treat the spec as a complete claim.`;
+    return withEvidenceSummary(
+      `Live GET evidence disagrees with the spec on ${blocking.length} point${blocking.length === 1 ? "" : "s"}. Do not treat the spec as a complete claim.`,
+      report,
+    );
   }
   if (failed.length && !report.findings.length) {
-    return `Live GET failed on ${failed.length} path${failed.length === 1 ? "" : "s"} (${failedGetReason(failed)}). Spec-vs-wire ran on the responses that returned.`;
+    return withEvidenceSummary(
+      `Live GET failed on ${failed.length} path${failed.length === 1 ? "" : "s"} (${failedGetReason(failed)}). Spec-vs-wire ran on the responses that returned.`,
+      report,
+    );
   }
   if (lag.length) {
-    return `Required fields held on the GETs we ran. Published client coverage lags the spec.`;
+    return withEvidenceSummary(`Required fields held on the GETs we ran. Published client coverage lags the spec.`, report);
   }
   if (!report.surfaceLag.length) {
-    return `Required fields held on the GETs we ran. No published SDK in the registry for this API.`;
+    return withEvidenceSummary(`Required fields held on the GETs we ran. No published SDK in the registry for this API.`, report);
   }
-  return `Required fields held on the GETs we ran. Known published clients cover the spec operations we could map.`;
+  return withEvidenceSummary(
+    `Required fields held on the GETs we ran. Known published clients cover the spec operations we could map.`,
+    report,
+  );
 }
 
 export async function runTrust(
   ir: ApiIR,
   options: { baseUrl: string; token?: string; limit?: number; registry?: string },
 ): Promise<TrustReport> {
-  const steps = trustGets(ir, options.limit);
+  const limit = trustLimit(options.limit);
+  const candidates = trustGetCandidates(ir);
+  const steps = candidates.slice(0, limit);
   const http = steps.length
     ? await runHttp(ir, steps, { baseUrl: options.baseUrl, token: options.token })
     : [];
   const report = compare(http, [], ir.schemas);
-  const findings: TrustFinding[] = report.mismatches
+  const schemaFindings: SpecWireFinding[] = report.mismatches
     .filter((item) => item.label === "spec")
-    .map((item) => ({ step: item.step, cause: item.cause, severity: item.severity }));
+    .map((item) => ({ kind: "spec-wire", step: item.step, cause: item.cause, severity: item.severity }));
   const probed: TrustProbe[] = http.map((row, index) => {
     const ref = steps[index]?.operationId;
     const op = ref ? operationForRef(ir, ref) : undefined;
@@ -134,6 +392,8 @@ export async function runTrust(
       ok: row.ok,
     };
   });
+  const authAnalysis = analyzeAuthClasses(probed, ir);
+  const findings: TrustFinding[] = [...schemaFindings, ...authAnalysis.findings];
   const registryPath = options.registry ? resolve(options.registry) : defaultRegistryPath();
   const surfaceLags = matchingRegistryPackages(ir, loadRegistry(registryPath)).map((entry) =>
     surfaceLag(ir, entry.mappings, entry.package, entry.language),
@@ -142,8 +402,15 @@ export async function runTrust(
     name: ir.name,
     version: ir.version,
     baseUrl: options.baseUrl,
-    date: "2026-08-21",
+    date: "2026-08-31",
+    coverage: {
+      probeable: candidates.length,
+      probed: steps.length,
+      skipped: candidates.length - steps.length,
+      limit,
+    },
     probed,
+    authClasses: authAnalysis.assessments,
     findings,
     surfaceLag: surfaceLags,
     verdict: "",
@@ -154,21 +421,56 @@ export async function runTrust(
   return draft;
 }
 
+function specWireFindings(report: Pick<TrustReport, "findings">): SpecWireFinding[] {
+  return report.findings.filter((finding): finding is SpecWireFinding => finding.kind === "spec-wire");
+}
+
+function authClassFindings(report: Pick<TrustReport, "findings">): AuthClassFinding[] {
+  return report.findings.filter((finding): finding is AuthClassFinding => finding.kind === "auth-class");
+}
+
+function markdownCoverage(report: Pick<TrustReport, "coverage">): string {
+  return `GET coverage: ${report.coverage.probed} of ${report.coverage.probeable} probeable operations\nGET not probed: ${report.coverage.skipped}`;
+}
+
+function markdownAuthAssessment(assessment: AuthClassAssessment): string {
+  const counts = `accepted ${assessment.accepted.length}, refused ${assessment.refused.length}, non-voting ${assessment.nonVoting.length}`;
+  const reason = assessment.reason ? `: ${assessment.reason}` : "";
+  return `- ${assessment.state} \`${assessment.class.rule}\` (${counts})${reason}`;
+}
+
+function markdownAuthClasses(authClasses: AuthClassAssessment[]): string {
+  if (!authClasses.length) return `${authClassSummary(authClasses)}\n\nNo probed operation formed an auth class.`;
+  return `${authClassSummary(authClasses)}\n\n${authClasses.map(markdownAuthAssessment).join("\n")}`;
+}
+
 export function formatTrust(report: TrustReport): string {
+  const schemaFindings = specWireFindings(report);
+  const authFindings = authClassFindings(report);
   const lines = [
     "LOCKSTEP TRUST",
     "",
     `${report.name} ${report.version}`,
     `base ${report.baseUrl}`,
-    `GET probes ${report.probed.length}`,
-    `spec-vs-wire ${report.findings.length}`,
+    `GET probes ${report.coverage.probed} of ${report.coverage.probeable}`,
+    `GET not probed ${report.coverage.skipped}`,
+    `spec-vs-wire ${schemaFindings.length}`,
+    `auth-class ${authFindings.length}`,
+    authClassSummary(report.authClasses),
     "",
     report.verdict,
     "",
   ];
-  if (report.findings.length) {
+  if (schemaFindings.length) {
     lines.push("Spec vs wire");
-    for (const finding of report.findings.slice(0, 12)) {
+    for (const finding of schemaFindings.slice(0, 12)) {
+      lines.push(`  ${finding.severity} ${finding.step}: ${finding.cause}`);
+    }
+    lines.push("");
+  }
+  if (authFindings.length) {
+    lines.push("Auth class drift");
+    for (const finding of authFindings.slice(0, 12)) {
       lines.push(`  ${finding.severity} ${finding.step}: ${finding.cause}`);
     }
     lines.push("");
@@ -185,6 +487,10 @@ export function formatTrust(report: TrustReport): string {
 export function writeTrustFolder(out: string, report: TrustReport, token?: string): void {
   const extras = secretsFrom(token);
   const safe = redactValue(report, extras) as TrustReport;
+  const schemaFindings = specWireFindings(safe);
+  const authFindings = authClassFindings(safe);
+  const coverage = markdownCoverage(safe);
+  const authAssessment = markdownAuthClasses(safe.authClasses);
   mkdirSync(out, { recursive: true });
   const verdict = [
     "# Trust",
@@ -194,26 +500,34 @@ export function writeTrustFolder(out: string, report: TrustReport, token?: strin
     safe.verdict,
     "",
     `Base URL: ${safe.baseUrl}`,
-    `GET probes: ${safe.probed.length}`,
-    `Spec-vs-wire findings: ${safe.findings.length}`,
+    coverage,
+    `Spec-vs-wire findings: ${schemaFindings.length}`,
+    `Auth-class findings: ${authFindings.length}`,
+    authClassSummary(safe.authClasses),
     "",
     "This folder is for the integrator. It does not require an account.",
     "Only GET was sent. Tokens are not written here.",
     "",
   ].join("\n");
   writeFileSync(join(out, "VERDICT.md"), `${verdict}\n`);
-  writeFileSync(join(out, "README.md"), `${verdict}\nRead spec-wire.md and surface-lag.md next.\n`);
+  writeFileSync(join(out, "README.md"), `${verdict}\nRead spec-wire.md, auth-class.md, and surface-lag.md next.\n`);
   writeFileSync(
     join(out, "spec-wire.md"),
-    safe.findings.length
-      ? `# Spec vs wire\n\n${safe.findings.map((item) => `- ${item.severity} ${item.step}: ${item.cause} (${buyerImpact(item.severity)})`).join("\n")}\n`
-      : "# Spec vs wire\n\nNo spec mismatches on the GETs that returned a body.\n",
+    schemaFindings.length
+      ? `# Spec vs wire\n\n${coverage}\n\n${schemaFindings.map((item) => `- ${item.severity} ${item.step}: ${item.cause} (${buyerImpact(item.severity)})`).join("\n")}\n`
+      : `# Spec vs wire\n\n${coverage}\n\nNo spec mismatches on the GETs that returned a body.\n`,
+  );
+  writeFileSync(
+    join(out, "auth-class.md"),
+    authFindings.length
+      ? `# Auth class drift\n\n${coverage}\n\n${authFindings.map((item) => `- ${item.severity} ${item.step}: ${item.cause} (${buyerImpact(item.severity)})`).join("\n")}\n\n## Class assessment\n\n${authAssessment}\n`
+      : `# Auth class drift\n\n${coverage}\n\n${authAssessment}\n`,
   );
   writeFileSync(
     join(out, "surface-lag.md"),
     safe.surfaceLag.length
-      ? `# Surface lag\n\n${safe.surfaceLag.map((lag) => formatSurfaceLag(lag)).join("\n")}`
-      : "# Surface lag\n\nNo published SDK in the adapter registry matched this spec.\n",
+      ? `# Surface lag\n\n${coverage}\n\n${safe.surfaceLag.map((lag) => formatSurfaceLag(lag)).join("\n")}`
+      : `# Surface lag\n\n${coverage}\n\nNo published SDK in the adapter registry matched this spec.\n`,
   );
   writeFileSync(join(out, "report.json"), `${JSON.stringify(safe, null, 2)}\n`);
   writeFileSync(join(out, "report.html"), renderTrustHtml(safe));
@@ -223,8 +537,18 @@ export function writeTrustFolder(out: string, report: TrustReport, token?: strin
 }
 
 function renderTrustHtml(report: TrustReport): string {
-  const findings = report.findings
+  const findings = specWireFindings(report)
     .map((item) => `<li><strong>${escape(item.severity)}</strong> ${escape(item.step)}: ${escape(item.cause)}</li>`)
+    .join("");
+  const authFindings = authClassFindings(report)
+    .map((item) => `<li><strong>${escape(item.severity)}</strong> ${escape(item.step)}: ${escape(item.cause)}</li>`)
+    .join("");
+  const authAssessments = report.authClasses
+    .map((assessment) => {
+      const counts = `accepted ${assessment.accepted.length}, refused ${assessment.refused.length}, non-voting ${assessment.nonVoting.length}`;
+      const reason = assessment.reason ? `: ${escape(assessment.reason)}` : "";
+      return `<li><strong>${escape(assessment.state)}</strong> <code>${escape(assessment.class.rule)}</code> (${counts})${reason}</li>`;
+    })
     .join("");
   const lags = report.surfaceLag
     .map((lag) => `<li>${escape(lag.package)} covers ${lag.covered} of ${lag.total}</li>`)
@@ -252,10 +576,15 @@ function renderTrustHtml(report: TrustReport): string {
     <h1>${escape(report.name)}</h1>
     <p>${escape(report.verdict)}</p>
     <p class="muted">${escape(report.baseUrl)} · GET only · tokens are not written</p>
+    <p>GET coverage: ${report.coverage.probed} of ${report.coverage.probeable} probeable operations. GET not probed: ${report.coverage.skipped}.</p>
     <h2>Probes</h2>
     <table><thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Result</th></tr></thead><tbody>${probes}</tbody></table>
     <h2>Spec vs wire</h2>
     ${findings ? `<ul>${findings}</ul>` : "<p>No spec mismatches on the GETs that returned a body.</p>"}
+    <h2>Auth class drift</h2>
+    ${authFindings ? `<ul>${authFindings}</ul>` : ""}
+    <p>${escape(authClassSummary(report.authClasses))}</p>
+    ${authAssessments ? `<ul>${authAssessments}</ul>` : "<p>No probed operation formed an auth class.</p>"}
     <h2>Surface lag</h2>
     ${lags ? `<ul>${lags}</ul>` : "<p>No published SDK in the registry matched this spec.</p>"}
   </main>

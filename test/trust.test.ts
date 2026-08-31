@@ -1,15 +1,395 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { operationRef, operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
-import { runTrust, trustVerdict, writeTrustFolder } from "../src/trust.js";
+import { authClassDrift, formatTrust, runTrust, trustGetCandidates, trustVerdict, writeTrustFolder } from "../src/trust.js";
 import { formatHelp } from "../src/help.js";
 import { defaultRegistryPath } from "../src/adapt.js";
 import { liveHostReachable, warnOfflineSkip } from "./helpers/live-host.js";
 
+const UNKNOWN_KEY = "syntactically_valid_unknown_test_key";
+const NON_MANAGEMENT_KEY = "authenticated_non_management_test_key";
+const MANAGEMENT_KEY = "authenticated_management_test_key";
+const AMBIGUOUS_KEY = "authenticated_ambiguous_test_key";
+
+type FixtureResponse = { status: number; body: unknown; raw?: boolean };
+
+const insufficientResponses: Record<string, FixtureResponse> = {
+  "/activity": {
+    status: 403,
+    body: { error: "Only management keys can fetch activity for an account" },
+  },
+  "/analytics/meta": {
+    status: 403,
+    body: { error: "Only management keys can access analytics" },
+  },
+  "/byok": { status: 401, body: "Invalid management key", raw: true },
+  "/credits": { status: 200, body: { data: { total_credits: 0, total_usage: 0 } } },
+  "/guardrails": { status: 401, body: { error: "Invalid management key" } },
+  "/guardrails/assignments/keys": { status: 401, body: { error: "Invalid management key" } },
+  "/guardrails/assignments/members": { status: 401, body: { error: "Invalid management key" } },
+  "/keys": { status: 401, body: { error: "Invalid API key" } },
+  "/observability/destinations": { status: 401, body: { error: "Invalid management key" } },
+  "/organization/members": { status: 401, body: { error: "Unauthorized" } },
+  "/scim/group-mappings": { status: 401, body: { error: "Invalid management key" } },
+  "/scim/groups": { status: 401, body: { error: "Invalid management key" } },
+  "/workspaces": { status: 401, body: { error: "Invalid management key" } },
+};
+
+const insufficientStatuses = Object.fromEntries(
+  Object.entries(insufficientResponses).map(([path, response]) => [path, response.status]),
+);
+
+async function startOpenRouterAuthServer(): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = createServer((req, res) => {
+    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+    const recorded = insufficientResponses[path];
+    if (req.method !== "GET" || !recorded) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+
+    const authorization = req.headers.authorization;
+    let response: FixtureResponse;
+    if (authorization === `Bearer ${NON_MANAGEMENT_KEY}`) {
+      response = recorded;
+    } else if (authorization === `Bearer ${AMBIGUOUS_KEY}`) {
+      response = path === "/credits"
+        ? { status: 200, body: { data: { total_credits: 0, total_usage: 0 } } }
+        : path === "/workspaces"
+          ? { status: 200, body: { data: [] } }
+          : recorded;
+    } else if (authorization === `Bearer ${MANAGEMENT_KEY}`) {
+      response = path === "/credits"
+        ? { status: 200, body: { data: { total_credits: 100.5, total_usage: 25.75 } } }
+        : { status: 200, body: { data: [] } };
+    } else if (authorization === undefined) {
+      response = { status: 401, body: { error: "Missing Authentication header" } };
+    } else {
+      response = { status: 401, body: { error: "Invalid API key" } };
+    }
+
+    res.statusCode = response.status;
+    res.setHeader("content-type", response.raw ? "text/plain" : "application/json");
+    res.end(response.raw ? String(response.body) : JSON.stringify(response.body));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => new Promise((done, fail) => {
+      server.close((error) => (error ? fail(error) : done()));
+      server.closeAllConnections();
+    }),
+  };
+}
+
+function openRouterAuthIr() {
+  return parseOpenApi(
+    "openrouter-management-auth",
+    readFileSync(resolve("test/fixtures/openrouter-management-auth.yaml"), "utf8"),
+  );
+}
+
 describe("lockstep trust", () => {
+  it("counts only GETs that need no invented identifier or required input", () => {
+    const ir = parseOpenApi(
+      "probeable-gets",
+      `openapi: 3.1.0
+info: { title: Probeable GETs, version: "1" }
+paths:
+  /ready:
+    get:
+      operationId: ready
+      responses: { "200": { description: ok } }
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - { in: query, name: limit, required: false, schema: { type: integer } }
+      responses: { "200": { description: ok } }
+  /widgets/search:
+    get:
+      operationId: searchWidgets
+      parameters:
+        - { in: query, name: owner, required: true, schema: { type: string } }
+      responses: { "200": { description: ok } }
+  /widgets/{id}:
+    get:
+      operationId: getWidget
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(trustGetCandidates(ir).map((step) => step.operationId)).toEqual(["ready", "listWidgets"]);
+  });
+
+  it("counts a required inferred API-key header as supplied by LOCKSTEP_TOKEN", () => {
+    const ir = parseOpenApi(
+      "inferred-key",
+      `openapi: 3.1.0
+info: { title: Inferred Key, version: "1" }
+paths:
+  /alpha:
+    get:
+      operationId: alpha
+      parameters:
+        - { in: header, name: X-API-Key, required: true, schema: { type: string } }
+      responses: { "200": { description: ok } }
+  /beta:
+    get:
+      operationId: beta
+      parameters:
+        - { in: header, name: X-API-Key, required: true, schema: { type: string } }
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-API-Key" });
+    expect(trustGetCandidates(ir).map((step) => step.operationId)).toEqual(["alpha", "beta"]);
+  });
+
+  it("does not cast auth votes with a token transport that cannot satisfy the operation security", () => {
+    const ir = parseOpenApi(
+      "mixed-security",
+      `openapi: 3.1.0
+info: { title: Mixed Security, version: "1" }
+components:
+  securitySchemes:
+    HeaderKey: { type: apiKey, in: header, name: X-API-Key }
+    QueryKey: { type: apiKey, in: query, name: api_key }
+security: [{ HeaderKey: [] }]
+paths:
+  /one: { get: { operationId: one, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /two: { get: { operationId: two, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /three: { get: { operationId: three, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /four: { get: { operationId: four, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+`,
+    );
+    const probes = operationsOf(ir).map((op, index) => ({
+      operationId: operationRef(ir, op),
+      method: "GET",
+      path: op.path,
+      status: index === 0 ? 200 : 401,
+      ok: index === 0,
+    }));
+
+    expect(authClassDrift(probes, ir)).toEqual([]);
+  });
+
+  it.each([
+    "Only token counts are included.",
+    "Only active roles are returned.",
+    "Only API keys with usage are included.",
+    "Only active API keys can be returned.",
+    "Only tokens may be listed.",
+    "Permissions must contain labels.",
+    "Clients must use pagination.",
+    "The response must provide metadata.",
+  ])("does not mistake resource prose for a credential requirement: %s", (description) => {
+    const ir = parseOpenApi(
+      "resource-prose",
+      `openapi: 3.1.0
+info: { title: Resource Prose, version: "1" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+security: [{ bearer: [] }]
+paths:
+  /qualified: { get: { operationId: qualified, description: "${description}", responses: { "200": { description: ok } } } }
+  /two: { get: { operationId: two, responses: { "200": { description: ok } } } }
+  /three: { get: { operationId: three, responses: { "200": { description: ok } } } }
+  /four: { get: { operationId: four, responses: { "200": { description: ok } } } }
+  /five: { get: { operationId: five, responses: { "200": { description: ok } } } }
+`,
+    );
+    const probes = operationsOf(ir).map((op) => ({
+      operationId: operationRef(ir, op),
+      method: "GET",
+      path: op.path,
+      status: op.id === "qualified" ? 200 : 401,
+      ok: op.id === "qualified",
+    }));
+
+    expect(authClassDrift(probes, ir)).toHaveLength(1);
+  });
+
+  it.each([
+    "Admin role required.",
+    "Requires billing:read scope.",
+    "Only management keys can access this operation.",
+    "Clients must use an access token.",
+  ])(
+    "keeps an explicit authorization qualifier out of an ordinary bearer class: %s",
+    (qualifier) => {
+      const ir = parseOpenApi(
+        "authorization-qualifier",
+        `openapi: 3.1.0
+info: { title: Authorization Qualifier, version: "1" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+security: [{ bearer: [] }]
+paths:
+  /one: { get: { operationId: one, responses: { "200": { description: ok } } } }
+  /two: { get: { operationId: two, responses: { "200": { description: ok } } } }
+  /three: { get: { operationId: three, responses: { "200": { description: ok } } } }
+  /four: { get: { operationId: four, responses: { "200": { description: ok } } } }
+  /qualified: { get: { operationId: qualified, description: "${qualifier}", responses: { "200": { description: ok } } } }
+`,
+      );
+      const probes = operationsOf(ir).map((op) => ({
+        operationId: operationRef(ir, op),
+        method: "GET",
+        path: op.path,
+        status: op.id === "qualified" ? 401 : 200,
+        ok: op.id !== "qualified",
+      }));
+
+      expect(authClassDrift(probes, ir)).toEqual([]);
+    },
+  );
+
+  it("finds the one accepted response in a management-key refusal class", async () => {
+    const ir = openRouterAuthIr();
+    const server = await startOpenRouterAuthServer();
+    try {
+      const report = await runTrust(ir, {
+        baseUrl: server.url,
+        token: NON_MANAGEMENT_KEY,
+        limit: 40,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+      const statuses = Object.fromEntries(report.probed.map((probe) => [probe.path, probe.status]));
+
+      expect(report.coverage).toEqual({ probeable: 13, probed: 13, skipped: 0, limit: 40 });
+      expect(report.probed).toHaveLength(13);
+      expect(Object.keys(statuses).sort()).toEqual(Object.keys(insufficientStatuses).sort());
+      expect(statuses).toEqual(insufficientStatuses);
+      expect(report.findings).toHaveLength(1);
+      expect(report.authClasses).toHaveLength(1);
+      expect(report.authClasses[0]).toMatchObject({ state: "drift" });
+      const finding = report.findings[0];
+      expect(finding).toMatchObject({ kind: "auth-class", severity: "critical", step: "getCredits" });
+      if (!finding || finding.kind !== "auth-class") throw new Error("expected one auth-class finding");
+      expect(finding.class.operationIds).toHaveLength(13);
+      expect(finding.conforming).toHaveLength(12);
+      expect(finding.outlier).toMatchObject({
+        operationId: "getCredits",
+        path: "/credits",
+        status: 200,
+        ok: true,
+      });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("names partial coverage on every report surface when --limit lowers the default", async () => {
+    const ir = openRouterAuthIr();
+    const server = await startOpenRouterAuthServer();
+    const out = mkdtempSync(join(tmpdir(), "lockstep-trust-coverage-"));
+    try {
+      const report = await runTrust(ir, {
+        baseUrl: server.url,
+        token: UNKNOWN_KEY,
+        limit: 2,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+      writeTrustFolder(out, report, UNKNOWN_KEY);
+
+      expect(report.coverage).toEqual({ probeable: 13, probed: 2, skipped: 11, limit: 2 });
+      expect(formatTrust(report)).toContain("GET not probed 11");
+      expect(report.lines).toContain("GET not probed 11");
+      for (const file of ["VERDICT.md", "README.md", "spec-wire.md", "auth-class.md", "surface-lag.md"]) {
+        expect(readFileSync(join(out, file), "utf8"), file).toContain("GET not probed: 11");
+      }
+      expect(readFileSync(join(out, "report.html"), "utf8")).toContain("GET not probed: 11");
+      expect(JSON.parse(readFileSync(join(out, "report.json"), "utf8")).coverage).toEqual(report.coverage);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each([
+    { state: "missing", token: undefined },
+    { state: "syntactically valid but unknown", token: UNKNOWN_KEY },
+  ])("reports no auth-class finding when $state credentials refuse all thirteen operations", async ({ token }) => {
+    const ir = openRouterAuthIr();
+    const server = await startOpenRouterAuthServer();
+    try {
+      const report = await runTrust(ir, {
+        baseUrl: server.url,
+        token,
+        limit: 13,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+
+      expect(report.coverage).toEqual({ probeable: 13, probed: 13, skipped: 0, limit: 13 });
+      expect(report.probed).toHaveLength(13);
+      expect(report.probed.every((probe) => probe.status === 401 && !probe.ok)).toBe(true);
+      expect(report.findings).toEqual([]);
+      expect(report.authClasses).toHaveLength(1);
+      expect(report.authClasses[0]).toMatchObject({ state: "uniform" });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("reports no auth-class finding when a management key is accepted consistently", async () => {
+    const ir = openRouterAuthIr();
+    const server = await startOpenRouterAuthServer();
+    try {
+      const report = await runTrust(ir, {
+        baseUrl: server.url,
+        token: MANAGEMENT_KEY,
+        limit: 13,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+
+      expect(report.probed).toHaveLength(13);
+      expect(report.probed.every((probe) => probe.status === 200 && probe.ok)).toBe(true);
+      expect(report.findings).toEqual([]);
+      expect(report.authClasses).toHaveLength(1);
+      expect(report.authClasses[0]).toMatchObject({ state: "uniform" });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("reports a split auth class as ambiguous without making a green claim", async () => {
+    const ir = openRouterAuthIr();
+    const server = await startOpenRouterAuthServer();
+    const out = mkdtempSync(join(tmpdir(), "lockstep-trust-ambiguous-"));
+    try {
+      const report = await runTrust(ir, {
+        baseUrl: server.url,
+        token: AMBIGUOUS_KEY,
+        limit: 13,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+      writeTrustFolder(out, report, AMBIGUOUS_KEY);
+      const authReport = readFileSync(join(out, "auth-class.md"), "utf8");
+
+      expect(report.findings).toEqual([]);
+      expect(report.authClasses).toHaveLength(1);
+      expect(report.authClasses[0]).toMatchObject({ state: "ambiguous" });
+      expect(report.verdict).toContain("1 ambiguous");
+      expect(authReport).toContain("1 ambiguous");
+      expect(authReport).not.toContain("No operation disagreed");
+      expect(readFileSync(join(out, "report.html"), "utf8")).toContain("1 ambiguous");
+    } finally {
+      await server.close();
+    }
+  });
+
   it("writes a Polar slice folder against a real HTTP server", async () => {
     const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
@@ -40,7 +420,8 @@ describe("lockstep trust", () => {
     const out = mkdtempSync(join(tmpdir(), "lockstep-trust-poke-"));
     const report = await runTrust(ir, { baseUrl: ir.baseUrl, limit: 2 });
     writeTrustFolder(out, report);
-    expect(report.probed.length).toBe(2);
+    expect(report.coverage).toEqual({ probeable: 1, probed: 1, skipped: 0, limit: 2 });
+    expect(report.probed.length).toBe(1);
     expect(report.probed.every((row) => row.ok && row.status === 200)).toBe(true);
     expect(report.findings.filter((item) => item.severity !== "informational")).toEqual([]);
     expect(readFileSync(join(out, "VERDICT.md"), "utf8")).toContain("Required fields held");
@@ -134,6 +515,8 @@ paths:
     const payment = trustVerdict({
       findings: [],
       surfaceLag: [],
+      coverage: { probeable: 1, probed: 1, skipped: 0, limit: 1 },
+      authClasses: [],
       probed: [{ operationId: "getQuote", method: "GET", path: "/quote/{symbol}", status: 402, ok: false }],
     });
     expect(payment).not.toMatch(/auth or missing/i);
@@ -141,6 +524,8 @@ paths:
     const auth = trustVerdict({
       findings: [],
       surfaceLag: [],
+      coverage: { probeable: 1, probed: 1, skipped: 0, limit: 1 },
+      authClasses: [],
       probed: [{ operationId: "listWidgets", method: "GET", path: "/c10/widgets", status: 401, ok: false }],
     });
     expect(auth).toMatch(/auth/i);

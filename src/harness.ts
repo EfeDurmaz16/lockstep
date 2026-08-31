@@ -268,7 +268,19 @@ export async function runHttp(
       const response = await fetch(wireRequest);
       const text = await response.text();
       const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
-      let value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      let value: unknown;
+      if (sse) value = parseSseEvents(text);
+      else if (!text) value = {};
+      else {
+        try {
+          value = JSON.parse(text);
+        } catch {
+          // A body-decoding failure must not erase the HTTP status. Auth-class
+          // consistency needs a real 401/403 to remain a refusal even when the
+          // server answers with plain text or malformed JSON.
+          value = text;
+        }
+      }
       // The SDK's contract for a GraphQL op is the payload at data[field]; the
       // oracle compares like for like and records the envelope on the trace.
       if (op.graphql && !sse && value && typeof value === "object") {
