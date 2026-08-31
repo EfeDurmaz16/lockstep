@@ -586,6 +586,9 @@ export function parseOpenApi(
   if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
     throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
   }
+  if (doc.paths !== undefined && !isRecord(doc.paths)) {
+    throw new Error(`${source} is not an OpenAPI document: paths must be an object.`);
+  }
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
