@@ -33,6 +33,7 @@ const RUNNER: CorpusRunnerEvidence = {
   pythonRuntime: { floor: "3.9", version: "3.9.18", dependencies: { httpx: "0.28.1" } },
   platform: "darwin",
   arch: "arm64",
+  authority: "ci-clean-install",
 };
 
 function manifestLab(content?: string): { root: string; manifest: string; lock: string; policy: string } {
@@ -73,7 +74,14 @@ describe("corpus-compile helper", () => {
   it("reports a clean result for a spec that parses, generates, and typechecks", () => {
     const text = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
     const result = compileCorpusSpec("widget", resolve("examples/widget/openapi.yaml"), text);
-    expect(result).toEqual({ name: "widget", status: "ok", tscErrors: 0, errorCodes: [] });
+    expect(result).toEqual({
+      name: "widget",
+      status: "ok",
+      modeledOperations: 5,
+      omitted: [],
+      tscErrors: 0,
+      errorCodes: [],
+    });
   });
 
   it("reports parse-fail with a detail message for a spec that cannot be read as OpenAPI, without throwing", () => {
@@ -81,6 +89,28 @@ describe("corpus-compile helper", () => {
     expect(result.status).toBe("parse-fail");
     expect(result.tscErrors).toBe(0);
     expect(result.detail).toBeTruthy();
+  });
+
+  it("fails standalone compile promotion when a declared operation was omitted", () => {
+    const text = `openapi: 3.0.3
+info: { title: Trace, version: "1" }
+paths:
+  /x:
+    trace:
+      responses:
+        "200": { description: ok }
+`;
+    const lab = manifestLab(text);
+    const report = compileCorpusManifest(lab.manifest, {
+      root: lab.root,
+      lockPath: "lock.json",
+      policyPath: "policy.json",
+    });
+    const evidence = corpusCompileEvidence(report, RUNNER);
+    expect(report.results[0]?.omitted).toEqual([{ method: "trace", path: "/x", reason: "method not supported" }]);
+    expect(evidence.integrity.verdict).toBe("pass");
+    expect(evidence.quality.reasons).toEqual(["spec: 1 omitted operations"]);
+    expect(evidence.promotion.verdict).toBe("fail");
   });
 
   it("separates measurement integrity from a validly measured compiler failure", () => {

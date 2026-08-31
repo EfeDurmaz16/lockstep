@@ -32,6 +32,7 @@ export interface CorpusRunnerEvidence {
     | { floor: string; unavailable: true };
   platform: NodeJS.Platform;
   arch: string;
+  authority: "ci-clean-install" | "local-self-attested";
 }
 
 interface BuildTreeEvidence {
@@ -192,14 +193,15 @@ export function corpusRunnerEvidence(root = process.cwd()): CorpusRunnerEvidence
     pythonRuntime: pythonRuntimeEvidence(),
     platform: process.platform,
     arch: process.arch,
+    authority: process.env.GITHUB_ACTIONS === "true" ? "ci-clean-install" : "local-self-attested",
   };
 }
 
-function finalEvidence(body: Omit<CorpusRunEvidence, "runId">): CorpusRunEvidence {
+export function finalCorpusEvidence(body: Omit<CorpusRunEvidence, "runId">): CorpusRunEvidence {
   return { ...body, runId: sha256Bytes(canonicalJson(body)) };
 }
 
-function promotion(
+export function corpusPromotion(
   mode: CorpusScopeMode,
   runner: CorpusRunnerEvidence,
   integrity: CorpusRunEvidence["integrity"],
@@ -210,6 +212,7 @@ function promotion(
     reasons: [mode === "partial" ? "partial corpus selection cannot promote" : "sharded corpus run cannot promote without exact aggregation"],
   };
   const reasons = [
+    ...(runner.authority === "ci-clean-install" ? [] : ["runner authority is local-self-attested"]),
     ...(runner.clean ? [] : ["runner worktree is dirty"]),
     ...("unavailable" in runner.build ? ["fresh executable build attribution is unavailable"] : []),
     ...("fresh" in runner.build && !runner.build.fresh ? ["executed build differs from a fresh source build"] : []),
@@ -251,8 +254,12 @@ export function corpusCompileEvidence(
     integrityReasons.push("result accounting does not equal the selected corpus denominator");
   }
   const qualityReasons = report.results
-    .filter((row) => gateFailure(row.gate, row.status === "ok" && row.tscErrors === 0))
-    .map((row) => `${row.id}: ${row.status === "ok" ? `${row.tscErrors} TypeScript errors` : row.status}`);
+    .filter((row) => gateFailure(row.gate, row.status === "ok" && row.tscErrors === 0 && row.omitted.length === 0))
+    .map((row) => `${row.id}: ${row.status === "ok"
+      ? row.omitted.length
+        ? `${row.omitted.length} omitted operations`
+        : `${row.tscErrors} TypeScript errors`
+      : row.status}`);
   integrityReasons.sort();
   qualityReasons.sort();
   const integrity: CorpusRunEvidence["integrity"] = { verdict: integrityReasons.length ? "fail" : "pass", reasons: integrityReasons };
@@ -270,12 +277,14 @@ export function corpusCompileEvidence(
     runner,
     integrity,
     quality,
-    promotion: promotion(report.scope.mode, runner, integrity, quality),
+    promotion: corpusPromotion(report.scope.mode, runner, integrity, quality),
     results: [...report.results].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map((row) => ({
       id: row.id,
       gate: row.gate,
       inputSha256: row.inputSha256,
       status: row.status,
+      modeledOperations: row.modeledOperations,
+      omitted: row.omitted,
       tscErrors: row.tscErrors,
       errorCodes: [...row.errorCodes].sort(),
       inventoryVersion: row.inventoryVersion,
@@ -283,7 +292,7 @@ export function corpusCompileEvidence(
       inventoryError: row.inventoryError,
     })),
   };
-  return finalEvidence(body);
+  return finalCorpusEvidence(body);
 }
 
 export function corpusCheckEvidence(
@@ -292,7 +301,7 @@ export function corpusCheckEvidence(
 ): CorpusRunEvidence {
   const integrityReasons = [
     ...(report.scope.policySha256 === report.scope.approvedPolicySha256 ? [] : ["local conformance policy differs from the approved policy lock"]),
-    ...(report.selected === 0 ? ["selector matched no corpus entries"] : []),
+    ...(report.scope.mode === "partial" && report.selected === 0 ? ["selector matched no corpus entries"] : []),
     ...report.missing.map((id) => `missing input: ${id}`),
     ...report.changed.map((row) => `content lock mismatch: ${row.id}`),
     ...report.results
@@ -323,15 +332,21 @@ export function corpusCheckEvidence(
     runner,
     integrity,
     quality,
-    promotion: promotion(report.scope.mode, runner, integrity, quality),
+    promotion: corpusPromotion(report.scope.mode, runner, integrity, quality),
     results: [...report.results].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map((row) => ({
       id: row.id,
       gate: row.gate,
       inputSha256: row.inputSha256,
       ok: row.ok,
-      claims: row.claims.map((claim) => ({ id: claim.id, ok: claim.ok })),
+      claims: row.claims.map((claim) => ({
+        id: claim.id,
+        title: claim.title,
+        ok: claim.ok,
+        detail: claim.detail,
+      })),
       observation: row.claims.length === 4 ? "complete" : "incomplete",
+      error: row.error,
     })),
   };
-  return finalEvidence(body);
+  return finalCorpusEvidence(body);
 }

@@ -50,6 +50,7 @@ Lab
   corpus-policy-freeze <manifest.json> [--policy-lock file]
   corpus-compile <manifest.json> [--lock file] [--policy-lock file] [--shard I/N] [--json]
   corpus-check <manifest.json> [--lock file] [--policy-lock file] [--jobs N] [--timeout SECONDS] [--only SUBSTR|--shard I/N] [--json]
+  corpus-aggregate <manifest.json> --kind compile|check --input-dir dir [--lock file] [--policy-lock file] [--json]
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>

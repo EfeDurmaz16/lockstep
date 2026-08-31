@@ -12,6 +12,7 @@ const launcherPath = fileURLToPath(import.meta.url);
 const allowed = new Map([
   ["corpus-compile", "lockstep.corpus.compile"],
   ["corpus-check", "lockstep.corpus.check"],
+  ["corpus-aggregate", null],
 ]);
 
 function fail(message) {
@@ -160,6 +161,7 @@ function expectedPromotion(evidence, actual) {
       : "sharded corpus run cannot promote without exact aggregation"],
   };
   const reasons = [
+    ...(actual.authority === "ci-clean-install" ? [] : ["runner authority is local-self-attested"]),
     ...(actual.clean ? [] : ["runner worktree is dirty"]),
     ...("unavailable" in actual.pythonRuntime ? ["Python runtime attribution is unavailable"] : []),
     ...(evidence.integrity.verdict === "pass" ? [] : ["measurement integrity failed"]),
@@ -197,7 +199,7 @@ export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, 
   ) {
     throw new Error("evidence build binding disagrees with the external launcher preflight");
   }
-  const runnerFields = ["gitCommit", "clean", "pnpmLockSha256", "nodeVersion", "typescriptVersion", "platform", "arch"];
+  const runnerFields = ["gitCommit", "clean", "pnpmLockSha256", "nodeVersion", "typescriptVersion", "platform", "arch", "authority"];
   if (runnerFields.some((field) => evidence.runner[field] !== actual[field])) {
     throw new Error("evidence runner binding disagrees with the external launcher");
   }
@@ -209,6 +211,7 @@ export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, 
   if (evidence.scope.mode !== expectedScope.mode) throw new Error(`evidence scope ${evidence.scope.mode} disagrees with ${expectedScope.mode} invocation`);
   if (canonicalJson(evidence.scope.shard ?? null) !== canonicalJson(expectedScope.shard ?? null)) throw new Error("evidence shard disagrees with the launcher invocation");
   if (evidence.scope.selector !== expectedScope.selector) throw new Error("evidence selector disagrees with the launcher invocation");
+  if (Boolean(evidence.scope.aggregate) !== Boolean(expectedScope.aggregateRequired)) throw new Error("evidence aggregation scope disagrees with the launcher invocation");
   if (expectedKind === "lockstep.corpus.compile" && evidence.scope.mode === "partial") throw new Error("compile evidence cannot use substring selection");
   if (!Array.isArray(evidence.results) || !object(evidence.dataset)) throw new Error("evidence result schema is incomplete");
   verdict(evidence.integrity, new Set(["pass", "fail"]), "integrity");
@@ -291,8 +294,15 @@ function main() {
         ? { mode: "shard", shard }
         : selector !== undefined
           ? { mode: "partial", selector }
-          : { mode: "full" };
-      const evidence = validateEvidence(child.stdout, allowed.get(command), expectedScope, child.status, actual);
+          : { mode: "full", ...(command === "corpus-aggregate" ? { aggregateRequired: true } : {}) };
+      const aggregateKind = flagValue("--kind");
+      const expectedKind = command === "corpus-aggregate"
+        ? aggregateKind === "compile" || aggregateKind === "check"
+          ? `lockstep.corpus.${aggregateKind}`
+          : undefined
+        : allowed.get(command);
+      if (!expectedKind) throw new Error("launcher expected corpus-aggregate --kind compile or check");
+      const evidence = validateEvidence(child.stdout, expectedKind, expectedScope, child.status, actual);
       child.stdout = `${JSON.stringify(attestEvidence(evidence, actual), null, 2)}\n`;
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));

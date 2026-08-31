@@ -10,21 +10,24 @@ import { describe, expect, it } from "vitest";
 const { attestEvidence, canonicalJson, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
   attestEvidence: (evidence: Record<string, unknown>, actual: Record<string, unknown>) => Record<string, unknown>;
   canonicalJson: (value: unknown) => string;
-  validateEvidence: (stdout: string, kind: string, scope: { mode: "full" | "partial" | "shard"; selector?: string; shard?: Record<string, unknown> }, status: number, actual: Record<string, unknown>) => Record<string, unknown>;
+  validateEvidence: (stdout: string, kind: string, scope: { mode: "full" | "partial" | "shard"; selector?: string; shard?: Record<string, unknown>; aggregateRequired?: boolean }, status: number, actual: Record<string, unknown>) => Record<string, unknown>;
 };
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function consistentEvidence(clean = true): { evidence: Record<string, unknown>; actual: Record<string, unknown> } {
+function consistentEvidence(
+  clean = true,
+  authority: "ci-clean-install" | "local-self-attested" = "ci-clean-install",
+): { evidence: Record<string, unknown>; actual: Record<string, unknown> } {
   const buildSha256 = "b".repeat(64);
   const actual = {
     gitCommit: "c".repeat(40), clean, pnpmLockSha256: "d".repeat(64), nodeVersion: "v26.7.0",
     typescriptVersion: "5.9.3", platform: "darwin", arch: "arm64",
     build: { files: 2, sha256: buildSha256 }, entrypoint: "dist/src/cli.js", entrypointSha256: "e".repeat(64),
     pythonRuntime: { floor: "3.9", version: "3.9.18", dependencies: { httpx: "0.28.1" } },
-    launcherSha256: "f".repeat(64), authority: "local-self-attested",
+    launcherSha256: "f".repeat(64), authority,
   };
   const body = {
     format: 1, kind: "lockstep.corpus.compile", dataset: {}, scope: { mode: "full" },
@@ -32,10 +35,14 @@ function consistentEvidence(clean = true): { evidence: Record<string, unknown>; 
       gitCommit: actual.gitCommit, clean: actual.clean, pnpmLockSha256: actual.pnpmLockSha256,
       nodeVersion: actual.nodeVersion, typescriptVersion: actual.typescriptVersion,
       build: { entrypoint: actual.entrypoint, entrypointSha256: actual.entrypointSha256, files: 2, currentSha256: buildSha256, freshSha256: buildSha256, fresh: true },
-      pythonRuntime: actual.pythonRuntime, platform: actual.platform, arch: actual.arch,
+      pythonRuntime: actual.pythonRuntime, platform: actual.platform, arch: actual.arch, authority: actual.authority,
     },
     integrity: { verdict: "pass", reasons: [] }, quality: { verdict: "pass", reasons: [] },
-    promotion: clean ? { verdict: "pass", reasons: [] } : { verdict: "fail", reasons: ["runner worktree is dirty"] },
+    promotion: authority === "local-self-attested"
+      ? { verdict: "fail", reasons: ["runner authority is local-self-attested", ...(clean ? [] : ["runner worktree is dirty"])] }
+      : clean
+        ? { verdict: "pass", reasons: [] }
+        : { verdict: "fail", reasons: ["runner worktree is dirty"] },
     results: [],
   };
   return { evidence: { ...body, runId: sha256(canonicalJson(body)) }, actual };
@@ -96,6 +103,37 @@ describe("corpus evidence launcher", () => {
       mode: "shard",
       shard: { ...expectedShard, index: 1 },
     }, 0, actual)).toThrow(/shard disagrees/);
+  });
+
+  it("distinguishes direct full evidence from exact shard aggregation", () => {
+    const { evidence, actual } = consistentEvidence();
+    const aggregate = structuredClone(evidence) as {
+      scope: Record<string, unknown>;
+      runId: string;
+    };
+    aggregate.scope.aggregate = {
+      algorithm: "sha256-id-v1",
+      total: 2,
+      sourceRunIds: ["a".repeat(64), "b".repeat(64)],
+    };
+    const body = { ...aggregate };
+    delete (body as { runId?: string }).runId;
+    aggregate.runId = sha256(canonicalJson(body));
+    expect(() => validateEvidence(JSON.stringify(aggregate), "lockstep.corpus.compile", {
+      mode: "full",
+      aggregateRequired: true,
+    }, 0, actual)).not.toThrow();
+    expect(() => validateEvidence(JSON.stringify(aggregate), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/aggregation scope/);
+    expect(() => validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", {
+      mode: "full",
+      aggregateRequired: true,
+    }, 0, actual)).toThrow(/aggregation scope/);
+  });
+
+  it("never promotes locally self-attested full evidence", () => {
+    const { evidence, actual } = consistentEvidence(true, "local-self-attested");
+    expect(() => validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", { mode: "full" }, 1, actual)).not.toThrow();
+    expect((evidence.promotion as { verdict: string }).verdict).toBe("fail");
   });
 
   it("rejects fabricated hashes, entrypoints, and full-promotion prerequisites", () => {

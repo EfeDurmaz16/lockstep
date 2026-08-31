@@ -30,6 +30,7 @@ const RUNNER: CorpusRunnerEvidence = {
   pythonRuntime: { floor: "3.9", version: "3.9.18", dependencies: { httpx: "0.28.1" } },
   platform: "darwin",
   arch: "arm64",
+  authority: "ci-clean-install",
 };
 
 const FAKE_CLI = `
@@ -143,7 +144,15 @@ describe("corpus-check", () => {
     expect(byName.get("fail")?.claims[0]?.detail).toBe("finding");
     expect(byName.get("crash")?.error).toContain("boom");
     expect(byName.get("hang")?.error).toContain("killed after 0s");
-    expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(1);
+    const evidence = corpusCheckEvidence(report, RUNNER);
+    expect(corpusEvidenceExitCode(evidence)).toBe(1);
+    expect((evidence.results as { id: string; claims: { title: string; detail: string }[] }[])
+      .find((row) => row.id === "fail")?.claims[0]).toEqual({
+        id: "1",
+        title: "claim 1",
+        ok: false,
+        detail: "finding",
+      });
   });
 
   it("marks an empty selector partial and failing instead of returning vacuous green", async () => {

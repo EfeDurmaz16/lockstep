@@ -24,6 +24,8 @@ const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
 export interface CorpusCompileResult {
   name: string;
   status: "ok" | "parse-fail" | "gen-crash";
+  modeledOperations: number;
+  omitted: { method?: string; path: string; reason: string }[];
   /** Strict tsc error count when status is "ok"; -1 when node's ambient types did not resolve. */
   tscErrors: number;
   errorCodes: string[];
@@ -36,22 +38,26 @@ export function compileCorpusSpec(name: string, sourcePath: string, text: string
   try {
     ir = parseOpenApi(sourcePath, text);
   } catch (error) {
-    return { name, status: "parse-fail", tscErrors: 0, errorCodes: [], detail: message(error) };
+    return { name, status: "parse-fail", modeledOperations: 0, omitted: [], tscErrors: 0, errorCodes: [], detail: message(error) };
   }
+  const modeledOperations = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
+  const omitted = (ir.omitted ?? []).map((row) => ({ method: row.method, path: row.path, reason: row.reason }));
   let files: Record<string, string>;
   try {
     files = generateSurfaces(ir, { sanitizeIds: true }).files;
   } catch (error) {
-    return { name, status: "gen-crash", tscErrors: 0, errorCodes: [], detail: message(error) };
+    return { name, status: "gen-crash", modeledOperations, omitted, tscErrors: 0, errorCodes: [], detail: message(error) };
   }
   const dir = mkdtempSync(join(tmpdir(), "lockstep-corpus-"));
   try {
     writeGenerated(dir, files);
     const errors = strictTypeErrors(dir, SURFACES);
-    if (!errors) return { name, status: "ok", tscErrors: -1, errorCodes: [], detail: "node types unresolved, tsc unverified" };
+    if (!errors) return { name, status: "ok", modeledOperations, omitted, tscErrors: -1, errorCodes: [], detail: "node types unresolved, tsc unverified" };
     return {
       name,
       status: "ok",
+      modeledOperations,
+      omitted,
       tscErrors: errors.length,
       errorCodes: errors.map((row) => row.message.match(/^TS\d+/)?.[0] ?? "TS?"),
     };
@@ -146,10 +152,10 @@ export function compileCorpusManifest(
     });
   }
   const attempted = results.length;
-  const strictClean = results.filter((row) => row.status === "ok" && row.tscErrors === 0).length;
+  const strictClean = results.filter((row) => row.status === "ok" && row.tscErrors === 0 && row.omitted.length === 0).length;
   const requiredRows = results.filter((row) => row.gate === "required");
   const required = queue.filter((row) => row.gates.compile === "required").length;
-  const requiredClean = requiredRows.filter((row) => row.status === "ok" && row.tscErrors === 0).length;
+  const requiredClean = requiredRows.filter((row) => row.status === "ok" && row.tscErrors === 0 && row.omitted.length === 0).length;
   const codeCounts = new Map<string, number>();
   for (const row of results) {
     for (const code of row.errorCodes) codeCounts.set(code, (codeCounts.get(code) ?? 0) + 1);
@@ -191,6 +197,8 @@ export function formatCorpusCompile(report: CorpusCompileReport): string {
   for (const row of report.results) {
     if (row.status !== "ok") {
       lines.push(`${row.name}: ${row.status} - ${row.detail}`);
+    } else if (row.omitted.length) {
+      lines.push(`${row.name}: ${row.omitted.length} omitted operations`);
     } else if (row.tscErrors === -1) {
       lines.push(`${row.name}: unverified (${row.detail})`);
     } else if (row.tscErrors === 0) {

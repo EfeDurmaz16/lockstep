@@ -15,6 +15,7 @@ import { corpusCheckEvidence, corpusCompileEvidence, corpusEvidenceExitCode } fr
 import { loadCorpusRegistry } from "./corpus-registry.js";
 import { freezeCorpusPolicy } from "./corpus-policy.js";
 import { parseCorpusShard } from "./corpus-shard.js";
+import { aggregateCorpusEvidence, formatCorpusAggregate, type CorpusAggregateKind } from "./corpus-aggregate.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -149,6 +150,8 @@ const VALUE_FLAGS = new Set([
   "--lock",
   "--policy-lock",
   "--shard",
+  "--kind",
+  "--input-dir",
   "--previous-manifest",
 ]);
 
@@ -743,6 +746,27 @@ async function main(): Promise<void> {
     });
     const evidence = corpusCheckEvidence(report);
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCheck(report));
+    process.exit(corpusEvidenceExitCode(evidence));
+  }
+  if (command === "corpus-aggregate") {
+    if (!argv[0]) usage();
+    const kindRaw = strictFlagValue("--kind", argv);
+    if (kindRaw !== "compile" && kindRaw !== "check") {
+      process.stderr.write("--kind must be compile or check\n");
+      process.exit(2);
+    }
+    const inputDir = strictFlagValue("--input-dir", argv);
+    if (!inputDir) {
+      process.stderr.write("--input-dir requires a value\n");
+      process.exit(2);
+    }
+    const evidence = aggregateCorpusEvidence(argv[0], {
+      kind: kindRaw as CorpusAggregateKind,
+      inputDir,
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusAggregate(evidence));
     process.exit(corpusEvidenceExitCode(evidence));
   }
   if (command === "campaign") {
