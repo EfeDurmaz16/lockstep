@@ -62,4 +62,41 @@ describe("OpenAPI success responses", () => {
     expect(operation.successStatus).toBe(202);
     expect(operation.success).toEqual({ kind: "any" });
   });
+
+  it("prefers a later response with a schema over an earlier bodyless success", () => {
+    const operation = operationFor({
+      "200": { description: "accepted without a response body" },
+      "201": jsonObject("job_id"),
+    });
+
+    expect(operation.successStatus).toBe(201);
+    expect(operation.success).toMatchObject({ kind: "object", required: ["job_id"] });
+  });
+
+  it("prefers a later declared no-content response over an earlier bodyless success", () => {
+    const operation = operationFor({
+      "200": { description: "accepted without a response body" },
+      "204": { description: "no content" },
+    });
+
+    expect(operation.successStatus).toBe(204);
+    expect(operation.success).toEqual({
+      kind: "object",
+      properties: {},
+      required: [],
+      additional: false,
+      nullable: false,
+    });
+  });
+
+  it("does not use a default error response when a concrete success is bodyless", () => {
+    const operation = operationFor({
+      "202": { description: "accepted without a response body" },
+      default: jsonObject("error"),
+    });
+
+    expect(operation.successStatus).toBe(202);
+    expect(operation.success).toEqual({ kind: "any" });
+    expect(operation.errorBodies?.default).toMatchObject({ kind: "object", required: ["error"] });
+  });
 });

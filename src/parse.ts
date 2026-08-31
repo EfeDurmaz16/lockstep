@@ -350,7 +350,9 @@ function successFromResponses(
   responses: unknown,
 ): { schema: Schema; status: number; description?: string; mediaType?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
-  const preferred = [...successResponseCodes(responses), "default"];
+  const successCodes = successResponseCodes(responses);
+  const preferred = successCodes.length > 0 ? successCodes : ["default"];
+  let bodylessFallback: { schema: Schema; status: number; description?: string } | undefined;
   for (const code of preferred) {
     const entry = responses[code];
     if (!isRecord(entry)) continue;
@@ -392,11 +394,9 @@ function successFromResponses(
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
-    if (code !== "default") {
-      return { schema: { kind: "any" }, status, description };
-    }
+    bodylessFallback ??= { schema: { kind: "any" }, status, description };
   }
-  return { schema: { kind: "any" }, status: 200 };
+  return bodylessFallback ?? { schema: { kind: "any" }, status: 200 };
 }
 
 function responsesHaveSse(responses: unknown): boolean {
