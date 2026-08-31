@@ -101,6 +101,17 @@ export interface GraphqlTransport {
   field: string;
 }
 
+/** One named scheme inside an OpenAPI Security Requirement Object. */
+export interface SecuritySchemeRequirement {
+  name: string;
+  scopes: string[];
+}
+
+/** Schemes inside one requirement are ANDed; multiple requirements are alternatives (OR). */
+export interface SecurityRequirement {
+  schemes: SecuritySchemeRequirement[];
+}
+
 export interface Operation {
   id: string;
   /** False when parse invented the id because the spec omitted operationId. */
@@ -128,6 +139,8 @@ export interface Operation {
   idempotent: boolean;
   summary?: string;
   description?: string;
+  /** Resolved OpenAPI security: the operation override, or the inherited root requirement. Empty means public. */
+  security?: SecurityRequirement[];
   successDescription?: string;
   deprecated?: boolean;
   errorStatuses: number[];
@@ -257,6 +270,8 @@ export interface ApiIR {
   description?: string;
   auth: AuthKind;
   authScheme?: AuthScheme;
+  /** Named OpenAPI security schemes retained so operation requirements can be matched to the token transport. */
+  securitySchemes?: Record<string, AuthScheme>;
   resources: Resource[];
   /** Inbound deliveries. Absent when the spec declares none. */
   webhooks?: WebhookIR;

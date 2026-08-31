@@ -14,6 +14,7 @@ import type {
   Pagination,
   Resource,
   Schema,
+  SecurityRequirement,
   Webhook,
   WebhookSignature,
 } from "./ir.js";
@@ -422,29 +423,121 @@ function errorStatusesFrom(responses: unknown): number[] {
     .sort((a, b) => a - b);
 }
 
-function detectAuth(doc: Json): AuthScheme {
+function securityRequirementsFrom(value: unknown): SecurityRequirement[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const requirements = value
+    .filter(isRecord)
+    .map((requirement) => ({
+      schemes: Object.entries(requirement)
+        .map(([name, scopes]) => ({
+          name,
+          scopes: Array.isArray(scopes)
+            ? scopes.filter((scope): scope is string => typeof scope === "string").sort()
+            : [],
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }));
+  return requirements.sort((a, b) => JSON.stringify(a.schemes).localeCompare(JSON.stringify(b.schemes)));
+}
+
+function authSchemeFromDefinition(scheme: unknown): AuthScheme | undefined {
+  if (!isRecord(scheme)) return undefined;
+  if (scheme.type === "http" && scheme.scheme === "bearer") {
+    return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+  }
+  if (scheme.type === "http" && scheme.scheme === "basic") {
+    return { kind: "basic", in: "header", name: "Authorization", scheme: "basic" };
+  }
+  if (scheme.type === "apiKey") {
+    const loc = scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header";
+    return { kind: "apiKey", in: loc, name: asString(scheme.name) || (loc === "header" ? "X-API-Key" : "api_key") };
+  }
+  if (scheme.type === "oauth2") {
+    return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+  }
+  return undefined;
+}
+
+function declaredSecuritySchemes(doc: Json): Record<string, AuthScheme> {
   const fromComponents = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
     ? doc.components.securitySchemes
     : {};
   const fromSwagger = isRecord(doc.securityDefinitions) ? doc.securityDefinitions : {};
-  const schemes = { ...fromSwagger, ...fromComponents };
-  const values = Object.values(schemes);
-  for (const scheme of values) {
-    if (!isRecord(scheme)) continue;
-    if (scheme.type === "http" && scheme.scheme === "bearer") {
-      return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
-    }
-    if (scheme.type === "http" && scheme.scheme === "basic") {
-      return { kind: "basic", in: "header", name: "Authorization", scheme: "basic" };
-    }
-    if (scheme.type === "apiKey") {
-      const loc = scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header";
-      return { kind: "apiKey", in: loc, name: asString(scheme.name) || (loc === "header" ? "X-API-Key" : "api_key") };
-    }
-    if (scheme.type === "oauth2") {
-      return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+  const out: Record<string, AuthScheme> = {};
+  for (const [name, definition] of Object.entries({ ...fromSwagger, ...fromComponents })) {
+    const parsed = authSchemeFromDefinition(definition);
+    if (parsed) out[name] = parsed;
+  }
+  return out;
+}
+
+function authSchemeFromRequirement(value: unknown, declared: Record<string, AuthScheme>): AuthScheme | undefined {
+  if (!Array.isArray(value)) return undefined;
+  for (const requirement of value) {
+    if (!isRecord(requirement)) continue;
+    const names = Object.keys(requirement);
+    if (names.length !== 1) continue;
+    const scheme = declared[names[0]!];
+    if (scheme) return scheme;
+  }
+  return undefined;
+}
+
+function authSchemeFromOperations(
+  doc: Json,
+  declared: Record<string, AuthScheme>,
+): { seen: boolean; scheme?: AuthScheme } {
+  if (!isRecord(doc.paths)) return { seen: false };
+  const byTransport = new Map<string, { count: number; order: number; scheme: AuthScheme }>();
+  let seen = false;
+  let securedOperations = 0;
+  let nextOrder = 0;
+  for (const pathItem of Object.values(doc.paths)) {
+    if (!isRecord(pathItem)) continue;
+    for (const method of HTTP_METHODS) {
+      const operation = pathItem[method];
+      if (!isRecord(operation) || !Array.isArray(operation.security)) continue;
+      seen = true;
+      const operationTransports = new Map<string, AuthScheme>();
+      for (const requirement of operation.security) {
+        if (!isRecord(requirement)) continue;
+        const names = Object.keys(requirement);
+        if (names.length !== 1) continue;
+        const scheme = declared[names[0]!];
+        if (!scheme) continue;
+        const key = JSON.stringify([scheme.kind, scheme.in, scheme.name?.toLowerCase(), scheme.scheme]);
+        operationTransports.set(key, scheme);
+      }
+      if (operationTransports.size) securedOperations += 1;
+      for (const [key, scheme] of operationTransports) {
+        const current = byTransport.get(key);
+        byTransport.set(key, {
+          count: (current?.count ?? 0) + 1,
+          order: current?.order ?? nextOrder++,
+          scheme,
+        });
+      }
     }
   }
+  const ranked = [...byTransport.values()].sort((a, b) => b.count - a.count || a.order - b.order);
+  if (!ranked.length) return { seen };
+  const tied = ranked[1] && ranked[0]!.count === ranked[1].count;
+  // If tied transports are named by every secured operation, they are valid OR
+  // alternatives everywhere. The first authored transport is deterministic and
+  // can satisfy the whole set. A split tie has no safe ambient choice.
+  if (tied && ranked[0]!.count !== securedOperations) return { seen };
+  return { seen, scheme: ranked[0]!.scheme };
+}
+
+function detectAuth(doc: Json, declared = declaredSecuritySchemes(doc)): AuthScheme {
+  const required = authSchemeFromRequirement(doc.security, declared);
+  if (required) return required;
+  if (Array.isArray(doc.security)) return { kind: "none" };
+  const operationRequired = authSchemeFromOperations(doc, declared);
+  if (operationRequired.scheme) return operationRequired.scheme;
+  if (operationRequired.seen) return { kind: "none" };
+  const first = Object.values(declared)[0];
+  if (first) return first;
   const inferred = inferHeaderKeyAuth(doc);
   if (inferred) return inferred;
   return { kind: "none" };
@@ -746,6 +839,7 @@ export function parseOpenApi(
         item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",
       summary: asString(item.op.summary) || undefined,
       description: asString(item.op.description) || undefined,
+      security: securityRequirementsFrom(item.op.security ?? doc.security),
       successDescription: item.successDescription,
       deprecated: item.op.deprecated === true,
       errorStatuses: item.errorStatuses,
@@ -755,7 +849,8 @@ export function parseOpenApi(
     grouped.set(resName, resource);
   });
 
-  const authScheme = detectAuth(doc);
+  const securitySchemes = declaredSecuritySchemes(doc);
+  const authScheme = detectAuth(doc, securitySchemes);
   const webhooks = webhooksFromDoc(doc);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
@@ -764,6 +859,7 @@ export function parseOpenApi(
     description: asString(info.description) || undefined,
     auth: authScheme.kind,
     authScheme,
+    ...(Object.keys(securitySchemes).length ? { securitySchemes } : {}),
     resources: sortResources([...grouped.values()]),
     ...(webhooks.length || webhookSignature
       ? { webhooks: { events: webhooks, ...(webhookSignature ? { signature: webhookSignature } : {}) } }
