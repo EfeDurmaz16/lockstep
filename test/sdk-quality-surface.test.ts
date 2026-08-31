@@ -505,6 +505,21 @@ describe("public SDK quality surface", () => {
     }));
   });
 
+  it("inspects large Python artifacts without a bidirectional pipe deadlock", () => {
+    const { api, files } = harbor();
+    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const padding = Array.from(
+      { length: 5_000 },
+      (_, index) => `class SurfacePadding${index}:\n    pass`,
+    ).join("\n\n");
+    const manifest = inspectPythonPublicSurface(api, {
+      ...files,
+      [artifact]: `${files[artifact]}\n\n${padding}\n`,
+    });
+
+    expect(manifest.operations).toHaveLength(api.resources.flatMap((resource) => resource.operations).length);
+  }, 20_000);
+
   it("accepts one named TypeScript request object for body and query inputs", () => {
     const api = parseOpenApi("named-request.json", namedRequestSpec());
     const files = generateSurfaces(api).files;

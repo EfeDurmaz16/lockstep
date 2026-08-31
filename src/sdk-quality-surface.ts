@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { posix } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, posix } from "node:path";
 import ts from "typescript";
 import {
   buildSurfacePlan,
@@ -941,7 +943,8 @@ interface PythonAstManifest {
 const PYTHON_AST_SCRIPT = String.raw`
 import ast, json, sys
 
-source = sys.stdin.read()
+with open(sys.argv[1], "r", encoding="utf-8") as artifact:
+    source = artifact.read()
 module = ast.parse(source, filename="installed-package/__init__.py", type_comments=True)
 escapes = {"Any", "SimpleNamespace", "object"}
 imports = {}
@@ -1076,12 +1079,20 @@ function brandedPythonArtifact(files: Readonly<Record<string, string>>): { path:
 }
 
 function pythonAst(source: string): PythonAstManifest {
-  const result = spawnSync("python3", ["-I", "-S", "-c", PYTHON_AST_SCRIPT], {
-    input: source,
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-    env: {},
-  });
+  const directory = mkdtempSync(join(tmpdir(), "lockstep-python-ast-"));
+  const artifact = join(directory, "__init__.py");
+  writeFileSync(artifact, source, { encoding: "utf8", mode: 0o600 });
+  const result = (() => {
+    try {
+      return spawnSync("python3", ["-I", "-S", "-c", PYTHON_AST_SCRIPT, artifact], {
+        encoding: "utf8",
+        maxBuffer: 32 * 1024 * 1024,
+        env: {},
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  })();
   if (result.status !== 0) {
     throw new Error(`Python AST inspection failed: ${(result.stderr || result.stdout || "python3 exited without evidence").trim()}`);
   }
