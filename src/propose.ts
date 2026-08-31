@@ -1,5 +1,6 @@
 import {
   identityPathParam,
+  operationForRef,
   operationRef,
   pathParamNames,
   type ApiIR,
@@ -9,6 +10,8 @@ import {
 } from "./ir.js";
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
 import { asObject, carriesIdentity, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
+import { exampleValue } from "./serve.js";
+import { specWireFindings } from "./spec-wire.js";
 import { stringify as stringifyYaml } from "yaml";
 
 export interface ProposedScenario extends Scenario {
@@ -58,8 +61,6 @@ function lifecycleUpdate(operations: Operation[], get: Operation | undefined): O
 }
 
 function pathArg(param: { name: string; schema: Schema; example?: unknown; default?: unknown }): unknown {
-  const declared = declaredArg(param);
-  if (declared !== undefined) return declared;
   const scalar = param.schema.kind === "union"
     ? param.schema.variants.find((variant) =>
         variant.kind === "string" || variant.kind === "integer" || variant.kind === "number" || variant.kind === "boolean",
@@ -74,24 +75,394 @@ function isTodoArg(value: unknown): boolean {
   return typeof value === "string" && value.startsWith("TODO_");
 }
 
-function todoArgs(op: Operation): Record<string, unknown> {
-  const args: Record<string, unknown> = {};
-  for (const param of op.pathParams) args[param.name] = pathArg(param);
-  return args;
+function inputRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function todoValue(path: string): string {
+  return `TODO_${path.split(".").at(-1) ?? "value"}`;
+}
+
+function schemaNullable(schema: Schema, schemas: Record<string, Schema>): boolean {
+  const resolved = resolveSchema(schema, schemas);
+  return "nullable" in resolved && Boolean(resolved.nullable);
+}
+
+function bindingSchemaCompatible(
+  source: Schema,
+  target: Schema,
+  schemas: Record<string, Schema>,
+  mode: "wire" | "body" = "wire",
+): boolean {
+  const from = resolveSchema(source, schemas);
+  const to = resolveSchema(target, schemas);
+  if (schemaNullable(from, schemas) && !schemaNullable(to, schemas)) return false;
+  if (to.kind === "any") return true;
+  if (from.kind === "any") return false;
+  if (from.kind === "union") {
+    return from.variants.length > 0
+      && from.variants.every((variant) => bindingSchemaCompatible(variant, to, schemas, mode));
+  }
+  if (to.kind === "union") {
+    return to.variants.some((variant) => bindingSchemaCompatible(from, variant, schemas, mode));
+  }
+  if (from.kind === "ref" || to.kind === "ref") {
+    return from.kind === "ref" && to.kind === "ref" && from.name === to.name;
+  }
+  if (to.kind === "string") {
+    if (to.enum?.length) {
+      return from.kind === "string"
+        && Boolean(from.enum?.length)
+        && from.enum!.every((value) => to.enum!.includes(value));
+    }
+    if (to.format) return from.kind === "string" && from.format === to.format;
+    return from.kind === "string"
+      || (mode === "wire" && (from.kind === "number" || from.kind === "integer" || from.kind === "boolean"));
+  }
+  if (to.kind === "number") return from.kind === "number" || from.kind === "integer";
+  if (to.kind === "integer") return from.kind === "integer";
+  if (to.kind === "boolean") return from.kind === "boolean";
+  return false;
+}
+
+interface CaptureSource {
+  schema: Schema;
+  guaranteed: boolean;
+}
+
+function normalizedParamValue(
+  schema: Schema,
+  value: unknown,
+  schemas: Record<string, Schema>,
+  availableBindings?: ReadonlyMap<string, CaptureSource | undefined>,
+): string | number | boolean | undefined {
+  if (typeof value === "string" && value.startsWith("$") && !isTodoArg(value)) {
+    const name = value.slice(1);
+    const captured = availableBindings?.get(name);
+    return captured?.guaranteed && bindingSchemaCompatible(captured.schema, schema, schemas) ? value : undefined;
+  }
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "union") {
+    for (const variant of resolved.variants) {
+      const candidate = normalizedParamValue(variant, value, schemas, availableBindings);
+      if (candidate !== undefined && specWireFindings(resolved, candidate, schemas).length === 0) return candidate;
+    }
+    return undefined;
+  }
+  let candidate: string | number | boolean | undefined;
+  if (resolved.kind === "string" && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
+    candidate = String(value);
+  } else if (resolved.kind === "integer" && typeof value === "number" && Number.isFinite(value) && Number.isInteger(value)) {
+    candidate = value;
+  } else if (resolved.kind === "number" && typeof value === "number" && Number.isFinite(value)) {
+    candidate = value;
+  } else if ((resolved.kind === "integer" || resolved.kind === "number") && typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) candidate = parsed;
+  } else if (resolved.kind === "boolean" && typeof value === "boolean") {
+    candidate = value;
+  } else if (resolved.kind === "boolean" && (value === "true" || value === "false")) {
+    candidate = value === "true";
+  } else if ((resolved.kind === "any" || resolved.kind === "ref") && (
+    typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+  )) {
+    candidate = value;
+  }
+  if (candidate === undefined || specWireFindings(resolved, candidate, schemas).length) return undefined;
+  return candidate;
+}
+
+function normalizedDeclaredParam(
+  param: Operation["queryParams"][number],
+  schemas: Record<string, Schema>,
+): string | number | boolean | undefined {
+  const schema = param.schema as Schema & { enum?: unknown[] };
+  const candidates = [declaredArg(param), param.example, schema.enum?.[0], param.default];
+  for (const candidate of candidates) {
+    const normalized = normalizedParamValue(param.schema, candidate, schemas);
+    if (normalized !== undefined) return normalized;
+  }
+  return undefined;
+}
+
+interface CompletedBody {
+  value: unknown;
+  needs: string[];
+}
+
+interface DeclaredBody {
+  complete: boolean;
+  value: unknown;
+}
+
+function declaredBody(
+  schema: Schema,
+  current: unknown,
+  schemas: Record<string, Schema>,
+  depth = 0,
+): DeclaredBody {
+  if (depth > 8) return { complete: false, value: current };
+  const resolved = resolveSchema(schema, schemas);
+  if (current === null && "nullable" in resolved && resolved.nullable) return { complete: true, value: null };
+  if (resolved.kind === "union") {
+    if (current === undefined && resolved.nullable) return { complete: true, value: null };
+    return resolved.variants
+      .map((variant) => declaredBody(variant, current, schemas, depth + 1))
+      .find((candidate) => candidate.complete)
+      ?? { complete: false, value: current };
+  }
+  if (resolved.kind === "object") {
+    const source = inputRecord(current) ? current : {};
+    const value: Record<string, unknown> = { ...source };
+    let complete = current === undefined || inputRecord(current);
+    for (const key of resolved.required) {
+      const field = resolved.properties[key];
+      if (!field) {
+        complete = false;
+        continue;
+      }
+      const child = declaredBody(field, value[key], schemas, depth + 1);
+      if (child.complete) value[key] = child.value;
+      else complete = false;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (resolved.required.includes(key) || !resolved.properties[key]) continue;
+      const completed = declaredBody(resolved.properties[key]!, child, schemas, depth + 1);
+      if (completed.complete) value[key] = completed.value;
+      else complete = false;
+    }
+    return { complete, value };
+  }
+  if (resolved.kind === "array") {
+    if (!Array.isArray(current)) return { complete: false, value: current };
+    const items = current.map((item) => declaredBody(resolved.items, item, schemas, depth + 1));
+    return { complete: items.every((item) => item.complete), value: items.map((item) => item.value) };
+  }
+  if (current !== undefined && !isTodoArg(current)) {
+    if (resolved.kind === "string" && (typeof current === "string" || typeof current === "number" || typeof current === "boolean")) {
+      return { complete: true, value: String(current) };
+    }
+    if (resolved.kind === "integer" && typeof current === "number" && Number.isFinite(current) && Number.isInteger(current)) {
+      return { complete: true, value: current };
+    }
+    if (resolved.kind === "number" && typeof current === "number" && Number.isFinite(current)) {
+      return { complete: true, value: current };
+    }
+    if ((resolved.kind === "integer" || resolved.kind === "number") && typeof current === "string" && current.trim() !== "") {
+      const parsed = Number(current);
+      if (Number.isFinite(parsed) && (resolved.kind !== "integer" || Number.isInteger(parsed))) {
+        return { complete: true, value: parsed };
+      }
+    }
+    if (resolved.kind === "boolean" && typeof current === "boolean") return { complete: true, value: current };
+    if (resolved.kind === "boolean" && (current === "true" || current === "false")) {
+      return { complete: true, value: current === "true" };
+    }
+    if (resolved.kind === "any" || resolved.kind === "ref") return { complete: true, value: current };
+  }
+  if ("nullable" in resolved && resolved.nullable) return { complete: true, value: null };
+  if (resolved.kind === "string" && resolved.enum?.length) return { complete: true, value: resolved.enum[0] };
+  return { complete: false, value: current };
+}
+
+function mergeBodySeed(seed: unknown, current: unknown): unknown {
+  if (current === undefined || isTodoArg(current)) return seed;
+  if (!inputRecord(seed) || !inputRecord(current)) return current;
+  const out: Record<string, unknown> = { ...seed };
+  for (const [key, value] of Object.entries(current)) out[key] = mergeBodySeed(out[key], value);
+  return out;
+}
+
+function completeBody(
+  schema: Schema,
+  current: unknown,
+  schemas: Record<string, Schema>,
+): CompletedBody {
+  const declared = declaredBody(schema, current, schemas);
+  if (declared.complete) return { value: declared.value, needs: [] };
+  const seed = exampleValue(schema, "body", 1, schemas);
+  return { value: mergeBodySeed(seed, declared.value), needs: ["body"] };
+}
+
+function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario {
+  const generatedNeeds = new Set<string>();
+  const availableBindings = new Map<string, CaptureSource | undefined>();
+  const steps = item.steps.map((step) => {
+    const op = operationForRef(ir, step.operation);
+    const args = { ...step.args };
+    for (const param of op.pathParams) {
+      const raw = args[param.name];
+      const existing = normalizedParamValue(param.schema, raw, ir.schemas, availableBindings);
+      if (existing !== undefined) {
+        args[param.name] = existing;
+      } else if (typeof raw === "string" && raw.startsWith("$") && !isTodoArg(raw)) {
+        args[param.name] = raw;
+        generatedNeeds.add(`path.${param.name}`);
+      } else {
+        args[param.name] = normalizedDeclaredParam(param, ir.schemas) ?? pathArg(param);
+        if (isTodoArg(args[param.name])) generatedNeeds.add(`path.${param.name}`);
+      }
+    }
+    const next: ScenarioStep = { ...step, ...(Object.keys(args).length ? { args } : {}) };
+
+    const completeParams = (
+      params: Operation["queryParams"],
+      location: "query" | "header" | "cookie",
+      current: Record<string, unknown> | undefined,
+    ): Record<string, unknown> | undefined => {
+      const values = { ...current };
+      for (const param of params) {
+        const marker = `${location}.${param.name}`;
+        const key = location === "header"
+          ? Object.keys(values).find((candidate) => candidate.toLowerCase() === param.name.toLowerCase()) ?? param.name
+          : param.name;
+        const existing = values[key];
+        if (!param.required && existing === undefined) continue;
+        const normalizedExisting = normalizedParamValue(param.schema, existing, ir.schemas, availableBindings);
+        if (normalizedExisting !== undefined) {
+          values[key] = location === "header" ? String(normalizedExisting) : normalizedExisting;
+          continue;
+        }
+        if (typeof existing === "string" && existing.startsWith("$") && !isTodoArg(existing)) {
+          values[key] = existing;
+          generatedNeeds.add(marker);
+          continue;
+        }
+        const normalizedDeclared = normalizedDeclaredParam(param, ir.schemas);
+        if (normalizedDeclared !== undefined) {
+          values[key] = location === "header" ? String(normalizedDeclared) : normalizedDeclared;
+          continue;
+        }
+        values[key] = existing ?? todoValue(marker);
+        generatedNeeds.add(marker);
+      }
+      return Object.keys(values).length ? values : undefined;
+    };
+
+    next.query = completeParams(op.queryParams, "query", step.query) as ScenarioStep["query"];
+    next.headers = completeParams(op.headerParams, "header", step.headers) as ScenarioStep["headers"];
+    next.cookies = completeParams(op.cookieParams, "cookie", step.cookies) as ScenarioStep["cookies"];
+
+    if (op.body && (op.bodyRequired || step.body !== undefined)) {
+      const completed = completeBody(op.body, step.body, ir.schemas);
+      next.body = completed.value;
+      for (const need of completed.needs) generatedNeeds.add(need);
+    }
+    for (const [binding, path] of Object.entries(step.capture ?? {})) {
+      availableBindings.set(binding, captureSourceAtPath(op.success, path, ir.schemas));
+    }
+    return next;
+  });
+  const needs = new Set(item.needsHuman);
+  for (const need of generatedNeeds) needs.add(need);
+  return { ...item, needsHuman: [...needs], steps };
+}
+
+function containsTodo(value: unknown): boolean {
+  if (isTodoArg(value)) return true;
+  if (Array.isArray(value)) return value.some(containsTodo);
+  return inputRecord(value) && Object.values(value).some(containsTodo);
+}
+
+/** Recheck proposal readiness independently from the completion pass. A future
+ * candidate builder must not become runnable merely because it forgot to add a
+ * needsHuman marker. */
+export function scenarioInputGaps(ir: ApiIR, scenario: Scenario): string[] {
+  const gaps: string[] = [];
+  const availableBindings = new Map<string, CaptureSource | undefined>();
+  for (const [index, step] of scenario.steps.entries()) {
+    const op = operationForRef(ir, step.operation);
+    const label = step.name ?? `${scenario.name}:${index + 1}`;
+    const missing = (location: string, param: Operation["queryParams"][number], value: unknown): void => {
+      if (value === undefined || isTodoArg(value)) {
+        gaps.push(`${label}: missing required ${location}.${param.name}`);
+        return;
+      }
+      if (normalizedParamValue(param.schema, value, ir.schemas, availableBindings) === undefined) {
+        gaps.push(`${label}: invalid required ${location}.${param.name}`);
+      }
+    };
+    for (const param of op.pathParams) missing("path", param, step.args?.[param.name]);
+    for (const param of op.queryParams.filter((param) => param.required)) missing("query", param, step.query?.[param.name]);
+    for (const param of op.cookieParams.filter((param) => param.required)) missing("cookie", param, step.cookies?.[param.name]);
+    for (const param of op.headerParams.filter((param) => param.required)) {
+      const key = Object.keys(step.headers ?? {}).find((candidate) => candidate.toLowerCase() === param.name.toLowerCase());
+      missing("header", param, key ? step.headers?.[key] : undefined);
+    }
+    if (op.bodyRequired && step.body === undefined) gaps.push(`${label}: missing required body`);
+    if (step.body !== undefined) {
+      if (containsTodo(step.body)) gaps.push(`${label}: body contains unresolved TODO values`);
+      if (op.body) {
+        for (const finding of specWireFindings(op.body, step.body, ir.schemas, "body")) {
+          gaps.push(`${label}: ${finding.path} ${finding.detail}`);
+        }
+      }
+    }
+    for (const [binding, path] of Object.entries(step.capture ?? {})) {
+      availableBindings.set(binding, captureSourceAtPath(op.success, path, ir.schemas));
+    }
+  }
+  return [...new Set(gaps)];
 }
 
 function retrieveArgs(op: Operation, idBinding: string): Record<string, unknown> {
   const idField = identityPathParam(op) ?? "id";
-  return { ...todoArgs(op), [idField]: idBinding };
+  return { [idField]: idBinding };
 }
 
 function schemaAtPath(schema: Schema, path: string, schemas: Record<string, Schema>): Schema | undefined {
   let current: Schema | undefined = schema;
-  for (const segment of path.replace(/^\$\./, "").split(".")) {
+  for (const segment of path.replace(/^\$\.?/, "").split(".").filter(Boolean)) {
     if (!current) return undefined;
-    current = asObject(current, schemas)?.properties[segment];
+    const resolved = resolveSchema(current, schemas);
+    if (/^\d+$/.test(segment)) {
+      current = resolved.kind === "array" ? resolved.items : undefined;
+      continue;
+    }
+    const row = resolved.kind === "array" ? resolved.items : resolved;
+    current = asObject(row, schemas)?.properties[segment];
   }
   return current;
+}
+
+function captureSourceAtPath(
+  schema: Schema,
+  path: string,
+  schemas: Record<string, Schema>,
+): CaptureSource | undefined {
+  const segments = path.replace(/^\$\.?/, "").split(".").filter(Boolean);
+  const descend = (current: Schema, remaining: string[]): CaptureSource | undefined => {
+    const resolved = resolveSchema(current, schemas);
+    if (!remaining.length) return { schema: resolved, guaranteed: true };
+    if (resolved.kind === "union") {
+      const sources = resolved.variants.map((variant) => descend(variant, remaining));
+      if (sources.some((source) => !source)) return undefined;
+      const present = sources as CaptureSource[];
+      return {
+        schema: present.length === 1
+          ? present[0]!.schema
+          : { kind: "union", variants: present.map((source) => source.schema), nullable: false },
+        guaranteed: !resolved.nullable && present.every((source) => source.guaranteed),
+      };
+    }
+    const [segment, ...rest] = remaining;
+    if (resolved.kind === "array") {
+      if (!/^\d+$/.test(segment!)) return undefined;
+      const child = descend(resolved.items, rest);
+      return child ? { ...child, guaranteed: !resolved.nullable && child.guaranteed } : undefined;
+    }
+    if (resolved.kind !== "object" || !segment) return undefined;
+    const childSchema = resolved.properties[segment];
+    if (!childSchema) return undefined;
+    const child = descend(childSchema, rest);
+    return child
+      ? {
+          ...child,
+          guaranteed: !resolved.nullable && resolved.required.includes(segment) && child.guaranteed,
+        }
+      : undefined;
+  };
+  return descend(schema, segments);
 }
 
 function lifecycleIdPath(resource: Resource, create: Operation, get: Operation, ir: ApiIR): string {
@@ -107,26 +478,6 @@ function lifecycleIdPath(resource: Resource, create: Operation, get: Operation, 
   ].filter((name): name is string => Boolean(name));
   const nested = candidates.find((name) => properties[name]);
   return nested ? `${base}.${nested}` : base;
-}
-
-function todoBody(op: Operation): unknown {
-  if (op.method === "get") return undefined;
-  if (!op.body || !op.bodyRequired) return undefined;
-  if (op.body.kind === "object") {
-    const body: Record<string, unknown> = {};
-    for (const key of op.body.required) body[key] = `TODO_${key}`;
-    return body;
-  }
-  return { TODO: "request body" };
-}
-
-function needsFrom(op: Operation, extra: string[] = []): string[] {
-  const needs = [
-    ...op.pathParams.filter((param) => isTodoArg(pathArg(param))).map((param) => `path.${param.name}`),
-    ...(todoBody(op) !== undefined ? ["body"] : []),
-    ...extra,
-  ];
-  return [...new Set(needs)];
 }
 
 function listItemsPathOf(list: Operation, ir: ApiIR): string {
@@ -231,7 +582,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       }));
 
       if (list.pagination) {
-        out.push(paginationScenario(resource, list, core, operationRef(ir, list)));
+        out.push(paginationScenario(ir, resource, list, core, operationRef(ir, list)));
       }
 
       const filter = list.queryParams.find((param) => !PAGE_QUERY.has(param.name));
@@ -315,8 +666,6 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
         {
           operation: operationRef(ir, create),
           name: `create ${resource.singular}`,
-          args: todoArgs(create),
-          body: todoBody(create),
           capture: { [`${resource.singular}_id`]: capture },
         },
         {
@@ -336,7 +685,6 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           operation: operationRef(ir, update),
           name: `update ${resource.singular}`,
           args: retrieveArgs(update, `$${resource.singular}_id`),
-          body: todoBody(update),
         });
         steps.push({
           operation: operationRef(ir, get),
@@ -348,7 +696,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       out.push(candidate({
         name: `${resource.singular}-lifecycle`,
         rank: 25 - core,
-        needsHuman: needsFrom(create),
+        needsHuman: [],
         reason: "lifecycle",
         ignore: ["id", "created_at", "tracking"],
         atoms,
@@ -358,7 +706,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       out.push(candidate({
         name: `create-${resource.singular}`,
         rank: 30,
-        needsHuman: needsFrom(create),
+        needsHuman: [],
         reason: "create",
         ignore: ["id", "created_at", "tracking"],
         atoms: [`resource:${resource.name}`, ...schemaAtoms(create, ir)],
@@ -366,8 +714,6 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           {
             operation: operationRef(ir, create),
             name: `create ${resource.singular}`,
-            args: todoArgs(create),
-            body: todoBody(create),
             capture: { [`${resource.singular}_id`]: createdIdPath(create.success, ir.schemas) },
           },
         ],
@@ -376,14 +722,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       out.push(candidate({
         name: `get-${resource.singular}`,
         rank: 31,
-        needsHuman: needsFrom(get),
+        needsHuman: [],
         reason: "retrieve",
         atoms: [`resource:${resource.name}`, ...schemaAtoms(get, ir)],
         steps: [
           {
             operation: operationRef(ir, get),
             name: `get ${resource.singular}`,
-            args: todoArgs(get),
           },
         ],
       }));
@@ -393,7 +738,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       out.push(candidate({
         name: `update-${resource.singular}`,
         rank: 32,
-        needsHuman: needsFrom(update),
+        needsHuman: [],
         reason: "update",
         ignore: ["id", "created_at"],
         atoms: [`resource:${resource.name}`, ...schemaAtoms(update, ir)],
@@ -401,8 +746,6 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           {
             operation: operationRef(ir, update),
             name: `update ${resource.singular}`,
-            args: todoArgs(update),
-            body: todoBody(update),
           },
         ],
       }));
@@ -412,15 +755,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       out.push(candidate({
         name: `action-${resource.name}-${action.id.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}`,
         rank: 40,
-        needsHuman: needsFrom(action),
+        needsHuman: [],
         reason: "action",
         atoms: [`resource:${resource.name}`, ...schemaAtoms(action, ir), "feature:action"],
         steps: [
           {
             operation: operationRef(ir, action),
             name: action.summary ?? action.name,
-            args: todoArgs(action),
-            body: todoBody(action),
           },
         ],
       }));
@@ -430,14 +771,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       out.push(candidate({
         name: `delete-${resource.singular}`,
         rank: 90,
-        needsHuman: [...needsFrom(del), "destructive"],
+        needsHuman: ["destructive"],
         reason: "delete",
         atoms: [`resource:${resource.name}`, ...schemaAtoms(del, ir), "feature:destructive"],
         steps: [
           {
             operation: operationRef(ir, del),
             name: `delete ${resource.singular}`,
-            args: todoArgs(del),
           },
         ],
       }));
@@ -448,12 +788,19 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
 }
 
 function paginationScenario(
+  ir: ApiIR,
   resource: Resource,
   list: Operation,
   core: number,
   operation: string,
 ): ProposedScenario {
   const paging = list.pagination!;
+  const syntheticNeeds = paging.location === "body"
+    ? []
+    : list.queryParams
+        .filter((param) => param.required)
+        .filter((param) => param.name === paging.param || param.name === paging.limitParam)
+        .map((param) => `query.${param.name}`);
   // Never invent an undeclared `limit` query parameter. The raw compatibility
   // client used to forward it, while the semantic SDK correctly exposes only
   // modeled inputs, which made generated-vs-HTTP checks disagree by construction.
@@ -462,17 +809,13 @@ function paginationScenario(
     values: Record<string, string | number | boolean | undefined>,
   ): Pick<ScenarioStep, "body" | "query"> => {
     if (paging.location !== "body") return { query: values };
-    const required = todoBody(list);
-    const base = required && typeof required === "object" && !Array.isArray(required)
-      ? required as Record<string, unknown>
-      : {};
-    return { body: { ...base, ...values } };
+    return { body: { ...values } };
   };
   if (paging.style === "page") {
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: [],
+      needsHuman: syntheticNeeds,
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -497,7 +840,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: [],
+      needsHuman: syntheticNeeds,
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -516,14 +859,34 @@ function paginationScenario(
       ],
     });
   }
-  if (!paging.cursorPath) {
-    // No declared cursor field means page two cannot be addressed without a human,
-    // but the page walk itself reads the cursor off the wire. One runnable walk step
-    // beats an unrunnable two-step scenario: check must exercise every pager.
+  const cursorParam = paging.location === "body"
+    ? undefined
+    : list.queryParams.find((param) => param.name === paging.param);
+  const cursorBody = paging.location === "body" && list.body
+    ? schemaAtPath(list.body, `$.${paging.param}`, ir.schemas)
+    : undefined;
+  const cursorSource = paging.cursorPath
+    ? captureSourceAtPath(list.success, paging.cursorPath, ir.schemas)
+    : undefined;
+  const canBindCursor = paging.location === "body"
+    ? Boolean(
+        cursorBody
+        && cursorSource?.guaranteed
+        && bindingSchemaCompatible(cursorSource.schema, cursorBody, ir.schemas, "body")
+      )
+    : Boolean(
+        cursorParam
+        && cursorSource?.guaranteed
+        && bindingSchemaCompatible(cursorSource.schema, cursorParam.schema, ir.schemas)
+      );
+  if (!paging.cursorPath || !canBindCursor) {
+    // A missing or type-incompatible cursor cannot safely address page two, but the
+    // page walk itself reads the cursor off the wire. Keep that first step runnable
+    // so check still exercises every pager.
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: [],
+      needsHuman: syntheticNeeds,
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -540,7 +903,7 @@ function paginationScenario(
   return candidate({
     name: `list-${resource.name}-page-2`,
     rank: 21 - core,
-    needsHuman: [],
+    needsHuman: syntheticNeeds,
     reason: "pagination",
     ignore: ["id", "created_at"],
     atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -577,7 +940,7 @@ function novelScore(candidate: ProposedScenario, covered: Set<string>): number {
 }
 
 export function proposeScenarios(ir: ApiIR, limit = 20): ProposedScenario[] {
-  const remaining = candidatesFrom(ir);
+  const remaining = candidatesFrom(ir).map((item) => completeCandidate(ir, item));
   const picked: ProposedScenario[] = [];
   const covered = new Set<string>();
 

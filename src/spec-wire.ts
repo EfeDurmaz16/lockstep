@@ -45,7 +45,11 @@ function collect(
       return;
     case "number":
     case "integer":
-      if (typeof value !== "number" || (resolved.kind === "integer" && !Number.isInteger(value))) {
+      if (
+        typeof value !== "number"
+        || !Number.isFinite(value)
+        || (resolved.kind === "integer" && !Number.isInteger(value))
+      ) {
         out.push({ kind: "type", path, detail: `expected ${resolved.kind}, observed ${observedKind(value)}` });
       }
       return;
