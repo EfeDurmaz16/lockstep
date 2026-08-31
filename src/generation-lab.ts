@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
 import { parseOpenApi } from "./parse.js";
 import { generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
@@ -11,9 +10,12 @@ import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
 import { needsSanitizing } from "./ident.js";
 import { groupingKind, largestResource } from "./shape.js";
 import { countIrDiscriminators } from "./schema.js";
-import { HTTP_METHODS, type ApiIR } from "./ir.js";
+import type { ApiIR } from "./ir.js";
 import type { SpecOverlay } from "./overlay.js";
 import { pythonArgv, pythonImportArgs } from "./python-floor.js";
+import { inventorySpec, type SpecInventory } from "./openapi-inventory.js";
+
+export { inventorySpec, type SpecInventory } from "./openapi-inventory.js";
 
 export const LAB_VERSION = "generation-lab-0.6";
 export const BENCHMARK_VERSION = "2026-08-21";
@@ -32,33 +34,6 @@ export interface CorpusEntry {
   bundled?: boolean;
   source_kind?: string;
   overlay?: SpecOverlay;
-}
-
-export interface SpecInventory {
-  openapi_version: string;
-  paths: number;
-  operations: number;
-  schemas: number;
-  parameters: number;
-  responses: number;
-  header_params: number;
-  cookie_params: number;
-  query_params: number;
-  path_params: number;
-  auth_schemes: string[];
-  local_refs: number;
-  file_refs: number;
-  remote_refs: number;
-  oneOf: number;
-  anyOf: number;
-  allOf: number;
-  discriminator: number;
-  nullable: number;
-  enums: number;
-  webhooks: number;
-  callbacks: number;
-  servers: number;
-  content_types: string[];
 }
 
 export interface SurfaceScore {
@@ -132,112 +107,8 @@ export interface LabSummary {
   rates: Record<string, number>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
-}
-
-function parseDoc(text: string): unknown {
-  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
-}
-
-export function inventorySpec(text: string): SpecInventory {
-  const doc = parseDoc(text);
-  const root = isRecord(doc) ? doc : {};
-  const paths = isRecord(root.paths) ? root.paths : {};
-  const components = isRecord(root.components) ? root.components : {};
-  const schemas = isRecord(components.schemas)
-    ? components.schemas
-    : isRecord(root.definitions)
-      ? root.definitions
-      : {};
-  const security = isRecord(components.securitySchemes)
-    ? components.securitySchemes
-    : isRecord(root.securityDefinitions)
-      ? root.securityDefinitions
-      : {};
-  const inv: SpecInventory = {
-    openapi_version: typeof root.openapi === "string" ? root.openapi : typeof root.swagger === "string" ? root.swagger : "unknown",
-    paths: Object.keys(paths).length,
-    operations: 0,
-    schemas: Object.keys(schemas).length,
-    parameters: 0,
-    responses: 0,
-    header_params: 0,
-    cookie_params: 0,
-    query_params: 0,
-    path_params: 0,
-    auth_schemes: [],
-    local_refs: 0,
-    file_refs: 0,
-    remote_refs: 0,
-    oneOf: 0,
-    anyOf: 0,
-    allOf: 0,
-    discriminator: 0,
-    nullable: 0,
-    enums: 0,
-    webhooks: isRecord(root.webhooks) ? Object.keys(root.webhooks).length : 0,
-    callbacks: 0,
-    servers: Array.isArray(root.servers) ? root.servers.length : root.host ? 1 : 0,
-    content_types: [],
-  };
-  for (const [name, scheme] of Object.entries(security)) {
-    if (!isRecord(scheme)) continue;
-    const type = typeof scheme.type === "string" ? scheme.type : "unknown";
-    const loc = typeof scheme.in === "string" ? scheme.in : "";
-    inv.auth_schemes.push(loc ? `${name}:${type}:${loc}` : `${name}:${type}`);
-  }
-  const contentTypes = new Set<string>();
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const item of node) walk(item);
-      return;
-    }
-    if (!isRecord(node)) return;
-    if (typeof node.$ref === "string") {
-      if (node.$ref.startsWith("#")) inv.local_refs += 1;
-      else if (/^https?:\/\//i.test(node.$ref)) inv.remote_refs += 1;
-      else inv.file_refs += 1;
-    }
-    if (Array.isArray(node.oneOf)) inv.oneOf += 1;
-    if (Array.isArray(node.anyOf)) inv.anyOf += 1;
-    if (Array.isArray(node.allOf)) inv.allOf += 1;
-    if (node.discriminator || isRecord(node.discriminator)) inv.discriminator += 1;
-    if (node.nullable === true) inv.nullable += 1;
-    if (Array.isArray(node.enum)) inv.enums += 1;
-    if (isRecord(node.callbacks)) inv.callbacks += Object.keys(node.callbacks).length;
-    if (isRecord(node.content)) {
-      for (const type of Object.keys(node.content)) contentTypes.add(type);
-    }
-    if (typeof node.in === "string" && typeof node.name === "string") {
-      const scheme = typeof node.type === "string" ? node.type : "";
-      if (scheme === "apiKey" || scheme === "http" || scheme === "oauth2" || scheme === "openIdConnect") {
-        return;
-      }
-      inv.parameters += 1;
-      if (node.in === "header") inv.header_params += 1;
-      if (node.in === "cookie") inv.cookie_params += 1;
-      if (node.in === "query") inv.query_params += 1;
-      if (node.in === "path") inv.path_params += 1;
-    }
-    if (isRecord(node.responses)) inv.responses += Object.keys(node.responses).length;
-    for (const value of Object.values(node)) walk(value);
-  };
-  for (const item of Object.values(paths)) {
-    if (!isRecord(item)) continue;
-    for (const method of HTTP_METHODS) {
-      if (isRecord(item[method])) inv.operations += 1;
-    }
-    walk(item);
-  }
-  walk(components);
-  walk(root.webhooks);
-  inv.content_types = [...contentTypes].sort();
-  return inv;
 }
 
 /**
