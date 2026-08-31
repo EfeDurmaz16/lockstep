@@ -100,7 +100,13 @@ const artifactCommandRunner: ArtifactCommandRunner = (command, args, options) =>
     const archive = args[2] ?? "";
     return {
       status: 0,
-      stdout: JSON.stringify(archive.endsWith(".whl") ? release.python.wheelFiles : release.python.sdistFiles),
+      stdout: JSON.stringify(
+        archive.endsWith(".tgz")
+          ? release.npm.files
+          : archive.endsWith(".whl")
+            ? release.python.wheelFiles
+            : release.python.sdistFiles,
+      ),
       stderr: "",
     };
   }

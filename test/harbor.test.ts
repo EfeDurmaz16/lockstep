@@ -69,7 +69,7 @@ describe("Harbor reference sandbox", () => {
       cases: [],
     });
     expect(candidates.reason).toMatch(
-      /does not match executed Node|isolated runtime module attribution/,
+      /does not match executed (?:Node|Python)|isolated runtime module attribution/,
     );
   }, 90_000);
 });
