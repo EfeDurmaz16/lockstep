@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -87,5 +88,86 @@ describe("redact", () => {
       expect(text, file).not.toMatch(/Bearer\s+[A-Za-z0-9._~+/-]{8,}/);
     }
     expect(readFileSync(join(out, "reproduce.sh"), "utf8")).toContain("LOCKSTEP_TOKEN");
+  }, 60_000);
+
+  it("uses a scenario token for both execution and evidence scrubbing", async () => {
+    const token = "inline-scenario-credential-314159";
+    const server = createServer((request, response) => {
+      const url = new URL(request.url ?? "/", "http://127.0.0.1");
+      response.setHeader("content-type", "application/json");
+      if (url.pathname !== "/echo" || url.searchParams.get("api_key") !== token) {
+        response.statusCode = 401;
+        response.end(JSON.stringify({ error: "unauthorized" }));
+        return;
+      }
+      response.end(JSON.stringify({ echo: token }));
+    });
+    await new Promise<void>((resolvePromise, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolvePromise);
+    });
+
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("test server did not bind TCP");
+      const root = mkdtempSync(join(tmpdir(), "lockstep-scenario-token-"));
+      const specPath = join(root, "openapi.yaml");
+      const scenarioPath = join(root, "scenarios.yaml");
+      const out = join(root, "audit");
+      writeFileSync(
+        specPath,
+        [
+          "openapi: 3.0.3",
+          "info: { title: Scenario Token, version: '1' }",
+          "components:",
+          "  securitySchemes:",
+          "    token: { type: apiKey, in: query, name: api_key }",
+          "security: [{ token: [] }]",
+          "paths:",
+          "  /echo:",
+          "    get:",
+          "      operationId: getEcho",
+          "      parameters:",
+          "        - { in: query, name: marker, schema: { type: string } }",
+          "      responses:",
+          "        '200':",
+          "          description: ok",
+          "          content:",
+          "            application/json:",
+          "              schema:",
+          "                type: object",
+          "                properties: { echo: { type: string } }",
+          "",
+        ].join("\n"),
+      );
+      writeFileSync(
+        scenarioPath,
+        [
+          "name: Scenario Token",
+          `token: ${token}`,
+          "scenarios:",
+          "  - name: echo",
+          "    steps:",
+          "      - operation: getEcho",
+          "        query:",
+          `          marker: ${token}`,
+          "",
+        ].join("\n"),
+      );
+
+      const result = await runAudit(
+        { name: "Scenario Token", mode: "live", spec: specPath, scenarios: scenarioPath },
+        { baseUrl: `http://127.0.0.1:${address.port}`, out },
+      );
+
+      expect(result.runs[0]?.report.observations[0]?.status).toBe(200);
+      const files = [
+        join(out, "scenarios", "used.yaml"),
+        ...readdirSync(join(out, "traces")).map((name) => join(out, "traces", name)),
+      ];
+      for (const file of files) expect(readFileSync(file, "utf8"), file).not.toContain(token);
+    } finally {
+      await new Promise<void>((resolvePromise) => server.close(() => resolvePromise()));
+    }
   }, 60_000);
 });

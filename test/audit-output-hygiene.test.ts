@@ -121,6 +121,48 @@ describe("audit output hygiene", () => {
     expect(() => loadAuditConfig(configPath)).toThrow(/shell-safe environment variable name/);
   });
 
+  it("rejects scalar redaction key configuration instead of silently disabling it", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-redact-config-"));
+    const specPath = join(root, "openapi.yaml");
+    const configPath = join(root, "lockstep.yaml");
+    writeFileSync(specPath, SPEC);
+    writeFileSync(
+      configPath,
+      [
+        "name: Output Hygiene",
+        "mode: static",
+        "spec: ./openapi.yaml",
+        "redactExtraKeys: email",
+        "",
+      ].join("\n"),
+    );
+
+    expect(() => loadAuditConfig(configPath)).toThrow(/redactExtraKeys must be an array of non-empty strings/);
+  });
+
+  it("does not infer output ownership from legacy-looking filenames", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-legacy-lookalike-"));
+    const specPath = join(root, "openapi.yaml");
+    const out = join(root, "unowned-report");
+    const files = ["report.json", "README.md", "EXECUTIVE.md", "FINDINGS.md", "matrix.md", "keep-user-data.txt"];
+    writeFileSync(specPath, SPEC);
+    mkdirSync(out);
+    for (const name of files) writeFileSync(join(out, name), `unrelated ${name}\n`);
+
+    expect(() =>
+      writeAuditFolder(
+        out,
+        resultOf(specPath),
+        SPEC,
+        {},
+        { name: "Output Hygiene", mode: "static", spec: specPath },
+      )
+    ).toThrow(/no Lockstep ownership marker/);
+    for (const name of files) {
+      expect(readFileSync(join(out, name), "utf8")).toBe(`unrelated ${name}\n`);
+    }
+  });
+
   it("keeps the previous bundle and removes staging when a rewrite fails", () => {
     const root = mkdtempSync(join(tmpdir(), "lockstep-audit-atomic-"));
     const specPath = join(root, "openapi.yaml");

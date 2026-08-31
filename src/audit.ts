@@ -132,7 +132,6 @@ export interface AuditRunOptions {
 
 const AUDIT_MARKER = ".lockstep-audit.json";
 const MANAGED_AUDIT_FOLDERS = ["findings", "traces", "scenarios", "ci", "artifacts"] as const;
-const LEGACY_AUDIT_FILES = ["report.json", "README.md", "EXECUTIVE.md", "FINDINGS.md", "matrix.md"] as const;
 
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
@@ -140,14 +139,23 @@ function sha256(text: string): string {
 
 export function loadAuditConfig(path: string): AuditConfig {
   const text = readFileSync(path, "utf8");
-  const raw = (path.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as AuditConfig & {
+  const raw = (path.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as Omit<AuditConfig, "redactExtraKeys"> & {
     api?: { spec?: string; baseUrl?: string; tokenEnv?: string; headers?: Record<string, string> };
+    redactExtraKeys?: unknown;
   };
   const root = dirname(resolve(path));
   const spec = raw.api?.spec ?? raw.spec;
   if (!spec) throw new Error("audit config needs spec or api.spec");
   const tokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN";
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) throw new Error("audit tokenEnv must be a shell-safe environment variable name");
+  if (
+    raw.redactExtraKeys !== undefined &&
+    (!Array.isArray(raw.redactExtraKeys) ||
+      raw.redactExtraKeys.some((key) => typeof key !== "string" || !key.trim()))
+  ) {
+    throw new Error("audit redactExtraKeys must be an array of non-empty strings");
+  }
+  const redactExtraKeys = raw.redactExtraKeys as string[] | undefined;
   const fromEnv = process.env[tokenEnv];
   return {
     ...raw,
@@ -158,6 +166,7 @@ export function loadAuditConfig(path: string): AuditConfig {
     tokenEnv,
     token: fromEnv || raw.token,
     tokenInline: typeof raw.token === "string" && raw.token.length > 0,
+    redactExtraKeys,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
     includeGenerated: raw.includeGenerated === true,
     clients: (raw.clients ?? []).map((client) => ({
@@ -321,13 +330,14 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   }
 
   const runs: ScenarioRun[] = [];
-  const token = options?.token ?? config.token;
+  let token = options?.token ?? config.token;
   const headers = { ...config.headers, ...options?.headers };
   let timeToFirstFindingMs: number | undefined;
   if (config.mode === "live" && baseUrl && config.scenarios) {
     const doc = loadScenarios(config.scenarios);
+    token ??= doc.token;
     for (const scenario of doc.scenarios) {
-      const run = await executeScenario(ir, scenario, { baseUrl, token: token ?? doc.token, headers }, clients);
+      const run = await executeScenario(ir, scenario, { baseUrl, token, headers }, clients);
       runs.push(run);
       if (timeToFirstFindingMs === undefined && run.report.mismatches.length) {
         timeToFirstFindingMs = Date.now() - startedAt;
@@ -497,7 +507,7 @@ function validateAuditOutput(out: string): string {
     throw new Error("audit output must be a real directory");
   }
   const entries = readdirSync(output);
-  const owned = entries.length === 0 || hasValidAuditMarker(output) || LEGACY_AUDIT_FILES.every((name) => existsSync(join(output, name)));
+  const owned = entries.length === 0 || hasValidAuditMarker(output);
   if (!owned) {
     throw new Error("audit output is non-empty and has no Lockstep ownership marker; choose a fresh output directory");
   }
