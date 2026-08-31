@@ -401,6 +401,32 @@ describe("immutable self-learning evidence ledger", () => {
     expect(() => score(redacted)).not.toThrow();
   });
 
+  it("rejects credentials in structured JSON evidence without rejecting placeholders", () => {
+    for (const body of [
+      { request: { headers: { authorization: "Bearer live_secret_1234567890" } } },
+      { request: { headers: [{ name: "X-API-Key", value: "live_secret_1234567890" }] } },
+      { request: { cookies: [{ name: "session", value: "live_secret_1234567890" }] } },
+    ]) {
+      const secret = fixture(false);
+      const target = secret.producer.cases[0]!.evidence[0]!;
+      secret.producer.cases[0]!.evidence = [write(secret.root, target.path, `${JSON.stringify(body)}\n`)];
+      expect(() => score(secret), JSON.stringify(body)).toThrow(/credential-like material/);
+    }
+
+    const safe = fixture(false);
+    const target = safe.producer.cases[0]!.evidence[0]!;
+    safe.producer.cases[0]!.evidence = [write(safe.root, target.path, `${JSON.stringify({
+      request: {
+        headers: [
+          { name: "Authorization", value: "Bearer <redacted>" },
+          { name: "X-API-Key", value: "your-api-key" },
+        ],
+        cookies: [{ name: "session", value: "redacted" }],
+      },
+    })}\n`)];
+    expect(() => score(safe)).not.toThrow();
+  });
+
   it("does not write files while scoring", () => {
     const item = fixture(false);
     const beforeSource = readdirSync(item.root, { recursive: true }).map(String).sort();

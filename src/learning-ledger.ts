@@ -444,21 +444,58 @@ function placeholderCredential(value: string): boolean {
     || (normalized.startsWith("[") && normalized.endsWith("]"));
 }
 
+function structuredCredentialLines(text: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text) as unknown;
+  } catch {
+    return [];
+  }
+
+  const lines: string[] = [];
+  const pending: Array<{ value: unknown; parent?: string }> = [{ value: parsed }];
+  while (pending.length) {
+    const entry = pending.pop()!;
+    if (Array.isArray(entry.value)) {
+      for (const value of entry.value) pending.push({ value, parent: entry.parent });
+      continue;
+    }
+    if (typeof entry.value !== "object" || entry.value === null) continue;
+
+    const record = entry.value as Record<string, unknown>;
+    const name = typeof record.name === "string" ? record.name : undefined;
+    const value = typeof record.value === "string" ? record.value : undefined;
+    if (name !== undefined && value !== undefined) {
+      const parent = entry.parent?.toLowerCase();
+      if (parent === "cookies") lines.push(`Cookie: ${name}=${value}`);
+      else if (parent === "querystring" || parent === "query") lines.push(`?${name}=${value}`);
+      else lines.push(`${name}: ${value}`);
+    }
+
+    for (const [key, child] of Object.entries(record)) {
+      if (typeof child === "string") lines.push(`${key}: ${child}`);
+      else if (typeof child === "object" && child !== null) pending.push({ value: child, parent: key });
+    }
+  }
+  return lines;
+}
+
 function assertCredentialFree(bytes: Buffer, label: string, path: string): void {
   const text = bytes.toString("utf8");
+  const searchable = [text, ...structuredCredentialLines(text)].join("\n");
   const patterns = [
-    /\bauthorization\s*[:=]\s*["']?([A-Za-z][A-Za-z0-9_-]*\s+[^\s"',}]+)/gi,
-    /\b(?:x-api-key|api-key|apikey)\s*[:=]\s*["']?([^\s"',}]+)/gi,
-    /\b(?:cookie|set-cookie)\s*:\s*[^\r\n]*(?:session|sid|auth|token|jwt|api[_-]?key)=([^;\s,"']+)/gi,
+    /\bauthorization["']?\s*[:=]\s*["']?([A-Za-z][A-Za-z0-9_-]*\s+[^\s"',}]+)/gi,
+    /\b(?:x-api-key|api-key|apikey)["']?\s*[:=]\s*["']?([^\s"',}]+)/gi,
+    /\b(?:cookie|set-cookie)["']?\s*:\s*[^\r\n]*(?:session|sid|auth|token|jwt|api[_-]?key)=([^;\s,"']+)/gi,
     /[?&](?:api[_-]?key|access[_-]?token|token)=([^&\s"']+)/gi,
     /["']?(?:api[_-]?key|access[_-]?token|secret|token)["']?\s*[:=]\s*["']?([^\s"',}]{8,})/gi,
   ];
   for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
+    for (const match of searchable.matchAll(pattern)) {
       if (!placeholderCredential(match[1] ?? "")) throw new Error(`${label} contains credential-like material: ${path}`);
     }
   }
-  if (/(?:\bsk-[A-Za-z0-9_-]{12,}|\bghp_[A-Za-z0-9]{12,}|\bgithub_pat_[A-Za-z0-9_]{12,}|\bxox[baprs]-[A-Za-z0-9-]{12,})/.test(text)) {
+  if (/(?:\bsk-[A-Za-z0-9_-]{12,}|\bghp_[A-Za-z0-9]{12,}|\bgithub_pat_[A-Za-z0-9_]{12,}|\bxox[baprs]-[A-Za-z0-9-]{12,})/.test(searchable)) {
     throw new Error(`${label} contains credential-like material: ${path}`);
   }
 }
