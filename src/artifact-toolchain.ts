@@ -1,2 +1,3 @@
+export const ARTIFACT_NODE_VERSION = "26.7.0";
 export const ARTIFACT_NPM_VERSION = "11.19.0";
 export const ARTIFACT_PYTHON_BUILD_VERSION = "1.3.0";

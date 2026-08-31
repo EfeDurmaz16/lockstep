@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { renderReleaseWorkflow } from "../src/ci-workflow.js";
-import { ARTIFACT_NPM_VERSION } from "../src/artifact-toolchain.js";
+import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION } from "../src/artifact-toolchain.js";
 
 describe("generated release workflow", () => {
   const workflow = renderReleaseWorkflow({
@@ -19,6 +19,7 @@ describe("generated release workflow", () => {
     expect(build).not.toContain("id-token: write");
     expect(build).not.toContain("NODE_AUTH_TOKEN");
     expect(build).not.toMatch(/run: lockstep\b/);
+    expect(build).toContain(`node-version: "${ARTIFACT_NODE_VERSION}"`);
     expect(build).toContain(`npm install --global --ignore-scripts --no-audit --no-fund npm@${ARTIFACT_NPM_VERSION}`);
     expect(build).toContain(`test "$(npm --version)" = "${ARTIFACT_NPM_VERSION}"`);
     expect(build).toContain("npm install --ignore-scripts --no-audit --no-fund");

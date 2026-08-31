@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
-import { ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
+import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces, type GenerateOptions } from "./generate.js";
 import { parseLockfile } from "./lockfile.js";
@@ -509,6 +509,9 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
 
     prove("npm.pack.contents", () => {
       const expected = requireManifest();
+      if (process.version !== `v${ARTIFACT_NODE_VERSION}`) {
+        throw new Error(`Node ${ARTIFACT_NODE_VERSION} is required for byte-reproducible tarballs, found ${process.version}`);
+      }
       const npmVersion = runOrThrow(runner, "npm", ["--version"], dir, env).stdout.trim();
       if (npmVersion !== ARTIFACT_NPM_VERSION) {
         throw new Error(`npm ${ARTIFACT_NPM_VERSION} is required for byte-reproducible tarballs, found ${npmVersion || "unknown"}`);
@@ -517,7 +520,7 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       mkdirSync(out, { recursive: true });
       const result = runOrThrow(runner, "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], dir, env);
       npmPack = parsePack(result.stdout);
-      return `${exactContents(npmPack.files, expected.npm.files, "npm tarball")}; npm ${npmVersion}`;
+      return `${exactContents(npmPack.files, expected.npm.files, "npm tarball")}; Node ${ARTIFACT_NODE_VERSION}, npm ${npmVersion}`;
     });
 
     const consumer = join(temp, "npm-consumer");

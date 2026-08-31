@@ -1,5 +1,5 @@
 import type { PublishConfig } from "./project.js";
-import { ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
+import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
 
 /** Legacy sampled conformance workflow. Kept stable for audit folders and old
  * generated-kit callers while release-capable kits adopt renderReleaseWorkflow. */
@@ -100,7 +100,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "          fetch-depth: 0",
     `      - uses: ${ACTION.setupNode}`,
     "        with:",
-    `          node-version: ${JSON.stringify(node)}`,
+    `          node-version: ${JSON.stringify(ARTIFACT_NODE_VERSION)}`,
     "          package-manager-cache: false",
     `      - uses: ${ACTION.setupPython}`,
     "        with:",
