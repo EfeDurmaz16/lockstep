@@ -27,6 +27,9 @@ describe("generated release workflow", () => {
     expect(build).not.toContain("npm run artifact:pack");
     expect(build).toContain("npm pack --dry-run --json");
     expect(build.match(/^\s*npm pack.*$/gm)?.every((line) => line.includes("--ignore-scripts"))).toBe(true);
+    expect(build).toContain("node ci/canonicalize-npm.mjs release/npm/*.tgz");
+    expect(build).toContain("node ci/canonicalize-npm.mjs .artifact-proof/repro/npm/*.tgz");
+    expect(build).toContain("final npm tarball contents differ from release manifest");
     expect(build).toContain("python -m build --wheel --sdist");
     expect(build).toContain("quickstart.mjs --check");
     expect(build).toContain("--verifytypes acme_api --ignoreexternal --outputjson > .artifact-proof/pyright.json");

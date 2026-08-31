@@ -8,6 +8,8 @@ The blind review implementation is library-only in `src/sdk-quality-review.ts`. 
 
 `pnpm quality:check` runs the hidden `lockstep quality-pass` command. It regenerates every registered kit twice into distinct empty directories, compares the complete trees byte for byte, inspects the sold TypeScript and Python declarations, and verifies the reviewed golden identity. It executes the complete artifact proof again, materializes the npm tarball, wheel, and sdist, replays each archive SHA-256 from disk, and requires the resulting proof digest to equal the reviewed promotion proof.
 
+Npm still decides and reports the package file set. Lockstep then runs the generated dependency-free `ci/canonicalize-npm.mjs` tool over that tarball before install, digest, or publish. The tool sorts paths by bytes, rejects links and unsafe members, fixes tar ownership, modes, and timestamps, and writes a platform-independent gzip stream. This keeps the sold npm archive byte-reproducible across the pinned macOS and Linux build environments instead of trusting npm's platform-specific tar headers.
+
 This command is credential-free and model-free. It never promotes a changed golden, accepts a finding, or edits generated output. Golden capture remains a separate reviewed production action that executes the complete artifact proof for every kit.
 
 ## Authority and state

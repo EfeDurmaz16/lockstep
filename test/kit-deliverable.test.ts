@@ -8,6 +8,7 @@ import { writeGenerated } from "../src/write.js";
 import { runLocalCheck } from "../src/check.js";
 import { loadProjectFile } from "../src/project.js";
 import { renderReleaseWorkflow } from "../src/ci-workflow.js";
+import { renderCanonicalNpmScript } from "../src/canonical-npm.js";
 import { packageNames } from "../src/package-artifacts.js";
 
 const specPath = resolve("test/fixtures/kit-cold.yaml");
@@ -22,6 +23,7 @@ describe("kit deliverable", () => {
     expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
     expect(first["lockstep.yaml"]).toContain("out: .");
     expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0" }));
+    expect(first["ci/canonicalize-npm.mjs"]).toBe(renderCanonicalNpmScript());
     expect(first["README.md"]).toContain("## Ownership");
     expect(first["README.md"]).toContain("You own this folder");
     expect(first["README.md"]).toContain("lockstep generate");

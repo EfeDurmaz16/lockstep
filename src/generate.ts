@@ -9,6 +9,7 @@ import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } fro
 import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderReleaseWorkflow } from "./ci-workflow.js";
+import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { canonicalIrSha256, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
@@ -8294,6 +8295,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       version,
       pythonFloor,
     }),
+    "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {

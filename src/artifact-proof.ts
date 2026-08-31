@@ -344,10 +344,33 @@ function exactContents(actual: string[], expected: string[], label: string): str
   const e = [...expected].sort();
   const missing = e.filter((path) => !a.includes(path));
   const extra = a.filter((path) => !e.includes(path));
-  if (missing.length || extra.length) {
-    throw new Error(`${label} differs: ${missing.length} missing, ${extra.length} extra`);
+  if (a.length !== e.length || missing.length || extra.length) {
+    throw new Error(`${label} differs: ${missing.length} missing, ${extra.length} extra, ${a.length} actual versus ${e.length} expected`);
   }
   return `${a.length} exact files`;
+}
+
+function finalNpmArchiveContents(
+  runner: ArtifactCommandRunner,
+  archive: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  const source = [
+    "import json,sys,tarfile",
+    "with tarfile.open(sys.argv[1], 'r:gz') as archive:",
+    " members=archive.getmembers()",
+    " if any(not member.isfile() for member in members): raise SystemExit('final npm archive contains a non-file member')",
+    " names=[member.name for member in members]",
+    " if any(not name.startswith('package/') for name in names): raise SystemExit('final npm archive contains an unscoped member')",
+    " print(json.dumps([name[len('package/'):] for name in names],separators=(',',':')))",
+  ].join("\n");
+  const stdout = runOrThrow(runner, "python3", ["-c", source, archive], cwd, env).stdout;
+  const parsed = JSON.parse(stdout) as unknown;
+  if (!Array.isArray(parsed) || parsed.some((path) => typeof path !== "string")) {
+    throw new Error("final npm archive listing is invalid");
+  }
+  return parsed as string[];
 }
 
 function parsePack(stdout: string): { filename: string; files: string[] } {
@@ -520,7 +543,11 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       mkdirSync(out, { recursive: true });
       const result = runOrThrow(runner, "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], dir, env);
       npmPack = parsePack(result.stdout);
-      return `${exactContents(npmPack.files, expected.npm.files, "npm tarball")}; Node ${ARTIFACT_NODE_VERSION}, npm ${npmVersion}`;
+      const tarball = join(out, npmPack.filename);
+      runOrThrow(runner, process.execPath, [join(dir, "ci", "canonicalize-npm.mjs"), tarball], dir, env);
+      const precursor = exactContents(npmPack.files, expected.npm.files, "npm pack precursor");
+      const final = exactContents(finalNpmArchiveContents(runner, tarball, dir, env), expected.npm.files, "final npm tarball");
+      return `${precursor}; ${final}; Node ${ARTIFACT_NODE_VERSION}, npm ${npmVersion}`;
     });
 
     const consumer = join(temp, "npm-consumer");
