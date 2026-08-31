@@ -1029,7 +1029,10 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
     ? Object.entries(body.properties).map(([name, schema]) => ({ name, schema }))
     : [];
   const source = op.queryParams.some((param) =>
-    CURSOR_QUERY.has(param.name) || PAGE_QUERY.has(param.name) || OFFSET_QUERY.has(param.name))
+    CURSOR_QUERY.has(param.name)
+    || PAGE_QUERY.has(param.name)
+    || OFFSET_QUERY.has(param.name)
+    || TIME_CURSOR_QUERY.includes(param.name))
     ? op.queryParams
     : bodyParams;
   const location: Pagination["location"] = source === op.queryParams ? "query" : "body";
