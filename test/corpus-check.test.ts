@@ -53,7 +53,15 @@ if (file.endsWith("pass.json")) {
 } else if (file.endsWith("env-safe.json")) {
   const disabled = process.env.LOCKSTEP_DISABLE_ENV_FILE === "1";
   const envFileWouldLeak = !disabled && fs.existsSync(".env") && fs.readFileSync(".env", "utf8").includes("sentinel-secret");
-  const leaked = Boolean(process.env.LOCKSTEP_TOKEN) || envFileWouldLeak;
+  const isolated = ["HOME", "TMPDIR", "XDG_CACHE_HOME", "npm_config_cache", "UV_CACHE_DIR"]
+    .every((name) => typeof process.env[name] === "string" && fs.statSync(process.env[name]).isDirectory());
+  const leaked = Boolean(
+    process.env.LOCKSTEP_TOKEN
+    || process.env.SIGNING_MATERIAL
+    || process.env.SSH_AUTH_SOCK
+    || process.env.GITHUB_ENV
+    || process.env.NODE_OPTIONS
+  ) || envFileWouldLeak || !isolated;
   console.log(JSON.stringify({ ok: !leaked, claims: claims(leaked ? "1" : undefined), omissions: [] }));
   process.exit(leaked ? 1 : 0);
 } else {
@@ -243,8 +251,9 @@ describe("corpus-check", () => {
 
   it("spawns the child in the corpus root without ambient or env-file credentials", async () => {
     const lab = makeLab(false, true);
-    const previous = process.env.LOCKSTEP_TOKEN;
-    process.env.LOCKSTEP_TOKEN = "ambient-secret";
+    const names = ["LOCKSTEP_TOKEN", "SIGNING_MATERIAL", "SSH_AUTH_SOCK", "GITHUB_ENV", "NODE_OPTIONS"] as const;
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    for (const name of names) process.env[name] = name === "NODE_OPTIONS" ? "--no-warnings" : "ambient-secret";
     try {
       const report = await checkCorpusManifest(lab.manifest, {
         root: lab.root,
@@ -257,8 +266,11 @@ describe("corpus-check", () => {
       expect(report.results[0]?.ok).toBe(true);
       expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(0);
     } finally {
-      if (previous === undefined) delete process.env.LOCKSTEP_TOKEN;
-      else process.env.LOCKSTEP_TOKEN = previous;
+      for (const name of names) {
+        const value = previous.get(name);
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
@@ -307,13 +319,39 @@ describe("corpus-check", () => {
     expect(parseCorpusCheckVerdict(out, code).error).toMatch(expected as RegExp);
   });
 
-  it("removes credential-bearing environment variables", () => {
+  it("passes only the explicit runtime allowlist and isolated writable roots", () => {
     expect(credentialFreeCorpusEnv({
       PATH: "/bin",
+      LANG: "C.UTF-8",
       GH_TOKEN: "secret",
       LOCKSTEP_TOKEN: "secret",
       DATABASE_PASSWORD: "secret",
+      SIGNING_MATERIAL: "secret",
+      SSH_AUTH_SOCK: "/tmp/agent.sock",
+      GITHUB_ENV: "/tmp/github-env",
+      NODE_OPTIONS: "--require ./ambient.cjs",
       SAFE_FLAG: "yes",
-    })).toEqual({ PATH: "/bin", SAFE_FLAG: "yes", CI: "true", LOCKSTEP_DISABLE_ENV_FILE: "1" });
+    }, {
+      home: "/isolated/home",
+      temp: "/isolated/tmp",
+      cache: "/isolated/cache",
+    })).toEqual({
+      PATH: "/bin",
+      LANG: "C.UTF-8",
+      HOME: "/isolated/home",
+      USERPROFILE: "/isolated/home",
+      TMPDIR: "/isolated/tmp",
+      TMP: "/isolated/tmp",
+      TEMP: "/isolated/tmp",
+      XDG_CACHE_HOME: "/isolated/cache",
+      npm_config_cache: "/isolated/cache",
+      UV_CACHE_DIR: "/isolated/cache",
+      PYTHONPYCACHEPREFIX: "/isolated/cache",
+      CI: "true",
+      LOCKSTEP_DISABLE_ENV_FILE: "1",
+      PYTHONDONTWRITEBYTECODE: "1",
+      PYTHONNOUSERSITE: "1",
+      PYTHONPATH: "",
+    });
   });
 });
