@@ -189,6 +189,100 @@ describe("generated TypeScript transport behavior", () => {
     }
   });
 
+  it("transfers sole REST asResponse body ownership at headers without parsing or extending the attempt", async () => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_owned" });
+      response.flushHeaders();
+      setTimeout(() => response.end(JSON.stringify({ owned: true })), 80);
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, timeout: 25, maxRetries: 0 });
+      const response = await call(runtime, client, "getPublic").asResponse();
+      expect(await response.json()).toEqual({ owned: true });
+      expect(hits).toBe(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each(["ordinary", "withResponse"] as const)("keeps the attempt timeout active while %s access consumes a delayed body", async (surface) => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_delayed" });
+      response.flushHeaders();
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, timeout: 30, maxRetries: 1 });
+      const request = call(runtime, client, "getPublic");
+      const pending = surface === "ordinary" ? request : request.withResponse();
+      const error = await rejection(Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("delayed body did not honor the attempt timeout")), 1_000)),
+      ]));
+      expect(error).toBeInstanceOf(runtime.errors.TimeoutError);
+      expect(hits).toBe(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each(["ordinary", "withResponse"] as const)("keeps caller cancellation through %s body consumption and removes its listener", async (surface) => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    let headersResolve!: () => void;
+    const headers = new Promise<void>((resolveHeaders) => { headersResolve = resolveHeaders; });
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_aborted" });
+      response.flushHeaders();
+      headersResolve();
+    });
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const originalAdd = signal.addEventListener.bind(signal);
+    const originalRemove = signal.removeEventListener.bind(signal);
+    let added = 0;
+    let removed = 0;
+    Object.defineProperty(signal, "addEventListener", {
+      configurable: true,
+      value(...args: unknown[]) {
+        if (args[0] === "abort") added += 1;
+        return Reflect.apply(originalAdd, signal, args);
+      },
+    });
+    Object.defineProperty(signal, "removeEventListener", {
+      configurable: true,
+      value(...args: unknown[]) {
+        if (args[0] === "abort") removed += 1;
+        return Reflect.apply(originalRemove, signal, args);
+      },
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, timeout: 1_000, maxRetries: 1 });
+      const request = call(runtime, client, "getPublic", { signal });
+      const pending = surface === "ordinary" ? request : request.withResponse();
+      const settled = rejection(Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("delayed body did not honor caller cancellation")), 1_000)),
+      ]));
+      await headers;
+      await new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 20));
+      controller.abort("caller stopped after headers");
+      const error = await settled;
+      expect(error).toBeInstanceOf(runtime.errors.RequestAbortedError);
+      expect(hits).toBe(1);
+      expect(added).toBe(2);
+      expect(removed).toBe(added);
+    } finally {
+      await server.close();
+    }
+  });
+
   it("preserves typed final error metadata and redacts response diagnostics", async () => {
     const runtime = await loadRuntime();
     let hits = 0;

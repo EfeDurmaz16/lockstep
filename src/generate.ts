@@ -2768,11 +2768,11 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
         if (ownedStream) return finish(response as T);
         if (response.status === 204) return finish({} as T);
         if (ctype.includes("text/event-stream")) return finish(response as T);
-        if (ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
+        if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
     : `        if (response.status === 204) return finish({} as T);
         const ctype = response.headers.get("content-type") ?? "";
-        if (ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
+        if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
 
   const cursorHelper = hasPaginatedOps(api)
@@ -2943,6 +2943,7 @@ interface APIResponseHandle<T> {
   readonly response: Response;
   readonly requestId?: string;
   readonly ownedStream: boolean;
+  readonly prepareRaw: () => Promise<void>;
   readonly data: () => Promise<T>;
 }
 
@@ -2981,10 +2982,20 @@ export class APIPromise<T> extends Promise<T> {
     return this.then((value) => value).finally(onfinally ?? undefined);
   }
   withResponse(): Promise<APIResponse<T>> {
-    return this.result().then((result) => Object.freeze({ ...result, response: result.response.clone() }));
+    const result = this.result().then((value) => Object.freeze({ ...value, response: value.response.clone() }));
+    // withResponse() is the observed branch. Mark the Promise subclass branch as
+    // handled too so one shared rejection does not surface as an unhandled twin.
+    void this.catch(() => undefined);
+    return result;
   }
   asResponse(): Promise<Response> {
-    return this.handlePromise.then((handle) => handle.ownedStream ? handle.response : handle.response.clone());
+    return this.handlePromise.then(async (handle) => {
+      // REST raw access transfers body ownership at headers and deliberately skips
+      // parsing. GraphQL must parse first because a non-empty errors array fails on
+      // every surface, including asResponse(). Neither path issues another request.
+      await handle.prepareRaw();
+      return handle.ownedStream ? handle.response : handle.response.clone();
+    });
   }
   map<U>(transform: (value: T) => U | Promise<U>): APIPromise<U> {
     return new APIPromise(this.handlePromise.then((handle) => Object.freeze({
@@ -3472,6 +3483,7 @@ ${aliases.join("\n")}
       const headers = { ...baseHeaders };
       const controller = new AbortController();
       let timedOut = false;
+      const attemptDeadline = Date.now() + timeoutMs;
       const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
       const onAbort = () => controller.abort();
       if (opts?.signal) {
@@ -3527,20 +3539,53 @@ ${aliases.join("\n")}
         clearTimeout(timer);
         opts?.signal?.removeEventListener("abort", onAbort);
         const rawResponse = response;
-        const data = async (): Promise<T> => {
-          // Parsing owns a clone for ordinary calls. The untouched final response remains
-          // available to asResponse() without issuing another request or depending on
-          // client.lastResponse, which is only a last-call convenience under concurrency.
-          const response = ownedStream ? rawResponse : rawResponse.clone();
-          const finish = (value: T): T => value;
-          try {
+        let dataPromise: Promise<T> | undefined;
+        const data = (): Promise<T> => {
+          dataPromise ??= (async () => {
+            // Parsing owns a clone for ordinary calls. Raw REST access instead transfers
+            // body ownership at headers. Re-arm only the remaining attempt budget so a
+            // lazy body read cannot double the configured timeout.
+            const response = ownedStream ? rawResponse : rawResponse.clone();
+            const finish = (value: T): T => value;
+            const remaining = attemptDeadline - Date.now();
+            if (opts?.signal?.aborted) {
+              controller.abort();
+              throw new RequestAbortedError(opts.signal.reason);
+            }
+            if (remaining <= 0) {
+              timedOut = true;
+              controller.abort();
+              throw new TimeoutError(new Error("response body read timed out"));
+            }
+            let bodyAbort: "caller" | "timeout" | undefined;
+            const bodyTimer = setTimeout(() => {
+              if (bodyAbort === undefined) bodyAbort = "timeout";
+              timedOut = true;
+              controller.abort();
+            }, remaining);
+            const onBodyAbort = () => {
+              if (bodyAbort === undefined) bodyAbort = "caller";
+              controller.abort();
+            };
+            opts?.signal?.addEventListener("abort", onBodyAbort, { once: true });
+            try {
 ${okBody}
-          } catch (cause) {
-            if (cause instanceof ApiError) throw cause;
-            throw new ResponseDecodeError(response.status, { error: "invalid response body" }, responseHeaders, requestId, cause);
-          }
+            } catch (cause) {
+              if (cause instanceof ApiError) throw cause;
+              if (bodyAbort === "caller" || (bodyAbort === undefined && opts?.signal?.aborted)) throw new RequestAbortedError(opts?.signal?.reason ?? cause);
+              if (bodyAbort === "timeout" || timedOut) throw new TimeoutError(cause);
+              throw new ResponseDecodeError(response.status, { error: "invalid response body" }, responseHeaders, requestId, cause);
+            } finally {
+              clearTimeout(bodyTimer);
+              opts?.signal?.removeEventListener("abort", onBodyAbort);
+            }
+          })();
+          return dataPromise;
         };
-        return Object.freeze({ response: rawResponse, requestId, ownedStream, data });
+        const prepareRaw = graphql
+          ? async (): Promise<void> => { await data(); }
+          : async (): Promise<void> => {};
+        return Object.freeze({ response: rawResponse, requestId, ownedStream, prepareRaw, data });
       }
       const responseClone = response.clone();
       const responseMetadata = { status: response.status, headers: redactHeaders(responseHeaders), requestId, graphqlErrors: undefined as unknown[] | undefined };
