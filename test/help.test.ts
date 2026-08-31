@@ -24,6 +24,7 @@ describe("cli help", () => {
     expect(help).toContain("campaign");
     expect(help).toContain("generation-lab");
     expect(help).toContain("quality-pass");
+    expect(help).toContain("learning-score");
     expect(help).toContain("types <file.d.ts|.pyi>");
     expect(help).toContain("patrol [--date");
     expect(help).toContain("ci-proof");
@@ -47,6 +48,7 @@ describe("cli help", () => {
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");
     expect(formatHelp("quality-pass")).toContain("never invokes a model");
+    expect(formatHelp("learning-score")).toContain("No result can promote");
     expect(formatHelp("nope")).toContain("unknown command nope");
   });
 });
