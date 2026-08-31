@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,10 +10,12 @@ import {
   parseSdkQualityReviewRun,
 } from "../src/sdk-quality-schema.js";
 import {
+  compareSdkQualityPathBytes,
   hashSdkQualityTree,
   prepareSdkQualityReview,
   replaySdkQualityEvidence,
   sdkQualityAssignment,
+  sdkQualityHumanDecisionSha256,
   validateSdkQualityHumanDecision,
   validateSdkQualityReviews,
   verifySdkQualityArtifactTrees,
@@ -60,20 +62,21 @@ function fixture(): {
       "",
     ].join("\n"),
   );
+  const apiEvidence = "pinned API evidence bytes";
   const provenance = {
     format: 1,
     relation: "same-api",
     pairId: "widgets-ts-1",
     snapshotDate: "2026-08-31",
     apiId: "widgets-api",
-    apiEvidence: { source: "https://example.invalid/widgets-openapi.json", sha256: "a".repeat(64) },
+    apiEvidence: { source: "https://example.invalid/widgets-openapi.json", sha256: sha256(apiEvidence) },
     left: {
       artifactId: "lockstep-widgets",
       kind: "generated-sdk",
       language: "TypeScript",
       version: "1.0.0",
       source: "local immutable artifact",
-      artifactSha256: "b".repeat(64),
+      artifactSha256: hashSdkQualityTree(left),
     },
     right: {
       artifactId: "stainless-widgets",
@@ -81,7 +84,7 @@ function fixture(): {
       language: "TypeScript",
       version: "1.0.0",
       source: "published package",
-      artifactSha256: "c".repeat(64),
+      artifactSha256: hashSdkQualityTree(right),
     },
     commonOperations: ["GET /v1/widgets/{p}"],
     limitations: ["Source comparison only. No live HTTP result."],
@@ -89,6 +92,7 @@ function fixture(): {
   const prepared = prepareSdkQualityReview({
     pairId: "widgets-ts-1",
     provenance,
+    provenanceAuthority: { sharedEvidence: apiEvidence },
     leftRoot: left,
     rightRoot: right,
     operations: [{
@@ -102,6 +106,17 @@ function fixture(): {
     outDir: out,
   });
   return { root, left, right, out, prepared };
+}
+
+function reviewExpectation(prepared: PreparedSdkQualityReview): PreparedSdkQualityReview & {
+  critic: { runId: string; reviewerId: string };
+  adversary: { runId: string; reviewerId: string };
+} {
+  return {
+    ...prepared,
+    critic: { runId: "critic-run-001", reviewerId: "critic-reviewer" },
+    adversary: { runId: "adversary-run-001", reviewerId: "adversary-reviewer" },
+  };
 }
 
 function reviewRun(
@@ -169,7 +184,7 @@ describe("deterministic SDK quality review", () => {
     expect(truth.operations).toHaveLength(1);
     expect(truth.artifactTrees.left.before).toBe(hashSdkQualityTree(left));
     expect(truth.artifactTrees.right.before).toBe(hashSdkQualityTree(right));
-    verifySdkQualityArtifactTrees(truth, left, right);
+    verifySdkQualityArtifactTrees(truth, left, right, prepared.truthSha256);
   });
 
   it("uses the frozen rival A/B assignment rule", () => {
@@ -190,9 +205,9 @@ describe("deterministic SDK quality review", () => {
     const { prepared } = fixture();
     const critic = reviewRun(prepared, "critic", "critic-reviewer", "critic-run-001", "critic.naming-001");
     const adversary = reviewRun(prepared, "adversary", "adversary-reviewer", "adversary-run-001", "adversary.docs-001");
-    const reviews = validateSdkQualityReviews(prepared.bundleDir, critic, adversary, prepared);
+    const reviews = validateSdkQualityReviews(prepared.bundleDir, critic, adversary, reviewExpectation(prepared));
     expect(reviews.findings).toBe(2);
-    const decision = validateSdkQualityHumanDecision({
+    const rawDecision = {
       format: 1,
       protocol: SDK_QUALITY_PROTOCOL,
       reviewId: prepared.reviewId,
@@ -205,10 +220,32 @@ describe("deterministic SDK quality review", () => {
         { findingId: "critic.naming-001", outcome: "accepted", rationale: "The exact cited line supports the narrow claim." },
         { findingId: "adversary.docs-001", outcome: "rejected", rationale: "The excerpt omits adjacent generated documentation." },
       ],
-    }, reviews, "maintainer@example.com");
+    };
+    const decision = validateSdkQualityHumanDecision(rawDecision, reviews, {
+      authorityId: "maintainer@example.com",
+      approvedDecisionSha256: sdkQualityHumanDecisionSha256(rawDecision),
+    });
     expect(decision.authority).toBe("human");
-    expect(() => validateSdkQualityHumanDecision({ ...decision, decidedBy: "critic-reviewer" }, reviews, "maintainer@example.com")).toThrow(/cannot accept its own findings/);
-    expect(() => validateSdkQualityHumanDecision({ ...decision, decidedBy: "other@example.com" }, reviews, "maintainer@example.com")).toThrow(/configured authority/);
+    const selfDecision = { ...decision, decidedBy: "critic-reviewer" };
+    expect(() => validateSdkQualityHumanDecision(selfDecision, reviews, {
+      authorityId: "critic-reviewer",
+      approvedDecisionSha256: sdkQualityHumanDecisionSha256(selfDecision),
+    })).toThrow(/cannot accept its own findings/);
+    const otherDecision = { ...decision, decidedBy: "other@example.com" };
+    expect(() => validateSdkQualityHumanDecision(otherDecision, reviews, {
+      authorityId: "maintainer@example.com",
+      approvedDecisionSha256: sdkQualityHumanDecisionSha256(otherDecision),
+    })).toThrow(/configured authority/);
+    expect(() => validateSdkQualityHumanDecision(rawDecision, reviews, undefined as never)).toThrow(/independent coordinator approval/);
+    expect(() => validateSdkQualityHumanDecision({ ...rawDecision, decidedAt: "2026-08-31T12:00:01Z" }, reviews, {
+      authorityId: "maintainer@example.com",
+      approvedDecisionSha256: sdkQualityHumanDecisionSha256(rawDecision),
+    })).toThrow(/differs from the coordinator-approved/);
+    const whitespaceDecision = { ...rawDecision, decidedBy: "   " };
+    expect(() => validateSdkQualityHumanDecision(whitespaceDecision, reviews, {
+      authorityId: "   ",
+      approvedDecisionSha256: sdkQualityHumanDecisionSha256(whitespaceDecision),
+    })).toThrow(/independent coordinator approval/);
   });
 
   it("accepts camelCase OpenAPI references in the schema but not outside the prepared bundle set", () => {
@@ -218,7 +255,7 @@ describe("deterministic SDK quality review", () => {
     const imported = { ...critic, findings: [{ ...findings[0], operationId: "getUser" }] };
     expect(parseSdkQualityReviewRun(imported).findings[0]?.operationId).toBe("getUser");
     const adversary = reviewRun(prepared, "adversary", "adversary-reviewer", "adversary-run-001", "adversary.docs-001");
-    expect(() => validateSdkQualityReviews(prepared.bundleDir, imported, adversary, prepared)).toThrow(/outside the common set/);
+    expect(() => validateSdkQualityReviews(prepared.bundleDir, imported, adversary, reviewExpectation(prepared))).toThrow(/outside the common set/);
   });
 
   it("replays path, line, snippet, and hash evidence", () => {
@@ -237,14 +274,19 @@ describe("deterministic SDK quality review", () => {
     const critic = reviewRun(prepared, "critic", "critic-reviewer", "critic-run-001", "critic.naming-001");
     const adversary = reviewRun(prepared, "adversary", "adversary-reviewer", "adversary-run-001", "adversary.docs-001");
     writeFileSync(join(prepared.bundleDir, "sources", "a", "op-001.txt"), "changed\n");
-    expect(() => validateSdkQualityReviews(prepared.bundleDir, critic, adversary, prepared)).toThrow(/bundle changed/);
+    expect(() => validateSdkQualityReviews(prepared.bundleDir, critic, adversary, reviewExpectation(prepared))).toThrow(/bundle changed/);
   });
 
   it("rejects patches, model decisions, changed trees, and dependent runs", () => {
     const { left, prepared } = fixture();
     const critic = reviewRun(prepared, "critic", "same-reviewer", "same-run-001", "critic.naming-001");
     const adversary = reviewRun(prepared, "adversary", "same-reviewer", "same-run-001", "adversary.docs-001");
-    expect(() => validateSdkQualityReviews(prepared.bundleDir, critic, adversary, prepared)).toThrow(/independent run IDs/);
+    const dependentExpectation = {
+      ...prepared,
+      critic: { runId: "same-run-001", reviewerId: "same-reviewer" },
+      adversary: { runId: "same-run-001", reviewerId: "same-reviewer" },
+    };
+    expect(() => validateSdkQualityReviews(prepared.bundleDir, critic, adversary, dependentExpectation)).toThrow(/independent run IDs/);
     const withDecision = { ...critic, accepted: true };
     expect(() => parseSdkQualityReviewRun(withDecision)).toThrow(/unknown fields: accepted/);
     const finding = (critic.findings as Array<Record<string, unknown>>)[0]!;
@@ -252,7 +294,33 @@ describe("deterministic SDK quality review", () => {
     expect(() => parseSdkQualityReviewRun(patched)).toThrow(/not a patch/);
     writeFileSync(join(left, "src", "extra.ts"), "export const changed = true;\n");
     const truth = JSON.parse(readFileSync(prepared.truthPath, "utf8")) as SdkQualityReviewTruth;
-    expect(() => verifySdkQualityArtifactTrees(truth, left, dirname(left) === left ? left : join(dirname(left), "sold-right"))).toThrow(/changed after review/);
+    expect(() => verifySdkQualityArtifactTrees(truth, left, dirname(left) === left ? left : join(dirname(left), "sold-right"), prepared.truthSha256)).toThrow(/changed after review/);
+  });
+
+  it("requires coordinator-assigned reviewer identities", () => {
+    const { prepared } = fixture();
+    const critic = reviewRun(prepared, "critic", "self-asserted-critic", "self-run-001", "critic.naming-001");
+    const adversary = reviewRun(prepared, "adversary", "adversary-reviewer", "adversary-run-001", "adversary.docs-001");
+    expect(() => validateSdkQualityReviews(prepared.bundleDir, critic, adversary, reviewExpectation(prepared))).toThrow(/not assigned by the coordinator/);
+    expect(() => validateSdkQualityReviews(prepared.bundleDir, critic, adversary, {
+      ...prepared,
+      critic: undefined as never,
+      adversary: { runId: "adversary-run-001", reviewerId: "adversary-reviewer" },
+    })).toThrow(/not assigned by the coordinator/);
+  });
+
+  it("does not accept mutable truth.json as its own checkpoint", () => {
+    const { left, right, prepared } = fixture();
+    const truth = JSON.parse(readFileSync(prepared.truthPath, "utf8")) as SdkQualityReviewTruth;
+    expect(() => verifySdkQualityArtifactTrees(truth, left, right, undefined as never)).toThrow(/independent expected truth/);
+    truth.pairId = "tampered-pair";
+    expect(() => verifySdkQualityArtifactTrees(truth, left, right, prepared.truthSha256)).toThrow(/independently supplied checkpoint/);
+  });
+
+  it("orders provenance paths by UTF-8 bytes instead of locale collation", () => {
+    expect("é".localeCompare("e\u0301", "en")).toBe(0);
+    expect(compareSdkQualityPathBytes("é", "e\u0301")).not.toBe(0);
+    expect(compareSdkQualityPathBytes("é", "e\u0301")).toBe(Buffer.compare(Buffer.from("é"), Buffer.from("e\u0301")));
   });
 
   it("rejects secrets and symlinks before a bundle can be reviewed", () => {
@@ -261,7 +329,7 @@ describe("deterministic SDK quality review", () => {
     const right = join(root, "right");
     mkdirSync(left);
     mkdirSync(right);
-    writeFileSync(join(left, "client.ts"), 'const api_key = "sk_live_12345678901234567890";\n');
+    writeFileSync(join(left, "client.ts"), 'const endpoint = "https://user:LockstepPassword@example.com";\n');
     writeFileSync(join(right, "client.ts"), "export const get = true;\n");
     const provenance = {
       format: 1,
@@ -269,15 +337,16 @@ describe("deterministic SDK quality review", () => {
       pairId: "secret-pair",
       snapshotDate: "2026-08-31",
       apiId: "secret-api",
-      apiEvidence: { source: "local", sha256: "a".repeat(64) },
-      left: { artifactId: "left-sdk", kind: "generated-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: "b".repeat(64) },
-      right: { artifactId: "right-sdk", kind: "published-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: "c".repeat(64) },
+      apiEvidence: { source: "local", sha256: sha256("api bytes") },
+      left: { artifactId: "left-sdk", kind: "generated-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: hashSdkQualityTree(left) },
+      right: { artifactId: "right-sdk", kind: "published-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: hashSdkQualityTree(right) },
       commonOperations: ["GET /v1/items"],
       limitations: [],
     };
     const options = {
       pairId: "secret-pair",
       provenance,
+      provenanceAuthority: { sharedEvidence: "api bytes" },
       leftRoot: left,
       rightRoot: right,
       operations: [{
@@ -291,9 +360,92 @@ describe("deterministic SDK quality review", () => {
       outDir: join(root, "out"),
     };
     expect(() => prepareSdkQualityReview(options)).toThrow(/secret-like/);
+    expect(existsSync(options.outDir)).toBe(false);
     writeFileSync(join(left, "client.ts"), "export const get = true;\n");
     symlinkSync(join(left, "client.ts"), join(left, "alias.ts"));
     expect(() => prepareSdkQualityReview({ ...options, outDir: join(root, "out-2") })).toThrow(/symlink/);
+  });
+
+  it("rejects provenance that is not bound to the inspected artifact and spec bytes", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-authority-"));
+    const left = join(root, "left");
+    const right = join(root, "right");
+    mkdirSync(left);
+    mkdirSync(right);
+    writeFileSync(join(left, "client.py"), "def get(): pass\n");
+    writeFileSync(join(right, "client.py"), "def get(): pass\n");
+    const provenance = {
+      format: 1,
+      relation: "same-spec",
+      pairId: "authority-pair",
+      snapshotDate: "2026-08-31",
+      left: { artifactId: "left-sdk", kind: "generated-sdk", language: "Python", version: "1", source: "left", artifactSha256: hashSdkQualityTree(left) },
+      right: { artifactId: "right-sdk", kind: "published-sdk", language: "Python", version: "1", source: "right", artifactSha256: hashSdkQualityTree(right) },
+      commonOperations: ["GET /v1/items"],
+      limitations: [],
+      spec: { source: "pinned", sha256: sha256("spec bytes") },
+      leftSpecSha256: sha256("spec bytes"),
+      rightSpecSha256: sha256("spec bytes"),
+    };
+    const options = {
+      pairId: "authority-pair",
+      provenance,
+      provenanceAuthority: { sharedEvidence: "spec bytes" },
+      leftRoot: left,
+      rightRoot: right,
+      operations: [{
+        operationId: "items.get",
+        method: "GET" as const,
+        path: "/v1/items",
+        left: { path: "client.py", lineStart: 1, lineEnd: 1, symbol: "get" },
+        right: { path: "client.py", lineStart: 1, lineEnd: 1, symbol: "get" },
+      }],
+      blindTokens: [],
+      outDir: join(root, "review"),
+    };
+    expect(() => prepareSdkQualityReview({
+      ...options,
+      provenanceAuthority: { ...options.provenanceAuthority, sharedEvidence: "different spec bytes" },
+    })).toThrow(/shared spec SHA-256 differs from inspected bytes/);
+    expect(existsSync(options.outDir)).toBe(false);
+    provenance.left.artifactSha256 = "f".repeat(64);
+    expect(() => prepareSdkQualityReview(options)).toThrow(/left artifact SHA-256 differs from inspected tree bytes/);
+  });
+
+  it("rejects realpath aliases and symlinked output ancestors before writing into sold trees", () => {
+    const { root, left, right } = fixture();
+    const leftAlias = join(root, "left-alias");
+    symlinkSync(left, leftAlias);
+    const base = {
+      pairId: "alias-pair",
+      provenance: {
+        format: 1,
+        relation: "same-api",
+        pairId: "alias-pair",
+        snapshotDate: "2026-08-31",
+        apiId: "alias-api",
+        apiEvidence: { source: "pinned", sha256: sha256("api") },
+        left: { artifactId: "left-sdk", kind: "generated-sdk", language: "TypeScript", version: "1", source: "left", artifactSha256: hashSdkQualityTree(left) },
+        right: { artifactId: "right-sdk", kind: "published-sdk", language: "TypeScript", version: "1", source: "right", artifactSha256: hashSdkQualityTree(right) },
+        commonOperations: ["GET /v1/widgets/{p}"],
+        limitations: [],
+      },
+      provenanceAuthority: { sharedEvidence: "api" },
+      leftRoot: left,
+      rightRoot: right,
+      operations: [{
+        operationId: "widgets.get",
+        method: "GET" as const,
+        path: "/v1/widgets/{id}",
+        left: { path: "src/widgets.ts", lineStart: 1, lineEnd: 5, symbol: "get" },
+        right: { path: "lib/widgets.ts", lineStart: 1, lineEnd: 5, symbol: "retrieve" },
+      }],
+      blindTokens: [],
+    };
+    expect(() => prepareSdkQualityReview({ ...base, rightRoot: join(left, "..", "sold-left"), outDir: join(root, "same-root-out") })).toThrow(/resolve to separate/);
+    expect(() => prepareSdkQualityReview({ ...base, leftRoot: leftAlias, outDir: join(root, "alias-root-out") })).toThrow(/symlink path components/);
+    expect(() => prepareSdkQualityReview({ ...base, outDir: join(leftAlias, "review-output") })).toThrow(/symlink path components/);
+    expect(existsSync(join(left, "review-output"))).toBe(false);
   });
 });
 

@@ -233,7 +233,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "f2a7186a416542206155c01699d24e24999c4692e0b691a7cb45295d2c431dd7",
-        "proofSha256": "5eead88fd0fb2bca1ed7b63a6682ba7ec3ed7d6fd00266f31ecbed0201b220f2",
+        "proofSha256": "e9b138d017b9e63a8ee2f21f5ed4825eb20514499d867ebdf633b56445b53f53",
         "report": {
           "format": 1,
           "ok": true,
@@ -366,9 +366,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/customer-api-0.0.0.tgz",
+            "pythonWheel": "pypi/customer_api-0.0.0-py3-none-any.whl",
+            "pythonSdist": "pypi/customer_api-0.0.0.tar.gz",
+            "sha256": {
+              "npm/customer-api-0.0.0.tgz": "f8c59d3ebaef2b06d7a005970f013a33c04d201fa30d4ea3c4edbb743aea78dd",
+              "pypi/customer_api-0.0.0-py3-none-any.whl": "b87d2cb9d488033edfff9955afb2b9794b8447bef4839a2ed31b93a12b4fec97",
+              "pypi/customer_api-0.0.0.tar.gz": "7a5d63ec1111ece0debd83bf024ebd35cf2b6b25d13d54a7952795f4c0e206c2"
+            }
+          }
         }
       }
     },
@@ -630,7 +640,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "38288c5cf49b3fee63873b51d260ec2b5786ac4699c89ee7e3432e3399baabc6",
-        "proofSha256": "a78e77369434a9ac05c1acb0ead7b286733a753355b836f50ad965639ffb1409",
+        "proofSha256": "253bdef06466f0a5daa5adb4bfce46131dc884cb6a58baafdddb83bc82a1ba1b",
         "report": {
           "format": 1,
           "ok": true,
@@ -763,9 +773,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/harbor-0.1.0.tgz",
+            "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
+            "sha256": {
+              "npm/harbor-0.1.0.tgz": "7de6263869c65d1baa3ed2d885873886a8dc8c3bde24216154576ad8063ceb17",
+              "pypi/harbor-0.1.0-py3-none-any.whl": "d50702d157707d46ea9459ae38bb7aaa864729858e51b99ada80198e3bd962d0",
+              "pypi/harbor-0.1.0.tar.gz": "1406096532f59c288b5e028952aa4b802f6480fa544b4f2cc124bcc9b8f3445e"
+            }
+          }
         }
       }
     },
@@ -1028,7 +1048,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "83dce75ba9f9897c44c32ac76eb336239adcb1e87001cdd69e6f302244f48cc9",
-        "proofSha256": "9ec73ec50da8bdb617ade144c2bf02e2fa202d3d61bf4137f01d5dcedb53788c",
+        "proofSha256": "769a3af7a6bfc59457aea55e143676969d65aff423b90f649e87483b64ace8ee",
         "report": {
           "format": 1,
           "ok": true,
@@ -1161,9 +1181,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/harbor-0.1.0.tgz",
+            "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
+            "sha256": {
+              "npm/harbor-0.1.0.tgz": "05f3a736a34856a57e8e1bcd12017a93152673e3a1f152c68296bd4c2909254a",
+              "pypi/harbor-0.1.0-py3-none-any.whl": "1ffbcc1c3087328131d0b56580f40eff899b5dec8822ffeb3d679bbdc2457e16",
+              "pypi/harbor-0.1.0.tar.gz": "8294a2aa7200fb833545cdc1e2430bc4d2db68e1af5044e9d4f31b7063476d53"
+            }
+          }
         }
       }
     },
@@ -1399,7 +1429,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "da3c52c439170d2e008efbdb596af91fb4bbc3d7008d9c69b178f0b8077b2ad2",
-        "proofSha256": "54cf3652fa96c5af36608fc844556db01775b4ab57247042d33f64955d0c2086",
+        "proofSha256": "8b7272b0537edd5d270d4b861cfc669ecb3fe43df9a21d9810559633acb15fa0",
         "report": {
           "format": 1,
           "ok": true,
@@ -1532,9 +1562,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/jikan-0.1.0.tgz",
+            "pythonWheel": "pypi/jikan-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/jikan-0.1.0.tar.gz",
+            "sha256": {
+              "npm/jikan-0.1.0.tgz": "4e83813352a931ec289bdee04afa7f36735134f56f51f351fc486dd05d2fc0f0",
+              "pypi/jikan-0.1.0-py3-none-any.whl": "f0daed331ff5fd30994566a879faff4dd04bcca25bbbf60f842e4b075f44a145",
+              "pypi/jikan-0.1.0.tar.gz": "4f52ba3c19f0f85640ad0ef89ef1e64cb29de264d5050b61b244e40b7c58df02"
+            }
+          }
         }
       }
     },
@@ -1770,7 +1810,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "c50de8957c15c0bf9d40677b00fb00c620415e766fe5ecba0c55addc1a5e8540",
-        "proofSha256": "69e9a196f9526737a66275e7213e3f05c4aced78c69b7bcf157c6d958c48e137",
+        "proofSha256": "c3112ad9a6b7ab4904e74cf825cd9ba71dfc01f40872d28b9aa4b31400c0f029",
         "report": {
           "format": 1,
           "ok": true,
@@ -1903,9 +1943,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/whop-0.1.0.tgz",
+            "pythonWheel": "pypi/whop-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/whop-0.1.0.tar.gz",
+            "sha256": {
+              "npm/whop-0.1.0.tgz": "f08c455422015cbdf828d0ac9f2a443badcb9320f9a297cd988205e87fe32fca",
+              "pypi/whop-0.1.0-py3-none-any.whl": "3ce5e45fb57389338db15ce94e72f150bf014c95ec058202020016840870d4aa",
+              "pypi/whop-0.1.0.tar.gz": "c10a1d0f458d4d5531aa99177693444f328ed7f35bcd941caf9639d8368b4a3d"
+            }
+          }
         }
       }
     },
@@ -2145,7 +2195,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "11e9065b0cc0e708df4982bf54aae76bd3f5e8f8cd5f99ab928b83323cea43ca",
-        "proofSha256": "4fb5948e4f42f01cc7c62d1650b0ab64ae3a21b434de44d269773bdf7651c0e7",
+        "proofSha256": "4f4183a9d8d5e159cffa855b47d794dd8f006212fa36d24ca016261f0bbf2444",
         "report": {
           "format": 1,
           "ok": true,
@@ -2278,9 +2328,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/widget-0.1.0.tgz",
+            "pythonWheel": "pypi/widget-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/widget-0.1.0.tar.gz",
+            "sha256": {
+              "npm/widget-0.1.0.tgz": "81bbb80e4217fd5588806d13b52abcefa92c46b5037756595d9c30b1376190a2",
+              "pypi/widget-0.1.0-py3-none-any.whl": "f7cf779ed9e800da6ed66c7c770c5bdc20338dcea8e71e4913c257caea906a5f",
+              "pypi/widget-0.1.0.tar.gz": "0f945342ee0e76de7c7c80411c76d5d7bd2fa2c18dad32035f18eb8606ff6edd"
+            }
+          }
         }
       }
     },
@@ -2518,7 +2578,7 @@
       ],
       "artifactProof": {
         "artifactManifestSha256": "e945d2072e5f558e0ec64234489fda3722c50b4a8a0fac91e93b05b828a4c0e4",
-        "proofSha256": "7b05df0afb8cd4eff77fbb618df2b1c1c9c45743d3e9975b84422277d8b8a98d",
+        "proofSha256": "7727830806b055ed6699609a8c496342822e5f5aabd20dcbd4b02af0441ec83d",
         "report": {
           "format": 1,
           "ok": true,
@@ -2651,9 +2711,19 @@
             {
               "id": "release.artifacts",
               "status": "passed",
-              "evidence": "materialization explicitly disabled"
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
             }
-          ]
+          ],
+          "artifacts": {
+            "npmTarball": "npm/cold-notes-0.1.0.tgz",
+            "pythonWheel": "pypi/cold_notes-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/cold_notes-0.1.0.tar.gz",
+            "sha256": {
+              "npm/cold-notes-0.1.0.tgz": "9e22e1f7fdca980f7b811296c38c07b9e420ddd25a58f7de450b0cf5b94b3b22",
+              "pypi/cold_notes-0.1.0-py3-none-any.whl": "93825346c622a8ca44c0e1cfba046c3c66e9de5c2098341f07918529ec06bae6",
+              "pypi/cold_notes-0.1.0.tar.gz": "b6ce97ee2e3511880aa1739516d3ad296f019a4f08d01688c68cdec2b8e46785"
+            }
+          }
         }
       }
     }

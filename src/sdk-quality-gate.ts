@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ import { join, relative, resolve, sep } from "node:path";
 import {
   ARTIFACT_CHECK_IDS,
   parseReleaseManifest,
+  runArtifactProof,
   type ArtifactProofReport,
 } from "./artifact-proof.js";
 import {
@@ -152,10 +154,15 @@ export interface SdkQualityGateOptions {
   registryPath?: string;
   goldenPath?: string;
   mode?: "fixture" | "promotion";
-  generator?: SdkKitGenerator;
   surfaceValidator?: SdkSurfaceValidator;
-  artifactProofRunner?: SdkArtifactProofRunner;
   keepTemp?: boolean;
+}
+
+/** Test-only dependency surface. Reports produced through this helper have no
+ * promotion authority; production entrypoints never accept a proof runner. */
+export interface SdkQualityGateTestOptions extends SdkQualityGateOptions {
+  generator?: SdkKitGenerator;
+  artifactProofRunner: SdkArtifactProofRunner;
 }
 
 export interface SdkQualityKitResult {
@@ -474,6 +481,7 @@ function validateArtifactProof(
   proof: BoundArtifactProof,
   artifactManifestSha256: string,
   releaseText: string,
+  outputDir: string,
 ): string {
   if (proof.artifactManifestSha256 !== artifactManifestSha256) throw new Error("artifact proof is not bound to this artifact manifest");
   if (sha256(canonicalJson({ artifactManifestSha256: proof.artifactManifestSha256, report: proof.report })) !== proof.proofSha256) {
@@ -495,7 +503,46 @@ function validateArtifactProof(
   if (report.package.npm !== release.npm.name || report.package.pypi !== release.python.distribution || report.package.version !== release.version) {
     throw new Error("artifact proof package identity differs from release manifest");
   }
-  return `${ids.length} stable PR55 artifact checks replayed for ${artifactManifestSha256}`;
+  const artifacts = objectRecord(report.artifacts, "artifact proof materialized artifacts");
+  exactKeys(artifacts, ["npmTarball", "pythonWheel", "pythonSdist", "sha256"], "artifact proof materialized artifacts");
+  const targets = {
+    npmTarball: safeRelativePath(artifacts.npmTarball, "artifact proof npm tarball"),
+    pythonWheel: safeRelativePath(artifacts.pythonWheel, "artifact proof Python wheel"),
+    pythonSdist: safeRelativePath(artifacts.pythonSdist, "artifact proof Python sdist"),
+  };
+  if (!targets.npmTarball.startsWith("npm/") || !targets.npmTarball.endsWith(".tgz")) throw new Error("artifact proof npm tarball path is invalid");
+  if (!targets.pythonWheel.startsWith("pypi/") || !targets.pythonWheel.endsWith(".whl")) throw new Error("artifact proof Python wheel path is invalid");
+  if (!targets.pythonSdist.startsWith("pypi/") || !targets.pythonSdist.endsWith(".tar.gz")) throw new Error("artifact proof Python sdist path is invalid");
+  const paths = Object.values(targets);
+  if (new Set(paths).size !== paths.length) throw new Error("artifact proof materialized paths must be distinct");
+  const hashes = objectRecord(artifacts.sha256, "artifact proof materialized SHA-256");
+  exactKeys(hashes, paths, "artifact proof materialized SHA-256");
+  const releaseDir = resolve(outputDir, "release");
+  if (!existsSync(releaseDir)) throw new Error("artifact proof release directory was not materialized");
+  const releaseStat = lstatSync(releaseDir);
+  if (releaseStat.isSymbolicLink() || !releaseStat.isDirectory()) throw new Error("artifact proof release directory must be a real directory");
+  const releaseRoot = realpathSync(releaseDir);
+  for (const path of paths) {
+    const expected = hashes[path];
+    if (typeof expected !== "string" || !SHA256.test(expected)) throw new Error(`artifact proof SHA-256 is invalid for ${path}`);
+    const target = resolve(releaseRoot, path);
+    if (relative(releaseRoot, target).startsWith(`..${sep}`) || relative(releaseRoot, target) === "..") throw new Error(`artifact proof path escapes release directory: ${path}`);
+    let current = releaseRoot;
+    for (const segment of path.split("/")) {
+      current = join(current, segment);
+      const stat = lstatSync(current);
+      if (stat.isSymbolicLink()) throw new Error(`artifact proof path contains symlink: ${path}`);
+    }
+    const stat = lstatSync(target);
+    if (!stat.isFile()) throw new Error(`artifact proof path is not a regular file: ${path}`);
+    if (sha256(readFileSync(target)) !== expected) throw new Error(`materialized artifact SHA-256 mismatch: ${path}`);
+  }
+  const sumsPath = join(releaseRoot, "SHA256SUMS");
+  const sumsStat = lstatSync(sumsPath);
+  if (sumsStat.isSymbolicLink() || !sumsStat.isFile()) throw new Error("artifact proof SHA256SUMS must be a regular file");
+  const expectedSums = `${paths.map((path) => `${String(hashes[path])}  ${path}`).join("\n")}\n`;
+  if (readFileSync(sumsPath, "utf8") !== expectedSums) throw new Error("artifact proof SHA256SUMS differs from materialized artifact evidence");
+  return `${ids.length} stable artifact checks and 3 materialized archive digests replayed for ${artifactManifestSha256}`;
 }
 
 function boundProof(report: ArtifactProofReport, artifactManifestSha256: string): BoundArtifactProof {
@@ -536,7 +583,13 @@ function evaluateKit(
   repoRoot: string,
   entry: SdkQualityRegistryEntry,
   expected: SdkQualityGoldenKit | undefined,
-  options: Required<Pick<SdkQualityGateOptions, "mode" | "generator" | "keepTemp">> & Pick<SdkQualityGateOptions, "surfaceValidator" | "artifactProofRunner">,
+  options: {
+    mode: "fixture" | "promotion";
+    generator: SdkKitGenerator;
+    keepTemp: boolean;
+    surfaceValidator?: SdkSurfaceValidator;
+    artifactProofRunner: SdkArtifactProofRunner;
+  },
 ): EvaluatedKit {
   const checks = new Map<SdkQualityCheckId, SdkQualityCheck>();
   const record = (check: SdkQualityCheck): void => { checks.set(check.id, check); };
@@ -709,14 +762,15 @@ function evaluateKit(
 
     try {
       if (!firstFiles || !manifests?.artifactManifestSha256) throw new Error("artifact manifest unavailable");
-      if (options.mode === "promotion") {
-        if (!options.artifactProofRunner) throw new Error("promotion mode requires an executed artifact proof runner");
-        proof = boundProof(options.artifactProofRunner(firstDir, entry), manifests.artifactManifestSha256);
-      } else {
-        if (!expected?.artifactProof) throw new Error("fixture mode requires a hash-bound artifact proof summary");
-        proof = expected.artifactProof;
+      proof = boundProof(options.artifactProofRunner(firstDir, entry), manifests.artifactManifestSha256);
+      const evidence = validateArtifactProof(proof, manifests.artifactManifestSha256, firstFiles["release-manifest.json"] ?? "", firstDir);
+      if (options.mode === "fixture") {
+        if (!expected?.artifactProof) throw new Error("fixture mode requires a promotion artifact proof expectation");
+        if (proof.proofSha256 !== expected.artifactProof.proofSha256) {
+          throw new Error("executed artifact proof differs from the reviewed promotion proof");
+        }
       }
-      record(passedCheck("cold.proof", validateArtifactProof(proof, manifests.artifactManifestSha256, firstFiles["release-manifest.json"] ?? "")));
+      record(passedCheck("cold.proof", evidence));
     } catch (error) {
       record(failedCheck("cold.proof", error));
     }
@@ -822,7 +876,7 @@ function parseFileOrError<T>(path: string, parse: (raw: unknown) => T): { value?
   }
 }
 
-export function runSdkQualityGate(repoRoot: string, options: SdkQualityGateOptions = {}): SdkQualityReport {
+function runSdkQualityGateInternal(repoRoot: string, options: SdkQualityGateTestOptions): SdkQualityReport {
   const root = resolve(repoRoot);
   const mode = options.mode ?? "fixture";
   const registryResult = parseFileOrError(repoPath(root, options.registryPath ?? DEFAULT_REGISTRY), parseSdkQualityRegistry);
@@ -880,10 +934,35 @@ export function runSdkQualityGate(repoRoot: string, options: SdkQualityGateOptio
   };
 }
 
-/** Capture is deliberately promotion-only. It executes external proof hooks
- * against the first generated tree and returns data for reviewed fixture
+export function runSdkQualityGate(repoRoot: string, options: SdkQualityGateOptions = {}): SdkQualityReport {
+  return runSdkQualityGateInternal(repoRoot, {
+    ...options,
+    generator: generateSurfaces,
+    artifactProofRunner: (outputDir) => runArtifactProof(outputDir, { initialRelease: true }),
+  });
+}
+
+/** Unit-test seam for corrupt-runner and corrupt-generator adversarial cases.
+ * Never use this report as promotion evidence. */
+export function runSdkQualityGateForTesting(repoRoot: string, options: SdkQualityGateTestOptions): SdkQualityReport {
+  return runSdkQualityGateInternal(repoRoot, options);
+}
+
+/** Capture is deliberately promotion-only. It executes the artifact proof
+ * engine against the first generated tree and returns data for reviewed fixture
  * updates; it never writes or blesses a golden file by itself. */
 export function captureSdkQualityGolden(
+  repoRoot: string,
+  registryPath: string,
+  surfaceValidator: SdkSurfaceValidator,
+): SdkQualityGolden {
+  return captureSdkQualityGoldenInternal(repoRoot, registryPath, surfaceValidator, (outputDir) => runArtifactProof(outputDir, {
+    initialRelease: true,
+    releaseDir: join(outputDir, "release"),
+  }));
+}
+
+function captureSdkQualityGoldenInternal(
   repoRoot: string,
   registryPath: string,
   surfaceValidator: SdkSurfaceValidator,
@@ -907,6 +986,17 @@ export function captureSdkQualityGolden(
     return evaluated.snapshot;
   });
   return { format: 1, kits };
+}
+
+/** Unit-test seam only. Production capture always invokes the real proof engine
+ * with its real command runner and a materialized release directory. */
+export function captureSdkQualityGoldenForTesting(
+  repoRoot: string,
+  registryPath: string,
+  surfaceValidator: SdkSurfaceValidator,
+  artifactProofRunner: SdkArtifactProofRunner,
+): SdkQualityGolden {
+  return captureSdkQualityGoldenInternal(repoRoot, registryPath, surfaceValidator, artifactProofRunner);
 }
 
 export function formatSdkQualityReport(report: SdkQualityReport): string {

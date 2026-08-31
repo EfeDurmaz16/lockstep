@@ -6,7 +6,7 @@ The blind review implementation is library-only in `src/sdk-quality-review.ts`. 
 
 ## Deterministic production gate
 
-`pnpm quality:check` runs the hidden `lockstep quality-pass` command. It regenerates every registered kit twice into distinct empty directories, compares the complete trees byte for byte, inspects the sold TypeScript and Python declarations, and verifies the reviewed golden identity. The stored cold-install proof is accepted only when its hash remains bound to the exact generated artifact manifest.
+`pnpm quality:check` runs the hidden `lockstep quality-pass` command. It regenerates every registered kit twice into distinct empty directories, compares the complete trees byte for byte, inspects the sold TypeScript and Python declarations, and verifies the reviewed golden identity. It executes the complete artifact proof again, materializes the npm tarball, wheel, and sdist, replays each archive SHA-256 from disk, and requires the resulting proof digest to equal the reviewed promotion proof.
 
 This command is credential-free and model-free. It never promotes a changed golden, accepts a finding, or edits generated output. Golden capture remains a separate reviewed production action that executes the complete artifact proof for every kit.
 
@@ -24,7 +24,7 @@ flowchart LR
   H --> G[Promotion input]
 ```
 
-Only `H` has acceptance authority. The critic and adversary return proposals. The promotion input is valid only when the original generated trees still match their pre-review hashes.
+Only `H` has acceptance authority. The critic and adversary return proposals. The promotion input is valid only when the original generated trees still match their pre-review hashes and an independently stored `truth.json` SHA-256 still matches.
 
 ## Pair provenance
 
@@ -45,11 +45,13 @@ The two provenance relations are different types and cannot be relabeled after a
 - the 25 normalized operations mapped on both sides;
 - byte-identical pinned spec hashes for both sides, while keeping private generator configuration outside the claim.
 
+That tracked record predates the tree-v1 preparation authority and preserves acquisition digests. It must be refreshed from the exact materialized roots before it can enter a new review preparation run. Parsing the historical record is not promotion approval.
+
 The 15 spec-only operations are outside the quality review set. Their absence may be intentional. This evidence does not support a claim that the generated client is better than Stainless or any commercial generator.
 
 ## Bundle construction
 
-The caller supplies two read-only artifact roots and an explicit mapping for each operation. Each mapping has an HTTP method, path, stable operation ID, and a source path plus inclusive line range for both artifacts.
+The caller supplies two read-only artifact roots, the exact pinned spec or API evidence bytes, and an explicit mapping for each operation. Artifact provenance SHA-256 values use the `sdk-quality-tree-v1:utf8-path-byte-order:path-nul-file-sha256-nul` authority: relative paths sorted by unsigned UTF-8 bytes and each regular file's byte SHA-256, with NUL separators and a domain prefix. This binds provenance to the exact tree inspected by the review. The shared evidence SHA-256 covers the raw supplied spec or API evidence bytes. Each mapping has an HTTP method, path, stable operation ID, and a source path plus inclusive line range for both artifacts.
 
 Only the intersection declared in provenance may enter the bundle. An operation without a mapping on either side fails preparation.
 
@@ -70,16 +72,16 @@ review-root/
 Preparation is deterministic:
 
 1. Parse strict provenance and reject mixed `same-spec` and `same-api` fields.
-2. Hash every regular file in each generated tree. Reject symlinks and special files.
+2. Hash every regular file in each generated tree, reject symlinks and special files, and require both artifact provenance hashes to equal those tree authorities.
 3. Sort the mapped common operations by stable operation ID.
 4. Assign left and right to A and B with `sha1(pairId)[0] % 2`, the existing rival review rule.
-5. Remove declared product and generator tokens from paths, symbols, and excerpts.
-6. Reject secret-like material instead of redacting it into an apparently complete review.
+5. Reject secret-like source material before any transformation.
+6. Remove declared product and generator tokens from paths, symbols, and excerpts, then scan the transformed text again.
 7. Write the blind bundle to a separate empty directory.
 8. Hash both generated trees again and fail if either hash changed.
-9. Hash the complete bundle, then write `truth.json` outside it.
+9. Hash the complete bundle, then write `truth.json` outside it and return its SHA-256 for independent coordinator storage.
 
-The output directory cannot contain either sold artifact tree, and neither sold artifact tree can contain the output directory.
+The two artifact roots must resolve to different real directories. Symlink aliases below their shared caller-owned parent are rejected. The output directory is resolved through its nearest existing ancestor before any directory or file is created. Preparation writes the complete review into an independent private staging directory, then publishes it with one directory rename. No pathname below the caller-supplied output is written before that rename. The output cannot contain either sold artifact tree, and neither sold artifact tree can contain it.
 
 ## Frozen review axes
 
@@ -115,9 +117,9 @@ The evidence SHA-256 covers the exact cited snippet. Replay reads the cited bund
 
 ## Independent runs and human decision
 
-The critic and adversary must have different `runId` and `reviewerId` values. Finding IDs are unique across both runs.
+The critic and adversary must have different `runId` and `reviewerId` values. Each value must exactly match the run and reviewer identity assigned by the coordinator before validation. Finding IDs are unique across both runs.
 
-The human decision is a third artifact with `authority: "human"`. It names both independent run IDs and resolves every proposed finding exactly once as `accepted`, `rejected`, or `deferred`. Its `decidedBy` value must match the human authority ID supplied by the coordinator and cannot be either reviewer identity.
+The human decision is a third artifact with `authority: "human"`. It names both independent run IDs and resolves every proposed finding exactly once as `accepted`, `rejected`, or `deferred`. Its `decidedBy` value must match the human authority ID supplied by the coordinator and cannot be either reviewer identity. Validation also requires the SHA-256 of the exact decision artifact that the coordinator approved independently.
 
 The decision artifact contains no source mutation. Accepted findings still require a separate implementation change and the normal generation, conformance, artifact, and publication gates.
 

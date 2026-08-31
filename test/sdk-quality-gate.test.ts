@@ -3,15 +3,20 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ARTIFACT_CHECK_IDS, type ArtifactProofReport } from "../src/artifact-proof.js";
+import {
+  ARTIFACT_CHECK_IDS,
+  runArtifactProof,
+  type ArtifactCommandRunner,
+  type ArtifactProofReport,
+} from "../src/artifact-proof.js";
 import { generateSurfaces } from "../src/generate.js";
 import {
   SDK_QUALITY_CHECK_IDS,
   SDK_QUALITY_ARTIFACT_CHECK_IDS,
   PUBLIC_SDK_SURFACE_CHECK_IDS,
-  captureSdkQualityGolden,
+  captureSdkQualityGoldenForTesting,
   formatSdkQualityReport,
-  runSdkQualityGate,
+  runSdkQualityGateForTesting,
   publicSdkSurfaceValidation,
   type SdkQualityGolden,
   type SdkQualityRegistry,
@@ -61,21 +66,54 @@ function sha256(value: string): string {
 
 const surfaceValidator: SdkSurfaceValidator = publicSdkSurfaceValidation;
 
-function passingArtifactProof(outputDir: string): ArtifactProofReport {
-  const release = JSON.parse(readFileSync(join(outputDir, "release-manifest.json"), "utf8")) as {
+const artifactCommandRunner: ArtifactCommandRunner = (command, args, options) => {
+  const releaseAt = (root: string): {
     version: string;
-    npm: { name: string };
-    python: { distribution: string };
-  };
-  return {
-    format: 1,
-    ok: true,
-    package: { npm: release.npm.name, pypi: release.python.distribution, version: release.version },
-    checks: ARTIFACT_CHECK_IDS.map((id) => ({ id, status: "passed", evidence: `fixture replay ${id}` })),
-  };
+    npm: { name: string; files: string[] };
+    python: { distribution: string; wheelFiles: string[]; sdistFiles: string[] };
+  } => JSON.parse(readFileSync(join(root, "release-manifest.json"), "utf8"));
+  if (command === "npm" && args[0] === "pack") {
+    const release = releaseAt(options.cwd);
+    const destination = args[args.indexOf("--pack-destination") + 1]!;
+    const filename = "fixture-package.tgz";
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, filename), `npm archive ${release.npm.name} ${release.version}\n`);
+    return {
+      status: 0,
+      stdout: JSON.stringify([{ filename, files: release.npm.files.map((path) => ({ path })) }]),
+      stderr: "",
+    };
+  }
+  if (command === "python3" && args[0] === "-m" && args[1] === "build") {
+    const release = releaseAt(options.cwd);
+    const destination = args[args.indexOf("--outdir") + 1]!;
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, "fixture_package-1-py3-none-any.whl"), `wheel ${release.version}\n`);
+    writeFileSync(join(destination, "fixture_package-1.tar.gz"), `sdist ${release.version}\n`);
+  }
+  if (command === "python3" && args[0] === "-c") {
+    const release = releaseAt(options.cwd);
+    const archive = args[2] ?? "";
+    return {
+      status: 0,
+      stdout: JSON.stringify(archive.endsWith(".whl") ? release.python.wheelFiles : release.python.sdistFiles),
+      stderr: "",
+    };
+  }
+  if (command === process.execPath && args.includes("--verifytypes")) {
+    return { status: 0, stdout: JSON.stringify({ summary: { errorCount: 0 }, typeCompleteness: { completenessScore: 1 } }), stderr: "" };
+  }
+  if (command === process.execPath && args.includes("typecheck.py")) {
+    return { status: 0, stdout: JSON.stringify({ summary: { filesAnalyzed: 1, errorCount: 0, warningCount: 0, informationCount: 0 } }), stderr: "" };
+  }
+  return { status: 0, stdout: "", stderr: "" };
+};
+
+function passingArtifactProof(outputDir: string): ArtifactProofReport {
+  return runArtifactProof(outputDir, { initialRelease: true, runner: artifactCommandRunner });
 }
 
-function fixtureRepo(): { root: string; registryPath: string; goldenPath: string } {
+function fixtureRepo(): { root: string; registryPath: string; goldenPath: string; artifactProofRunner: typeof passingArtifactProof } {
   const root = mkdtempSync(join(tmpdir(), "lockstep-quality-gate-test-"));
   roots.push(root);
   mkdirSync(join(root, "examples", "demo"), { recursive: true });
@@ -89,9 +127,9 @@ function fixtureRepo(): { root: string; registryPath: string; goldenPath: string
   const registryPath = "test/fixtures/quality/kits.json";
   const goldenPath = "test/fixtures/quality/golden.json";
   writeFileSync(join(root, registryPath), `${JSON.stringify(registry, null, 2)}\n`);
-  const golden = captureSdkQualityGolden(root, registryPath, surfaceValidator, passingArtifactProof);
+  const golden = captureSdkQualityGoldenForTesting(root, registryPath, surfaceValidator, passingArtifactProof);
   writeFileSync(join(root, goldenPath), `${JSON.stringify(golden, null, 2)}\n`);
-  return { root, registryPath, goldenPath };
+  return { root, registryPath, goldenPath, artifactProofRunner: passingArtifactProof };
 }
 
 function readGolden(root: string, goldenPath: string): SdkQualityGolden {
@@ -105,10 +143,11 @@ function writeGolden(root: string, goldenPath: string, golden: SdkQualityGolden)
 describe("deterministic all-kit SDK quality gate", () => {
   it("replays a complete hash-bound fixture and records every unchanged stable row", () => {
     const fixture = fixtureRepo();
-    const report = runSdkQualityGate(fixture.root, {
+    const report = runSdkQualityGateForTesting(fixture.root, {
       registryPath: fixture.registryPath,
       goldenPath: fixture.goldenPath,
       mode: "fixture",
+      artifactProofRunner: passingArtifactProof,
     });
 
     expect(report.ok).toBe(true);
@@ -124,7 +163,7 @@ describe("deterministic all-kit SDK quality gate", () => {
   it("fails nondeterminism while retaining the complete stable check row set", () => {
     const fixture = fixtureRepo();
     let generation = 0;
-    const report = runSdkQualityGate(fixture.root, {
+    const report = runSdkQualityGateForTesting(fixture.root, {
       registryPath: fixture.registryPath,
       goldenPath: fixture.goldenPath,
       generator: (api, options) => {
@@ -152,7 +191,7 @@ describe("deterministic all-kit SDK quality gate", () => {
     kit.files.sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
     writeGolden(fixture.root, fixture.goldenPath, golden);
 
-    const report = runSdkQualityGate(fixture.root, fixture);
+    const report = runSdkQualityGateForTesting(fixture.root, fixture);
     const evidence = report.kits[0]?.checks.find((check) => check.id === "golden.files")?.evidence ?? "";
     expect(report.ok).toBe(false);
     expect(evidence).toContain("added 1 (README.md)");
@@ -167,7 +206,7 @@ describe("deterministic all-kit SDK quality gate", () => {
     golden.kits.sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
     writeGolden(fixture.root, fixture.goldenPath, golden);
 
-    const report = runSdkQualityGate(fixture.root, fixture);
+    const report = runSdkQualityGateForTesting(fixture.root, fixture);
     expect(report.ok).toBe(false);
     expect(report.corpus.unchangedIds).toEqual(["example.demo"]);
     expect(report.corpus.removedIds).toEqual(["example.removed"]);
@@ -182,11 +221,11 @@ describe("deterministic all-kit SDK quality gate", () => {
     proof.proofSha256 = sha256(canonicalJson({ artifactManifestSha256: proof.artifactManifestSha256, report: proof.report }));
     writeGolden(fixture.root, fixture.goldenPath, golden);
 
-    const report = runSdkQualityGate(fixture.root, fixture);
+    const report = runSdkQualityGateForTesting(fixture.root, fixture);
     const cold = report.kits[0]?.checks.find((check) => check.id === "cold.proof");
     expect(report.ok).toBe(false);
     expect(cold).toMatchObject({ status: "failed" });
-    expect(cold?.evidence).toContain("stable IDs differ: 1 removed");
+    expect(cold?.evidence).toContain("differs from the reviewed promotion proof");
   });
 
   it("hashes the proof report together with its artifact binding", () => {
@@ -195,7 +234,7 @@ describe("deterministic all-kit SDK quality gate", () => {
     golden.kits[0]!.artifactProof.artifactManifestSha256 = "c".repeat(64);
     writeGolden(fixture.root, fixture.goldenPath, golden);
 
-    const report = runSdkQualityGate(fixture.root, fixture);
+    const report = runSdkQualityGateForTesting(fixture.root, fixture);
     expect(report.ok).toBe(false);
     expect(report.checks.find((check) => check.id === "golden.parse")?.evidence).toContain("proof hash disagrees with its binding or report");
   });
@@ -208,18 +247,65 @@ describe("deterministic all-kit SDK quality gate", () => {
     proof.proofSha256 = sha256(canonicalJson({ artifactManifestSha256: proof.artifactManifestSha256, report: proof.report }));
     writeGolden(fixture.root, fixture.goldenPath, golden);
 
-    const report = runSdkQualityGate(fixture.root, fixture);
+    const report = runSdkQualityGateForTesting(fixture.root, fixture);
     expect(report.ok).toBe(false);
-    expect(report.kits[0]?.checks.find((check) => check.id === "cold.proof")?.evidence).toContain("not bound");
+    expect(report.kits[0]?.checks.find((check) => check.id === "cold.proof")?.evidence).toContain("differs from the reviewed promotion proof");
   });
 
-  it("fails closed in promotion mode without both external proof hooks", () => {
+  it("requires external surface validation while executing artifact proof", () => {
     const fixture = fixtureRepo();
-    const report = runSdkQualityGate(fixture.root, { ...fixture, mode: "promotion" });
+    const report = runSdkQualityGateForTesting(fixture.root, { ...fixture, mode: "promotion" });
 
     expect(report.ok).toBe(false);
     expect(report.kits[0]?.checks.find((check) => check.id === "surface.contract")?.evidence).toContain("requires an external surface validator");
-    expect(report.kits[0]?.checks.find((check) => check.id === "cold.proof")?.evidence).toContain("requires an executed artifact proof runner");
+    expect(report.kits[0]?.checks.find((check) => check.id === "cold.proof")?.evidence).toContain("materialized archive digests");
+  });
+
+  it("rejects a fabricated stored all-passing proof when the executed proof fails", () => {
+    const fixture = fixtureRepo();
+    const report = runSdkQualityGateForTesting(fixture.root, {
+      ...fixture,
+      artifactProofRunner: (outputDir) => ({
+        ...passingArtifactProof(outputDir),
+        ok: false,
+        checks: ARTIFACT_CHECK_IDS.map((id) => ({
+          id,
+          status: id === "npm.consumer.esm" ? "failed" as const : "passed" as const,
+          evidence: id === "npm.consumer.esm" ? "executed consumer failed" : "executed",
+        })),
+      }),
+    });
+    const cold = report.kits[0]?.checks.find((check) => check.id === "cold.proof");
+    expect(cold).toMatchObject({ status: "failed" });
+    expect(cold?.evidence).toContain("not a passing format-1 report");
+  });
+
+  it("rejects an all-passing report when its claimed archives were not materialized", () => {
+    const fixture = fixtureRepo();
+    const report = runSdkQualityGateForTesting(fixture.root, {
+      ...fixture,
+      artifactProofRunner: (outputDir) => {
+        const proof = passingArtifactProof(outputDir);
+        rmSync(join(outputDir, "release"), { recursive: true, force: true });
+        return proof;
+      },
+    });
+    const cold = report.kits[0]?.checks.find((check) => check.id === "cold.proof");
+    expect(cold).toMatchObject({ status: "failed" });
+    expect(cold?.evidence).toContain("release directory was not materialized");
+  });
+
+  it("binds the proof to each materialized npm, wheel, and sdist digest", () => {
+    const fixture = fixtureRepo();
+    const report = runSdkQualityGateForTesting(fixture.root, {
+      ...fixture,
+      artifactProofRunner: (outputDir) => {
+        const proof = passingArtifactProof(outputDir);
+        writeFileSync(join(outputDir, "release", proof.artifacts!.pythonWheel), "changed wheel bytes\n");
+        return proof;
+      },
+    });
+    expect(report.kits[0]?.checks.find((check) => check.id === "cold.proof")?.evidence).toContain("materialized artifact SHA-256 mismatch");
   });
 
   it("does not accept explicit surface or cold-proof failures", () => {
@@ -233,7 +319,7 @@ describe("deterministic all-kit SDK quality gate", () => {
         evidence: id === "quickstart.python.sync" ? "cold quickstart failed" : "passed",
       })),
     });
-    const report = runSdkQualityGate(fixture.root, {
+    const report = runSdkQualityGateForTesting(fixture.root, {
       ...fixture,
       mode: "promotion",
       surfaceValidator: () => ({ ok: false, checkIds: ["surface.fixture"], evidence: "surface contract failed" }),
@@ -247,7 +333,7 @@ describe("deterministic all-kit SDK quality gate", () => {
 
   it("rejects generation that skips the committed IR", () => {
     const fixture = fixtureRepo();
-    const report = runSdkQualityGate(fixture.root, {
+    const report = runSdkQualityGateForTesting(fixture.root, {
       ...fixture,
       generator: (api, options) => {
         const result = generateSurfaces(api, options);
@@ -265,7 +351,7 @@ describe("deterministic all-kit SDK quality gate", () => {
   it("never converts missing input or omitted IR into success", () => {
     const missing = fixtureRepo();
     rmSync(join(missing.root, "examples", "demo", "openapi.yaml"));
-    const missingReport = runSdkQualityGate(missing.root, missing);
+    const missingReport = runSdkQualityGateForTesting(missing.root, missing);
     expect(missingReport.ok).toBe(false);
     expect(missingReport.kits[0]?.checks.find((check) => check.id === "input.present")).toMatchObject({ status: "failed" });
 
@@ -283,7 +369,7 @@ paths:
       responses:
         "200": {description: ok}
 `);
-    const omittedReport = runSdkQualityGate(omitted.root, omitted);
+    const omittedReport = runSdkQualityGateForTesting(omitted.root, omitted);
     expect(omittedReport.ok).toBe(false);
     expect(omittedReport.kits[0]?.checks.find((check) => check.id === "ir.complete")?.evidence).toContain("IR omitted 1 operations");
   });

@@ -3,12 +3,16 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
 import {
   SDK_QUALITY_PROTOCOL,
   SDK_QUALITY_REVIEW_AXES,
@@ -25,6 +29,7 @@ import {
 } from "./sdk-quality-schema.js";
 
 export const SDK_QUALITY_ASSIGNMENT_RULE = 'sha1(pairId)[0] % 2' as const;
+export const SDK_QUALITY_ARTIFACT_HASH_AUTHORITY = "sdk-quality-tree-v1:utf8-path-byte-order:path-nul-file-sha256-nul" as const;
 
 export interface SdkQualitySourceRef {
   path: string;
@@ -44,6 +49,10 @@ export interface SdkQualityMappedOperationInput {
 export interface PrepareSdkQualityReviewOptions {
   pairId: string;
   provenance: unknown;
+  provenanceAuthority: {
+    /** Exact pinned spec bytes for same-spec, or exact API evidence bytes for same-api. */
+    sharedEvidence: string | Buffer;
+  };
   leftRoot: string;
   rightRoot: string;
   operations: SdkQualityMappedOperationInput[];
@@ -114,6 +123,8 @@ export interface PreparedSdkQualityReview {
   reviewId: string;
   bundleDir: string;
   truthPath: string;
+  /** Record this outside truth.json. Verification rejects an absent or changed checkpoint. */
+  truthSha256: string;
   bundleSha256: string;
   artifactTreeSha256: string;
   assignment: SdkQualityAssignment;
@@ -130,6 +141,14 @@ export interface SdkQualityReviewExpectation {
   reviewId: string;
   bundleSha256: string;
   artifactTreeSha256: string;
+  critic: { runId: string; reviewerId: string };
+  adversary: { runId: string; reviewerId: string };
+}
+
+export interface SdkQualityHumanApprovalExpectation {
+  authorityId: string;
+  /** Digest approved by the coordinator before validation, not read back from the decision artifact. */
+  approvedDecisionSha256: string;
 }
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -162,13 +181,79 @@ function contained(root: string, target: string): boolean {
   return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
 }
 
-function assertSeparateOutput(outDir: string, leftRoot: string, rightRoot: string): void {
-  const out = resolve(outDir);
-  for (const source of [resolve(leftRoot), resolve(rightRoot)]) {
+function commonPathAncestor(values: readonly string[]): string {
+  let candidate = resolve(values[0] ?? sep);
+  while (!values.every((value) => contained(candidate, resolve(value)))) {
+    const parent = resolve(candidate, "..");
+    if (parent === candidate) return parent;
+    candidate = parent;
+  }
+  return candidate;
+}
+
+function canonicalPathWithoutSymlinkAncestors(
+  value: string,
+  label: string,
+  mustExist: boolean,
+  symlinkBoundary: string,
+): string {
+  const absolute = resolve(value);
+  const root = parsePath(absolute).root;
+  const segments = relative(root, absolute).split(sep).filter(Boolean);
+  let current = root;
+  let existing = root;
+  let missing = false;
+  for (const segment of segments) {
+    current = join(current, segment);
+    if (missing || !existsSync(current)) {
+      missing = true;
+      continue;
+    }
+    const stat = lstatSync(current);
+    if (stat.isSymbolicLink() && (current === absolute || contained(symlinkBoundary, current))) {
+      throw new Error(`${label} must not use symlink path components`);
+    }
+    if (current !== absolute && !(stat.isSymbolicLink() ? lstatSync(realpathSync(current)).isDirectory() : stat.isDirectory())) {
+      throw new Error(`${label} has a non-directory ancestor`);
+    }
+    existing = current;
+  }
+  if (mustExist) {
+    if (missing) throw new Error(`${label} does not exist`);
+    const stat = lstatSync(absolute);
+    if (!stat.isDirectory()) throw new Error(`${label} must be a directory`);
+    return realpathSync(absolute);
+  }
+  return missing ? resolve(realpathSync(existing), relative(existing, absolute)) : realpathSync(absolute);
+}
+
+function assertSeparateOutput(out: string, leftRoot: string, rightRoot: string): void {
+  for (const source of [leftRoot, rightRoot]) {
     if (contained(source, out) || contained(out, source)) {
       throw new Error("review output and sold artifact trees must be separate");
     }
   }
+}
+
+function assertProvenanceAuthority(
+  provenance: SdkQualityPairProvenance,
+  authority: PrepareSdkQualityReviewOptions["provenanceAuthority"],
+  leftTreeSha256: string,
+  rightTreeSha256: string,
+): void {
+  if (!authority || typeof authority !== "object") throw new Error("review provenance requires caller-supplied byte authority");
+  if (leftTreeSha256 !== provenance.left.artifactSha256) {
+    throw new Error(`left artifact SHA-256 differs from inspected tree bytes under ${SDK_QUALITY_ARTIFACT_HASH_AUTHORITY}`);
+  }
+  if (rightTreeSha256 !== provenance.right.artifactSha256) {
+    throw new Error(`right artifact SHA-256 differs from inspected tree bytes under ${SDK_QUALITY_ARTIFACT_HASH_AUTHORITY}`);
+  }
+  const label = provenance.relation === "same-spec" ? "shared spec" : "shared API evidence";
+  const expected = provenance.relation === "same-spec" ? provenance.spec.sha256 : provenance.apiEvidence.sha256;
+  if (typeof authority.sharedEvidence !== "string" && !Buffer.isBuffer(authority.sharedEvidence)) {
+    throw new Error(`${label} byte authority is required`);
+  }
+  if (sha256(authority.sharedEvidence) !== expected) throw new Error(`${label} SHA-256 differs from inspected bytes`);
 }
 
 function portableRelativePath(value: string, label: string): string {
@@ -215,6 +300,7 @@ function derivedBlindTokens(provenance: SdkQualityPairProvenance, supplied: stri
 }
 
 export function blindSdkQualityText(value: string, tokens: readonly string[]): string {
+  assertSdkQualitySafeText(value, "source before blinding");
   let result = value.replace(/\r\n/g, "\n");
   for (const token of tokens) {
     if (!token) continue;
@@ -233,6 +319,10 @@ export function blindSdkQualityText(value: string, tokens: readonly string[]): s
   return result;
 }
 
+export function compareSdkQualityPathBytes(left: string, right: string): number {
+  return Buffer.compare(Buffer.from(left), Buffer.from(right));
+}
+
 function listTree(root: string): Array<{ path: string; sha256: string }> {
   const resolvedRoot = resolve(root);
   const rootStat = lstatSync(resolvedRoot);
@@ -240,7 +330,7 @@ function listTree(root: string): Array<{ path: string; sha256: string }> {
   const rootReal = realpathSync(resolvedRoot);
   const files: Array<{ path: string; sha256: string }> = [];
   const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name, "en"))) {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((left, right) => compareSdkQualityPathBytes(left.name, right.name))) {
       const full = resolve(dir, entry.name);
       const rel = relative(rootReal, full).split(sep).join("/");
       if (!contained(rootReal, full)) throw new Error(`tree entry escapes root: ${rel}`);
@@ -318,26 +408,42 @@ function reviewPrompt(manifest: SdkQualityBundleManifest): string {
   ].join("\n");
 }
 
-function ensureFreshOutput(outDir: string): { root: string; bundle: string } {
-  const root = resolve(outDir);
-  if (existsSync(root)) {
-    const stat = lstatSync(root);
-    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("review output must be a real directory");
-    if (readdirSync(root).length) throw new Error("review output must be empty so truth and bundle cannot be replaced");
-  } else {
-    mkdirSync(root, { recursive: true });
-  }
+interface StagedReviewOutput {
+  root: string;
+  bundle: string;
+  finalRoot: string;
+}
+
+function ensureFreshOutput(outDir: string, leftRoot: string, rightRoot: string): StagedReviewOutput {
+  if (existsSync(outDir)) throw new Error("review output must not already exist");
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-review-")));
+  assertSeparateOutput(root, leftRoot, rightRoot);
   const bundle = resolve(root, "bundle");
   mkdirSync(resolve(bundle, "sources", "a"), { recursive: true });
   mkdirSync(resolve(bundle, "sources", "b"), { recursive: true });
-  return { root, bundle };
+  return { root, bundle, finalRoot: outDir };
+}
+
+function publishStagedOutput(output: StagedReviewOutput, leftRoot: string, rightRoot: string): { root: string; bundle: string } {
+  if (existsSync(output.finalRoot)) throw new Error("review output appeared during preparation");
+  renameSync(output.root, output.finalRoot);
+  const root = realpathSync(output.finalRoot);
+  assertSeparateOutput(root, leftRoot, rightRoot);
+  return { root, bundle: resolve(root, "bundle") };
 }
 
 export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions): PreparedSdkQualityReview {
   const provenance = parseSdkQualityPairProvenance(options.provenance);
   if (provenance.pairId !== options.pairId) throw new Error("pairId does not match provenance");
-  if (resolve(options.leftRoot) === resolve(options.rightRoot)) throw new Error("review sides must be separate artifact trees");
-  assertSeparateOutput(options.outDir, options.leftRoot, options.rightRoot);
+  const symlinkBoundary = commonPathAncestor([options.leftRoot, options.rightRoot, options.outDir]);
+  const leftRoot = canonicalPathWithoutSymlinkAncestors(options.leftRoot, "left artifact root", true, symlinkBoundary);
+  const rightRoot = canonicalPathWithoutSymlinkAncestors(options.rightRoot, "right artifact root", true, symlinkBoundary);
+  if (leftRoot === rightRoot) throw new Error("review sides must resolve to separate artifact trees");
+  const outDir = canonicalPathWithoutSymlinkAncestors(options.outDir, "review output", false, symlinkBoundary);
+  assertSeparateOutput(outDir, leftRoot, rightRoot);
+  const leftBefore = hashSdkQualityTree(leftRoot);
+  const rightBefore = hashSdkQualityTree(rightRoot);
+  assertProvenanceAuthority(provenance, options.provenanceAuthority, leftBefore, rightBefore);
   if (!options.operations.length) throw new Error("review requires at least one common mapped operation");
   const sortedOperations = [...options.operations].sort((left, right) => left.operationId.localeCompare(right.operationId, "en"));
   if (new Set(sortedOperations.map((operation) => operation.operationId)).size !== sortedOperations.length) {
@@ -355,21 +461,28 @@ export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions)
   }
 
   const assignment = sdkQualityAssignment(options.pairId);
-  const leftBefore = hashSdkQualityTree(options.leftRoot);
-  const rightBefore = hashSdkQualityTree(options.rightRoot);
   const artifactTreeSha256 = combinedTreeHash(assignment, leftBefore, rightBefore);
   const reviewId = `review-${sha256(`${options.pairId}\0${artifactTreeSha256}`).slice(0, 24)}`;
   const tokens = derivedBlindTokens(provenance, options.blindTokens);
-  const output = ensureFreshOutput(options.outDir);
-  const publicOperations: PublicOperation[] = [];
-  const truthOperations: TruthOperation[] = [];
+  const preparedOperations = sortedOperations.map((operation, index) => {
+    const leftRaw = readSource(leftRoot, operation.left, `${operation.operationId}.left`);
+    const rightRaw = readSource(rightRoot, operation.right, `${operation.operationId}.right`);
+    return {
+      operation,
+      publicOperationId: `op-${String(index + 1).padStart(3, "0")}`,
+      leftText: `${blindSdkQualityText(leftRaw, tokens)}\n`,
+      rightText: `${blindSdkQualityText(rightRaw, tokens)}\n`,
+      leftSymbol: blindSdkQualityText(operation.left.symbol, tokens),
+      rightSymbol: blindSdkQualityText(operation.right.symbol, tokens),
+      publicPath: blindSdkQualityText(operation.path, tokens),
+    };
+  });
+  const output = ensureFreshOutput(outDir, leftRoot, rightRoot);
+  try {
+    const publicOperations: PublicOperation[] = [];
+    const truthOperations: TruthOperation[] = [];
 
-  sortedOperations.forEach((operation, index) => {
-    const publicOperationId = `op-${String(index + 1).padStart(3, "0")}`;
-    const leftRaw = readSource(options.leftRoot, operation.left, `${operation.operationId}.left`);
-    const rightRaw = readSource(options.rightRoot, operation.right, `${operation.operationId}.right`);
-    const leftText = `${blindSdkQualityText(leftRaw, tokens)}\n`;
-    const rightText = `${blindSdkQualityText(rightRaw, tokens)}\n`;
+  preparedOperations.forEach(({ operation, publicOperationId, leftText, rightText, leftSymbol, rightSymbol, publicPath }) => {
     const leftSide = assignment.left.toLowerCase() as "a" | "b";
     const rightSide = assignment.right.toLowerCase() as "a" | "b";
     const leftBundlePath = `sources/${leftSide}/${publicOperationId}.txt`;
@@ -378,14 +491,14 @@ export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions)
     writeFileSync(resolve(output.bundle, rightBundlePath), rightText, { flag: "wx" });
     const leftPublic: PublicSource = {
       path: leftBundlePath,
-      symbol: blindSdkQualityText(operation.left.symbol, tokens),
+      symbol: leftSymbol,
       lineStart: 1,
       lineEnd: leftText.endsWith("\n") ? leftText.split("\n").length - 1 : leftText.split("\n").length,
       sha256: sha256(leftText),
     };
     const rightPublic: PublicSource = {
       path: rightBundlePath,
-      symbol: blindSdkQualityText(operation.right.symbol, tokens),
+      symbol: rightSymbol,
       lineStart: 1,
       lineEnd: rightText.endsWith("\n") ? rightText.split("\n").length - 1 : rightText.split("\n").length,
       sha256: sha256(rightText),
@@ -393,7 +506,7 @@ export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions)
     publicOperations.push({
       operationId: publicOperationId,
       method: operation.method,
-      path: blindSdkQualityText(operation.path, tokens),
+      path: publicPath,
       sideA: assignment.left === "A" ? leftPublic : rightPublic,
       sideB: assignment.left === "B" ? leftPublic : rightPublic,
     });
@@ -422,8 +535,8 @@ export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions)
   writeFileSync(resolve(output.bundle, "manifest.json"), json(manifest), { flag: "wx" });
   writeFileSync(resolve(output.bundle, "PROMPT.md"), reviewPrompt(manifest), { flag: "wx" });
 
-  const leftAfter = hashSdkQualityTree(options.leftRoot);
-  const rightAfter = hashSdkQualityTree(options.rightRoot);
+  const leftAfter = hashSdkQualityTree(leftRoot);
+  const rightAfter = hashSdkQualityTree(rightRoot);
   if (leftAfter !== leftBefore || rightAfter !== rightBefore) {
     throw new Error("generated SDK tree changed while preparing the read-only review");
   }
@@ -443,18 +556,26 @@ export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions)
     },
     operations: truthOperations,
   };
-  const truthPath = resolve(output.root, "truth.json");
-  writeFileSync(truthPath, json(truth), { flag: "wx" });
-  if (contained(output.bundle, truthPath)) throw new Error("truth.json must remain outside the blind bundle");
-  return {
-    reviewId,
-    bundleDir: output.bundle,
-    truthPath,
-    bundleSha256,
-    artifactTreeSha256,
-    assignment,
-    operationCount: publicOperations.length,
-  };
+    const truthPath = resolve(output.root, "truth.json");
+    const truthText = json(truth);
+    const truthSha256 = sha256(truthText);
+    writeFileSync(truthPath, truthText, { flag: "wx" });
+    if (contained(output.bundle, truthPath)) throw new Error("truth.json must remain outside the blind bundle");
+    const published = publishStagedOutput(output, leftRoot, rightRoot);
+    return {
+      reviewId,
+      bundleDir: published.bundle,
+      truthPath: resolve(published.root, "truth.json"),
+      truthSha256,
+      bundleSha256,
+      artifactTreeSha256,
+      assignment,
+      operationCount: publicOperations.length,
+    };
+  } catch (error) {
+    if (existsSync(output.root)) rmSync(output.root, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 function readBundle(bundleDir: string): { manifest: SdkQualityBundleManifest; operations: PublicOperation[] } {
@@ -502,12 +623,16 @@ function validateRoleRun(
   bundleSha256: string,
   operations: PublicOperation[],
   bundleDir: string,
+  expected: { runId: string; reviewerId: string },
 ): SdkQualityReviewRun {
   const run = parseSdkQualityReviewRun(raw);
   if (run.role !== role) throw new Error(`${role} run has role ${run.role}`);
   if (run.reviewId !== manifest.reviewId) throw new Error(`${role} run targets a different review`);
   if (run.bundleSha256 !== bundleSha256) throw new Error(`${role} run targets a changed blind bundle`);
   if (run.artifactTreeSha256Before !== manifest.artifactTreeSha256) throw new Error(`${role} run targets a changed artifact tree`);
+  if (!expected || run.runId !== expected.runId || run.reviewerId !== expected.reviewerId) {
+    throw new Error(`${role} run identity was not assigned by the coordinator`);
+  }
   const byId = new Map(operations.map((operation) => [operation.operationId, operation]));
   for (const finding of run.findings) {
     const operation = byId.get(finding.operationId);
@@ -532,8 +657,8 @@ export function validateSdkQualityReviews(
   if (bundleSha256 !== expected.bundleSha256) throw new Error("blind bundle changed after deterministic preparation");
   if (manifest.reviewId !== expected.reviewId) throw new Error("blind bundle review identity changed after preparation");
   if (manifest.artifactTreeSha256 !== expected.artifactTreeSha256) throw new Error("blind bundle artifact identity changed after preparation");
-  const critic = validateRoleRun(criticRaw, "critic", manifest, bundleSha256, operations, bundleDir);
-  const adversary = validateRoleRun(adversaryRaw, "adversary", manifest, bundleSha256, operations, bundleDir);
+  const critic = validateRoleRun(criticRaw, "critic", manifest, bundleSha256, operations, bundleDir, expected.critic);
+  const adversary = validateRoleRun(adversaryRaw, "adversary", manifest, bundleSha256, operations, bundleDir, expected.adversary);
   if (critic.runId === adversary.runId) throw new Error("critic and adversary must have independent run IDs");
   if (critic.reviewerId === adversary.reviewerId) throw new Error("critic and adversary must have independent reviewer IDs");
   const ids = [...critic.findings, ...adversary.findings].map((finding) => finding.findingId);
@@ -544,9 +669,20 @@ export function validateSdkQualityReviews(
 export function validateSdkQualityHumanDecision(
   rawDecision: unknown,
   reviews: ValidatedSdkQualityReviews,
-  humanAuthorityId: string,
+  expected: SdkQualityHumanApprovalExpectation,
 ): SdkQualityHumanDecision {
   const decision = parseSdkQualityHumanDecision(rawDecision);
+  if (
+    !expected
+    || !expected.authorityId
+    || expected.authorityId !== expected.authorityId.trim()
+    || !SHA256.test(expected.approvedDecisionSha256)
+  ) {
+    throw new Error("human decision requires an independent coordinator approval digest");
+  }
+  if (sha256(json(decision)) !== expected.approvedDecisionSha256) {
+    throw new Error("human decision differs from the coordinator-approved artifact");
+  }
   if (decision.reviewId !== reviews.critic.reviewId || decision.reviewId !== reviews.adversary.reviewId) {
     throw new Error("human decision targets a different review");
   }
@@ -554,11 +690,14 @@ export function validateSdkQualityHumanDecision(
     throw new Error("human decision does not name the independent review runs");
   }
   const decider = decision.decidedBy.trim().toLowerCase();
+  if (!decider || decision.decidedBy !== decision.decidedBy.trim()) {
+    throw new Error("human decision requires a non-whitespace authority identity");
+  }
   const reviewerIds = [reviews.critic.reviewerId, reviews.adversary.reviewerId].map((value) => value.trim().toLowerCase());
   if (reviewerIds.includes(decider)) {
     throw new Error("a model reviewer cannot accept its own findings");
   }
-  if (!humanAuthorityId || decision.decidedBy !== humanAuthorityId) {
+  if (decision.decidedBy !== expected.authorityId) {
     throw new Error("human decision was not made by the configured authority");
   }
   const findingIds = [...reviews.critic.findings, ...reviews.adversary.findings]
@@ -571,11 +710,18 @@ export function validateSdkQualityHumanDecision(
   return decision;
 }
 
+export function sdkQualityHumanDecisionSha256(rawDecision: unknown): string {
+  return sha256(json(parseSdkQualityHumanDecision(rawDecision)));
+}
+
 export function verifySdkQualityArtifactTrees(
   truth: SdkQualityReviewTruth,
   leftRoot: string,
   rightRoot: string,
+  expectedTruthSha256: string,
 ): void {
+  if (!SHA256.test(expectedTruthSha256)) throw new Error("artifact verification requires an independent expected truth SHA-256");
+  if (sha256(json(truth)) !== expectedTruthSha256) throw new Error("truth differs from the independently supplied checkpoint");
   const left = hashSdkQualityTree(leftRoot);
   const right = hashSdkQualityTree(rightRoot);
   if (truth.artifactTrees.left.before !== truth.artifactTrees.left.after || truth.artifactTrees.right.before !== truth.artifactTrees.right.after) {

@@ -121,7 +121,7 @@ function defaultRunner(command: string, args: string[], options: { cwd: string; 
 }
 
 function credentialFreeEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, SOURCE_DATE_EPOCH: process.env.SOURCE_DATE_EPOCH ?? "946684800" };
   for (const key of [
     "NODE_AUTH_TOKEN", "NPM_TOKEN", "NPM_CONFIG_TOKEN", "TWINE_PASSWORD", "TWINE_USERNAME",
     "PYPI_API_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
@@ -672,7 +672,7 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       if (checks.some((check) => check.status === "failed")) throw new Error("proved artifacts not materialized because an earlier check failed");
       if (!npmPack || !wheel || !sdist) throw new Error("proved package artifacts are unavailable");
       const releaseDir = options.releaseDir === false ? undefined : (options.releaseDir ?? join(dir, "release"));
-      if (!releaseDir) return "materialization explicitly disabled";
+      if (!releaseDir) throw new Error("proved artifact materialization is required for a passing report");
       ensureSafeDirectory(releaseDir);
       ensureSafeDirectory(releaseDir, "npm");
       ensureSafeDirectory(releaseDir, "pypi");
