@@ -30,6 +30,7 @@ import { canonicalRequestBody, withFetchTrace, type WireTrace } from "./wire.js"
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
+import { GraphqlError, readGraphqlResponse } from "./graphql.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -406,15 +407,29 @@ export async function runHttp(
     try {
       const response = await fetch(wireRequest);
       const text = await response.text();
-      const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
-      let value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      // GraphQL query and mutation responses are envelopes even when a server
+      // mislabels their content type. Treating that header as SSE would bypass
+      // the errors verdict and turn a 200 failure into success.
+      const sse = !op.graphql && (op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream"));
+      const responseBody = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      let value = responseBody;
+      let graphqlError: GraphqlError | undefined;
       // The SDK's contract for a GraphQL op is the payload at data[field]; the
-      // oracle compares like for like and records the envelope on the trace.
-      if (op.graphql && !sse && value && typeof value === "object") {
-        value = (value as { data?: Record<string, unknown> }).data?.[op.graphql.field];
+      // oracle uses the same envelope rule and records the original envelope.
+      // GraphQL errors are application failures whatever HTTP status or partial
+      // data came with them, and they never become retryable status failures.
+      if (op.graphql && !sse) {
+        try {
+          value = readGraphqlResponse(responseBody, op.graphql.field);
+        } catch (error) {
+          if (!(error instanceof GraphqlError)) throw error;
+          graphqlError = error;
+          value = error.data;
+        }
       }
+      const ok = response.ok && !graphqlError;
       const walk =
-        response.ok && shouldWalk(op, step)
+        ok && shouldWalk(op, step)
           ? await walkPagesFrom(url.toString(), value, {
               maxPages: step.walkPages,
               itemsPath: op.pagination?.itemsPath,
@@ -428,12 +443,15 @@ export async function runHttp(
         step: step.name,
         stepId: step.id,
         operationId: step.operationId,
-        ok: response.ok,
+        ok,
         status: response.status,
         value,
+        ...(graphqlError ? {
+          error: `GraphQL response contained ${graphqlError.errors.length} error${graphqlError.errors.length === 1 ? "" : "s"}`,
+        } : {}),
         request,
         ...(dispatchHeaderNames.length ? { dispatchHeaders: dispatchHeaderNames } : {}),
-        response: { status: response.status, headers: headerMap(response.headers), body: value },
+        response: { status: response.status, headers: headerMap(response.headers), body: responseBody },
         expectStatus: step.expectStatus,
         schema: op.success,
         walk,
