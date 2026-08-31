@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const { attestEvidence, canonicalJson, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
   attestEvidence: (evidence: Record<string, unknown>, actual: Record<string, unknown>) => Record<string, unknown>;
   canonicalJson: (value: unknown) => string;
-  validateEvidence: (stdout: string, kind: string, mode: "full" | "partial", status: number, actual: Record<string, unknown>) => Record<string, unknown>;
+  validateEvidence: (stdout: string, kind: string, scope: { mode: "full" | "partial" | "shard"; selector?: string; shard?: Record<string, unknown> }, status: number, actual: Record<string, unknown>) => Record<string, unknown>;
 };
 
 function sha256(value: string): string {
@@ -66,7 +66,7 @@ describe("corpus evidence launcher", () => {
 
   it("accepts consistent compiler evidence and binds the tracked launcher", () => {
     const { evidence, actual } = consistentEvidence();
-    const checked = validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", "full", 0, actual);
+    const checked = validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", { mode: "full" }, 0, actual);
     const attested = attestEvidence(checked, actual) as { format: number; compilerRunId: string; runner: { launcher: { launcherSha256: string } }; runId: string };
     expect(attested.format).toBe(2);
     expect(attested.compilerRunId).toBe(evidence.runId);
@@ -74,16 +74,40 @@ describe("corpus evidence launcher", () => {
     expect(attested.runId).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("accepts clean shard evidence but refuses to treat it as promotable", () => {
+    const { evidence, actual } = consistentEvidence();
+    const shard = structuredClone(evidence) as {
+      scope: { mode: string; shard?: { algorithm: string; index: number; total: number } };
+      promotion: { verdict: string; reasons: string[] };
+      runId: string;
+    };
+    shard.scope = { mode: "shard", shard: { algorithm: "sha256-id-v1", index: 0, total: 1 } };
+    shard.promotion = {
+      verdict: "not-applicable",
+      reasons: ["sharded corpus run cannot promote without exact aggregation"],
+    };
+    const body = { ...shard };
+    delete (body as { runId?: string }).runId;
+    shard.runId = sha256(canonicalJson(body));
+    const expectedShard = { algorithm: "sha256-id-v1", index: 0, total: 1 };
+    expect(() => validateEvidence(JSON.stringify(shard), "lockstep.corpus.compile", { mode: "shard", shard: expectedShard }, 0, actual)).not.toThrow();
+    expect(() => validateEvidence(JSON.stringify(shard), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/scope shard/);
+    expect(() => validateEvidence(JSON.stringify(shard), "lockstep.corpus.compile", {
+      mode: "shard",
+      shard: { ...expectedShard, index: 1 },
+    }, 0, actual)).toThrow(/shard disagrees/);
+  });
+
   it("rejects fabricated hashes, entrypoints, and full-promotion prerequisites", () => {
     const { evidence, actual } = consistentEvidence();
-    expect(() => validateEvidence(JSON.stringify({ ...evidence, runId: "a".repeat(64) }), "lockstep.corpus.compile", "full", 0, actual)).toThrow(/runId/);
+    expect(() => validateEvidence(JSON.stringify({ ...evidence, runId: "a".repeat(64) }), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/runId/);
 
     const wrongEntry = structuredClone(evidence) as { runner: { build: { entrypoint: string } }; runId: string };
     wrongEntry.runner.build.entrypoint = "wrong.js";
     const wrongEntryBody = { ...wrongEntry };
     delete (wrongEntryBody as { runId?: string }).runId;
     wrongEntry.runId = sha256(canonicalJson(wrongEntryBody));
-    expect(() => validateEvidence(JSON.stringify(wrongEntry), "lockstep.corpus.compile", "full", 0, actual)).toThrow(/build binding/);
+    expect(() => validateEvidence(JSON.stringify(wrongEntry), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/build binding/);
 
     const dirty = consistentEvidence(false);
     const falsePass = structuredClone(dirty.evidence) as { promotion: { verdict: string; reasons: string[] }; runId: string };
@@ -91,7 +115,7 @@ describe("corpus evidence launcher", () => {
     const falsePassBody = { ...falsePass };
     delete (falsePassBody as { runId?: string }).runId;
     falsePass.runId = sha256(canonicalJson(falsePassBody));
-    expect(() => validateEvidence(JSON.stringify(falsePass), "lockstep.corpus.compile", "full", 0, dirty.actual)).toThrow(/promotion/);
+    expect(() => validateEvidence(JSON.stringify(falsePass), "lockstep.corpus.compile", { mode: "full" }, 0, dirty.actual)).toThrow(/promotion/);
 
     const partial = structuredClone(evidence) as { kind: string; scope: { mode: string }; promotion: { verdict: string; reasons: string[] }; runId: string };
     partial.kind = "lockstep.corpus.check";
@@ -100,6 +124,6 @@ describe("corpus evidence launcher", () => {
     const partialBody = { ...partial };
     delete (partialBody as { runId?: string }).runId;
     partial.runId = sha256(canonicalJson(partialBody));
-    expect(() => validateEvidence(JSON.stringify(partial), "lockstep.corpus.check", "full", 0, actual)).toThrow(/scope partial/);
+    expect(() => validateEvidence(JSON.stringify(partial), "lockstep.corpus.check", { mode: "full" }, 0, actual)).toThrow(/scope partial/);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "./corpus-registry.js";
 import { corpusInputFilePath, loadCorpusLock, readCorpusInput } from "./corpus-lock.js";
 import { loadCorpusPolicyLock } from "./corpus-policy.js";
+import { selectCorpusSpecs, type CorpusShard } from "./corpus-shard.js";
 
 interface CorpusCheckObservation {
   name: string;
@@ -33,8 +34,9 @@ export interface CorpusCheckReport {
   dataset: CorpusDatasetEvidence;
   lock: { path: string; sha256: string; inputSetSha256: string };
   scope: {
-    mode: "full" | "partial";
+    mode: "full" | "partial" | "shard";
     selector?: string;
+    shard?: CorpusShard;
     selectedIds: string[];
     membersSha256: string;
     policySha256: string;
@@ -59,6 +61,8 @@ export interface CorpusCheckOptions {
   timeoutMs?: number;
   /** Substring filter on spec names. */
   only?: string;
+  /** Stable SHA-256(id) shard. Cannot be combined with `only`. */
+  shard?: CorpusShard;
   /** Override the spawned CLI entry, used by tests. */
   cliPath?: string;
   /** Repository root. Manifest file entries are relative to this directory. */
@@ -166,6 +170,7 @@ function checkOne(name: string, file: string, cliPath: string, timeoutMs: number
 /** Run the four-claims check across every manifest spec present on disk.
  *  Missing or changed locked inputs fail the authoritative gate. */
 export async function checkCorpusManifest(manifestPath: string, options: CorpusCheckOptions = {}): Promise<CorpusCheckReport> {
+  if (options.only && options.shard) throw new Error("corpus check cannot combine --only with --shard");
   const registry = loadCorpusRegistry(manifestPath, options);
   if (!options.lockPath) throw new Error("corpus check requires a content lock");
   if (!options.policyPath) throw new Error("corpus check requires a policy lock");
@@ -175,7 +180,9 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
   const cliPath = options.cliPath ?? join(fileURLToPath(new URL(".", import.meta.url)), "cli.js");
   const jobs = Number.isFinite(options.jobs) && (options.jobs as number) >= 1 ? Math.floor(options.jobs as number) : 4;
   const timeoutMs = Number.isFinite(options.timeoutMs) && (options.timeoutMs as number) > 0 ? (options.timeoutMs as number) : 600_000;
-  const queue = registry.specs.filter((spec) => !options.only || spec.name.includes(options.only) || spec.id.includes(options.only));
+  const queue = options.shard
+    ? selectCorpusSpecs(registry.specs, options.shard)
+    : registry.specs.filter((spec) => !options.only || spec.name.includes(options.only) || spec.id.includes(options.only));
   const missing: string[] = [];
   const changed: CorpusCheckReport["changed"] = [];
   const runnable = queue.filter((spec) => {
@@ -252,8 +259,9 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
     dataset: corpusDatasetEvidence(registry),
     lock: { path: options.lockPath, sha256: sha256Bytes(locked.text), inputSetSha256: locked.lock.inputSetSha256 },
     scope: {
-      mode: options.only ? "partial" : "full",
+      mode: options.shard ? "shard" : options.only ? "partial" : "full",
       selector: options.only,
+      shard: options.shard,
       selectedIds: queue.map((spec) => spec.id),
       membersSha256: corpusMembersSha256(queue.map((spec) => spec.id)),
       policySha256: corpusPolicySha256(registry, "localConformance"),

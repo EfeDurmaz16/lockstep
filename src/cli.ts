@@ -14,6 +14,7 @@ import { fetchCorpus, formatCorpusFetch } from "./corpus-fetch.js";
 import { corpusCheckEvidence, corpusCompileEvidence, corpusEvidenceExitCode } from "./corpus-evidence.js";
 import { loadCorpusRegistry } from "./corpus-registry.js";
 import { freezeCorpusPolicy } from "./corpus-policy.js";
+import { parseCorpusShard } from "./corpus-shard.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -147,6 +148,7 @@ const VALUE_FLAGS = new Set([
   "--timeout",
   "--lock",
   "--policy-lock",
+  "--shard",
   "--previous-manifest",
 ]);
 
@@ -710,9 +712,11 @@ async function main(): Promise<void> {
   }
   if (command === "corpus-compile") {
     if (!argv[0]) usage();
+    const shardRaw = strictFlagValue("--shard", argv);
     const report = compileCorpusManifest(argv[0], {
       lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
       policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
+      shard: shardRaw ? parseCorpusShard(shardRaw) : undefined,
     });
     const evidence = corpusCompileEvidence(report);
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCompile(report));
@@ -723,10 +727,17 @@ async function main(): Promise<void> {
     const jobsRaw = strictFlagValue("--jobs", argv);
     const timeoutRaw = strictFlagValue("--timeout", argv);
     const timeoutSeconds = positiveNumberFlag("--timeout", timeoutRaw);
+    const only = strictFlagValue("--only", argv);
+    const shardRaw = strictFlagValue("--shard", argv);
+    if (only && shardRaw) {
+      process.stderr.write("corpus-check cannot combine --only with --shard\n");
+      process.exit(2);
+    }
     const report = await checkCorpusManifest(argv[0], {
       jobs: positiveNumberFlag("--jobs", jobsRaw, true),
       timeoutMs: timeoutSeconds === undefined ? undefined : timeoutSeconds * 1000,
-      only: strictFlagValue("--only", argv),
+      only,
+      shard: shardRaw ? parseCorpusShard(shardRaw) : undefined,
       lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
       policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
     });

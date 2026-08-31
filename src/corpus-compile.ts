@@ -12,6 +12,8 @@ import {
 } from "./corpus-registry.js";
 import { corpusInputFilePath, loadCorpusLock, readCorpusInput } from "./corpus-lock.js";
 import { loadCorpusPolicyLock } from "./corpus-policy.js";
+import { OPENAPI_INVENTORY_VERSION, inventorySpec, type SpecInventory } from "./openapi-inventory.js";
+import { selectCorpusSpecs, type CorpusShard } from "./corpus-shard.js";
 import { generateSurfaces } from "./generate.js";
 import { parseOpenApi } from "./parse.js";
 import { strictTypeErrors } from "./typecheck.js";
@@ -66,17 +68,26 @@ export interface CorpusCompileReport {
   dataset: CorpusDatasetEvidence;
   lock: { path: string; sha256: string; inputSetSha256: string };
   scope: {
-    mode: "full";
+    mode: "full" | "shard";
+    shard?: CorpusShard;
     selectedIds: string[];
     membersSha256: string;
     policySha256: string;
     approvedPolicySha256: string;
     policyLockSha256: string;
   };
-  results: (CorpusCompileResult & { id: string; gate: CorpusGate; inputSha256: string })[];
+  results: (CorpusCompileResult & {
+    id: string;
+    gate: CorpusGate;
+    inputSha256: string;
+    inventoryVersion: typeof OPENAPI_INVENTORY_VERSION;
+    inventory?: SpecInventory;
+    inventoryError?: string;
+  })[];
   missing: string[];
   changed: { id: string; expected: string; actual: string }[];
   attempted: number;
+  selected: number;
   strictClean: number;
   required: number;
   requiredClean: number;
@@ -87,7 +98,7 @@ export interface CorpusCompileReport {
 /** Compile every manifest spec against the exact content lock. Missing or changed inputs fail the authoritative gate. */
 export function compileCorpusManifest(
   manifestPath: string,
-  options: { root?: string; lockPath?: string; policyPath?: string } = {},
+  options: { root?: string; lockPath?: string; policyPath?: string; shard?: CorpusShard } = {},
 ): CorpusCompileReport {
   const registry = loadCorpusRegistry(manifestPath, options);
   if (!options.lockPath) throw new Error("corpus compile requires a content lock");
@@ -98,7 +109,8 @@ export function compileCorpusManifest(
   const results: CorpusCompileReport["results"] = [];
   const missing: string[] = [];
   const changed: CorpusCompileReport["changed"] = [];
-  for (const spec of registry.specs) {
+  const queue = options.shard ? selectCorpusSpecs(registry.specs, options.shard) : registry.specs;
+  for (const spec of queue) {
     const expectedEntry = expected.get(spec.id);
     if (!expectedEntry) {
       changed.push({ id: spec.id, expected: "missing", actual: "unbound" });
@@ -115,17 +127,28 @@ export function compileCorpusManifest(
       changed.push({ id: spec.id, expected: expectedEntry.rawSha256, actual: inputSha256 });
       continue;
     }
+    const compiled = compileCorpusSpec(spec.name, file, text);
+    let inventory: SpecInventory | undefined;
+    let inventoryError: string | undefined;
+    try {
+      inventory = inventorySpec(text);
+    } catch (error) {
+      inventoryError = message(error);
+    }
     results.push({
-      ...compileCorpusSpec(spec.name, file, text),
+      ...compiled,
       id: spec.id,
       gate: spec.gates.compile,
       inputSha256,
+      inventoryVersion: OPENAPI_INVENTORY_VERSION,
+      inventory,
+      inventoryError,
     });
   }
   const attempted = results.length;
   const strictClean = results.filter((row) => row.status === "ok" && row.tscErrors === 0).length;
   const requiredRows = results.filter((row) => row.gate === "required");
-  const required = registry.specs.filter((row) => row.gates.compile === "required").length;
+  const required = queue.filter((row) => row.gates.compile === "required").length;
   const requiredClean = requiredRows.filter((row) => row.status === "ok" && row.tscErrors === 0).length;
   const codeCounts = new Map<string, number>();
   for (const row of results) {
@@ -139,9 +162,10 @@ export function compileCorpusManifest(
     dataset: corpusDatasetEvidence(registry),
     lock: { path: options.lockPath, sha256: sha256Bytes(locked.text), inputSetSha256: locked.lock.inputSetSha256 },
     scope: {
-      mode: "full",
-      selectedIds: registry.specs.map((spec) => spec.id),
-      membersSha256: corpusMembersSha256(registry.specs.map((spec) => spec.id)),
+      mode: options.shard ? "shard" : "full",
+      shard: options.shard,
+      selectedIds: queue.map((spec) => spec.id),
+      membersSha256: corpusMembersSha256(queue.map((spec) => spec.id)),
       policySha256: corpusPolicySha256(registry, "compile"),
       approvedPolicySha256: policy.lock.stages.compile.sha256,
       policyLockSha256: policy.sha256,
@@ -150,10 +174,11 @@ export function compileCorpusManifest(
     missing,
     changed,
     attempted,
+    selected: queue.length,
     strictClean,
     required,
     requiredClean,
-    quarantined: registry.specs.length - required,
+    quarantined: queue.length - required,
     topErrorCodes,
   };
 }

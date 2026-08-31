@@ -153,7 +153,12 @@ function verdict(value, allowedVerdicts, label) {
 }
 
 function expectedPromotion(evidence, actual) {
-  if (evidence.scope.mode === "partial") return { verdict: "not-applicable", reasons: ["partial corpus selection cannot promote"] };
+  if (evidence.scope.mode !== "full") return {
+    verdict: "not-applicable",
+    reasons: [evidence.scope.mode === "partial"
+      ? "partial corpus selection cannot promote"
+      : "sharded corpus run cannot promote without exact aggregation"],
+  };
   const reasons = [
     ...(actual.clean ? [] : ["runner worktree is dirty"]),
     ...("unavailable" in actual.pythonRuntime ? ["Python runtime attribution is unavailable"] : []),
@@ -163,7 +168,7 @@ function expectedPromotion(evidence, actual) {
   return { verdict: reasons.length ? "fail" : "pass", reasons };
 }
 
-export function validateEvidence(stdout, expectedKind, expectedMode, exitCode, actual) {
+export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, actual) {
   let evidence;
   try {
     evidence = JSON.parse(stdout);
@@ -199,9 +204,12 @@ export function validateEvidence(stdout, expectedKind, expectedMode, exitCode, a
   if (canonicalJson(evidence.runner.pythonRuntime) !== canonicalJson(actual.pythonRuntime)) {
     throw new Error("evidence Python attribution disagrees with the external launcher");
   }
-  if (!object(evidence.scope) || !new Set(["full", "partial"]).has(evidence.scope.mode)) throw new Error("evidence scope mode is invalid");
-  if (evidence.scope.mode !== expectedMode) throw new Error(`evidence scope ${evidence.scope.mode} disagrees with ${expectedMode} invocation`);
-  if (expectedKind === "lockstep.corpus.compile" && evidence.scope.mode !== "full") throw new Error("compile evidence must cover the full corpus");
+  if (!object(expectedScope) || !new Set(["full", "partial", "shard"]).has(expectedScope.mode)) throw new Error("launcher expected scope is invalid");
+  if (!object(evidence.scope) || !new Set(["full", "partial", "shard"]).has(evidence.scope.mode)) throw new Error("evidence scope mode is invalid");
+  if (evidence.scope.mode !== expectedScope.mode) throw new Error(`evidence scope ${evidence.scope.mode} disagrees with ${expectedScope.mode} invocation`);
+  if (canonicalJson(evidence.scope.shard ?? null) !== canonicalJson(expectedScope.shard ?? null)) throw new Error("evidence shard disagrees with the launcher invocation");
+  if (evidence.scope.selector !== expectedScope.selector) throw new Error("evidence selector disagrees with the launcher invocation");
+  if (expectedKind === "lockstep.corpus.compile" && evidence.scope.mode === "partial") throw new Error("compile evidence cannot use substring selection");
   if (!Array.isArray(evidence.results) || !object(evidence.dataset)) throw new Error("evidence result schema is incomplete");
   verdict(evidence.integrity, new Set(["pass", "fail"]), "integrity");
   verdict(evidence.quality, new Set(["pass", "fail"]), "quality");
@@ -263,8 +271,28 @@ function main() {
   if (commandArgs.includes("--json")) {
     try {
       const actual = externalRunner(build);
-      const expectedMode = command === "corpus-check" && commandArgs.includes("--only") ? "partial" : "full";
-      const evidence = validateEvidence(child.stdout, allowed.get(command), expectedMode, child.status, actual);
+      const flagValue = (name) => {
+        const index = commandArgs.indexOf(name);
+        return index === -1 ? undefined : commandArgs[index + 1];
+      };
+      const shardRaw = flagValue("--shard");
+      let shard;
+      if (shardRaw !== undefined) {
+        const match = /^(\d+)\/(\d+)$/.exec(shardRaw);
+        const ordinal = Number(match?.[1]);
+        const total = Number(match?.[2]);
+        if (!match || !Number.isSafeInteger(ordinal) || !Number.isSafeInteger(total) || total < 1 || ordinal < 1 || ordinal > total) {
+          throw new Error("launcher rejected invalid --shard syntax");
+        }
+        shard = { algorithm: "sha256-id-v1", index: ordinal - 1, total };
+      }
+      const selector = command === "corpus-check" ? flagValue("--only") : undefined;
+      const expectedScope = shard
+        ? { mode: "shard", shard }
+        : selector !== undefined
+          ? { mode: "partial", selector }
+          : { mode: "full" };
+      const evidence = validateEvidence(child.stdout, allowed.get(command), expectedScope, child.status, actual);
       child.stdout = `${JSON.stringify(attestEvidence(evidence, actual), null, 2)}\n`;
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
