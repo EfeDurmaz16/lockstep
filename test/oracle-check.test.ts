@@ -130,6 +130,27 @@ paths:
                   name: { type: string }
 `;
 
+const SINGULAR_SPEC = `openapi: 3.1.0
+info: { title: Current User, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /user:
+    get:
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+`;
+
 const servers: Server[] = [];
 
 afterEach(async () => {
@@ -220,6 +241,79 @@ describe("oracle conformance mode", () => {
     expect(report.votes.every((vote) => vote.ok)).toBe(true);
     expect(report.votes.some((vote) => vote.operationId.includes("listWidgets"))).toBe(true);
   }, 40_000);
+
+  it("does not count an authentication failure as covered", async () => {
+    const ir = parseOpenApi("current-user", SINGULAR_SPEC);
+    const oracleUrl = await listen(() => ({ status: 401, body: { error: "unauthorized" } }));
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    expect(report.covered).toBe(0);
+    expect(report.gaps).toEqual([expect.objectContaining({ status: 401, reason: "HTTP 401" })]);
+    expect(report.votes).toEqual([]);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+  });
+
+  it("does not compare a singular param-free GET against the generated server's seed", async () => {
+    const ir = parseOpenApi("current-user", SINGULAR_SPEC);
+    const oracleUrl = await listen((path) => path === "/user"
+      ? { status: 200, body: { id: "upstream-user", name: "Upstream" } }
+      : { status: 404 });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    expect(report.covered).toBe(1);
+    expect(report.ok).toBe(true);
+    expect(report.votes).toEqual([expect.objectContaining({ ok: true })]);
+    expect(report.claims[1]?.detail).toBe("no collection reads to compare");
+    expect(report.lines.join("\n")).toContain("0 collection, 1 singular, 0 seeded by id");
+  }, 40_000);
+
+  it("caps discovery and voting at the requested operation limit", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    const { widgets, gadgets } = await captureReference();
+    const requests: string[] = [];
+    const oracleUrl = await listen((path) => {
+      requests.push(path);
+      if (path === "/widgets") return { status: 200, body: widgets };
+      if (path === "/gadgets") return { status: 200, body: gadgets };
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 1 });
+
+    expect(report.covered).toBe(1);
+    expect(report.votes).toHaveLength(1);
+    const probed = new Set(requests.filter((path) => path === "/widgets" || path === "/gadgets"));
+    expect(probed.size).toBe(1);
+  }, 40_000);
+
+  it("shares the operation limit with seeded by-id discovery", async () => {
+    const ir = parseOpenApi("things", SEED_SPEC);
+    const thing = { id: "t1", name: "widget" };
+    const requests: string[] = [];
+    const oracleUrl = await listen((path) => {
+      requests.push(path);
+      if (path === "/things") return { status: 200, body: { items: [thing] } };
+      if (path === "/things/t1") return { status: 200, body: thing };
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 1 });
+
+    expect(report.covered).toBe(1);
+    expect(report.votes).toHaveLength(1);
+    expect(report.votes.some((vote) => vote.operationId.includes("getThing"))).toBe(false);
+    expect(requests).toContain("/things");
+    expect(requests).not.toContain("/things/t1");
+  }, 40_000);
+
+  it("rejects an invalid operation limit before contacting the oracle", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    await expect(runOracleCheck(ir, "http://127.0.0.1:1", { limit: 0 })).rejects.toThrow(/positive integer/);
+    await expect(runOracleCheck(ir, "http://127.0.0.1:1", { limit: Number.NaN })).rejects.toThrow(/positive integer/);
+  });
 
   it("fails loudly when the oracle is unreachable rather than passing green", async () => {
     const ir = parseOpenApi("parts", SPEC);
