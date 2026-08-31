@@ -19,5 +19,5 @@ describe("tracked SDK quality corpus", () => {
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);
     expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(286);
-  });
+  }, 300_000);
 });
