@@ -295,9 +295,9 @@ describe("body pagination and client server defaults", () => {
       if (request.url === "/string-things/list") {
         const body = await requestBody(request);
         bodyRequests.push(body);
-        if (typeof body.page !== "string" || typeof body.limit !== "string") {
+        if (typeof body.page !== "string" || (body.limit !== undefined && typeof body.limit !== "string")) {
           response.writeHead(422, { "content-type": "application/json" });
-          response.end(JSON.stringify({ error: "page and limit must be strings" }));
+          response.end(JSON.stringify({ error: "page and any declared limit must be strings" }));
           return;
         }
         response.writeHead(200, { "content-type": "application/json" });
@@ -337,6 +337,9 @@ describe("body pagination and client server defaults", () => {
       const bodyRows: string[] = [];
       for await (const row of client.stringThings.paginate({ filter: "kept", limit: "2" }, { timeout: 10_000 })) bodyRows.push(row.id);
       expect(bodyRows).toEqual(["body-1"]);
+      const bodyWithoutLimitRows: string[] = [];
+      for await (const row of client.stringThings.paginate({ filter: "ts-none", page: undefined, limit: undefined })) bodyWithoutLimitRows.push(row.id);
+      expect(bodyWithoutLimitRows).toEqual(["body-1"]);
       const controlledRows: string[] = [];
       for await (const row of client.controlled.paginate({ scope: "ts", limit: 1 }, { maxRetries: 1, timeout: 10_000 })) controlledRows.push(row.id);
       expect(controlledRows).toEqual(["ts"]);
@@ -350,11 +353,15 @@ describe("body pagination and client server defaults", () => {
       }
       expect(aborted).toMatch(/aborted/i);
 
-      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nclient = sdk.${clientClassName(ir)}()\nbody = {"filter": "kept", "limit": "2"}\nbody_rows = [row["id"] for row in client.string_things.paginate(body, timeout=10.0)]\nsync_rows = [row["id"] for row in client.controlled.paginate(query={"scope": "py-sync", "limit": 1}, max_retries=1, timeout=10.0)]\nclient.close()\nasync def main():\n    async_client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in async_client.controlled.paginate(query={"scope": "py-async", "limit": 1}, max_retries=1, timeout=10.0)]\n    await async_client.aclose()\n    return rows\nprint(json.dumps({"body": body_rows, "sync": sync_rows, "async": asyncio.run(main())}))\n`);
+      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nclient = sdk.${clientClassName(ir)}()\nbody = {"filter": "kept", "limit": "2"}\nbody_rows = [row["id"] for row in client.string_things.paginate(body, timeout=10.0)]\nbody_without_limit_rows = [row["id"] for row in client.string_things.paginate({"filter": "py-none", "page": None, "limit": None})]\nsync_rows = [row["id"] for row in client.controlled.paginate({"scope": "py-sync", "limit": 1}, max_retries=1, timeout=10.0)]\nclient.close()\nasync def main():\n    async_client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in async_client.controlled.paginate({"scope": "py-async", "limit": 1}, max_retries=1, timeout=10.0)]\n    await async_client.aclose()\n    return rows\nprint(json.dumps({"body": body_rows, "body_without_limit": body_without_limit_rows, "sync": sync_rows, "async": asyncio.run(main())}))\n`);
       expect(py.status, py.stderr).toBe(0);
-      expect(JSON.parse(py.stdout)).toEqual({ body: ["body-1"], sync: ["py-sync"], async: ["py-async"] });
-      expect(bodyRequests.length).toBe(2);
-      expect(bodyRequests.every((body) => typeof body.page === "string" && typeof body.limit === "string")).toBe(true);
+      expect(JSON.parse(py.stdout)).toEqual({ body: ["body-1"], body_without_limit: ["body-1"], sync: ["py-sync"], async: ["py-async"] });
+      expect(bodyRequests.length).toBe(4);
+      expect(bodyRequests.every((body) => typeof body.page === "string" && (body.limit === undefined || typeof body.limit === "string"))).toBe(true);
+      expect(bodyRequests.filter((body) => body.filter === "ts-none" || body.filter === "py-none")).toEqual([
+        { filter: "ts-none", page: "1" },
+        { filter: "py-none", page: "1" },
+      ]);
       expect(attempts.get("ts:1")).toBe(2);
       expect(attempts.get("py-sync:1")).toBe(2);
       expect(attempts.get("py-async:1")).toBe(2);

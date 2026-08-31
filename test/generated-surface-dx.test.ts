@@ -103,8 +103,8 @@ describe("generated public-surface DX", () => {
     expect(py).toContain("cursor: NotRequired[str]");
     expect(py).toContain("limit: NotRequired[int]");
     expect(rawDeclarations).toHaveLength(6);
-    expect(py.match(/def paginate\(self, \*, query: Optional\[OrdersListParams\] = None, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> (?:Async)?Iterator\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
-    expect(py.match(/def list_all\(self, \*, query: Optional\[OrdersListParams\] = None, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> list\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
+    expect(py.match(/def paginate\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> (?:Async)?Iterator\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
+    expect(py.match(/def list_all\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> list\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
     expect(py).toMatch(/def list\(self, \*, cursor: Union\[str, _NotGiven\]/);
     expect(py).not.toMatch(/def listOrders\(self, query: Optional\[dict\[str, object\]\]/);
 

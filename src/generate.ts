@@ -1751,8 +1751,8 @@ function tsListAll(
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
-  const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
+  const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}];\n` : "";
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit == null ? undefined : ${coerceNumeric("limit", limitKind)}` : "";
   const shortPageStop = limitKey
     ? `      const requestedSize = Number(limit);
       if (Number.isFinite(requestedSize) && requestedSize > 0 && rows.length < requestedSize) break;
@@ -1827,8 +1827,8 @@ ${wrap}`;
     for await (const row of this.${id}(body${callQuery}, opts)) rows.push(row);
     return rows;
   }`;
-    const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
+    const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}];\n` : "";
+    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit == null ? undefined : ${coerceNumeric("limit", limitKind)}` : "";
     if (style === "page") {
       const advance = named
         ? `      const nextValue = ${named};
@@ -1923,7 +1923,7 @@ ${limitRead}    for (;;) {
         if (!Number.isFinite(linkedPage) || linkedPage <= pageNo) break;
         q = linked as unknown as typeof q;
         pageNo = linkedPage;
-${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
+${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
         continue;
       }
 ${terminal}${advance}
@@ -1955,7 +1955,7 @@ ${limitRead}    for (;;) {
         if (!Number.isFinite(linkedOffset) || linkedOffset <= offset) break;
         q = linked as unknown as typeof q;
         offset = linkedOffset;
-${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
+${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
         continue;
       }
       if (rows.length === 0) break;
@@ -1980,7 +1980,7 @@ ${limitRead}    for (;;) {
       if (linked) {
         q = linked as unknown as typeof q;
         next = linked[${JSON.stringify(cursorKey)}] as unknown as string | number | undefined;
-${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
+${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
       }
       if (next == null || String(next) === "" || rows.length === 0) break;
       const cursorKey = String(next);
@@ -2024,8 +2024,13 @@ function pyListAllFn(
     kind === "string" ? `str(${expr})` : kind === "integer" ? `int(${expr})` : kind === "number" ? `float(${expr})` : expr;
   const cursorKind = kindOf(cursorKey);
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
-  const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
-  const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${pyCoerce("limit", limitKind)}` : "";
+  const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)})
+        if limit is not None:
+            limit = ${pyCoerce("limit", limitKind)}
+` : "";
+  const pyLimitArg = limitKey ? `, **({${JSON.stringify(limitKey)}: limit} if limit is not None else {})` : "";
+  const pyLinkedLimit = limitKey ? `                linked_limit = q.get(${JSON.stringify(limitKey)})
+                limit = ${pyCoerce("linked_limit", limitKind)} if linked_limit is not None else None` : "";
   const pyShortPageStop = limitKey
     ? `
             try:
@@ -2074,19 +2079,34 @@ function pyListAllFn(
     const bodyQueryRequired = queryRequired;
     const bodyAnnotation = bodyRequired ? bodyType : pyOptional(bodyType, pep604);
     const bodyDefault = bodyRequired || bodyQueryRequired ? "" : " = None";
-    const extraArgs = `, *, ${op.queryParams.length ? `${queryArg}, ` : ""}${controls}`;
+    const extraArgs = op.queryParams.length ? `, ${queryArg}, *, ${controls}` : `, *, ${controls}`;
     const callQuery = op.queryParams.length ? ", query=query" : "";
+    const delegateQuery = op.queryParams.length ? ", query" : "";
     const wrap = asyncMode
       ? `
 
     ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> list[${item}]:
+        if max_retries is None and timeout is None:
+            return [row async for row in self.${id}(body${delegateQuery})]
         return [row async for row in self.${id}(body${callQuery}${callControls})]`
       : `
 
     ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> list[${item}]:
+        if max_retries is None and timeout is None:
+            return list(self.${id}(body${delegateQuery}))
         return list(self.${id}(body${callQuery}${callControls}))`;
-    const bodyLimitRead = limitKey ? `        limit = template.get(${JSON.stringify(limitKey)}, 100)\n` : "";
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${pyCoerce("limit", limitKind)}` : "";
+    const bodyLimitRead = limitKey ? `        limit = template.get(${JSON.stringify(limitKey)})
+        if limit is not None:
+            limit = ${pyCoerce("limit", limitKind)}
+` : "";
+    const bodyLimitArg = limitKey ? `, **({${JSON.stringify(limitKey)}: limit} if limit is not None else {})` : "";
+    const optionalBodyKeys = [
+      bodyObject?.required.includes(cursorKey) ? undefined : cursorKey,
+      limitKey && !bodyObject?.required.includes(limitKey) ? limitKey : undefined,
+    ].filter((key): key is string => Boolean(key));
+    const bodyOptionalCleanup = optionalBodyKeys.length
+      ? `${optionalBodyKeys.map((key) => `        if template.get(${JSON.stringify(key)}) is None:\n            template.pop(${JSON.stringify(key)}, None)`).join("\n")}\n`
+      : "";
     if (style === "page") {
       const advance = op.pagination.cursorPath
         ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
@@ -2104,7 +2124,7 @@ function pyListAllFn(
             page_no += 1`;
       return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
         template = dict(body or {})
-        try:
+${bodyOptionalCleanup}        try:
             page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
         except (TypeError, ValueError):
             page_no = 1
@@ -2120,7 +2140,7 @@ ${pyTerminal}${advance}${wrap}`;
     if (style === "offset") {
       return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
         template = dict(body or {})
-        try:
+${bodyOptionalCleanup}        try:
             offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
@@ -2137,10 +2157,12 @@ ${yieldRows(12)}
     }
     return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
         template = dict(body or {})
-        cursor = template.get(${JSON.stringify(cursorKey)})
+${bodyOptionalCleanup}        cursor = template.get(${JSON.stringify(cursorKey)})
+        if cursor is not None:
+            cursor = ${pyCoerce("cursor", cursorKind)}
         seen_cursors = set() if cursor is None else {str(cursor)}
 ${bodyLimitRead}        while True:
-            request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("cursor", cursorKind)}${bodyLimitArg}}
+            request_body = {**template, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${bodyLimitArg}}
             page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
 ${yieldRows(12)}
@@ -2169,14 +2191,18 @@ ${yieldRows(12)}
     : asyncMode
       ? `
 
-    ${def} ${deprecatedId}(self, *, ${queryArg}, ${controls}) -> list[${item}]:
+    ${def} ${deprecatedId}(self, ${queryArg}, *, ${controls}) -> list[${item}]:
         \"\"\"Collect every item from the generated paginator.\"\"\"
-        return [row async for row in self.${id}(query=query${callControls})]`
+        if max_retries is None and timeout is None:
+            return [row async for row in self.${id}(query)]
+        return [row async for row in self.${id}(query${callControls})]`
       : `
 
-    ${def} ${deprecatedId}(self, *, ${queryArg}, ${controls}) -> list[${item}]:
+    ${def} ${deprecatedId}(self, ${queryArg}, *, ${controls}) -> list[${item}]:
         \"\"\"Collect every item from the generated paginator.\"\"\"
-        return list(self.${id}(query=query${callControls}))`;
+        if max_retries is None and timeout is None:
+            return list(self.${id}(query))
+        return list(self.${id}(query${callControls}))`;
   if (!op.pagination) {
     if (!op.queryParams.length) {
       return `    ${def} ${id}(self, *, ${controls}) -> ${iteratorType}:
@@ -2185,7 +2211,7 @@ ${yieldRows(12)}
         rows = ${rows}
 ${yieldRows(8)}${wrap}`;
     }
-    return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
+    return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         page = ${awaitList}self.${list}(query, max_retries=max_retries, timeout=timeout)
         rows = ${rows}
@@ -2207,7 +2233,7 @@ ${yieldRows(8)}${wrap}`;
       : `            if not rows:
                 break
             page_no += 1`;
-    return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
+    return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         try:
@@ -2232,7 +2258,7 @@ ${yieldRows(12)}
                     break
                 q = linked_query
                 page_no = linked_page
-${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
+${pyLinkedLimit}
                 continue
 ${pyTerminal}${advance}${wrap}`;
   }
@@ -2240,7 +2266,7 @@ ${pyTerminal}${advance}${wrap}`;
     // An offset API carries no cursor on the wire: the client advances the offset
     // itself, by the rows it saw. Stops on an empty page, and on a short page when
     // the request carried a limit.
-    return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
+    return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         try:
@@ -2265,19 +2291,21 @@ ${yieldRows(12)}
                     break
                 q = linked_query
                 offset = linked_offset
-${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
+${pyLinkedLimit}
                 continue
             if not rows:
                 break${pyShortPageStop}
             offset += len(rows)${wrap}`;
   }
-  return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
+  return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
+        if cursor is not None:
+            cursor = ${pyCoerce("cursor", cursorKind)}
         seen_cursors = set() if cursor is None else {str(cursor)}
 ${pyLimitRead}        while True:
-            request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("cursor", cursorKind)}${pyLimitArg}}
+            request_q = {**q, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
 ${yieldRows(12)}
@@ -2287,7 +2315,7 @@ ${yieldRows(12)}
             if linked_query is not None:
                 q = linked_query
                 nxt = linked_query.get(${JSON.stringify(cursorKey)})
-${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
+${pyLinkedLimit}
             if nxt is None or nxt == "" or not rows:
                 break
             cursor_key = str(nxt)
@@ -4252,11 +4280,11 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
         : undefined;
       const controls = `max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None`;
       const args = list.op.pagination?.location === "body"
-        ? `${bodyArg}, *, ${queryArg ? `${queryArg}, ` : ""}${controls}`
-        : `*, ${queryArg ?? `query: ${opt("dict[str, object]")} = None`}, ${controls}`;
+        ? (queryArg ? `${bodyArg}, ${queryArg}, *, ${controls}` : `${bodyArg}, *, ${controls}`)
+        : `${queryArg ?? `query: ${opt("dict[str, object]")} = None`}, *, ${controls}`;
       const names = list.op.pagination?.location === "body"
         ? `body${list.op.queryParams.length ? ", query=query" : ""}, max_retries=max_retries, timeout=timeout`
-        : "query=query, max_retries=max_retries, timeout=timeout";
+        : "query, max_retries=max_retries, timeout=timeout";
       const item = pyListItemType(list.op, api, typeAliases, pep604, pyHoist(list.op, alias, "Response"));
       members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? `AsyncIterator[${item}]` : `Iterator[${item}]`}:
         """Iterate through every item returned by this resource."""

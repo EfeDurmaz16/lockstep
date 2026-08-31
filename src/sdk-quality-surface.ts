@@ -758,7 +758,9 @@ function paginationHelperParameters(api: ApiIR, op: Operation, language: PublicS
       wireNames: op.queryParams.map((parameter) => parameter.name),
       location: "query",
       required: queryRequired,
-      keywordOnly: language === "python",
+      // Python pagers historically accepted the query object positionally. Request
+      // controls remain keyword-only, but the quality contract must preserve that call shape.
+      keywordOnly: false,
     });
   }
   if (language === "typescript") {
