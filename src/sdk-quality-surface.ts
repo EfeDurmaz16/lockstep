@@ -619,6 +619,200 @@ function helperPresence(inspection: TypeScriptInspection, coordinates: readonly 
   });
 }
 
+interface ExpectedHelperParameter extends ExpectedParameter {
+  keywordOnly: boolean;
+}
+
+type HelperReturnContainer = "async-iterator" | "iterator" | "list" | "stream" | "async-stream";
+
+interface ExpectedHelperSignature {
+  async: boolean;
+  parameters: ExpectedHelperParameter[];
+  returnContainer: HelperReturnContainer;
+  promise: boolean;
+  item?: Schema;
+}
+
+interface InspectedHelperReturn {
+  container?: HelperReturnContainer;
+  promise: boolean;
+  itemType?: string;
+}
+
+function splitTopLevel(value: string, separator: string): string[] {
+  const out: string[] = [];
+  const opens = new Set(["<", "[", "(", "{"]);
+  const closes = new Set([">", "]", ")", "}"]);
+  let depth = 0;
+  let start = 0;
+  let quote: "\"" | "'" | undefined;
+  let escaped = false;
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]!;
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = undefined;
+      continue;
+    }
+    if (char === "\"" || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (opens.has(char)) depth += 1;
+    else if (closes.has(char)) depth -= 1;
+    else if (char === separator && depth === 0) {
+      out.push(value.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  out.push(value.slice(start).trim());
+  return out.filter(Boolean);
+}
+
+function genericTypeArguments(type: string, names: readonly string[]): { name: string; arguments: string[] } | undefined {
+  const trimmed = type.trim();
+  for (const name of names) {
+    if (!trimmed.startsWith(`${name}<`) && !trimmed.startsWith(`${name}[`)) continue;
+    const open = trimmed[name.length];
+    const close = open === "<" ? ">" : "]";
+    let depth = 0;
+    for (let index = name.length; index < trimmed.length; index += 1) {
+      const char = trimmed[index];
+      if (char === open) depth += 1;
+      if (char === close) {
+        depth -= 1;
+        if (depth === 0) {
+          const arguments_ = splitTopLevel(trimmed.slice(name.length + 1, index), ",");
+          return { name, arguments: arguments_ };
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+function genericTypeArgument(type: string, names: readonly string[]): { name: string; argument: string } | undefined {
+  const match = genericTypeArguments(type, names);
+  return match ? { name: match.name, argument: match.arguments[0] ?? "" } : undefined;
+}
+
+function inspectedHelperReturn(type: string, language: PublicSurfaceLanguage): InspectedHelperReturn {
+  let current = type.trim();
+  let promise = false;
+  if (language === "typescript") {
+    const promised = genericTypeArgument(current, ["Promise"]);
+    if (promised) {
+      promise = true;
+      current = promised.argument;
+    }
+    const iterator = genericTypeArgument(current, ["AsyncGenerator", "AsyncIterable", "AsyncIterator"]);
+    if (iterator) return { container: "async-iterator", promise, itemType: iterator.argument };
+    const stream = genericTypeArgument(current, ["SSEStream"]);
+    if (stream) return { container: "stream", promise, itemType: stream.argument };
+    const array = genericTypeArgument(current, ["Array", "ReadonlyArray"]);
+    if (array) return { container: "list", promise, itemType: array.argument };
+    if (current.endsWith("[]")) return { container: "list", promise, itemType: current.slice(0, -2).trim() };
+    return { promise };
+  }
+  const asyncIterator = genericTypeArgument(current, ["AsyncIterator", "AsyncIterable"]);
+  if (asyncIterator) return { container: "async-iterator", promise, itemType: asyncIterator.argument };
+  const iterator = genericTypeArgument(current, ["Iterator", "Iterable"]);
+  if (iterator) return { container: "iterator", promise, itemType: iterator.argument };
+  const list = genericTypeArgument(current, ["list", "List", "Sequence"]);
+  if (list) return { container: "list", promise, itemType: list.argument };
+  if (current === "_SseStream") return { container: "stream", promise };
+  if (current === "_AsyncSseStream") return { container: "async-stream", promise };
+  return { promise };
+}
+
+function paginationItemSchema(api: ApiIR, op: Operation): Schema {
+  const direct = unionArraySchema(op.success, api.schemas);
+  const path = op.pagination?.itemsPath ?? listItemsPath(op.success, api.schemas);
+  if (path === "$" && direct) return direct.items;
+  let current = op.success;
+  for (const segment of path.replace(/^\$\.?/, "").split(".").filter(Boolean)) {
+    const field = asObject(current, api.schemas)?.properties[segment];
+    if (!field) return { kind: "any" };
+    current = field;
+  }
+  return unionArraySchema(current, api.schemas)?.items ?? { kind: "any" };
+}
+
+function paginationHelperParameters(api: ApiIR, op: Operation, language: PublicSurfaceLanguage): ExpectedHelperParameter[] {
+  const queryRequired = op.queryParams.some((parameter) => parameter.required);
+  const out: ExpectedHelperParameter[] = [];
+  if (op.pagination?.location === "body") {
+    const body = asObject(op.body ?? { kind: "any" }, api.schemas);
+    out.push({
+      name: "body",
+      wireNames: ["body"],
+      location: "body",
+      required: Boolean(body?.required.length) || queryRequired,
+      keywordOnly: false,
+    });
+  }
+  if (op.queryParams.length || (language === "python" && op.pagination?.location !== "body")) {
+    out.push({
+      name: "query",
+      wireNames: op.queryParams.map((parameter) => parameter.name),
+      location: "query",
+      required: queryRequired,
+      keywordOnly: language === "python",
+    });
+  }
+  if (language === "typescript") {
+    out.push({ name: "opts", wireNames: [], location: "control", required: false, keywordOnly: false });
+  } else {
+    out.push(
+      { name: "max_retries", wireNames: [], location: "control", required: false, keywordOnly: true },
+      { name: "timeout", wireNames: [], location: "control", required: false, keywordOnly: true },
+    );
+  }
+  return out;
+}
+
+function helperSignatureCompatible(
+  api: ApiIR,
+  op: Operation,
+  language: PublicSurfaceLanguage,
+  actual: InspectedSignature,
+  expected: ExpectedHelperSignature,
+): boolean {
+  if (!actual.present || actual.async !== expected.async || !actual.returnType) return false;
+  const parameters = attachExpectedParameters(actual, expected.parameters);
+  const expectedShape = expected.parameters.map(({ name, wireNames, location, required, keywordOnly }) =>
+    ({ name, wireNames, location, required, keywordOnly }));
+  const actualShape = parameters.map(({ name, wireNames, location, required, keywordOnly }) =>
+    ({ name, wireNames, location, required, keywordOnly }));
+  if (JSON.stringify(expectedShape) !== JSON.stringify(actualShape)) return false;
+  if (parameters.some((parameter) => {
+    if (!parameter.type) return true;
+    return !kindsCompatible(
+      expectedParameterTypeKinds(api, op, parameter),
+      inspectedTypeKinds(parameter.type, language),
+    );
+  })) return false;
+  const returned = inspectedHelperReturn(actual.returnType, language);
+  if (returned.container !== expected.returnContainer || returned.promise !== expected.promise) return false;
+  if (expected.item) {
+    if (!returned.itemType) return false;
+    if (!kindsCompatible(schemaTypeKinds(api, expected.item), inspectedTypeKinds(returned.itemType, language))) return false;
+  }
+  return true;
+}
+
+function typescriptHelpersMatch(
+  inspection: TypeScriptInspection,
+  coordinates: readonly string[],
+  expected: (coordinate: string) => ExpectedHelperSignature,
+  api: ApiIR,
+  op: Operation,
+): boolean {
+  return helperPresence(inspection, coordinates) && coordinates.every((coordinate) =>
+    helperSignatureCompatible(api, op, "typescript", inspection.inspect(coordinate), expected(coordinate)));
+}
+
 export function inspectTypeScriptPublicSurface(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
@@ -645,6 +839,39 @@ export function inspectTypeScriptPublicSurface(
     const raw = callable(rawCoordinate, inspection.inspect(rawCoordinate), completionEvidence(inspection, rawCoordinate), expected);
     const paginationCoordinates = expectedPaginationCoordinates(api, rows, row, "typescript");
     const streamCoordinates = expectedStreamCoordinates(rows, row, "typescript");
+    const paginationParameters = paginationHelperParameters(api, row.op, "typescript");
+    const paginationPresent = typescriptHelpersMatch(
+      inspection,
+      paginationCoordinates,
+      (coordinate) => ({
+        async: true,
+        parameters: paginationParameters,
+        returnContainer: coordinate.endsWith(".listAll") ? "list" : "async-iterator",
+        promise: coordinate.endsWith(".listAll"),
+        item: paginationItemSchema(api, row.op),
+      }),
+      api,
+      row.op,
+    );
+    const streamPresent = typescriptHelpersMatch(
+      inspection,
+      streamCoordinates,
+      (coordinate) => {
+        const name = coordinate.split(".").at(-1) ?? "";
+        const manager = name === "stream" || name.endsWith("Stream");
+        const parameters = typescriptPrimaryExpectedParameters(expected, inspection.inspect(coordinate).parameters)
+          .map((parameter) => ({ ...parameter, keywordOnly: false }));
+        return {
+          async: true,
+          parameters,
+          returnContainer: manager ? "stream" : "async-iterator",
+          promise: manager,
+          item: row.op.success,
+        };
+      },
+      api,
+      row.op,
+    );
     const base = {
       operationRef: row.ref,
       operationId: row.op.id,
@@ -652,9 +879,9 @@ export function inspectTypeScriptPublicSurface(
       raw,
       syncAsyncParity: { applicable: false, primary: true, raw: true },
       capabilities: {
-        pagination: { present: helperPresence(inspection, paginationCoordinates), coordinates: paginationCoordinates },
+        pagination: { present: paginationPresent, coordinates: paginationCoordinates },
         auth: { clientConfiguration: inspection.clientAuth, required: effectiveAuthRequired(api, row.op) },
-        stream: { present: helperPresence(inspection, streamCoordinates), coordinates: streamCoordinates },
+        stream: { present: streamPresent, coordinates: streamCoordinates },
         error: { apiError: inspection.exported.has("ApiError"), documented: primary.documentation.throws },
       },
     };
@@ -932,6 +1159,24 @@ function pythonHelpersPresent(
   return coordinates.length > 0 && coordinates.every((coordinate) => pythonClassHas(ast, className, coordinate.split(".").at(-1) ?? ""));
 }
 
+function pythonHelpersMatch(
+  ast: PythonAstManifest,
+  className: string,
+  coordinates: readonly string[],
+  expected: (coordinate: string) => ExpectedHelperSignature,
+  api: ApiIR,
+  op: Operation,
+): boolean {
+  return pythonHelpersPresent(ast, className, coordinates) && coordinates.every((coordinate) =>
+    helperSignatureCompatible(
+      api,
+      op,
+      "python",
+      inspectPythonMethod(ast, className, coordinate.split(".").at(-1) ?? ""),
+      expected(coordinate),
+    ));
+}
+
 export function inspectPythonPublicSurface(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
@@ -969,15 +1214,46 @@ export function inspectPythonPublicSurface(
     const asyncPagination = paginationCoordinates.filter((coordinate) => coordinate.startsWith("asyncClient."));
     const syncStream = streamCoordinates.filter((coordinate) => coordinate.startsWith("client."));
     const asyncStream = streamCoordinates.filter((coordinate) => coordinate.startsWith("asyncClient."));
+    const paginationParameters = paginationHelperParameters(api, row.op, "python");
+    const expectedPagination = (coordinate: string): ExpectedHelperSignature => {
+      const asyncClientHelper = coordinate.startsWith("asyncClient.");
+      const collect = coordinate.endsWith(".list_all");
+      return {
+        async: asyncClientHelper && collect,
+        parameters: paginationParameters,
+        returnContainer: collect ? "list" : asyncClientHelper ? "async-iterator" : "iterator",
+        promise: false,
+        item: paginationItemSchema(api, row.op),
+      };
+    };
     const paginationPresent = isExpectedPageable(api, row.op)
-      ? pythonHelpersPresent(ast, row.plan.semantic.py.resourceClass, syncPagination)
-        && pythonHelpersPresent(ast, row.plan.semantic.py.asyncResourceClass, asyncPagination)
+      ? pythonHelpersMatch(ast, row.plan.semantic.py.resourceClass, syncPagination, expectedPagination, api, row.op)
+        && pythonHelpersMatch(ast, row.plan.semantic.py.asyncResourceClass, asyncPagination, expectedPagination, api, row.op)
       : false;
+    const streamParameters = pythonPrimaryExpectedParameters(row.op, row.plan)
+      .map((parameter): ExpectedHelperParameter => ({
+        ...parameter,
+        keywordOnly: parameter.location !== "path",
+      }));
+    const expectedStream = (coordinate: string): ExpectedHelperSignature => {
+      const asyncClientHelper = coordinate.startsWith("asyncClient.");
+      const name = coordinate.split(".").at(-1) ?? "";
+      const manager = name === "stream";
+      return {
+        async: false,
+        parameters: streamParameters,
+        returnContainer: manager
+          ? asyncClientHelper ? "async-stream" : "stream"
+          : asyncClientHelper ? "async-iterator" : "iterator",
+        promise: false,
+        ...(manager ? {} : { item: row.op.success }),
+      };
+    };
     const streamPresent = row.op.stream
       ? streamCoordinates.length === 0
         ? primary.present && raw.present && asyncPrimary.present && asyncRaw.present
-        : pythonHelpersPresent(ast, row.plan.semantic.py.resourceClass, syncStream)
-          && pythonHelpersPresent(ast, row.plan.semantic.py.asyncResourceClass, asyncStream)
+        : pythonHelpersMatch(ast, row.plan.semantic.py.resourceClass, syncStream, expectedStream, api, row.op)
+          && pythonHelpersMatch(ast, row.plan.semantic.py.asyncResourceClass, asyncStream, expectedStream, api, row.op)
       : false;
     const clientInit = ast.classes[clientClassName(api)]?.methods.__init__;
     const asyncClientInit = ast.classes[`Async${clientClassName(api)}`]?.methods.__init__;
@@ -1141,25 +1417,44 @@ function schemaTypeKinds(api: ApiIR, schema: Schema | undefined, seen = new Set<
 }
 
 function inspectedTypeKinds(type: string, language: PublicSurfaceLanguage): Set<SurfaceTypeKind> {
-  const kinds = new Set<SurfaceTypeKind>();
-  if (language === "typescript") {
-    if (/\b(?:Array|ReadonlyArray|AsyncIterable|AsyncGenerator|SSEStream)\s*</.test(type) || /\[\]/.test(type)) kinds.add("array");
-    if (/\bstring\b/.test(type) || /(?:^|[|<(, ])['"][^'"]*['"](?:$|[|>), ])/.test(type)) kinds.add("string");
-    if (/\bnumber\b/.test(type)) kinds.add("number");
-    if (/\bboolean\b/.test(type)) kinds.add("boolean");
-    if (/\b(?:Record|Map|RequestOptions)\b|\{/.test(type)) kinds.add("structured");
-    if (/\b(?:any|unknown)\b/.test(type)) kinds.add("free-form");
-  } else {
-    if (/\b(?:list|List|Sequence|Iterable|Iterator|AsyncIterable|AsyncIterator)\s*\[/.test(type)) kinds.add("array");
-    if (/\bstr\b/.test(type) || /\bLiteral\s*\[/.test(type)) kinds.add("string");
-    if (/\bfloat\b/.test(type)) kinds.add("number");
-    if (/\bint\b/.test(type)) kinds.add("integer");
-    if (/\bbool\b/.test(type)) kinds.add("boolean");
-    if (/\b(?:dict|Dict|Mapping|TypedDict|RequestOptions)\b/.test(type)) kinds.add("structured");
-    if (/\b(?:Any|object)\b/.test(type)) kinds.add("free-form");
-  }
-  if (kinds.size === 0 && type) kinds.add("structured");
-  return kinds;
+  const inspect = (raw: string): Set<SurfaceTypeKind> => {
+    let current = raw.trim();
+    while (current.startsWith("(") && current.endsWith(")")) current = current.slice(1, -1).trim();
+    const union = splitTopLevel(current, "|");
+    if (union.length > 1) return new Set(union.flatMap((branch) => [...inspect(branch)]));
+    if (language === "typescript") {
+      const intersection = splitTopLevel(current, "&");
+      if (intersection.length > 1) return new Set(intersection.flatMap((branch) => [...inspect(branch)]));
+      const transparent = genericTypeArguments(current, ["Promise", "APIPromise"]);
+      if (transparent) return inspect(transparent.arguments[0] ?? "");
+      if (genericTypeArguments(current, ["Array", "ReadonlyArray", "AsyncIterable", "AsyncGenerator", "AsyncIterator", "SSEStream"]) || current.endsWith("[]")) {
+        return new Set(["array"]);
+      }
+      if (/^(?:string|['"][^'"]*['"])$/.test(current)) return new Set(["string"]);
+      if (current === "number") return new Set(["number"]);
+      if (current === "boolean") return new Set(["boolean"]);
+      if (/^(?:any|unknown)$/.test(current)) return new Set(["free-form"]);
+      if (/^(?:null|undefined|void|never)$/.test(current)) return new Set();
+      if (/^(?:Record|Map|RequestOptions)\b/.test(current) || current.startsWith("{")) return new Set(["structured"]);
+    } else {
+      const optional = genericTypeArguments(current, ["Optional"]);
+      if (optional) return inspect(optional.arguments[0] ?? "");
+      const unionType = genericTypeArguments(current, ["Union"]);
+      if (unionType) return new Set(unionType.arguments.flatMap((branch) => [...inspect(branch)]));
+      if (genericTypeArguments(current, ["list", "List", "Sequence", "Iterable", "Iterator", "AsyncIterable", "AsyncIterator"])) {
+        return new Set(["array"]);
+      }
+      if (current === "str" || current.startsWith("Literal[")) return new Set(["string"]);
+      if (current === "float") return new Set(["number"]);
+      if (current === "int") return new Set(["integer"]);
+      if (current === "bool") return new Set(["boolean"]);
+      if (/^(?:Any|object)$/.test(current)) return new Set(["free-form"]);
+      if (/^(?:None|JsonNull|_NotGiven)$/.test(current)) return new Set();
+      if (/^(?:dict|Dict|Mapping|TypedDict|RequestOptions)\b/.test(current)) return new Set(["structured"]);
+    }
+    return current ? new Set(["structured"]) : new Set();
+  };
+  return inspect(type);
 }
 
 function expectedParameterTypeKinds(api: ApiIR, op: Operation, parameter: PublicSurfaceParameter): Set<SurfaceTypeKind> {
@@ -1181,9 +1476,13 @@ function expectedParameterTypeKinds(api: ApiIR, op: Operation, parameter: Public
 
 function kindsCompatible(expected: ReadonlySet<SurfaceTypeKind>, actual: ReadonlySet<SurfaceTypeKind>): boolean {
   if (expected.has("free-form")) return true;
-  if (expected.has("number") && actual.has("integer")) return true;
-  if (expected.has("integer") && actual.has("number")) return true;
-  return [...expected].some((kind) => actual.has(kind));
+  // TypeScript has one public `number` type for both OpenAPI integer and number,
+  // while Python uses `int` and `float`. Collapse only that representational
+  // difference. Every other branch must be present on both sides: overlap is not
+  // compatibility because `string | number` is wider than a declared string.
+  const normalize = (kinds: ReadonlySet<SurfaceTypeKind>): SurfaceTypeKind[] =>
+    sortedUnique([...kinds].map((kind) => kind === "integer" ? "number" : kind));
+  return JSON.stringify(normalize(expected)) === JSON.stringify(normalize(actual));
 }
 
 function compareCallable(

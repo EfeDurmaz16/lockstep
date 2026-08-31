@@ -629,6 +629,49 @@ describe("public SDK quality surface", () => {
     ]));
   });
 
+  it("rejects undeclared union branches and accepts only IR-authorized branches", () => {
+    const { api, files } = harbor();
+    const declaration = files["dist/sdk.d.mts"]!;
+    const tsCurrent = "        get: (id: string, opts?: RequestOptions) => Promise<Customer> & APIPromise<Customer>;";
+    const tsWidened = "        get: (id: string | number, opts?: RequestOptions) => Promise<Customer | number> & APIPromise<Customer | number>;";
+    expect(declaration).toContain(tsCurrent);
+    const tsManifest = inspectTypeScriptPublicSurface(api, {
+      ...files,
+      "dist/sdk.d.mts": declaration.replace(tsCurrent, tsWidened),
+    });
+    expect(comparePublicSurfaceManifest(api, tsManifest).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.parameter-types" }),
+      expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.return-type" }),
+    ]));
+
+    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const source = files[artifact]!;
+    const plan = buildSurfacePlan(api);
+    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
+    const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
+    const classEnd = source.indexOf("\nclass ", classStart + 1);
+    const block = source.slice(classStart, classEnd);
+    const pyWidened = block.replace(
+      `def ${target.semantic.py.method}(self, id: str, *,`,
+      `def ${target.semantic.py.method}(self, id: Union[str, int], *,`,
+    ).replace(" -> CustomersGetResponseModel:", " -> Union[CustomersGetResponseModel, int]:");
+    expect(pyWidened).not.toBe(block);
+    const pyManifest = inspectPythonPublicSurface(api, {
+      ...files,
+      [artifact]: source.slice(0, classStart) + pyWidened + source.slice(classEnd),
+    }, plan);
+    expect(comparePublicSurfaceManifest(api, pyManifest, plan).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ language: "python", operationRef: "getCustomer", code: "primary.parameter-types" }),
+      expect.objectContaining({ language: "python", operationRef: "getCustomer", code: "primary.return-type" }),
+    ]));
+
+    const unionApi = parseOpenApi("authorized-union.json", simpleSpec({
+      oneOf: [{ type: "string" }, { type: "integer" }],
+    }));
+    const unionGate = gatePublicSdkSurface(unionApi, generateSurfaces(unionApi).files);
+    expect(unionGate.mismatches.filter((item) => item.code.endsWith("return-type"))).toEqual([]);
+  });
+
   it("proves Python client wiring, asyncness, and keyword-only semantics", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
@@ -663,14 +706,14 @@ describe("public SDK quality surface", () => {
     ]));
   });
 
-  it("requires TypeScript pagination helpers to be callable", () => {
+  it("requires TypeScript pagination helpers to match parameters and yielded item types", () => {
     const { api, files } = harbor();
     const declaration = files["dist/sdk.d.mts"]!;
     const helper = declaration.match(/^        paginate: .*;$/m)?.[0];
     expect(helper).toBeTruthy();
     const manifest = inspectTypeScriptPublicSurface(api, {
       ...files,
-      "dist/sdk.d.mts": declaration.replace(helper!, "        paginate: string;"),
+      "dist/sdk.d.mts": declaration.replace(helper!, "        paginate: (wrong: number) => AsyncGenerator<string>;"),
     });
     const list = manifest.operations.find((operation) => operation.operationRef === "listOrders")!;
     expect(list.capabilities.pagination.present).toBe(false);
@@ -678,6 +721,75 @@ describe("public SDK quality surface", () => {
       operationRef: "listOrders",
       code: "pagination",
     }));
+  });
+
+  it("requires Python sync and async pagination helpers to match their full contracts", () => {
+    const { api, files } = harbor();
+    const artifact = Object.keys(files).find((path) => path.endsWith("/harbor/__init__.py"))!;
+    const source = files[artifact]!;
+    const signatures = [...source.matchAll(/^    (?:async )?def paginate\(self, [^\n]+\) -> (?:Async)?Iterator\[[^\]]+\]:$/gm)]
+      .map((match) => match[0]);
+    expect(signatures).toHaveLength(2);
+    for (const signature of signatures) {
+      const tampered = source.replace(signature, signature.includes("AsyncIterator")
+        ? "    def paginate(self, wrong: int) -> AsyncIterator[str]:"
+        : "    def paginate(self, wrong: int) -> Iterator[str]:");
+      const manifest = inspectPythonPublicSurface(api, { ...files, [artifact]: tampered });
+      expect(manifest.operations.find((operation) => operation.operationRef === "listOrders")?.capabilities.pagination.present).toBe(false);
+      expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
+        language: "python",
+        operationRef: "listOrders",
+        code: "pagination",
+      }));
+    }
+  });
+
+  it("validates stream helper parameters, sync shape, and event item types", () => {
+    const api = parseOpenApi("stream-contract.json", simpleSpec({ type: "string" }, "text/event-stream"));
+    const files = generateSurfaces(api).files;
+    const declaration = files["dist/sdk.d.mts"]!;
+    const typedDeclaration = declaration
+      .replace(/^(        stream: \([^\n]+\) => Promise<SSEStream)<unknown>/m, "$1<string>")
+      .replace(/^(        iterate: \([^\n]+\) => AsyncIterable)<unknown>/m, "$1<string>");
+    expect(typedDeclaration).not.toBe(declaration);
+    const typedTs = inspectTypeScriptPublicSurface(api, { ...files, "dist/sdk.d.mts": typedDeclaration });
+    expect(typedTs.operations[0]?.capabilities.stream.present).toBe(true);
+    const brokenTs = inspectTypeScriptPublicSurface(api, {
+      ...files,
+      "dist/sdk.d.mts": typedDeclaration.replace(
+        /^        iterate: .*;$/m,
+        "        iterate: (wrong: number) => AsyncGenerator<number>;",
+      ),
+    });
+    expect(brokenTs.operations[0]?.capabilities.stream.present).toBe(false);
+    expect(comparePublicSurfaceManifest(api, brokenTs).mismatches).toContainEqual(expect.objectContaining({
+      language: "typescript",
+      operationRef: "listWidgets",
+      code: "stream",
+    }));
+
+    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const source = files[artifact]!;
+    const typedPython = source
+      .replace(/(def iterate\([^\n]+\) -> Iterator)\[object\]/g, "$1[str]")
+      .replace(/(def iterate\([^\n]+\) -> AsyncIterator)\[object\]/g, "$1[str]");
+    expect(typedPython).not.toBe(source);
+    const typedPy = inspectPythonPublicSurface(api, { ...files, [artifact]: typedPython });
+    expect(typedPy.operations[0]?.capabilities.stream.present).toBe(true);
+    for (const returnType of ["Iterator", "AsyncIterator"] as const) {
+      const broken = typedPython.replace(
+        new RegExp(`^    def iterate\\(self, [^\\n]+\\) -> ${returnType}\\[str\\]:$`, "m"),
+        `    def iterate(self, wrong: int) -> ${returnType}[int]:`,
+      );
+      expect(broken).not.toBe(typedPython);
+      const manifest = inspectPythonPublicSurface(api, { ...files, [artifact]: broken });
+      expect(manifest.operations[0]?.capabilities.stream.present).toBe(false);
+      expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
+        language: "python",
+        operationRef: "listWidgets",
+        code: "stream",
+      }));
+    }
   });
 
   it("follows explicit IR pagination authority for body and complete-list operations", () => {
