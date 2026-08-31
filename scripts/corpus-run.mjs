@@ -240,6 +240,12 @@ export function attestEvidence(evidence, actual) {
   return { ...body, runId: sha256(canonicalJson(body)) };
 }
 
+/** Let Node drain stdout before honoring the compiler's semantic exit status. */
+export function writeOutputAndSetExitCode(stdout, status) {
+  if (stdout) process.stdout.write(stdout);
+  process.exitCode = status ?? 1;
+}
+
 function main() {
   const command = process.argv[2];
   const commandArgs = process.argv.slice(3);
@@ -271,8 +277,7 @@ function main() {
     }
   }
 
-  if (child.stdout) process.stdout.write(child.stdout);
-  process.exit(child.status ?? 1);
+  writeOutputAndSetExitCode(child.stdout, child.status);
 }
 
 if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(launcherPath)) main();

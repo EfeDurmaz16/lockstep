@@ -699,7 +699,8 @@ async function main(): Promise<void> {
       updateLock: argv.includes("--update-lock"),
     });
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatCorpusFetch(report));
-    process.exit(report.ok ? 0 : 1);
+    process.exitCode = report.ok ? 0 : 1;
+    return;
   }
   if (command === "corpus-policy-freeze") {
     if (!argv[0]) usage();
@@ -716,7 +717,8 @@ async function main(): Promise<void> {
     });
     const evidence = corpusCompileEvidence(report);
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCompile(report));
-    process.exit(corpusEvidenceExitCode(evidence));
+    process.exitCode = corpusEvidenceExitCode(evidence);
+    return;
   }
   if (command === "corpus-check") {
     if (!argv[0]) usage();
@@ -732,7 +734,8 @@ async function main(): Promise<void> {
     });
     const evidence = corpusCheckEvidence(report);
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCheck(report));
-    process.exit(corpusEvidenceExitCode(evidence));
+    process.exitCode = corpusEvidenceExitCode(evidence);
+    return;
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);
