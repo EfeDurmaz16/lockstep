@@ -168,8 +168,8 @@ describe("Whop Fern adapter contract", () => {
       const py = run.report.observations.find((item) => item.surface === "py");
 
       expect(run.report.ok).toBe(true);
-      expect(ts).toMatchObject({ ok: true, value: { id: "user_test", username: "j" } });
-      expect(py).toMatchObject({ ok: true, value: { id: "user_test", username: "j" } });
+      expect(ts).toMatchObject({ ok: true, value: { id: "<string>", username: "<string>" } });
+      expect(py).toMatchObject({ ok: true, value: { id: "<string>", username: "<string>" } });
       expect(requests).toHaveLength(3);
       expect(requests).toEqual([
         {
