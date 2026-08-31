@@ -207,6 +207,7 @@ function oracleUrlSecrets(raw: string): string[] {
     const values = [
       url.username,
       url.password,
+      ...(url.pathname === "/" ? [] : [url.pathname]),
       ...[...url.searchParams.values()],
       ...rawQuery.split("&").map((pair) => pair.includes("=") ? pair.slice(pair.indexOf("=") + 1) : ""),
       url.hash.slice(1),
@@ -246,6 +247,7 @@ function displayOracleUrl(raw: string, redactList: string[]): string {
       url.username = "redacted";
       url.password = "";
     }
+    if (url.pathname !== "/") url.pathname = "/redacted";
     for (const name of new Set(url.searchParams.keys())) url.searchParams.set(name, "redacted");
     url.hash = "";
     return redactString(url.toString(), redactList);

@@ -428,7 +428,7 @@ describe("oracle conformance mode", () => {
 
   it("redacts active-request URL diagnostics and rejects URL userinfo before I/O", async () => {
     const ir = parseOpenApi("parts", SPEC);
-    const rawUrl = "http://127.0.0.1:1?api_key=q%75erySecret&note=visibleSecret#privateSecret";
+    const rawUrl = "http://127.0.0.1:1/botpa%74hSecret/v1?api_key=q%75erySecret&note=visibleSecret#privateSecret";
     let thrown = "";
     try {
       await runOracleCheck(ir, rawUrl, {
@@ -440,7 +440,7 @@ describe("oracle conformance mode", () => {
       thrown = error instanceof Error ? error.message : String(error);
     }
     expect(thrown).toContain("is unreachable");
-    expect(thrown).not.toMatch(/q%75erySecret|querySecret|visibleSecret|privateSecret|tokenSecret|headerSecret/);
+    expect(thrown).not.toMatch(/botpa%74hSecret|botpathSecret|q%75erySecret|querySecret|visibleSecret|privateSecret|tokenSecret|headerSecret/);
 
     const withUserinfo = "http://agent:se%63ret@127.0.0.1:1?api_key=querySecret#fragmentSecret";
     await expect(runOracleCheck(ir, withUserinfo, { limit: 8 })).rejects.toThrow(
@@ -473,7 +473,7 @@ describe("oracle conformance mode", () => {
     const ir = parseOpenApi("thing", BY_ID_ONLY_SPEC);
     const report = await runOracleCheck(
       ir,
-      "https://example.test/api?access_token=secret-value&note=visible-value#private-value",
+      "https://example.test/botpa%74h-value/v1?access_token=secret-value&note=visible-value#private-value",
       { limit: 8 },
     );
 
@@ -485,9 +485,10 @@ describe("oracle conformance mode", () => {
     expect(report.lines.join("\n")).toContain("the oracle was not contacted");
     expect(report.lines.join("\n")).not.toContain("the oracle is reachable");
     expect(report.lines.join("\n")).toContain("Oracle not contacted:");
+    expect(report.oracleUrl).toContain("/redacted");
     expect(report.oracleUrl).toContain("access_token=redacted");
     expect(report.oracleUrl).toContain("note=redacted");
-    expect(JSON.stringify(report)).not.toMatch(/secret-value|visible-value|private-value/);
+    expect(JSON.stringify(report)).not.toMatch(/botpa%74h-value|botpath-value|secret-value|visible-value|private-value/);
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
   }, 40_000);
 
