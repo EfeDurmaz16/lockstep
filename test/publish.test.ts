@@ -14,10 +14,14 @@ const SPEC = (version: string) =>
   });
 
 describe("the published version comes from the spec, never a placeholder", () => {
-  it("uses the spec version when it is semver, else 0.1.0, and the override wins", () => {
+  it("uses a cross-ecosystem version, falls back from vendor labels, and validates overrides", () => {
     expect(kitVersion(parseOpenApi("a", SPEC("1.2.3")))).toBe("1.2.3");
     expect(kitVersion(parseOpenApi("b", SPEC("2026-07-29.dahlia")))).toBe("0.1.0");
+    expect(kitVersion(parseOpenApi("pre", SPEC("1.2.3-pre.4")))).toBe("1.2.3-pre.4");
+    expect(kitVersion(parseOpenApi("vendor", SPEC("1.2.3-SNAPSHOT")))).toBe("0.1.0");
+    expect(kitVersion(parseOpenApi("vendor", SPEC("1.2.3-oas3")))).toBe("0.1.0");
     expect(kitVersion(parseOpenApi("c", SPEC("1.2.3")), "9.9.9")).toBe("9.9.9");
+    expect(() => kitVersion(parseOpenApi("bad", SPEC("1.2.3")), "9.9.9-SNAPSHOT")).toThrow(/not portable/);
   });
 
   it("stamps version and license into both manifests", () => {

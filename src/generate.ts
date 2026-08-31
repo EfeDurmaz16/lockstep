@@ -1752,8 +1752,10 @@ function tsListAll(
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
+  const limitRequired = Boolean(limitKey && op.queryParams.find((param) => param.name === limitKey)?.required);
   const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}];\n` : "";
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit == null ? undefined : ${coerceNumeric("limit", limitKind)}` : "";
+  const limitValue = limitRequired ? coerceNumeric("limit", limitKind) : `limit == null ? undefined : ${coerceNumeric("limit", limitKind)}`;
+  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${limitValue}` : "";
   const shortPageStop = limitKey
     ? `      const requestedSize = Number(limit);
       if (Number.isFinite(requestedSize) && requestedSize > 0 && rows.length < requestedSize) break;
@@ -1828,8 +1830,10 @@ ${wrap}`;
     for await (const row of this.${id}(body${callQuery}, opts)) rows.push(row);
     return rows;
   }`;
+    const bodyLimitRequired = Boolean(limitKey && paginationBody?.required.includes(limitKey));
     const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}];\n` : "";
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit == null ? undefined : ${coerceNumeric("limit", limitKind)}` : "";
+    const bodyLimitValue = bodyLimitRequired ? coerceNumeric("limit", limitKind) : `limit == null ? undefined : ${coerceNumeric("limit", limitKind)}`;
+    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${bodyLimitValue}` : "";
     if (style === "page") {
       const advance = named
         ? `      const nextValue = ${named};
@@ -7936,12 +7940,17 @@ function packageDescription(api: ApiIR): string | undefined {
   return sentence.length > 160 ? `${sentence.slice(0, 157)}...` : sentence;
 }
 
-/** The published version: the spec's own version when it is semver, else 0.1.0.
+/** The published version: the spec's own version when npm and Python can both
+ *  represent it deterministically, else 0.1.0.
  *  A date-styled API version (Stripe's 2026-07-29.dahlia) is real information but
  *  not a package version; it stays visible in the README header. */
 export function kitVersion(api: ApiIR, override?: string): string {
-  if (override) return override;
-  return /^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(api.version) ? api.version : "0.1.0";
+  const portable = /^\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|preview|rc)\.\d+)?$/;
+  if (override) {
+    if (!portable.test(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
+    return override;
+  }
+  return portable.test(api.version) ? api.version : "0.1.0";
 }
 
 

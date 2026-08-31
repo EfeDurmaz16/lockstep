@@ -23,6 +23,12 @@ export const TS_TYPE_RESERVED = new Set([
   "ReadonlyArray", "Parameters", "ReturnType", "Awaited", "Iterable",
   "AsyncGenerator", "type", "interface", "enum", "namespace", "module",
   "declare", "abstract", "constructor",
+  // Generated transport code refers to these ambient Web API types. A vendor
+  // schema with the same name would change our annotations while `new URL`,
+  // `instanceof Blob`, and friends still construct the ambient runtime value.
+  "URL", "URLSearchParams", "FormData", "Blob", "ArrayBuffer", "ArrayBufferView",
+  "Request", "RequestInit", "Response", "Headers", "AbortSignal", "AbortController",
+  "ReadableStream", "TextDecoder", "TextEncoder", "DOMException",
 ]);
 
 export const PY_TYPE_RESERVED = new Set([

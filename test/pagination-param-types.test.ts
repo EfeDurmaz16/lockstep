@@ -29,4 +29,22 @@ describe("pagination coerces the injected value to the query param type", () => 
     writeGenerated(dir, { "sdk.ts": sdk });
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
+
+  it("preserves a required limit instead of widening it to undefined", () => {
+    const required = JSON.parse(SPEC) as {
+      paths: Record<string, { get: { parameters: Array<{ name: string; required?: boolean }> } }>;
+    };
+    required.paths["/things"]!.get.parameters.find((param) => param.name === "per_page")!.required = true;
+    required.paths["/things"]!.get["x-pagination" as keyof typeof required.paths["/things"]["get"]] = {
+      style: "page",
+      param: "page",
+      limitParam: "per_page",
+    } as never;
+    const sdk = generateSurfaces(parseOpenApi("required-limit", JSON.stringify(required)), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    const dir = mkdtempSync(join(tmpdir(), "pag-required-limit-"));
+    writeGenerated(dir, { "sdk.ts": sdk });
+    expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
+    expect(sdk).toContain('"per_page": limit');
+    expect(sdk).not.toContain('"per_page": limit == null ? undefined : limit');
+  });
 });

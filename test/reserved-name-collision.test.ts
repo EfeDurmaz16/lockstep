@@ -56,6 +56,27 @@ const CONFLICT_ERROR_SCHEMA = JSON.stringify({
   },
 });
 
+const WEB_RUNTIME_SCHEMAS = JSON.stringify({
+  openapi: "3.1.0",
+  info: { title: "Web runtime names", version: "1" },
+  servers: [{ url: "https://runtime.example" }],
+  paths: {
+    "/uploads": {
+      post: {
+        operationId: "createUpload",
+        requestBody: { content: { "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", format: "binary" } } } } } },
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/URL" } } } } },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      URL: { type: "object", properties: { url: { type: "string" } } },
+      Blob: { type: "string" },
+    },
+  },
+});
+
 function generate(id: string, spec: string): string {
   const dir = mkdtempSync(join(tmpdir(), `lockstep-reserved-${id}-`));
   writeGenerated(dir, generateSurfaces(parseOpenApi(`${id}.json`, spec), { sanitizeIds: true }).files);
@@ -85,5 +106,13 @@ describe("reserved-name collisions", () => {
     const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
     expect(sdk).toMatch(/export class ConflictError extends ApiError/);
     expect(sdk).toMatch(/ConflictErrorSchema/);
+  });
+
+  it("renames vendor schemas that collide with ambient Web runtime types", () => {
+    const dir = generate("web-runtime", WEB_RUNTIME_SCHEMAS);
+    assertClean(dir);
+    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
+    expect(sdk).toMatch(/URLSchema/);
+    expect(sdk).toMatch(/BlobSchema/);
   });
 });

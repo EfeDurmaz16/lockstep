@@ -58,8 +58,9 @@ describe("generated release authority", () => {
 
   it("normalizes common Python prereleases and rejects archive names it cannot prove", () => {
     expect(pythonArchiveVersion("1.2.3-beta.4")).toBe("1.2.3b4");
+    expect(pythonArchiveVersion("1.2.3-pre.2")).toBe("1.2.3rc2");
     expect(pythonArchiveVersion("1.2.3-rc.1")).toBe("1.2.3rc1");
-    expect(() => pythonArchiveVersion("1.2.3-preview.1")).toThrow(/no supported/);
+    expect(pythonArchiveVersion("1.2.3-preview.1")).toBe("1.2.3rc1");
     expect(() => pythonArchiveVersion("1.2.3+build.1")).toThrow(/no supported/);
   });
 

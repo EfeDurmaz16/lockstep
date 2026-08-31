@@ -47,7 +47,7 @@ function sdistDistribution(value: string): string {
  * Unknown prerelease labels and build metadata are rejected because guessing
  * their PEP 440 form would make an exact archive manifest untrustworthy. */
 export function pythonArchiveVersion(version: string): string {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/.exec(version);
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|pre|preview|rc)\.(\d+))?$/.exec(version);
   if (!match) throw new Error(`version ${version} has no supported deterministic Python archive form`);
   const base = `${match[1]}.${match[2]}.${match[3]}`;
   if (!match[4]) return base;
