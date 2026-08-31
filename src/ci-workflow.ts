@@ -1,4 +1,5 @@
 import type { PublishConfig } from "./project.js";
+import { ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
 
 /** Legacy sampled conformance workflow. Kept stable for audit folders and old
  * generated-kit callers while release-capable kits adopt renderReleaseWorkflow. */
@@ -106,8 +107,10 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     `          python-version: ${JSON.stringify(python)}`,
     "      - name: Install credential-free proof tools",
     "        run: |",
+    `          npm install --global --ignore-scripts --no-audit --no-fund npm@${ARTIFACT_NPM_VERSION}`,
+    `          test "$(npm --version)" = "${ARTIFACT_NPM_VERSION}"`,
     "          npm install --ignore-scripts --no-audit --no-fund",
-    "          python -m pip install --disable-pip-version-check build==1.3.0",
+    `          python -m pip install --disable-pip-version-check build==${ARTIFACT_PYTHON_BUILD_VERSION}`,
     "      - name: Verify version, tag, changelog, and IR release authority",
     "        run: |",
     "          mkdir -p .artifact-proof",

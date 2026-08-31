@@ -162,7 +162,7 @@ describe("artifact proof contract", () => {
     expect(evidence).not.toContain(`sk_${"x".repeat(32)}`);
     expect(evidence).toContain("set npm_config_cache to a writable isolated directory");
     expect(evidence.length).toBeLessThan(1_500);
-    expect(npmArgs).toContain("--ignore-scripts");
+    expect(npmArgs).toEqual(["--version"]);
   });
 
   it.each([

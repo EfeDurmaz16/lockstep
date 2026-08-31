@@ -22,6 +22,7 @@ import {
   type SdkQualityRegistry,
   type SdkSurfaceValidator,
 } from "../src/sdk-quality-gate.js";
+import { ARTIFACT_NPM_VERSION } from "../src/artifact-toolchain.js";
 
 const roots: string[] = [];
 
@@ -72,6 +73,9 @@ const artifactCommandRunner: ArtifactCommandRunner = (command, args, options) =>
     npm: { name: string; files: string[] };
     python: { distribution: string; wheelFiles: string[]; sdistFiles: string[] };
   } => JSON.parse(readFileSync(join(root, "release-manifest.json"), "utf8"));
+  if (command === "npm" && args[0] === "--version") {
+    return { status: 0, stdout: `${ARTIFACT_NPM_VERSION}\n`, stderr: "" };
+  }
   if (command === "npm" && args[0] === "pack") {
     const release = releaseAt(options.cwd);
     const destination = args[args.indexOf("--pack-destination") + 1]!;

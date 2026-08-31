@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import { ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces, type GenerateOptions } from "./generate.js";
 import { parseLockfile } from "./lockfile.js";
@@ -147,7 +148,7 @@ function runOrThrow(
     const context = sanitized.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-6)
       .map((line) => line.slice(0, 240)).join(" | ").slice(0, 1200);
     const hint = /No module named (?:build|hatchling)/i.test(raw)
-      ? "install the pinned Python build prerequisite (build==1.3.0)"
+      ? `install the pinned Python build prerequisite (build==${ARTIFACT_PYTHON_BUILD_VERSION})`
       : /npm.*(?:cache|_cacache)|cache folder.*(?:permission|root-owned)|EACCES|EPERM/i.test(raw)
         ? "set npm_config_cache to a writable isolated directory"
         : undefined;
@@ -508,11 +509,15 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
 
     prove("npm.pack.contents", () => {
       const expected = requireManifest();
+      const npmVersion = runOrThrow(runner, "npm", ["--version"], dir, env).stdout.trim();
+      if (npmVersion !== ARTIFACT_NPM_VERSION) {
+        throw new Error(`npm ${ARTIFACT_NPM_VERSION} is required for byte-reproducible tarballs, found ${npmVersion || "unknown"}`);
+      }
       const out = join(temp, "npm-pack");
       mkdirSync(out, { recursive: true });
       const result = runOrThrow(runner, "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], dir, env);
       npmPack = parsePack(result.stdout);
-      return exactContents(npmPack.files, expected.npm.files, "npm tarball");
+      return `${exactContents(npmPack.files, expected.npm.files, "npm tarball")}; npm ${npmVersion}`;
     });
 
     const consumer = join(temp, "npm-consumer");
