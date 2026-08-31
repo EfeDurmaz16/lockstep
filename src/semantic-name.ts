@@ -32,10 +32,28 @@ const AUTHORED_ROLE_VERBS: Record<Exclude<ClosedRole, "action">, readonly string
   delete: ["delete", "remove", "destroy"],
 };
 
-function singularEntity(raw: string): string {
-  if (raw.endsWith("ies")) return `${raw.slice(0, -3)}y`;
-  if (raw.endsWith("ses")) return raw.slice(0, -2);
-  if (raw.endsWith("s") && !raw.endsWith("ss")) return raw.slice(0, -1);
+const UNINFLECTED_ENTITIES = new Set(["news", "series", "species", "status"]);
+const IRREGULAR_ENTITIES = new Map([["statuses", "status"]]);
+
+function singularEntity(raw: string, operationId: string): string {
+  const lower = raw.toLowerCase();
+  if (UNINFLECTED_ENTITIES.has(lower)) return raw;
+  const irregular = IRREGULAR_ENTITIES.get(lower);
+  if (irregular) return irregular;
+  const candidates = [
+    raw,
+    ...(lower.endsWith("ies") ? [`${raw.slice(0, -3)}y`] : []),
+    ...(lower.endsWith("es") ? [raw.slice(0, -2)] : []),
+    ...(lower.endsWith("s") && !lower.endsWith("ss") ? [raw.slice(0, -1)] : []),
+  ].filter((candidate, index, all) => candidate && all.indexOf(candidate) === index);
+  const authored = operationId.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  const evidenced = candidates
+    .filter((candidate) => authored.endsWith(candidate.replace(/[^A-Za-z0-9]/g, "").toLowerCase()))
+    .sort((left, right) => right.length - left.length)[0];
+  if (evidenced) return evidenced;
+  if (lower.endsWith("ies")) return `${raw.slice(0, -3)}y`;
+  if (lower.endsWith("sses")) return raw.slice(0, -2);
+  if (lower.endsWith("s") && !lower.endsWith("ss")) return raw.slice(0, -1);
   return raw;
 }
 
@@ -64,7 +82,7 @@ function nestedCollectionName(
   if (op.stream || !parents.length || row.role === "action") return undefined;
   const resource = joinResource([parents[0]!]);
   const verb = authoredNestedVerb(row.role, op.id) ?? ROLE_LEAF[row.role];
-  const entity = row.role === "list" ? row.entity : singularEntity(row.entity);
+  const entity = row.role === "list" ? row.entity : singularEntity(row.entity, op.id);
   return { resource, method: `${camelSeg(verb)}${pascalSeg(entity)}` };
 }
 

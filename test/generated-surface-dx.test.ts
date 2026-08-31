@@ -11,6 +11,40 @@ function harbor() {
   return { api, files: generateSurfaces(api).files };
 }
 
+function nestedInflectionProbe() {
+  const response = {
+    "200": {
+      description: "ok",
+      content: { "application/json": { schema: { type: "object", additionalProperties: true } } },
+    },
+  };
+  const paths = Object.fromEntries([
+    ["releases", "Release"],
+    ["responses", "Response"],
+    ["status", "Status"],
+    ["news", "News"],
+    ["categories", "Category"],
+    ["classes", "Class"],
+  ].map(([wire, singular]) => [
+    `/projects/{project_id}/${wire}/{id}`,
+    {
+      get: {
+        operationId: `get${singular}`,
+        parameters: [
+          { name: "project_id", in: "path", required: true, schema: { type: "string" } },
+          { name: "id", in: "path", required: true, schema: { type: "string" } },
+        ],
+        responses: response,
+      },
+    },
+  ]));
+  return parseOpenApi("nested-inflection.json", JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Nested Inflection Probe", version: "1" },
+    paths,
+  }));
+}
+
 describe("generated public-surface DX", () => {
   it("keeps nested collection operations on one parent resource across every surface", () => {
     const { api, files } = harbor();
@@ -35,6 +69,29 @@ describe("generated public-surface DX", () => {
     ).some((item) => item.code === "primary.path-fragment-pseudo-resource")).toBe(false);
     expect(files["sdk.ts"]).not.toContain("ordersItems:");
     expect(files["sdk.py"]).not.toContain("self.orders_items =");
+  });
+
+  it("inflects nested entity names conservatively across every generated surface", () => {
+    const plan = buildSurfacePlan(nestedInflectionProbe());
+    const expected = new Map([
+      ["getRelease", "getRelease"],
+      ["getResponse", "getResponse"],
+      ["getStatus", "getStatus"],
+      ["getNews", "getNews"],
+      ["getCategory", "getCategory"],
+      ["getClass", "getClass"],
+    ]);
+
+    for (const operation of plan.operations) {
+      const method = expected.get(operation.operationId);
+      expect(method, operation.operationId).toBeDefined();
+      const pythonMethod = method!.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+      expect(operation.semantic.ts).toMatchObject({ resource: "projects", method });
+      expect(operation.semantic.py).toMatchObject({ resource: "projects", method: pythonMethod });
+      expect(operation.cli).toEqual({ resource: "projects", command: method });
+      expect(operation.mcp).toEqual({ resource: "projects", verb: method });
+      expect(operation.docs).toEqual({ resource: "projects", method });
+    }
   });
 
   it("uses one generated query shape across Python sync, async, raw, and pager entrypoints", () => {

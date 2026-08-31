@@ -15,6 +15,7 @@ import {
 
 const harborPath = resolve("examples/harbor/openapi.yaml");
 const whopPath = resolve("examples/whop/openapi.yaml");
+const supermemoryContainerTagsPath = resolve("test/fixtures/supermemory-container-tags.yaml");
 
 function harbor() {
   const api = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
@@ -207,6 +208,62 @@ function bodyPaginationSpec(): string {
   });
 }
 
+function describedParametersSpec(): string {
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Described Parameters", version: "1" },
+    paths: {
+      "/groups/{from}/members": {
+        post: {
+          operationId: "createGroupMember",
+          summary: "Create a group member",
+          parameters: [
+            {
+              name: "from",
+              in: "path",
+              required: true,
+              description: "Source group identifier.",
+              schema: { type: "string" },
+            },
+            {
+              name: "match",
+              in: "query",
+              required: false,
+              description: "Optional membership match.",
+              schema: { type: "string" },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["class"],
+                  properties: {
+                    class: { type: "string", description: "Membership class." },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "Created member",
+              content: {
+                "application/json": {
+                  schema: { type: "object", additionalProperties: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
 describe("public SDK quality surface", () => {
   it("emits deterministic manifests from the sold declarations and branded Python artifact", () => {
     const { api, files } = harbor();
@@ -382,6 +439,70 @@ describe("public SDK quality surface", () => {
       resource: "documents",
       method: "create_file",
     });
+  });
+
+  it("does not infer a parent from same-resource operations or a child resource", () => {
+    const api = parseOpenApi(
+      supermemoryContainerTagsPath,
+      readFileSync(supermemoryContainerTagsPath, "utf8"),
+    );
+    const naming = {
+      resources: {
+        postV3ContainerTagsMerge: "containerTagsMerge",
+        getV3ContainerTagsMergeByMergeId: "containerTagsMerge",
+      },
+    };
+    const plan = buildSurfacePlan(api, true, naming);
+    const files = generateSurfaces(api, { naming }).files;
+    const comparison = gatePublicSdkSurface(api, files, plan);
+    const primaryRefs = new Set([
+      "getV3ContainerTagsList",
+      "getV3ContainerTagsByContainerTag",
+      "patchV3ContainerTagsByContainerTag",
+      "deleteV3ContainerTagsByContainerTag",
+    ]);
+
+    expect(plan.operations.filter((row) => primaryRefs.has(row.operationId)).map((row) => row.semantic.ts.resource))
+      .toEqual(["containerTags", "containerTags", "containerTags", "containerTags"]);
+    expect(comparison.mismatches.filter((item) =>
+      primaryRefs.has(item.operationRef ?? "")
+      && item.code === "primary.path-fragment-pseudo-resource",
+    )).toEqual([]);
+  });
+
+  it("documents described Python parameters by their semantic names and rejects wire-name drift", () => {
+    const api = parseOpenApi("described-parameters.json", describedParametersSpec());
+    const files = generateSurfaces(api).files;
+    const manifest = inspectPythonPublicSurface(api, files);
+    const operation = manifest.operations.find((item) => item.operationRef === "createGroupMember")!;
+
+    expect(operation.primary.parameters.map((parameter) => parameter.name)).toEqual([
+      "from_",
+      "class_",
+      "match_",
+      "max_retries",
+      "timeout",
+      "idempotency_key",
+    ]);
+    expect(operation.primary.documentation.parameters).toEqual(["class_", "from_", "match_"]);
+    expect(comparePublicSurfaceManifest(api, manifest).mismatches).not.toContainEqual(expect.objectContaining({
+      operationRef: "createGroupMember",
+      code: "primary.documentation.parameters",
+    }));
+
+    const artifact = Object.keys(files).find((path) => path.endsWith("/__init__.py"))!;
+    const tampered = {
+      ...files,
+      [artifact]: files[artifact]!.replaceAll("            class_: Membership class.", "            class: Membership class."),
+    };
+    expect(tampered[artifact]).not.toBe(files[artifact]);
+    const drifted = inspectPythonPublicSurface(api, tampered);
+    expect(comparePublicSurfaceManifest(api, drifted).mismatches).toContainEqual(expect.objectContaining({
+      operationRef: "createGroupMember",
+      code: "primary.documentation.parameters",
+      expected: ["class_", "from_", "match_"],
+      actual: ["class", "from_", "match_"],
+    }));
   });
 
   it("accepts one named TypeScript request object for body and query inputs", () => {

@@ -880,7 +880,7 @@ function inspectPythonMethod(ast: PythonAstManifest, className: string, methodNa
       parameterSection = true;
       continue;
     }
-    if (/^[A-Z][A-Za-z ]*:$/.test(trimmed)) {
+    if (/^[A-Z][A-Za-z ]*:/.test(trimmed)) {
       parameterSection = false;
       continue;
     }
@@ -1289,8 +1289,13 @@ function stableParentResource(
   const pathStart = pathWords.indexOf(words[0]!);
   if (pathStart < 0 || !wordsStartWith(pathWords.slice(pathStart), words)) return undefined;
   const otherResources = sortedUnique(rows
-    .filter((candidate) => candidate !== row)
-    .map((candidate) => semanticResource(candidate, language)));
+    .map((candidate) => semanticResource(candidate, language))
+    .filter((candidate) => {
+      const candidateWords = identifierWords(candidate);
+      // Repeated operations on this resource and deeper children cannot prove
+      // that the first word is itself a stable parent resource.
+      return !wordsStartWith(candidateWords, words);
+    }));
   for (let length = words.length - 1; length > 0; length -= 1) {
     const prefix = words.slice(0, length);
     const exact = otherResources.find((candidate) => {
@@ -1455,7 +1460,11 @@ export function comparePublicSurfaceManifest(
     }
     const expectedDocumentedParameters = documentedParameterNames(api, row.op, actual.primary);
     const missingDocumentedParameters = expectedDocumentedParameters.filter((name) => !actual.primary.documentation.parameters.includes(name));
-    if (missingDocumentedParameters.length) {
+    const actualParameterNames = new Set(actual.primary.parameters.map((parameter) => parameter.name));
+    const invalidDocumentedParameters = manifest.language === "python"
+      ? actual.primary.documentation.parameters.filter((name) => !actualParameterNames.has(name))
+      : [];
+    if (missingDocumentedParameters.length || invalidDocumentedParameters.length) {
       mismatch(mismatches, manifest.language, "primary.documentation.parameters", expectedDocumentedParameters, actual.primary.documentation.parameters, row.ref);
     }
     if (isExpectedPageable(api, row.op) && !actual.capabilities.pagination.present) {

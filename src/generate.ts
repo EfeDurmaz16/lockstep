@@ -1305,6 +1305,12 @@ function escapePyDoc(raw: string): string {
   return raw.replace(/\s+/g, " ").replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').trim();
 }
 
+interface PythonDocParameter {
+  name: string;
+  wire: string;
+  description?: string;
+}
+
 function lockDocsFor(op: Operation, lock?: Lockfile, style?: GenerateStyle): LockDocs | undefined {
   if (!lock) return undefined;
   const unit = lookupUnit(lock, operationUnitKey(op.method, op.path, op.id), operationSourceHash(op));
@@ -1314,7 +1320,12 @@ function lockDocsFor(op: Operation, lock?: Lockfile, style?: GenerateStyle): Loc
   return unit.docs;
 }
 
-function pyDoc(op: Operation | string, fullDocs = false, lockDocs?: LockDocs): string {
+function pyDoc(
+  op: Operation | string,
+  fullDocs = false,
+  lockDocs?: LockDocs,
+  parameters: readonly PythonDocParameter[] = [],
+): string {
   if (typeof op === "string") {
     const line = escapePyDoc(op) || "Generated operation.";
     return `        """${line}"""\n`;
@@ -1327,8 +1338,84 @@ function pyDoc(op: Operation | string, fullDocs = false, lockDocs?: LockDocs): s
   if (description && escapePyDoc(description) && escapePyDoc(description) !== summary) {
     parts.push("", escapePyDoc(description));
   }
+  const documented = parameters.flatMap((parameter) => {
+    const description = lockDocs?.params?.[parameter.wire]
+      ?? lockDocs?.params?.[parameter.name]
+      ?? (fullDocs ? parameter.description : undefined);
+    return description?.trim()
+      ? [`    ${parameter.name}: ${escapePyDoc(description)}`]
+      : [];
+  });
+  if (documented.length) parts.push("", "Args:", ...documented);
   parts.push("", `Returns: ${escapePyDoc(ret)}`);
   return `        """${parts.join("\n        ")}\n        """\n`;
+}
+
+function groupedPythonDescription(params: readonly { name: string; description?: string }[]): string | undefined {
+  const descriptions = params.flatMap((param) =>
+    param.description?.trim() ? [`${param.name}: ${param.description.trim()}`] : [],
+  );
+  return descriptions.length ? descriptions.join(" ") : undefined;
+}
+
+function pythonWireDocParameters(
+  api: ApiIR,
+  op: Operation,
+  pathNames: readonly string[],
+): PythonDocParameter[] {
+  const body = op.body ? resolveSchema(op.body, api.schemas) : undefined;
+  return [
+    ...op.pathParams.map((param, index) => ({
+      name: pathNames[index] ?? param.name,
+      wire: param.name,
+      description: param.description,
+    })),
+    ...(op.body ? [{
+      name: "body",
+      wire: "body",
+      description: body?.kind === "object"
+        ? groupedPythonDescription(Object.entries(body.descriptions ?? {}).map(([name, description]) => ({ name, description })))
+        : undefined,
+    }] : []),
+    ...(op.queryParams.length ? [{ name: "query", wire: "query", description: groupedPythonDescription(op.queryParams) }] : []),
+    ...(op.headerParams.length ? [{ name: "headers", wire: "headers", description: groupedPythonDescription(op.headerParams) }] : []),
+    ...(op.cookieParams.length ? [{ name: "cookies", wire: "cookies", description: groupedPythonDescription(op.cookieParams) }] : []),
+  ];
+}
+
+function pythonSemanticDocParameters(
+  api: ApiIR,
+  op: Operation,
+  inputs: PythonSemanticInputPlan,
+): PythonDocParameter[] {
+  const body = op.body ? resolveSchema(op.body, api.schemas) : undefined;
+  const bodyDescriptions = body?.kind === "object" ? body.descriptions ?? {} : {};
+  const described = (
+    params: readonly { name: string; description?: string }[],
+    planned: readonly PythonSemanticFieldPlan[],
+  ): PythonDocParameter[] => params.map((param, index) => ({
+    name: planned[index]?.name ?? param.name,
+    wire: param.name,
+    description: param.description,
+  }));
+  return [
+    ...described(op.pathParams, inputs.path),
+    ...(inputs.body?.kind === "value" ? [{ name: inputs.body.name, wire: "body" }] : []),
+    ...(inputs.body?.kind === "fields" ? [
+      ...inputs.body.fields.map((field) => ({
+        name: field.name,
+        wire: field.wire,
+        description: bodyDescriptions[field.wire],
+      })),
+      ...(inputs.body.bodySelector ? [{ name: inputs.body.bodySelector.name, wire: "body" }] : []),
+    ] : []),
+    ...described(op.queryParams, inputs.query),
+    ...described(
+      op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER),
+      inputs.headers,
+    ),
+    ...described(op.cookieParams, inputs.cookies),
+  ];
 }
 
 function tsProp(name: string): string {
@@ -3647,7 +3734,7 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
             : "";
         pyErrorType(op, opAlias);
         return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        data = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${queryArg}, ${op.idempotent ? "True" : "False"}${extraArgs}${op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : ""}${op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : ""}${op.stream ? `, accept=${JSON.stringify("text/event-stream")}` : op.successMediaType ? `, accept=${JSON.stringify(op.successMediaType)}` : ""}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
 ${qualifiesForValidation(op) ? `        if self._validate:
             _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
 ` : ""}${lie}        return data`;
@@ -3952,7 +4039,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
       ];
       const ret = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
       return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ${ret}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        return ${asyncMode ? "await " : ""}self._client.${raw}(${names.join(", ")})`;
     }));
     return `class ${apiClass}:
     """Exact operation-level compatibility surface."""
@@ -3990,7 +4077,7 @@ ${members.join("\n\n")}`;
         ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        return ${validated}`
         : `${setup}        return ${call}`;
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}${body}`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -4076,7 +4163,7 @@ ${members.join("\n\n")}`;
       ];
       const resultType = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
       return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        token = _CAPTURED_RESPONSE.set(None)
         try:
             data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${names.join(", ")})
             return _captured_with_data(data)
@@ -4112,7 +4199,7 @@ ${members.join("\n\n")}`;
       const positional = publicNames.slice(0, op.pathParams.length);
       const keyword = publicNames.slice(op.pathParams.length).map((name) => `${name}=${name}`);
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}        token = _CAPTURED_RESPONSE.set(None)
         try:
             data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
             return _captured_with_data(data)
