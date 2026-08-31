@@ -767,7 +767,16 @@ function evaluateKit(
       if (options.mode === "fixture") {
         if (!expected?.artifactProof) throw new Error("fixture mode requires a promotion artifact proof expectation");
         if (proof.proofSha256 !== expected.artifactProof.proofSha256) {
-          throw new Error("executed artifact proof differs from the reviewed promotion proof");
+          const expectedHashes = expected.artifactProof.report.artifacts?.sha256 ?? {};
+          const actualHashes = proof.report.artifacts?.sha256 ?? {};
+          const paths = [...new Set([...Object.keys(expectedHashes), ...Object.keys(actualHashes)])].sort(compareText);
+          const archiveDiff = paths
+            .filter((path) => expectedHashes[path] !== actualHashes[path])
+            .map((path) => `${path} expected ${expectedHashes[path] ?? "missing"} actual ${actualHashes[path] ?? "missing"}`);
+          const detail = archiveDiff.length
+            ? archiveDiff.join("; ")
+            : `proof expected ${expected.artifactProof.proofSha256} actual ${proof.proofSha256}`;
+          throw new Error(`executed artifact proof differs from the reviewed promotion proof: ${detail}`);
         }
       }
       record(passedCheck("cold.proof", evidence));

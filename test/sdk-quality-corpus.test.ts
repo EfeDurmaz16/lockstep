@@ -14,7 +14,10 @@ describe("tracked SDK quality corpus", () => {
 
   it("replays every tracked golden with unchanged IDs and deterministic trees", () => {
     const report = runSdkQualityGate(resolve("."));
-    expect(report.ok).toBe(true);
+    const failures = report.kits.flatMap((kit) => kit.checks
+      .filter((check) => check.status !== "passed")
+      .map((check) => `${kit.id}:${check.id}:${check.evidence}`));
+    expect(report.ok, failures.join("\n")).toBe(true);
     expect(report.corpus).toMatchObject({ registry: 7, golden: 7, addedIds: [], removedIds: [] });
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);

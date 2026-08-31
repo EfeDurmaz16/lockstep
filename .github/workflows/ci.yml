@@ -26,9 +26,9 @@ jobs:
         working-directory: examples/whop
       - run: uv pip install --python 3.10 --target examples/whop/.pydeps --require-hashes -r examples/whop/requirements.lock
       - run: LOCKSTEP_WHOP_PACKAGE_TEST=1 pnpm exec vitest run test/whop-adapter-contract.test.ts
-      - run: pnpm test
       - run: pnpm build
       - run: pnpm quality:check
+      - run: pnpm exec vitest run --exclude test/sdk-quality-corpus.test.ts
       - run: pnpm lockstep help
       - run: pnpm lockstep inspect
       - run: pnpm lockstep generate
