@@ -614,12 +614,12 @@ describe("AGENTS.md surface map fidelity", () => {
     const agents = generateSurfaces(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
     expect(agents).toMatch(/- customers: list\(\), create\(body\), get\(id\), update\(id, body\)/);
     expect(agents).not.toMatch(/- customers:.*paginate/);
-    expect(agents).toMatch(/- orders:.*paginate\(query\?\) \[async iterator\]/);
+    expect(agents).toMatch(/- orders:.*paginate\(query\?, opts\?\) \[async iterator\]/);
     const required = JSON.stringify({
       openapi: "3.0.3", info: { title: "R", version: "1" }, servers: [{ url: "https://r.example" }],
       paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "start", in: "query", required: true, schema: { type: "string" } }, { name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
     });
     const req = generateSurfaces(parseOpenApi("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    expect(req).toMatch(/paginate\w*\(query\) \[async iterator\]/);
+    expect(req).toMatch(/paginate\w*\(query, opts\?\) \[async iterator\]/);
   });
 });

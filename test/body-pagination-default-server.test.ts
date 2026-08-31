@@ -145,6 +145,70 @@ function spec(baseUrl: string): string {
   });
 }
 
+function pagerDxSpec(baseUrl: string): string {
+  const page = {
+    description: "page",
+    content: {
+      "application/json": {
+        schema: {
+          type: "object",
+          required: ["things", "pagination"],
+          properties: {
+            things: { type: "array", items: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
+            pagination: {
+              type: "object",
+              required: ["currentPage", "totalPages"],
+              properties: { currentPage: { type: "integer" }, totalPages: { type: "integer" } },
+            },
+          },
+        },
+      },
+    },
+  };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Pager DX", version: "1.0.0" },
+    servers: [{ url: baseUrl }],
+    paths: {
+      "/string-things/list": {
+        post: {
+          tags: ["StringThings"],
+          operationId: "listStringThings",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["filter"],
+                  properties: {
+                    filter: { type: "string" },
+                    page: { type: "string" },
+                    limit: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": page },
+        },
+      },
+      "/controlled": {
+        get: {
+          tags: ["Controlled"],
+          operationId: "listControlled",
+          parameters: [
+            { name: "scope", in: "query", required: true, schema: { type: "string" } },
+            { name: "page", in: "query", schema: { type: "integer" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+          ],
+          responses: { "200": page, "503": { description: "retry" } },
+        },
+      },
+    },
+  });
+}
+
 describe("body pagination and client server defaults", () => {
   it("walks declared JSON-body pages in TS and Python without mutating caller input", async () => {
     const bodies: Array<Record<string, unknown>> = [];
@@ -153,6 +217,11 @@ describe("body pagination and client server defaults", () => {
         const body = await requestBody(request);
         bodies.push(body);
         const page = Number(body.page ?? 1);
+        if (page > 2) {
+          response.writeHead(400, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: "terminal page requested twice" }));
+          return;
+        }
         const ids = page === 1 ? ["one", "two"] : page === 2 ? ["three"] : [];
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify({ things: ids.map((id) => ({ id })), pagination: { currentPage: page, totalPages: 2 } }));
@@ -165,7 +234,15 @@ describe("body pagination and client server defaults", () => {
       const ir = parseOpenApi("body-pages.json", spec(server.url));
       const list = ir.resources.flatMap((resource) => resource.operations).find((operation) => operation.id === "listThings");
       const single = ir.resources.flatMap((resource) => resource.operations).find((operation) => operation.id === "listSingles");
-      expect(list?.pagination).toEqual({ style: "page", param: "page", location: "body", limitParam: "limit", itemsPath: "$.things" });
+      expect(list?.pagination).toEqual({
+        style: "page",
+        param: "page",
+        location: "body",
+        limitParam: "limit",
+        itemsPath: "$.things",
+        currentPagePath: "$.pagination.currentPage",
+        totalPagesPath: "$.pagination.totalPages",
+      });
       expect(single?.pagination).toBeUndefined();
       const proposed = proposeScenarios(ir).find((scenario) => scenario.reason === "pagination");
       expect(proposed?.steps.map((step) => step.body)).toEqual([
@@ -183,20 +260,20 @@ describe("body pagination and client server defaults", () => {
       expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
 
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new (options?: { baseUrl?: string }) => {
-        things: { paginate(body: { filter: string; page?: number; limit?: number }): AsyncIterable<{ id: string }> };
+        things: { paginate(body: { filter: string; page?: number; limit?: number }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
       }>;
       const Client = mod[clientClassName(ir)];
       const input = { filter: "keep", limit: 2 };
       const tsRows: string[] = [];
-      for await (const row of new Client().things.paginate(input)) tsRows.push(row.id);
+      for await (const row of new Client().things.paginate(input, { timeout: 1_000 })) tsRows.push(row.id);
       expect(tsRows).toEqual(["one", "two", "three"]);
       expect(input).toEqual({ filter: "keep", limit: 2 });
 
-      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nbody = {"filter": "keep", "limit": 2}\nsync_rows = [row["id"] for row in sdk.${clientClassName(ir)}().things.paginate(body)]\nasync def main():\n    client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in client.things.paginate(body)]\n    await client.aclose()\n    return rows\nprint(json.dumps({"sync": sync_rows, "async": asyncio.run(main()), "body": body}))\n`, { ...process.env, LOCKSTEP_BASE_URL: "" });
+      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nbody = {"filter": "keep", "limit": 2}\nsync_rows = [row["id"] for row in sdk.${clientClassName(ir)}().things.paginate(body, timeout=1.0)]\nasync def main():\n    client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in client.things.paginate(body, timeout=1.0)]\n    await client.aclose()\n    return rows\nprint(json.dumps({"sync": sync_rows, "async": asyncio.run(main()), "body": body}))\n`, { ...process.env, LOCKSTEP_BASE_URL: "" });
       expect(py.status, py.stderr).toBe(0);
       expect(JSON.parse(py.stdout)).toEqual({ sync: ["one", "two", "three"], async: ["one", "two", "three"], body: input });
       expect(bodies.every((body) => body.filter === "keep" && body.limit === 2)).toBe(true);
-      expect(new Set(bodies.map((body) => Number(body.page)))).toEqual(new Set([1, 2, 3]));
+      expect(new Set(bodies.map((body) => Number(body.page)))).toEqual(new Set([1, 2]));
 
       const reference = await startReferenceServer(ir);
       try {
@@ -206,6 +283,82 @@ describe("body pagination and client server defaults", () => {
       } finally {
         await reference.close();
       }
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+
+  it("keeps declared body scalar types and applies per-walk controls on real requests", async () => {
+    const bodyRequests: Array<Record<string, unknown>> = [];
+    const attempts = new Map<string, number>();
+    const server = await listen(async (request, response) => {
+      if (request.url === "/string-things/list") {
+        const body = await requestBody(request);
+        bodyRequests.push(body);
+        if (typeof body.page !== "string" || typeof body.limit !== "string") {
+          response.writeHead(422, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: "page and limit must be strings" }));
+          return;
+        }
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ things: [{ id: `body-${body.page}` }], pagination: { currentPage: 1, totalPages: 1 } }));
+        return;
+      }
+      const url = new URL(request.url ?? "/", "http://local");
+      if (url.pathname === "/controlled") {
+        const scope = url.searchParams.get("scope") ?? "missing";
+        const key = `${scope}:${url.searchParams.get("page") ?? "1"}`;
+        const count = (attempts.get(key) ?? 0) + 1;
+        attempts.set(key, count);
+        if (count === 1) {
+          response.writeHead(503, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: "retry once" }));
+          return;
+        }
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ things: [{ id: scope }], pagination: { currentPage: 1, totalPages: 1 } }));
+        return;
+      }
+      response.writeHead(404).end();
+    });
+    try {
+      const ir = parseOpenApi("pager-dx.json", pagerDxSpec(server.url));
+      const files = generateSurfaces(ir).files;
+      const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-dx-"));
+      writeGenerated(dir, files);
+      expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
+
+      const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new () => {
+        stringThings: { paginate(body: { filter: string; page?: string; limit?: string }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
+        controlled: { paginate(query: { scope: string; page?: number; limit?: number }, opts?: { maxRetries?: number; timeout?: number; signal?: AbortSignal }): AsyncIterable<{ id: string }> };
+      }>;
+      const Client = mod[clientClassName(ir)];
+      const client = new Client();
+      const bodyRows: string[] = [];
+      for await (const row of client.stringThings.paginate({ filter: "kept", limit: "2" }, { timeout: 10_000 })) bodyRows.push(row.id);
+      expect(bodyRows).toEqual(["body-1"]);
+      const controlledRows: string[] = [];
+      for await (const row of client.controlled.paginate({ scope: "ts", limit: 1 }, { maxRetries: 1, timeout: 10_000 })) controlledRows.push(row.id);
+      expect(controlledRows).toEqual(["ts"]);
+      const controller = new AbortController();
+      controller.abort("stop");
+      let aborted = "";
+      try {
+        for await (const _row of client.controlled.paginate({ scope: "aborted" }, { signal: controller.signal })) void _row;
+      } catch (cause) {
+        aborted = cause instanceof Error ? cause.message : String(cause);
+      }
+      expect(aborted).toMatch(/aborted/i);
+
+      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nclient = sdk.${clientClassName(ir)}()\nbody = {"filter": "kept", "limit": "2"}\nbody_rows = [row["id"] for row in client.string_things.paginate(body, timeout=10.0)]\nsync_rows = [row["id"] for row in client.controlled.paginate(query={"scope": "py-sync", "limit": 1}, max_retries=1, timeout=10.0)]\nclient.close()\nasync def main():\n    async_client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in async_client.controlled.paginate(query={"scope": "py-async", "limit": 1}, max_retries=1, timeout=10.0)]\n    await async_client.aclose()\n    return rows\nprint(json.dumps({"body": body_rows, "sync": sync_rows, "async": asyncio.run(main())}))\n`);
+      expect(py.status, py.stderr).toBe(0);
+      expect(JSON.parse(py.stdout)).toEqual({ body: ["body-1"], sync: ["py-sync"], async: ["py-async"] });
+      expect(bodyRequests.length).toBe(2);
+      expect(bodyRequests.every((body) => typeof body.page === "string" && typeof body.limit === "string")).toBe(true);
+      expect(attempts.get("ts:1")).toBe(2);
+      expect(attempts.get("py-sync:1")).toBe(2);
+      expect(attempts.get("py-async:1")).toBe(2);
+      expect(attempts.has("aborted:1")).toBe(false);
     } finally {
       await server.close();
     }

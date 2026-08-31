@@ -1280,6 +1280,31 @@ function tsListItemType(op: Operation, api: ApiIR, aliases: Map<string, string>,
   return current.kind === "array" ? tsType(current.items, aliases, false, row && nestHoist(row, "Item")) : "unknown";
 }
 
+function pyListItemType(
+  op: Operation,
+  api: ApiIR,
+  aliases: Map<string, string>,
+  pep604: boolean,
+  hoist?: Hoist,
+): string {
+  const success = resolveSchema(op.success, api.schemas);
+  const itemsPath = op.pagination?.itemsPath ?? (success.kind === "array" ? "$" : "$.data");
+  let row = hoist;
+  if (itemsPath === "$") {
+    return success.kind === "array" ? pyType(success.items, aliases, false, pep604, false, undefined, row && nestHoist(row, "Item")) : "object";
+  }
+  let current = success;
+  for (const segment of pathSegments(itemsPath)) {
+    const field = asObject(current, api.schemas)?.properties[segment];
+    if (!field) return "object";
+    current = resolveSchema(field, api.schemas);
+    row = row && nestHoist(row, pascalTypeName(segment));
+  }
+  return current.kind === "array"
+    ? pyType(current.items, aliases, false, pep604, false, undefined, row && nestHoist(row, "Item"))
+    : "object";
+}
+
 function docText(raw: string): string {
   return raw.replace(/\s+/g, " ").replace(/\*\//g, "* /").trim();
 }
@@ -1481,6 +1506,39 @@ function tsSurfaceExample(resourceName: string, alias: string, op: Operation): s
   return `await client.${member}(${args.join(", ")})`;
 }
 
+function tsExampleValue(schema: Schema): string {
+  if (schema.kind === "string") return schema.enum?.[0] ? JSON.stringify(schema.enum[0]) : '"..."';
+  if (schema.kind === "number" || schema.kind === "integer") return "1";
+  if (schema.kind === "boolean") return "false";
+  if (schema.kind === "array") return "[]";
+  if (schema.kind === "object") {
+    const fields = schema.required.flatMap((name) => {
+      const field = schema.properties[name];
+      return field ? [`${JSON.stringify(name)}: ${tsExampleValue(field)}`] : [];
+    });
+    return `{ ${fields.join(", ")} }`;
+  }
+  return "undefined as never";
+}
+
+function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean): string {
+  const member = tsMember(resourceName, alias);
+  const args: string[] = [];
+  const queryRequired = op.queryParams.some((param) => param.required);
+  if (op.pagination?.location === "body") {
+    const body = op.body?.kind === "object" ? op.body : undefined;
+    const bodyRequired = Boolean(body?.required.length);
+    if (bodyRequired || queryRequired) args.push(body ? tsExampleValue(body) : "undefined as never");
+    if (queryRequired) {
+      args.push(`{ ${op.queryParams.filter((param) => param.required).map((param) => `${JSON.stringify(param.name)}: ${tsExampleValue(param.schema)}`).join(", ")} }`);
+    }
+  } else if (queryRequired) {
+    args.push(`{ ${op.queryParams.filter((param) => param.required).map((param) => `${JSON.stringify(param.name)}: ${tsExampleValue(param.schema)}`).join(", ")} }`);
+  }
+  const call = `client.${member}(${args.join(", ")})`;
+  return deprecated ? `const rows = await ${call};` : `for await (const row of ${call}) {}`;
+}
+
 /** A key must be a stable id the caller owns, so the placeholder is one. */
 function exampleHeaderValue(name: string): string {
   return name.toLowerCase() === IDEMPOTENCY_HEADER ? '"your-stable-request-id"' : '"..."';
@@ -1554,7 +1612,11 @@ function tsPagerDoc(
   lockDocs?: LockDocs,
 ): string {
   const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
-  const pagerDocs = lockDocs ? { ...lockDocs, summary } : undefined;
+  const pagerDocs: LockDocs = {
+    ...lockDocs,
+    summary,
+    example: lockDocs?.example ?? tsPagerExample(resourceName, alias, op, deprecated),
+  };
   const body = tsSurfaceDoc(
     { name: resourceName, singular: resourceName, operations: [op] },
     alias,
@@ -1564,9 +1626,7 @@ function tsPagerDoc(
     pagerDocs,
   );
   if (!deprecated) return body;
-  return body
-    .replace("  /**\n", `  /**\n  * Every row across every page, collected into one array (buffered in memory). ${PAGER_PRIMARY.js} streams the same rows.\n`)
-    .replace(/for await \(const row of (client\.[^)]*\([^)]*\))\) \{\}/, "const rows = await $1;");
+  return body.replace("  /**\n", `  /**\n  * Every row across every page, collected into one array (buffered in memory). ${PAGER_PRIMARY.js} streams the same rows.\n`);
 }
 
 /** "$.pagination.next_cursor" -> "page?.pagination?.next_cursor" */
@@ -1740,15 +1800,31 @@ ${wrap}`;
   // paper over spec-versus-wire drift, which is the thing lockstep is supposed to report.
   const next = named ?? "looseNext(page)";
   const pageQuery = queryType ?? "Record<string, string | number | boolean | undefined>";
+  const terminal = op.pagination?.currentPagePath && op.pagination.totalPagesPath
+    ? `      const declaredCurrentPage = Number(${tsPathRead(op.pagination.currentPagePath)});
+      const declaredTotalPages = Number(${tsPathRead(op.pagination.totalPagesPath)});
+      if (Number.isFinite(declaredCurrentPage) && Number.isFinite(declaredTotalPages) && declaredCurrentPage >= declaredTotalPages) break;
+`
+    : "";
+  const pageCall = (body: string | undefined, query: string | undefined): string => {
+    const args: string[] = [];
+    if (op.body) args.push(body ?? "undefined");
+    if (op.queryParams.length) args.push(query ?? "undefined");
+    if (op.headerParams.length) args.push("undefined");
+    if (op.cookieParams.length) args.push("undefined");
+    args.push("opts");
+    return `this.${list}(${args.join(", ")})`;
+  };
   if (op.pagination.location === "body") {
     const bodyType = bodyTypeName ?? "Record<string, unknown>";
     const bodyRequired = Boolean(paginationBody?.required.length);
-    const bodyDefault = bodyRequired ? "" : " = {}";
-    const extraQuery = queryType ? `, query?: ${queryType}` : "";
+    const bodyQueryRequired = op.queryParams.some((param) => param.required);
+    const bodyDefault = bodyRequired || bodyQueryRequired ? "" : " = {}";
+    const extraQuery = queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : "";
     const callQuery = queryType ? ", query" : "";
-    const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(body: ${bodyType}${bodyDefault}${extraQuery}): Promise<Array<${item}>> {
+    const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(body: ${bodyType}${bodyDefault}${extraQuery}, opts?: RequestOptions): Promise<Array<${item}>> {
     const rows: Array<${item}> = [];
-    for await (const row of this.${id}(body${callQuery})) rows.push(row);
+    for await (const row of this.${id}(body${callQuery}, opts)) rows.push(row);
     return rows;
   }`;
     const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
@@ -1762,28 +1838,28 @@ ${wrap}`;
       pageNo = nextPage;`
         : `      if (rows.length === 0) break;
       pageNo += 1;`;
-      return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}): AsyncGenerator<${item}> {
+      return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}, opts?: RequestOptions): AsyncGenerator<${item}> {
     const template = { ...body };
     let pageNo = Number(body[${JSON.stringify(cursorKey)}] ?? 1);
     if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
 ${bodyLimitRead}    for (;;) {
       const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${bodyLimitArg} };
-      const page = await this.${list}(requestBody${callQuery});
+      const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
       for (const row of rows) yield row;
-${advance}
+${terminal}${advance}
     }
   }
 
 ${pageWrap}`;
     }
     if (style === "offset") {
-      return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}): AsyncGenerator<${item}> {
+      return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}, opts?: RequestOptions): AsyncGenerator<${item}> {
     const template = { ...body };
     let offset = Number(body[${JSON.stringify(cursorKey)}] ?? 0) || 0;
 ${bodyLimitRead}    for (;;) {
       const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${bodyLimitArg} };
-      const page = await this.${list}(requestBody${callQuery});
+      const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
       for (const row of rows) yield row;
       const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
@@ -1795,13 +1871,13 @@ ${shortPageStop}      offset += rows.length;
 
 ${pageWrap}`;
     }
-    return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}, opts?: RequestOptions): AsyncGenerator<${item}> {
     const template = { ...body };
     let cursor: string | number | undefined = body[${JSON.stringify(cursorKey)}] as string | number | undefined;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
 ${bodyLimitRead}    for (;;) {
       const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${bodyLimitArg} };
-      const page = await this.${list}(requestBody${callQuery});
+      const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
       for (const row of rows) yield row;
       const next: unknown = ${next};
@@ -1815,9 +1891,9 @@ ${bodyLimitRead}    for (;;) {
 
 ${pageWrap}`;
   }
-  const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(query${queryOptional}: ${pageQuery}): Promise<Array<${item}>> {
+  const pageWrap = `${deprecatedDoc}  async ${deprecatedId}(query${queryOptional}: ${pageQuery}, opts?: RequestOptions): Promise<Array<${item}>> {
     const rows: Array<${item}> = [];
-    for await (const row of this.${id}(query)) rows.push(row);
+    for await (const row of this.${id}(query, opts)) rows.push(row);
     return rows;
   }`;
   if (style === "page") {
@@ -1831,13 +1907,13 @@ ${pageWrap}`;
       // requested value returns a short-but-full page with more to come.
       : `      if (rows.length === 0) break;
       pageNo += 1;`;
-    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}, opts?: RequestOptions): AsyncGenerator<${item}> {
     let q = { ...query };
     let pageNo = Number(query[${JSON.stringify(cursorKey)}] ?? 1);
     if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} };
-      const page = await this.${list}(requestQuery);
+      const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
       for (const row of rows) yield row;
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
@@ -1850,7 +1926,7 @@ ${limitRead}    for (;;) {
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
         continue;
       }
-${advance}
+${terminal}${advance}
     }
   }
 
@@ -1861,12 +1937,12 @@ ${pageWrap}`;
     // itself, by the rows it saw. Treating the offset param as a cursor (the old
     // fallthrough) never advanced and ended every walk on page one. Stops on an
     // empty page, and on a short page when the request carried a limit.
-    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
+    return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}, opts?: RequestOptions): AsyncGenerator<${item}> {
     let q = { ...query };
     let offset = Number(query[${JSON.stringify(cursorKey)}] ?? 0) || 0;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} };
-      const page = await this.${list}(requestQuery);
+      const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
       for (const row of rows) yield row;
       // An explicit next: null (or "") is the wire saying done. Absence says nothing
@@ -1889,13 +1965,13 @@ ${shortPageStop}      offset += rows.length;
 
 ${pageWrap}`;
   }
-  return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
+  return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}, opts?: RequestOptions): AsyncGenerator<${item}> {
     let q = { ...query };
     let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
-      const page = await this.${list}(requestQuery);
+      const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
       for (const row of rows) yield row;
       let next: unknown = ${next};
@@ -1922,6 +1998,7 @@ ${pageWrap}`;
 function pyListAllFn(
   op: Operation,
   api: ApiIR,
+  typeAliases: Map<string, string>,
   sanitize: boolean,
   ids: Map<string, string>,
   resourceName: string,
@@ -1929,6 +2006,7 @@ function pyListAllFn(
   bodyTypeName?: string,
   queryTypeName?: string,
   asyncMode = false,
+  hoist?: Hoist,
 ): string {
   const id = pagerMethodId(op, "py", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "py", sanitize, ids, resourceName, "deprecated");
@@ -1937,8 +2015,17 @@ function pyListAllFn(
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam;
+  const paginationBody = op.pagination?.location === "body" ? asObject(op.body ?? { kind: "any" }, api.schemas) : undefined;
+  const kindOf = (name: string): "string" | "integer" | "number" | "boolean" | undefined => {
+    const schema = paginationBody?.properties[name] ?? op.queryParams.find((param) => param.name === name)?.schema;
+    return schema ? scalarKind(schema, api.schemas) : undefined;
+  };
+  const pyCoerce = (expr: string, kind: ReturnType<typeof kindOf>): string =>
+    kind === "string" ? `str(${expr})` : kind === "integer" ? `int(${expr})` : kind === "number" ? `float(${expr})` : expr;
+  const cursorKind = kindOf(cursorKey);
+  const limitKind = limitKey ? kindOf(limitKey) : undefined;
   const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
-  const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
+  const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${pyCoerce("limit", limitKind)}` : "";
   const pyShortPageStop = limitKey
     ? `
             try:
@@ -1956,9 +2043,25 @@ function pyListAllFn(
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
-  const queryArg = `query: ${pyOptional(queryTypeName ?? "dict[str, object]", pep604)} = None`;
+  const queryRequired = op.queryParams.some((param) => param.required);
+  const queryType = queryTypeName ?? "dict[str, object]";
+  const queryArg = queryRequired ? `query: ${queryType}` : `query: ${pyOptional(queryType, pep604)} = None`;
+  const controls = `max_retries: ${pyOptional("int", pep604)} = None, timeout: ${pyOptional("float", pep604)} = None`;
+  const callControls = ", max_retries=max_retries, timeout=timeout";
   const def = asyncMode ? "async def" : "def";
-  const iteratorType = asyncMode ? "AsyncIterator[object]" : "Iterator[object]";
+  const item = pyListItemType(op, api, typeAliases, pep604, hoist);
+  const iteratorType = asyncMode ? `AsyncIterator[${item}]` : `Iterator[${item}]`;
+  const pyTerminal = op.pagination?.currentPagePath && op.pagination.totalPagesPath
+    ? `            try:
+                declared_current_page = int(${pyPathRead(op.pagination.currentPagePath)})
+                declared_total_pages = int(${pyPathRead(op.pagination.totalPagesPath)})
+            except (TypeError, ValueError):
+                pass
+            else:
+                if declared_current_page >= declared_total_pages:
+                    break
+`
+    : "";
   const awaitList = asyncMode ? "await " : "";
   const yieldRows = (indent: number) => {
     const pad = " ".repeat(indent);
@@ -1968,21 +2071,22 @@ function pyListAllFn(
     const bodyObject = asObject(op.body ?? { kind: "any" }, api.schemas);
     const bodyType = bodyTypeName ?? "dict[str, object]";
     const bodyRequired = Boolean(bodyObject?.required.length);
+    const bodyQueryRequired = queryRequired;
     const bodyAnnotation = bodyRequired ? bodyType : pyOptional(bodyType, pep604);
-    const bodyDefault = bodyRequired ? "" : " = None";
-    const extraQuery = op.queryParams.length ? `, ${queryArg}` : "";
-    const callQuery = op.queryParams.length ? ", query" : "";
+    const bodyDefault = bodyRequired || bodyQueryRequired ? "" : " = None";
+    const extraArgs = `, *, ${op.queryParams.length ? `${queryArg}, ` : ""}${controls}`;
+    const callQuery = op.queryParams.length ? ", query=query" : "";
     const wrap = asyncMode
       ? `
 
-    ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
-        return [row async for row in self.${id}(body${callQuery})]`
+    ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> list[${item}]:
+        return [row async for row in self.${id}(body${callQuery}${callControls})]`
       : `
 
-    ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
-        return list(self.${id}(body${callQuery}))`;
+    ${def} ${deprecatedId}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> list[${item}]:
+        return list(self.${id}(body${callQuery}${callControls}))`;
     const bodyLimitRead = limitKey ? `        limit = template.get(${JSON.stringify(limitKey)}, 100)\n` : "";
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
+    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${pyCoerce("limit", limitKind)}` : "";
     if (style === "page") {
       const advance = op.pagination.cursorPath
         ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
@@ -1998,7 +2102,7 @@ function pyListAllFn(
         : `            if not rows:
                 break
             page_no += 1`;
-      return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+      return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
         template = dict(body or {})
         try:
             page_no = int(template.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
@@ -2007,22 +2111,22 @@ function pyListAllFn(
         if page_no < 1:
             page_no = 1
 ${bodyLimitRead}        while True:
-            request_body = {**template, ${JSON.stringify(cursorKey)}: page_no${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery})
+            request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${bodyLimitArg}}
+            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
 ${yieldRows(12)}
-${advance}${wrap}`;
+${pyTerminal}${advance}${wrap}`;
     }
     if (style === "offset") {
-      return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+      return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
         template = dict(body or {})
         try:
             offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
 ${bodyLimitRead}        while True:
-            request_body = {**template, ${JSON.stringify(cursorKey)}: offset${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery})
+            request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${bodyLimitArg}}
+            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
 ${yieldRows(12)}
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
@@ -2031,13 +2135,13 @@ ${yieldRows(12)}
                 break${pyShortPageStop}
             offset += len(rows)${wrap}`;
     }
-    return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraQuery}):
+    return `    ${def} ${id}(self, body: ${bodyAnnotation}${bodyDefault}${extraArgs}) -> ${iteratorType}:
         template = dict(body or {})
         cursor = template.get(${JSON.stringify(cursorKey)})
         seen_cursors = set() if cursor is None else {str(cursor)}
 ${bodyLimitRead}        while True:
-            request_body = {**template, ${JSON.stringify(cursorKey)}: cursor${bodyLimitArg}}
-            page = ${awaitList}self.${list}(request_body${callQuery})
+            request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("cursor", cursorKind)}${bodyLimitArg}}
+            page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
 ${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
@@ -2047,43 +2151,43 @@ ${yieldRows(12)}
             if cursor_key in seen_cursors:
                 break
             seen_cursors.add(cursor_key)
-            cursor = nxt${wrap}`;
+            cursor = ${pyCoerce("nxt", cursorKind)}${wrap}`;
   }
   const noQuery = !op.pagination && !op.queryParams.length;
   const wrap = noQuery
     ? asyncMode
       ? `
 
-    ${def} ${deprecatedId}(self) -> list[object]:
+    ${def} ${deprecatedId}(self, *, ${controls}) -> list[${item}]:
         \"\"\"Collect every item from the generated paginator.\"\"\"
-        return [row async for row in self.${id}()]`
+        return [row async for row in self.${id}(max_retries=max_retries, timeout=timeout)]`
       : `
 
-    ${def} ${deprecatedId}(self) -> list[object]:
+    ${def} ${deprecatedId}(self, *, ${controls}) -> list[${item}]:
         \"\"\"Collect every item from the generated paginator.\"\"\"
-        return list(self.${id}())`
+        return list(self.${id}(max_retries=max_retries, timeout=timeout))`
     : asyncMode
       ? `
 
-    ${def} ${deprecatedId}(self, ${queryArg}) -> list[object]:
+    ${def} ${deprecatedId}(self, *, ${queryArg}, ${controls}) -> list[${item}]:
         \"\"\"Collect every item from the generated paginator.\"\"\"
-        return [row async for row in self.${id}(query)]`
+        return [row async for row in self.${id}(query=query${callControls})]`
       : `
 
-    ${def} ${deprecatedId}(self, ${queryArg}) -> list[object]:
+    ${def} ${deprecatedId}(self, *, ${queryArg}, ${controls}) -> list[${item}]:
         \"\"\"Collect every item from the generated paginator.\"\"\"
-        return list(self.${id}(query))`;
+        return list(self.${id}(query=query${callControls}))`;
   if (!op.pagination) {
     if (!op.queryParams.length) {
-      return `    ${def} ${id}(self) -> ${iteratorType}:
+      return `    ${def} ${id}(self, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        page = ${awaitList}self.${list}()
+        page = ${awaitList}self.${list}(max_retries=max_retries, timeout=timeout)
         rows = ${rows}
 ${yieldRows(8)}${wrap}`;
     }
-    return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+    return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
-        page = ${awaitList}self.${list}(query)
+        page = ${awaitList}self.${list}(query, max_retries=max_retries, timeout=timeout)
         rows = ${rows}
 ${yieldRows(8)}${wrap}`;
   }
@@ -2103,7 +2207,7 @@ ${yieldRows(8)}${wrap}`;
       : `            if not rows:
                 break
             page_no += 1`;
-    return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+    return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         try:
@@ -2113,8 +2217,8 @@ ${yieldRows(8)}${wrap}`;
         if page_no < 1:
             page_no = 1
 ${pyLimitRead}        while True:
-            request_q = {**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q)
+            request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${pyLimitArg}}
+            page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
 ${yieldRows(12)}
             linked_next = page.get("next") if isinstance(page, dict) else None
@@ -2130,13 +2234,13 @@ ${yieldRows(12)}
                 page_no = linked_page
 ${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
                 continue
-${advance}${wrap}`;
+${pyTerminal}${advance}${wrap}`;
   }
   if (style === "offset") {
     // An offset API carries no cursor on the wire: the client advances the offset
     // itself, by the rows it saw. Stops on an empty page, and on a short page when
     // the request carried a limit.
-    return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+    return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         try:
@@ -2144,8 +2248,8 @@ ${advance}${wrap}`;
         except (TypeError, ValueError):
             offset = 0
 ${pyLimitRead}        while True:
-            request_q = {**q, ${JSON.stringify(cursorKey)}: offset${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q)
+            request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${pyLimitArg}}
+            page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
 ${yieldRows(12)}
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
@@ -2167,14 +2271,14 @@ ${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)`
                 break${pyShortPageStop}
             offset += len(rows)${wrap}`;
   }
-  return `    ${def} ${id}(self, ${queryArg}) -> ${iteratorType}:
+  return `    ${def} ${id}(self, *, ${queryArg}, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         seen_cursors = set() if cursor is None else {str(cursor)}
 ${pyLimitRead}        while True:
-            request_q = {**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}}
-            page = ${awaitList}self.${list}(request_q)
+            request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("cursor", cursorKind)}${pyLimitArg}}
+            page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
 ${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
@@ -2190,7 +2294,7 @@ ${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)`
             if cursor_key in seen_cursors:
                 break
             seen_cursors.add(cursor_key)
-            cursor = nxt${wrap}`;
+            cursor = ${pyCoerce("nxt", cursorKind)}${wrap}`;
 }
 
 function tsParamFieldType(schema: Schema, aliases: Map<string, string>, hoist?: Hoist): string {
@@ -2436,14 +2540,15 @@ ${bodyLines}
       const queryType = namedQuery(list.resource, list.op, alias);
       const bodyType = namedBody(list.resource, list.op, alias);
       const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const bodyQueryRequired = list.op.queryParams.some((param) => param.required);
       const optional = list.op.pagination?.location === "body"
-        ? (bodyObject?.required.length ? "" : "?")
+        ? (bodyObject?.required.length || bodyQueryRequired ? "" : "?")
         : (list.op.queryParams.some((param) => param.required) ? "" : "?");
       const item = tsListItemType(list.op, api, typeAliases, hoistFor(list.op, alias, "Response"));
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagers);
       const pagerArgs = list.op.pagination?.location === "body"
-        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query?: ${queryType}` : ""}`
-        : queryType ? `query${optional}: ${queryType}` : "";
+        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
+        : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions";
       fields.push(`    ${primary}: (${pagerArgs}) => AsyncGenerator<${item}>;`);
       if (single) fields.push(`    ${PAGER_DEPRECATED.js}: (${pagerArgs}) => Promise<Array<${item}>>;`);
     }
@@ -2485,17 +2590,18 @@ ${bodyLines}
       const queryType = namedQuery(list.resource, list.op, alias);
       const bodyType = namedBody(list.resource, list.op, alias);
       const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
+      const bodyQueryRequired = list.op.queryParams.some((param) => param.required);
       const optional = list.op.pagination?.location === "body"
-        ? (bodyObject?.required.length ? "" : "?")
+        ? (bodyObject?.required.length || bodyQueryRequired ? "" : "?")
         : (list.op.queryParams.some((param) => param.required) ? "" : "?");
       const primary = uniqueIdent(nsPagerName("js", alias, single), usedPagerNames);
       const rawPrimary = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "primary");
       const pagerArgs = list.op.pagination?.location === "body"
-        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query?: ${queryType}` : ""}`
-        : queryType ? `query${optional}: ${queryType}` : "";
+        ? `body${optional}: ${bodyType ?? "Record<string, unknown>"}${queryType ? `, query${bodyQueryRequired ? "" : "?"}: ${queryType}` : ""}, opts?: RequestOptions`
+        : queryType ? `query${optional}: ${queryType}, opts?: RequestOptions` : "opts?: RequestOptions";
       const pagerNames = list.op.pagination?.location === "body"
-        ? `body${queryType ? ", query" : ""}`
-        : queryType ? "query" : "";
+        ? `body${queryType ? ", query" : ""}, opts`
+        : queryType ? "query, opts" : "opts";
       members.push(`  readonly ${primary} = (${pagerArgs}) => this.client.${rawPrimary}(${pagerNames});`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated");
@@ -3750,6 +3856,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         return pyListAllFn(
           op,
           api,
+          typeAliases,
           sanitize,
           ids,
           resource.name,
@@ -3757,6 +3864,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
           op.body ? pyWireBodyType(op, alias) : undefined,
           op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
           false,
+          pyHoist(op, alias, "Response"),
         );
       }),
   );
@@ -3768,6 +3876,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         return pyListAllFn(
           op,
           api,
+          typeAliases,
           sanitize,
           ids,
           resource.name,
@@ -3775,6 +3884,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
           op.body ? pyWireBodyType(op, alias) : undefined,
           op.queryParams.length ? pyWireQueryType(op, alias) : undefined,
           true,
+          pyHoist(op, alias, "Response"),
         );
       }),
   );
@@ -4090,19 +4200,25 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDo
       const bodyType = list.op.body ? pyWireBodyType(list.op, alias) : "dict[str, object]";
       const queryType = list.op.queryParams.length ? pyWireQueryType(list.op, alias) : undefined;
       const bodyRequired = Boolean(bodyObject?.required.length);
-      const bodyArg = bodyRequired ? `body: ${bodyType}` : `body: ${opt(bodyType)} = None`;
+      const queryRequired = list.op.queryParams.some((param) => param.required);
+      const bodyArg = bodyRequired || queryRequired ? `body: ${bodyType}` : `body: ${opt(bodyType)} = None`;
+      const queryArg = queryType
+        ? (queryRequired ? `query: ${queryType}` : `query: ${opt(queryType)} = None`)
+        : undefined;
+      const controls = `max_retries: ${opt("int")} = None, timeout: ${opt("float")} = None`;
       const args = list.op.pagination?.location === "body"
-        ? `${bodyArg}${queryType ? `, *, query: ${opt(queryType)} = None` : ""}`
-        : `*, query: ${opt(queryType ?? "dict[str, object]")} = None`;
+        ? `${bodyArg}, *, ${queryArg ? `${queryArg}, ` : ""}${controls}`
+        : `*, ${queryArg ?? `query: ${opt("dict[str, object]")} = None`}, ${controls}`;
       const names = list.op.pagination?.location === "body"
-        ? `body${list.op.queryParams.length ? ", query" : ""}`
-        : "query";
-      members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? "AsyncIterator[object]" : "Iterator[object]"}:
+        ? `body${list.op.queryParams.length ? ", query=query" : ""}, max_retries=max_retries, timeout=timeout`
+        : "query=query, max_retries=max_retries, timeout=timeout";
+      const item = pyListItemType(list.op, api, typeAliases, pep604, pyHoist(list.op, alias, "Response"));
+      members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? `AsyncIterator[${item}]` : `Iterator[${item}]`}:
         """Iterate through every item returned by this resource."""
         return self._client.${rawPrimary}(${names})`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
-        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, ${args}) -> list[object]:
+        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, ${args}) -> list[${item}]:
         """Collect every item from the generated paginator."""
         return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(${names})`);
       }
@@ -6630,8 +6746,14 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
     }
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const pagerSig = (list: { resource: Resource; op: Operation }) => {
-      if (!list.op.queryParams.length && !list.op.pagination) return "()";
-      return list.op.queryParams.some((param) => param.required) ? "(query)" : "(query?)";
+      const args: string[] = [];
+      if (list.op.pagination?.location === "body") {
+        const body = asObject(list.op.body ?? { kind: "any" }, api.schemas);
+        args.push(body?.required.length || list.op.queryParams.some((param) => param.required) ? "body" : "body?");
+      }
+      if (list.op.queryParams.length) args.push(list.op.queryParams.some((param) => param.required) ? "query" : "query?");
+      args.push("opts?");
+      return `(${args.join(", ")})`;
     };
     if (lists.length === 1 && lists[0]) {
       const sig = pagerSig(lists[0]);
@@ -6651,7 +6773,7 @@ function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?:
     ? `
 ## Pagination
 
-\`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`await client.x.${PAGER_DEPRECATED.js}(query)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
+\`${PAGER_PRIMARY.js}(query, opts)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }, { signal }))\`. \`opts\` applies timeout, retries, and abort to every request in the walk. \`await client.x.${PAGER_DEPRECATED.js}(query, opts)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
 `
     : "";
   return `# Agent notes

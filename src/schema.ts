@@ -396,6 +396,51 @@ export function listCursorPath(schema: Schema, schemas: Record<string, Schema>):
   return undefined;
 }
 
+/**
+ * Exact response paths for page-number terminal metadata. The generated pager reads
+ * only the pair committed to the IR. It never probes runtime response keys.
+ */
+export function listPageTerminalPaths(
+  schema: Schema,
+  schemas: Record<string, Schema>,
+): { currentPagePath: string; totalPagesPath: string } | undefined {
+  const object = asObject(schema, schemas);
+  if (!object) return undefined;
+  const pairs = [
+    ["currentPage", "totalPages"],
+    ["current_page", "total_pages"],
+    ["page", "totalPages"],
+    ["page", "total_pages"],
+    ["page", "pages"],
+    ["page", "pageCount"],
+    ["page", "page_count"],
+    ["page", "lastPage"],
+    ["page", "last_page"],
+  ] as const;
+  for (const envelope of CURSOR_ENVELOPES) {
+    const holder = envelope ? asObject(object.properties[envelope] ?? { kind: "any" }, schemas) : object;
+    if (!holder) continue;
+    const candidates = [
+      { object: holder, prefix: `$.${envelope ? `${envelope}.` : ""}` },
+      {
+        object: asObject(holder.properties.pagination ?? { kind: "any" }, schemas),
+        prefix: `$.${envelope ? `${envelope}.` : ""}pagination.`,
+      },
+    ];
+    for (const candidate of candidates) {
+      if (!candidate.object) continue;
+      const pair = pairs.find(([current, total]) => candidate.object?.properties[current] && candidate.object.properties[total]);
+      if (pair) {
+        return {
+          currentPagePath: `${candidate.prefix}${pair[0]}`,
+          totalPagesPath: `${candidate.prefix}${pair[1]}`,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
 export function itemIdPath(itemsPath: string, idField = "id"): string {
   return itemsPath === "$" ? `$.0.${idField}` : `${itemsPath}.0.${idField}`;
 }

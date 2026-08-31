@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
+import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -59,6 +59,7 @@ const SPEC = JSON.stringify({
       get: {
         operationId: "listConnections",
         parameters: [
+          { name: "workspace", in: "query", required: true, schema: { type: "string" } },
           { name: "cursor", in: "query", schema: { type: "string" } },
           { name: "limit", in: "query", schema: { type: "integer" } },
         ],
@@ -73,6 +74,44 @@ const SPEC = JSON.stringify({
                   properties: {
                     next_cursor: { type: "string", nullable: true },
                     connections: { type: "array", items: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/v1/things/list": {
+      post: {
+        tags: ["Things"],
+        operationId: "listThings",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["filter"],
+                properties: {
+                  filter: { type: "string" },
+                  page: { type: "integer" },
+                  limit: { type: "integer" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "ok",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["things"],
+                  properties: {
+                    things: { type: "array", items: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
                   },
                 },
               },
@@ -123,5 +162,15 @@ describe("pagers never break on required args", () => {
     }
     const clash = [...pagers].filter((name) => methods.has(name));
     expect(clash, `pager ids also declared as base methods: ${clash.join(", ")}`).toEqual([]);
+  });
+
+  it("(c) pager examples supply required body and query inputs and strict-compile", () => {
+    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
+    const examples = [...sdk.matchAll(/@example\n\s*\* (.+(?:paginate|listAll).+)$/gm)].map((match) => match[1] ?? "");
+    expect(examples.some((example) => example.includes("things.paginate({ \"filter\": \"...\" })"))).toBe(true);
+    expect(examples.some((example) => example.includes("connections.paginate({ \"workspace\": \"...\" })"))).toBe(true);
+    const name = clientClassName(parseOpenApi("pager.json", SPEC));
+    writeFileSync(join(dir, "pager-examples.ts"), `import { ${name} } from "./sdk.js";\nconst client = new ${name}();\nasync function examples(): Promise<void> {\n${examples.map((example) => `  { ${example} }`).join("\n")}\n}\nvoid examples;\n`);
+    expect(strictTypeErrors(dir, ["sdk.ts", "pager-examples.ts"])).toEqual([]);
   });
 });

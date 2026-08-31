@@ -90,6 +90,9 @@ export interface Pagination {
   limitParam?: string;
   itemsPath?: string;
   cursorPath?: string;
+  /** Exact response paths for a declared page-number terminal condition. Both are required. */
+  currentPagePath?: string;
+  totalPagesPath?: string;
 }
 
 /**

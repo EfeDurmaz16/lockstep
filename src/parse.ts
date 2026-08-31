@@ -18,7 +18,7 @@ import type {
   Webhook,
   WebhookSignature,
 } from "./ir.js";
-import { asObject, listCursorPath, listItemsPath, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
+import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
@@ -1047,6 +1047,7 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
   // spec never declared (which loops forever against a real server).
   if (!continuation && !page && !offset) return undefined;
   const style = continuation ? "cursor" : page ? "page" : "offset";
+  const terminal = style === "page" ? listPageTerminalPaths(op.success, schemas) : undefined;
   return {
     style,
     param: (continuation ?? page ?? offset)!.name,
@@ -1054,5 +1055,6 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
     limitParam: limit?.name,
     itemsPath: listItemsPath(op.success, schemas, { paginated: true }),
     cursorPath: listCursorPath(op.success, schemas),
+    ...terminal,
   };
 }
