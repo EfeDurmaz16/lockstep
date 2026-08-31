@@ -12,6 +12,7 @@ import {
   type SurfaceLag,
 } from "./adapt.js";
 import { redactValue, secretsFrom } from "./redact.js";
+import { omissionLine } from "./adapter.js";
 
 export interface TrustProbe {
   operationId: string;
@@ -115,6 +116,12 @@ export async function runTrust(
   ir: ApiIR,
   options: { baseUrl: string; token?: string; limit?: number; registry?: string },
 ): Promise<TrustReport> {
+  if (ir.omitted?.length) {
+    throw new Error([
+      "trust refuses an incomplete IR:",
+      ...ir.omitted.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const steps = trustGets(ir, options.limit);
   const http = steps.length
     ? await runHttp(ir, steps, { baseUrl: options.baseUrl, token: options.token })

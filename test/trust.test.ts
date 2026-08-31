@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,6 +11,44 @@ import { defaultRegistryPath } from "../src/adapt.js";
 import { liveHostReachable, warnOfflineSkip } from "./helpers/live-host.js";
 
 describe("lockstep trust", () => {
+  it("refuses an incomplete IR before contacting live HTTP", async () => {
+    const ir = parseOpenApi(
+      "incomplete-trust",
+      `openapi: 3.1.0
+info: { title: Incomplete Trust, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200": { description: widgets }
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX": { description: jobs }
+`,
+    );
+    let contacts = 0;
+    const server = createServer((_req, res) => {
+      contacts += 1;
+      res.setHeader("content-type", "application/json");
+      res.end("[]");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no listen port");
+    try {
+      await expect(runTrust(ir, { baseUrl: `http://127.0.0.1:${address.port}` })).rejects.toThrow([
+        "trust refuses an incomplete IR:",
+        "- GET /jobs - success response range 2XX is not supported; exact success status required",
+      ].join("\n"));
+      expect(contacts).toBe(0);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+
   it("writes a Polar slice folder against a real HTTP server", async () => {
     const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const server = await startReferenceServer(ir);

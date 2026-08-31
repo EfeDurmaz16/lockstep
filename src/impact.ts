@@ -13,6 +13,7 @@ import type { Scenario } from "./scenario.js";
 import { asObject, resolveSchema } from "./schema.js";
 import { runHttp, type Step } from "./harness.js";
 import { startReferenceServer } from "./serve.js";
+import { omissionLine } from "./adapter.js";
 
 export type ImpactKind = "breaking" | "warning" | "safe";
 
@@ -71,6 +72,15 @@ export interface ObserveOptions {
   baseUrl?: string;
   token?: string;
   headers?: Record<string, string>;
+}
+
+function assertCompleteDiff(before: ApiIR, after: ApiIR): void {
+  const omitted = [
+    ...(before.omitted ?? []).map((row) => `before: ${omissionLine(row)}`),
+    ...(after.omitted ?? []).map((row) => `after: ${omissionLine(row)}`),
+  ];
+  if (!omitted.length) return;
+  throw new Error(["diff refuses incomplete IRs:", ...omitted.map((row) => `- ${row}`)].join("\n"));
 }
 
 function resolve(schema: Schema, schemas: Record<string, Schema>, seen = new Set<string>()): Schema {
@@ -287,6 +297,7 @@ function compareSchemas(
 }
 
 export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []): ImpactReport {
+  assertCompleteDiff(before, after);
   const changes: Change[] = [];
   if (before.auth !== after.auth) {
     push(changes, {

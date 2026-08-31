@@ -51,6 +51,26 @@ paths:
                   resources: { type: object }
 `;
 
+const INCOMPLETE_BEFORE = `openapi: 3.1.0
+info: { title: Incomplete, version: "1" }
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX":
+          description: jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+`;
+
+const INCOMPLETE_AFTER = INCOMPLETE_BEFORE
+  .replace('version: "1"', 'version: "2"')
+  .replace('items: { type: string }', 'items: { type: integer }');
+
 async function serveJson(
   body: unknown,
   status = 200,
@@ -70,6 +90,19 @@ async function serveJson(
 }
 
 describe("change impact", () => {
+  it("refuses predicted and observed comparisons when either IR omitted an operation", async () => {
+    const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
+    const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
+    const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
+
+    expect(() => diffIr(before, after)).toThrow([
+      "diff refuses incomplete IRs:",
+      `- before: ${exact}`,
+      `- after: ${exact}`,
+    ].join("\n"));
+    await expect(observeDiff(before, after)).rejects.toThrow(`- before: ${exact}`);
+  });
+
   it("maps Harbor v1 → v2 onto published-client surfaces", () => {
     const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
