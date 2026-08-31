@@ -17,7 +17,9 @@ jobs:
         with:
           python-version: "3.9"
       - run: uv python install 3.9 3.10 3.13
-      - run: uv pip install --system build==1.3.0
+      - run: uv venv --python 3.9 .quality-venv
+      - run: uv pip install --python .quality-venv/bin/python build==1.3.0
+      - run: echo "$PWD/.quality-venv/bin" >> "$GITHUB_PATH"
       - run: corepack enable
       - run: pnpm install
       - run: npm ci --ignore-scripts --no-audit --no-fund
