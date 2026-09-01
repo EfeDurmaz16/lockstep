@@ -37,7 +37,7 @@ import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-offici
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
 import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
-import type { SpecOverlay } from "./overlay.js";
+import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
@@ -608,31 +608,22 @@ async function main(): Promise<void> {
     const limit = limitRaw ? Number(limitRaw) : 20;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
-    if (ir.omitted?.length) {
-      if (against || emulate) {
-        const report = await runOracleCheck(ir, against ?? `emulator:${emulate}`, { limit });
-        process.stdout.write(formatOracleCheck(report));
-        process.exit(1);
-      }
-      const report = await runLocalCheck(ir, { limit });
-      if (argv.includes("--json")) {
-        process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted }, null, 2)}\n`);
-      } else {
-        process.stdout.write(formatCheck(report));
-      }
-      process.exit(1);
-    }
-    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
+    const waiveOmissions = project?.overlay?.waiveOmissions;
+    const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
+    const files = refused
+      ? undefined
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     if (against || emulate) {
-      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
+      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string) => runOracleCheck(ir, url, opts);
-      const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
+      // A refused IR never contacts the oracle, so do not stand an emulator up for it.
+      const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));
       process.exit(report.ok ? 0 : 1);
     }
-    const report = await runLocalCheck(ir, { limit, files });
+    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [] }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }

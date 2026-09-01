@@ -152,6 +152,41 @@ paths:
     expect(text).toContain("Result: FAIL");
   });
 
+  it("runs the claims when the overlay waives the omission and names it as waived", async () => {
+    const ir = parseOpenApi(
+      "waived-2xx-range",
+      `openapi: 3.1.0
+info: { title: Partial Range, version: "1" }
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["POST /jobs"] });
+    const text = formatCheck(report);
+
+    // The claims ran and judged the surfaces; the refusal report would say "not run".
+    expect(report.generated.length).toBeGreaterThan(0);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.detail.startsWith("not run"))).toBe(true);
+    expect(report.waived).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+    expect(text).not.toContain("not run because the IR is incomplete");
+    expect(text).toContain("1 spec operation omitted, waived by overlay waiveOmissions");
+    expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
+
+    // An omission the overlay does not name still refuses the run.
+    const partial = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["GET /nowhere"] });
+    expect(partial.ok).toBe(false);
+    expect(partial.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(formatCheck(partial)).toContain("not run because the IR is incomplete");
+  }, 120_000);
+
   it("checks nested lifecycles when operation ids collide", async () => {
     const ir = parseOpenApi(
       "nested-collisions",

@@ -283,6 +283,35 @@ describe("oracle conformance mode", () => {
     );
   });
 
+  it("contacts the oracle when the overlay waives the omission and names it as waived", async () => {
+    const ir = parseOpenApi("parts-with-waived-range", `${SPEC}
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`);
+    let requests = 0;
+    // Every probe gaps out (404), so the discovery contacts the oracle without
+    // standing client executions up; the waiver gate is what is under test.
+    const oracleUrl = await listen(() => {
+      requests += 1;
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8, waiveOmissions: ["POST /jobs"] });
+    const text = report.lines.join("\n");
+
+    expect(requests).toBeGreaterThan(0);
+    expect(report.gaps.length).toBeGreaterThan(0);
+    expect(report.waived).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+    expect(text).not.toContain("Oracle not contacted");
+    expect(text).toContain("1 omission waived by overlay waiveOmissions");
+    expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
+  }, 40_000);
+
   it("broadens coverage to a GET-by-id by seeding an id from a covered collection", async () => {
     const ir = parseOpenApi("things", SEED_SPEC);
     const thing = { id: "t1", name: "widget" };
