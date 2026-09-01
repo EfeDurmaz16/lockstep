@@ -59,6 +59,7 @@ export interface AuditConfig {
   token?: string;
   tokenInline?: boolean;
   tokenEnv?: string;
+  tokenEnvConfigured?: boolean;
   baseUrl?: string;
   headers?: Record<string, string>;
   clients?: ClientTarget[];
@@ -146,7 +147,8 @@ export function loadAuditConfig(path: string): AuditConfig {
   const root = dirname(resolve(path));
   const spec = raw.api?.spec ?? raw.spec;
   if (!spec) throw new Error("audit config needs spec or api.spec");
-  const tokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN";
+  const configuredTokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv;
+  const tokenEnv = configuredTokenEnv ?? "LOCKSTEP_TOKEN";
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   const fromEnv = process.env[tokenEnv];
   return {
@@ -156,6 +158,7 @@ export function loadAuditConfig(path: string): AuditConfig {
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
+    tokenEnvConfigured: configuredTokenEnv !== undefined,
     token: fromEnv || raw.token,
     tokenInline: typeof raw.token === "string" && raw.token.length > 0,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
@@ -280,8 +283,13 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   const startedAt = Date.now();
   const runDate = (options?.now?.() ?? new Date(startedAt)).toISOString().slice(0, 10);
   const baseUrl = options?.baseUrl ?? config.baseUrl;
+  const token = options?.token ?? config.token;
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
+  const tokenEnvConfigured = config.tokenEnvConfigured ?? (config.tokenEnv !== undefined);
+  if (config.mode === "live" && tokenEnvConfigured && !token) {
+    throw new Error(`live audit configuration needs a token from ${config.tokenEnv ?? "LOCKSTEP_TOKEN"}`);
+  }
   let regressionSnapshot: RegressionInputSnapshot | undefined;
   let regressionSnapshotError: string | undefined;
   if (config.mode === "live" && (config.clients ?? []).some((client) => client.kind === "published")) {
@@ -342,7 +350,6 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   }
 
   const runs: ScenarioRun[] = [];
-  const token = options?.token ?? config.token;
   const headers = { ...config.headers, ...options?.headers };
   let timeToFirstFindingMs: number | undefined;
   if (config.mode === "live" && baseUrl && config.scenarios) {
