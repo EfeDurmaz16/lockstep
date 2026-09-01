@@ -280,4 +280,37 @@ describe("audit output hygiene", () => {
       expect(text, path).toContain("[REDACTED]");
     }
   });
+
+  it("redacts a configured key that collides with an audit envelope field", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-envelope-collision-"));
+    const specPath = join(root, "openapi.yaml");
+    const out = join(root, "out");
+    writeFileSync(specPath, SPEC);
+    const result = resultOf(specPath);
+    result.runs.push({
+      scenario: "read account",
+      steps: [],
+      report: {
+        ok: true,
+        oracle: "http",
+        observations: [
+          { surface: "http", step: "read account", ok: true, value: { report: "acct_private" } },
+        ],
+        mismatches: [],
+      },
+    });
+
+    writeAuditFolder(out, result, SPEC, {}, {
+      name: "Output Hygiene",
+      mode: "static",
+      spec: specPath,
+      redactExtraKeys: ["report"],
+    });
+
+    const trace = readFileSync(join(out, "traces", "read-account.json"), "utf8");
+    expect(trace).not.toContain("acct_private");
+    expect(trace).toContain("[REDACTED]");
+    expect(JSON.parse(trace).report.observations).toHaveLength(1);
+    expect(readFileSync(join(out, "EXECUTIVE.md"), "utf8")).toContain("Scenarios: 1");
+  });
 });

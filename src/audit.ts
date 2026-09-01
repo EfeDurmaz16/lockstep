@@ -325,7 +325,12 @@ export function writeAuditFolder(
   token?: string,
 ): void {
   const extras = secretsFrom(token);
-  const safe = redactValue(result, extras, config.redactExtraKeys) as AuditResult;
+  const safe = redactValue(result, extras) as AuditResult;
+  const extraKeys = config.redactExtraKeys ?? [];
+  if (extraKeys.length) {
+    safe.runs = redactPayloadKeys(safe.runs, extras, extraKeys) as ScenarioRun[];
+    safe.findings = redactPayloadKeys(safe.findings, extras, extraKeys) as AuditFinding[];
+  }
   const target = validateAuditOutput(out);
   const output = mkdtempSync(join(dirname(target), `.${basename(target)}.tmp-`));
   let promoted = false;
@@ -376,6 +381,38 @@ export function writeAuditFolder(
   } finally {
     if (!promoted) rmSync(output, { recursive: true, force: true });
   }
+}
+
+/** `redactExtraKeys` names fields in the customer's API payloads, not in our audit model.
+ *  Applied to the whole result they would blank typed envelope fields: a payload field
+ *  named `report` replaces every `ScenarioRun.report` and the renderers throw before any
+ *  bundle is written. They reach evidence payloads only, so the envelope stays walkable. */
+const PAYLOAD_KEYS = new Set([
+  "args",
+  "body",
+  "expected",
+  "headers",
+  "observed",
+  "query",
+  "request",
+  "response",
+  "value",
+  "walk",
+  "wire",
+]);
+
+function redactPayloadKeys(value: unknown, extras: string[], extraKeys: readonly string[]): unknown {
+  if (Array.isArray(value)) return value.map((item) => redactPayloadKeys(item, extras, extraKeys));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [name, item] of Object.entries(value)) {
+      out[name] = PAYLOAD_KEYS.has(name)
+        ? redactValue(item, extras, extraKeys)
+        : redactPayloadKeys(item, extras, extraKeys);
+    }
+    return out;
+  }
+  return value;
 }
 
 function validateAuditOutput(out: string): string {
