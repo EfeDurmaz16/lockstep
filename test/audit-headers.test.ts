@@ -107,6 +107,29 @@ describe("audit surface lag", () => {
     ]);
   });
 
+  it("names an unversioned reviewed mapping as the reason it is unavailable", () => {
+    const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
+    const ir = parseOpenApi("empty", spec);
+    const rows = configuredAuditSurfaceLag(ir, [{
+      id: "sdk",
+      label: "SDK",
+      language: "ts",
+      path: "/tmp/sdk.ts",
+      className: "Sdk",
+      kind: "published",
+      package: "sdk",
+      version: "1.0.0",
+    }], {
+      version: 1,
+      updated: "2026-08-30",
+      packages: { sdk: { package: "sdk", language: "ts", mappings: [] } },
+    });
+    expect(rows[0]).toMatchObject({
+      mapping: "unavailable",
+      reason: "reviewed mapping version unversioned does not match audited version 1.0.0",
+    });
+  });
+
   it("reports unavailable instead of borrowing a mapping from another version", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
     const ir = parseOpenApi("empty", spec);

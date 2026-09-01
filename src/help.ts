@@ -185,7 +185,10 @@ Harbor is not a customer. The HTML numbers are that run's finding counts.
 Install the package in a throwaway sandbox, map exports to IR operations
 by path and verb, and write a draft adapter for review. Remote URLs are
 refused. The project tree is not installed into. Mappings append to
-experiments/adapt/registry.json unless --registry is set.
+experiments/adapt/registry.json unless --registry is set. The installed
+version is recorded with the mapping; audit reports a mapping whose version
+does not match the audited client as unavailable. --pkg-version records an
+exact version when the install cannot be read, as with --exports.
 Uses api.spec in lockstep.yaml when --spec is omitted.
 `,
   run: `lockstep run <openapi-or-url>

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { declarationPathsForPackage, hasDeclarations } from "./adapt-declarations.js";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -397,6 +397,45 @@ function resolveAdaptPackageDir(sandbox: string, pkg: string): string | undefine
 
 export function flattenExportTree(tree: ExportTree): string[] {
   return flattenTree(tree);
+}
+
+function pythonDistName(raw: string): string {
+  return (raw.split(/[[<>=!~;\s]/)[0] ?? "").toLowerCase().replace(/[-_.]+/g, "_");
+}
+
+/**
+ * Version of `pkg` as actually installed under `dir`, or undefined when it cannot be read
+ * with certainty. A guessed version would be written into a reviewed mapping and then
+ * compared against the audited client, so an unreadable install stays unversioned.
+ */
+export function installedPackageVersion(dir: string, pkg: string, language: "ts" | "py"): string | undefined {
+  if (language === "ts") {
+    const pkgDir = resolveAdaptPackageDir(dir, pkg);
+    if (!pkgDir) return undefined;
+    try {
+      const meta = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { name?: string; version?: string };
+      if (meta.name !== pkg) return undefined;
+      return typeof meta.version === "string" && meta.version ? meta.version : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const want = pythonDistName(pkg);
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return undefined;
+  }
+  for (const name of names) {
+    if (!name.endsWith(".dist-info")) continue;
+    const base = name.slice(0, -".dist-info".length);
+    const cut = base.lastIndexOf("-");
+    if (cut <= 0) continue;
+    if (pythonDistName(base.slice(0, cut)) !== want) continue;
+    return base.slice(cut + 1) || undefined;
+  }
+  return undefined;
 }
 
 export function introspectNpm(sandbox: string, pkg: string): ExportTree {

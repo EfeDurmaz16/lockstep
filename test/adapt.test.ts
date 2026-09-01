@@ -8,6 +8,7 @@ import {
   defaultRegistryPath,
   flattenExportTree,
   installPublished,
+  installedPackageVersion,
   introspectNpm,
   loadRegistry,
   mapOpsToExports,
@@ -354,5 +355,46 @@ describe("adapt draft", () => {
     expect(surfaceLagFromMappings("@solana/pay-kit", mappings)).toEqual(
       expect.objectContaining({ covered: 0, total: 5 }),
     );
+  });
+});
+
+describe("adapt records the installed version", () => {
+  it("reads an npm sandbox, a python sandbox, and refuses a mismatched manifest", () => {
+    const npmSandbox = mkdtempSync(join(tmpdir(), "lockstep-npm-version-"));
+    mkdirSync(join(npmSandbox, "node_modules", "@polar-sh", "sdk"), { recursive: true });
+    writeFileSync(
+      join(npmSandbox, "node_modules", "@polar-sh", "sdk", "package.json"),
+      JSON.stringify({ name: "@polar-sh/sdk", version: "1.0.0-alpha.17" }),
+    );
+    expect(installedPackageVersion(npmSandbox, "@polar-sh/sdk", "ts")).toBe("1.0.0-alpha.17");
+
+    mkdirSync(join(npmSandbox, "node_modules", "impostor"), { recursive: true });
+    writeFileSync(
+      join(npmSandbox, "node_modules", "impostor", "package.json"),
+      JSON.stringify({ name: "other-sdk", version: "9.9.9" }),
+    );
+    expect(installedPackageVersion(npmSandbox, "impostor", "ts")).toBeUndefined();
+
+    const pySandbox = mkdtempSync(join(tmpdir(), "lockstep-py-version-"));
+    mkdirSync(join(pySandbox, "polar_sdk-1.0.0a17.dist-info"), { recursive: true });
+    expect(installedPackageVersion(pySandbox, "polar-sdk", "py")).toBe("1.0.0a17");
+    expect(installedPackageVersion(pySandbox, "jikanpy", "py")).toBeUndefined();
+  });
+
+  it("carries the version onto the registry entry so audit can bind it", () => {
+    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const entry = adaptPublished({
+      ir,
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      tree: JIKAN_TREE,
+      importName: "jikanpy",
+      ctor: "Jikan",
+      version: "4.3.2",
+    }).entry;
+    expect(entry.version).toBe("4.3.2");
+    const registryPath = join(mkdtempSync(join(tmpdir(), "lockstep-version-registry-")), "registry.json");
+    expect(upsertRegistry(registryPath, entry).packages.jikanpy?.version).toBe("4.3.2");
   });
 });

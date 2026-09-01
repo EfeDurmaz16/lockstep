@@ -54,6 +54,7 @@ import { formatCompareMech, runCompareMech } from "./compare-mech.js";
 import { formatCompareFresh, runCompareFresh, writeCompareFresh } from "./compare-fresh.js";
 import {
   adaptPublished,
+  installedPackageVersion,
   defaultRegistryPath,
   formatAdapt,
   guessLanguage,
@@ -846,15 +847,18 @@ async function main(): Promise<void> {
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
     let tree: ExportTree = {};
+    let installRoot: string | undefined;
     if (exportsPath) {
       tree = JSON.parse(readFileSync(userFile(exportsPath), "utf8")) as ExportTree;
     } else if (fromDir) {
-      const loaded = userFile(fromDir);
-      tree = language === "py" ? introspectPython(loaded, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(loaded, pkg);
+      installRoot = userFile(fromDir);
+      tree = language === "py" ? introspectPython(installRoot, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(installRoot, pkg);
     } else {
-      const sandbox = installPublished(pkg, language, arg("--sandbox", argv));
-      tree = language === "py" ? introspectPython(sandbox, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(sandbox, pkg);
+      installRoot = installPublished(pkg, language, arg("--sandbox", argv));
+      tree = language === "py" ? introspectPython(installRoot, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(installRoot, pkg);
     }
+    const pkgVersion =
+      arg("--pkg-version", argv) ?? (installRoot ? installedPackageVersion(installRoot, pkg, language) : undefined);
     const result = adaptPublished({
       ir,
       pkg,
@@ -863,6 +867,7 @@ async function main(): Promise<void> {
       tree,
       importName: arg("--import", argv),
       ctor: arg("--ctor", argv),
+      version: pkgVersion,
     });
     const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
     mkdirSync(dirname(out), { recursive: true });
@@ -870,6 +875,11 @@ async function main(): Promise<void> {
     const registryFlag = arg("--registry", argv);
     upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
     process.stdout.write(formatAdapt(pkg, result.mappings, out));
+    if (!pkgVersion) {
+      process.stderr.write(
+        `${pkg}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
+      );
+    }
     return;
   }
   if (command === "init") {
