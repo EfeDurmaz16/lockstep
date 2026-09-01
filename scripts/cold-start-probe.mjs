@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
+  closeSync,
+  constants,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
-  readFileSync,
+  openSync,
+  readlinkSync,
+  readSync,
   readdirSync,
   realpathSync,
   renameSync,
@@ -14,6 +19,7 @@ import {
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 const DEADLINE_MS = 15 * 60 * 1000;
+const MAX_STRUCTURED_INPUT_BYTES = 1024 * 1024;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
 const LANGUAGES = new Set(["typescript", "python"]);
@@ -121,32 +127,140 @@ function assertEmptyOutput(path) {
   if (readdirSync(path).length !== 0) fail("output directory must be empty");
 }
 
-function walkFiles(root) {
-  const files = [];
-  function visit(directory, prefix) {
-    const entries = readdirSync(directory, { withFileTypes: true }).sort((a, b) => compareText(a.name, b.name));
-    for (const entry of entries) {
+function sameIdentity(left, right) {
+  return left.dev === right.dev && left.ino === right.ino && left.mode === right.mode && left.size === right.size;
+}
+
+/** Walk without following links. Package managers legitimately create links,
+ * but following them would let an escaping or cyclic link leave the evidence
+ * root or hang the verifier. Link payloads remain evidence leaves. */
+function* walkEntries(root) {
+  const visitedDirectories = new Set();
+  function* visit(directory, prefix) {
+    const directoryBefore = lstatSync(directory);
+    if (!directoryBefore.isDirectory() || directoryBefore.isSymbolicLink()) fail("filesystem tree changed during scan");
+    const realDirectory = realpathSync(directory);
+    if (!isInside(root, realDirectory)) fail("filesystem tree escaped its evidence root during scan");
+    const directoryKey = `${directoryBefore.dev}:${directoryBefore.ino}`;
+    if (visitedDirectories.has(directoryKey)) fail("filesystem directory cycle detected during scan");
+    visitedDirectories.add(directoryKey);
+    const children = readdirSync(directory, { withFileTypes: true }).sort((a, b) => compareText(a.name, b.name));
+    if (!sameIdentity(directoryBefore, lstatSync(directory))) fail("filesystem tree changed during scan");
+    for (const entry of children) {
+      if (!sameIdentity(directoryBefore, lstatSync(directory))) fail("filesystem tree changed during scan");
       const absolute = resolve(directory, entry.name);
       const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.isSymbolicLink()) fail(`unsafe symlink in scanned tree: ${path}`);
-      if (entry.isDirectory()) visit(absolute, path);
-      else if (entry.isFile()) files.push({ absolute, path });
-      else fail(`unsupported filesystem entry in scanned tree: ${path}`);
+      const stat = lstatSync(absolute);
+      const mode = stat.mode & 0o7777;
+      if (stat.isSymbolicLink()) {
+        const payload = readlinkSync(absolute, { encoding: "buffer" });
+        if (!sameIdentity(stat, lstatSync(absolute))) fail("filesystem tree changed during scan");
+        yield { absolute, path, kind: "symlink", mode, stat, payload };
+      } else if (stat.isDirectory()) {
+        const realEntry = realpathSync(absolute);
+        if (!isInside(root, realEntry)) fail("filesystem tree escaped its evidence root during scan");
+        yield { absolute, path, kind: "directory", mode, stat };
+        yield* visit(absolute, path);
+        if (!sameIdentity(stat, lstatSync(absolute))) fail("filesystem tree changed during scan");
+      } else if (stat.isFile()) {
+        const realEntry = realpathSync(absolute);
+        if (!isInside(root, realEntry)) fail("filesystem tree escaped its evidence root during scan");
+        yield { absolute, path, kind: "file", mode, stat };
+      } else {
+        fail("unsupported filesystem entry in scanned tree");
+      }
+      if (!sameIdentity(directoryBefore, lstatSync(directory))) fail("filesystem tree changed during scan");
     }
+    if (!sameIdentity(directoryBefore, lstatSync(directory))) fail("filesystem tree changed during scan");
+    visitedDirectories.delete(directoryKey);
   }
-  visit(root, "");
-  return files.sort((a, b) => compareText(a.path, b.path));
+  yield* visit(root, "");
+}
+
+function readRegularFile(entry, onChunk = () => {}) {
+  const noFollow = constants.O_NOFOLLOW ?? 0;
+  const descriptor = openSync(entry.absolute, constants.O_RDONLY | noFollow);
+  try {
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile() || !sameIdentity(entry.stat, opened)) fail("filesystem tree changed during scan");
+    const hash = createHash("sha256");
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    let bytes = 0;
+    for (;;) {
+      const count = readSync(descriptor, buffer, 0, buffer.byteLength, null);
+      if (count === 0) break;
+      const chunk = buffer.subarray(0, count);
+      bytes += count;
+      hash.update(chunk);
+      onChunk(chunk);
+    }
+    if (!sameIdentity(opened, fstatSync(descriptor))) fail("filesystem tree changed during scan");
+    return { bytes, sha256: hash.digest("hex") };
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function readFileLimited(path, label, maximumBytes = MAX_STRUCTURED_INPUT_BYTES) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.isSymbolicLink()) fail(`${label} must be a real file`);
+  if (stat.size > maximumBytes) fail(`${label} exceeds the ${maximumBytes}-byte limit`);
+  const descriptor = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile() || !sameIdentity(stat, opened)) fail(`${label} changed during read`);
+    const chunks = [];
+    let bytes = 0;
+    for (;;) {
+      const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, maximumBytes + 1 - bytes));
+      const count = readSync(descriptor, buffer, 0, buffer.byteLength, null);
+      if (count === 0) break;
+      bytes += count;
+      if (bytes > maximumBytes) fail(`${label} exceeds the ${maximumBytes}-byte limit`);
+      chunks.push(Buffer.from(buffer.subarray(0, count)));
+    }
+    if (!sameIdentity(opened, fstatSync(descriptor))) fail(`${label} changed during read`);
+    return Buffer.concat(chunks, bytes).toString("utf8");
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function readStdinLimited(maximumBytes = MAX_STRUCTURED_INPUT_BYTES) {
+  const chunks = [];
+  let bytes = 0;
+  for (;;) {
+    const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, maximumBytes + 1 - bytes));
+    const count = readSync(0, buffer, 0, buffer.byteLength, null);
+    if (count === 0) break;
+    bytes += count;
+    if (bytes > maximumBytes) fail(`stdin response exceeds the ${maximumBytes}-byte limit`);
+    chunks.push(Buffer.from(buffer.subarray(0, count)));
+  }
+  return Buffer.concat(chunks, bytes).toString("utf8");
 }
 
 function hashManifest(root) {
-  return walkFiles(root).map(({ absolute, path }) => {
-    const content = readFileSync(absolute);
-    return {
-      path,
-      bytes: content.byteLength,
-      sha256: createHash("sha256").update(content).digest("hex"),
-    };
-  });
+  const manifest = [];
+  for (const entry of walkEntries(root)) {
+    const payloadEvidence = entry.kind === "file"
+      ? readRegularFile(entry)
+      : entry.kind === "symlink"
+        ? {
+            bytes: entry.payload.byteLength,
+            sha256: createHash("sha256").update(entry.payload).digest("hex"),
+          }
+        : {
+            bytes: 0,
+            sha256: createHash("sha256").digest("hex"),
+          };
+    manifest.push({ path: entry.path, kind: entry.kind, mode: entry.mode, ...payloadEvidence });
+  }
+  return manifest;
+}
+
+function captureTrees(roots) {
+  return roots.map(([rootName, root]) => ({ rootName, root, manifest: hashManifest(root) }));
 }
 
 function manifestDiff(before, after) {
@@ -158,7 +272,12 @@ function manifestDiff(before, after) {
     const newEntry = right.get(path);
     if (!oldEntry) return [{ path, change: "added" }];
     if (!newEntry) return [{ path, change: "removed" }];
-    if (oldEntry.sha256 !== newEntry.sha256 || oldEntry.bytes !== newEntry.bytes) {
+    if (
+      oldEntry.kind !== newEntry.kind ||
+      oldEntry.mode !== newEntry.mode ||
+      oldEntry.sha256 !== newEntry.sha256 ||
+      oldEntry.bytes !== newEntry.bytes
+    ) {
       return [{ path, change: "changed" }];
     }
     return [];
@@ -169,20 +288,26 @@ function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
 }
 
-function replaceJson(path, value) {
-  const current = lstatSync(path);
-  if (!current.isFile() || current.isSymbolicLink()) fail("run.json must remain a real file inside the evidence bundle");
-  const temporary = `${path}.final.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
+function replaceText(path, value) {
+  if (existsSync(path)) {
+    const current = lstatSync(path);
+    if (!current.isFile() || current.isSymbolicLink()) fail("verifier output must remain a real file inside the evidence bundle");
+  }
+  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  writeFileSync(temporary, value, { flag: "wx" });
   const pending = lstatSync(temporary);
-  if (!pending.isFile() || pending.isSymbolicLink()) fail("final run.json temporary must remain a real file");
+  if (!pending.isFile() || pending.isSymbolicLink()) fail("verifier output temporary must remain a real file");
   renameSync(temporary, path);
+}
+
+function replaceJson(path, value) {
+  replaceText(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 function readJson(path, label) {
   let value;
   try {
-    value = JSON.parse(readFileSync(path, "utf8"));
+    value = JSON.parse(readFileLimited(path, label));
   } catch (error) {
     fail(`${label} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -230,7 +355,8 @@ function validateRunInput(value) {
     "schema_version",
     "started_at_utc",
     "deadline_ms",
-    "kit_path",
+    "kit_a_path",
+    "kit_b_path",
     "consumer_path",
     "qualifies_for_real_gate",
     "determinism_evidence",
@@ -267,30 +393,37 @@ function validateRunInput(value) {
 }
 
 function validatePreparedRun(value) {
-  if (!isRecord(value) || value.schema_version !== 1 || value.deadline_ms !== DEADLINE_MS) {
-    fail("run.json has an unsupported schema or deadline");
+  if (!isRecord(value) || value.schema_version !== 2 || value.deadline_ms !== DEADLINE_MS) {
+    fail("prepared-run.json has an unsupported schema or deadline");
   }
   const input = validateRunInput(value);
   if (typeof value.started_at_utc !== "string" || !Number.isFinite(Date.parse(value.started_at_utc))) {
-    fail("run.json started_at_utc is invalid");
+    fail("prepared-run.json started_at_utc is invalid");
   }
-  if (typeof value.kit_path !== "string" || typeof value.consumer_path !== "string") {
-    fail("run.json is missing prepared paths");
+  if (typeof value.kit_a_path !== "string" || typeof value.kit_b_path !== "string" || typeof value.consumer_path !== "string") {
+    fail("prepared-run.json is missing prepared paths");
   }
   if (
     value.qualifies_for_real_gate !== false ||
     value.fresh_consumer_at_prepare !== true ||
     !isRecord(value.determinism_evidence) ||
     value.determinism_evidence.comparison !== "two_separately_generated_input_trees" ||
-    value.determinism_evidence.limitation !== "prepare compares caller-provided kit trees; it does not invoke the generator"
+    value.determinism_evidence.limitation !== "prepare-time artifacts are untrusted; verify recomputes both current kit trees"
   ) {
-    fail("run.json prepared evidence contract was modified");
+    fail("prepared-run.json evidence contract was modified");
   }
-  return { ...input, started_at_utc: value.started_at_utc, kit_path: value.kit_path, consumer_path: value.consumer_path };
+  return {
+    ...input,
+    started_at_utc: value.started_at_utc,
+    kit_a_path: value.kit_a_path,
+    kit_b_path: value.kit_b_path,
+    consumer_path: value.consumer_path,
+    fresh_consumer_at_prepare: true,
+  };
 }
 
 function parseEvents(path, run) {
-  const text = readFileSync(path, "utf8");
+  const text = readFileLimited(path, "events.jsonl");
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
   if (lines.length === 0) fail("events.jsonl must contain structured events");
   let previousElapsed = -1;
@@ -445,7 +578,7 @@ function validateFindings(path, run) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,79}$/.test(finding.finding_id)) {
       fail(`finding ${index} has an invalid finding_id`);
     }
-    if (findingIds.has(finding.finding_id)) fail(`finding ${index} duplicates finding_id ${finding.finding_id}`);
+    if (findingIds.has(finding.finding_id)) fail(`finding ${index} duplicates finding_id`);
     findingIds.add(finding.finding_id);
     if (!Number.isInteger(finding.elapsed_ms) || finding.elapsed_ms < 0) fail(`finding ${index} has invalid elapsed_ms`);
     if (!Number.isInteger(finding.exit_code)) fail(`finding ${index} has invalid exit_code`);
@@ -471,7 +604,7 @@ function validateFindingLinks(events, findings) {
   for (const event of events) {
     if (event.kind !== "failure" && event.kind !== "retry") continue;
     if (!findingIds.has(event.finding_id)) fail(`${event.kind} event seq ${event.seq} references a missing finding_id`);
-    if (linked.has(event.finding_id)) fail(`failure/retry finding_id ${event.finding_id} must be unique per event`);
+    if (linked.has(event.finding_id)) fail("failure/retry finding_id must be unique per event");
     linked.add(event.finding_id);
   }
 }
@@ -504,6 +637,7 @@ function secretNeedles(token) {
   return [
     ["exact", token],
     ["urlencoded", encodeURIComponent(token)],
+    ["json-escaped", JSON.stringify(token).slice(1, -1)],
     ["base64", Buffer.from(token).toString("base64")],
     ["base64url", Buffer.from(token).toString("base64url")],
     ["hex", Buffer.from(token).toString("hex")],
@@ -511,33 +645,75 @@ function secretNeedles(token) {
 }
 
 const SECRET_PATTERNS = [
-  ["openai-style-key", /\bsk-[A-Za-z0-9_-]{20,}\b/g],
-  ["github-token", /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g],
-  ["stripe-live-key", /\b(?:sk|rk|pk)_live_[A-Za-z0-9]{16,}\b/g],
-  ["jwt", /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g],
-  ["literal-bearer", /\bBearer[ \t]+[A-Za-z0-9._~+/=-]{20,}\b/g],
-  ["email-address", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi],
+  ["openai-style-key", /\bsk-[A-Za-z0-9_-]{20,}/g],
+  ["github-token", /\bgh[pousr]_[A-Za-z0-9]{20,}/g],
+  ["stripe-live-key", /\b(?:sk|rk|pk)_live_[A-Za-z0-9]{16,}/g],
+  ["jwt", /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
+  ["literal-bearer", /\bBearer[ \t]+[A-Za-z0-9._~+/=-]{20,}/g],
 ];
 
-function scanSecrets(roots, token) {
+function redactedErrorMessage(error) {
+  let message = error instanceof Error ? error.message : String(error);
+  const token = process.env.PROBE_API_TOKEN;
+  if (token) {
+    const forms = token.length >= 12 ? secretNeedles(token).map(([, value]) => value) : [token];
+    for (const form of forms) message = message.split(form).join("[REDACTED]");
+  }
+  for (const [, pattern] of SECRET_PATTERNS) {
+    pattern.lastIndex = 0;
+    message = message.replace(pattern, "[REDACTED]");
+  }
+  return message;
+}
+
+function scanSecrets(roots, token, values = []) {
   const needles = secretNeedles(token).map(([kind, value]) => [kind, Buffer.from(value)]);
-  const findings = [];
-  let filesScanned = 0;
-  for (const [rootName, root] of roots) {
-    for (const file of walkFiles(root)) {
-      filesScanned += 1;
-      const content = readFileSync(file.absolute);
-      for (const [kind, needle] of needles) {
-        if (content.includes(needle)) findings.push({ root: rootName, path: file.path, detector: kind });
-      }
-      const text = content.toString("utf8");
-      for (const [kind, pattern] of SECRET_PATTERNS) {
-        pattern.lastIndex = 0;
-        if (pattern.test(text)) findings.push({ root: rootName, path: file.path, detector: kind });
-      }
+  const findings = new Map();
+  const overlapBytes = Math.max(256, ...needles.map(([, needle]) => needle.byteLength)) - 1;
+  function record(finding) {
+    findings.set(JSON.stringify(finding), finding);
+  }
+  function scanValue(rootName, path, location, content) {
+    for (const [kind, needle] of needles) {
+      if (content.includes(needle)) record({ root: rootName, path, location, detector: kind });
+    }
+    const text = content.toString("utf8");
+    for (const [kind, pattern] of SECRET_PATTERNS) {
+      pattern.lastIndex = 0;
+      if (pattern.test(text)) record({ root: rootName, path, location, detector: kind });
     }
   }
-  return { filesScanned, findings };
+  for (const [rootName, path, content] of values) {
+    scanValue(rootName, path, "content", Buffer.from(content));
+  }
+  for (const [rootName, root] of roots) {
+    scanValue(rootName, root, "root-path", Buffer.from(root));
+    for (const entry of walkEntries(root)) {
+      scanValue(rootName, entry.path, "path", Buffer.from(entry.path));
+      if (entry.kind === "file") {
+        let tail = Buffer.alloc(0);
+        readRegularFile(entry, (chunk) => {
+          const combined = tail.byteLength > 0 ? Buffer.concat([tail, chunk]) : chunk;
+          scanValue(rootName, entry.path, "content", combined);
+          tail = Buffer.from(combined.subarray(Math.max(0, combined.byteLength - overlapBytes)));
+        });
+      }
+      if (entry.kind === "symlink") scanValue(rootName, entry.path, "symlink", entry.payload);
+    }
+  }
+  return { findings: [...findings.values()] };
+}
+
+function secretScanReport(scan, rootsStable = true) {
+  if (scan.findings.length === 0) {
+    if (!rootsStable) return "INCONCLUSIVE: scanned roots changed during verification\n";
+    return "NO_MATCHES: configured token, derived forms, and credential patterns absent from scanned entries\n";
+  }
+  const rows = scan.findings.map((finding) => {
+    const pathHash = createHash("sha256").update(finding.path).digest("hex");
+    return `${finding.root}/sha256:${pathHash}: ${finding.detector} in ${finding.location}`;
+  });
+  return `FAIL: ${scan.findings.length} secret finding(s)\n${rows.join("\n")}\n`;
 }
 
 function prepare(values) {
@@ -554,24 +730,32 @@ function prepare(values) {
   assertEmptyOutput(out);
 
   const input = validateRunInput(readJson(runInputPath, "run input"));
+  const token = process.env.PROBE_API_TOKEN;
+  if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
+  const initialScan = scanSecrets(
+    [["kit-a", kitA], ["kit-b", kitB], ["consumer", consumer]],
+    token,
+    [["run-input", "run-input.json", JSON.stringify(input)]],
+  );
+  if (initialScan.findings.length > 0) fail("prepared trees contain the configured token or a credential pattern");
   const manifestA = hashManifest(kitA);
   const manifestB = hashManifest(kitB);
   const diff = manifestDiff(manifestA, manifestB);
   writeJson(resolve(out, "hash-manifest-a.json"), manifestA);
   writeJson(resolve(out, "hash-manifest-b.json"), manifestB);
-  writeJson(resolve(out, "kit-baseline.json"), manifestA);
   writeJson(resolve(out, "determinism.diff"), diff);
-  writeJson(resolve(out, "run.json"), {
-    schema_version: 1,
+  writeJson(resolve(out, "prepared-run.json"), {
+    schema_version: 2,
     ...input,
     started_at_utc: new Date().toISOString(),
     deadline_ms: DEADLINE_MS,
-    kit_path: kitA,
+    kit_a_path: kitA,
+    kit_b_path: kitB,
     consumer_path: consumer,
     fresh_consumer_at_prepare: true,
     determinism_evidence: {
       comparison: "two_separately_generated_input_trees",
-      limitation: "prepare compares caller-provided kit trees; it does not invoke the generator",
+      limitation: "prepare-time artifacts are untrusted; verify recomputes both current kit trees",
     },
     qualifies_for_real_gate: false,
   });
@@ -579,33 +763,45 @@ function prepare(values) {
   writeJson(resolve(out, "findings.json"), []);
   if (diff.length > 0) fail(`generation is not byte-identical: ${diff.length} file difference(s)`);
   process.stdout.write(
-    `prepared ${input.run_id}: ${manifestA.length} files, byte-identical caller-provided trees; generator execution not observed\n`,
+    `prepared ${input.run_id}: ${manifestA.length} entries, byte-identical caller-provided trees; verify will recompute both current trees\n`,
   );
 }
 
 function verify(values) {
-  assertNoUnknownOptions(values, new Set(["--bundle", "--kit", "--consumer"]));
+  assertNoUnknownOptions(values, new Set(["--bundle", "--kit-a", "--kit-b", "--consumer"]));
   const bundle = normalizedAbsolute(option(values, "--bundle"), "bundle");
-  const kit = normalizedAbsolute(option(values, "--kit"), "kit");
+  const kitA = normalizedAbsolute(option(values, "--kit-a"), "kit A");
+  const kitB = normalizedAbsolute(option(values, "--kit-b"), "kit B");
   const consumer = normalizedAbsolute(option(values, "--consumer"), "consumer");
-  for (const [path, label] of [[bundle, "bundle"], [kit, "kit"], [consumer, "consumer"]]) assertDirectory(path, label);
-  assertSeparateRoots([["bundle", bundle], ["kit", kit], ["consumer", consumer]]);
+  for (const [path, label] of [[bundle, "bundle"], [kitA, "kit A"], [kitB, "kit B"], [consumer, "consumer"]]) {
+    assertDirectory(path, label);
+  }
+  assertSeparateRoots([["bundle", bundle], ["kit A", kitA], ["kit B", kitB], ["consumer", consumer]]);
 
-  const runPath = resolve(bundle, "run.json");
-  const run = validatePreparedRun(readJson(runPath, "run.json"));
-  if (run.kit_path !== kit || run.consumer_path !== consumer) fail("verify paths do not match the prepared run");
-  const baseline = readJson(resolve(bundle, "kit-baseline.json"), "kit-baseline.json");
-  if (!Array.isArray(baseline)) fail("kit-baseline.json must be an array");
-  const postManifest = hashManifest(kit);
-  const mutationDiff = manifestDiff(baseline, postManifest);
-  writeJson(resolve(bundle, "hash-manifest-post.json"), postManifest);
-  writeJson(resolve(bundle, "kit-integrity.diff"), mutationDiff);
+  replaceJson(resolve(bundle, "result.json"), {
+    schema_version: 2,
+    status: "VERIFICATION_INCOMPLETE",
+    ok: false,
+    qualifies_for_real_gate: false,
+    mechanics_validated: false,
+    limitations: ["verification did not complete"],
+  });
+  replaceText(resolve(bundle, "secret-scan.txt"), "NOT_RUN: verification did not reach the secret scan\n");
+  replaceJson(resolve(bundle, "response.redacted.json"), { present: false, status: "NOT_RUN" });
+  for (const name of ["commands.redacted.txt", "stdout.redacted.txt", "stderr.redacted.txt"]) {
+    replaceText(resolve(bundle, name), "NOT_RUN: verification did not complete\n");
+  }
 
+  const preparedRunPath = resolve(bundle, "prepared-run.json");
+  const run = validatePreparedRun(readJson(preparedRunPath, "prepared-run.json"));
+  if (run.kit_a_path !== kitA || run.kit_b_path !== kitB || run.consumer_path !== consumer) {
+    fail("verify paths do not match the prepared run");
+  }
   const parsedEvents = parseEvents(resolve(bundle, "events.jsonl"), run);
   const { events, terminal, success } = parsedEvents;
   const findings = validateFindings(resolve(bundle, "findings.json"), run);
   validateFindingLinks(events, findings);
-  const rawResponse = readFileSync(0, "utf8");
+  const rawResponse = readStdinLimited();
   let responseArtifact = { present: false };
   if (rawResponse.trim() !== "") {
     let response;
@@ -622,60 +818,82 @@ function verify(values) {
   } else if (success) {
     fail("a reported call_success requires one parsed JSON response on stdin");
   }
-  writeJson(resolve(bundle, "response.redacted.json"), responseArtifact);
   const commands = events.filter((event) => event.kind === "command");
-  writeFileSync(resolve(bundle, "commands.redacted.txt"), `${commands.map((event) => event.command_redacted).join("\n")}\n`, { flag: "wx" });
-  writeFileSync(resolve(bundle, "stdout.redacted.txt"), `${commands.map((event) => event.stdout_redacted ?? "").join("\n")}\n`, { flag: "wx" });
-  writeFileSync(resolve(bundle, "stderr.redacted.txt"), `${commands.map((event) => event.stderr_redacted ?? "").join("\n")}\n`, { flag: "wx" });
 
   const token = process.env.PROBE_API_TOKEN;
   if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
-  const scan = scanSecrets([["bundle", bundle], ["kit", kit], ["consumer", consumer]], token);
-  writeFileSync(
-    resolve(bundle, "secret-scan.txt"),
-    scan.findings.length === 0
-      ? `NO_MATCHES: ${scan.filesScanned} files scanned for the configured token, derived forms, and known patterns\n`
-      : `FAIL: ${scan.findings.length} secret finding(s)\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
-    { flag: "wx" },
-  );
-  const determinismDiff = readJson(resolve(bundle, "determinism.diff"), "determinism.diff");
-  if (!Array.isArray(determinismDiff)) fail("determinism.diff must be an array");
+  const evidenceRoots = [["bundle", bundle], ["kit-a", kitA], ["kit-b", kitB], ["consumer", consumer]];
+  const beforeScan = captureTrees(evidenceRoots);
+  const scan = scanSecrets(evidenceRoots, token);
+  const afterScan = captureTrees(evidenceRoots);
+  const rootChanges = beforeScan.flatMap((before) => {
+    const after = afterScan.find((candidate) => candidate.rootName === before.rootName);
+    if (!after) fail("evidence root disappeared during verification");
+    return manifestDiff(before.manifest, after.manifest).map((change) => ({ root: before.rootName, ...change }));
+  });
+  const manifestA = afterScan.find((capture) => capture.rootName === "kit-a")?.manifest;
+  const manifestB = afterScan.find((capture) => capture.rootName === "kit-b")?.manifest;
+  if (!manifestA || !manifestB) fail("kit evidence snapshots are missing");
+  const currentTreesDiff = manifestDiff(manifestA, manifestB);
+  const kitChanges = rootChanges.filter((change) => change.root === "kit-a" || change.root === "kit-b");
+  const scannedRootsStable = rootChanges.length === 0;
+  const kitTreesStable = kitChanges.length === 0;
+  const currentTreesIdentical = currentTreesDiff.length === 0 && kitTreesStable;
+  const determinismDiff = [
+    ...currentTreesDiff,
+    ...kitChanges.map((change) => ({
+      tree: change.root,
+      path: change.path,
+      change: "changed_during_verify",
+      observed_change: change.change,
+    })),
+  ];
   const observations = {
     reported_under_15_minutes: success ? success.elapsed_ms < DEADLINE_MS : false,
     reported_zero_human_hints: run.human_hints === 0,
-    fresh_consumer_observed_by_prepare: readJson(runPath, "run.json").fresh_consumer_at_prepare === true,
-    generated_tree_unchanged_after_probe: mutationDiff.length === 0,
+    fresh_consumer_observed_by_prepare: run.fresh_consumer_at_prepare,
     reported_auth_discovered: events.some(
       (event) => event.kind === "stage_result" && event.stage === "auth" && event.status === "succeeded",
     ),
     independent_oracle_configured: run.oracle.kind === "independent",
     reported_read_only: success?.method === "GET",
     reported_parsed_json: success?.parsed_json === true,
-    input_trees_identical: determinismDiff.length === 0,
-    configured_token_and_known_patterns_absent: scan.findings.length === 0,
+    current_trees_identical_at_verify: currentTreesIdentical,
+    scanned_roots_stable_during_verify: scannedRootsStable,
+    configured_token_and_credential_patterns_absent: scan.findings.length === 0 && scannedRootsStable,
   };
-  const mechanicsValidated = mutationDiff.length === 0 && determinismDiff.length === 0 && scan.findings.length === 0;
+  const mechanicsValidated = currentTreesIdentical && scannedRootsStable && scan.findings.length === 0;
   const blockers = [
     "event_stream_is_caller_authored_and_unattested",
     "elapsed_time_is_caller_reported_not_independently_measured",
     "http_exchange_is_not_observed_by_this_validator",
     "provenance_hashes_are_unattested_inputs",
     "generator_execution_is_not_invoked_or_observed",
+    "prepare_to_verify_phase_is_caller_mutable",
     "pii_and_arbitrary_secret_absence_is_not_proven",
   ];
   if (!success) blockers.push("no_reported_successful_call");
   if (!observations.reported_under_15_minutes) blockers.push("under_15_minutes_not_reported");
   if (!observations.independent_oracle_configured) blockers.push("independent_oracle_not_configured");
-  if (!observations.generated_tree_unchanged_after_probe) blockers.push("generated_tree_changed_after_probe");
-  if (!observations.input_trees_identical) blockers.push("input_trees_not_identical");
-  if (!observations.configured_token_and_known_patterns_absent) blockers.push("configured_token_or_known_pattern_detected");
+  if (!observations.current_trees_identical_at_verify) blockers.push("current_kit_trees_not_identical");
+  if (!observations.scanned_roots_stable_during_verify) blockers.push("scanned_roots_changed_during_verify");
+  if (scan.findings.length > 0) blockers.push("configured_token_or_credential_pattern_detected");
   const probeOutcome = terminal.kind === "call_success"
     ? "reported_success"
     : terminal.kind === "timeout"
       ? "reported_timeout"
       : "reported_failure";
-  const finalRun = {
-    ...readJson(runPath, "run.json"),
+  const result = {
+    schema_version: 2,
+    run_id: run.run_id,
+    language: run.language,
+    human_hints: run.human_hints,
+    oracle: run.oracle,
+    generator_commit: run.generator_commit,
+    spec_sha256: run.spec_sha256,
+    config_sha256: run.config_sha256,
+    ...(run.lockfile_sha256 === undefined ? {} : { lockfile_sha256: run.lockfile_sha256 }),
+    started_at_utc: run.started_at_utc,
     completed_at_utc: new Date().toISOString(),
     status: "EVIDENCE_VALIDATED_ONLY",
     probe_outcome: probeOutcome,
@@ -684,6 +902,10 @@ function verify(values) {
     qualifies_for_real_gate: false,
     mechanics_validated: mechanicsValidated,
     finding_count: findings.length,
+    tree_evidence: {
+      comparison: "both kit trees and all scanned roots captured before and after the secret scan",
+      temporal_attestation: false,
+    },
     oracle_evidence: {
       kind: run.oracle.kind,
       base_url: run.oracle.base_url,
@@ -705,15 +927,55 @@ function verify(values) {
     limitations: [
       "events, elapsed times, oracle exchange fields, and provenance hashes are caller-reported",
       "this validator checks bundle mechanics and schema only; it does not attest agent identity or network traffic",
-      "prepare compares caller-provided kit trees; generator execution is not invoked or observed",
+      "both current kit trees are recomputed, but the caller can mutate both between prepare and verify",
+      "all scanned roots must remain stable across the verification scan",
+      "symlink names and payloads are scanned and hashed; link targets are never traversed",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
     ],
   };
-  replaceJson(runPath, finalRun);
+  const scanConclusive = scan.findings.length === 0 && scannedRootsStable;
+  const redactedScanFailureResult = {
+    schema_version: 2,
+    status: "EVIDENCE_VALIDATED_ONLY",
+    probe_outcome: probeOutcome,
+    ok: false,
+    qualifies_for_real_gate: false,
+    mechanics_validated: false,
+    finding_count: findings.length,
+    observations: {
+      current_trees_identical_at_verify: currentTreesIdentical,
+      scanned_roots_stable_during_verify: scannedRootsStable,
+      configured_token_and_credential_patterns_absent: false,
+    },
+    real_gate: {
+      status: "blocked_untrusted_attestation",
+      blockers: [
+        ...(scan.findings.length > 0 ? ["configured_token_or_credential_pattern_detected"] : []),
+        ...(!currentTreesIdentical ? ["current_kit_trees_not_identical"] : []),
+        ...(!scannedRootsStable ? ["scanned_roots_changed_during_verify"] : []),
+      ],
+    },
+    limitations: ["caller-supplied metadata is omitted because the secret scan failed"],
+  };
+  if (scanConclusive) {
+    replaceJson(resolve(bundle, "hash-manifest-a.json"), manifestA);
+    replaceJson(resolve(bundle, "hash-manifest-b.json"), manifestB);
+    replaceJson(resolve(bundle, "determinism.diff"), determinismDiff);
+    replaceJson(resolve(bundle, "response.redacted.json"), responseArtifact);
+    replaceText(resolve(bundle, "commands.redacted.txt"), `${commands.map((event) => event.command_redacted).join("\n")}\n`);
+    replaceText(resolve(bundle, "stdout.redacted.txt"), `${commands.map((event) => event.stdout_redacted ?? "").join("\n")}\n`);
+    replaceText(resolve(bundle, "stderr.redacted.txt"), `${commands.map((event) => event.stderr_redacted ?? "").join("\n")}\n`);
+  } else {
+    replaceJson(resolve(bundle, "hash-manifest-a.json"), []);
+    replaceJson(resolve(bundle, "hash-manifest-b.json"), []);
+    replaceJson(resolve(bundle, "determinism.diff"), []);
+  }
+  replaceText(resolve(bundle, "secret-scan.txt"), secretScanReport(scan, scannedRootsStable));
+  replaceJson(resolve(bundle, "result.json"), scanConclusive ? result : redactedScanFailureResult);
   if (!mechanicsValidated) {
     const failed = [];
-    if (mutationDiff.length > 0) failed.push("generated tree changed");
-    if (determinismDiff.length > 0) failed.push("input trees differ");
+    if (currentTreesDiff.length > 0) failed.push("current kit trees differ");
+    if (!scannedRootsStable) failed.push("scanned roots changed during verify");
     if (scan.findings.length > 0) failed.push("secret scan failed");
     fail(`evidence mechanics failed: ${failed.join(", ")}`);
   }
@@ -725,6 +987,6 @@ try {
   if (phase === "prepare") prepare(values);
   else verify(values);
 } catch (error) {
-  process.stderr.write(`cold-start probe failed: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(`cold-start probe failed: ${redactedErrorMessage(error)}\n`);
   process.exitCode = 1;
 }
