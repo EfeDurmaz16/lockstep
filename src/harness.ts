@@ -1,5 +1,5 @@
 import { spawnPython } from "./python-floor.js";
-import { createHmac, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -24,7 +24,7 @@ import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHea
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
-import { canonicalRequestBody, withFetchTrace, type WireTrace } from "./wire.js";
+import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactValue as redactWireValue, withFetchTrace, type WireTrace } from "./wire.js";
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
@@ -261,7 +261,6 @@ function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
-    ...options.headers,
   };
   const token = options.token;
   const auth = api.authScheme ?? { kind: api.auth };
@@ -279,6 +278,9 @@ function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL
       headers.authorization = `Bearer ${token}`;
     }
   }
+  // A caller header outranks the token here because it outranks it in the generated
+  // client too. Two precedence rules would compare two differently configured requests.
+  for (const [key, value] of Object.entries(options.headers ?? {})) headers[key.toLowerCase()] = value;
   // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it
   // unset here; runHttp records the one fetch actually produced.
   if (hasBody && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
@@ -443,95 +445,16 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   }, options.token, op.path);
 }
 
-function requestCredentialLike(name: string): boolean {
-  const compact = name.toLowerCase().replace(/[-_]/g, "");
-  return compact === "password" || compact === "privatekey" || compact.endsWith("secret") ||
-    compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
-}
-
-function redactRequestText(value: string, token?: string): string {
-  return token ? value.split(token).join("<credential>") : value;
-}
-
-function requestCredentialTag(value: string): string {
-  return `<credential:${createHmac("sha256", WIRE_COMPARISON_KEY).update(value).digest("hex")}>`;
-}
-
-function canonicalRequestCredential(value: unknown): string {
-  if (value === undefined) return "undefined";
-  if (typeof value === "bigint") return `bigint:${value.toString()}`;
-  if (Array.isArray(value)) return `[${value.map(canonicalRequestCredential).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, item]) => `${JSON.stringify(name)}:${canonicalRequestCredential(item)}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-function redactRequestValue(value: unknown, token?: string, key?: string): unknown {
-  if (key && requestCredentialLike(key)) {
-    return requestCredentialTag(canonicalRequestCredential(value));
-  }
-  if (typeof value === "string") return redactRequestText(value, token);
-  if (Array.isArray(value)) return value.map((item) => redactRequestValue(item, token));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([childKey, item]) => [childKey, redactRequestValue(item, token, childKey)]));
-  }
-  return value;
-}
-
-function redactRequestUrl(raw: string, token?: string, pathTemplate?: string): string {
-  try {
-    const url = new URL(raw);
-    if (pathTemplate) {
-      const actual = url.pathname.split("/");
-      const template = pathTemplate.split("/");
-      const start = actual.length - template.length;
-      for (let index = 0; index < template.length; index += 1) {
-        const match = /^\{([^}]+)\}$/.exec(template[index] ?? "");
-        const actualIndex = start + index;
-        if (!match || actualIndex < 0 || !requestCredentialLike(match[1]!)) continue;
-        const segment = actual[actualIndex] ?? "";
-        let decoded = segment;
-        try {
-          decoded = decodeURIComponent(segment);
-        } catch {
-          // A malformed escape must not make the whole URL redaction fall back to
-          // the raw URL. Tag the encoded segment itself instead.
-        }
-        actual[actualIndex] = requestCredentialTag(decoded);
-      }
-      url.pathname = actual.join("/");
-    }
-    for (const key of [...url.searchParams.keys()]) {
-      const values = url.searchParams.getAll(key);
-      url.searchParams.delete(key);
-      for (const value of values) url.searchParams.append(
-        key,
-        requestCredentialLike(key) ? requestCredentialTag(value) : redactRequestText(value, token),
-      );
-    }
-    return redactRequestText(url.toString(), token);
-  } catch {
-    return redactRequestText(raw, token);
-  }
-}
-
-function redactRequestHeaders(headers: Record<string, string>, token?: string): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers).map(([key, value]) => {
-    const safe = redactRequestText(value, token);
-    const sensitive = /^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key);
-    if (!sensitive) return [key, safe];
-    return [key, requestCredentialTag(value)];
-  }));
-}
-
 function redactRequestTrace(request: RequestTrace, token?: string, pathTemplate?: string): RequestTrace {
+  // One redactor for the recorded wire and for the request trace. A second copy is a
+  // second answer to "is this a credential", and the weaker copy is the one that leaks.
+  const secrets = token ? [token] : [];
   return {
     ...request,
-    url: redactRequestUrl(request.url, token, pathTemplate),
-    headers: redactRequestHeaders(request.headers, token),
-    query: redactRequestValue(request.query, token) as Record<string, string> | undefined,
-    body: redactRequestValue(request.body, token),
+    url: redactUrl(request.url, secrets, WIRE_COMPARISON_KEY, pathTemplate),
+    headers: redactHeaders(request.headers, secrets, WIRE_COMPARISON_KEY),
+    query: redactWireValue(request.query, secrets, WIRE_COMPARISON_KEY) as Record<string, string> | undefined,
+    body: redactWireValue(request.body, secrets, WIRE_COMPARISON_KEY),
   };
 }
 
@@ -1119,7 +1042,7 @@ export function compare(
 }
 
 function scrubResponseValue(value: unknown, key?: string): unknown {
-  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key))) {
+  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || credentialLike(key))) {
     return "[REDACTED]";
   }
   // An arbitrary response string can be a credential even when its field name and
@@ -1138,6 +1061,9 @@ function scrubPublicObservation(observation: Observation): Observation {
   return {
     ...safe,
     ...(observation.value !== undefined ? { value: scrubResponseValue(observation.value) } : {}),
+    // Page ids and item fingerprints are response strings. Without this they are the one
+    // response-derived field the public report prints verbatim.
+    ...(observation.walk ? { walk: scrubResponseValue(observation.walk) as typeof observation.walk } : {}),
     ...(safe.response
       ? { response: { ...safe.response, body: scrubResponseValue(observation.response?.body) } }
       : {}),
@@ -1165,7 +1091,7 @@ function scrubPublicMismatch(mismatch: Mismatch): Mismatch {
 }
 
 function scrubDiagnosticValue(value: unknown, key?: string): unknown {
-  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key))) {
+  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || credentialLike(key))) {
     return "[REDACTED]";
   }
   if (typeof value === "string") {

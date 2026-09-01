@@ -21,10 +21,6 @@ def _credential_like(name):
     compact = str(name).lower().replace("-", "").replace("_", "")
     return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
 
-def _body_credential_like(name):
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return _credential_like(name) or compact == "password" or compact.endswith("secret") or compact == "privatekey"
-
 def _credential_tag(value):
     key = os.environ.get("LOCKSTEP_WIRE_KEY") or ""
     if not key:
@@ -46,9 +42,16 @@ def _canonical_credential(value):
     if isinstance(value, float):
         if not math.isfinite(value):
             return "null"
-        if value.is_integer():
+        # JSON.stringify is the reference text: plain digits below 1e21, and an
+        # exponent with no zero padding above it. json.dumps disagrees on both.
+        if value.is_integer() and abs(value) < 1e21:
             return str(int(value))
-        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        text = repr(value)
+        if "e" in text:
+            mantissa, _, exponent = text.partition("e")
+            digits = exponent.lstrip("+-").lstrip("0") or "0"
+            return mantissa + "e" + ("-" if exponent.startswith("-") else "+") + digits
+        return text
     if isinstance(value, (list, tuple)):
         return "[" + ",".join(_canonical_credential(item) for item in value) + "]"
     if isinstance(value, dict):
@@ -83,7 +86,7 @@ def _safe_wire_url(value):
         return value.replace(secret, "<credential>") if secret else value
 
 def _safe_wire(value, key=None):
-    if key is not None and _body_credential_like(key):
+    if key is not None and _credential_like(key):
         return _credential_tag(_canonical_credential(value))
     secret = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
     if isinstance(value, str):
@@ -96,6 +99,18 @@ def _safe_wire(value, key=None):
         return out
     if isinstance(value, (list, tuple)):
         return [_safe_wire(item) for item in value]
+    return value
+
+def _safe_public(value, key=None):
+    if key is not None and _credential_like(key):
+        return "[REDACTED]"
+    secret = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
+    if isinstance(value, str):
+        return value.replace(secret, "<credential>") if secret else value
+    if isinstance(value, dict):
+        return {str(name): _safe_public(item, name) for name, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_safe_public(item) for item in value]
     return value
 
 def _safe_headers(value):
@@ -162,6 +177,19 @@ def _add_wire_value(out, key, value):
     else:
         out[key] = [out[key], value]
 
+def _wire_omitted(headers):
+    content_type = _wire_header(headers, "content-type")
+    lowered = content_type.lower()
+    declared = _wire_header(headers, "content-length")
+    streaming = "text/event-stream" in lowered
+    too_large = declared.isdigit() and int(declared) > 1048576
+    if not (streaming or too_large or ("json" not in lowered and not declared)):
+        return None
+    out = {"contentType": content_type or "application/octet-stream", "omitted": "stream" if streaming else "unbuffered"}
+    if declared.isdigit():
+        out["bytes"] = int(declared)
+    return out
+
 def _wire_response_body(raw, headers):
     if raw is None:
         return None
@@ -180,10 +208,13 @@ def _wire_response_body(raw, headers):
 
 def _wire_response_from_object(response):
     try:
-        content_type = _wire_header(dict(response.headers), "content-type").lower()
-        if "text/event-stream" in content_type or getattr(response, "is_stream_consumed", True) is False or getattr(response, "_content_consumed", True) is False:
-            return None
-        return _wire_response_body(response.content, dict(response.headers))
+        headers = dict(response.headers)
+        omitted = _wire_omitted(headers)
+        if omitted is not None:
+            return omitted
+        if getattr(response, "is_stream_consumed", True) is False or getattr(response, "_content_consumed", True) is False:
+            return {"contentType": _wire_header(headers, "content-type") or "application/octet-stream", "omitted": "stream"}
+        return _wire_response_body(response.content, headers)
     except Exception:
         return None
 
@@ -225,9 +256,9 @@ def _record(method, url, headers, body, status, resp_headers, resp_body, ms, err
         "requestBody": _safe_wire(body),
         "status": status,
         "responseHeaders": _safe_headers(resp_headers or {}),
-        "responseBody": _safe_wire(resp_body),
+        "responseBody": _safe_public(resp_body),
         "ms": ms,
-        "error": _safe_wire(error),
+        "error": _safe_public(error),
     })
 
 def _install_wire():
@@ -260,7 +291,9 @@ def _install_wire():
             except Exception as exc:
                 _record(getattr(request, "method", "GET"), str(getattr(request, "url", "")), dict(getattr(request, "headers", {}) or {}), None, None, {}, None, int((time.time() - started) * 1000), str(exc))
                 raise
-            parsed = _wire_response_from_object(resp) if getattr(resp, "is_stream_consumed", False) else None
+            # _wire_response_from_object already tags an unconsumed stream. Answering None
+            # here instead made the async recorder the one client that dropped the marker.
+            parsed = _wire_response_from_object(resp)
             try:
                 req_body = _decode_wire_body(request.content, dict(request.headers))
             except Exception:
@@ -295,12 +328,9 @@ def _install_wire():
                 _record(method, url, headers, body, None, {}, None, int((time.time() - started) * 1000), str(exc))
                 raise
             response_headers = dict(resp.headers)
-            content_type = _wire_header(response_headers, "content-type").lower()
-            declared = _wire_header(response_headers, "content-length")
-            too_large = declared.isdigit() and int(declared) > 1048576
-            unbuffered = "text/event-stream" in content_type or too_large or ("json" not in content_type and not declared)
-            if unbuffered:
-                _record(method, url, headers, body, getattr(resp, "status", 200), response_headers, None, int((time.time() - started) * 1000))
+            omitted = _wire_omitted(response_headers)
+            if omitted is not None:
+                _record(method, url, headers, body, getattr(resp, "status", 200), response_headers, omitted, int((time.time() - started) * 1000))
                 return resp
             raw = resp.read()
             parsed = _wire_response_body(raw, response_headers)
@@ -346,11 +376,8 @@ def _install_wire():
                 _record(method, str(str_or_url), dict(kwargs.get("headers") or {}), body, None, {}, None, int((time.time() - started) * 1000), str(exc))
                 raise
             response_headers = dict(resp.headers)
-            content_type = _wire_header(response_headers, "content-type").lower()
-            declared = _wire_header(response_headers, "content-length")
-            too_large = declared.isdigit() and int(declared) > 1048576
-            unbuffered = "text/event-stream" in content_type or too_large or ("json" not in content_type and not declared)
-            parsed = None if unbuffered else _wire_response_body(await resp.read(), response_headers)
+            omitted = _wire_omitted(response_headers)
+            parsed = omitted if omitted is not None else _wire_response_body(await resp.read(), response_headers)
             _record(method, str(resp.url), dict(kwargs.get("headers") or {}), body, resp.status, response_headers, parsed, int((time.time() - started) * 1000))
             return resp
         aiohttp.ClientSession._request = aio_request
