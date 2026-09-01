@@ -74,7 +74,7 @@ Uses api.spec in lockstep.yaml when the path is omitted.
   generate: `lockstep generate [openapi] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, MCP-shaped dispatch, docs, skills,
-ci/lockstep.yml, package.json, py.typed, and when the spec is passed,
+ci/lockstep.yml, package.json, sdk/py.typed, and when the spec is passed,
 a source copy at openapi.yaml plus lockstep.yaml.
 Sanitize operation ids by default.
 MCP is code mode by default: search plus execute. --mcp classic (or

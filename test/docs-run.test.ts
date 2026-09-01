@@ -26,13 +26,15 @@ describe("executable docs", () => {
       expect(start).toBeGreaterThanOrEqual(0);
       expect(end).toBeGreaterThan(start);
       expect(readme).toContain("Expected output from the Lockstep reference server:");
+      expect(readme).toContain("console.log(JSON.stringify(row, null, 2));");
+      expect(readme).toContain("print(json.dumps(row, indent=2))");
       expect(runnable.length).toBeGreaterThan(0);
       for (const fence of runnable) {
         expect(fence.index).toBeGreaterThan(start);
         expect(fence.index).toBeLessThan(end);
       }
     }
-  });
+  }, 60_000);
 
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
@@ -55,7 +57,67 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  });
+  }, 60_000);
+
+  it("preserves cookie authentication when the operation also declares a cookie", async () => {
+    const ir = parseOpenApi(
+      "cookie-auth",
+      JSON.stringify({
+        openapi: "3.0.3",
+        info: { title: "Cookie Auth", version: "1.0.0" },
+        servers: [{ url: "https://example.invalid" }],
+        security: [{ sessionAuth: [] }],
+        components: {
+          securitySchemes: {
+            sessionAuth: { type: "apiKey", in: "cookie", name: "auth_session" },
+          },
+        },
+        paths: {
+          "/items": {
+            get: {
+              operationId: "listItems",
+              parameters: [
+                { name: "locale", in: "cookie", required: true, schema: { type: "string", default: "en" } },
+              ],
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "array",
+                        items: { type: "object", properties: { id: { type: "string" } } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    const files = generateSurfaces(ir).files;
+    expect(files["README.md"]).toContain('cookies={"locale": "en"}');
+    const server = await startReferenceServer(ir);
+    try {
+      const report = await runDocsExamples({
+        ir,
+        spec: "cookie-auth",
+        readme: files["README.md"] ?? "",
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.ok, report.examples.map((row) => `${row.lang}: ${row.detail}`).join("\n")).toBe(true);
+      expect(report.examples.filter((row) => row.lang === "ts" || row.lang === "python")).toEqual([
+        expect.objectContaining({ lang: "ts", status: "pass" }),
+        expect.objectContaining({ lang: "python", status: "pass" }),
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 
   it("fails when the documented JSON is a lie", async () => {
     const files = generateSurfaces(harbor).files;
@@ -75,7 +137,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  });
+  }, 60_000);
 
   // A type lie the transpiler drops on the floor: the annotation is wrong, the emitted JS is
   // identical, and the printed JSON still matches the documented output.
@@ -101,7 +163,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  });
+  }, 60_000);
 
   it("fails when the documented package import does not resolve through generated metadata", async () => {
     const files = generateSurfaces(harbor).files;
@@ -127,7 +189,86 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  });
+  }, 60_000);
+
+  it("executes README fences verbatim instead of appending hidden output code", async () => {
+    const files = generateSurfaces(harbor).files;
+    const silent = (files["README.md"] ?? "")
+      .replace("console.log(JSON.stringify(row, null, 2));\n", "")
+      .replace("print(json.dumps(row, indent=2))\n", "");
+    const server = await startReferenceServer(harbor);
+    try {
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-silent",
+        readme: silent,
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.ok).toBe(false);
+      expect(report.examples.filter((row) => row.lang === "ts" || row.lang === "python")).toEqual([
+        expect.objectContaining({ lang: "ts", status: "fail", detail: expect.stringMatching(/printed no JSON/) }),
+        expect.objectContaining({ lang: "python", status: "fail", detail: expect.stringMatching(/printed no JSON/) }),
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("fails Python claim 4 when the built wheel loses package identity", async () => {
+    const server = await startReferenceServer(harbor);
+    try {
+      const cases: Array<{ name: string; change: (files: Record<string, string>) => void; detail: RegExp }> = [
+        {
+          name: "typed marker",
+          change: (files) => { delete files["sdk/py.typed"]; },
+          detail: /missing sdk\/py\.typed/,
+        },
+        {
+          name: "verified bytes",
+          change: (files) => { files["sdk/__init__.py"] = `${files["sdk/__init__.py"]}\n# stale\n`; },
+          detail: /does not contain the verified sdk\.py bytes/,
+        },
+      ];
+      for (const row of cases) {
+        const files = generateSurfaces(harbor).files;
+        row.change(files);
+        const report = await runDocsExamples({
+          ir: harbor,
+          spec: `harbor-${row.name}`,
+          readme: files["README.md"] ?? "",
+          files,
+          baseUrl: server.url,
+          token: server.token,
+        });
+        expect(report.examples.find((item) => item.lang === "ts"), row.name).toMatchObject({ status: "pass" });
+        expect(report.examples.find((item) => item.lang === "python")?.detail, row.name).toMatch(row.detail);
+      }
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
+
+  it("builds and runs the Python wheel at the configured floor", async () => {
+    const files = generateSurfaces(harbor, { pythonFloor: "3.10" }).files;
+    expect(files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
+    const server = await startReferenceServer(harbor);
+    try {
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-python-3.10",
+        readme: files["README.md"] ?? "",
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.ok).toBe(true);
+      expect(report.examples.find((row) => row.lang === "python")).toMatchObject({ status: "pass" });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 
   it("fails when a Go example is unlabeled", async () => {
     const files = generateSurfaces(harbor).files;
@@ -146,7 +287,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  });
+  }, 60_000);
 
   it("does not execute code fences copied from the OpenAPI description", async () => {
     const ir = parseOpenApi(
@@ -189,7 +330,7 @@ paths:
     } finally {
       await server.close();
     }
-  });
+  }, 60_000);
 
   it("runs Harbor, polar-slice, and pokeapi-slice", async () => {
     const result = await runDocsSuite({ root: packageRoot() });

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -9,7 +9,8 @@ import { parseOpenApi } from "./parse.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
-import { pythonArgv } from "./python-floor.js";
+import { verifyPythonWheel } from "./publish.js";
+import { writeGenerated } from "./write.js";
 
 export interface DocFence {
   lang: string;
@@ -70,7 +71,13 @@ function expectedAfter(fences: DocFence[], index: number): unknown | undefined {
   return undefined;
 }
 
-function runProcess(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<{ status: number | null; stdout: string; stderr: string }> {
+function runProcess(
+  command: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  timeoutMs = 20_000,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((done, fail) => {
     const child = spawn(command, args, { cwd, env });
     let stdout = "";
@@ -78,7 +85,7 @@ function runProcess(command: string, args: string[], cwd: string, env: NodeJS.Pr
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       fail(new Error(`${command} timed out`));
-    }, 20_000);
+    }, timeoutMs);
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
     });
@@ -132,7 +139,7 @@ async function runTsFence(
   const packageLink = join(cwd, "node_modules", ...packageName.split("/"));
   mkdirSync(dirname(packageLink), { recursive: true });
   symlinkSync(installed, packageLink, "dir");
-  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\nconsole.log(JSON.stringify(row));\n`);
+  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\n`);
   const errors = strictTypeErrors(cwd, ["example.ts"]);
   if (!errors) throw new Error("strict typecheck unavailable: node ambient types did not resolve, so the example was not verified");
   // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
@@ -148,11 +155,37 @@ async function runTsFence(
   return lastJson(result.stdout);
 }
 
-async function runPyFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
-  writeFileSync(join(cwd, "sdk.py"), sdk);
-  writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\nprint(json.dumps(row))\n`);
-  const py = pythonArgv();
-  const result = await runProcess(py.command, [...py.args, join(cwd, "example.py")], cwd, env);
+async function runPyFence(body: string, files: Record<string, string>, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  const kit = join(cwd, "installed-kit");
+  const dist = join(cwd, "dist");
+  const floor = /requires-python = ">=(3\.\d+)"/.exec(files["pyproject.toml"] ?? "")?.[1];
+  if (!floor) throw new Error("pyproject.toml has no readable requires-python floor");
+  writeGenerated(kit, files);
+  mkdirSync(dist, { recursive: true });
+  const build = await runProcess(
+    "uv",
+    ["build", "--wheel", "--clear", "--python", floor, "--out-dir", dist, kit],
+    cwd,
+    env,
+    60_000,
+  );
+  if (build.status !== 0) throw new Error(build.stderr.trim() || build.stdout.trim() || "python wheel build failed");
+  const wheels = readdirSync(dist).filter((name) => name.endsWith(".whl"));
+  if (wheels.length !== 1 || !wheels[0]) throw new Error(`python wheel build produced ${wheels.length} wheels`);
+  const wheel = join(dist, wheels[0]);
+  const wheelProblems = verifyPythonWheel(kit, wheel, {
+    command: "uv",
+    args: ["run", "--isolated", "--no-project", "--python", floor, "python", "-I", "-S"],
+  });
+  if (wheelProblems.length) throw new Error(wheelProblems.join("; "));
+  writeFileSync(join(cwd, "example.py"), `${body.trim()}\n`);
+  const result = await runProcess(
+    "uv",
+    ["run", "--isolated", "--no-project", "--python", floor, "--with", wheel, "python", "-I", join(cwd, "example.py")],
+    cwd,
+    env,
+    60_000,
+  );
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
   return lastJson(result.stdout);
 }
@@ -202,7 +235,7 @@ export async function runDocsExamples(opts: {
     try {
       const got =
         fence.lang === "python"
-          ? await runPyFence(fence.body, opts.files["sdk.py"] ?? "", cwd, env)
+          ? await runPyFence(fence.body, opts.files, cwd, env)
           : await runTsFence(
               fence.body,
               opts.files["sdk.ts"] ?? "",
@@ -232,6 +265,8 @@ export async function runDocsExamples(opts: {
         status: "fail",
         detail: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
     }
   }
   const runnable = examples.filter((row) => row.status === "pass").length;

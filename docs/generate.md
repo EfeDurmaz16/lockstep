@@ -11,7 +11,9 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | File | Role |
 | --- | --- |
 | `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `paginate`; `listAll` collects every row into one array |
-| `sdk.py` | Python client. TypedDicts and return annotations |
+| `sdk.py` | Canonical Python client verified by Lockstep |
+| `sdk/__init__.py` | Installable Python package entry. Byte-identical to `sdk.py` |
+| `sdk/py.typed` | PEP 561 marker inside the Python import package |
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
 | `mcp.ts` | MCP server. Code mode `search` plus `execute` by default, or one tool per operation with `generate.mcp: classic`. Cap 15 tools |
@@ -22,7 +24,6 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `openapi.yaml` | Copy of the input spec when generate is given a file |
 | `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
 | `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |
-| `py.typed` | PEP 561 marker next to `sdk.py` |
 | `pyproject.toml` | Python package metadata and setuptools build |
 | `lockstep.lock` | Frozen names and doc comments. Generate reads it. A model never runs here |
 | `webhooks.ts` / `webhooks.py` | Inbound. Event payload types, plus an HMAC verifier when `webhooks.signature` is declared. Written only when the spec declares OpenAPI 3.1 `webhooks` |

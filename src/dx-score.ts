@@ -108,7 +108,7 @@ function walkFiles(root: string, rel = "", out: string[] = [], depth = 0): strin
       walkFiles(root, rel ? `${rel}/${entry.name}` : entry.name, out, depth + 1);
       continue;
     }
-    if (TEXT_EXT.test(entry.name) || /\.d\.ts$/.test(entry.name)) {
+    if (TEXT_EXT.test(entry.name) || /\.d\.ts$/.test(entry.name) || entry.name === "py.typed") {
       out.push(rel ? `${rel}/${entry.name}` : entry.name);
     }
   }
@@ -503,7 +503,14 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         : bad("no engines.node");
     case "PKG-05":
       if (!ctx.present.has("PY") || !ctx.py.trim()) return na("no python package");
-      return existsSync(join(ctx.root, "py.typed")) || has(ctx.py, /py\.typed/) ? ok("py.typed") : bad("no py.typed");
+      if (ctx.kit) {
+        return existsSync(join(ctx.root, "sdk", "__init__.py")) && existsSync(join(ctx.root, "sdk", "py.typed"))
+          ? ok("sdk/py.typed")
+          : bad("no sdk/py.typed inside the import package");
+      }
+      return walkFiles(ctx.root).some((name) => name.includes("/") && name.endsWith("/py.typed"))
+        ? ok("py.typed inside an import package")
+        : bad("no py.typed inside an import package");
     case "PKG-06":
       return has(ctx.docs + ctx.ts, /adapters\/node|Missing adapter/)
         ? bad("required adapter side-effect import")

@@ -599,7 +599,12 @@ async function main(): Promise<void> {
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
-    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
+    const files = generateSurfaces(ir, {
+      sanitizeIds: true,
+      naming: project?.naming,
+      mcpMode: mcpModeOf(argv, project),
+      pythonFloor: project?.pythonFloor,
+    }).files;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
     if (against || emulate) {
