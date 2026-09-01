@@ -1498,6 +1498,126 @@ print(json.dumps({
   }, 60_000);
 });
 
+describe("terminal empty page", () => {
+  it("ends the walk when the last page is empty but still links a next page", async () => {
+    const listResponse = (rows: string) => ({
+      "200": {
+        description: "ok",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: [rows],
+              properties: {
+                [rows]: {
+                  type: "array",
+                  items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                },
+                next: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    });
+    const ir = parseOpenApi("terminal-empty-page.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Terminal", version: "1.0.0" },
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { name: "offset", in: "query", schema: { type: "integer" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+            ],
+            responses: listResponse("data"),
+          },
+        },
+        "/notes": {
+          get: {
+            operationId: "listNotes",
+            parameters: [{ name: "page", in: "query", schema: { type: "integer" } }],
+            responses: listResponse("items"),
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-terminal-empty-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    let calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.pathname + url.search);
+      res.writeHead(200, { "content-type": "application/json" });
+      if (url.pathname === "/things") {
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const rows = offset < 4 ? [{ id: `t${offset}` }, { id: `t${offset + 1}` }] : [];
+        // The empty page past the end still advertises a next page, the way an
+        // offset API that computes the link arithmetically does.
+        res.end(JSON.stringify({ data: rows, next: `${server.url}/things?offset=${offset + 2}&limit=2` }));
+        return;
+      }
+      const page = Number(url.searchParams.get("page") ?? 1);
+      res.end(JSON.stringify({ items: page < 3 ? [{ id: `n${page}` }] : [], next: `${server.url}/notes?page=${page + 1}` }));
+    });
+
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
+        things: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
+        notes: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+      }>;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const client = new Client({ baseUrl: server.url });
+      expect(await client.things.listAll({ limit: 2 })).toEqual([
+        { id: "t0" }, { id: "t1" }, { id: "t2" }, { id: "t3" },
+      ]);
+      expect(await client.notes.listAll()).toEqual([{ id: "n1" }, { id: "n2" }]);
+      // One request per page plus the empty terminator, and nothing after it.
+      expect(calls).toEqual([
+        // The caller's own query leads on the first request; the pager owns the rest.
+        "/things?limit=2&offset=0",
+        "/things?offset=2&limit=2",
+        "/things?offset=4&limit=2",
+        "/notes?page=1",
+        "/notes?page=2",
+        "/notes?page=3",
+      ]);
+
+      calls = [];
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+sync_client = sdk.${className}(${JSON.stringify("SERVER_URL")})
+async_client = sdk.Async${className}(${JSON.stringify("SERVER_URL")})
+
+async def collect(rows):
+    return [row async for row in rows]
+
+print(json.dumps({
+    "sync_things": sync_client.list_all_things({"limit": 2}),
+    "sync_notes": sync_client.list_all_notes(),
+    "async_things": asyncio.run(collect(async_client.paginate_things({"limit": 2}))),
+    "async_notes": asyncio.run(collect(async_client.paginate_notes())),
+}))
+`.split("SERVER_URL").join(server.url));
+      expect(python.status, python.stderr).toBe(0);
+      const rows = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => ({ id: `${prefix}${index}` }));
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync_things: rows("t", 4),
+        sync_notes: [{ id: "n1" }, { id: "n2" }],
+        async_things: rows("t", 4),
+        async_notes: [{ id: "n1" }, { id: "n2" }],
+      });
+      expect(calls.length).toBe(12);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
 // The name finally tells the truth: listAll collects what paginate streams.
 import { generateSurfaces as _gs } from "../src/generate.js";
 import { parseOpenApi as _po } from "../src/parse.js";
