@@ -166,6 +166,15 @@ function hashManifest(root) {
   });
 }
 
+function hashInstalledTree(modules) {
+  const digest = createHash("sha256");
+  for (const file of walkFiles(modules, { allowSymlinks: true })) {
+    const content = file.symlink ? `link:${readlinkSync(file.absolute)}` : sha256File(file.absolute);
+    digest.update(`${file.path}\u0000${content}\n`);
+  }
+  return digest.digest("hex");
+}
+
 function manifestDiff(before, after) {
   const left = new Map(before.map((entry) => [entry.path, entry]));
   const right = new Map(after.map((entry) => [entry.path, entry]));
@@ -402,6 +411,9 @@ function validateGenerationEvidence(path, run) {
     evidence.config_sha256 !== run.config_sha256 ||
     evidence.lockfile_sha256 !== run.lockfile_sha256 ||
     evidence.installed_lock_sha256 !== run.lockfile_sha256 ||
+    typeof evidence.installed_tree_sha256 !== "string" ||
+    !SHA256_PATTERN.test(evidence.installed_tree_sha256) ||
+    evidence.installed_dependency_contents !== "recorded_not_verified" ||
     evidence.checkout_clean_before !== true ||
     evidence.checkout_clean_after !== true ||
     evidence.inputs_unchanged_after_generation !== true ||
@@ -862,6 +874,7 @@ function prepare(values) {
     if (sha256File(installedLockfile) !== sourceHashes.lockfile_sha256) {
       fail("installed dependencies do not match the generator checkout pnpm-lock.yaml");
     }
+    const installedTreeSha256 = hashInstalledTree(modules);
     const env = generationEnvironment();
     const steps = [];
     const runStep = (stage, command, executable, args) => {
@@ -874,6 +887,8 @@ function prepare(values) {
           generator_commit: commitBefore,
           ...sourceHashes,
           installed_lock_sha256: sourceHashes.lockfile_sha256,
+          installed_tree_sha256: installedTreeSha256,
+          installed_dependency_contents: "recorded_not_verified",
           checkout_clean_before: true,
           checkout_clean_after: null,
           inputs_unchanged_after_generation: null,
@@ -905,14 +920,17 @@ function prepare(values) {
       commitAfter === commitBefore &&
       sha256File(spec) === sourceHashes.spec_sha256 &&
       sha256File(config) === sourceHashes.config_sha256 &&
-      sha256File(lockfile) === sourceHashes.lockfile_sha256;
-    if (!inputsUnchanged) fail("generator checkout or selected inputs changed during preparation");
+      sha256File(lockfile) === sourceHashes.lockfile_sha256 &&
+      hashInstalledTree(modules) === installedTreeSha256;
+    if (!inputsUnchanged) fail("generator checkout, installed dependencies, or selected inputs changed during preparation");
     generationEvidence = {
       schema_version: 1,
       mode: "producer_owned",
       generator_commit: commitBefore,
       ...sourceHashes,
       installed_lock_sha256: sourceHashes.lockfile_sha256,
+      installed_tree_sha256: installedTreeSha256,
+      installed_dependency_contents: "recorded_not_verified",
       checkout_clean_before: true,
       checkout_clean_after: true,
       inputs_unchanged_after_generation: true,
@@ -1042,7 +1060,7 @@ function verify(values) {
     "elapsed_time_is_caller_reported_not_independently_measured",
     "http_exchange_is_not_observed_by_this_validator",
     ...(run.generation_mode === "producer_owned"
-      ? ["producer_owned_generation_evidence_is_unsigned"]
+      ? ["producer_owned_generation_evidence_is_unsigned", "installed_dependency_contents_are_recorded_not_verified"]
       : ["provenance_hashes_are_unattested_inputs", "generator_execution_is_not_invoked_or_observed"]),
     "pii_and_arbitrary_secret_absence_is_not_proven",
   ];
@@ -1098,6 +1116,9 @@ function verify(values) {
       run.generation_mode === "producer_owned"
         ? "generator execution was observed by prepare; actor, clock, egress, and HTTP exchange remain unattested"
         : "test-fixture mode compares caller-provided kit trees; generator execution is not invoked or observed",
+      ...(run.generation_mode === "producer_owned"
+        ? ["prepare hashed the installed dependency tree it executed; those contents are recorded, not verified against lockfile registry integrity"]
+        : []),
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
       "declared dependency trees and symlink metadata are scanned for the configured token and credential patterns; external venv runtime target content is not read",
       "email detection exempts Python RECORD-attributed installed-package files, narrow Node package metadata, and standard venv activation scripts",

@@ -453,6 +453,7 @@ describe("cold-start probe black box", () => {
       config_sha256: sha256(fixture.config),
       lockfile_sha256: sha256(fixture.lockfile),
       installed_lock_sha256: sha256(fixture.lockfile),
+      installed_dependency_contents: "recorded_not_verified",
       checkout_clean_before: true,
       checkout_clean_after: true,
       inputs_unchanged_after_generation: true,
@@ -462,10 +463,21 @@ describe("cold-start probe black box", () => {
         { stage: "generate_b", exit_code: 0 },
       ],
     });
+    expect(generation.installed_tree_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
     expect(readFileSync(join(fixture.kitA, "sdk.ts"), "utf8")).toContain("export class HarborClient");
 
     writeSuccessfulEvidence(fixture);
+    const generationPath = join(fixture.bundle, "generation.json");
+    const originalGeneration = readFileSync(generationPath, "utf8");
+    const withoutTreeHash = { ...generation };
+    delete withoutTreeHash.installed_tree_sha256;
+    writeFileSync(generationPath, `${JSON.stringify(withoutTreeHash, null, 2)}\n`);
+    const rejected = verify(fixture);
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toContain("producer-owned provenance is incomplete or inconsistent");
+    writeFileSync(generationPath, originalGeneration);
+
     const verified = verify(fixture);
     expect(verified.status, verified.stderr).toBe(0);
     const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"));
@@ -485,6 +497,10 @@ describe("cold-start probe black box", () => {
       },
     });
     expect(run.real_gate.blockers).toContain("producer_owned_generation_evidence_is_unsigned");
+    expect(run.real_gate.blockers).toContain("installed_dependency_contents_are_recorded_not_verified");
+    expect(run.limitations).toContain(
+      "prepare hashed the installed dependency tree it executed; those contents are recorded, not verified against lockfile registry integrity",
+    );
     expect(run.real_gate.blockers).not.toContain("provenance_hashes_are_unattested_inputs");
     expect(run.real_gate.blockers).not.toContain("generator_execution_is_not_invoked_or_observed");
   });
@@ -638,6 +654,7 @@ describe("cold-start probe black box", () => {
     expect(failedResult.stderr).toContain("generate_a failed with exit 1");
     expect(JSON.parse(readFileSync(join(failedGeneration.bundle, "generation.json"), "utf8"))).toMatchObject({
       mode: "producer_owned",
+      installed_dependency_contents: "recorded_not_verified",
       checkout_clean_before: true,
       checkout_clean_after: null,
       inputs_unchanged_after_generation: null,
