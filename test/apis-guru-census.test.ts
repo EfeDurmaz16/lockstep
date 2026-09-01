@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   APIS_GURU_LIST_URL,
   createApisGuruCensusLock,
+  formatApisGuruCensus,
   formatApisGuruCensusLock,
   parseApisGuruCensusLock,
   parseApisGuruList,
@@ -52,6 +53,22 @@ describe("APIs.guru preferred census", () => {
     expect(report.uniqueDocumentUrls).toBe(2_529);
     expect(report.duplicateUrlCount).toBe(0);
     expect(report.sourceSha256).toBe("dfac835d2d1f13dfdb82723d72be1acf567df53c1b710bf6d68e28b795696e66");
+  });
+
+  it("reports offline verification as an uncompared census instead of an empty diff", async () => {
+    const report = await runApisGuruCensus("corpus/apis-guru-census-lock.json");
+    expect(report.mode).toBe("offline-lock");
+    expect(report.changes).toBeUndefined();
+    const text = formatApisGuruCensus(report);
+    expect(text).toContain("changes not compared; rerun with --update-lock");
+    expect(text).not.toContain("changes +0 -0 ~0");
+  });
+
+  it("rejects a lock identity the live catalog would refuse", () => {
+    const lock = createApisGuruCensusLock(catalog({ "a.example": api() }));
+    const tampered = { ...lock, entries: [{ ...lock.entries[0], apiId: "a.example\n  result PASS" }] };
+    expect(() => parseApisGuruCensusLock(JSON.stringify(tampered))).toThrow(/printable/);
+    expect(() => parseApisGuruList(catalog({ "a.example\n": api() }))).toThrow(/printable/);
   });
 
   it("selects exactly each API's preferred JSON document and sorts exact identities", () => {

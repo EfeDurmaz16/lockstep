@@ -46,7 +46,7 @@ export interface ApisGuruCensusReport {
   apiCount: number;
   uniqueDocumentUrls: number;
   duplicateUrlCount: number;
-  changes: {
+  changes?: {
     added: string[];
     removed: string[];
     changed: string[];
@@ -92,6 +92,12 @@ function rejectUnknown(record: Record<string, unknown>, known: readonly string[]
   if (unknown) throw new Error(`${label} has unknown field ${unknown}`);
 }
 
+function identity(value: unknown, label: string): string {
+  const result = requiredString(value, label);
+  if (/[\u0000-\u001f\u007f]/.test(result)) throw new Error(`${label} must be a non-empty printable string`);
+  return result;
+}
+
 function stableCompare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -127,8 +133,8 @@ export function parseApisGuruList(bytes: Uint8Array): ApisGuruCensusEntry[] {
   }
   if (!isRecord(parsed) || !Object.keys(parsed).length) throw new Error("APIs.guru list must be a non-empty object");
   const entries: ApisGuruCensusEntry[] = [];
-  for (const [apiId, value] of Object.entries(parsed)) {
-    if (!apiId || /[\u0000-\u001f\u007f]/.test(apiId)) throw new Error("APIs.guru apiId must be a non-empty printable string");
+  for (const [rawId, value] of Object.entries(parsed)) {
+    const apiId = identity(rawId, "APIs.guru apiId");
     if (!isRecord(value)) throw new Error(`${apiId} must be an object`);
     const preferredVersion = requiredString(value.preferred, `${apiId}.preferred`);
     if (!isRecord(value.versions)) throw new Error(`${apiId}.versions must be an object`);
@@ -173,7 +179,7 @@ function parseEntry(value: unknown, index: number): ApisGuruCensusEntry {
   if (!isRecord(value)) throw new Error(`${label} must be an object`);
   rejectUnknown(value, ["apiId", "preferredVersion", "documentUrl", "openapiVersion", "updated"], label);
   return {
-    apiId: requiredString(value.apiId, `${label}.apiId`),
+    apiId: identity(value.apiId, `${label}.apiId`),
     preferredVersion: requiredString(value.preferredVersion, `${label}.preferredVersion`),
     documentUrl: documentUrl(value.documentUrl, `${label}.documentUrl`),
     openapiVersion: requiredString(value.openapiVersion, `${label}.openapiVersion`),
@@ -262,7 +268,7 @@ function report(
   lock: ApisGuruCensusLock,
   mode: ApisGuruCensusReport["mode"],
   updated: boolean,
-  changes: ApisGuruCensusReport["changes"] = { added: [], removed: [], changed: [] },
+  changes?: ApisGuruCensusReport["changes"],
 ): ApisGuruCensusReport {
   return {
     mode,
@@ -357,7 +363,9 @@ export function formatApisGuruCensus(reportValue: ApisGuruCensusReport): string 
     `  source ${reportValue.sourceObserved ? "observed during live refresh" : "not observed; lock validated offline"}`,
     `  snapshot sha256 ${reportValue.snapshotSha256}`,
     `  entries sha256 ${reportValue.entriesSha256}`,
-    `  changes +${reportValue.changes.added.length} -${reportValue.changes.removed.length} ~${reportValue.changes.changed.length}`,
+    reportValue.changes
+      ? `  changes +${reportValue.changes.added.length} -${reportValue.changes.removed.length} ~${reportValue.changes.changed.length}`
+      : "  changes not compared; rerun with --update-lock to compare against APIs.guru",
     `  lock ${reportValue.updated ? "updated" : "verified"} ${reportValue.path}`,
     "  result PASS",
     "",
