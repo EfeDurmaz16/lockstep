@@ -43,11 +43,17 @@ function sdistDistribution(value: string): string {
   return value.replace(/[-_.]+/g, "_");
 }
 
+const PORTABLE_PACKAGE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(alpha|beta|pre|preview|rc)\.(0|[1-9]\d*))?$/;
+
+export function isPortablePackageVersion(version: string): boolean {
+  return PORTABLE_PACKAGE_VERSION.test(version);
+}
+
 /** Hatch/packaging normalizes common SemVer prereleases in archive paths.
  * Unknown prerelease labels and build metadata are rejected because guessing
  * their PEP 440 form would make an exact archive manifest untrustworthy. */
 export function pythonArchiveVersion(version: string): string {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|pre|preview|rc)\.(\d+))?$/.exec(version);
+  const match = PORTABLE_PACKAGE_VERSION.exec(version);
   if (!match) throw new Error(`version ${version} has no supported deterministic Python archive form`);
   const base = `${match[1]}.${match[2]}.${match[3]}`;
   if (!match[4]) return base;

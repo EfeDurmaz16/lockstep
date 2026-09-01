@@ -20,8 +20,12 @@ describe("the published version comes from the spec, never a placeholder", () =>
     expect(kitVersion(parseOpenApi("pre", SPEC("1.2.3-pre.4")))).toBe("1.2.3-pre.4");
     expect(kitVersion(parseOpenApi("vendor", SPEC("1.2.3-SNAPSHOT")))).toBe("0.1.0");
     expect(kitVersion(parseOpenApi("vendor", SPEC("1.2.3-oas3")))).toBe("0.1.0");
+    expect(kitVersion(parseOpenApi("leading-zero", SPEC("01.2.3")))).toBe("0.1.0");
+    expect(kitVersion(parseOpenApi("prerelease-leading-zero", SPEC("1.2.3-rc.01")))).toBe("0.1.0");
     expect(kitVersion(parseOpenApi("c", SPEC("1.2.3")), "9.9.9")).toBe("9.9.9");
     expect(() => kitVersion(parseOpenApi("bad", SPEC("1.2.3")), "9.9.9-SNAPSHOT")).toThrow(/not portable/);
+    expect(() => kitVersion(parseOpenApi("bad", SPEC("1.2.3")), "01.2.3")).toThrow(/not portable/);
+    expect(() => kitVersion(parseOpenApi("bad", SPEC("1.2.3")), "1.2.3-rc.01")).toThrow(/not portable/);
   });
 
   it("stamps version and license into both manifests", () => {

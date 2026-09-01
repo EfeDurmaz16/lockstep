@@ -11,7 +11,7 @@ import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId,
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
-import { canonicalIrSha256, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -7946,12 +7946,11 @@ function packageDescription(api: ApiIR): string | undefined {
  *  A date-styled API version (Stripe's 2026-07-29.dahlia) is real information but
  *  not a package version; it stays visible in the README header. */
 export function kitVersion(api: ApiIR, override?: string): string {
-  const portable = /^\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|preview|rc)\.\d+)?$/;
   if (override) {
-    if (!portable.test(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
+    if (!isPortablePackageVersion(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
     return override;
   }
-  return portable.test(api.version) ? api.version : "0.1.0";
+  return isPortablePackageVersion(api.version) ? api.version : "0.1.0";
 }
 
 
