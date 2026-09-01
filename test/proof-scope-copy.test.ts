@@ -40,6 +40,9 @@ describe("generated-kit proof scope copy", () => {
     expect(text).toContain("No JSON-RPC transport or server entrypoint");
     expect(text).toContain("`openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
     expect(text).not.toContain("GraphQL output is not a regeneration-ready kit project");
+    expect(text).toContain("one tool descriptor per operation");
+    expect(text).toContain("Cap 15 tools");
+    expect(text).not.toContain("one handler per operation");
   });
 
   it("does not turn the generated README's sampled checks into a proof claim", () => {

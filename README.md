@@ -13,7 +13,7 @@ That folder is not a taste win against a hand-written SDK.
 
 ```text
 UNDERSTAND → GENERATE → VERIFY → EVOLVE
-   IR           SDKs      HTTP vs       spec v1 vs v2
+   IR           SDKs        HTTP vs     spec v1 vs v2
                CLI dispatch published   predicted, then observed
 ```
 
