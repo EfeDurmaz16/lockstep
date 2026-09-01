@@ -311,11 +311,11 @@ This internal production gate never invokes a model or edits a kit.
 `,
   "learning-score": `lockstep learning-score <campaign.json> --evidence producer.json --validator validator.json --blind-bundle dir [--source-root dir]
 
-Verify immutable producer and blind-validator evidence for the exact same case
-set. Classify found, missed, false-positive, clean-control, and inconclusive
-cases without writing files. Coordinator-declared, content-addressed runs are
-credential-free, read-only, and measurement-only. No result can promote a
-generator change. Lab command.
+Verify producer and blind-validator evidence against the digests the campaign
+froze, for the exact same case set. Classify found, missed, false-positive,
+clean-control, and unscored cases without writing files. Coordinator-declared,
+content-addressed runs are credential-free, read-only, and measurement-only.
+No result can promote a generator change. Lab command.
 `,
 };
 

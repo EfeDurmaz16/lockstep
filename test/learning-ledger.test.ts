@@ -168,7 +168,7 @@ function refreezeBundle(item: Fixture): void {
   item.validator.blindBundleSha256 = digest;
 }
 
-describe("immutable self-learning evidence ledger", () => {
+describe("self-learning campaign evidence ledger", () => {
   it("classifies detector results against an independent blind validator", () => {
     const item = fixture();
     const report = score(item);
