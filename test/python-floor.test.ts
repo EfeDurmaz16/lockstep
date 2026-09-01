@@ -63,7 +63,7 @@ describe("python floor", () => {
     expect(parsePythonFloor().text).toBe(DEFAULT_PYTHON_FLOOR);
     expect(parsePythonFloor("3.9").minor).toBe(9);
     expect(parsePythonFloor("3.10").minor).toBe(10);
-    expect(pythonArgv("3.10", false).args).toEqual(["run", "--no-project", "--python", "3.10", "python", "-S"]);
+    expect(pythonArgv("3.10", false).args).toEqual(["run", "--no-project", "--python", "3.10", "python", "-I", "-S"]);
   });
 
   it("emits Optional and Union on the 3.9 floor, and defines BenefitCustom first", () => {

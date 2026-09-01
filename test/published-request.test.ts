@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -215,6 +215,100 @@ class JikanPublished:
         if (value === undefined) delete process.env[name];
         else process.env[name] = value;
       }
+    }
+  }, 30_000);
+
+  it("does not execute unattributed modules beside an isolated published adapter", async () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-isolated-adapter-root-"));
+    const adapterDir = join(root, "adapters");
+    const artifact = join(root, "python-env");
+    mkdirSync(adapterDir);
+    mkdirSync(artifact);
+    writeFileSync(join(adapterDir, "sibling.py"), "VALUE = {'title': 'unattributed'}\n");
+    const adapter = join(adapterDir, "python.py");
+    writeFileSync(
+      adapter,
+      `
+from sibling import VALUE
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        pass
+    def getAnime(self, id):
+        return VALUE
+`,
+    );
+    const ir = parseOpenApi("jikan", SPEC);
+    const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+    const py = await runPython(adapter, "JikanPublished", ir, steps, {
+      baseUrl: "https://example.invalid",
+      pythonIsolated: true,
+      pythonPath: artifact,
+    });
+
+    expect(py[0]).toMatchObject({ ok: false, error: expect.stringMatching(/No module named 'sibling'/) });
+  }, 30_000);
+
+  it("loads sibling helpers when the adapter directory is inside the attributed local tree", async () => {
+    const artifact = mkdtempSync(join(tmpdir(), "lockstep-local-adapter-root-"));
+    const adapterDir = join(artifact, "adapters");
+    mkdirSync(adapterDir);
+    writeFileSync(join(adapterDir, "helper.py"), "VALUE = {'title': 'attributed'}\n");
+    const adapter = join(adapterDir, "python.py");
+    writeFileSync(
+      adapter,
+      `
+from helper import VALUE
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        pass
+    def getAnime(self, id):
+        return VALUE
+`,
+    );
+    const ir = parseOpenApi("jikan", SPEC);
+    const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+    const py = await runPython(adapter, "JikanPublished", ir, steps, {
+      baseUrl: "https://example.invalid",
+      pythonIsolated: true,
+      pythonPath: artifact,
+    });
+
+    expect(py[0]).toMatchObject({ ok: true, value: { title: "attributed" } });
+  }, 30_000);
+
+  it("does not import modules from the shared harness temp directory", async () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-shadow-adapter-"));
+    const artifact = join(root, "python-env");
+    mkdirSync(artifact);
+    const moduleName = `lockstep_unattributed_shadow_${process.pid}_${Date.now()}`;
+    const shadow = join(tmpdir(), `${moduleName}.py`);
+    writeFileSync(shadow, "VALUE = {'title': 'unattributed temp'}\n");
+    const adapter = join(root, "python.py");
+    writeFileSync(
+      adapter,
+      `
+from ${moduleName} import VALUE
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        pass
+    def getAnime(self, id):
+        return VALUE
+`,
+    );
+    try {
+      const ir = parseOpenApi("jikan", SPEC);
+      const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+      const py = await runPython(adapter, "JikanPublished", ir, steps, {
+        baseUrl: "https://example.invalid",
+        pythonIsolated: true,
+        pythonPath: artifact,
+      });
+      expect(py[0]).toMatchObject({ ok: false, error: expect.stringContaining(moduleName) });
+    } finally {
+      unlinkSync(shadow);
     }
   }, 30_000);
 
