@@ -220,6 +220,9 @@ function authOutcome(probe: TrustProbe): "accepted" | "refused" | undefined {
  * A lone 2xx among auth refusals is critical because it can expose privileged or
  * believable false data. A lone refusal among 2xx responses is high because it
  * loudly blocks a usable operation without returning accepted false data.
+ * A declared-public class is anchored to its declaration instead of the
+ * minority rule: a 2xx conforms whatever its peers did, and every 401/403 is
+ * drift because the spec promised no credential is needed.
  */
 function analyzeAuthClasses(
   probed: TrustProbe[],
@@ -266,6 +269,25 @@ function analyzeAuthClasses(
         state: "insufficient",
         reason: `fewer than ${MIN_AUTH_CLASS_SIZE} operations returned 2xx or 401/403`,
       });
+      continue;
+    }
+    if (rule === "public") {
+      if (!refused.length) {
+        assessments.push({ ...evidence, state: "uniform" });
+        continue;
+      }
+      assessments.push({ ...evidence, state: "drift" });
+      for (const probe of refused) {
+        findings.push({
+          kind: "auth-class",
+          step: probe.operationId,
+          cause: `auth class "public": ${probe.method} ${probe.path} returned ${probe.status} while the spec declares no auth requirement`,
+          severity: "high",
+          class: declaredClass,
+          conforming: accepted,
+          outlier: probe,
+        });
+      }
       continue;
     }
     const outlier = accepted.length === 1 && refused.length >= MIN_AUTH_CLASS_SIZE - 1

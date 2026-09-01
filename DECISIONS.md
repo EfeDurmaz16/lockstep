@@ -1000,7 +1000,9 @@ so a 302 to a 200 login page is never counted as acceptance. A class needs at
 least four voting operations, with exactly one
 outcome in the minority. Three matching peers establish repeatable behaviour;
 a split class is evidence of ambiguity but not evidence of which operation is
-wrong.
+wrong. A declared-public class is the exception to the minority rule: it is
+anchored to its declaration, a 2xx conforms whatever its peers did, and every
+401 or 403 in it is drift because the spec promised no credential is needed.
 
 Every class is recorded as uniform, drift, ambiguous, insufficient, or
 unsupported. Ambiguous means both outcomes have more than one operation;

@@ -375,6 +375,39 @@ paths:
     },
   );
 
+  it("anchors a declared-public class to its declaration instead of the minority rule", () => {
+    const ir = parseOpenApi(
+      "declared-public",
+      `openapi: 3.1.0
+info: { title: Declared Public, version: "1" }
+security: []
+paths:
+  /one: { get: { operationId: one, responses: { "200": { description: ok } } } }
+  /two: { get: { operationId: two, responses: { "200": { description: ok } } } }
+  /three: { get: { operationId: three, responses: { "200": { description: ok } } } }
+  /four: { get: { operationId: four, responses: { "200": { description: ok } } } }
+`,
+    );
+    const accepted = new Set(["one"]);
+    const probes = operationsOf(ir).map((op) => ({
+      operationId: operationRef(ir, op),
+      method: "GET",
+      path: op.path,
+      status: accepted.has(op.id) ? 200 : 401,
+      ok: accepted.has(op.id),
+    }));
+    const refusedRefs = operationsOf(ir)
+      .filter((op) => !accepted.has(op.id))
+      .map((op) => operationRef(ir, op))
+      .sort();
+    const findings = authClassDrift(probes, ir);
+
+    expect(findings).toHaveLength(3);
+    expect(findings.every((finding) => finding.severity === "high")).toBe(true);
+    expect(findings.map((finding) => finding.step).sort()).toEqual(refusedRefs);
+    expect(findings.every((finding) => finding.cause.includes("declares no auth requirement"))).toBe(true);
+  });
+
   it("does not count a followed login redirect as auth acceptance", async () => {
     const server = createServer((req, res) => {
       const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
