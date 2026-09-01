@@ -547,7 +547,8 @@ describe("cold-start probe black box", () => {
     const externalFile = join(fixture.root, "python-runtime");
     const bin = join(fixture.consumer, ".venv", "bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(externalFile, "#!/bin/sh\nexec /usr/bin/true\n");
+    // Real interpreter binaries carry upstream maintainer emails.
+    writeFileSync(externalFile, "#!/bin/sh\n# maintainer: guido@python.org\nexec /usr/bin/true\n");
     symlinkSync(externalFile, join(bin, "python3.14"));
     symlinkSync("python3.14", join(bin, "\u{1D70B}thon"));
 
@@ -557,6 +558,23 @@ describe("cold-start probe black box", () => {
     expect(scan).toContain("2 external venv runtime target contents scanned");
     const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"));
     expect(run.real_gate.blockers).not.toContain("external_venv_runtime_target_content_unscanned");
+  });
+
+  it("still fails on key patterns inside an external venv runtime target", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const externalFile = join(fixture.root, "python-runtime");
+    const bin = join(fixture.consumer, ".venv", "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(externalFile, "sk-abcdefghijklmnopqrstuvwxyz0123\n");
+    symlinkSync(externalFile, join(bin, "python3"));
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      "consumer/.venv/bin/python3: openai-style-key",
+    );
   });
 
   it("fails on the configured token inside an external venv runtime target", () => {

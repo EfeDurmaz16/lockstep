@@ -553,12 +553,22 @@ function recordEntryPath(line) {
   return match ? (match[1] ?? match[2] ?? "").replaceAll('""', '"') : "";
 }
 
+// Standard venv interpreter links, including Python 3.14's UTF-8 alias, may
+// point at an interpreter outside the consumer tree. That binary carries
+// upstream maintainer emails, so it joins the vendor email exemption while its
+// content is still scanned for the configured token and credential patterns.
+const VENV_RUNTIME_PATH = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:python(?:\d+(?:\.\d+)?t?)?|\u{1D70B}thon)$/u;
+
 function dependencyEmailExemptions(files, consumerRoot) {
   const paths = new Set();
   const activationPath = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:activate(?:\.(?:csh|fish))?|Activate\.ps1)$/;
   const recordPath = /(?:^|\/)(?:\.venv|venv)\/(?:lib\/python\d+(?:\.\d+)?|Lib)\/site-packages\/[^/]+\.dist-info\/RECORD$/;
   for (const file of files) {
-    if (!file.dependency || file.symlink) continue;
+    if (!file.dependency) continue;
+    if (file.symlink) {
+      if (VENV_RUNTIME_PATH.test(file.path)) paths.add(file.path);
+      continue;
+    }
     const segments = file.path.split("/");
     if (segments.includes("node_modules")) paths.add(file.path);
     if (activationPath.test(file.path)) paths.add(file.path);
@@ -592,8 +602,9 @@ function scanSecrets(roots, token) {
     const text = content.toString("utf8");
     for (const [kind, pattern] of SECRET_PATTERNS) {
       // Only files attributed to an installed package by Python RECORD, files
-      // inside an installed node_modules tree, or standard venv activation
-      // paths may carry vendor emails without being classified as caller PII.
+      // inside an installed node_modules tree, standard venv activation paths,
+      // or external venv interpreter links may carry vendor emails without
+      // being classified as caller PII.
       if (file.dependency && kind === "email-address" && emailExemptions.has(file.path)) continue;
       pattern.lastIndex = 0;
       if (pattern.test(text)) findings.push({ root: rootName, path: redactPath(file.path), detector: kind });
@@ -618,12 +629,11 @@ function scanSecrets(roots, token) {
       try {
         target = realpathSync(file.absolute);
       } catch {
-        fail(`consumer symlink target cannot be resolved: ${file.path}`);
+        fail(`consumer symlink target cannot be resolved: ${redactPath(file.path)}`);
       }
       if (declaredRoots.some((declaredRoot) => isInside(declaredRoot, target))) continue;
-      const externalRuntimePath = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:python(?:\d+(?:\.\d+)?t?)?|𝜋thon)$/u;
-      if (!externalRuntimePath.test(file.path) || !lstatSync(target).isFile()) {
-        fail(`consumer symlink target escapes declared scan roots: ${file.path}`);
+      if (!VENV_RUNTIME_PATH.test(file.path) || !lstatSync(target).isFile()) {
+        fail(`consumer symlink target escapes declared scan roots: ${redactPath(file.path)}`);
       }
       inspect(readFileSync(target), rootName, file, emailExemptions);
       externalRuntimeTargetsScanned += 1;
@@ -727,8 +737,8 @@ function verify(values) {
   writeFileSync(
     resolve(bundle, "secret-scan.txt"),
     scan.findings.length === 0
-      ? `NO_MATCHES: ${scanSummary}, for the configured token, derived forms, and credential patterns\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, installed node_modules files, and venv activation scripts are not classified as caller PII\n`
-      : `FAIL: ${scan.findings.length} secret finding(s) across ${scanSummary}\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, installed node_modules files, and venv activation scripts are not classified as caller PII\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
+      ? `NO_MATCHES: ${scanSummary}, for the configured token, derived forms, and credential patterns\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, installed node_modules files, venv activation scripts, and venv interpreter links are not classified as caller PII\n`
+      : `FAIL: ${scan.findings.length} secret finding(s) across ${scanSummary}\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, installed node_modules files, venv activation scripts, and venv interpreter links are not classified as caller PII\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
     { flag: "wx" },
   );
   const determinismDiff = readJson(resolve(bundle, "determinism.diff"), "determinism.diff");
@@ -806,7 +816,7 @@ function verify(values) {
       "prepare compares caller-provided kit trees; generator execution is not invoked or observed",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
       "declared dependency trees, symlink metadata, and external venv runtime target content are scanned for the configured token and credential patterns",
-      "email detection exempts Python RECORD-attributed installed-package files, installed node_modules files, and standard venv activation scripts",
+      "email detection exempts Python RECORD-attributed installed-package files, installed node_modules files, standard venv activation scripts, and external venv interpreter links",
     ],
   };
   replaceJson(runPath, finalRun);
