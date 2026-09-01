@@ -206,7 +206,10 @@ export function operationSourceHash(op: Operation): string {
       ...op.queryParams.map((param) => ({ n: param.name, r: param.required, d: param.description ?? "" })),
     ],
     body: Boolean(op.body),
-    bodyRequired: op.bodyRequired,
+    // Only an optional body changes the hash: bodyless and required-body
+    // operations keep their pre-bodyRequired hash, so existing lock units
+    // (pinned names, aliases, polished docs) survive the upgrade.
+    ...(op.body && !op.bodyRequired ? { bodyOptional: true } : {}),
     successStatus: op.successStatus,
     description: op.description ?? "",
     successDescription: op.successDescription ?? "",
