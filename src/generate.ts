@@ -47,9 +47,10 @@ const GENERATED_ERROR_TYPES = [
   "LogicalError", "GraphqlError", "ValidationError",
 ];
 const GENERATED_TS_RUNTIME_TYPES = [
-  "APIResponse", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
+  "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
   "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
   "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+  "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
 ];
 const GENERATED_PY_RUNTIME_TYPES = [
   "ApiResponse", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential", "AuthProvider",

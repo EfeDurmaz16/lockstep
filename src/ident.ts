@@ -28,7 +28,8 @@ export const TS_TYPE_RESERVED = new Set([
   // `instanceof Blob`, and friends still construct the ambient runtime value.
   "URL", "URLSearchParams", "FormData", "Blob", "ArrayBuffer", "ArrayBufferView",
   "Request", "RequestInit", "Response", "Headers", "AbortSignal", "AbortController",
-  "ReadableStream", "TextDecoder", "TextEncoder", "DOMException",
+  "RequestInfo", "ReadableStream", "ReadableStreamDefaultReader", "Uint8Array",
+  "TextDecoder", "TextEncoder", "DOMException", "PromiseLike",
 ]);
 
 export const PY_TYPE_RESERVED = new Set([
