@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadAuditConfig, runAudit } from "../src/audit.js";
+import { loadAuditConfig, loadScenarios, runAudit } from "../src/audit.js";
 
 const SPEC = [
   "openapi: 3.0.3",
@@ -38,13 +38,28 @@ const SCENARIOS = [
   "",
 ].join("\n");
 
+const UNAUTHENTICATED_SCENARIOS = [
+  "scenarios:",
+  "  - name: read widget",
+  "    auth: false",
+  "    steps:",
+  "      - name: get widget",
+  "        operation: getWidget",
+  "        args: { id: wid_1 }",
+  "",
+].join("\n");
+
 const servers: ReturnType<typeof createServer>[] = [];
 
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
 });
 
-async function fixture(tokenEnv?: string): Promise<{ configPath: string; requests: () => number }> {
+async function fixture(
+  tokenEnv?: string,
+  scenarios: string = SCENARIOS,
+  withClient: boolean = tokenEnv !== undefined,
+): Promise<{ configPath: string; requests: () => number }> {
   let requestCount = 0;
   const server = createServer((_request, response) => {
     requestCount += 1;
@@ -59,8 +74,8 @@ async function fixture(tokenEnv?: string): Promise<{ configPath: string; request
   const address = server.address() as AddressInfo;
   const root = mkdtempSync(join(tmpdir(), "lockstep-token-preflight-"));
   writeFileSync(join(root, "openapi.yaml"), SPEC);
-  writeFileSync(join(root, "scenarios.yaml"), SCENARIOS);
-  if (tokenEnv) {
+  writeFileSync(join(root, "scenarios.yaml"), scenarios);
+  if (withClient) {
     mkdirSync(join(root, "client"));
     writeFileSync(
       join(root, "client", "adapter.ts"),
@@ -82,7 +97,7 @@ async function fixture(tokenEnv?: string): Promise<{ configPath: string; request
     `  baseUrl: http://127.0.0.1:${address.port}`,
     ...(tokenEnv ? [`  tokenEnv: ${tokenEnv}`] : []),
     "scenarios: ./scenarios.yaml",
-    ...(tokenEnv ? [
+    ...(withClient ? [
       "clients:",
       "  - id: published-ts",
       "    label: Published TypeScript",
@@ -122,6 +137,24 @@ describe("audit token preflight", () => {
     expect(result.findings).toEqual([]);
     expect(fx.requests()).toBe(1);
   }, 30_000);
+
+  it("does not require a configured token when every scenario opts out of authentication", async () => {
+    const tokenEnv = `LOCKSTEP_MISSING_TOKEN_${process.pid}`;
+    delete process.env[tokenEnv];
+    const fx = await fixture(tokenEnv, UNAUTHENTICATED_SCENARIOS, false);
+    const config = loadAuditConfig(fx.configPath);
+
+    expect(config.tokenEnvConfigured).toBe(true);
+    const result = await runAudit(config);
+    expect(result.findings).toEqual([]);
+    expect(fx.requests()).toBe(1);
+  }, 30_000);
+
+  it("keeps the checked-in customer template runnable without a token", () => {
+    const config = loadAuditConfig(resolve("examples/customer/lockstep.yaml"));
+    expect(config.tokenEnvConfigured).toBe(true);
+    expect(loadScenarios(config.scenarios!).scenarios.every((scenario) => scenario.auth === false)).toBe(true);
+  });
 
   it("keeps the public Jikan audit configuration unauthenticated", () => {
     const config = loadAuditConfig(resolve("examples/jikan/lockstep.yaml"));

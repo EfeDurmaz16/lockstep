@@ -219,6 +219,18 @@ export function loadScenarios(target: string): ScenarioDoc {
   return { name, token, scenarios };
 }
 
+function scenariosNeedToken(source?: string): boolean {
+  if (!source || !existsSync(source)) return true;
+  let doc: ScenarioDoc;
+  try {
+    doc = loadScenarios(source);
+  } catch {
+    return true;
+  }
+  if (doc.token) return false;
+  return doc.scenarios.some((scenario) => scenario.auth !== false);
+}
+
 function compileTs(source: string): boolean {
   const result = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, strict: true },
@@ -287,7 +299,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
   const tokenEnvConfigured = config.tokenEnvConfigured ?? (config.tokenEnv !== undefined);
-  if (config.mode === "live" && tokenEnvConfigured && !token) {
+  if (config.mode === "live" && tokenEnvConfigured && !token && scenariosNeedToken(config.scenarios)) {
     throw new Error(`live audit configuration needs a token from ${config.tokenEnv ?? "LOCKSTEP_TOKEN"}`);
   }
   let regressionSnapshot: RegressionInputSnapshot | undefined;
