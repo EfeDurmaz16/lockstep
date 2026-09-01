@@ -70,7 +70,7 @@ scenarios: ./scenarios/proposed.yaml
 | `api.spec` | OpenAPI file for inspect, generate, check, propose, serve | required for those commands |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
-| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
+| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
 | `generate.mcp` | MCP surface: `code` is `search` plus `execute`, `classic` is one tool per operation and is refused above 15 operations | `code` |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
@@ -90,7 +90,7 @@ scenarios: ./scenarios/proposed.yaml
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
-| `redactExtraKeys` | Extra secret key names to redact on write | unset |
+| `redactExtraKeys` | Extra secret key names to redact on write. Naming a stable-identity field such as `id`, `step`, or `class` is refused before the audit runs | unset |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |

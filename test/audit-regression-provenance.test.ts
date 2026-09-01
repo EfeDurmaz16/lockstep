@@ -311,7 +311,7 @@ describe("audit regression provenance", () => {
     expect(() => captureRegressionInputs(fx.config)).toThrow(/dynamic Python loading|code-loading Python module/);
   });
 
-  it("redacts configured header values even when their names are not secret-shaped", () => {
+  it("redacts configured headers even when their names are not secret-shaped", () => {
     const fx = fixture();
     const value = "opaque-customer-key-123";
     writeFileSync(fx.configPath, `${readFileSync(fx.configPath, "utf8")}headers:\n  x-customer-key: ${value}\n`);
@@ -349,17 +349,29 @@ describe("audit regression provenance", () => {
     });
   });
 
-  it.each([
-    ["read-widget", /redaction overlaps control-plane .*scenarioId/],
-    ["client", /redaction overlaps control-plane .*class/],
-  ])("fails closed when header secret %s overlaps control-plane identity", (value, error) => {
+  it.each(["read-widget", "client"])(
+    "keeps stable identities when a header value equals the control-plane string %s",
+    (value) => {
+      const fx = fixture();
+      writeFileSync(fx.configPath, `${readFileSync(fx.configPath, "utf8")}headers:\n  x-customer-context: ${value}\n`);
+      fx.config.headers = { "x-customer-context": value };
+      const before = captureRegressionInputs(fx.config);
+      const out = join(fx.root, "audit");
+
+      writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, before);
+      expect(JSON.parse(readFileSync(join(out, "report.json"), "utf8"))).toMatchObject({
+        findings: [{ id: "F01", class: "client", clientId: "published-ts", scenarioId: "read-widget" }],
+      });
+      expect(existsSync(join(out, "traces", "read-widget-162c0be6.json"))).toBe(true);
+    },
+  );
+
+  it("fails closed when the token itself is a control-plane identity", () => {
     const fx = fixture();
-    writeFileSync(fx.configPath, `${readFileSync(fx.configPath, "utf8")}headers:\n  x-customer-context: ${value}\n`);
-    fx.config.headers = { "x-customer-context": value };
-    const before = captureRegressionInputs(fx.config);
     const out = join(fx.root, "audit");
 
-    expect(() => writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, before)).toThrow(error);
+    expect(() => writeAuditFolder(out, fx.result, SPEC, {}, fx.config, "read-widget"))
+      .toThrow(/redaction overlaps control-plane .*scenarioId/);
     expect(existsSync(out)).toBe(false);
   });
 
@@ -500,7 +512,7 @@ describe("audit regression provenance", () => {
     writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, undefined, snapshotError);
     expect(readdirSync(join(out, "traces")).filter((name) => name.endsWith(".json"))).toHaveLength(2);
     const blocked = JSON.parse(readFileSync(join(out, "regression-candidates.json"), "utf8")) as { status: string; reason: string };
-    expect(blocked).toMatchObject({ status: "blocked", reason: expect.stringMatching(/duplicate (?:regression )?scenario id/) });
+    expect(blocked).toMatchObject({ status: "blocked", reason: expect.stringMatching(/^duplicate scenario id read-widget$/) });
   });
 
   it("matches observations by stable step identity when display names repeat", () => {
@@ -660,6 +672,45 @@ describe("audit regression provenance", () => {
     writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, undefined, "blocked for this test");
     expect(readFileSync(join(out, "findings", "f01.md"), "utf8")).toContain("/widgets/wid_1");
     expect(readFileSync(join(out, "findings", "f02.md"), "utf8")).toContain("/widgets/wid_2");
+  });
+
+  it("redacts configured headers by name and leaves stable identities intact", () => {
+    const fx = fixture();
+    fx.config.headers = { accept: "application/json", "x-api-version": "1" };
+    const http = fx.result.runs[0]!.report.observations[0]!;
+    http.request!.headers = { accept: "application/json", "x-api-version": "1" };
+    http.response!.headers = { "content-type": "application/json" };
+    const out = join(fx.root, "audit");
+    const before = captureRegressionInputs(fx.config);
+    writeAuditFolder(out, fx.result, SPEC, {}, fx.config, "exact-test-token", before);
+
+    const tracePath = join(out, "traces", "read-widget-162c0be6.json");
+    expect(existsSync(tracePath)).toBe(true);
+    const trace = JSON.parse(readFileSync(tracePath, "utf8")) as ScenarioRun;
+    const observed = trace.report.observations[0]!;
+    expect(observed.request!.headers).toEqual({ accept: "[REDACTED]", "x-api-version": "[REDACTED]" });
+    expect(observed.response!.headers).toEqual({ "content-type": "application/json" });
+    expect(trace.scenarioId).toBe("read-widget");
+    expect(observed.stepId).toBe("get-widget");
+
+    const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as {
+      findings: Array<{ id: string; scenarioId: string; stepId: string; expected: { id: string } }>;
+    };
+    expect(report.findings[0]).toMatchObject({
+      id: "F01",
+      scenarioId: "read-widget",
+      stepId: "get-widget",
+      expected: { id: "wid_1" },
+    });
+    expect(existsSync(join(out, "findings", "f01.md"))).toBe(true);
+    expect(readFileSync(join(out, "findings", "f01.md"), "utf8")).toContain("/widgets/wid_1");
+  });
+
+  it("rejects redaction keys that name control-plane fields before any HTTP", async () => {
+    const fx = fixture();
+    await expect(
+      runAudit({ ...fx.config, redactExtraKeys: ["step"] }),
+    ).rejects.toThrow(/redaction key step names a control-plane field/);
   });
 
   it("fails live audit before execution when the independent base URL is missing", async () => {

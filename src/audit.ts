@@ -270,6 +270,11 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   const startedAt = Date.now();
   const runDate = (options?.now?.() ?? new Date(startedAt)).toISOString().slice(0, 10);
   const baseUrl = options?.baseUrl ?? config.baseUrl;
+  assertRedactionKeysAvoidControlPlane([
+    ...(config.redactExtraKeys ?? []),
+    ...Object.keys(config.headers ?? {}),
+    ...Object.keys(options?.headers ?? {}),
+  ]);
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
   let regressionSnapshot: RegressionInputSnapshot | undefined;
@@ -382,7 +387,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
       token,
       regressionSnapshot,
       regressionSnapshotError,
-      Object.values(options.headers ?? {}),
+      Object.keys(options.headers ?? {}),
     );
   }
   return result;
@@ -401,11 +406,19 @@ export function writeAuditFolder(
   token?: string,
   regressionSnapshot?: RegressionInputSnapshot,
   regressionSnapshotError?: string,
-  runtimeSecrets: string[] = [],
+  runtimeHeaderNames: string[] = [],
 ): void {
-  const extras = secretsFrom(token, [...Object.values(config.headers ?? {}), ...runtimeSecrets]);
-  assertAuditControlPlaneSurvivesRedaction(result, extras, config.redactExtraKeys);
-  const safe = redactValue(result, extras, config.redactExtraKeys) as AuditResult;
+  // Header values are evidence, not needles: a benign "application/json" or "1" would
+  // otherwise be split out of every string in the bundle and destroy the stable IDs.
+  // Configured header names are redacted by key instead.
+  const extras = secretsFrom(token);
+  const extraKeys = [
+    ...(config.redactExtraKeys ?? []),
+    ...Object.keys(config.headers ?? {}),
+    ...runtimeHeaderNames,
+  ];
+  assertAuditControlPlaneSurvivesRedaction(result, extras, extraKeys);
+  const safe = redactValue(result, extras, extraKeys) as AuditResult;
   const target = validateAuditOutput(out);
   const output = mkdtempSync(join(dirname(target), `.${basename(target)}.tmp-`));
   let promoted = false;
@@ -483,7 +496,7 @@ export function writeAuditFolder(
           .sort()
           .map((name) => readFileSync(join(config.scenarios ?? "", name), "utf8"));
     const text = sources
-      .map((source) => redactScenarioSource(source, extras, config.redactExtraKeys))
+      .map((source) => redactScenarioSource(source, extras, extraKeys))
       .join("\n---\n");
     writeFileSync(join(output, "scenarios", "used.yaml"), text);
   }
@@ -508,63 +521,76 @@ function auditCiWorkflow(
   }
 }
 
+// Stable identities the audit is written to preserve. A redaction rule that names one of
+// them, or a secret that is a substring of one, would silently rewrite the evidence.
+const CONTROL_PLANE_KEYS = new Set([
+  "class", "client", "clientid", "confidence", "id", "label", "mode", "name",
+  "operationid", "oracle", "scenario", "scenarioid", "severity", "step", "stepid", "surface",
+]);
+
+function assertRedactionKeysAvoidControlPlane(extraKeys: readonly string[]): void {
+  for (const key of extraKeys) {
+    if (CONTROL_PLANE_KEYS.has(key.toLowerCase())) {
+      throw new Error(`audit redaction key ${key} names a control-plane field; redact a payload key instead`);
+    }
+  }
+}
+
 function assertAuditControlPlaneSurvivesRedaction(
   result: AuditResult,
   extras: string[],
   extraKeys: string[] = [],
 ): void {
-  const redactedKeys = new Set(extraKeys.map((key) => key.toLowerCase()));
-  const check = (path: string, key: string, value: unknown): void => {
-    if (typeof value !== "string") return;
-    if (redactedKeys.has(key.toLowerCase()) || redactString(value, extras) !== value) {
-      throw new Error(`audit redaction overlaps control-plane ${path}; use a nonsecret stable identifier`);
-    }
+  assertRedactionKeysAvoidControlPlane(extraKeys);
+  const check = (path: string, value: unknown): void => {
+    if (typeof value !== "string" || redactString(value, extras) === value) return;
+    throw new Error(`audit redaction overlaps control-plane ${path}; use a nonsecret stable identifier`);
   };
 
-  check("mode", "mode", result.mode);
+  check("mode", result.mode);
   for (const [runIndex, run] of result.runs.entries()) {
-    check(`runs[${runIndex}].scenarioId`, "scenarioId", run.scenarioId);
-    check(`runs[${runIndex}].scenario`, "scenario", run.scenario);
-    check(`runs[${runIndex}].report.oracle`, "oracle", run.report.oracle);
+    check(`runs[${runIndex}].scenarioId`, run.scenarioId);
+    check(`runs[${runIndex}].scenario`, run.scenario);
+    check(`runs[${runIndex}].report.oracle`, run.report.oracle);
     for (const [stepIndex, step] of run.steps.entries()) {
-      check(`runs[${runIndex}].steps[${stepIndex}].id`, "id", step.id);
-      check(`runs[${runIndex}].steps[${stepIndex}].name`, "name", step.name);
-      check(`runs[${runIndex}].steps[${stepIndex}].operationId`, "operationId", step.operationId);
+      check(`runs[${runIndex}].steps[${stepIndex}].id`, step.id);
+      check(`runs[${runIndex}].steps[${stepIndex}].name`, step.name);
+      check(`runs[${runIndex}].steps[${stepIndex}].operationId`, step.operationId);
     }
     for (const [observationIndex, observation] of run.report.observations.entries()) {
       const root = `runs[${runIndex}].report.observations[${observationIndex}]`;
-      check(`${root}.surface`, "surface", observation.surface);
-      check(`${root}.step`, "step", observation.step);
-      check(`${root}.clientId`, "clientId", observation.clientId);
-      check(`${root}.label`, "label", observation.label);
-      check(`${root}.stepId`, "stepId", observation.stepId);
-      check(`${root}.operationId`, "operationId", observation.operationId);
+      check(`${root}.surface`, observation.surface);
+      check(`${root}.step`, observation.step);
+      check(`${root}.clientId`, observation.clientId);
+      check(`${root}.label`, observation.label);
+      check(`${root}.stepId`, observation.stepId);
+      check(`${root}.operationId`, observation.operationId);
     }
     for (const [mismatchIndex, mismatch] of run.report.mismatches.entries()) {
       const root = `runs[${runIndex}].report.mismatches[${mismatchIndex}]`;
-      check(`${root}.surface`, "surface", mismatch.surface);
-      check(`${root}.step`, "step", mismatch.step);
-      check(`${root}.clientId`, "clientId", mismatch.clientId);
-      check(`${root}.label`, "label", mismatch.label);
-      check(`${root}.stepId`, "stepId", mismatch.stepId);
-      check(`${root}.operationId`, "operationId", mismatch.operationId);
-      check(`${root}.severity`, "severity", mismatch.severity);
-      check(`${root}.class`, "class", mismatch.class);
+      check(`${root}.surface`, mismatch.surface);
+      check(`${root}.step`, mismatch.step);
+      check(`${root}.clientId`, mismatch.clientId);
+      check(`${root}.label`, mismatch.label);
+      check(`${root}.stepId`, mismatch.stepId);
+      check(`${root}.operationId`, mismatch.operationId);
+      check(`${root}.severity`, mismatch.severity);
+      check(`${root}.class`, mismatch.class);
     }
   }
   for (const [findingIndex, finding] of result.findings.entries()) {
     const root = `findings[${findingIndex}]`;
-    check(`${root}.id`, "id", finding.id);
-    check(`${root}.severity`, "severity", finding.severity);
-    check(`${root}.class`, "class", finding.class);
-    check(`${root}.client`, "client", finding.client);
-    check(`${root}.clientId`, "clientId", finding.clientId);
-    check(`${root}.scenario`, "scenario", finding.scenario);
-    check(`${root}.scenarioId`, "scenarioId", finding.scenarioId);
-    check(`${root}.step`, "step", finding.step);
-    check(`${root}.stepId`, "stepId", finding.stepId);
-    check(`${root}.operationId`, "operationId", finding.operationId);
-    check(`${root}.confidence`, "confidence", finding.confidence);
+    check(`${root}.id`, finding.id);
+    check(`${root}.severity`, finding.severity);
+    check(`${root}.class`, finding.class);
+    check(`${root}.client`, finding.client);
+    check(`${root}.clientId`, finding.clientId);
+    check(`${root}.scenario`, finding.scenario);
+    check(`${root}.scenarioId`, finding.scenarioId);
+    check(`${root}.step`, finding.step);
+    check(`${root}.stepId`, finding.stepId);
+    check(`${root}.operationId`, finding.operationId);
+    check(`${root}.confidence`, finding.confidence);
   }
 }
 
