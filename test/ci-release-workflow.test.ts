@@ -92,8 +92,21 @@ describe("generated release workflow", () => {
           },
         });
         expect(result.status, `${refType}: ${result.stderr}`).not.toBe(0);
-        expect(result.stderr).toContain("changed IR cannot reuse the same SDK version");
+        expect(result.stderr).not.toContain("SyntaxError");
+        expect(result.stderr).toContain("Error: changed IR cannot reuse the same SDK version");
       }
+
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1.2.4" }));
+      writeFileSync(join(dir, "pyproject.toml"), 'version = "1.2.4"\n');
+      writeFileSync(join(dir, "CHANGELOG.md"), "## [1.2.4]\n## [1.2.3]\n");
+      writeFileSync(join(dir, "release-manifest.json"), JSON.stringify({ version: "1.2.4", irSha256: "b".repeat(64) }));
+      git(dir, "commit", "-qam", "release 1.2.4");
+      const bumped = spawnSync("bash", ["-euo", "pipefail", "-c", command!], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_BASE_REF: "main", GITHUB_EVENT_NAME: "push", GITHUB_REF_NAME: "v1.2.4", GITHUB_REF_TYPE: "tag" },
+      });
+      expect(bumped.status, bumped.stderr).toBe(0);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
