@@ -4262,9 +4262,10 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
   let current = url;
   let method = (init.method ?? "GET").toUpperCase();
   let body = init.body;
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
   for (let hop = 0; hop <= 5; hop += 1) {
-    const response = await fetch(current, { ...init, method, body, redirect: "manual" });
-    if (response.status < 300 || response.status >= 400) return response;
+    const response = await fetch(current, { ...init, method, headers, body, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
     const location = response.headers.get("location");
     if (!location) return response;
     const next = new URL(location, current);
@@ -4272,6 +4273,11 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
     if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST")) {
       method = "GET";
       body = undefined;
+      // fetch drops the request-body headers with the body. Keeping content-type here
+      // makes a strict redirect target reject the MCP call the direct SDK completes.
+      for (const name of Object.keys(headers)) {
+        if (/^(content-type|content-length|content-encoding|content-language|content-location)$/i.test(name)) delete headers[name];
+      }
     }
     current = next.toString();
   }
