@@ -45,6 +45,15 @@ describe("generated-kit proof scope copy", () => {
     expect(text).not.toContain("one handler per operation");
   });
 
+  it("keeps the repo house rules in step with the docs this PR rescopes", () => {
+    const agents = readFileSync(resolve("AGENTS.md"), "utf8");
+
+    expect(agents).not.toContain("stops before generation");
+    expect(agents).not.toContain("must prove four claims");
+    expect(agents).toContain("four sampled checks");
+    expect(agents).toContain("preserves the SDL as `schema.graphql`");
+  });
+
   it("does not turn the generated README's sampled checks into a proof claim", () => {
     const spec = [
       "openapi: 3.0.3",
