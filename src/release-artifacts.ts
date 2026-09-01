@@ -109,6 +109,17 @@ export function renderChangelog(api: ApiIR, version: string): string {
   return `# Changelog\n\n## [${version}]\n\n- Generated ${api.name} SDK release.\n- ${operations} operations across ${api.resources.length} resources.\n`;
 }
 
+/** Digest of every generated file except the two manifests. The IR hash binds
+ * the model; this binds the bytes, so a polish or overlay change cannot ship
+ * under a version whose bytes were already published. */
+export function generatedFilesSha256(files: Record<string, string>): string {
+  const hash = createHash("sha256");
+  for (const path of Object.keys(files).filter((path) => path !== "artifact-manifest.json" && path !== "release-manifest.json").sort()) {
+    hash.update(path).update("\0").update(sha256(files[path] ?? "")).update("\n");
+  }
+  return hash.digest("hex");
+}
+
 /** Build the exact package member contract before either archive exists. Paths
  * are derived only from the IR-derived file map and package identity. */
 export function renderReleaseManifest(
@@ -121,6 +132,7 @@ export function renderReleaseManifest(
     format: 1,
     version,
     irSha256: canonicalIrSha256(api),
+    generatedSha256: generatedFilesSha256(files),
     npm: { name: names.npm, bin: names.npmBin, files: npmFiles(files) },
     python: {
       distribution: names.pythonDistribution,
