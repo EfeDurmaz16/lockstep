@@ -371,8 +371,9 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
   );
 }
 
-export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage">): 0 | 1 {
+export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" | "probed">): 0 | 1 {
   if (report.coverage.probed === 0) return 1;
+  if (report.probed.some((item) => item.status === undefined)) return 1;
   return report.findings.some((item) => item.severity !== "informational") ? 1 : 0;
 }
 

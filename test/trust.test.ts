@@ -183,6 +183,37 @@ paths:
     expect(trustExitCode(report)).toBe(1);
   });
 
+  it("fails closed when a selected GET receives no HTTP status", async () => {
+    const server = createServer();
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await new Promise<void>((done, fail) => server.close((error) => (error ? fail(error) : done())));
+    const ir = parseOpenApi(
+      "unreachable-trust-endpoint",
+      `openapi: 3.1.0
+info: { title: Unreachable Trust Endpoint, version: "1" }
+servers: [{ url: ${baseUrl} }]
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses: { "200": { description: ok } }
+`,
+    );
+    const report = await runTrust(ir, {
+      baseUrl,
+      limit: 1,
+      registry: resolve("test/fixtures/no-openrouter-registry.json"),
+    });
+
+    expect(report.coverage).toEqual({ probeable: 1, probed: 1, skipped: 0, limit: 1 });
+    expect(report.probed).toEqual([
+      { operationId: "listWidgets", method: "GET", path: "/widgets", status: undefined, ok: false },
+    ]);
+    expect(report.verdict).toContain("Live GET failed on 1 path (failed)");
+    expect(trustExitCode(report)).toBe(1);
+  });
+
   it("counts only GETs that need no invented identifier or required input", () => {
     const ir = parseOpenApi(
       "probeable-gets",
@@ -424,6 +455,7 @@ paths:
       expect(report.findings).toEqual([]);
       expect(report.authClasses).toHaveLength(1);
       expect(report.authClasses[0]).toMatchObject({ state: "uniform" });
+      expect(trustExitCode(report)).toBe(0);
     } finally {
       await server.close();
     }
