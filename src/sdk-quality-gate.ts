@@ -959,20 +959,6 @@ export function runSdkQualityGateForTesting(repoRoot: string, options: SdkQualit
   return runSdkQualityGateInternal(repoRoot, options);
 }
 
-/** Capture is deliberately promotion-only. It executes the artifact proof
- * engine against the first generated tree and returns data for reviewed fixture
- * updates; it never writes or blesses a golden file by itself. */
-export function captureSdkQualityGolden(
-  repoRoot: string,
-  registryPath: string,
-  surfaceValidator: SdkSurfaceValidator,
-): SdkQualityGolden {
-  return captureSdkQualityGoldenInternal(repoRoot, registryPath, surfaceValidator, (outputDir) => runArtifactProof(outputDir, {
-    initialRelease: true,
-    releaseDir: join(outputDir, "release"),
-  }));
-}
-
 function captureSdkQualityGoldenInternal(
   repoRoot: string,
   registryPath: string,
