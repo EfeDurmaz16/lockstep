@@ -1263,10 +1263,9 @@ export function inspectPythonPublicSurface(
       };
     };
     const streamPresent = row.op.stream
-      ? streamCoordinates.length === 0
-        ? primary.present && raw.present && asyncPrimary.present && asyncRaw.present
-        : pythonHelpersMatch(ast, row.plan.semantic.py.resourceClass, syncStream, expectedStream, api, row.op)
-          && pythonHelpersMatch(ast, row.plan.semantic.py.asyncResourceClass, asyncStream, expectedStream, api, row.op)
+      ? streamCoordinates.length > 0
+        && pythonHelpersMatch(ast, row.plan.semantic.py.resourceClass, syncStream, expectedStream, api, row.op)
+        && pythonHelpersMatch(ast, row.plan.semantic.py.asyncResourceClass, asyncStream, expectedStream, api, row.op)
       : false;
     const clientInit = ast.classes[clientClassName(api)]?.methods.__init__;
     const asyncClientInit = ast.classes[`Async${clientClassName(api)}`]?.methods.__init__;

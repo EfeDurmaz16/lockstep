@@ -43,6 +43,25 @@ function simpleSpec(responseSchema: object, mediaType = "application/json"): str
   });
 }
 
+function multipleStreamsSpec(): string {
+  const response = {
+    "200": {
+      description: "events",
+      content: { "text/event-stream": { schema: { type: "string" } } },
+    },
+  };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Multiple Streams", version: "1" },
+    paths: {
+      "/widgets/events": {
+        get: { operationId: "listWidgetEvents", responses: response },
+        post: { operationId: "createWidgetEventStream", responses: response },
+      },
+    },
+  });
+}
+
 function ergonomicSpec(): string {
   const response = {
     "200": {
@@ -802,6 +821,22 @@ describe("public SDK quality surface", () => {
       expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
         language: "python",
         operationRef: "listWidgets",
+        code: "stream",
+      }));
+    }
+  });
+
+  it("fails closed when multiple Python streams have no provable helper coordinates", () => {
+    const api = parseOpenApi("multiple-streams.json", multipleStreamsSpec());
+    const manifest = inspectPythonPublicSurface(api, generateSurfaces(api).files);
+    const mismatches = comparePublicSurfaceManifest(api, manifest).mismatches;
+
+    expect(manifest.operations).toHaveLength(2);
+    for (const operation of manifest.operations) {
+      expect(operation.capabilities.stream).toEqual({ present: false, coordinates: [] });
+      expect(mismatches).toContainEqual(expect.objectContaining({
+        language: "python",
+        operationRef: operation.operationRef,
         code: "stream",
       }));
     }
