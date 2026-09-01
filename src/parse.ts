@@ -332,6 +332,14 @@ function pickVersionedJson(content: Record<string, unknown>): string | undefined
 
 const PREFERRED_SUCCESS_CODES = ["200", "201", "204"] as const;
 
+/**
+ * 206 is only legal in answer to a `Range` request and must carry `Content-Range`
+ * or a `multipart/byteranges` body. Nothing in the pipeline sends `Range` or
+ * synthesizes a range, so selecting it would make the reference server answer a
+ * plain GET with an invalid partial response. It stays unmodeled until it is.
+ */
+const UNMODELED_SUCCESS_CODES = new Set(["206"]);
+
 /** 204 and 205 carry no body on the wire, so no schema is read from them. */
 function isBodylessStatus(status: number): boolean {
   return status === 204 || status === 205;
@@ -342,7 +350,7 @@ function successResponseCodes(responses: Record<string, unknown>): string[] {
   const preferredSet = new Set<string>(PREFERRED_SUCCESS_CODES);
   const remaining = Object.keys(responses)
     .filter((code) => {
-      if (preferredSet.has(code) || !isRecord(responses[code])) return false;
+      if (preferredSet.has(code) || UNMODELED_SUCCESS_CODES.has(code) || !isRecord(responses[code])) return false;
       const status = Number(code);
       return /^\d{3}$/.test(code) && Number.isInteger(status) && status >= 200 && status <= 299;
     })

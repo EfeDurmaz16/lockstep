@@ -47,7 +47,7 @@ describe("OpenAPI success responses", () => {
   });
 
   it("models other explicit 2xx statuses without changing the existing preferred statuses", () => {
-    expect(operationFor({ "206": jsonObject("chunk") }).successStatus).toBe(206);
+    expect(operationFor({ "203": jsonObject("job_id") }).successStatus).toBe(203);
     expect(operationFor({
       "202": jsonObject("job_id"),
       "204": { description: "no content" },
@@ -65,6 +65,14 @@ describe("OpenAPI success responses", () => {
       additional: false,
       nullable: false,
     });
+  });
+
+  it("does not select 206, whose range semantics are not modeled", () => {
+    expect(operationFor({ "206": jsonObject("chunk") }).successStatus).toBe(200);
+    expect(operationFor({
+      "200": jsonObject("job_id"),
+      "206": jsonObject("chunk"),
+    }).successStatus).toBe(200);
   });
 
   it("preserves the status of a bodyless concrete 2xx response", () => {
