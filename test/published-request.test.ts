@@ -375,6 +375,45 @@ class JikanPublished:
     }
   }, 30_000);
 
+  it("hands a Python adapter None, never an empty token", async () => {
+    const server = await startServer();
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-py-token-"));
+    const adapter = join(dir, "python.py");
+    writeFileSync(
+      adapter,
+      `
+import json, urllib.request
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+
+    def getAnime(self, id):
+        request = urllib.request.Request(self.base_url + "/v4/anime/" + str(id))
+        if self.token is not None:
+            request.add_header("authorization", "Bearer " + self.token)
+        with urllib.request.urlopen(request) as response:
+            json.loads(response.read().decode())
+        return {"token": self.token}
+`,
+    );
+    const ir = parseOpenApi("jikan", SPEC);
+    const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+    try {
+      const isolated = { baseUrl: server.url, pythonPath: dir, pythonIsolated: true };
+      const anonymous = await runPython(adapter, "JikanPublished", ir, steps, isolated);
+      const authenticated = await runPython(adapter, "JikanPublished", ir, steps, {
+        ...isolated,
+        token: "live-token",
+      });
+      expect(anonymous[0]).toMatchObject({ ok: true, value: { token: null } });
+      expect(authenticated[0]).toMatchObject({ ok: true, value: { token: "live-token" } });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
   it("fails when the published client never sent a request", () => {
     const http: Observation[] = [{
       surface: "http",

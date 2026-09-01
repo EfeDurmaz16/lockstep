@@ -553,7 +553,9 @@ if Client is None:
         Client = _cands[0]
     else:
         raise AttributeError("adapter does not define class ${className}; found: " + (", ".join(c.__name__ for c in _cands) or "no classes") + ". Set clients[].className in lockstep.yaml.")
-token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
+# No token means None, never "". A published client that formats every non-None token
+# into a header sends "Bearer " and dies inside its transport, and that reads as an SDK defect.
+token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
 client = Client(${JSON.stringify(options.baseUrl)}, token)
 routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
