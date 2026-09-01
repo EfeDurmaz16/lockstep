@@ -152,7 +152,7 @@ describe("optional request bodies across generated surfaces", () => {
         `resource = getattr(client, ${JSON.stringify(plan.semantic.py.resource)})`,
         "assert not hasattr(resource, 'paginate') and not hasattr(resource, 'list_all')",
         `value = getattr(resource, ${JSON.stringify(plan.semantic.py.method)})(**{${JSON.stringify(queryName)}: 'py'})`,
-        "assert value.model_dump(by_alias=True, exclude_unset=True) == {'data': [], 'next_cursor': None}",
+        "assert value == {'data': [], 'next_cursor': None}",
       ].join("\n");
       const python = await collect(spawnPython(["-c", probe, join(dir, "sdk.py"), baseUrl], {
         env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" },
