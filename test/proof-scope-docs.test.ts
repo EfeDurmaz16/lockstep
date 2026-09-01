@@ -34,13 +34,13 @@ describe("shipped proof-scope documentation", () => {
     expect(readme).toContain("up to `--limit` (default 20)");
     expect(readme).toContain("regenerates fresh temporary surfaces");
     expect(readme).toContain("does not read the files under `generate.out` or the existing `lockstep.lock`");
-    expect(readme).toContain("copies the resolved `api.spec` bytes to `openapi.yaml`");
+    expect(readme).toContain("copies the selected input text to `openapi.yaml`, adding a final newline when needed");
     expect(generate).toContain("no JSON-RPC transport or server entrypoint");
     expect(generate).toContain("two tool definitions, `search` and `execute`, over the full catalog");
     expect(generate).toContain("through shared `callTool`, and refuses more than 15 modeled operations");
     expect(limitations).toContain("does not read `generate.out`, the existing `lockstep.lock`, `python.floor`, or generation style settings");
     expect(limitations).toContain("GraphQL SDL is local input to `inspect`, `generate`, `serve`, and the sampled local check");
-    expect(limitations).toContain("bare regeneration misclassifies it as OpenAPI");
+    expect(limitations).toContain("next bare command misclassifies the SDL as OpenAPI");
     expect(verification).toContain("selected temporary CLI=SDK calls");
     expect(verification).toContain("generated reference server votes only");
     expect(verification).toContain("every parameter-free GET");
@@ -59,7 +59,10 @@ describe("shipped proof-scope documentation", () => {
     const generateHelp = formatHelp("generate");
 
     expect(generatedReadme).toContain("GraphQL SDL is currently copied to `openapi.yaml`");
-    expect(generatedReadme).toContain("rename it with a GraphQL extension and update `api.spec`");
+    expect(generatedReadme).toContain("restore `api.spec: ./schema.graphql` after every generation");
+    expect(generatedReadme).toContain("`lockstep check schema.graphql`");
+    expect(generated["AGENTS.md"]).toContain("`lockstep generate schema.graphql`");
+    expect(generated["AGENTS.md"]).toContain("Pass `schema.graphql` to generated commands and CI");
     expect(generatedReadme).toContain("A fresh temporary generation represents both in `lockstep check`");
     expect(generatedReadme).not.toContain("both pass `lockstep check`");
     expect(generated["openapi.yaml"]).toBe(source.endsWith("\n") ? source : `${source}\n`);

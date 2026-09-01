@@ -167,7 +167,7 @@ function projectOf(argv: string[]): ProjectConfig | undefined {
 }
 
 function missingSpec(): never {
-  process.stderr.write("Need an OpenAPI file, or api.spec in lockstep.yaml.\n\n");
+  process.stderr.write("Need an OpenAPI file or GraphQL SDL, or api.spec in lockstep.yaml.\n\n");
   usage();
 }
 
@@ -190,7 +190,7 @@ function parseHeaders(argv: string[]): Record<string, string> {
 
 function loadOpenApi(path: string, overlay?: SpecOverlay, webhookSignature?: WebhookSignature): ApiIR {
   if (!existsSync(path)) {
-    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const text = readFileSync(path, "utf8");
   return isGraphqlSource(path) ? parseGraphql(path, text) : parseOpenApi(path, text, overlay, webhookSignature);
@@ -241,7 +241,7 @@ async function generate(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
   const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
@@ -324,7 +324,7 @@ async function polish(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
   const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
@@ -364,7 +364,7 @@ async function upgrade(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
   const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);

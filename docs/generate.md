@@ -1,6 +1,6 @@
 # Generation
 
-`lockstep generate` writes most kit files from the IR. It copies the resolved `api.spec` bytes to `openapi.yaml`. The customer owns the folder.
+`lockstep generate` writes most kit files from the IR. It copies the selected input text to `openapi.yaml`, adding a final newline when needed. The customer owns the folder.
 
 ```bash
 pnpm lockstep generate
@@ -19,7 +19,7 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |
 | `ci/lockstep.yml` | Customer-kit workflow: `lockstep inspect`, `lockstep generate`, `lockstep check` |
-| `openapi.yaml` | Byte copy of the resolved `api.spec`. A copied GraphQL SDL still has this name, so it must be renamed with a GraphQL extension and `api.spec` updated before bare regeneration |
+| `openapi.yaml` | Selected input text, with a final newline added when needed. A copied GraphQL SDL still has this name, so it must be renamed with a GraphQL extension and `api.spec` updated after every generation. GraphQL commands and CI must pass the renamed path explicitly |
 | `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
 | `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |
 | `py.typed` | PEP 561 marker next to `sdk.py` |

@@ -67,7 +67,7 @@ scenarios: ./scenarios/proposed.yaml
 | `name` | Audit title | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
-| `api.spec` | OpenAPI file for inspect, generate, check, propose, serve | required for those commands |
+| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |

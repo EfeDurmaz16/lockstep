@@ -4098,6 +4098,8 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
 }
 
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
+  const graphql = api.source.openapi === "graphql";
+  const specArgument = graphql ? " schema.graphql" : "";
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
@@ -4105,17 +4107,20 @@ This folder is a generated Lockstep kit for ${api.name}.
 Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : "Code-mode dispatch exposes two tool definitions, `search` and `execute`, over the full catalog. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
+${graphql ? "\nThis GraphQL source is copied as `openapi.yaml`. Rename it to `schema.graphql`, and restore `api.spec: ./schema.graphql` after every generation. Pass `schema.graphql` to generated commands and CI.\n" : ""}
 
 ## Commands
 
-- Test: \`lockstep check\`
-- Regenerate: \`lockstep generate\`
-- Accept a naming bump: \`lockstep upgrade\`
-- Inspect: \`lockstep inspect\`
+- Test: \`lockstep check${specArgument}\`
+- Regenerate: \`lockstep generate${specArgument}\`
+- Accept a naming bump: \`lockstep upgrade${specArgument}\`
+- Inspect: \`lockstep inspect${specArgument}\`
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
 
-On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
+${graphql
+    ? "On every schema change: update `schema.graphql`, regenerate with the explicit path, restore `api.spec: ./schema.graphql`, check with the explicit path, then `diff --observe`. Wire adapters before audit."
+    : "On every spec change: update `openapi.yaml`, regenerate, check, then `diff --observe`. Wire adapters before audit."}
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 
 ## Surface
@@ -4586,8 +4591,8 @@ function generateDocs(api: ApiIR): string {
     "",
     "Keep the copied source and `lockstep.yaml` in this folder.",
     graphql
-      ? "GraphQL SDL is currently copied to `openapi.yaml`. Before regeneration, rename it with a GraphQL extension and update `api.spec` in `lockstep.yaml`."
-      : "`openapi.yaml` is a byte copy of the resolved `api.spec` file. It is not emitted from the IR.",
+      ? "GraphQL SDL is currently copied to `openapi.yaml`. Rename it to `schema.graphql`; generation rewrites `api.spec` to `openapi.yaml`, so restore `api.spec: ./schema.graphql` after every generation and pass `schema.graphql` to generated commands and CI."
+      : "`openapi.yaml` contains the selected input text, with a final newline added when needed. It is not emitted from the IR.",
     "",
     "```bash",
     "lockstep generate",
@@ -4607,13 +4612,17 @@ function generateDocs(api: ApiIR): string {
     "",
     "On every spec change:",
     "",
-    graphql ? "1. Update the renamed GraphQL SDL." : "1. Update `openapi.yaml`.",
-    graphql ? "2. Confirm `api.spec` points to that GraphQL filename, then run `lockstep generate`." : "2. `lockstep generate`",
-    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
+    graphql ? "1. Update `schema.graphql`." : "1. Update `openapi.yaml`.",
+    graphql ? "2. `lockstep generate schema.graphql`, then restore `api.spec: ./schema.graphql` in `lockstep.yaml`." : "2. `lockstep generate`",
+    graphql
+      ? "3. `lockstep check schema.graphql` regenerates fresh temporary surfaces from that schema and runs four sampled checks against its reference server. It does not read this kit or its lockfile."
+      : "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
-    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
+    graphql
+      ? "Before copying `ci/lockstep.yml` into `.github/workflows/`, change its inspect, generate, and check commands to pass `schema.graphql`, and restore `api.spec` after generation."
+      : "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
     "",
     "## Limits",
     "",
