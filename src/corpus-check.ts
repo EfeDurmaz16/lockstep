@@ -190,8 +190,12 @@ function checkOne(
       rmSync(childRoot, { recursive: true, force: true });
       done(result);
     };
-    child.stdout.on("data", (chunk: Buffer) => { out += chunk.toString(); });
-    child.stderr.on("data", (chunk: Buffer) => { err += chunk.toString(); });
+    // Decode across chunk boundaries: a per-chunk toString() splits a multi-byte
+    // character into two replacement characters and corrupts the recorded verdict.
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => { out += chunk; });
+    child.stderr.on("data", (chunk: string) => { err += chunk; });
     timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.on("error", (error) => {
       finish({ name, ok: false, claims: [], durationMs: Date.now() - started, error: error.message });
