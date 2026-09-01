@@ -51,6 +51,28 @@ describe("local check", () => {
     expect(report.findings).toBe(0);
   });
 
+  it("matches HTTP on a 205 success, which carries no body on the wire", async () => {
+    const ir = parseOpenApi(
+      "reset-content",
+      `openapi: 3.1.0
+info: { title: Reset Content, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "205": { description: reset }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+
+    expect(ir.resources[0]?.operations[0]?.successStatus).toBe(205);
+    expect(report.scenarios).toBe(1);
+    expect(report.findings).toBe(0);
+    expect(report.ok, report.claims.map((row) => row.detail).join("; ")).toBe(true);
+  }, 40_000);
+
   it("fails claim 1 when proposed scenarios cannot safely run", async () => {
     const ir = parseOpenApi(
       "delete-only",

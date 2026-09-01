@@ -1930,12 +1930,12 @@ ${bodyLines}
         }
         return okData as T;`;
   const okBody = stream
-    ? `        if (response.status === 204) return {} as T;
+    ? `        if (response.status === 204 || response.status === 205) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype.includes("text/event-stream")) return response as T;
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
 ${logicalReturn}`
-    : `        if (response.status === 204) return {} as T;
+    : `        if (response.status === 204 || response.status === 205) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
 ${logicalReturn}`;
@@ -3588,7 +3588,7 @@ ${goApplyAuth(api)}
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("%s %s failed: %d", method, path, res.StatusCode)
 	}
-	if res.StatusCode == 204 {
+	if res.StatusCode == 204 || res.StatusCode == 205 {
 		return map[string]any{}, nil
 	}
 	var out any
