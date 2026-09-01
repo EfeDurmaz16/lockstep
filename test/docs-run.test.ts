@@ -12,6 +12,49 @@ import { packageRoot } from "../src/project.js";
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
+/** One collection read whose required limit is smaller than the seeded row count. */
+const LIMIT_SPEC = `openapi: 3.0.3
+info:
+  title: Limit API
+  version: 1.0.0
+servers:
+  - url: https://api.example.com
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - name: limit
+          in: query
+          required: true
+          schema:
+            type: integer
+            default: 2
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Widget"
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+`;
+
 describe("executable docs", () => {
   it("keeps every generated runnable example inside the claim-4 boundary", () => {
     const authFree = parseOpenApi(
@@ -265,6 +308,31 @@ describe("executable docs", () => {
       });
       expect(report.ok).toBe(true);
       expect(report.examples.find((row) => row.lang === "python")).toMatchObject({ status: "pass" });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("documents the page the server serves when the quickstart carries a limit", async () => {
+    const ir = parseOpenApi("limit-api", LIMIT_SPEC);
+    const files = generateSurfaces(ir).files;
+    const readme = files["README.md"] ?? "";
+    // The list handler pages at the documented limit, so the README may claim two rows.
+    expect(readme).toContain('client.widgets.list({"limit":2})');
+    expect(readme).toContain('"id": "widget_2"');
+    expect(readme).not.toContain('"id": "widget_3"');
+    const server = await startReferenceServer(ir);
+    try {
+      const report = await runDocsExamples({
+        ir,
+        spec: "limit-api",
+        readme,
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.examples.filter((row) => row.status === "fail")).toEqual([]);
+      expect(report.ok).toBe(true);
     } finally {
       await server.close();
     }
