@@ -10,7 +10,7 @@ import { parseLockfile } from "./lockfile.js";
 import type { PublishConfig } from "./project.js";
 import { redactString } from "./redact.js";
 import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
-import { ensureSafeDirectory, readRegularFile, writeImmutableGenerated } from "./safe-write.js";
+import { atomicWriteGenerated, ensureSafeDirectory, readRegularFile, writeImmutableGenerated } from "./safe-write.js";
 
 export const ARTIFACT_CHECK_IDS = [
   "release.manifest",
@@ -682,7 +682,9 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
         createHash("sha256").update(readRegularFile(join(releaseDir, relative), `proved artifact ${relative}`)).digest("hex"),
       ]));
       const sums = `${Object.entries(sha256).map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`;
-      writeImmutableGenerated(releaseDir, "SHA256SUMS", sums, "refusing to overwrite changed SHA256SUMS");
+      // Archive bytes stay immutable. This derived index intentionally follows
+      // the current proved version so one kit directory can publish again.
+      atomicWriteGenerated(releaseDir, "SHA256SUMS", sums);
       materialized = { ...targets, sha256 };
       return `materialized 3 immutable files with SHA-256 under ${basename(releaseDir)}`;
     });

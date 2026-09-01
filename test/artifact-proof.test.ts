@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
+import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactCommandRunner, type ArtifactProofReport } from "../src/artifact-proof.js";
 import { generateSurfaces } from "../src/generate.js";
 import type { ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
@@ -40,6 +40,50 @@ function generatedKit(): { dir: string; release: ReturnType<typeof parseReleaseM
   writeGenerated(dir, files);
   return { dir, release: parseReleaseManifest(JSON.parse(files["release-manifest.json"]!)) };
 }
+
+const materializationRunner: ArtifactCommandRunner = (command, args, options) => {
+  const releaseAt = () => JSON.parse(readFileSync(join(options.cwd, "release-manifest.json"), "utf8")) as {
+    version: string;
+    npm: { name: string; files: string[] };
+    python: { wheelFiles: string[]; sdistFiles: string[] };
+  };
+  if (command === "npm" && args[0] === "pack") {
+    const release = releaseAt();
+    const destination = args[args.indexOf("--pack-destination") + 1]!;
+    const filename = `proof-fixture-${release.version}.tgz`;
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, filename), `npm ${release.version}\n`);
+    return {
+      status: 0,
+      stdout: JSON.stringify([{ filename, files: release.npm.files.map((path) => ({ path })) }]),
+      stderr: "",
+    };
+  }
+  if (command === "python3" && args[0] === "-m" && args[1] === "build") {
+    const release = releaseAt();
+    const destination = args[args.indexOf("--outdir") + 1]!;
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(destination, `proof_fixture-${release.version}-py3-none-any.whl`), `wheel ${release.version}\n`);
+    writeFileSync(join(destination, `proof_fixture-${release.version}.tar.gz`), `sdist ${release.version}\n`);
+  }
+  if (command === "python3" && args[0] === "-c") {
+    const release = releaseAt();
+    const archive = args[2] ?? "";
+    return {
+      status: 0,
+      stdout: JSON.stringify(archive.endsWith(".whl") ? release.python.wheelFiles : release.python.sdistFiles),
+      stderr: "",
+    };
+  }
+  if (command === process.execPath && args.includes("--verifytypes")) {
+    return {
+      status: 0,
+      stdout: JSON.stringify({ summary: { errorCount: 0 }, typeCompleteness: { completenessScore: 1 } }),
+      stderr: "",
+    };
+  }
+  return { status: 0, stdout: "", stderr: "" };
+};
 
 function tamperAndRehash(dir: string, path: string, contents: string): void {
   writeFileSync(join(dir, path), contents);
@@ -90,6 +134,35 @@ describe("artifact proof contract", () => {
     expect(proveReleaseIrVersion({ ...current, version: "2.0.0", irSha256: "b".repeat(64) }, current, false)).toContain("permits IR change");
     expect(() => proveReleaseIrVersion(current, undefined, false)).toThrow(/previous manifest/);
     expect(proveReleaseIrVersion(current, undefined, true)).toContain("initial release");
+  });
+
+  it("materializes two releases from one kit directory without changing prior archives", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-releases-"));
+    const history = mkdtempSync(join(tmpdir(), "lockstep-artifact-history-"));
+    const generateVersion = (version: string): Record<string, string> => generateSurfaces(
+      { ...API, version },
+      { specText: `openapi: 3.1.0\ninfo:\n  title: Proof Fixture\n  version: ${version}\npaths: {}\n` },
+    ).files;
+
+    const firstFiles = generateVersion("1.2.3");
+    writeGenerated(dir, firstFiles);
+    const first = runArtifactProof(dir, { initialRelease: true, runner: materializationRunner });
+    expect(first.ok, formatArtifactProof(first)).toBe(true);
+    const firstArtifacts = Object.values(first.artifacts ?? {}).filter((value): value is string => typeof value === "string");
+    const firstArchiveBytes = new Map(firstArtifacts.map((path) => [path, readFileSync(join(dir, "release", path))]));
+    const previousManifestPath = join(history, "release-manifest.json");
+    writeFileSync(previousManifestPath, firstFiles["release-manifest.json"]!);
+
+    const secondFiles = generateVersion("1.3.0");
+    writeGenerated(dir, secondFiles);
+    const second = runArtifactProof(dir, { previousManifestPath, runner: materializationRunner });
+    expect(second.ok, formatArtifactProof(second)).toBe(true);
+    expect(second.artifacts).toBeDefined();
+    for (const path of firstArtifacts) {
+      expect(readFileSync(join(dir, "release", path))).toEqual(firstArchiveBytes.get(path));
+    }
+    const expectedSums = `${Object.entries(second.artifacts!.sha256).map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`;
+    expect(readFileSync(join(dir, "release", "SHA256SUMS"), "utf8")).toBe(expectedSums);
   });
 
   it("resolves compiler tools from Lockstep when the generated kit has no node_modules", () => {
