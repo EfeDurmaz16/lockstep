@@ -411,7 +411,7 @@ function parseEvents(path, run) {
   if (events[0].kind !== "file_read" || events[0].elapsed_ms !== 0) {
     fail("probe clock must start at the first recorded filesystem read");
   }
-  if (startedAtMs < Date.parse(run.prepared_at_utc)) {
+  if (startedAtMs + CLOCK_SKEW_MS < Date.parse(run.prepared_at_utc)) {
     fail("probe clock cannot start before the evidence bundle was prepared");
   }
   if (!events.some((event) => event.kind === "command")) fail("probe must record at least one command");
@@ -767,9 +767,10 @@ function verify(values) {
     : terminal.kind === "timeout"
       ? "reported_timeout"
       : "reported_failure";
+  // Every event, including the terminal one, is already bounded against the
+  // verifier clock with CLOCK_SKEW_MS in parseEvents; zero-tolerance checks
+  // here would reject probe hosts inside the declared skew budget.
   const completedAtMs = Date.now();
-  if (Date.parse(started_at_utc) > completedAtMs) fail("probe clock cannot start after verification completed");
-  if (Date.parse(terminal.at_utc) > completedAtMs) fail("terminal event cannot occur after verification completed");
   const finalRun = {
     ...readJson(runPath, "run.json"),
     started_at_utc,

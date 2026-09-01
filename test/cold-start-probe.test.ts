@@ -711,7 +711,7 @@ describe("cold-start probe black box", () => {
     writeSuccessfulEvidence(predatedClock);
     const predatedRun = JSON.parse(readFileSync(join(predatedClock.bundle, "run.json"), "utf8")) as ProbeRun;
     const predatedEvents = readEvents(predatedClock);
-    const beforePrepare = Date.parse(predatedRun.prepared_at_utc) - 1_000;
+    const beforePrepare = Date.parse(predatedRun.prepared_at_utc) - 10_000;
     for (const event of predatedEvents) {
       event.at_utc = new Date(beforePrepare + Number(event.elapsed_ms)).toISOString();
     }
@@ -722,6 +722,22 @@ describe("cold-start probe black box", () => {
     const predatedResult = verify(predatedClock);
     expect(predatedResult.status).not.toBe(0);
     expect(predatedResult.stderr).toContain("cannot start before the evidence bundle was prepared");
+
+    const laggingClock = makeFixture();
+    expect(prepare(laggingClock).status).toBe(0);
+    writeSuccessfulEvidence(laggingClock);
+    const laggingRun = JSON.parse(readFileSync(join(laggingClock.bundle, "run.json"), "utf8")) as ProbeRun;
+    const laggingEvents = readEvents(laggingClock);
+    const laggingStart = Date.parse(laggingRun.prepared_at_utc) - 1_000;
+    for (const event of laggingEvents) {
+      event.at_utc = new Date(laggingStart + Number(event.elapsed_ms)).toISOString();
+    }
+    writeFileSync(
+      join(laggingClock.bundle, "events.jsonl"),
+      `${laggingEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    );
+    const laggingResult = verify(laggingClock);
+    expect(laggingResult.status, laggingResult.stderr).toBe(0);
 
     const futureClock = makeFixture();
     expect(prepare(futureClock).status).toBe(0);
@@ -755,20 +771,19 @@ describe("cold-start probe black box", () => {
     expect(regressingResult.status).not.toBe(0);
     expect(regressingResult.stderr).toContain("non-monotonic at_utc");
 
-    const terminalAfterVerification = makeFixture();
-    expect(prepare(terminalAfterVerification).status).toBe(0);
-    writeSuccessfulEvidence(terminalAfterVerification);
-    const lateTerminalEvents = readEvents(terminalAfterVerification);
-    for (const event of lateTerminalEvents) {
+    const aheadClock = makeFixture();
+    expect(prepare(aheadClock).status).toBe(0);
+    writeSuccessfulEvidence(aheadClock);
+    const aheadEvents = readEvents(aheadClock);
+    for (const event of aheadEvents) {
       event.at_utc = new Date(Date.parse(String(event.at_utc)) + 3_000).toISOString();
     }
     writeFileSync(
-      join(terminalAfterVerification.bundle, "events.jsonl"),
-      `${lateTerminalEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+      join(aheadClock.bundle, "events.jsonl"),
+      `${aheadEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
     );
-    const terminalAfterResult = verify(terminalAfterVerification);
-    expect(terminalAfterResult.status).not.toBe(0);
-    expect(terminalAfterResult.stderr).toContain("terminal event cannot occur after verification completed");
+    const aheadResult = verify(aheadClock);
+    expect(aheadResult.status, aheadResult.stderr).toBe(0);
 
     const prematureTimeout = makeFixture();
     expect(prepare(prematureTimeout).status).toBe(0);
