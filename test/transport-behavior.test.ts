@@ -25,7 +25,7 @@ type ClientOptions = {
   headers?: Record<string, string>;
   maxRetries?: number;
   timeout?: number;
-  fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   transport?: { send(request: Request, context: { attempt: number }): Promise<Response> };
   retryPolicy?: {
     backoff?: (context: { attempt: number; response?: Response; error?: unknown; retryAfter?: number }) => number;
@@ -351,7 +351,7 @@ describe("generated TypeScript transport behavior", () => {
     const fetchRequests: Request[] = [];
     const transportAttempts: number[] = [];
     try {
-      const injectedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const injectedFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
         fetchRequests.push(input instanceof Request ? input : new Request(input, init));
         return globalThis.fetch(input, init);
       };

@@ -176,6 +176,7 @@ describe("deterministic all-kit SDK quality gate", () => {
     const report = runSdkQualityGateForTesting(fixture.root, {
       registryPath: fixture.registryPath,
       goldenPath: fixture.goldenPath,
+      artifactProofRunner: passingArtifactProof,
       generator: (api, options) => {
         const result = generateSurfaces(api, options);
         generation += 1;
@@ -236,7 +237,7 @@ describe("deterministic all-kit SDK quality gate", () => {
     }, null, 2)}\n`);
     writeFileSync(join(root, goldenPath), `${JSON.stringify({ format: 1, kits: [] }, null, 2)}\n`);
 
-    const report = runSdkQualityGateForTesting(root, { registryPath, goldenPath });
+    const report = runSdkQualityGateForTesting(root, { registryPath, goldenPath, artifactProofRunner: passingArtifactProof });
 
     expect(report.ok).toBe(false);
     expect(report.kits).toEqual([]);

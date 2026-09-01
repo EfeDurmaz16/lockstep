@@ -151,7 +151,7 @@ describe("artifact delivery metadata", () => {
     const result = spawnSync(python.command, [...python.args, "-c", `from harbor_one import ${clientClassName(a)}\nfrom harbor_two import ${clientClassName(b)}\nprint(${clientClassName(a)}.__name__ + ":" + ${clientClassName(b)}.__name__)`], {
       cwd: join(root, "consumer"), encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache", PYTHONPATH: join(root, "src") },
     });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, String(result.stderr)).toBe(0);
     expect(result.stdout.trim()).toBe(`${clientClassName(a)}:${clientClassName(b)}`);
   });
 
@@ -172,7 +172,7 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.py"]).toContain('"Basic": BasicAuth("lockstep-check")');
     expect(files["quickstart.py"]).toContain('"Key": ApiKeyAuth("lockstep-check")');
     const result = runOwnedQuickstart(files);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, String(result.stderr)).toBe(0);
   });
 
   it("uses a fixed non-secret token for legacy IR quickstart checks", () => {
@@ -187,6 +187,6 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.mjs"]).toContain('"lockstep-check"');
     expect(files["quickstart.py"]).toContain('"lockstep-check"');
     const result = runOwnedQuickstart(files);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, String(result.stderr)).toBe(0);
   });
 });

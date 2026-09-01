@@ -78,7 +78,7 @@ with httpx.Client(transport=httpx.MockTransport(respond)) as http:
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);
-    expect(run.stdout.trim()).toBe("RAISED $.count");
+    expect(String(run.stdout).trim()).toBe("RAISED $.count");
   }, 60000);
 });
 
