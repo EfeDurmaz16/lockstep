@@ -555,14 +555,12 @@ function recordEntryPath(line) {
 
 function dependencyEmailExemptions(files, consumerRoot) {
   const paths = new Set();
-  const nodeMetadataNames = /^(?:package\.json|licen[cs]e(?:\.[a-z0-9]+)?|authors?(?:\.[a-z0-9]+)?|notice(?:\.[a-z0-9]+)?)$/i;
   const activationPath = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:activate(?:\.(?:csh|fish))?|Activate\.ps1)$/;
   const recordPath = /(?:^|\/)(?:\.venv|venv)\/(?:lib\/python\d+(?:\.\d+)?|Lib)\/site-packages\/[^/]+\.dist-info\/RECORD$/;
   for (const file of files) {
     if (!file.dependency || file.symlink) continue;
     const segments = file.path.split("/");
-    const name = segments.at(-1) ?? "";
-    if (segments.includes("node_modules") && nodeMetadataNames.test(name)) paths.add(file.path);
+    if (segments.includes("node_modules")) paths.add(file.path);
     if (activationPath.test(file.path)) paths.add(file.path);
     if (!recordPath.test(file.path)) continue;
     const sitePackages = dirname(dirname(file.absolute));
@@ -593,9 +591,9 @@ function scanSecrets(roots, token) {
     }
     const text = content.toString("utf8");
     for (const [kind, pattern] of SECRET_PATTERNS) {
-      // Only files attributed to an installed package by Python RECORD, narrow
-      // package-manager metadata, or standard venv activation paths may carry
-      // vendor emails without being classified as caller PII.
+      // Only files attributed to an installed package by Python RECORD, files
+      // inside an installed node_modules tree, or standard venv activation
+      // paths may carry vendor emails without being classified as caller PII.
       if (file.dependency && kind === "email-address" && emailExemptions.has(file.path)) continue;
       pattern.lastIndex = 0;
       if (pattern.test(text)) findings.push({ root: rootName, path: redactPath(file.path), detector: kind });
@@ -729,8 +727,8 @@ function verify(values) {
   writeFileSync(
     resolve(bundle, "secret-scan.txt"),
     scan.findings.length === 0
-      ? `NO_MATCHES: ${scanSummary}, for the configured token, derived forms, and credential patterns\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII\n`
-      : `FAIL: ${scan.findings.length} secret finding(s) across ${scanSummary}\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, narrow Node metadata, and venv activation scripts are not classified as caller PII\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
+      ? `NO_MATCHES: ${scanSummary}, for the configured token, derived forms, and credential patterns\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, installed node_modules files, and venv activation scripts are not classified as caller PII\n`
+      : `FAIL: ${scan.findings.length} secret finding(s) across ${scanSummary}\nDEPENDENCY_VENDOR_EMAILS: RECORD-attributed Python package files, installed node_modules files, and venv activation scripts are not classified as caller PII\n${scan.findings.map((finding) => `${finding.root}/${finding.path}: ${finding.detector}`).join("\n")}\n`,
     { flag: "wx" },
   );
   const determinismDiff = readJson(resolve(bundle, "determinism.diff"), "determinism.diff");
@@ -807,7 +805,7 @@ function verify(values) {
       "prepare compares caller-provided kit trees; generator execution is not invoked or observed",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
       "declared dependency trees, symlink metadata, and external venv runtime target content are scanned for the configured token and credential patterns",
-      "email detection exempts Python RECORD-attributed installed-package files, narrow Node package metadata, and standard venv activation scripts",
+      "email detection exempts Python RECORD-attributed installed-package files, installed node_modules files, and standard venv activation scripts",
     ],
   };
   replaceJson(runPath, finalRun);

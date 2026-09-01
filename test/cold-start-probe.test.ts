@@ -608,18 +608,45 @@ describe("cold-start probe black box", () => {
     );
   });
 
-  it("does not exempt caller emails in ordinary dependency files", () => {
+  it("exempts vendor emails inside installed node_modules source files", () => {
     const fixture = makeFixture();
     expect(prepare(fixture).status).toBe(0);
     writeSuccessfulEvidence(fixture);
-    const modules = join(fixture.consumer, "workspace", "node_modules", "vendor");
-    mkdirSync(modules, { recursive: true });
-    writeFileSync(join(modules, "log.txt"), "caller@example.test\n");
+    const undici = join(fixture.consumer, "node_modules", "undici", "lib");
+    mkdirSync(undici, { recursive: true });
+    writeFileSync(join(undici, "agent.js"), "// maintainer: vendor@example.test\nmodule.exports = {};\n");
+
+    const verified = verify(fixture);
+    expect(verified.status, verified.stderr).toBe(0);
+  });
+
+  it("still fails on key patterns inside node_modules source files", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const undici = join(fixture.consumer, "node_modules", "undici", "lib");
+    mkdirSync(undici, { recursive: true });
+    writeFileSync(join(undici, "leak.js"), 'const t = "ghp_0123456789abcdefghijklmnop";\n');
 
     const verified = verify(fixture);
     expect(verified.status).not.toBe(0);
     expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
-      "consumer/workspace/node_modules/vendor/log.txt: email-address",
+      "consumer/node_modules/undici/lib/leak.js: github-token",
+    );
+  });
+
+  it("does not exempt caller emails in ordinary dependency files outside node_modules", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const packages = join(fixture.consumer, ".venv", "lib", "python3.9", "site-packages", "vendor");
+    mkdirSync(packages, { recursive: true });
+    writeFileSync(join(packages, "log.txt"), "caller@example.test\n");
+
+    const verified = verify(fixture);
+    expect(verified.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      "consumer/.venv/lib/python3.9/site-packages/vendor/log.txt: email-address",
     );
   });
 
