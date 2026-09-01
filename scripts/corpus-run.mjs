@@ -7,6 +7,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// The promotion formula is the compiler's own, imported once so the launcher cannot drift from it.
+import { corpusPromotion } from "../dist/src/corpus-evidence.js";
+
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const launcherPath = fileURLToPath(import.meta.url);
 const allowed = new Map([
@@ -153,23 +156,6 @@ function verdict(value, allowedVerdicts, label) {
   }
 }
 
-function expectedPromotion(evidence, actual) {
-  if (evidence.scope.mode !== "full") return {
-    verdict: "not-applicable",
-    reasons: [evidence.scope.mode === "partial"
-      ? "partial corpus selection cannot promote"
-      : "sharded corpus run cannot promote without exact aggregation"],
-  };
-  const reasons = [
-    ...(actual.authority === "ci-clean-install" ? [] : ["runner authority is local-self-attested"]),
-    ...(actual.clean ? [] : ["runner worktree is dirty"]),
-    ...("unavailable" in actual.pythonRuntime ? ["Python runtime attribution is unavailable"] : []),
-    ...(evidence.integrity.verdict === "pass" ? [] : ["measurement integrity failed"]),
-    ...(evidence.quality.verdict === "pass" ? [] : ["required corpus quality failed"]),
-  ];
-  return { verdict: reasons.length ? "fail" : "pass", reasons };
-}
-
 export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, actual) {
   let evidence;
   try {
@@ -217,7 +203,7 @@ export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, 
   verdict(evidence.integrity, new Set(["pass", "fail"]), "integrity");
   verdict(evidence.quality, new Set(["pass", "fail"]), "quality");
   verdict(evidence.promotion, new Set(["pass", "fail", "not-applicable"]), "promotion");
-  if (canonicalJson(evidence.promotion) !== canonicalJson(expectedPromotion(evidence, actual))) {
+  if (canonicalJson(evidence.promotion) !== canonicalJson(corpusPromotion(evidence.scope.mode, actual, evidence.integrity, evidence.quality))) {
     throw new Error("evidence promotion disagrees with independently measured prerequisites");
   }
   const shouldPass =

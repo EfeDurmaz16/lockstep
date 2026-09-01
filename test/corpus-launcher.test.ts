@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+// The launcher reads the compiler's own promotion formula out of dist, so build before importing it.
+execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+
 // The tracked JavaScript launcher must stay runnable before TypeScript is trusted.
 // @ts-expect-error The launcher deliberately has no compiled declaration file.
 const { attestEvidence, canonicalJson, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
@@ -50,7 +53,6 @@ function consistentEvidence(
 
 describe("corpus evidence launcher", () => {
   it("rejects a stale ignored executable before its own attestation code can run", () => {
-    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
     const root = mkdtempSync(join(tmpdir(), "corpus-launcher-stale-"));
     for (const path of ["src", "scripts", "dist", "examples/widget", "examples/harbor"]) {
       cpSync(path, join(root, path), { recursive: true });
