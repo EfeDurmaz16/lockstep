@@ -21,6 +21,7 @@ import {
   polarRouteFromOperationId,
   polarRoutesFromIds,
   refuseRemotePackage,
+  registryKey,
   surfaceLag,
   upsertRegistry,
 } from "../src/adapt.js";
@@ -131,9 +132,11 @@ describe("adapt draft", () => {
     });
     upsertRegistry(path, result.entry);
     const registry = loadRegistry(path);
-    expect(registry.version).toBe(1);
-    expect(registry.packages.jikanpy?.mappings[0]?.target).toBe("Jikan.anime");
-    expect(loadRegistry(defaultRegistryPath()).packages["@polar-sh/sdk"]?.mappings.length).toBeGreaterThan(30);
+    expect(registry.version).toBe(2);
+    expect(registry.packages["py:jikanpy@unversioned"]?.mappings[0]?.target).toBe("Jikan.anime");
+    expect(
+      loadRegistry(defaultRegistryPath()).packages["ts:@polar-sh/sdk@1.0.0-alpha.17"]?.mappings.length,
+    ).toBeGreaterThan(30);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -237,6 +240,16 @@ describe("adapt draft", () => {
       "methods.d.ts",
     );
     expect(paths).toEqual(expect.arrayContaining(["chat.postMessage", "chat.delete", "users.info", "users.list"]));
+  });
+
+  it("does not borrow a registry package that only shares a path with this spec", () => {
+    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const registry = loadRegistry(defaultRegistryPath());
+    expect(matchingRegistryPackages(harbor, registry)).toEqual([]);
+    const polar = registry.packages["ts:@polar-sh/sdk@1.0.0-alpha.17"];
+    if (!polar) throw new Error("polar registry missing");
+    // Harbor and Polar both publish GET /v1/customers. Sharing a path is not coverage.
+    expect(surfaceLag(harbor, polar.mappings, polar.package).covered).toBe(0);
   });
 
   it("scores Polar slice coverage from the adapt registry", () => {
@@ -395,6 +408,40 @@ describe("adapt records the installed version", () => {
     }).entry;
     expect(entry.version).toBe("4.3.2");
     const registryPath = join(mkdtempSync(join(tmpdir(), "lockstep-version-registry-")), "registry.json");
-    expect(upsertRegistry(registryPath, entry).packages.jikanpy?.version).toBe("4.3.2");
+    expect(upsertRegistry(registryPath, entry).packages["py:jikanpy@4.3.2"]?.version).toBe("4.3.2");
+  });
+
+  it("keeps two builds of one package name apart instead of merging them", () => {
+    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const draft = (language: "ts" | "py", version: string) =>
+      adaptPublished({
+        ir,
+        pkg: "twin-sdk",
+        language,
+        className: "TwinPublished",
+        tree: JIKAN_TREE,
+        importName: "jikanpy",
+        ctor: "Jikan",
+        version,
+      }).entry;
+    const path = join(mkdtempSync(join(tmpdir(), "lockstep-twin-registry-")), "registry.json");
+    upsertRegistry(path, draft("py", "1.0.0"));
+    const registry = upsertRegistry(path, draft("ts", "2.0.0"));
+    expect(Object.keys(registry.packages).sort()).toEqual(["py:twin-sdk@1.0.0", "ts:twin-sdk@2.0.0"]);
+    expect(registry.packages[registryKey({ package: "twin-sdk", language: "py", version: "1.0.0" })]?.language)
+      .toBe("py");
+  });
+
+  it("re-keys a registry written under the old package-name key", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "lockstep-legacy-registry-")), "registry.json");
+    writeFileSync(
+      path,
+      `${JSON.stringify({
+        version: 1,
+        updated: "2026-08-30",
+        packages: { jikanpy: { package: "jikanpy", language: "py", version: "4.3.2", mappings: [] } },
+      })}\n`,
+    );
+    expect(Object.keys(loadRegistry(path).packages)).toEqual(["py:jikanpy@4.3.2"]);
   });
 });
