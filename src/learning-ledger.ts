@@ -578,13 +578,21 @@ function verifyRunIdentity(
   if (sha256Canonical(run.runner) !== expected.runnerSha256) throw new Error(`${role} runner does not match the coordinator assignment`);
 }
 
+// findingIds are already sorted and deduplicated, so index equality is set equality.
+function sameFindingIds(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
 function classification(
-  producer: Pick<LearningObservationRow, "observation" | "reason">,
-  validator: Pick<LearningObservationRow, "observation" | "reason">,
+  producer: Pick<LearningObservationRow, "observation" | "reason" | "findingIds">,
+  validator: Pick<LearningObservationRow, "observation" | "reason" | "findingIds">,
 ): LearningClassification {
   if (producer.observation === "inconclusive" || validator.observation === "inconclusive") return "unscored";
   if (producer.observation === validator.observation && producer.reason !== validator.reason) return "unscored";
-  if (producer.observation === "finding" && validator.observation === "finding") return "found";
+  if (producer.observation === "finding" && validator.observation === "finding") {
+    // Two findings on the same case only corroborate when they cite the same findings.
+    return sameFindingIds(producer.findingIds, validator.findingIds) ? "found" : "unscored";
+  }
   if (producer.observation === "no-finding" && validator.observation === "finding") return "missed";
   if (producer.observation === "finding" && validator.observation === "no-finding") return "false-positive";
   return "clean-control";
@@ -689,9 +697,11 @@ export function scoreLearningCampaign(
     .map((row) => {
       const produced = producerById.get(row.caseId)!;
       const validated = validatorById.get(row.caseId)!;
-      return produced.observation === "inconclusive" || validated.observation === "inconclusive"
-        ? `${row.caseId}: inconclusive observation`
-        : `${row.caseId}: producer and validator disagree on reason`;
+      if (produced.observation === "inconclusive" || validated.observation === "inconclusive") {
+        return `${row.caseId}: inconclusive observation`;
+      }
+      if (produced.reason !== validated.reason) return `${row.caseId}: producer and validator disagree on reason`;
+      return `${row.caseId}: producer and validator cite different findings`;
     });
   const body = {
     format: 1 as const,

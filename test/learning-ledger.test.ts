@@ -466,6 +466,19 @@ describe("immutable self-learning evidence ledger", () => {
     expect(() => score(blind)).toThrow(/credential-like material/);
   });
 
+  it("leaves findings that cite different findingIds unscored", () => {
+    const item = fixture(false);
+    expect(score(item).counts.found).toBe(1);
+    item.producer.cases.find((entry) => entry.caseId === "case-found")!.findingIds = ["case-found.other-finding"];
+    const report = score(item);
+    expect(report.counts).toMatchObject({ found: 0, unscored: 1 });
+    expect(report.integrity).toEqual({
+      verdict: "fail",
+      reasons: ["case-found: producer and validator cite different findings"],
+    });
+    expect(learningScoreExitCode(report)).toBe(1);
+  });
+
   it("does not write files while scoring", () => {
     const item = fixture(false);
     const beforeSource = readdirSync(item.root, { recursive: true }).map(String).sort();
