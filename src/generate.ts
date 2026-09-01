@@ -3194,10 +3194,13 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
     else if (op.headerParams.length) callArgs.push("None");
     const cookies = bag("cookies", op.cookieParams, inputs.cookies, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (cookies) callArgs.push(cookies);
+    // A spec-required Idempotency-Key stays required on the typed surface: the
+    // control parameter replaces the header input, so it inherits its requiredness.
+    const idempotencyRequired = op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER);
     args.push(
       `max_retries: ${opt("int")} = None`,
       `timeout: ${opt("float")} = None`,
-      `idempotency_key: ${opt("str")} = None`,
+      idempotencyRequired ? "idempotency_key: str" : `idempotency_key: ${opt("str")} = None`,
       ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
     );
     callArgs.push("max_retries", "timeout", "idempotency_key", ...(op.stream ? ["last_event_id"] : []));
@@ -3283,10 +3286,13 @@ ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
       const alias = aliasName(aliasesMap, list.resource, list.op);
       const primary = uniqueIdent(nsPagerName("py", alias, single), usedPagers);
       const rawPrimary = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "primary");
-      members.push(`    def ${primary}(self, *, query=None):\n        return self._client.${rawPrimary}(query)`);
+      // A list op with a required query input keeps that requirement on the
+      // pager, matching the TypeScript pager's required query parameter.
+      const querySig = list.op.queryParams.some((param) => param.required) ? "query" : "query=None";
+      members.push(`    def ${primary}(self, *, ${querySig}):\n        return self._client.${rawPrimary}(query)`);
       if (single) {
         const rawDeprecated = pagerMethodId(list.op, "py", sanitize, ids, list.resource.name, "deprecated");
-        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, *, query=None):\n        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(query)`);
+        members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, *, ${querySig}):\n        return ${asyncMode ? "await " : ""}self._client.${rawDeprecated}(query)`);
       }
     }
     const streams = rows.filter(({ op }) => op.stream);
