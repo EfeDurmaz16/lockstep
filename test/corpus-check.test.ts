@@ -217,7 +217,7 @@ describe("corpus-check", () => {
     expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(1);
   });
 
-  it("fails authoritative evidence when a quarantined child has no complete verdict", async () => {
+  it("lets an approved quarantine absorb a timed-out child without hiding the incomplete observation", async () => {
     const lab = makeLab();
     const report = await checkCorpusManifest(lab.manifest, {
       root: lab.root,
@@ -228,9 +228,27 @@ describe("corpus-check", () => {
       timeoutMs: 50,
     });
     expect(report.required).toBe(0);
+    expect(report.results[0]?.error).toContain("killed after");
     const evidence = corpusCheckEvidence(report, RUNNER);
-    expect(evidence.integrity.verdict).toBe("fail");
+    expect(evidence.integrity.verdict).toBe("pass");
     expect(evidence.quality.verdict).toBe("pass");
+    expect(evidence.results[0]).toMatchObject({ id: "hang", gate: "quarantine", observation: "incomplete" });
+    expect(corpusEvidenceExitCode(evidence)).toBe(0);
+  });
+
+  it("still fails integrity when a required child produces no verdict", async () => {
+    const lab = makeLab();
+    const report = await checkCorpusManifest(lab.manifest, {
+      root: lab.root,
+      lockPath: "lock.json",
+      policyPath: "policy.json",
+      cliPath: lab.cli,
+      only: "crash",
+      timeoutMs: 60_000,
+    });
+    expect(report.required).toBe(1);
+    const evidence = corpusCheckEvidence(report, RUNNER);
+    expect(evidence.integrity.reasons).toEqual(["incomplete child verdict: crash"]);
     expect(corpusEvidenceExitCode(evidence)).toBe(1);
   });
 
