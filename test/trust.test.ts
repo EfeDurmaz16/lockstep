@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runHttp } from "../src/harness.js";
 import { operationRef, operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -373,6 +374,43 @@ paths:
       expect(authClassDrift(probes, ir)).toEqual([]);
     },
   );
+
+  it("keeps a decode failure when a 2xx claims JSON but does not parse", async () => {
+    const server = createServer((req, res) => {
+      const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+      const bad = path === "/bad";
+      res.statusCode = bad ? 200 : 401;
+      res.setHeader("content-type", bad ? "application/json" : "text/plain");
+      res.end(bad ? "{ not json" : "Invalid key");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const ir = parseOpenApi(
+      "malformed-json-success",
+      `openapi: 3.1.0
+info: { title: Malformed Json Success, version: "1" }
+servers: [{ url: ${baseUrl} }]
+paths:
+  /bad: { get: { operationId: bad, responses: { "200": { description: ok } } } }
+  /refused: { get: { operationId: refused, responses: { "200": { description: ok } } } }
+`,
+    );
+    try {
+      const http = await runHttp(ir, trustGetCandidates(ir), { baseUrl });
+      const bad = http.find((row) => row.request?.url.endsWith("/bad"));
+      const refused = http.find((row) => row.request?.url.endsWith("/refused"));
+
+      expect(bad?.ok).toBe(false);
+      expect(bad?.status).toBeUndefined();
+      expect(bad?.error).toBeTruthy();
+      expect(refused).toMatchObject({ status: 401, ok: false, value: "Invalid key" });
+    } finally {
+      await new Promise<void>((done, fail) => {
+        server.close((error) => (error ? fail(error) : done()));
+        server.closeAllConnections();
+      });
+    }
+  });
 
   it("finds the one accepted response in a management-key refusal class", async () => {
     const ir = openRouterAuthIr();

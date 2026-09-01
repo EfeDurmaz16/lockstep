@@ -274,10 +274,13 @@ export async function runHttp(
       else {
         try {
           value = JSON.parse(text);
-        } catch {
-          // A body-decoding failure must not erase the HTTP status. Auth-class
-          // consistency needs a real 401/403 to remain a refusal even when the
-          // server answers with plain text or malformed JSON.
+        } catch (error) {
+          // Auth-class consistency needs a real 401/403 to remain a refusal even
+          // when the server answers with plain text or malformed JSON. Any other
+          // status keeps the decode failure: a 2xx that claims JSON and does not
+          // parse must not become a successful oracle value the generated
+          // clients cannot produce.
+          if (response.status !== 401 && response.status !== 403) throw error;
           value = text;
         }
       }
