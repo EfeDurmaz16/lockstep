@@ -53,8 +53,7 @@ import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
 import { formatCompareFresh, runCompareFresh, writeCompareFresh } from "./compare-fresh.js";
 import {
-  adaptPublished,
-  installedPackageVersion,
+  adaptDraft,
   defaultRegistryPath,
   formatAdapt,
   guessLanguage,
@@ -109,6 +108,7 @@ const VALUE_FLAGS = new Set([
   "--ctor",
   "--import",
   "--from-dir",
+  "--pkg-version",
   "--sandbox",
   "--accept",
   "--date",
@@ -857,9 +857,7 @@ async function main(): Promise<void> {
       installRoot = installPublished(pkg, language, arg("--sandbox", argv));
       tree = language === "py" ? introspectPython(installRoot, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(installRoot, pkg);
     }
-    const pkgVersion =
-      arg("--pkg-version", argv) ?? (installRoot ? installedPackageVersion(installRoot, pkg, language) : undefined);
-    const result = adaptPublished({
+    const result = adaptDraft({
       ir,
       pkg,
       language,
@@ -867,7 +865,8 @@ async function main(): Promise<void> {
       tree,
       importName: arg("--import", argv),
       ctor: arg("--ctor", argv),
-      version: pkgVersion,
+      installRoot,
+      versionFlag: arg("--pkg-version", argv),
     });
     const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
     mkdirSync(dirname(out), { recursive: true });
@@ -875,7 +874,7 @@ async function main(): Promise<void> {
     const registryFlag = arg("--registry", argv);
     upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
     process.stdout.write(formatAdapt(pkg, result.mappings, out));
-    if (!pkgVersion) {
+    if (!result.version) {
       process.stderr.write(
         `${pkg}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
       );

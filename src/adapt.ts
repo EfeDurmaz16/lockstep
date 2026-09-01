@@ -498,7 +498,7 @@ export function guessLanguage(pkg: string, explicit?: string): "ts" | "py" {
   return "py";
 }
 
-export function adaptPublished(opts: {
+export interface AdaptDraftOptions {
   ir: ApiIR;
   pkg: string;
   language: "ts" | "py";
@@ -507,7 +507,28 @@ export function adaptPublished(opts: {
   importName?: string;
   ctor?: string;
   version?: string;
-}): { mappings: AdaptMapping[]; source: string; entry: AdaptPackageEntry } {
+}
+
+/**
+ * The adapt draft plus the version stamped on its registry entry. The install on disk is
+ * the truth: `versionFlag` only fills the gap when there is no install to read, as with
+ * `--exports`. A flag that could restamp a real install would write a version the reviewed
+ * mapping never had, and audit binds coverage to exactly that version.
+ */
+export function adaptDraft(
+  opts: Omit<AdaptDraftOptions, "version"> & { installRoot?: string; versionFlag?: string },
+): { mappings: AdaptMapping[]; source: string; entry: AdaptPackageEntry; version?: string } {
+  const version =
+    (opts.installRoot ? installedPackageVersion(opts.installRoot, opts.pkg, opts.language) : undefined)
+    ?? opts.versionFlag;
+  return { ...adaptPublished({ ...opts, version }), version };
+}
+
+export function adaptPublished(opts: AdaptDraftOptions): {
+  mappings: AdaptMapping[];
+  source: string;
+  entry: AdaptPackageEntry;
+} {
   refuseRemotePackage(opts.pkg);
   const mappings = mapOpsToExports(opts.ir, opts.tree, opts.language);
   const source =

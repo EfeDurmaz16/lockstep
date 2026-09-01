@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  adaptDraft,
   adaptPublished,
   adaptPythonCommand,
   defaultRegistryPath,
@@ -409,6 +410,50 @@ describe("adapt records the installed version", () => {
     expect(entry.version).toBe("4.3.2");
     const registryPath = join(mkdtempSync(join(tmpdir(), "lockstep-version-registry-")), "registry.json");
     expect(upsertRegistry(registryPath, entry).packages["py:jikanpy@4.3.2"]?.version).toBe("4.3.2");
+  });
+
+  it("stamps the entry the adapt command writes with the installed version", () => {
+    const sandbox = mkdtempSync(join(tmpdir(), "lockstep-adapt-wiring-"));
+    mkdirSync(join(sandbox, "jikanpy-9.9.9.dist-info"), { recursive: true });
+    const draft = adaptDraft({
+      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      tree: JIKAN_TREE,
+      importName: "jikanpy",
+      ctor: "Jikan",
+      installRoot: sandbox,
+      // The install is readable, so the flag must not restamp it.
+      versionFlag: "0.0.0",
+    });
+    expect(draft.version).toBe("9.9.9");
+    expect(draft.entry.version).toBe("9.9.9");
+    const path = join(mkdtempSync(join(tmpdir(), "lockstep-adapt-wiring-registry-")), "registry.json");
+    expect(upsertRegistry(path, draft.entry).packages["py:jikanpy@9.9.9"]?.version).toBe("9.9.9");
+
+    // No install to read: the flag fills the gap instead of leaving the mapping unversioned.
+    const flagOnly = adaptDraft({
+      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      tree: JIKAN_TREE,
+      importName: "jikanpy",
+      ctor: "Jikan",
+      versionFlag: "4.3.2",
+    });
+    expect(flagOnly.entry.version).toBe("4.3.2");
+    expect(adaptDraft({
+      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      tree: JIKAN_TREE,
+      importName: "jikanpy",
+      ctor: "Jikan",
+    }).version).toBeUndefined();
+    rmSync(sandbox, { recursive: true, force: true });
   });
 
   it("keeps two builds of one package name apart instead of merging them", () => {
