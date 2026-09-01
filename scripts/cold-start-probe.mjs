@@ -418,7 +418,6 @@ function validatePreparedRun(value) {
     kit_a_path: value.kit_a_path,
     kit_b_path: value.kit_b_path,
     consumer_path: value.consumer_path,
-    fresh_consumer_at_prepare: true,
   };
 }
 
@@ -888,7 +887,6 @@ function verify(values) {
   const observations = {
     reported_under_15_minutes: success ? success.elapsed_ms < DEADLINE_MS : false,
     reported_zero_human_hints: run.human_hints === 0,
-    fresh_consumer_observed_by_prepare: run.fresh_consumer_at_prepare,
     reported_auth_discovered: events.some(
       (event) => event.kind === "stage_result" && event.stage === "auth" && event.status === "succeeded",
     ),

@@ -271,7 +271,6 @@ describe("cold-start probe black box", () => {
       observations: {
         reported_under_15_minutes: true,
         reported_zero_human_hints: true,
-        fresh_consumer_observed_by_prepare: true,
         reported_auth_discovered: true,
         independent_oracle_configured: true,
         reported_read_only: true,
