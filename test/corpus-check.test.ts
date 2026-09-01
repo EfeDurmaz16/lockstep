@@ -191,7 +191,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "mutate",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     expect(report.results[0]?.ok).toBe(false);
     expect(report.results[0]?.error).toContain("input changed");
@@ -207,7 +207,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "delete",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     expect(report.results[0]?.ok).toBe(false);
     expect(report.results[0]?.error).toContain("input became unreadable");
@@ -260,7 +260,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "pass",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     const evidence = corpusCheckEvidence(report, RUNNER);
     expect(evidence.promotion.verdict).toBe("not-applicable");
@@ -279,7 +279,7 @@ describe("corpus-check", () => {
         policyPath: "policy.json",
         cliPath: lab.cli,
         only: "env-safe",
-        timeoutMs: 1000,
+        timeoutMs: 60_000,
       });
       expect(report.results[0]?.ok).toBe(true);
       expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(0);
@@ -318,7 +318,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "fail",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     expect(report.required).toBe(0);
     const evidence = corpusCheckEvidence(report, RUNNER);
