@@ -168,8 +168,12 @@ function checkOne(
   return new Promise((done) => {
     const started = Date.now();
     const childRoot = mkdtempSync(join(isolationRoot, "child-"));
+    // Home and cache are per run, not per child: a per-child home hides the uv
+    // managed Python install from every child and pays for a fresh interpreter
+    // download on each of them. Both live under the run root, so neither can see
+    // the operator's real dotfiles or credentials.
     const isolation: CorpusChildIsolation = {
-      home: join(childRoot, "home"),
+      home: join(isolationRoot, "home"),
       temp: join(childRoot, "tmp"),
       cache: join(isolationRoot, "cache"),
     };
@@ -241,7 +245,7 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
   const results: CorpusCheckResult[] = [];
   let next = 0;
   const isolationRoot = mkdtempSync(join(tmpdir(), "lockstep-corpus-run-"));
-  mkdirSync(join(isolationRoot, "cache"), { recursive: true });
+  for (const shared of ["cache", "home"]) mkdirSync(join(isolationRoot, shared), { recursive: true });
   const worker = async () => {
     for (;;) {
       const spec = runnable[next];
