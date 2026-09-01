@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadAuditConfig, runAudit } from "../src/audit.js";
 
@@ -122,4 +122,9 @@ describe("audit token preflight", () => {
     expect(result.findings).toEqual([]);
     expect(fx.requests()).toBe(1);
   }, 30_000);
+
+  it("keeps the public Jikan audit configuration unauthenticated", () => {
+    const config = loadAuditConfig(resolve("examples/jikan/lockstep.yaml"));
+    expect(config.tokenEnvConfigured).toBe(false);
+  });
 });
