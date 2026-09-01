@@ -223,6 +223,33 @@ describe("deterministic all-kit SDK quality gate", () => {
     expect(report.checks.find((check) => check.id === "corpus.ids")).toMatchObject({ status: "failed" });
   });
 
+  it("rejects an empty registry and golden instead of reporting an empty corpus as passing", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-empty-quality-gate-test-"));
+    roots.push(root);
+    const registryPath = "test/fixtures/quality/kits.json";
+    const goldenPath = "test/fixtures/quality/golden.json";
+    mkdirSync(join(root, "test", "fixtures", "quality"), { recursive: true });
+    writeFileSync(join(root, registryPath), `${JSON.stringify({
+      format: 1,
+      scope: "generated-kit-entrypoints",
+      kits: [],
+    }, null, 2)}\n`);
+    writeFileSync(join(root, goldenPath), `${JSON.stringify({ format: 1, kits: [] }, null, 2)}\n`);
+
+    const report = runSdkQualityGateForTesting(root, { registryPath, goldenPath });
+
+    expect(report.ok).toBe(false);
+    expect(report.kits).toEqual([]);
+    expect(report.checks.find((check) => check.id === "registry.parse")).toMatchObject({
+      status: "failed",
+      evidence: "quality registry must contain at least one kit",
+    });
+    expect(report.checks.find((check) => check.id === "golden.parse")).toMatchObject({
+      status: "failed",
+      evidence: "quality golden must contain at least one kit",
+    });
+  });
+
   it("rejects a missing or decreased artifact-proof ID set", () => {
     const fixture = fixtureRepo();
     const golden = readGolden(fixture.root, fixture.goldenPath);
