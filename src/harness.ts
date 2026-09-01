@@ -531,8 +531,8 @@ export async function runPython(
   );
   const script = `
 import asyncio, importlib.util, inspect, json, os, sys
-${PYTHON_WIRE_PRELUDE}
 ${[...importRoots].reverse().map((root) => `sys.path.insert(0, ${JSON.stringify(root)})`).join("\n")}
+${PYTHON_WIRE_PRELUDE}
 _spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
 if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})

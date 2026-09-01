@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -216,6 +216,69 @@ class JikanPublished:
         else process.env[name] = value;
       }
     }
+  }, 30_000);
+
+  it("records isolated published wire traffic from the attributed dependency root", async () => {
+    const server = await startServer();
+    const artifact = mkdtempSync(join(tmpdir(), "lockstep-isolated-wire-"));
+    writeFileSync(
+      join(artifact, "httpx.py"),
+      `
+import http.client, json, urllib.parse
+
+class Request:
+    def __init__(self, method, url):
+        self.method = method
+        self.url = url
+        self.headers = {"user-agent": "stub-httpx"}
+        self.content = b""
+
+class Response:
+    def __init__(self, status, text):
+        self.status_code = status
+        self.text = text
+        self.headers = {"content-type": "application/json"}
+    def json(self):
+        return json.loads(self.text)
+
+class Client:
+    def send(self, request, **kwargs):
+        parts = urllib.parse.urlsplit(request.url)
+        conn = http.client.HTTPConnection(parts.hostname, parts.port)
+        conn.request(request.method, parts.path)
+        raw = conn.getresponse()
+        payload = raw.read().decode()
+        conn.close()
+        return Response(raw.status, payload)
+`,
+    );
+    const adapter = join(artifact, "python.py");
+    writeFileSync(
+      adapter,
+      `
+import httpx
+
+class JikanPublished:
+    def __init__(self, base_url, token=None):
+        self.base_url = base_url.rstrip("/")
+    def getAnime(self, id):
+        return httpx.Client().send(httpx.Request("GET", self.base_url + "/v4/anime/" + str(id))).json()
+`,
+    );
+    const ir = parseOpenApi("jikan", SPEC);
+    const steps: Step[] = [{ name: "get Cowboy Bebop", operationId: "getAnime", args: { id: 1 } }];
+    const py = await runPython(adapter, "JikanPublished", ir, steps, {
+      baseUrl: server.url,
+      pythonIsolated: true,
+      pythonPath: artifact,
+    });
+    await server.close();
+
+    expect(py[0]?.ok).toBe(true);
+    expect(py[0]?.wire).toHaveLength(1);
+    expect(py[0]?.wire?.[0]).toMatchObject({ method: "GET", status: 200 });
+    expect(py[0]?.request?.url).toContain("/v4/anime/1");
+    expect(existsSync(join(artifact, "__pycache__"))).toBe(false);
   }, 30_000);
 
   it("does not execute unattributed modules beside an isolated published adapter", async () => {
