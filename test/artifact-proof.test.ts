@@ -141,6 +141,27 @@ describe("artifact proof contract", () => {
     expect(commands).toEqual([]);
   });
 
+  it("pins SOURCE_DATE_EPOCH for packers regardless of the ambient environment", () => {
+    const { dir } = generatedKit();
+    const previous = process.env.SOURCE_DATE_EPOCH;
+    process.env.SOURCE_DATE_EPOCH = "1700000000";
+    const epochs = new Set<string | undefined>();
+    try {
+      runArtifactProof(dir, {
+        initialRelease: true,
+        releaseDir: false,
+        runner: (_command, _args, options) => {
+          epochs.add(options.env.SOURCE_DATE_EPOCH);
+          return { status: 1, stdout: "", stderr: "stop" };
+        },
+      });
+    } finally {
+      if (previous === undefined) delete process.env.SOURCE_DATE_EPOCH;
+      else process.env.SOURCE_DATE_EPOCH = previous;
+    }
+    expect([...epochs]).toEqual(["946684800"]);
+  });
+
   it("reports bounded redacted subprocess context with an actionable prerequisite hint", () => {
     const { dir } = generatedKit();
     let npmArgs: string[] = [];

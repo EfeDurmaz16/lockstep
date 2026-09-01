@@ -122,7 +122,7 @@ function defaultRunner(command: string, args: string[], options: { cwd: string; 
 }
 
 function credentialFreeEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, SOURCE_DATE_EPOCH: process.env.SOURCE_DATE_EPOCH ?? "946684800" };
+  const env: NodeJS.ProcessEnv = { ...process.env, SOURCE_DATE_EPOCH: "946684800" };
   for (const key of [
     "NODE_AUTH_TOKEN", "NPM_TOKEN", "NPM_CONFIG_TOKEN", "TWINE_PASSWORD", "TWINE_USERNAME",
     "PYPI_API_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
