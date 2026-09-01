@@ -21,8 +21,10 @@ import {
   officialPolarRoutes,
   polarRouteFromOperationId,
   polarRoutesFromIds,
+  readAdaptSurface,
   refuseRemotePackage,
   registryKey,
+  type AdaptSurface,
   surfaceLag,
   upsertRegistry,
 } from "../src/adapt.js";
@@ -420,10 +422,9 @@ describe("adapt records the installed version", () => {
       pkg: "jikanpy",
       language: "py",
       className: "JikanPublished",
-      tree: JIKAN_TREE,
+      surface: { tree: JIKAN_TREE, installRoot: sandbox },
       importName: "jikanpy",
       ctor: "Jikan",
-      installRoot: sandbox,
       // The install is readable, so the flag must not restamp it.
       versionFlag: "0.0.0",
     });
@@ -438,7 +439,7 @@ describe("adapt records the installed version", () => {
       pkg: "jikanpy",
       language: "py",
       className: "JikanPublished",
-      tree: JIKAN_TREE,
+      surface: { tree: JIKAN_TREE },
       importName: "jikanpy",
       ctor: "Jikan",
       versionFlag: "4.3.2",
@@ -449,12 +450,37 @@ describe("adapt records the installed version", () => {
       pkg: "jikanpy",
       language: "py",
       className: "JikanPublished",
-      tree: JIKAN_TREE,
+      surface: { tree: JIKAN_TREE },
       importName: "jikanpy",
       ctor: "Jikan",
     }).version).toBeUndefined();
     rmSync(sandbox, { recursive: true, force: true });
   });
+
+  // The adapt command reads its exports through readAdaptSurface and stamps the version off
+  // the surface it got back, so this drives the same two objects the CLI wires together.
+  it("stamps a real sandbox install and leaves an exports file to the flag", () => {
+    const exportsFile = join(mkdtempSync(join(tmpdir(), "lockstep-adapt-exports-")), "exports.json");
+    writeFileSync(exportsFile, JSON.stringify({ widgets: { get: "fn", list: "fn" } }));
+    const fromFile = readAdaptSurface({ pkg: "toy-sdk", language: "ts", exportsFile });
+    expect(fromFile.installRoot).toBeUndefined();
+
+    const sandbox = installPublished(resolve("test/fixtures/adapt/toy-sdk"), "ts");
+    const fromInstall = readAdaptSurface({ pkg: "toy-sdk", language: "ts", installDir: sandbox });
+    expect(fromInstall.installRoot).toBe(sandbox);
+    expect(Object.keys(fromInstall.tree)).toContain("widgets");
+
+    const ir = parseOpenApi("toy", TOY_SPEC);
+    const draft = (surface: AdaptSurface, versionFlag?: string) =>
+      adaptDraft({ ir, pkg: "toy-sdk", language: "ts", className: "ToyPublished", surface, versionFlag });
+    // Read off the install, and the flag cannot restamp it.
+    expect(draft(fromInstall).entry.version).toBe("1.0.0");
+    expect(draft(fromInstall, "9.9.9").entry.version).toBe("1.0.0");
+    // No install behind an exports file, so the mapping stays unversioned until the flag fills it.
+    expect(draft(fromFile).entry.version).toBeUndefined();
+    expect(draft(fromFile, "1.0.0").entry.version).toBe("1.0.0");
+    rmSync(sandbox, { recursive: true, force: true });
+  }, 60_000);
 
   it("keeps two builds of one package name apart instead of merging them", () => {
     const ir = parseOpenApi("jikan", JIKAN_SPEC);

@@ -57,12 +57,9 @@ import {
   defaultRegistryPath,
   formatAdapt,
   guessLanguage,
-  installPublished,
-  introspectNpm,
-  introspectPython,
+  readAdaptSurface,
   refuseRemotePackage,
   upsertRegistry,
-  type ExportTree,
 } from "./adapt.js";
 
 function usage(topic?: string): never {
@@ -846,26 +843,22 @@ async function main(): Promise<void> {
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
-    let tree: ExportTree = {};
-    let installRoot: string | undefined;
-    if (exportsPath) {
-      tree = JSON.parse(readFileSync(userFile(exportsPath), "utf8")) as ExportTree;
-    } else if (fromDir) {
-      installRoot = userFile(fromDir);
-      tree = language === "py" ? introspectPython(installRoot, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(installRoot, pkg);
-    } else {
-      installRoot = installPublished(pkg, language, arg("--sandbox", argv));
-      tree = language === "py" ? introspectPython(installRoot, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(installRoot, pkg);
-    }
+    const surface = readAdaptSurface({
+      pkg,
+      language,
+      exportsFile: exportsPath ? userFile(exportsPath) : undefined,
+      installDir: fromDir ? userFile(fromDir) : undefined,
+      sandbox: arg("--sandbox", argv),
+      importName: arg("--import", argv),
+    });
     const result = adaptDraft({
       ir,
       pkg,
       language,
       className,
-      tree,
+      surface,
       importName: arg("--import", argv),
       ctor: arg("--ctor", argv),
-      installRoot,
       versionFlag: arg("--pkg-version", argv),
     });
     const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));

@@ -510,18 +510,50 @@ export interface AdaptDraftOptions {
 }
 
 /**
+ * The exports to map, paired with the install they were read from. Paired because the
+ * version stamped on the mapping is read off that install: a tree that travels without
+ * its install root stamps nothing, and audit reports an unversioned mapping as
+ * unavailable. Keeping them one value means no call site can pass one and forget the other.
+ */
+export interface AdaptSurface {
+  tree: ExportTree;
+  /** undefined only when the tree came from a file rather than an install, as with `--exports`. */
+  installRoot?: string;
+}
+
+/** The published surface named by the adapt flags: an exports file, a directory, or a sandbox install. */
+export function readAdaptSurface(opts: {
+  pkg: string;
+  language: "ts" | "py";
+  exportsFile?: string;
+  installDir?: string;
+  sandbox?: string;
+  importName?: string;
+}): AdaptSurface {
+  if (opts.exportsFile) return { tree: JSON.parse(readFileSync(opts.exportsFile, "utf8")) as ExportTree };
+  const installRoot = opts.installDir ?? installPublished(opts.pkg, opts.language, opts.sandbox);
+  const tree =
+    opts.language === "py"
+      ? introspectPython(installRoot, opts.importName ?? opts.pkg.replace(/-/g, "_"))
+      : introspectNpm(installRoot, opts.pkg);
+  return { tree, installRoot };
+}
+
+/**
  * The adapt draft plus the version stamped on its registry entry. The install on disk is
  * the truth: `versionFlag` only fills the gap when there is no install to read, as with
  * `--exports`. A flag that could restamp a real install would write a version the reviewed
  * mapping never had, and audit binds coverage to exactly that version.
  */
 export function adaptDraft(
-  opts: Omit<AdaptDraftOptions, "version"> & { installRoot?: string; versionFlag?: string },
+  opts: Omit<AdaptDraftOptions, "version" | "tree"> & { surface: AdaptSurface; versionFlag?: string },
 ): { mappings: AdaptMapping[]; source: string; entry: AdaptPackageEntry; version?: string } {
   const version =
-    (opts.installRoot ? installedPackageVersion(opts.installRoot, opts.pkg, opts.language) : undefined)
+    (opts.surface.installRoot
+      ? installedPackageVersion(opts.surface.installRoot, opts.pkg, opts.language)
+      : undefined)
     ?? opts.versionFlag;
-  return { ...adaptPublished({ ...opts, version }), version };
+  return { ...adaptPublished({ ...opts, tree: opts.surface.tree, version }), version };
 }
 
 export function adaptPublished(opts: AdaptDraftOptions): {
