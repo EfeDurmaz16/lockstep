@@ -53,6 +53,9 @@ export interface Step {
   headers?: Record<string, string>;
   cookies?: Record<string, string | number | boolean | undefined>;
   expectStatus?: number;
+  /** The scenario deliberately exercises a failure path whose transport status
+   *  may remain successful, as GraphQL authentication failures commonly do. */
+  expectFailure?: boolean;
   walkPages?: number;
 }
 
@@ -129,12 +132,15 @@ export interface Observation {
   status?: number;
   value?: unknown;
   error?: string;
+  /** Application-level failure that a matching HTTP status cannot make successful. */
+  failureKind?: "graphql";
   request?: RequestTrace;
   response?: ResponseTrace;
   label?: string;
   clientId?: string;
   wire?: WireTrace[];
   expectStatus?: number;
+  expectFailure?: boolean;
   schema?: Schema;
   walk?: PageWalk;
   /** The generated pager threw while walking. Recorded, never swallowed: a pager
@@ -448,11 +454,13 @@ export async function runHttp(
         value,
         ...(graphqlError ? {
           error: `GraphQL response contained ${graphqlError.errors.length} error${graphqlError.errors.length === 1 ? "" : "s"}`,
+          failureKind: "graphql" as const,
         } : {}),
         request,
         ...(dispatchHeaderNames.length ? { dispatchHeaders: dispatchHeaderNames } : {}),
         response: { status: response.status, headers: headerMap(response.headers), body: responseBody },
         expectStatus: step.expectStatus,
+        expectFailure: step.expectFailure,
         schema: op.success,
         walk,
         stream: sse || undefined,
@@ -466,6 +474,7 @@ export async function runHttp(
         ok: false,
         error: error instanceof Error ? error.message : String(error),
         request,
+        expectFailure: step.expectFailure,
       });
     }
   }
@@ -1248,6 +1257,27 @@ export function compare(
         expectedStatus: http.expectStatus,
         observedStatus: http.status,
         label: "harness",
+        class: "harness",
+      });
+      continue;
+    }
+    // A matching client failure proves parity, not a successful GraphQL
+    // operation. Keep unexpected GraphQL errors red even when every generated
+    // surface rejects the same 200 envelope. Deliberate negative scenarios are
+    // marked separately because GraphQL does not map errors onto HTTP statuses.
+    if (http.failureKind === "graphql" && !http.expectFailure) {
+      mismatches.push({
+        step: http.step,
+        stepId: http.stepId,
+        operationId: http.operationId,
+        surface: "http",
+        expected: "a successful oracle operation",
+        observed: http.error ?? http.value ?? http.status,
+        cause: `HTTP oracle failed unexpectedly: ${http.error ?? `HTTP ${http.status ?? "no response"}`}`,
+        severity: "high",
+        expectedStatus: http.expectStatus,
+        observedStatus: http.status,
+        label: "oracle",
         class: "harness",
       });
       continue;

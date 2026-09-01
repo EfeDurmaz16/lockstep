@@ -5,9 +5,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseGraphql } from "../src/graphql.js";
-import { compare, runHttp } from "../src/harness.js";
+import { compare, runHttp, runPython, runTs } from "../src/harness.js";
 import { writeGenerated } from "../src/write.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };
@@ -65,6 +65,11 @@ function graphqlFailure(response: ServerResponse, status: number, contentType: s
   }));
 }
 
+function graphqlEnvelope(response: ServerResponse, status: number, body?: unknown): void {
+  response.writeHead(status, { "content-type": "application/json", "x-request-id": `gql-${status}` });
+  response.end(body === undefined ? undefined : JSON.stringify(body));
+}
+
 async function rejection(promise: Promise<unknown>): Promise<Error & Record<string, unknown>> {
   try {
     await promise;
@@ -76,6 +81,42 @@ async function rejection(promise: Promise<unknown>): Promise<Error & Record<stri
 }
 
 describe("generated TypeScript GraphQL transport", () => {
+  it("keeps conformance red when HTTP and every generated SDK reject the same GraphQL error envelope", async () => {
+    const schemaPath = resolve("examples/linear/schema.graphql");
+    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
+    const operation = ir.resources.flatMap((resource) => resource.operations)
+      .find((candidate) => candidate.graphql?.field === "issuePriorityValues");
+    expect(operation).toBeDefined();
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-graphql-all-fail-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const server = await listen((response) => graphqlFailure(response, 200, "application/json"));
+    try {
+      const steps = [{ name: "priority-values", operationId: operation!.id, args: {} }];
+      const options = { baseUrl: server.url, token: "fixture-token" };
+      const http = await runHttp(ir, steps, options);
+      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, options);
+      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, options);
+      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, options);
+      expect([...http, ...ts, ...py, ...pyAsync]).toEqual([
+        expect.objectContaining({ surface: "http", ok: false, status: 200, failureKind: "graphql" }),
+        expect.objectContaining({ surface: "ts", ok: false, status: 200 }),
+        expect.objectContaining({ surface: "py", ok: false, status: 200 }),
+        expect.objectContaining({ surface: "py", ok: false, status: 200 }),
+      ]);
+      const report = compare(http, [...ts, ...py, ...pyAsync], ir.schemas);
+      expect(report.ok).toBe(false);
+      expect(report.mismatches).toEqual([
+        expect.objectContaining({
+          surface: "http",
+          label: "oracle",
+          cause: "HTTP oracle failed unexpectedly: GraphQL response contained 1 error",
+        }),
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 40_000);
+
   it.each([
     { status: 200, contentType: "application/json" },
     { status: 500, contentType: "application/json" },
@@ -218,6 +259,49 @@ describe("generated TypeScript GraphQL transport", () => {
         });
       }
       expect(hits).toBe(3);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each([
+    { name: "an empty data object", status: 200, body: { data: {} } },
+    { name: "null data", status: 200, body: { data: null } },
+    { name: "missing data", status: 200, body: {} },
+    { name: "a 204 response", status: 204, body: undefined },
+  ])("rejects $name on ordinary, withResponse, and asResponse surfaces", async ({ status, body }) => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((response) => {
+      hits += 1;
+      graphqlEnvelope(response, status, body);
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, token: "token", maxRetries: 0 });
+      const calls = [
+        () => client.raw.issuePriorityValues(),
+        () => client.raw.issuePriorityValues().withResponse(),
+        () => client.raw.issuePriorityValues().asResponse(),
+      ];
+      for (const call of calls) {
+        const error = await rejection(call());
+        expect(error).toBeInstanceOf(runtime.GraphqlError);
+        expect(error).toMatchObject({ status });
+      }
+      expect(hits).toBe(3);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("returns an explicitly selected null when the envelope carries no errors", async () => {
+    const runtime = await loadRuntime();
+    const server = await listen((response) => graphqlEnvelope(response, 200, {
+      data: { issuePriorityValues: null },
+    }));
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, token: "token", maxRetries: 0 });
+      await expect(client.raw.issuePriorityValues()).resolves.toBeNull();
     } finally {
       await server.close();
     }

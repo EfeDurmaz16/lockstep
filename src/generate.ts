@@ -2784,11 +2784,26 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
   // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
   const logicalReturn = `        const okData = await response.json();
         if (graphql) {
-          const envelope = okData as { data?: Record<string, unknown> | null; errors?: unknown[] };
-          const value = envelope.data ? envelope.data[graphql.field] : undefined;
-          if (envelope.errors && envelope.errors.length) {
-            responseMetadata.graphqlErrors = redactBody(envelope.errors) as unknown[];
-            throw new GraphqlError(response.status, envelope.errors, envelope.data, Object.fromEntries(response.headers.entries()), requestId);
+          const envelope = okData && typeof okData === "object" && !Array.isArray(okData)
+            ? okData as { data?: Record<string, unknown> | null; errors?: unknown[] }
+            : undefined;
+          const errors = envelope?.errors;
+          const data = envelope?.data;
+          const value = data && typeof data === "object" && !Array.isArray(data)
+            ? data[graphql.field]
+            : undefined;
+          if (Array.isArray(errors) && errors.length) {
+            responseMetadata.graphqlErrors = redactBody(errors) as unknown[];
+            throw new GraphqlError(response.status, errors, data, Object.fromEntries(response.headers.entries()), requestId);
+          }
+          if (value === undefined) {
+            throw new GraphqlError(
+              response.status,
+              [{ message: \`GraphQL response carried neither data for "\${graphql.field}" nor an error\` }],
+              data,
+              Object.fromEntries(response.headers.entries()),
+              requestId,
+            );
           }
           return finish(value as T);
         }
@@ -2799,11 +2814,17 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
   const okBody = stream
     ? `        const ctype = response.headers.get("content-type") ?? "";
         if (ownedStream) return finish(response as T);
+        if (response.status === 204 && graphql) {
+          throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
+        }
         if (response.status === 204) return finish({} as T);
         if (ctype.includes("text/event-stream")) return finish(response as T);
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
-    : `        if (response.status === 204) return finish({} as T);
+    : `        if (response.status === 204 && graphql) {
+          throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
+        }
+        if (response.status === 204) return finish({} as T);
         const ctype = response.headers.get("content-type") ?? "";
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
@@ -5038,7 +5059,7 @@ class ConflictError(ApiError):
 
 
 class GraphqlError(ApiError):
-    """A GraphQL response carried a non-empty errors array."""
+    """A GraphQL response carried errors or omitted the selected field."""
 
     def __init__(self, status: int, errors: object = None, partial_data: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
@@ -5047,18 +5068,19 @@ class GraphqlError(ApiError):
 
 
 def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
-    """A non-empty GraphQL errors array always fails and preserves partial data."""
+    """A GraphQL error or missing selected field fails and preserves partial data."""
     data = payload.get("data") if isinstance(payload, dict) else None
     errors = payload.get("errors") if isinstance(payload, dict) else None
-    value = data.get(field) if isinstance(data, dict) else None
+    status = int(last_response.get("status", 200)) if isinstance(last_response, dict) else 200
+    request_id = last_response.get("request_id") if isinstance(last_response, dict) else None
+    headers = last_response.get("headers", {}) if isinstance(last_response, dict) else {}
     if errors:
         if isinstance(last_response, dict):
             last_response["graphql_errors"] = _redact_body(errors)
-        status = int(last_response.get("status", 200)) if isinstance(last_response, dict) else 200
-        request_id = last_response.get("request_id") if isinstance(last_response, dict) else None
-        headers = last_response.get("headers", {}) if isinstance(last_response, dict) else {}
         raise GraphqlError(status, errors, data, request_id, headers)
-    return value
+    if not isinstance(data, dict) or field not in data:
+        raise GraphqlError(status, [{"message": f'GraphQL response carried neither data for "{field}" nor an error'}], data, request_id, headers)
+    return data[field]
 
 
 def _error_from_status(status: int, body: object = None, request_id: ${opt("str")} = None, headers: object = None) -> ApiError:
