@@ -429,6 +429,21 @@ describe("reference-server pages stay walkable (census findings)", () => {
     expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$.profilingGroups");
   });
 
+  it("does not treat a declared cursor carrying a slash as a relative link", async () => {
+    const { nextPageUrl, pageExhausted } = await import("../src/paginate.js");
+    // About a third of 24-character base64 cursors carry a slash. Read as a relative
+    // URL it resolves to a path that does not exist and the oracle walk stops at page one.
+    const pagination = { style: "cursor" as const, param: "cursor", cursorPath: "$.next" };
+    const body = { items: [{ id: "a" }], next: "eyJvIjoxfQ/abc==" };
+    const current = new URL("https://api.example.com/v1/things?limit=2");
+    expect(pageExhausted(body, "$.items", current, pagination)).toBe(false);
+    expect(nextPageUrl(body, pagination, current))
+      .toBe("https://api.example.com/v1/things?limit=2&cursor=eyJvIjoxfQ%2Fabc%3D%3D");
+    // A real relative reference in the same field is still a link.
+    expect(nextPageUrl({ ...body, next: "/v1/things?cursor=2" }, pagination, current))
+      .toBe("https://api.example.com/v1/things?cursor=2");
+  });
+
   it("does not treat a bare token in next as a fetchable link (Bitbucket)", async () => {
     const { nextPageUrl, pageExhausted } = await import("../src/paginate.js");
     const pagination = { style: "page" as const, param: "page" };
