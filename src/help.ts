@@ -6,14 +6,14 @@ Integrators ask whether the spec and a published SDK are safe to trust.
 lockstep.yaml is the project file. After lockstep init, most commands can omit the spec path.
 
 Provider loop
-  inspect [openapi]                         read the model
-  generate [openapi] [--out dir]            kit: SDKs, CLI, MCP, docs, CI, project file
+  inspect [spec]                            read the model
+  generate [spec] [--out dir]               kit: SDKs, CLI, MCP, docs, CI, project file
   publish [dir] [--npm|--pypi] [--live]     upload the kit; dry run unless --live
   polish [openapi] [--out dir] [--review]   prose-only docs into lockstep.lock
   upgrade [openapi] [--out dir] [--accept key]  apply a frozen naming bump
-  check [openapi]                           sampled generated-kit checks vs local HTTP
+  check [spec]                              sampled generated-kit checks vs local HTTP
   propose [openapi] [--out scenarios.yaml]  high-signal scenarios
-  serve [openapi] [--port N]                reference server from the model
+  serve [spec] [--port N]                   reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
@@ -66,20 +66,21 @@ Lab
 `;
 
 const COMMANDS: Record<string, string> = {
-  inspect: `lockstep inspect [openapi]
+  inspect: `lockstep inspect [spec]
 
-Print resources, operations, and auth from the OpenAPI file.
+Print resources, operations, and auth from the OpenAPI or GraphQL file.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [openapi] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [spec] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, MCP-shaped dispatch, docs, skills,
 ci/lockstep.yml, package.json, py.typed, and when the spec is passed,
-a source copy at openapi.yaml plus lockstep.yaml.
+a source copy at openapi.yaml or schema.graphql plus lockstep.yaml.
 Sanitize operation ids by default.
 MCP is code mode by default: search plus execute. --mcp classic (or
-generate.mcp: classic in lockstep.yaml) emits one tool per operation and
-refuses a spec with more than 15 operations.
+generate.mcp: classic in lockstep.yaml) exposes one tool descriptor per
+operation through listTools and dispatches it through callTool. It refuses
+a spec with more than 15 tools.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
 A stranger can run lockstep generate again from that folder.
@@ -111,9 +112,9 @@ Writes lockstep.lock and regenerates only when at least one unit is
 accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
-  check: `lockstep check [openapi] [--limit N]
-lockstep check [openapi] --against <url> [--token T] [--header 'K: V']
-lockstep check [openapi] --emulate <service>
+  check: `lockstep check [spec] [--limit N]
+lockstep check [spec] --against <url> [--token T] [--header 'K: V']
+lockstep check [spec] --emulate <service>
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
 First form generates surfaces, starts a spec-derived reference server,
@@ -130,7 +131,7 @@ wins ties.
 --emulate stands one up with the optional emulate peer, or points you
 back at --against when it is not installed.
 
-Names which claim failed. Exit 1 on a real break.
+Names which sampled check failed. Exit 1 on a real break.
 That is not a published-client audit. Use audit for that.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
@@ -242,7 +243,7 @@ Writes experiments/docs/REPORT.md. Lab command.
   "kit-benchmark": `lockstep kit-benchmark
 
 Score generated kits from the Stripe, Polar, Cloudflare, Square, and
-Adyen public specs against the installed packages. Runs the four claims
+Adyen public specs against the installed packages. Runs the four sampled checks
 on a 16-operation slice. Writes experiments/benchmark/REPORT.md.
 Lab command.
 `,

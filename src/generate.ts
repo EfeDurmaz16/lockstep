@@ -72,7 +72,7 @@ function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Sche
   return undefined;
 }
 
-/** Classic mode emits one tool per operation, so the operation count is the tool count. */
+/** Classic mode emits one tool descriptor per operation, so operation count is tool count. */
 export const MCP_CLASSIC_MAX = 15;
 
 export type McpMode = "code" | "classic";
@@ -192,7 +192,7 @@ export interface GenerateOptions {
   naming?: NamingOverlay;
   style?: GenerateStyle;
   lockfile?: Lockfile;
-  /** Default `code`: search plus execute. `classic` emits one tool per operation. */
+  /** Default `code`: search plus execute. `classic` emits one tool descriptor per operation. */
   mcpMode?: McpMode;
 }
 
@@ -4097,12 +4097,17 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
   return lines;
 }
 
+function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
+  return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
+}
+
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
+  const sourceName = kitSourceName(api);
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the MCP-shaped dispatch module. ${mode === "classic" ? `Classic dispatch exposes one direct handler per operation, ${api.source.operationCount} tools.` : "Code-mode dispatch exposes `search` then `execute`. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the MCP-shaped dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool descriptor per operation through \`listTools\` and dispatches it through \`callTool\`, ${api.source.operationCount} tools.` : "Code-mode dispatch exposes `search` then `execute`. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -4115,7 +4120,7 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
 
-On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
+On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 
 ## Surface
@@ -4454,7 +4459,8 @@ function generateDocs(api: ApiIR): string {
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids);
-  const graphqlSource = api.source.openapi === "graphql";
+  const sourceName = kitSourceName(api);
+  const graphqlSource = sourceName === "schema.graphql";
   const lines = [
     `# ${api.name}`,
     "",
@@ -4596,18 +4602,13 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Regenerate",
     "",
-    ...(graphqlSource
-      ? [
-          "Keep the original GraphQL SDL. This output does not include a regeneration-ready GraphQL project source.",
-          "Regenerate from the original `.graphql` file, not the bundled `openapi.yaml` path.",
-        ]
-      : [
-          "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
-          "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
-        ]),
+    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
+    graphqlSource
+      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL. It is not emitted from the IR."
+      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
     "",
     "```bash",
-    graphqlSource ? "lockstep generate /path/to/schema.graphql --out ." : "lockstep generate",
+    "lockstep generate",
     "```",
     "",
     "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
@@ -4624,8 +4625,8 @@ function generateDocs(api: ApiIR): string {
     "",
     "On every spec change:",
     "",
-    graphqlSource ? "1. Update the original GraphQL SDL." : "1. Update `openapi.yaml`.",
-    graphqlSource ? "2. `lockstep generate /path/to/schema.graphql --out .`" : "2. `lockstep generate`",
+    `1. Update \`${sourceName}\`.`,
+    "2. `lockstep generate`",
     "3. `lockstep check` runs four sampled generated-kit checks against a reference server built from that spec.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
@@ -4793,13 +4794,14 @@ ${rows.join("\n")}
 
 function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
   const auth = authOf(api).kind !== "none";
+  const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
 ${auth ? "# Token comes from the environment named in api.tokenEnv. Do not commit it.\n" : ""}
 
 name: ${JSON.stringify(api.name)}
 
 api:
-  spec: ./openapi.yaml
+  spec: ./${sourceName}
 ${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
 
 generate:
@@ -4870,7 +4872,8 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
     ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
     : {};
   const description = packageDescription(api);
-  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", "openapi"];
+  const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
+  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
   return `${JSON.stringify(
     {
       name,
@@ -4887,7 +4890,7 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "tsconfig.json", "py.typed", "lockstep.lock", "skills", "ci"],
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.graphql", "*.txt", "tsconfig.json", "py.typed", "lockstep.lock", "skills", "ci"],
       sideEffects: false,
       engines: { node: ">=22" },
       devDependencies: { "@types/node": "^22" },
@@ -5218,7 +5221,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
-    files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
+    files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
   }
   if (naming.errors) {

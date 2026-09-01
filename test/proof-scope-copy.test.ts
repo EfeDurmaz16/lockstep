@@ -38,8 +38,8 @@ describe("generated-kit proof scope copy", () => {
     expect(text).toContain("four sampled generated-kit checks");
     expect(text).toContain("MCP-shaped dispatch module");
     expect(text).toContain("No JSON-RPC transport or server entrypoint");
-    expect(text).toContain("a source copy at `openapi.yaml`");
-    expect(text).toContain("GraphQL output is not a regeneration-ready kit project");
+    expect(text).toContain("`openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
+    expect(text).not.toContain("GraphQL output is not a regeneration-ready kit project");
   });
 
   it("does not turn the generated README's sampled checks into a proof claim", () => {
@@ -71,13 +71,37 @@ describe("generated-kit proof scope copy", () => {
     expect(readme).not.toContain("both pass `lockstep check`");
   });
 
-  it("does not claim a generated GraphQL folder can regenerate from openapi.yaml", () => {
+  it("emits a GraphQL project that regenerates from the preserved SDL", () => {
     const sdl = "type Query { ping: String! }\n";
     const ir = parseGraphql("schema.graphql", sdl);
-    const readme = generateSurfaces(ir, { specText: sdl }).files["README.md"] ?? "";
+    const files = generateSurfaces(ir, { specText: sdl }).files;
+    const readme = files["README.md"] ?? "";
+    const agents = files["AGENTS.md"] ?? "";
+    const project = files["lockstep.yaml"] ?? "";
+    const workflow = files["ci/lockstep.yml"] ?? "";
+    const packageJson = JSON.parse(files["package.json"] ?? "{}") as { files?: string[]; keywords?: string[] };
 
-    expect(readme).toContain("does not include a regeneration-ready GraphQL project source");
-    expect(readme).toContain("Regenerate from the original `.graphql` file");
+    expect(files["schema.graphql"]).toBe(sdl);
+    expect(files["openapi.yaml"]).toBeUndefined();
+    expect(project).toContain("spec: ./schema.graphql");
+    expect(readme).toContain("Keep `schema.graphql` and `lockstep.yaml` in this folder");
+    expect(readme).toContain("`schema.graphql` is a copy of that input SDL");
+    expect(readme).toContain("lockstep generate");
+    expect(agents).toContain("update `schema.graphql`, regenerate, check");
+    expect(workflow).toContain("lockstep inspect");
+    expect(workflow).toContain("lockstep generate");
+    expect(workflow).toContain("lockstep check");
+    expect(packageJson.files).toContain("*.graphql");
+    expect(packageJson.keywords).toContain("graphql");
     expect(readme).not.toContain("When generation starts from an OpenAPI file");
+  });
+
+  it("describes classic MCP as descriptors dispatched through callTool", () => {
+    const spec = "openapi: 3.0.3\ninfo: { title: Classic, version: '1' }\npaths: {}\n";
+    const ir = parseOpenApi("classic", spec);
+    const files = generateSurfaces(ir, { mcpMode: "classic" }).files;
+
+    expect(files["AGENTS.md"]).toContain("one tool descriptor per operation through `listTools`");
+    expect(files["AGENTS.md"]).toContain("dispatches it through `callTool`");
   });
 });

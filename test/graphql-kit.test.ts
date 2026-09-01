@@ -1,18 +1,16 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
-import { parseGraphql } from "../src/graphql.js";
-import { generateSurfaces } from "../src/generate.js";
-import { runLocalCheck } from "../src/check.js";
-import { writeGenerated } from "../src/write.js";
-import { strictTypeErrors } from "../src/check.js";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { runLocalCheck, strictTypeErrors } from "../src/check.js";
+import { generateSurfaces } from "../src/generate.js";
+import { parseGraphql } from "../src/graphql.js";
+import { loadProjectFile } from "../src/project.js";
+import { writeGenerated } from "../src/write.js";
 
 const SLICE = resolve("examples/linear/schema.graphql");
 
-describe("a GraphQL schema compiles to a kit that proves the four claims", () => {
+describe("a GraphQL schema compiles to a kit with sampled checks", () => {
   it("strict-compiles the generated surfaces", () => {
     const ir = parseGraphql(SLICE, readFileSync(SLICE, "utf8"));
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
@@ -23,10 +21,30 @@ describe("a GraphQL schema compiles to a kit that proves the four claims", () =>
     expect(files["sdk.py"]).toContain("_GRAPHQL_DOCUMENTS");
   });
 
-  it("passes the four claims against the GraphQL reference server", async () => {
+  it("passes the sampled checks against the GraphQL reference server", async () => {
     const ir = parseGraphql(SLICE, readFileSync(SLICE, "utf8"));
     const report = await runLocalCheck(ir, 6);
     const failed = report.claims.filter((claim) => !claim.ok).map((claim) => `${claim.id}: ${claim.detail}`);
     expect(failed).toEqual([]);
   }, 240_000);
+
+  it("preserves the SDL as the generated project's bare-command source", async () => {
+    const sdl = "type Query { ping: String! }\n";
+    const ir = parseGraphql("schema.graphql", sdl);
+    const first = generateSurfaces(ir, { specText: sdl }).files;
+    const dir = mkdtempSync(join(tmpdir(), "graphql-project-"));
+    writeGenerated(dir, first);
+
+    const project = loadProjectFile(join(dir, "lockstep.yaml"));
+    expect(project.spec).toBe(join(dir, "schema.graphql"));
+    expect(project.generateOut).toBe(dir);
+    const copied = readFileSync(project.spec!, "utf8");
+    const loaded = parseGraphql(project.spec!, copied, { name: project.name });
+    const again = generateSurfaces(loaded, { specText: copied }).files;
+    expect(again["schema.graphql"]).toBe(copied);
+    expect(again["lockstep.yaml"]).toBe(first["lockstep.yaml"]);
+
+    const report = await runLocalCheck(loaded, { limit: 2, files: first });
+    expect(report.ok, report.lines.join("\n")).toBe(true);
+  }, 40_000);
 });

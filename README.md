@@ -67,7 +67,7 @@ pnpm lockstep trust
 
 `lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
 
-`lockstep generate` writes the kit: TypeScript, Python, CLI, an MCP-shaped dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `py.typed`, and `lockstep.lock`. When you pass an OpenAPI spec, it also writes a source copy at `openapi.yaml` plus `lockstep.yaml`, so a stranger can run `lockstep generate` again from that folder. GraphQL output is not a regeneration-ready kit project. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
+`lockstep generate` writes the kit: TypeScript, Python, CLI, an MCP-shaped dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `py.typed`, and `lockstep.lock`. It also preserves the input as `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL and points `lockstep.yaml` at that copy, so a stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
 
 `lockstep check` runs four sampled generated-kit checks against a reference server built from the spec: generated SDKs match HTTP for proposed runnable scenarios, selected CLI `--json` calls match the SDK, selected direct `mcp.ts` dispatch calls match the SDK, and two README examples run and match documented JSON. That is not a published-client audit.
 

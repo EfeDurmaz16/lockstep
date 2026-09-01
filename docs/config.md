@@ -64,15 +64,15 @@ scenarios: ./scenarios/proposed.yaml
 
 | Key | Role | Default |
 | --- | --- | --- |
-| `name` | Audit title | unset |
+| `name` | Project title. Also names GraphQL IR because SDL has no title field | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
-| `api.spec` | OpenAPI file for inspect, generate, check, propose, serve | required for those commands |
+| `api.spec` | OpenAPI or GraphQL file for inspect, generate, check, propose, serve | required for those commands |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
-| `generate.mcp` | MCP surface: `code` is `search` plus `execute`, `classic` is one tool per operation and is refused above 15 operations | `code` |
+| `generate.mcp` | MCP surface: `code` is `search` plus `execute`; `classic` is one tool descriptor per operation through `listTools` and `callTool` and is refused above 15 tools | `code` |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
