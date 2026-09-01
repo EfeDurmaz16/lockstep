@@ -102,6 +102,34 @@ paths:
                   name: { type: string }
 `;
 
+// No param-free collection exists to seed the only GET, so discovery has no candidate.
+// Zero candidates must still be inconclusive rather than a vacuous green pass.
+const BY_ID_ONLY_SPEC = `openapi: 3.1.0
+info: { title: Thing, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+`;
+
 const servers: Server[] = [];
 
 afterEach(async () => {
@@ -211,6 +239,20 @@ describe("oracle conformance mode", () => {
     expect(report.ok).toBe(false);
     expect(report.lines.join("\n")).toContain("INCONCLUSIVE");
     // No operation could be verified, so no claim may show a checkmark.
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+  }, 40_000);
+
+  it("does not return a green pass when a by-id-only spec has no discovery candidates", async () => {
+    const ir = parseOpenApi("thing", BY_ID_ONLY_SPEC);
+    const report = await runOracleCheck(ir, "http://127.0.0.1:1", { limit: 8 });
+
+    expect(report.covered).toBe(0);
+    expect(report.gaps).toHaveLength(0);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+    expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
+    expect(report.lines.join("\n")).toContain("the oracle was not contacted");
+    expect(report.lines.join("\n")).not.toContain("the oracle is reachable");
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
   }, 40_000);
 

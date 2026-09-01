@@ -980,7 +980,10 @@ export async function startReferenceServer(
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const send = (status: number, body?: unknown) => {
       res.statusCode = status;
-      if (body === undefined) {
+      // 204 and 205 are null-body statuses: fetch hands the caller a null body,
+      // so a JSON payload sent with one would only make the client throw. Guard
+      // it here, where every success path already routes through.
+      if (body === undefined || status === 204 || status === 205) {
         res.end();
         return;
       }

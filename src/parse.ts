@@ -330,18 +330,48 @@ function pickVersionedJson(content: Record<string, unknown>): string | undefined
   return keys.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
 }
 
+const PREFERRED_SUCCESS_CODES = ["200", "201", "204"] as const;
+
+/**
+ * 206 is only legal in answer to a `Range` request and must carry `Content-Range`
+ * or a `multipart/byteranges` body. Nothing in the pipeline sends `Range` or
+ * synthesizes a range, so selecting it would make the reference server answer a
+ * plain GET with an invalid partial response. It stays unmodeled until it is.
+ */
+const UNMODELED_SUCCESS_CODES = new Set(["206"]);
+
+/** 204 and 205 carry no body on the wire, so no schema is read from them. */
+function isBodylessStatus(status: number): boolean {
+  return status === 204 || status === 205;
+}
+
+function successResponseCodes(responses: Record<string, unknown>): string[] {
+  const preferred = PREFERRED_SUCCESS_CODES.filter((code) => isRecord(responses[code]));
+  const preferredSet = new Set<string>(PREFERRED_SUCCESS_CODES);
+  const remaining = Object.keys(responses)
+    .filter((code) => {
+      if (preferredSet.has(code) || UNMODELED_SUCCESS_CODES.has(code) || !isRecord(responses[code])) return false;
+      const status = Number(code);
+      return /^\d{3}$/.test(code) && Number.isInteger(status) && status >= 200 && status <= 299;
+    })
+    .sort((a, b) => Number(a) - Number(b));
+  return [...preferred, ...remaining];
+}
+
 function successFromResponses(
   doc: Json,
   responses: unknown,
 ): { schema: Schema; status: number; description?: string; mediaType?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
-  const preferred = ["200", "201", "204", "default"];
+  const successCodes = successResponseCodes(responses);
+  const preferred = successCodes.length > 0 ? successCodes : ["default"];
+  let bodylessFallback: { schema: Schema; status: number; description?: string } | undefined;
   for (const code of preferred) {
     const entry = responses[code];
     if (!isRecord(entry)) continue;
     const status = code === "default" ? 200 : Number(code);
     const description = asString(entry.description) || undefined;
-    if (status === 204) {
+    if (isBodylessStatus(status)) {
       return {
         schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false },
         status,
@@ -377,8 +407,9 @@ function successFromResponses(
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
+    bodylessFallback ??= { schema: { kind: "any" }, status, description };
   }
-  return { schema: { kind: "any" }, status: 200 };
+  return bodylessFallback ?? { schema: { kind: "any" }, status: 200 };
 }
 
 function responsesHaveSse(responses: unknown): boolean {
@@ -398,7 +429,7 @@ const ERROR_CODE = /^(default|[45](?:\d\d|XX))$/i;
  */
 function errorBodiesFrom(doc: Json, responses: unknown): Record<string, Schema> | undefined {
   if (!isRecord(responses)) return undefined;
-  const hasSuccess = ["200", "201", "204"].some((code) => isRecord(responses[code]));
+  const hasSuccess = successResponseCodes(responses).length > 0;
   const out: Record<string, Schema> = {};
   for (const code of Object.keys(responses).sort()) {
     if (!ERROR_CODE.test(code)) continue;
@@ -567,6 +598,9 @@ export function parseOpenApi(
   // generating an empty kit from it once overwrote a real output directory.
   if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
     throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
+  }
+  if (doc.paths !== undefined && !isRecord(doc.paths)) {
+    throw new Error(`${source} is not an OpenAPI document: paths must be an object.`);
   }
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};

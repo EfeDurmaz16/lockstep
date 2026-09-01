@@ -51,6 +51,83 @@ describe("local check", () => {
     expect(report.findings).toBe(0);
   });
 
+  it("matches HTTP on a 205 success, which carries no body on the wire", async () => {
+    const ir = parseOpenApi(
+      "reset-content",
+      `openapi: 3.1.0
+info: { title: Reset Content, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "205": { description: reset }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+
+    expect(ir.resources[0]?.operations[0]?.successStatus).toBe(205);
+    expect(report.scenarios).toBe(1);
+    expect(report.findings).toBe(0);
+    expect(report.ok, report.claims.map((row) => row.detail).join("; ")).toBe(true);
+  }, 40_000);
+
+  it("fails claim 1 when proposed scenarios cannot safely run", async () => {
+    const ir = parseOpenApi(
+      "delete-only",
+      `openapi: 3.0.3
+info: { title: Delete Only, version: "1" }
+paths:
+  /widgets/{widget_id}:
+    delete:
+      operationId: deleteWidget
+      parameters:
+        - { in: path, name: widget_id, required: true, schema: { type: string } }
+      responses:
+        "204": { description: deleted }
+`,
+    );
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+    const claim1 = report.claims.find((claim) => claim.id === "1");
+
+    expect(report.scenarios).toBe(0);
+    expect(report.ok).toBe(false);
+    expect(claim1).toEqual({
+      id: "1",
+      title: "SDK equals HTTP",
+      ok: false,
+      detail: "0 runnable scenarios from 1 proposed; SDK equals HTTP was not exercised",
+    });
+  });
+
+  it("fails every claim when all declared operations were omitted", async () => {
+    const ir = parseOpenApi(
+      "omitted-only",
+      `openapi: 3.0.3
+info: { title: Omitted Only, version: "1" }
+paths:
+  /uploads:
+    post:
+      operationId: uploadRaw
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "202": { description: accepted }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4 });
+
+    expect(ir.omitted).toHaveLength(1);
+    expect(report.ok).toBe(false);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(report.claims.map((claim) => claim.detail).join("\n")).toContain("1 declared operation was omitted");
+  });
+
   it("checks nested lifecycles when operation ids collide", async () => {
     const ir = parseOpenApi(
       "nested-collisions",
