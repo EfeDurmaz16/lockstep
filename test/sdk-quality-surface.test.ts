@@ -717,7 +717,7 @@ describe("public SDK quality surface", () => {
       `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`,
     ].find((candidate) => source.includes(candidate));
     expect(assignment).toBeTruthy();
-    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment, "") }, plan);
+    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment!, "") }, plan);
     const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
 
@@ -826,14 +826,29 @@ describe("public SDK quality surface", () => {
     }
   });
 
-  it("fails closed when multiple Python streams have no provable helper coordinates", () => {
+  it("expects per-operation Python stream helpers when a resource carries multiple streams", () => {
     const api = parseOpenApi("multiple-streams.json", multipleStreamsSpec());
-    const manifest = inspectPythonPublicSurface(api, generateSurfaces(api).files);
+    const files = generateSurfaces(api).files;
+    const manifest = inspectPythonPublicSurface(api, files);
     const mismatches = comparePublicSurfaceManifest(api, manifest).mismatches;
 
     expect(manifest.operations).toHaveLength(2);
+    expect(inspectTypeScriptPublicSurface(api, files).operations.map((operation) => operation.capabilities.stream.coordinates))
+      .toEqual([
+        ["client.widgetsEvents.createStream", "client.widgetsEvents.createIterate"],
+        ["client.widgetsEvents.listStream", "client.widgetsEvents.listIterate"],
+      ]);
     for (const operation of manifest.operations) {
-      expect(operation.capabilities.stream).toEqual({ present: false, coordinates: [] });
+      const method = operation.operationRef === "listWidgetEvents" ? "list" : "create";
+      expect(operation.capabilities.stream).toEqual({
+        present: false,
+        coordinates: [
+          `client.widgets_events.${method}_stream`,
+          `client.widgets_events.${method}_iterate`,
+          `asyncClient.widgets_events.${method}_stream`,
+          `asyncClient.widgets_events.${method}_iterate`,
+        ],
+      });
       expect(mismatches).toContainEqual(expect.objectContaining({
         language: "python",
         operationRef: operation.operationRef,

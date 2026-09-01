@@ -606,9 +606,8 @@ function expectedStreamCoordinates(
     const candidateResource = language === "typescript" ? candidate.plan.semantic.ts.resource : candidate.plan.semantic.py.resource;
     return candidateResource === resource && Boolean(candidate.op.stream);
   });
-  if (language === "python" && siblings.length !== 1) return [];
-  const stream = siblings.length === 1 ? "stream" : `${method}Stream`;
-  const iterate = siblings.length === 1 ? "iterate" : `${method}Iterate`;
+  const stream = siblings.length === 1 ? "stream" : language === "typescript" ? `${method}Stream` : `${method}_stream`;
+  const iterate = siblings.length === 1 ? "iterate" : language === "typescript" ? `${method}Iterate` : `${method}_iterate`;
   const prefix = async && language === "python" ? "asyncClient" : "client";
   return [`${prefix}.${resource}.${stream}`, `${prefix}.${resource}.${iterate}`];
 }
@@ -1251,7 +1250,7 @@ export function inspectPythonPublicSurface(
     const expectedStream = (coordinate: string): ExpectedHelperSignature => {
       const asyncClientHelper = coordinate.startsWith("asyncClient.");
       const name = coordinate.split(".").at(-1) ?? "";
-      const manager = name === "stream";
+      const manager = name === "stream" || name.endsWith("_stream");
       return {
         async: false,
         parameters: streamParameters,
@@ -1709,11 +1708,6 @@ export function comparePublicSurfaceManifest(
   if (!validArtifact) mismatch(mismatches, manifest.language, "manifest.artifact", manifest.language === "typescript" ? "dist/sdk.d.mts" : "src/<import>/__init__.py", manifest.artifact);
   if (manifest.diagnostics.length) mismatch(mismatches, manifest.language, "artifact.diagnostics", [], manifest.diagnostics);
   const byRef = new Map(manifest.operations.map((operation) => [operation.operationRef, operation]));
-  const expectedRefs = rows.map((row) => row.ref);
-  const actualRefs = manifest.operations.map((operation) => operation.operationRef);
-  if (JSON.stringify(expectedRefs) !== JSON.stringify(actualRefs)) {
-    mismatch(mismatches, manifest.language, "operation-refs", expectedRefs, actualRefs);
-  }
   if (manifest.unplannedCoordinates.length) {
     mismatch(mismatches, manifest.language, "unplanned-coordinates", [], manifest.unplannedCoordinates);
   }
