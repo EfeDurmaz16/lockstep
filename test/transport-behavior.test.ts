@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
+import { runHttp } from "../src/harness.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -261,6 +262,52 @@ describe("generated TypeScript transport behavior", () => {
         { path: "/inherited", authorization: undefined, apiKey: "header-or", cookie: "session=cookie-or" },
       ]);
       expect(publicProviderCalls).toBe(0);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("authenticates optional-auth operations with supplied credentials and stays anonymous without them", async () => {
+    const runtime = await loadRuntime();
+    const seen: Array<string | undefined> = [];
+    const server = await listen((request, response) => {
+      seen.push(request.headers.authorization);
+      json(response);
+    });
+    try {
+      // getOptional declares security [{}, { BasicAuth: [] }].
+      const viaToken = new runtime.Client({ baseUrl: server.url, token: "user:pw" });
+      await call(runtime, viaToken, "getOptional");
+
+      const viaAuth = new runtime.Client({ baseUrl: server.url, auth: { BasicAuth: { kind: "basic", username: "ada", password: "pw" } } });
+      await call(runtime, viaAuth, "getOptional");
+
+      const anonymous = new runtime.Client({ baseUrl: server.url });
+      await call(runtime, anonymous, "getOptional");
+
+      expect(seen).toEqual([
+        `Basic ${Buffer.from("user:pw").toString("base64")}`,
+        `Basic ${Buffer.from("ada:pw").toString("base64")}`,
+        undefined,
+      ]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("maps the compatibility token onto a single-scheme operation override", async () => {
+    const runtime = await loadRuntime();
+    const seen: string[] = [];
+    const server = await listen((request, response) => {
+      seen.push(request.url ?? "");
+      json(response);
+    });
+    try {
+      // getQuery overrides global security with QueryKey only; the CLI and plain
+      // token-configured clients have no named auth map, so the token must flow there.
+      const client = new runtime.Client({ baseUrl: server.url, token: "only-token" });
+      await call(runtime, client, "getQuery");
+      expect(seen).toEqual(["/query?api_key=only-token"]);
     } finally {
       await server.close();
     }
@@ -620,6 +667,119 @@ describe("generated TypeScript transport behavior", () => {
     } finally {
       await origin.close();
       await target.close();
+    }
+  });
+});
+
+describe("harness named credentials", () => {
+  it("sends distinct per-scheme credentials for AND requirements and keeps the token fallback", async () => {
+    const ir = parseOpenApi("auth-authority.openapi.json", JSON.stringify(authFixture));
+    const seen: Array<{ path: string; apiKey?: string; cookie?: string }> = [];
+    const server = await listen((request, response) => {
+      const url = new URL(request.url ?? "/", "http://local");
+      seen.push({
+        path: url.pathname + url.search,
+        apiKey: request.headers["x-api-key"] as string | undefined,
+        cookie: request.headers.cookie,
+      });
+      json(response);
+    });
+    try {
+      const observations = await runHttp(ir, [
+        { name: "and", operationId: "getAnd", args: {} },
+        { name: "query", operationId: "getQuery", args: {} },
+      ], {
+        baseUrl: server.url,
+        token: "legacy-token",
+        credentials: { CookieKey: "cookie-secret", HeaderKey: "header-secret" },
+      });
+      expect(seen).toEqual([
+        { path: "/and", apiKey: "header-secret", cookie: "session=cookie-secret" },
+        { path: "/query?api_key=legacy-token", apiKey: undefined, cookie: undefined },
+      ]);
+      expect(observations.every((row) => row.status === 200)).toBe(true);
+      // Named credentials are secrets: none may survive into the recorded traces.
+      const trace = JSON.stringify(observations);
+      expect(trace).not.toContain("cookie-secret");
+      expect(trace).not.toContain("header-secret");
+      expect(trace).not.toContain("legacy-token");
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe("declared scheme named kind", () => {
+  it("treats a keyed auth map as a map, redacts every scheme, and documents each credential env", async () => {
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Kind", version: "1" },
+      servers: [{ url: "https://k.example" }],
+      security: [{ kind: [], other: [] }],
+      paths: {
+        "/things": {
+          get: { operationId: "listThings", responses: { "200": { description: "ok" } } },
+        },
+      },
+      components: {
+        securitySchemes: {
+          kind: { type: "apiKey", in: "header", name: "X-Kind" },
+          other: { type: "apiKey", in: "header", name: "X-Other" },
+        },
+      },
+    });
+    const ir = parseOpenApi("kind.json", spec);
+    const files = generateSurfaces(ir).files;
+    // Every declared scheme is in the redaction sets, not only the legacy projection.
+    expect(files["sdk.ts"]).toContain('"x-kind"');
+    expect(files["sdk.ts"]).toContain('"x-other"');
+    expect(files["sdk.py"]).toContain('"x-other"');
+    // The code-mode skill (emitted for large APIs) names the env var for every
+    // required scheme instead of pointing every credential at LOCKSTEP_TOKEN.
+    const wideSpec = JSON.parse(spec) as { paths: Record<string, unknown> };
+    for (let index = 1; index <= 17; index += 1) {
+      wideSpec.paths[`/res${index}`] = {
+        get: { operationId: `listRes${index}`, tags: [`res${index}`], responses: { "200": { description: "ok" } } },
+      };
+    }
+    const wideFiles = generateSurfaces(parseOpenApi("kind-wide.json", JSON.stringify(wideSpec))).files;
+    const skill = wideFiles["skills/code-mode/SKILL.md"] ?? "";
+    expect(skill).toContain("LOCKSTEP_AUTH_KIND");
+    expect(skill).toContain("LOCKSTEP_AUTH_OTHER");
+
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-kind-"));
+    writeGenerated(dir, files);
+    const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      fileName: "sdk.ts",
+    }).outputText;
+    writeFileSync(join(dir, "sdk.mjs"), js);
+    const mod = await import(pathToFileURL(join(dir, "sdk.mjs")).href) as Record<string, unknown>;
+    const Client = mod[clientClassName(ir)] as Runtime["Client"];
+    const rawName = buildSurfacePlan(ir).operations.find((row) => row.operationId === "listThings")?.raw.ts ?? "";
+
+    const seen: Array<{ kind?: string; other?: string }> = [];
+    const server = await listen((request, response) => {
+      seen.push({
+        kind: request.headers["x-kind"] as string | undefined,
+        other: request.headers["x-other"] as string | undefined,
+      });
+      json(response);
+    });
+    try {
+      // The outer object has a key named kind because the SCHEME is named kind; it is
+      // a provider map, not a single credential.
+      const client = new Client({
+        baseUrl: server.url,
+        auth: {
+          kind: { kind: "apiKey", value: "kind-secret" },
+          other: { kind: "apiKey", value: "other-secret" },
+        },
+      });
+      await client.raw[rawName]!();
+      expect(seen).toEqual([{ kind: "kind-secret", other: "other-secret" }]);
+    } finally {
+      await server.close();
     }
   });
 });
