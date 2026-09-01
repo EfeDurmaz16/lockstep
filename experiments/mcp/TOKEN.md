@@ -1,6 +1,6 @@
 # MCP token budget
 
-Always-loaded `tools/list` is `search` plus `execute`. Cap is 15. Tokens are chars/4.
+Always-loaded code-mode `tools/list` is `search` plus `execute`, with no operation cap. Classic mode refuses more than 15 modeled operations. Tokens are chars/4.
 
 | Spec | ops | tools | chars | tokens |
 | --- | ---: | ---: | ---: | ---: |

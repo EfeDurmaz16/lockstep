@@ -4102,7 +4102,7 @@ function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?:
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the MCP-shaped dispatch module. ${mode === "classic" ? `Classic dispatch exposes one direct handler per operation, ${api.source.operationCount} tools.` : "Code-mode dispatch exposes `search` then `execute`. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : "Code-mode dispatch exposes two tool definitions, `search` and `execute`, over the full catalog. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -4448,6 +4448,7 @@ function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
   const example = exampleCall(api);
   const auth = authOf(api).kind !== "none";
+  const graphql = api.source.openapi === "graphql";
   const ids = methodIds(api, "js", true);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids);
   const lines = [
@@ -4519,7 +4520,7 @@ function generateDocs(api: ApiIR): string {
         example.py,
         "```",
         "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and both pass \`lockstep check\`.`,
+        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
         "",
         "Expected output:",
         "",
@@ -4583,8 +4584,10 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Regenerate",
     "",
-    "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
-    "When generation starts from a spec file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
+    "Keep the copied source and `lockstep.yaml` in this folder.",
+    graphql
+      ? "GraphQL SDL is currently copied to `openapi.yaml`. Before regeneration, rename it with a GraphQL extension and update `api.spec` in `lockstep.yaml`."
+      : "`openapi.yaml` is a byte copy of the resolved `api.spec` file. It is not emitted from the IR.",
     "",
     "```bash",
     "lockstep generate",
@@ -4604,9 +4607,9 @@ function generateDocs(api: ApiIR): string {
     "",
     "On every spec change:",
     "",
-    "1. Update `openapi.yaml`.",
-    "2. `lockstep generate`",
-    "3. `lockstep check` runs four sampled generated-kit checks against a reference server built from that spec.",
+    graphql ? "1. Update the renamed GraphQL SDL." : "1. Update `openapi.yaml`.",
+    graphql ? "2. Confirm `api.spec` points to that GraphQL filename, then run `lockstep generate`." : "2. `lockstep generate`",
+    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
@@ -4614,7 +4617,7 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Limits",
     "",
-    "This kit ships proof. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the claim.",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
     "",
   );
   const webhooks = api.webhooks;
@@ -4686,7 +4689,7 @@ function generateDocs(api: ApiIR): string {
     lines.push("");
   }
   if (compact) {
-    lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module: `search` then `execute`. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
+    lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module with two tool definitions, `search` and `execute`, over the full catalog. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
   }
   return `${lines.join("\n")}\n`;
 }
