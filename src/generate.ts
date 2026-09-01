@@ -3045,7 +3045,9 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const responseModels = new Map<string, { name: string; nullable: boolean }>();
   const modelNames = reg.used;
   const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
-    if (op.stream) return [];
+    // A model exists only where the kit validates: with validation on, an op
+    // outside that set (stream, GraphQL, vendor media type) hands back raw JSON.
+    if (!qualifiesForValidation(op)) return [];
     const schema = resolveSchema(op.success, api.schemas);
     if (schema.kind !== "object") return [];
     const planned = planFor(resource, op);
@@ -3270,12 +3272,10 @@ ${members.join("\n\n")}`;
       // TypeScript surface: no lax Pydantic coercion, no foreign exception
       // type. Models materialize only when the caller opted into validation,
       // and a strict parse failure surfaces as the kit's own ValidationError.
-      const modelReturn = pyValidationTables
-        ? `        try:
+      const modelReturn = `        try:
             return ${model?.name}.model_validate(data, strict=self._client._strict_response_validation)
         except _PydanticValidationError as error:
-            raise ValidationError("$", "$: response does not match the declared schema") from error`
-        : `        return ${model?.name}.model_validate(data, strict=self._client._strict_response_validation)`;
+            raise ValidationError("$", "$: response does not match the declared schema") from error`;
       const body = model
         ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
         : `${setup}        return ${call}`;
