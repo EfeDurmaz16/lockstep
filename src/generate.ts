@@ -1753,10 +1753,12 @@ function tsListAll(
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
-  const limitRequired = Boolean(limitKey && op.queryParams.find((param) => param.name === limitKey)?.required);
   const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}];\n` : "";
-  const limitValue = limitRequired ? coerceNumeric("limit", limitKind) : `limit == null ? undefined : ${coerceNumeric("limit", limitKind)}`;
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${limitValue}` : "";
+  // Spread the key in only when there is a value. A linked next that omits the page
+  // size leaves limit undefined, and a bare cast would put the literal "undefined" on
+  // the wire; a `limit == null ? undefined` guard does not type-check against a
+  // required param. Omitting the key is what the Python pager already does.
+  const limitArg = limitKey ? `, ...(limit == null ? {} : { ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)} })` : "";
   const shortPageStop = limitKey
     ? `      const requestedSize = Number(limit);
       if (Number.isFinite(requestedSize) && requestedSize > 0 && rows.length < requestedSize) break;
@@ -1831,10 +1833,8 @@ ${wrap}`;
     for await (const row of this.${id}(body${callQuery}, opts)) rows.push(row);
     return rows;
   }`;
-    const bodyLimitRequired = Boolean(limitKey && paginationBody?.required.includes(limitKey));
     const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}];\n` : "";
-    const bodyLimitValue = bodyLimitRequired ? coerceNumeric("limit", limitKind) : `limit == null ? undefined : ${coerceNumeric("limit", limitKind)}`;
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${bodyLimitValue}` : "";
+    const bodyLimitArg = limitKey ? `, ...(limit == null ? {} : { ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)} })` : "";
     if (style === "page") {
       const advance = named
         ? `      const nextValue = ${named};
