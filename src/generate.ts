@@ -5173,7 +5173,10 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
   const pyNs = planned.semantic.py.resource;
   const verb = planned.semantic.ts.method;
   const pyVerb = planned.semantic.py.method;
-  const passBody = Boolean(op.body) && op.bodyRequired;
+  // bodyRequired answers "must the caller supply a body", not "should we send
+  // one": the quickstart documents the body whenever the op models one. Only a
+  // GraphQL op with no required variables legitimately omits it.
+  const passBody = Boolean(op.body) && !(op.graphql && !op.bodyRequired);
   // A JSON create or a POST list documents the shared example body and runs: the
   // reference response is predictable either way, so the example carries real values
   // rather than the { ... } placeholder that makes the whole gate unrunnable.
@@ -5242,7 +5245,7 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
     ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || !op.bodyRequired || runnableBody) && !op.stream && !unpredictableQuery,
+    runnable: expected !== undefined && (!op.body || (op.graphql && !op.bodyRequired) || runnableBody) && !op.stream && !unpredictableQuery,
   };
 }
 
