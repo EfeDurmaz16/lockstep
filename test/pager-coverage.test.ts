@@ -323,6 +323,64 @@ describe("check exercises pagers", () => {
     expect(claim?.ok).toBe(false);
     expect(claim?.detail).toMatch(/generated pager could not walk pages/);
   }, 120_000);
+
+  it("does not demand walk evidence from an operation the generator gives no pager", async () => {
+    // A path parameter is enough for isPageable to withhold the pager. Asking the walk
+    // question anyway made the harness record its own gap as a client mismatch.
+    const ir = parseOpenApi("scoped-list.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Scoped", version: "1.0.0" },
+      paths: {
+        "/orgs/{org}/things": {
+          get: {
+            operationId: "listOrgThings",
+            parameters: [
+              { name: "org", in: "path", required: true, schema: { type: "string" } },
+              { name: "offset", in: "query", schema: { type: "integer" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["data"],
+                      properties: {
+                        data: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-scoped-list-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const server = await serve((url, res) => {
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: offset < 4 ? [{ id: `s${offset}` }, { id: `s${offset + 1}` }] : [] }));
+    });
+    try {
+      const steps: Step[] = [
+        { name: "walk org things", operationId: "listOrgThings", args: { org: "acme" }, query: { limit: 2 }, walkPages: 3 },
+      ];
+      const http = await runHttp(ir, steps, { baseUrl: server.url });
+      const tsRows = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl: server.url });
+      expect(http[0]?.walk).toBeUndefined();
+      expect(compare(http, tsRows, ir.schemas).mismatches).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
 });
 
 describe("reference-server pages stay walkable (census findings)", () => {

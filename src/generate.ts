@@ -1368,7 +1368,7 @@ function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): b
   return false;
 }
 
-function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
+export function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
   return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op) && hasListResponseShape(op, schemas);
 }
 

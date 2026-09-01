@@ -15,7 +15,7 @@ import {
   type Operation,
   type Schema,
 } from "./ir.js";
-import { validateValue } from "./generate.js";
+import { isPageable, validateValue } from "./generate.js";
 import { dispatchParams } from "./schema.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
@@ -166,8 +166,11 @@ export function asRunOptions(baseUrlOrOptions: string | RunOptions): RunOptions 
   return typeof baseUrlOrOptions === "string" ? { baseUrl: baseUrlOrOptions } : baseUrlOrOptions;
 }
 
-function shouldWalk(op: Operation, step: Step): boolean {
-  return Boolean(step.walkPages && step.walkPages > 0 && op.method === "get" && (op.kind === "list" || op.pagination));
+function shouldWalk(api: ApiIR, op: Operation, step: Step): boolean {
+  // isPageable is the generator's own answer to "does this operation get a pager".
+  // Expecting a walk the generated surface was never given is the harness marking
+  // its own gap as a client mismatch.
+  return Boolean(step.walkPages && step.walkPages > 0 && op.method === "get" && isPageable(op, api.schemas));
 }
 
 async function walkGeneratedListAll(
@@ -348,7 +351,7 @@ export async function runHttp(
         value = (value as { data?: Record<string, unknown> }).data?.[op.graphql.field];
       }
       const walk =
-        response.ok && shouldWalk(op, step)
+        response.ok && shouldWalk(api, op, step)
           ? await walkPagesFrom(url.toString(), value, {
               maxPages: step.walkPages,
               itemsPath: op.pagination?.itemsPath,
@@ -596,7 +599,7 @@ export async function runTs(
       const wire = traces[0];
       let walk: PageWalk | undefined;
       let walkError: string | undefined;
-      if (shouldWalk(op, step)) {
+      if (shouldWalk(api, op, step)) {
         try {
           walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, api, op, step);
         } catch (error) {
