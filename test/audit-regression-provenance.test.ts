@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -320,10 +320,47 @@ describe("audit regression provenance", () => {
     const before = captureRegressionInputs(fx.config);
     const out = join(fx.root, "audit");
     writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, before);
-    expect(readFileSync(join(out, "report.json"), "utf8")).not.toContain(value);
+    const reportText = readFileSync(join(out, "report.json"), "utf8");
+    expect(reportText).not.toContain(value);
+    expect(JSON.parse(reportText)).toMatchObject({
+      mode: "live",
+      findings: [{ id: "F01", class: "client", clientId: "published-ts", scenarioId: "read-widget" }],
+    });
     const trace = readdirSync(join(out, "traces"))[0];
     expect(trace).toBeDefined();
-    expect(readFileSync(join(out, "traces", trace!), "utf8")).not.toContain(value);
+    const traceText = readFileSync(join(out, "traces", trace!), "utf8");
+    expect(traceText).not.toContain(value);
+    expect(JSON.parse(traceText)).toMatchObject({
+      scenarioId: "read-widget",
+      steps: [{ id: "get-widget", operationId: "getWidget" }],
+      report: {
+        oracle: "http",
+        observations: [
+          { surface: "http", stepId: "get-widget", operationId: "getWidget" },
+          { surface: "ts", clientId: "published-ts", stepId: "get-widget", operationId: "getWidget" },
+        ],
+      },
+    });
+    expect(JSON.parse(readFileSync(join(out, "regression-candidates.json"), "utf8"))).toMatchObject({
+      schemaVersion: 1,
+      status: "blocked",
+      assertion: "matches-live-http",
+      cases: [],
+    });
+  });
+
+  it.each([
+    ["read-widget", /redaction overlaps control-plane .*scenarioId/],
+    ["client", /redaction overlaps control-plane .*class/],
+  ])("fails closed when header secret %s overlaps control-plane identity", (value, error) => {
+    const fx = fixture();
+    writeFileSync(fx.configPath, `${readFileSync(fx.configPath, "utf8")}headers:\n  x-customer-context: ${value}\n`);
+    fx.config.headers = { "x-customer-context": value };
+    const before = captureRegressionInputs(fx.config);
+    const out = join(fx.root, "audit");
+
+    expect(() => writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, before)).toThrow(error);
+    expect(existsSync(out)).toBe(false);
   });
 
   it("fails closed on missing stable IDs, wire evidence, provenance, and inline credentials", () => {

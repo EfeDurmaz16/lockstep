@@ -402,6 +402,7 @@ export function writeAuditFolder(
   runtimeSecrets: string[] = [],
 ): void {
   const extras = secretsFrom(token, [...Object.values(config.headers ?? {}), ...runtimeSecrets]);
+  assertAuditControlPlaneSurvivesRedaction(result, extras, config.redactExtraKeys);
   const safe = redactValue(result, extras, config.redactExtraKeys) as AuditResult;
   const target = validateAuditOutput(out);
   const output = mkdtempSync(join(dirname(target), `.${basename(target)}.tmp-`));
@@ -491,6 +492,66 @@ export function writeAuditFolder(
   promoted = true;
   } finally {
     if (!promoted) rmSync(output, { recursive: true, force: true });
+  }
+}
+
+function assertAuditControlPlaneSurvivesRedaction(
+  result: AuditResult,
+  extras: string[],
+  extraKeys: string[] = [],
+): void {
+  const redactedKeys = new Set(extraKeys.map((key) => key.toLowerCase()));
+  const check = (path: string, key: string, value: unknown): void => {
+    if (typeof value !== "string") return;
+    if (redactedKeys.has(key.toLowerCase()) || redactString(value, extras) !== value) {
+      throw new Error(`audit redaction overlaps control-plane ${path}; use a nonsecret stable identifier`);
+    }
+  };
+
+  check("mode", "mode", result.mode);
+  for (const [runIndex, run] of result.runs.entries()) {
+    check(`runs[${runIndex}].scenarioId`, "scenarioId", run.scenarioId);
+    check(`runs[${runIndex}].scenario`, "scenario", run.scenario);
+    check(`runs[${runIndex}].report.oracle`, "oracle", run.report.oracle);
+    for (const [stepIndex, step] of run.steps.entries()) {
+      check(`runs[${runIndex}].steps[${stepIndex}].id`, "id", step.id);
+      check(`runs[${runIndex}].steps[${stepIndex}].name`, "name", step.name);
+      check(`runs[${runIndex}].steps[${stepIndex}].operationId`, "operationId", step.operationId);
+    }
+    for (const [observationIndex, observation] of run.report.observations.entries()) {
+      const root = `runs[${runIndex}].report.observations[${observationIndex}]`;
+      check(`${root}.surface`, "surface", observation.surface);
+      check(`${root}.step`, "step", observation.step);
+      check(`${root}.clientId`, "clientId", observation.clientId);
+      check(`${root}.label`, "label", observation.label);
+      check(`${root}.stepId`, "stepId", observation.stepId);
+      check(`${root}.operationId`, "operationId", observation.operationId);
+    }
+    for (const [mismatchIndex, mismatch] of run.report.mismatches.entries()) {
+      const root = `runs[${runIndex}].report.mismatches[${mismatchIndex}]`;
+      check(`${root}.surface`, "surface", mismatch.surface);
+      check(`${root}.step`, "step", mismatch.step);
+      check(`${root}.clientId`, "clientId", mismatch.clientId);
+      check(`${root}.label`, "label", mismatch.label);
+      check(`${root}.stepId`, "stepId", mismatch.stepId);
+      check(`${root}.operationId`, "operationId", mismatch.operationId);
+      check(`${root}.severity`, "severity", mismatch.severity);
+      check(`${root}.class`, "class", mismatch.class);
+    }
+  }
+  for (const [findingIndex, finding] of result.findings.entries()) {
+    const root = `findings[${findingIndex}]`;
+    check(`${root}.id`, "id", finding.id);
+    check(`${root}.severity`, "severity", finding.severity);
+    check(`${root}.class`, "class", finding.class);
+    check(`${root}.client`, "client", finding.client);
+    check(`${root}.clientId`, "clientId", finding.clientId);
+    check(`${root}.scenario`, "scenario", finding.scenario);
+    check(`${root}.scenarioId`, "scenarioId", finding.scenarioId);
+    check(`${root}.step`, "step", finding.step);
+    check(`${root}.stepId`, "stepId", finding.stepId);
+    check(`${root}.operationId`, "operationId", finding.operationId);
+    check(`${root}.confidence`, "confidence", finding.confidence);
   }
 }
 
