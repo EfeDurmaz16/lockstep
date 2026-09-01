@@ -2838,7 +2838,7 @@ ${pyApplyAuth(api)}
         if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(last_event_id)
         if extra_cookies:
-            cookie = "; ".join(f"{_urlquote(str(key), safe='')}={_urlquote(str(value), safe='')}" for key, value in extra_cookies.items() if value is not None)
+            cookie = "; ".join(f"{_path_seg(key)}={_path_seg(value)}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
                 # Append: cookie-borne auth may already occupy the header.
                 headers["cookie"] = f"{headers['cookie']}; {cookie}" if headers.get("cookie") else cookie
