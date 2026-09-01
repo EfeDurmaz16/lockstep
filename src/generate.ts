@@ -44,10 +44,10 @@ const GENERATED_ERROR_TYPES = [
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
 const JS_CLIENT_MEMBERS = new Set(["request", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
-const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
+const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "base_url", "max_retries", "timeout", "last_event_id"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
-  "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id",
+  "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id",
 ]);
 const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
@@ -1104,6 +1104,8 @@ function resourceAliasMaps(
     // ignored and the ladder re-derives.
     if (aliasIdent(pinned, lang) !== pinned) continue;
     if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
+    // The TS resource class backing field; a pin may not shadow it either.
+    if (lang === "js" && pinned === "client") continue;
     const used = usedByNs.get(row.ns);
     if (used && !used.has(pinned)) {
       used.add(pinned);
@@ -1120,6 +1122,17 @@ function resourceAliasMaps(
     const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op, api.schemas));
     if (pageable.length > 1) {
       for (const row of pageable) nsRows.add(nsPagerName(lang, out.get(opKey(row.resource, row.op)) ?? resourceAlias(row.op, lang, naming), false));
+    }
+  }
+  // The emitted resource classes own helper members: the TypeScript backing
+  // field `client`, and the `iterate` (TS) / `stream` + `iterate` (Python)
+  // helpers a namespace with exactly one stream op gets. An operation alias
+  // must not shadow them.
+  for (const [ns, nsRows] of usedByNs.entries()) {
+    if (lang === "js") nsRows.add("client");
+    if (rows.filter((row) => row.ns === ns && row.op.stream).length === 1) {
+      nsRows.add("iterate");
+      if (lang === "py") nsRows.add("stream");
     }
   }
   for (const { resource, op, ns } of rows) {
@@ -3080,7 +3093,7 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
       ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
       "*",
     ];
-    const used = new Set([...pathNames, "max_retries", "timeout", "idempotency_key", "last_event_id"]);
+    const used = new Set([...pathNames, "self", "max_retries", "timeout", "idempotency_key", "last_event_id"]);
     const setup: string[] = [];
     const callArgs = [...pathNames];
     const bag = (
