@@ -122,11 +122,20 @@ function lastJson(text: string): unknown {
 async function runTsFence(
   body: string,
   sdk: string,
-  packageName: string,
   packageJson: string,
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
+  // The documented import is the kit's own name, so read it from the metadata
+  // the kit ships rather than passing it alongside.
+  const packageName = (() => {
+    try {
+      const value = JSON.parse(packageJson) as { name?: unknown };
+      return typeof value.name === "string" && value.name ? value.name : "generated-kit";
+    } catch {
+      return "generated-kit";
+    }
+  })();
   // package.json first: NodeNext reads `type` to decide whether the example may top level await.
   writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   // A local-path pnpm install links the owned kit into node_modules. Keep the
@@ -200,14 +209,6 @@ export async function runDocsExamples(opts: {
   /** Both examples document the same JSON; a mutating example must not see the other's writes. */
   reset?: () => Promise<void> | void;
 }): Promise<DocsRunReport> {
-  const packageName = (() => {
-    try {
-      const value = JSON.parse(opts.files["package.json"] ?? "{}") as { name?: unknown };
-      return typeof value.name === "string" && value.name ? value.name : "generated-kit";
-    } catch {
-      return "generated-kit";
-    }
-  })();
   const fences = parseDocFences(generatedExamples(opts.readme));
   const examples: DocExampleResult[] = [];
   const env = {
@@ -236,14 +237,7 @@ export async function runDocsExamples(opts: {
       const got =
         fence.lang === "python"
           ? await runPyFence(fence.body, opts.files, cwd, env)
-          : await runTsFence(
-              fence.body,
-              opts.files["sdk.ts"] ?? "",
-              packageName,
-              opts.files["package.json"] ?? "{}",
-              cwd,
-              env,
-            );
+          : await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", opts.files["package.json"] ?? "{}", cwd, env);
       const gotJson = JSON.stringify(got);
       const expectedJson = JSON.stringify(expected);
       if (gotJson === expectedJson) {
