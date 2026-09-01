@@ -637,6 +637,9 @@ function secretNeedles(token) {
   return [
     ["exact", token],
     ["urlencoded", encodeURIComponent(token)],
+    // application/x-www-form-urlencoded differs from encodeURIComponent on
+    // space and on !'()* so a form-posted token needs its own needle.
+    ["form-urlencoded", new URLSearchParams([["t", token]]).toString().slice(2)],
     ["json-escaped", JSON.stringify(token).slice(1, -1)],
     ["base64", Buffer.from(token).toString("base64")],
     ["base64url", Buffer.from(token).toString("base64url")],
@@ -669,7 +672,10 @@ function redactedErrorMessage(error) {
 function scanSecrets(roots, token, values = []) {
   const needles = secretNeedles(token).map(([kind, value]) => [kind, Buffer.from(value)]);
   const findings = new Map();
-  const overlapBytes = Math.max(256, ...needles.map(([, needle]) => needle.byteLength)) - 1;
+  // Credential patterns have unbounded quantifiers, so any fixed overlap has a
+  // ceiling. One full read chunk keeps every match up to 64 KiB wholly inside
+  // at least one scanned window, far past any realistic JWT or bearer token.
+  const overlapBytes = Math.max(64 * 1024, ...needles.map(([, needle]) => needle.byteLength)) - 1;
   function record(finding) {
     findings.set(JSON.stringify(finding), finding);
   }

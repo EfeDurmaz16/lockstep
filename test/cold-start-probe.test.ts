@@ -913,6 +913,36 @@ describe("cold-start probe black box", () => {
     });
   });
 
+  it("detects a form-encoded configured token that URL encoding leaves untouched", () => {
+    const quotedToken = "probe-secret-'quote-123456789";
+    const formEncoded = new URLSearchParams([["t", quotedToken]]).toString().slice(2);
+    expect(formEncoded).toContain("%27");
+    expect(encodeURIComponent(quotedToken)).not.toContain("%27");
+    const fixture = makeFixture();
+    expect(prepare(fixture, quotedToken).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    writeFileSync(join(fixture.consumer, "form-post.log"), `body=t=${formEncoded}\n`);
+
+    const rejected = verify(fixture, [], "{}", quotedToken);
+
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("form-urlencoded in content");
+  });
+
+  it("detects a long JWT that crosses a 64 KiB scan chunk boundary", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const jwt = `eyJ${"a".repeat(500)}.${"b".repeat(500)}.${"c".repeat(500)}`;
+    const prefix = "x".repeat((64 * 1024) - 401);
+    writeFileSync(join(fixture.consumer, "big.log"), `${prefix} ${jwt}\n`);
+
+    const rejected = verify(fixture);
+
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("jwt in content");
+  });
+
   it("detects a JSON-escaped configured token but permits ordinary email metadata", () => {
     const escapedToken = "probe-secret-\"quoted\\value-123456789";
     const escaped = makeFixture();
