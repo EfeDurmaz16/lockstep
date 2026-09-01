@@ -2658,8 +2658,9 @@ ${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.he
       headers["Last-Event-ID"] = opts.lastEventId;
     }
     if (extraCookies) {
-      const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
-      if (parts.length) headers.cookie = parts.join("; ");
+      const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${encodeURIComponent(key)}=\${encodeURIComponent(String(value))}\`);
+      // Append: cookie-borne auth may already occupy the header.
+      if (parts.length) headers.cookie = [headers.cookie, ...parts].filter(Boolean).join("; ");
     }
     const unsafe = ${TS_UNSAFE_EXPR};
     if (unsafe) {
@@ -2822,9 +2823,10 @@ ${pyApplyAuth(api)}
         if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(last_event_id)
         if extra_cookies:
-            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
+            cookie = "; ".join(f"{_urlquote(str(key), safe='')}={_urlquote(str(value), safe='')}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
-                headers["cookie"] = cookie
+                # Append: cookie-borne auth may already occupy the header.
+                headers["cookie"] = f"{headers['cookie']}; {cookie}" if headers.get("cookie") else cookie
         if ${PY_UNSAFE_EXPR}:
             existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
             supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)

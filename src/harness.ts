@@ -362,7 +362,8 @@ export async function runHttp(
       const cookies = Object.entries(step.cookies ?? {})
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
-      if (cookies.length) headers.cookie = cookies.join("; ");
+      // Append: a cookie-borne API key already lives in headers.cookie.
+      if (cookies.length) headers.cookie = [headers.cookie, ...cookies].filter(Boolean).join("; ");
     }
     if (op.bodyEncoding === "multipart") {
       for (const key of Object.keys(headers)) {
@@ -821,12 +822,17 @@ def generated_semantic(route, step):
         kwargs[body_plan["name"]] = _mod.JSON_NULL if body is None and body_plan.get("nullableBody") else body
     for group, values in (
         (inputs["query"], step.get("query") or {}),
-        (inputs["headers"], step.get("headers") or {}),
         (inputs["cookies"], step.get("cookies") or {}),
     ):
         for field in group:
             if field["wire"] in values:
                 kwargs[field["name"]] = values[field["wire"]]
+    # Header names are case-insensitive on the wire, so a scenario spelling
+    # differs harmlessly on the HTTP and TS paths; match the plan the same way.
+    lowered_headers = {str(key).lower(): value for key, value in (step.get("headers") or {}).items()}
+    for field in inputs["headers"]:
+        if field["wire"].lower() in lowered_headers:
+            kwargs[field["name"]] = lowered_headers[field["wire"].lower()]
     for key, value in (step.get("headers") or {}).items():
         if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
             kwargs["idempotency_key"] = value
@@ -958,6 +964,8 @@ for step in steps:
             payload = dict(args)
             if step.get("query"):
                 payload.update({k: v for k, v in step["query"].items() if v is not None})
+            if step.get("cookies"):
+                payload.update({k: v for k, v in step["cookies"].items() if v is not None})
             if isinstance(body, dict):
                 payload.update(body)
             elif body is not None:
