@@ -97,6 +97,14 @@ const WEB_RUNTIME_SCHEMAS = JSON.stringify({
       WebhookHeaders: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
       WebhookVerificationError: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
       VerifyWebhookOptions: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      AsyncIterableIterator: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      AsyncIterable: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      IteratorResult: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      EventSource: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      Exclude: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      TypeError: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      SyntaxError: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
+      WeakSet: { type: "object", required: ["vendor"], properties: { vendor: { type: "string" } } },
     },
   },
 });
@@ -153,5 +161,9 @@ describe("reserved-name collisions", () => {
     expect(sdk).toMatch(/WebhookHeadersSchema/);
     expect(sdk).toMatch(/WebhookVerificationErrorSchema/);
     expect(sdk).toMatch(/VerifyWebhookOptionsSchema/);
+    expect(sdk).toMatch(/AsyncIterableSchema/);
+    expect(sdk).toMatch(/AsyncIterableIteratorSchema/);
+    expect(sdk).toMatch(/IteratorResultSchema/);
+    expect(sdk).toMatch(/ExcludeSchema/);
   });
 });

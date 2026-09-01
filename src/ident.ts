@@ -30,6 +30,7 @@ export const TS_TYPE_RESERVED = new Set([
   "Request", "RequestInit", "Response", "Headers", "AbortSignal", "AbortController",
   "RequestInfo", "ReadableStream", "ReadableStreamDefaultReader", "Uint8Array",
   "TextDecoder", "TextEncoder", "DOMException", "PromiseLike",
+  "AsyncIterable", "AsyncIterableIterator", "IteratorResult", "Exclude",
 ]);
 
 export const PY_TYPE_RESERVED = new Set([
