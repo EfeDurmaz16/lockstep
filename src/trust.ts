@@ -18,6 +18,8 @@ export interface TrustProbe {
   method: string;
   path: string;
   status?: number;
+  /** Fetch followed a redirect; the status belongs to the final URL, not the operation. */
+  redirected?: boolean;
   ok: boolean;
 }
 
@@ -202,6 +204,10 @@ function canProbeAuthClass(ir: ApiIR, op: Operation): boolean {
 }
 
 function authOutcome(probe: TrustProbe): "accepted" | "refused" | undefined {
+  // A followed redirect's final status belongs to the page the server sent us
+  // to, often a login screen, not to the operation. It is evidence that the
+  // credential was not accepted in place, but it cannot vote as acceptance.
+  if (probe.redirected) return undefined;
   if (probe.status !== undefined && probe.status >= 200 && probe.status < 300) return "accepted";
   if (probe.status === 401 || probe.status === 403) return "refused";
   return undefined;
@@ -399,6 +405,7 @@ export async function runTrust(
       method: "GET",
       path: op?.path ?? row.request?.url ?? row.step,
       status: row.status,
+      ...(row.redirected ? { redirected: true } : {}),
       ok: row.ok,
     };
   });

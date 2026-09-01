@@ -73,6 +73,8 @@ export interface Observation {
   step: string;
   ok: boolean;
   status?: number;
+  /** Fetch followed a redirect; the status belongs to the final URL, not the requested one. */
+  redirected?: boolean;
   value?: unknown;
   error?: string;
   request?: RequestTrace;
@@ -304,6 +306,7 @@ export async function runHttp(
         step: step.name,
         ok: response.ok,
         status: response.status,
+        ...(response.redirected ? { redirected: true } : {}),
         value,
         request,
         ...(dispatchHeaderNames.length ? { dispatchHeaders: dispatchHeaderNames } : {}),

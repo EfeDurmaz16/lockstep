@@ -994,7 +994,10 @@ a singleton OR alternative wins over an unsatisfiable multi-scheme alternative.
 The live vote has two outcomes: any 2xx is accepted; 401 and 403 are auth
 refusals. 402, 404, 429, network failures, and 5xx do not vote because payment,
 missing data, throttling, transport, and availability do not establish auth
-behaviour. A class needs at least four voting operations, with exactly one
+behaviour. A followed redirect does not vote either: its final status belongs
+to the page the server sent us to, often a login screen, not to the operation,
+so a 302 to a 200 login page is never counted as acceptance. A class needs at
+least four voting operations, with exactly one
 outcome in the minority. Three matching peers establish repeatable behaviour;
 a split class is evidence of ambiguity but not evidence of which operation is
 wrong.

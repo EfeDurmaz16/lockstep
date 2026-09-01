@@ -375,6 +375,64 @@ paths:
     },
   );
 
+  it("does not count a followed login redirect as auth acceptance", async () => {
+    const server = createServer((req, res) => {
+      const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+      if (path === "/login") {
+        res.statusCode = 200;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ login: true }));
+        return;
+      }
+      if (path === "/four") {
+        res.statusCode = 302;
+        res.setHeader("location", "/login");
+        res.end();
+        return;
+      }
+      res.statusCode = 401;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ error: "unauthorized" }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const ir = parseOpenApi(
+      "login-redirect",
+      `openapi: 3.1.0
+info: { title: Login Redirect, version: "1" }
+servers: [{ url: ${baseUrl} }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+security: [{ bearer: [] }]
+paths:
+  /one: { get: { operationId: one, responses: { "200": { description: ok } } } }
+  /two: { get: { operationId: two, responses: { "200": { description: ok } } } }
+  /three: { get: { operationId: three, responses: { "200": { description: ok } } } }
+  /four: { get: { operationId: four, responses: { "200": { description: ok } } } }
+`,
+    );
+    try {
+      const report = await runTrust(ir, {
+        baseUrl,
+        token: UNKNOWN_KEY,
+        registry: resolve("test/fixtures/no-openrouter-registry.json"),
+      });
+      const four = report.probed.find((probe) => probe.path === "/four");
+
+      expect(four).toMatchObject({ status: 200, redirected: true });
+      expect(report.findings).toEqual([]);
+      expect(report.authClasses).toHaveLength(1);
+      expect(report.authClasses[0]).toMatchObject({ state: "insufficient" });
+      expect(report.authClasses[0]?.nonVoting).toContain(four?.operationId);
+    } finally {
+      await new Promise<void>((done, fail) => {
+        server.close((error) => (error ? fail(error) : done()));
+        server.closeAllConnections();
+      });
+    }
+  });
+
   it("keeps a decode failure when a 2xx claims JSON but does not parse", async () => {
     const server = createServer((req, res) => {
       const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
