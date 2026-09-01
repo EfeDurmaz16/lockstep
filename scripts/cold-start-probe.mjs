@@ -11,6 +11,7 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
@@ -871,10 +872,12 @@ function prepare(values) {
     if (!isInside(modules, realpathSync(tsc)) || !isInside(modules, realpathSync(installedLockfile))) {
       fail("generator compiler or installed lockfile resolves outside node_modules");
     }
-    if (sha256File(installedLockfile) !== sourceHashes.lockfile_sha256) {
+    const installedLockSha256 = sha256File(installedLockfile);
+    if (installedLockSha256 !== sourceHashes.lockfile_sha256) {
       fail("installed dependencies do not match the generator checkout pnpm-lock.yaml");
     }
     const installedTreeSha256 = hashInstalledTree(modules);
+    rmSync(resolve(generatorRoot, "dist"), { recursive: true, force: true });
     const env = generationEnvironment();
     const steps = [];
     const runStep = (stage, command, executable, args) => {
@@ -886,7 +889,7 @@ function prepare(values) {
           mode: "producer_owned",
           generator_commit: commitBefore,
           ...sourceHashes,
-          installed_lock_sha256: sourceHashes.lockfile_sha256,
+          installed_lock_sha256: installedLockSha256,
           installed_tree_sha256: installedTreeSha256,
           installed_dependency_contents: "recorded_not_verified",
           checkout_clean_before: true,
@@ -928,7 +931,7 @@ function prepare(values) {
       mode: "producer_owned",
       generator_commit: commitBefore,
       ...sourceHashes,
-      installed_lock_sha256: sourceHashes.lockfile_sha256,
+      installed_lock_sha256: installedLockSha256,
       installed_tree_sha256: installedTreeSha256,
       installed_dependency_contents: "recorded_not_verified",
       checkout_clean_before: true,
@@ -1059,9 +1062,10 @@ function verify(values) {
     "event_stream_is_caller_authored_and_unattested",
     "elapsed_time_is_caller_reported_not_independently_measured",
     "http_exchange_is_not_observed_by_this_validator",
+    "provenance_hashes_are_unattested_inputs",
     ...(run.generation_mode === "producer_owned"
       ? ["producer_owned_generation_evidence_is_unsigned", "installed_dependency_contents_are_recorded_not_verified"]
-      : ["provenance_hashes_are_unattested_inputs", "generator_execution_is_not_invoked_or_observed"]),
+      : ["generator_execution_is_not_invoked_or_observed"]),
     "pii_and_arbitrary_secret_absence_is_not_proven",
   ];
   if (!success) blockers.push("no_reported_successful_call");
@@ -1110,11 +1114,11 @@ function verify(values) {
     },
     limitations: [
       run.generation_mode === "producer_owned"
-        ? "prepare recomputed input provenance and invoked two generations, but its evidence is not signed by a trusted runner"
+        ? "run.json reports that prepare recomputed input provenance and invoked two generations; this validator cannot re-attest that from the bundle, and the evidence is not signed by a trusted runner"
         : "events, elapsed times, oracle exchange fields, and provenance hashes are caller-reported",
       "this validator checks bundle mechanics and schema only; it does not attest agent identity or network traffic",
       run.generation_mode === "producer_owned"
-        ? "generator execution was observed by prepare; actor, clock, egress, and HTTP exchange remain unattested"
+        ? "prepare reports that it invoked the generator; actor, clock, egress, and HTTP exchange remain unattested"
         : "test-fixture mode compares caller-provided kit trees; generator execution is not invoked or observed",
       ...(run.generation_mode === "producer_owned"
         ? ["prepare hashed the installed dependency tree it executed; those contents are recorded, not verified against lockfile registry integrity"]

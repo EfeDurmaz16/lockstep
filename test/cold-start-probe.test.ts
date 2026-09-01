@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -441,8 +442,12 @@ describe("cold-start probe black box", () => {
 
   it("recomputes provenance and runs two byte-identical Harbor generations before an independent probe", () => {
     const fixture = makeOwnedFixture();
+    const staleDistArtifact = join(fixture.generatorRoot, "dist", "src", "STALE_DIST_PROBE.js");
+    mkdirSync(join(fixture.generatorRoot, "dist", "src"), { recursive: true });
+    writeFileSync(staleDistArtifact, "// leftover artifact a rebuild would not delete\n");
     const prepared = prepareOwned(fixture);
     expect(prepared.status, prepared.stderr).toBe(0);
+    expect(existsSync(staleDistArtifact)).toBe(false);
     expect(prepared.stdout).toContain("byte-identical producer-owned generations");
     const generation = JSON.parse(readFileSync(join(fixture.bundle, "generation.json"), "utf8"));
     expect(generation).toMatchObject({
@@ -501,8 +506,11 @@ describe("cold-start probe black box", () => {
     expect(run.limitations).toContain(
       "prepare hashed the installed dependency tree it executed; those contents are recorded, not verified against lockfile registry integrity",
     );
-    expect(run.real_gate.blockers).not.toContain("provenance_hashes_are_unattested_inputs");
+    expect(run.real_gate.blockers).toContain("provenance_hashes_are_unattested_inputs");
     expect(run.real_gate.blockers).not.toContain("generator_execution_is_not_invoked_or_observed");
+    expect(run.limitations).toContain(
+      "prepare reports that it invoked the generator; actor, clock, egress, and HTTP exchange remain unattested",
+    );
   });
 
   it("rejects injected pass or gate claims in prepared run evidence", () => {
@@ -684,8 +692,11 @@ describe("cold-start probe black box", () => {
     unlinkSync(untrackedPath);
 
     const dirty = makeOwnedFixture();
-    writeFileSync(join(dirty.generatorRoot, "README.md"), "tracked mutation\n");
+    const dirtyReadme = join(dirty.generatorRoot, "README.md");
+    const originalReadme = readFileSync(dirtyReadme);
+    writeFileSync(dirtyReadme, "tracked mutation\n");
     const dirtyResult = prepareOwned(dirty);
+    writeFileSync(dirtyReadme, originalReadme);
     expect(dirtyResult.status).not.toBe(0);
     expect(dirtyResult.stderr).toContain("generator checkout has tracked, staged, or untracked changes");
   });
