@@ -281,6 +281,62 @@ describe("audit output hygiene", () => {
     }
   });
 
+  it("redacts a configured key that names a payload boundary", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-payload-boundary-"));
+    const specPath = join(root, "openapi.yaml");
+    const out = join(root, "out");
+    writeFileSync(specPath, SPEC);
+    const result = resultOf(specPath);
+    result.runs.push({
+      scenario: "boundary",
+      steps: [
+        {
+          operation: "getThing",
+          body: { inner: "STEP_BODY_SECRET" },
+          args: { inner: "ARGS_SECRET" },
+          query: { inner: "STEP_QUERY_SECRET" },
+          headers: { inner: "STEP_HEADER_SECRET" },
+        },
+      ] as never,
+      report: {
+        ok: true,
+        oracle: "http",
+        observations: [
+          {
+            surface: "http",
+            step: "boundary",
+            ok: true,
+            value: { inner: "OBS_VALUE_SECRET" },
+            request: { method: "GET", url: "http://example.test/", headers: {}, body: { inner: "REQ_BODY_SECRET" } },
+            response: { status: 200, headers: {}, body: { inner: "RESP_BODY_SECRET" } },
+          },
+        ],
+        mismatches: [],
+      },
+    } as never);
+
+    writeAuditFolder(out, result, SPEC, {}, {
+      name: "Output Hygiene",
+      mode: "static",
+      spec: specPath,
+      redactExtraKeys: ["body", "args", "query", "headers", "value"],
+    });
+
+    const trace = readFileSync(join(out, "traces", "boundary.json"), "utf8");
+    for (const secret of [
+      "STEP_BODY_SECRET",
+      "ARGS_SECRET",
+      "STEP_QUERY_SECRET",
+      "STEP_HEADER_SECRET",
+      "OBS_VALUE_SECRET",
+      "REQ_BODY_SECRET",
+      "RESP_BODY_SECRET",
+    ]) {
+      expect(trace, secret).not.toContain(secret);
+    }
+    expect(JSON.parse(trace).report.observations).toHaveLength(1);
+  });
+
   it("redacts a configured key that collides with an audit envelope field", () => {
     const root = mkdtempSync(join(tmpdir(), "lockstep-audit-envelope-collision-"));
     const specPath = join(root, "openapi.yaml");

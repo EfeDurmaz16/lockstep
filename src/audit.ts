@@ -402,17 +402,25 @@ const PAYLOAD_KEYS = new Set([
 ]);
 
 function redactPayloadKeys(value: unknown, extras: string[], extraKeys: readonly string[]): unknown {
-  if (Array.isArray(value)) return value.map((item) => redactPayloadKeys(item, extras, extraKeys));
-  if (value && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [name, item] of Object.entries(value)) {
-      out[name] = PAYLOAD_KEYS.has(name)
-        ? redactValue(item, extras, extraKeys)
-        : redactPayloadKeys(item, extras, extraKeys);
+  const configured = new Set(extraKeys.filter(Boolean).map((key) => key.toLowerCase()));
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (node && typeof node === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [name, item] of Object.entries(node)) {
+        if (!PAYLOAD_KEYS.has(name)) {
+          out[name] = walk(item);
+          continue;
+        }
+        // A payload boundary is still a key. `redactExtraKeys: [body]` has to blank
+        // the body itself, not only a nested `body` inside it.
+        out[name] = configured.has(name) ? REDACTED : redactValue(item, extras, extraKeys);
+      }
+      return out;
     }
-    return out;
-  }
-  return value;
+    return node;
+  };
+  return walk(value);
 }
 
 function validateAuditOutput(out: string): string {
