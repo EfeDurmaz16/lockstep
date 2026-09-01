@@ -58,10 +58,16 @@ describe("spec overlay", () => {
       [
         { method: "get", path: "/jobs", reason: "r1" },
         { method: "post", path: "/jobs", reason: "r2" },
+        { method: "options", path: "/jobs", reason: "method not supported" },
+        { path: "/broken", reason: "path item is not an object" },
       ],
-      ["get   /jobs"],
+      ["get   /jobs", "options /jobs", " /broken "],
     );
-    expect(waived).toEqual([{ method: "get", path: "/jobs", reason: "r1" }]);
+    expect(waived).toEqual([
+      { method: "get", path: "/jobs", reason: "r1" },
+      { method: "options", path: "/jobs", reason: "method not supported" },
+      { path: "/broken", reason: "path item is not an object" },
+    ]);
     expect(refused).toEqual([{ method: "post", path: "/jobs", reason: "r2" }]);
   });
 

@@ -27,13 +27,10 @@ export function omissionKey(row: Omission): string {
   return `${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path}`;
 }
 
+/** "post /jobs", "POST /jobs", and "/jobs" all name what omissionKey names. */
 function normalizeWaiver(entry: string): string {
-  const parts = entry.trim().split(/\s+/);
-  const head = parts[0]?.toLowerCase() ?? "";
-  if (parts.length > 1 && (HTTP_METHODS as readonly string[]).includes(head)) {
-    return `${head.toUpperCase()} ${parts.slice(1).join(" ")}`;
-  }
-  return parts.join(" ");
+  const [head = "", ...rest] = entry.trim().split(/\s+/);
+  return rest.length ? `${head.toUpperCase()} ${rest.join(" ")}` : head;
 }
 
 export function splitWaivedOmissions(
