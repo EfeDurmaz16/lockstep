@@ -54,6 +54,19 @@ describe("OpenAPI success responses", () => {
     }).successStatus).toBe(204);
   });
 
+  it("reads 205 as a no-content success, the same as 204", () => {
+    const operation = operationFor({ "205": { description: "reset" } });
+
+    expect(operation.successStatus).toBe(205);
+    expect(operation.success).toEqual({
+      kind: "object",
+      properties: {},
+      required: [],
+      additional: false,
+      nullable: false,
+    });
+  });
+
   it("preserves the status of a bodyless concrete 2xx response", () => {
     const operation = operationFor({
       "202": { description: "accepted without a response body" },

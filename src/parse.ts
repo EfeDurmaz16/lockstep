@@ -332,6 +332,11 @@ function pickVersionedJson(content: Record<string, unknown>): string | undefined
 
 const PREFERRED_SUCCESS_CODES = ["200", "201", "204"] as const;
 
+/** 204 and 205 carry no body on the wire, so no schema is read from them. */
+function isBodylessStatus(status: number): boolean {
+  return status === 204 || status === 205;
+}
+
 function successResponseCodes(responses: Record<string, unknown>): string[] {
   const preferred = PREFERRED_SUCCESS_CODES.filter((code) => isRecord(responses[code]));
   const preferredSet = new Set<string>(PREFERRED_SUCCESS_CODES);
@@ -358,7 +363,7 @@ function successFromResponses(
     if (!isRecord(entry)) continue;
     const status = code === "default" ? 200 : Number(code);
     const description = asString(entry.description) || undefined;
-    if (status === 204) {
+    if (isBodylessStatus(status)) {
       return {
         schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false },
         status,
