@@ -14,7 +14,7 @@
       "manifests": {
         "generatedLockSha256": "3fa706336ec572c26d78b8668d53898bfc4b76abe27a84cb2788da5cef1d062e",
         "surfaceManifestSha256": "faa6d55e33c606487855f2b569ed0a5d01ab38e385d9a035d39d88656435eb7a",
-        "artifactManifestSha256": "4621fc1f3f6c441f429b58943485eabba23718b31a9a1c0a88726987956180df"
+        "artifactManifestSha256": "b9c353fe7aaf7615ef3642c980556b873d2608db6de831ca880dd2f7f886de92"
       },
       "operationIds": [
         "GET /things listThings"
@@ -58,7 +58,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6067,
-          "sha256": "4621fc1f3f6c441f429b58943485eabba23718b31a9a1c0a88726987956180df"
+          "sha256": "b9c353fe7aaf7615ef3642c980556b873d2608db6de831ca880dd2f7f886de92"
         },
         {
           "path": "bin/customer-api.mjs",
@@ -102,8 +102,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 46058,
-          "sha256": "0c0a6a36d2c6179214d41987ca90084b4b99d5e9c8c74ce70635125bb05d9bbc"
+          "bytes": 47024,
+          "sha256": "c71060b1f7ae203d97bd762b55744ae75d8cea3765dce00d42ed6180e3efa606"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -117,8 +117,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 44695,
-          "sha256": "7f742883d36c58501a0b872104f23c831b1e5d7a404d1c803566dd69bda3018e"
+          "bytes": 45661,
+          "sha256": "335f7c82756c31ecc412280e440ae5bbedb0e75f04b347115a3f88d60a0aff06"
         },
         {
           "path": "ir.json",
@@ -187,13 +187,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 74143,
-          "sha256": "a8700449aaceb58cce9c33b3b06cc9fd1b9a8e5411636ef85ce5da50145d7007"
+          "bytes": 74289,
+          "sha256": "906965e56e9f1b47b0a5855e16837ef2b28911a185a1f6278539f97d7677e64b"
         },
         {
           "path": "sdk.ts",
-          "bytes": 46941,
-          "sha256": "f1d04256452c0e7fdbf2856e29767169530432cc5a231bda2dbba17af0840033"
+          "bytes": 47722,
+          "sha256": "9cc693ca5de63befc49ce600d3de55684f8382a360cd3ba2c818eff3a4cba5a7"
         },
         {
           "path": "skills/things/SKILL.md",
@@ -202,8 +202,8 @@
         },
         {
           "path": "src/customer_api/__init__.py",
-          "bytes": 74143,
-          "sha256": "a8700449aaceb58cce9c33b3b06cc9fd1b9a8e5411636ef85ce5da50145d7007"
+          "bytes": 74289,
+          "sha256": "906965e56e9f1b47b0a5855e16837ef2b28911a185a1f6278539f97d7677e64b"
         },
         {
           "path": "src/customer_api/py.typed",
@@ -237,8 +237,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "4621fc1f3f6c441f429b58943485eabba23718b31a9a1c0a88726987956180df",
-        "proofSha256": "42327d7d2ad6cc7b2fdb4b9bee581d7fbf753f9a11a937d288300c552efff57c",
+        "artifactManifestSha256": "b9c353fe7aaf7615ef3642c980556b873d2608db6de831ca880dd2f7f886de92",
+        "proofSha256": "00ecbed879a2cc149825d5b4d228747e1c4e6683066f9d97fcf65ca2cec9b4dd",
         "report": {
           "format": 1,
           "ok": true,
@@ -379,9 +379,9 @@
             "pythonWheel": "pypi/customer_api-0.0.0-py3-none-any.whl",
             "pythonSdist": "pypi/customer_api-0.0.0.tar.gz",
             "sha256": {
-              "npm/customer-api-0.0.0.tgz": "d2d96692f1f96a84a1a4b3ac977707b5e9022aef3db3820c786fa8f395f12862",
-              "pypi/customer_api-0.0.0-py3-none-any.whl": "b87d2cb9d488033edfff9955afb2b9794b8447bef4839a2ed31b93a12b4fec97",
-              "pypi/customer_api-0.0.0.tar.gz": "61ca5cb49dff53e24206aeec470e40440a596ce2ee9d2eed8f42bd94b7e07710"
+              "npm/customer-api-0.0.0.tgz": "011b7bcde9804111f5672d8cabbd193b33029b8e1f0a6455433b5c7b21c4bab4",
+              "pypi/customer_api-0.0.0-py3-none-any.whl": "a653022791f8ff78408170b9b67857ad49a03d02b48c5cb866695bcba2478e4c",
+              "pypi/customer_api-0.0.0.tar.gz": "c1a522aa452b6444963db6885b8d7d676e430abc31171742821081b1a0406481"
             }
           }
         }
@@ -400,7 +400,7 @@
       "manifests": {
         "generatedLockSha256": "dd151fc3dc46b45122b24728aa75ae0788e39cae9b4649239401094f4d92aa51",
         "surfaceManifestSha256": "6059ca9fb6cfe12fc9d9cf5a20a63c0cabd8cd142eed8f1a86f98d6c1495cc73",
-        "artifactManifestSha256": "27febec250ebac7ba1652707127166f352e3e40327eedd30281b16ba4381b71a"
+        "artifactManifestSha256": "7a2003dbb5ee911d19f0d541cdbc59ff0b07b98a2d8892f39bdd08b7f20a8f3b"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -455,7 +455,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6537,
-          "sha256": "27febec250ebac7ba1652707127166f352e3e40327eedd30281b16ba4381b71a"
+          "sha256": "7a2003dbb5ee911d19f0d541cdbc59ff0b07b98a2d8892f39bdd08b7f20a8f3b"
         },
         {
           "path": "bin/harbor.mjs",
@@ -499,8 +499,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 63902,
-          "sha256": "96ad84ad29393647ca1883b69925413df5fbc4930b9258db1336c0fd4b3c3f06"
+          "bytes": 64868,
+          "sha256": "bf92fb64336c18f188c7186f5dc5ff0cade3c7523f7eb582f07042a6df880df4"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -514,8 +514,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 62350,
-          "sha256": "e6e66124c12d94dfa7bc9fab29c279bc9497ce676fe38d59b068c65c9a538bc1"
+          "bytes": 63316,
+          "sha256": "a2c7498b2a2e3d4690728afcb3facc32a4c862084471204cb3251be1919cd95b"
         },
         {
           "path": "ir.json",
@@ -584,13 +584,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 158033,
-          "sha256": "2101c5116cc5b0f1f6c7638bb498b848e1fcd3f1f985f25dd3b674aa73cb3d79"
+          "bytes": 158179,
+          "sha256": "e28b0de4b2c8deef12e0df64232f1feb23f7d29ae68ddc12328e0c47e42e940c"
         },
         {
           "path": "sdk.ts",
-          "bytes": 70373,
-          "sha256": "7b12b535622b129623b2d98536b1d448d8e23c0320b401a9129e6f7d07657b52"
+          "bytes": 71154,
+          "sha256": "b429851e8bded172ac1d8e8637e247c2bb343f5e16fcb38d0e007c65e6fae5fd"
         },
         {
           "path": "skills/customers/SKILL.md",
@@ -614,8 +614,8 @@
         },
         {
           "path": "src/harbor/__init__.py",
-          "bytes": 158033,
-          "sha256": "2101c5116cc5b0f1f6c7638bb498b848e1fcd3f1f985f25dd3b674aa73cb3d79"
+          "bytes": 158179,
+          "sha256": "e28b0de4b2c8deef12e0df64232f1feb23f7d29ae68ddc12328e0c47e42e940c"
         },
         {
           "path": "src/harbor/py.typed",
@@ -649,8 +649,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "27febec250ebac7ba1652707127166f352e3e40327eedd30281b16ba4381b71a",
-        "proofSha256": "dee403a618952c4d052000b121a817590ba60908855ac68b02b85df12dfd83db",
+        "artifactManifestSha256": "7a2003dbb5ee911d19f0d541cdbc59ff0b07b98a2d8892f39bdd08b7f20a8f3b",
+        "proofSha256": "4f257caa56484526d594f7835bc2bbf9ab9bfa3c4bd686715abe741263835ac6",
         "report": {
           "format": 1,
           "ok": true,
@@ -791,9 +791,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "9cc12cb70fb194d0d29657c7e2e076473c354ed261e86058f866b3e8137dfea0",
-              "pypi/harbor-0.1.0-py3-none-any.whl": "087562f6d47e060c6b959b514dfc2cbeb2ca23ea001cc43dc22ab855de6ef8f2",
-              "pypi/harbor-0.1.0.tar.gz": "32ab7f9e23b14890435ca7a5086a296b62332d6e1e49ef90c985bf65102f32f7"
+              "npm/harbor-0.1.0.tgz": "38d5f3cc347526b3c155debe3b81b4c00262445b12c39180798f91f8630e18ae",
+              "pypi/harbor-0.1.0-py3-none-any.whl": "a549416039f00c29324bb69fc94ad364c479f8f006a99c7bf5b3579911a54ca6",
+              "pypi/harbor-0.1.0.tar.gz": "382c101274fbc54a7299ee64d37dc14c12d47186c749781bcb4897c6e028da98"
             }
           }
         }
@@ -812,7 +812,7 @@
       "manifests": {
         "generatedLockSha256": "e9c026de2702446836eb36970c9562a57e5da9fb75c1a7ce7df976c5e58e76cf",
         "surfaceManifestSha256": "faf589b14934f92b64bdd5978b4220e3e824f7e3c0595293bb4a3f7f13fc85b4",
-        "artifactManifestSha256": "a8d1139f6ae3e6295e035445e49769008e066f2c8a6f7850775ce3aee97a1fb5"
+        "artifactManifestSha256": "bf6d2129c1d77aee7bab1e63fc88841ba06278cf2e31aa6089281341903787c8"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -868,7 +868,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6537,
-          "sha256": "a8d1139f6ae3e6295e035445e49769008e066f2c8a6f7850775ce3aee97a1fb5"
+          "sha256": "bf6d2129c1d77aee7bab1e63fc88841ba06278cf2e31aa6089281341903787c8"
         },
         {
           "path": "bin/harbor.mjs",
@@ -912,8 +912,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 64868,
-          "sha256": "402c01e66ce1b31591d498dfed5565ae8524bcbd79c88b3079d12842637757a4"
+          "bytes": 65834,
+          "sha256": "701951179b641697e2992ab5c773c2532e113b17d95abae5d5655ccadeb9dc83"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -927,8 +927,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 63316,
-          "sha256": "84396c11b2d6364e1c1f5652c46c11514660f333f57015be064f6fb87ca49222"
+          "bytes": 64282,
+          "sha256": "adc2a45fb8a5d2edde5b58d74f7dbf1310a6b5cd2b060e48379881f15c00f189"
         },
         {
           "path": "ir.json",
@@ -997,13 +997,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 163790,
-          "sha256": "b54f5f7f4c3bc94352636d31b21ec3b4585447e73825a19b2d6697ec83be7856"
+          "bytes": 163936,
+          "sha256": "c3f4252bb51dab4ab9c2e8252354bcb294cdf50f007382c4d9963ef7c5b23153"
         },
         {
           "path": "sdk.ts",
-          "bytes": 71702,
-          "sha256": "9f3557cc514e6a6820aca688d8e218e6e9f3bdf6936252a4c658820d9849147e"
+          "bytes": 72483,
+          "sha256": "78800676377f0ae7dab9f3ef444310ba6c956d51069111751f54f9d70c5ff12a"
         },
         {
           "path": "skills/customers/SKILL.md",
@@ -1027,8 +1027,8 @@
         },
         {
           "path": "src/harbor/__init__.py",
-          "bytes": 163790,
-          "sha256": "b54f5f7f4c3bc94352636d31b21ec3b4585447e73825a19b2d6697ec83be7856"
+          "bytes": 163936,
+          "sha256": "c3f4252bb51dab4ab9c2e8252354bcb294cdf50f007382c4d9963ef7c5b23153"
         },
         {
           "path": "src/harbor/py.typed",
@@ -1062,8 +1062,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "a8d1139f6ae3e6295e035445e49769008e066f2c8a6f7850775ce3aee97a1fb5",
-        "proofSha256": "5136ec931200bd31bf0033634632c6ccde9e33775012af3e4c5dc4b37a73f519",
+        "artifactManifestSha256": "bf6d2129c1d77aee7bab1e63fc88841ba06278cf2e31aa6089281341903787c8",
+        "proofSha256": "1073dd3dd7c95058f4ebc7bb8f1ce7153986bbd01bdd375b4519532264adcd28",
         "report": {
           "format": 1,
           "ok": true,
@@ -1204,9 +1204,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "9e1acc8c3bbfb4ccf04717446f5b1a94eada576f4362d6466f4e72fda0f5d88f",
-              "pypi/harbor-0.1.0-py3-none-any.whl": "2e9dca99c8047e9a1d0ab55a2e7208b5bac4a83a6b6e1427212812ec1ff25db9",
-              "pypi/harbor-0.1.0.tar.gz": "7d687310c6d85ff7486c7e5bd2097c98c64eac246acec46860960184c2f50022"
+              "npm/harbor-0.1.0.tgz": "2e7dba2c0e6e4264568f84626dc06424af3f2a1af7668eff5f0b141b08885940",
+              "pypi/harbor-0.1.0-py3-none-any.whl": "9dafa55440d9001f66f7ac6a5281e66ed80a1438e7232e793c78c6eff6c583c0",
+              "pypi/harbor-0.1.0.tar.gz": "d0a4bc414b07101bd84a38c5459748c4578e7022aefccea1c86647a15d2820a3"
             }
           }
         }
@@ -1225,7 +1225,7 @@
       "manifests": {
         "generatedLockSha256": "db52781fe824a920b60cb153fd94d5637b02f1b2e13190b956a4e16c535a37b4",
         "surfaceManifestSha256": "0231af155b31ef3951d4e6c31232f165afd672668ed364fd591c7e877f6b982a",
-        "artifactManifestSha256": "39970d103646f2b86f3fdd35ac8e4f88d60d330a50a46ca9fd4a6732559fabde"
+        "artifactManifestSha256": "1d3096ffdf5dd4058752d44b414cbea48a1315c9f881f2ec6e2ba2f320629e81"
       },
       "operationIds": [
         "GET /v4/anime/{id} getAnime"
@@ -1269,7 +1269,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6046,
-          "sha256": "39970d103646f2b86f3fdd35ac8e4f88d60d330a50a46ca9fd4a6732559fabde"
+          "sha256": "1d3096ffdf5dd4058752d44b414cbea48a1315c9f881f2ec6e2ba2f320629e81"
         },
         {
           "path": "bin/jikan.mjs",
@@ -1313,8 +1313,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 46230,
-          "sha256": "6b38c406374e62e9e4e173cffabd2ca7a30cd991c6cd87cdc47036cb08b83b72"
+          "bytes": 47196,
+          "sha256": "d799e573bef353d27abdc4bf01f18af5968ff9b39f38866fb896bae4297a385a"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -1328,8 +1328,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 44879,
-          "sha256": "b0ff4383f4bbdf677c8b38f8dca0b1ddcbd40ce5dce99c12c7031e81ef73d7a0"
+          "bytes": 45845,
+          "sha256": "5ea8416731959ac28f52b73ed5d85349ebbe52563fba9ee9e0e9aa48031910a3"
         },
         {
           "path": "ir.json",
@@ -1398,13 +1398,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 74651,
-          "sha256": "a568ff6d3d9683fb0c1a23b1026c9404e809fb752804292a959999e2896594d3"
+          "bytes": 74797,
+          "sha256": "a6cfaa956acb0a15a9e7be74cee848da85ad7375f7ec590ee1e896f96bdd768b"
         },
         {
           "path": "sdk.ts",
-          "bytes": 47109,
-          "sha256": "28da4fa38b980f96f802558413f8df304e641fc0371a05d71696f713aa23a76e"
+          "bytes": 47890,
+          "sha256": "c6a1a09ab1a0f74fabed2698d1ce420c49c6196755fbd0ff12093206e868f1fc"
         },
         {
           "path": "skills/anime/SKILL.md",
@@ -1413,8 +1413,8 @@
         },
         {
           "path": "src/jikan/__init__.py",
-          "bytes": 74651,
-          "sha256": "a568ff6d3d9683fb0c1a23b1026c9404e809fb752804292a959999e2896594d3"
+          "bytes": 74797,
+          "sha256": "a6cfaa956acb0a15a9e7be74cee848da85ad7375f7ec590ee1e896f96bdd768b"
         },
         {
           "path": "src/jikan/py.typed",
@@ -1448,8 +1448,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "39970d103646f2b86f3fdd35ac8e4f88d60d330a50a46ca9fd4a6732559fabde",
-        "proofSha256": "f019074c180c87bc664728b3512ac5b2d92ca6cd0bb5d83d89e3bbf296bff890",
+        "artifactManifestSha256": "1d3096ffdf5dd4058752d44b414cbea48a1315c9f881f2ec6e2ba2f320629e81",
+        "proofSha256": "8d12c7b49f8cd84f8e36d88f1f7c96755d3e2012dac7c14dfcf0498378832209",
         "report": {
           "format": 1,
           "ok": true,
@@ -1590,9 +1590,9 @@
             "pythonWheel": "pypi/jikan-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/jikan-0.1.0.tar.gz",
             "sha256": {
-              "npm/jikan-0.1.0.tgz": "68edfb46c1b4661332d266f565a72e72d9d02da0cac9392da9a6b97d8dad728a",
-              "pypi/jikan-0.1.0-py3-none-any.whl": "f0daed331ff5fd30994566a879faff4dd04bcca25bbbf60f842e4b075f44a145",
-              "pypi/jikan-0.1.0.tar.gz": "66395847171dc248e1b2006d6ae2b7b7aa2c35593b47d0fa0394acfc5d3499f1"
+              "npm/jikan-0.1.0.tgz": "1eeae936e5c834f1cce0337b73b583528681e294d4080a5797a8c7354674e1c1",
+              "pypi/jikan-0.1.0-py3-none-any.whl": "9f10286286d3ec1f2827053746dd69ac509a5ce646621828790eb8b60f5d1134",
+              "pypi/jikan-0.1.0.tar.gz": "3664488fab7967f790ad86d16a4fa54d40664023454be411f9c6a6547bfa809a"
             }
           }
         }
@@ -1611,7 +1611,7 @@
       "manifests": {
         "generatedLockSha256": "82c866170cc63764ab326380ab10a04e697e3eeb4e6e04e1778e00242bbe6494",
         "surfaceManifestSha256": "c358acbae28244963f4dfcaeb82e297e4b118c1fb1447ad18342ff94eb338d59",
-        "artifactManifestSha256": "b770886dadefa736b3d3ecf2a088b5acafd265ded85feba76b108581a5e2c9bc"
+        "artifactManifestSha256": "7ef33f37a44f098e38b35688cb4607e635283cb67d3614c04475fa11b4d01911"
       },
       "operationIds": [
         "GET /users/{id} getUser"
@@ -1655,7 +1655,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6044,
-          "sha256": "b770886dadefa736b3d3ecf2a088b5acafd265ded85feba76b108581a5e2c9bc"
+          "sha256": "7ef33f37a44f098e38b35688cb4607e635283cb67d3614c04475fa11b4d01911"
         },
         {
           "path": "bin/whop.mjs",
@@ -1699,8 +1699,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 46914,
-          "sha256": "85f4895066f7d556ce261770627b903998d2ea0803cade7f625702c2a6bf17ef"
+          "bytes": 47880,
+          "sha256": "36ff561a01af5dde1230cac498e7a11df441386eb2fee15eea35a1062f78a6f5"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -1714,8 +1714,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 45566,
-          "sha256": "52a5235e47d3e473413c6861d6a694aa168e7190301a62bef212f4acf8fa3500"
+          "bytes": 46532,
+          "sha256": "c70703c1a1cfed3449d6d9ff78d5a78c5b090efef747850215c2586ab8307861"
         },
         {
           "path": "ir.json",
@@ -1784,13 +1784,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 76306,
-          "sha256": "2b07c78307352eb7166343e913349fff817ef80a327d5bd4759db842286253b3"
+          "bytes": 76452,
+          "sha256": "e8b5c88758454b2d2d8e1747de53b556665e372623c7ca96ca6e03a2c7fecffb"
         },
         {
           "path": "sdk.ts",
-          "bytes": 47925,
-          "sha256": "2f65f7ba75b6995d8c18c704a45957c768ab267049885b3e016f9350fcbac267"
+          "bytes": 48706,
+          "sha256": "4bb9ddc94406126196f9b47ccb3f208007db9cffb7d5a04ee28ba545b0bbcd6b"
         },
         {
           "path": "skills/users/SKILL.md",
@@ -1799,8 +1799,8 @@
         },
         {
           "path": "src/whop/__init__.py",
-          "bytes": 76306,
-          "sha256": "2b07c78307352eb7166343e913349fff817ef80a327d5bd4759db842286253b3"
+          "bytes": 76452,
+          "sha256": "e8b5c88758454b2d2d8e1747de53b556665e372623c7ca96ca6e03a2c7fecffb"
         },
         {
           "path": "src/whop/py.typed",
@@ -1834,8 +1834,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "b770886dadefa736b3d3ecf2a088b5acafd265ded85feba76b108581a5e2c9bc",
-        "proofSha256": "837bbf76fb85ffce72898ce33c0b06a0e0970cfe9288c048646f513aa1b4a034",
+        "artifactManifestSha256": "7ef33f37a44f098e38b35688cb4607e635283cb67d3614c04475fa11b4d01911",
+        "proofSha256": "d9a541f97669535375c51118c216695d62f785fb5683264bd1c68636e9b10b9c",
         "report": {
           "format": 1,
           "ok": true,
@@ -1976,9 +1976,9 @@
             "pythonWheel": "pypi/whop-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/whop-0.1.0.tar.gz",
             "sha256": {
-              "npm/whop-0.1.0.tgz": "9783bfaf86ade5d5e6241085f206fee7ff865026949c48ee973f01bc0815475a",
-              "pypi/whop-0.1.0-py3-none-any.whl": "3ce5e45fb57389338db15ce94e72f150bf014c95ec058202020016840870d4aa",
-              "pypi/whop-0.1.0.tar.gz": "3017d8bf16d11c1b9e460606dc579ebd78dfe2d4232f8c6e0df0fee5b17eb764"
+              "npm/whop-0.1.0.tgz": "57956bd68ddcf3edeb28f721209c857dae435ebf65a850e590637fda9511f32a",
+              "pypi/whop-0.1.0-py3-none-any.whl": "238d6e3583fcc42e47836b3711c794bcebbea3630a92ded6140fbe00928c74ba",
+              "pypi/whop-0.1.0.tar.gz": "491bb9361704f10f3c0abfee011258b2c9084ef043e073a34759bf3743646f4c"
             }
           }
         }
@@ -1997,7 +1997,7 @@
       "manifests": {
         "generatedLockSha256": "430af3d99ae4fa7c60ffafe843a128ee88a6023319f44c5dfd6bce8b50a61fd8",
         "surfaceManifestSha256": "b634a831a6340fd276cfe434ba00f63b7b909427767c659350c96bb99bb2e78c",
-        "artifactManifestSha256": "c948c7dcc09618ecb841f62284b7196ab3643fd4301973f0e3c9dec35d29b45d"
+        "artifactManifestSha256": "dd9f6953e09b6202453bc478b4f5da7440b028756e83a9266147ee1d905d4666"
       },
       "operationIds": [
         "DELETE /users/{id} deleteUser",
@@ -2045,7 +2045,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6055,
-          "sha256": "c948c7dcc09618ecb841f62284b7196ab3643fd4301973f0e3c9dec35d29b45d"
+          "sha256": "dd9f6953e09b6202453bc478b4f5da7440b028756e83a9266147ee1d905d4666"
         },
         {
           "path": "bin/widget.mjs",
@@ -2089,8 +2089,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 49654,
-          "sha256": "0796b8ea7f6b95950bfd94d2ad6fb8831c32cad38bd6921a12319eee28f9731f"
+          "bytes": 50620,
+          "sha256": "3dc7d963fc6bf131d2a682bd20e8bef685bc18cacc7548c004bbc889482d200b"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -2104,8 +2104,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 48300,
-          "sha256": "bb4c4102b32b9b7a47ea79a61502906a3c381dd5d6c87d008f8b631a69938bbe"
+          "bytes": 49266,
+          "sha256": "595bfcaff5c0148a9cb5232df0249ebe1a2c744a89e7bcdc5fb23b1137654d4a"
         },
         {
           "path": "ir.json",
@@ -2174,13 +2174,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 99516,
-          "sha256": "eabb4cbdab2ba74fb0e51df2b3389b8aaa5486b62e2469c3c1fd787b8838b308"
+          "bytes": 99662,
+          "sha256": "27876640b53cea78d07bc473c18fc9e9a899a1b0e4c5e3840988ee7c6a801138"
         },
         {
           "path": "sdk.ts",
-          "bytes": 52041,
-          "sha256": "5f577e4b626e4783e8b9f551c439b607dc955b3c4b1dc3d2417a4b2a62080430"
+          "bytes": 52822,
+          "sha256": "0f9b8350fae5a51f794c670ad520598e4ad17fae45857e5f3684f03fc891fa4c"
         },
         {
           "path": "skills/users/SKILL.md",
@@ -2189,8 +2189,8 @@
         },
         {
           "path": "src/widget/__init__.py",
-          "bytes": 99516,
-          "sha256": "eabb4cbdab2ba74fb0e51df2b3389b8aaa5486b62e2469c3c1fd787b8838b308"
+          "bytes": 99662,
+          "sha256": "27876640b53cea78d07bc473c18fc9e9a899a1b0e4c5e3840988ee7c6a801138"
         },
         {
           "path": "src/widget/py.typed",
@@ -2224,8 +2224,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "c948c7dcc09618ecb841f62284b7196ab3643fd4301973f0e3c9dec35d29b45d",
-        "proofSha256": "28f7de2fb229e747f1b5a8300f8ddc4ef174f3275dc901685e7d5cd2ea49f9cd",
+        "artifactManifestSha256": "dd9f6953e09b6202453bc478b4f5da7440b028756e83a9266147ee1d905d4666",
+        "proofSha256": "9c5e837bf8c93c99ddba873763f8dda081257a6461f5151d200d3d9ca4a2d36f",
         "report": {
           "format": 1,
           "ok": true,
@@ -2366,9 +2366,9 @@
             "pythonWheel": "pypi/widget-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/widget-0.1.0.tar.gz",
             "sha256": {
-              "npm/widget-0.1.0.tgz": "f179d00523fa2c938633588f9f9fd1b95f3b8b4f82683ea0415168f66022f71f",
-              "pypi/widget-0.1.0-py3-none-any.whl": "f7cf779ed9e800da6ed66c7c770c5bdc20338dcea8e71e4913c257caea906a5f",
-              "pypi/widget-0.1.0.tar.gz": "a6321f193fa52d2659c6aae23d91d849b1b2e038c3fa540e71c8685b2f7a8808"
+              "npm/widget-0.1.0.tgz": "6a7d2f87616f2f46d7ac754e6811d3407ce85958453b7cb7464e11dfc621d8f3",
+              "pypi/widget-0.1.0-py3-none-any.whl": "4367973b445b887ede19c70237128aa13df33e15cd80075ff5193e154e435b19",
+              "pypi/widget-0.1.0.tar.gz": "def1de2b452ba3ccd4592f49ba26f1e6d3fc0a5ae7dab3bfcf7b74924cdf796a"
             }
           }
         }
@@ -2387,7 +2387,7 @@
       "manifests": {
         "generatedLockSha256": "beacca0da1efa63f35402ff81d6d5f4206e8216038590c437faf1a482b4d7627",
         "surfaceManifestSha256": "1af9b72738885e77229f058e4a2a1cb391d3034a87e457000684f963b656e311",
-        "artifactManifestSha256": "9d3d2446364293f3fd486f7e7c8a3a26cf21e1c7614e7148db024fce4bf8e453"
+        "artifactManifestSha256": "115dbcee563ba7d97ce141068f2147d92fab95a8ca9c843b8dbfcef56d6738a2"
       },
       "operationIds": [
         "GET /notes listNotes",
@@ -2433,7 +2433,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6065,
-          "sha256": "9d3d2446364293f3fd486f7e7c8a3a26cf21e1c7614e7148db024fce4bf8e453"
+          "sha256": "115dbcee563ba7d97ce141068f2147d92fab95a8ca9c843b8dbfcef56d6738a2"
         },
         {
           "path": "bin/cold-notes.mjs",
@@ -2477,8 +2477,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 47837,
-          "sha256": "41adafc3a928ff031dcb076360ac79410b2c5cbeb6f5fae8373b9334fc42fba7"
+          "bytes": 48803,
+          "sha256": "64664a46883a3a08f9d90b3e4aafd94602a4ba76d7ee8f62da30dd639787e694"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -2492,8 +2492,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 46474,
-          "sha256": "daf1304cc4055b0321774f9b0cb043451aa878a630da96c25ecaaba2d42eaf3a"
+          "bytes": 47440,
+          "sha256": "66e9a28beb53757fd0a734995ee686232bf74443aa7ef228a5d1679472693cd3"
         },
         {
           "path": "ir.json",
@@ -2562,13 +2562,13 @@
         },
         {
           "path": "sdk.py",
-          "bytes": 85558,
-          "sha256": "d536b10286f0a331b48c7e29e2b98ea74443c47bde3449b90fc49f75ba290966"
+          "bytes": 85704,
+          "sha256": "4fcfca69e85eda29e6036faa891b87d452b46fb82ac882079a7af192dcf2e045"
         },
         {
           "path": "sdk.ts",
-          "bytes": 49323,
-          "sha256": "c9f52b4b5fe9821c6fae6e915a12a514c5a571ae636aca833369ae40b4f5dfc5"
+          "bytes": 50104,
+          "sha256": "c4dc3103fbf32f5d0b231b1d372f404c51707d70053d351e1d4046ec5ad26487"
         },
         {
           "path": "skills/notes/SKILL.md",
@@ -2577,8 +2577,8 @@
         },
         {
           "path": "src/cold_notes/__init__.py",
-          "bytes": 85558,
-          "sha256": "d536b10286f0a331b48c7e29e2b98ea74443c47bde3449b90fc49f75ba290966"
+          "bytes": 85704,
+          "sha256": "4fcfca69e85eda29e6036faa891b87d452b46fb82ac882079a7af192dcf2e045"
         },
         {
           "path": "src/cold_notes/py.typed",
@@ -2612,8 +2612,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "9d3d2446364293f3fd486f7e7c8a3a26cf21e1c7614e7148db024fce4bf8e453",
-        "proofSha256": "8c1a8f887aa3317696b8a1e0b224a555e3873b05ec6b51d3a8c3b15ab7db57b7",
+        "artifactManifestSha256": "115dbcee563ba7d97ce141068f2147d92fab95a8ca9c843b8dbfcef56d6738a2",
+        "proofSha256": "39f35a96bcc5fcd1663ec1a35cec64edaf4162d1f2f2053980ada705cc23e3c5",
         "report": {
           "format": 1,
           "ok": true,
@@ -2754,9 +2754,9 @@
             "pythonWheel": "pypi/cold_notes-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/cold_notes-0.1.0.tar.gz",
             "sha256": {
-              "npm/cold-notes-0.1.0.tgz": "155730a16ba5a8fda32e3d420a652272abeeb8f0df7ec42038ad34b8941d1e15",
-              "pypi/cold_notes-0.1.0-py3-none-any.whl": "93825346c622a8ca44c0e1cfba046c3c66e9de5c2098341f07918529ec06bae6",
-              "pypi/cold_notes-0.1.0.tar.gz": "59d255b977291c594d93a06fd2023b267c58c1b18ea41b54d98f6932a83c76d8"
+              "npm/cold-notes-0.1.0.tgz": "315b60a38f958349689095568282d9e06f42067c45004d97971277eb9347395a",
+              "pypi/cold_notes-0.1.0-py3-none-any.whl": "621b7402394f416800d6d08e60736763a5c96a63f254d654c4d63e7fd4f39e56",
+              "pypi/cold_notes-0.1.0.tar.gz": "c6d0ed156576d62d0968faea9400e281cb2b8273387dfc988ca50712c869d9ee"
             }
           }
         }
