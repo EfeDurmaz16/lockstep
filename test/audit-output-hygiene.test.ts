@@ -193,7 +193,17 @@ describe("audit output hygiene", () => {
       .filter((name) => name.startsWith(pythonPrefix) || name.startsWith(generatedPrefix))
       .sort();
     expect(after).toEqual(before);
-  });
+
+    const waived = await runAudit({
+      name: "Range",
+      mode: "static",
+      spec: specPath,
+      overlay: { waiveOmissions: ["POST /jobs"] },
+    });
+    expect(waived.waivedOmissions).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+  }, 120_000);
 
   it("uses the run clock instead of a hard-coded audit date", async () => {
     const root = mkdtempSync(join(tmpdir(), "lockstep-audit-date-"));
