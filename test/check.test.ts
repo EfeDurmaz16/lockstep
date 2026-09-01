@@ -25,7 +25,15 @@ describe("local check", () => {
       expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
       expect(report.findings).toBe(0);
       expect(report.claims.map((row) => `${row.id}:${row.ok}`)).toEqual(["1:true", "2:true", "3:true", "4:true"]);
-      expect(formatCheck(report)).not.toContain("harbor_test_should_not_leak");
+      const output = formatCheck(report);
+      expect(output).toContain("Sampled checks");
+      expect(output).toContain("Check 1 generated SDKs match HTTP on proposed runnable scenarios");
+      expect(output).toContain("Check 2 selected CLI JSON calls match the SDK");
+      expect(output).toContain("Check 3 selected direct mcp.ts execute calls match the SDK");
+      expect(output).toContain("Check 4 generated README examples match documented JSON");
+      expect(output).not.toContain("\nClaims\n");
+      expect(output).not.toContain("Claim 1 SDK equals HTTP");
+      expect(output).not.toContain("harbor_test_should_not_leak");
     } finally {
       if (previous === undefined) delete process.env.LOCKSTEP_TOKEN;
       else process.env.LOCKSTEP_TOKEN = previous;
@@ -73,9 +81,9 @@ paths:
     expect(report.ok).toBe(false);
     expect(claim1).toEqual({
       id: "1",
-      title: "SDK equals HTTP",
+      title: "generated SDKs match HTTP on proposed runnable scenarios",
       ok: false,
-      detail: "0 runnable scenarios from 1 proposed; SDK equals HTTP was not exercised",
+      detail: "0 runnable scenarios from 1 proposed; the SDK-vs-HTTP sample was not exercised",
     });
   });
 
@@ -149,6 +157,10 @@ paths:
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
     expect(text).toContain("POST /jobs - success response range 2XX is not supported; exact success status required");
     expect(text).toContain("not run because the IR is incomplete");
+    expect(text).toContain("Sampled checks");
+    expect(text).toContain("Check 1 generated SDKs match HTTP on proposed runnable scenarios");
+    expect(text).not.toContain("\nClaims\n");
+    expect(text).not.toContain("Claim 1 SDK equals HTTP");
     expect(text).toContain("Result: FAIL");
   });
 

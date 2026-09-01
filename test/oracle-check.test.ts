@@ -277,8 +277,13 @@ describe("oracle conformance mode", () => {
     expect(report.ok).toBe(false);
     expect(report.inconclusive).toBe(true);
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
-    expect(report.lines.join("\n")).toContain("Oracle not contacted");
-    expect(report.lines.join("\n")).toContain(
+    const output = report.lines.join("\n");
+    expect(output).toContain("Oracle not contacted");
+    expect(output).toContain("Sampled checks");
+    expect(output).toContain("generated SDKs match the independent oracle on covered GETs");
+    expect(output).not.toContain("\nClaims\n");
+    expect(output).not.toContain("SDK equals the independent oracle");
+    expect(output).toContain(
       "POST /jobs - success response range 2XX is not supported; exact success status required",
     );
   });
@@ -303,6 +308,10 @@ describe("oracle conformance mode", () => {
     expect(byId?.ok).toBe(true);
     const list = report.votes.find((vote) => vote.operationId.includes("listThings"));
     expect(list?.ok).toBe(true);
+    const output = report.lines.join("\n");
+    expect(output).toContain("generated SDKs match the independent oracle on covered GETs");
+    expect(output).toContain("generated reference-server reads match the independent oracle where comparable");
+    expect(output).not.toContain("SDK equals the independent oracle");
   }, 40_000);
 
   it("points --emulate at --against when the emulate peer is not installed", async () => {
