@@ -4086,8 +4086,8 @@ function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   ].join(" ");
 }
 
-function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
-  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
+function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>, schemas: Record<string, Schema>, naming?: NamingOverlay): string {
+  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
   const lines = [ns, ""];
   for (const op of resource.operations) {
     const verb = aliasName(aliasesMap, resource, op);
@@ -4107,7 +4107,7 @@ function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>, sc
   return lines.join("\n");
 }
 
-function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
+function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
   const lines = [
     `${api.name} CLI`,
     "",
@@ -4128,7 +4128,7 @@ function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>): string {
   ];
   for (const resource of api.resources) {
     const verbs = resource.operations.map((op) => aliasName(aliasesMap, resource, op)).join(", ");
-    const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
+    const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
     lines.push(`  ${ns.padEnd(16)} ${verbs}`);
   }
   return lines.join("\n");
@@ -4165,10 +4165,10 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
   const resourceHelp = Object.fromEntries(
     api.resources.map((resource) => [
       resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
-      cliResourceHelp(resource, aliasesMap, api.schemas),
+      cliResourceHelp(resource, aliasesMap, api.schemas, naming),
     ]),
   );
-  const rootHelp = cliRootHelp(api, aliasesMap);
+  const rootHelp = cliRootHelp(api, aliasesMap, naming);
 
   const switchCases = commands.map((cmd) => {
     const args = cmd.pathParams
@@ -5753,15 +5753,17 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
   return `${lines.join("\n")}\n`;
 }
 
-function generateSkill(resource: Resource, aliasesMap: Map<string, string>): string {
+function generateSkill(resource: Resource, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
+  // The advertised command must match the dispatcher, overlay renames included.
+  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
   const ops = resource.operations
     .map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
       const headers = op.headerParams.map((param) => param.name).join(", ");
-      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
+      return `- \`${ns} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
     })
     .join("\n");
-  return `# ${resource.name}
+  return `# ${ns}
 
 Use this command family when the task is about ${resource.singular} records.
 
@@ -5772,8 +5774,10 @@ Do not invent identifiers. If a required path parameter is missing, ask.
 `;
 }
 
-function generateCodeModeSkill(api: ApiIR): string {
-  const names = api.resources.map((resource) => resource.name);
+function generateCodeModeSkill(api: ApiIR, naming?: NamingOverlay): string {
+  const names = api.resources.map((resource) =>
+    resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
+  );
   const shown = names.slice(0, 40).join(", ");
   const more = names.length > 40 ? `, and ${names.length - 40} more` : "";
   return `# ${api.name} code mode
@@ -6282,10 +6286,10 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const skillIds = methodIds(api, "js", sanitize);
   const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds, naming);
   if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
-    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api);
+    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api, naming);
   } else {
     for (const resource of api.resources) {
-      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases);
+      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases, naming);
     }
   }
   return { files };
