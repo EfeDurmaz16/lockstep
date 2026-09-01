@@ -72,7 +72,7 @@ scenarios: ./scenarios/proposed.yaml
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
-| `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
+| `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |

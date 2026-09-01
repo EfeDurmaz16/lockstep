@@ -143,12 +143,13 @@ describe("classic MCP mode", () => {
     expect(() => generateSurfaces(fatIr(40))).not.toThrow();
   });
 
-  it("keeps code mode flat and applies the cap only to classic tool definitions", () => {
+  it("keeps code mode flat, caps its search results, and caps classic tool definitions", () => {
     const code = generateSurfaces(fatIr(40)).files["mcp.ts"] ?? "";
     const codeCatalog = JSON.parse(code.match(/export const catalog = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
     const codeTools = JSON.parse(code.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
     expect(codeCatalog).toHaveLength(40);
     expect(codeTools).toHaveLength(2);
+    expect(code).toContain("value.slice(0, 15)");
 
     const classic = generateSurfaces(fatIr(15), { mcpMode: "classic" }).files["mcp.ts"] ?? "";
     const classicTools = JSON.parse(classic.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];

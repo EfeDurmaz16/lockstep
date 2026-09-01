@@ -3621,7 +3621,7 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
   return [
     {
       name: "search",
-      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
+      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need; at most ${MCP_CLASSIC_MAX} rows come back per call. The full catalog never enters the model context.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -3872,7 +3872,10 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
 }
 
 export async function search(code: string): Promise<unknown> {
-  return runInWorker("search", code);
+  const value = await runInWorker("search", code);
+  // The 15-row cap is shared with classic mode: an agent never loads an
+  // unbounded operation list into its context through this tool.
+  return Array.isArray(value) ? value.slice(0, ${MCP_CLASSIC_MAX}) : value;
 }
 
 export async function execute(code: string): Promise<unknown> {
@@ -4104,7 +4107,7 @@ function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?:
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : "Code-mode dispatch exposes two tool definitions, `search` and `execute`, over the full catalog. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 ${graphql ? "\nThis GraphQL source is copied as `openapi.yaml`. Rename it to `schema.graphql`, and restore `api.spec: ./schema.graphql` after every generation. Pass `schema.graphql` to generated commands and CI.\n" : ""}
@@ -4700,7 +4703,7 @@ function generateDocs(api: ApiIR): string {
     lines.push("");
   }
   if (compact) {
-    lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module with two tool definitions, `search` and `execute`, over the full catalog. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
+    lines.push("## Agents", "", `Generated \`mcp.ts\` is a code-mode dispatch module with two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.`, "");
   }
   return `${lines.join("\n")}\n`;
 }
