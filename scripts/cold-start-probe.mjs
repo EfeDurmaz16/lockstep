@@ -92,7 +92,7 @@ function normalizedAbsolute(raw, label, mustExist = true) {
   } else {
     const parent = dirname(normalized);
     if (!existsSync(parent) || lstatSync(parent).isSymbolicLink()) fail(`${label} parent must exist and must not be a symlink`);
-    return resolve(realpathSync(parent), normalized.slice(parent.length + 1));
+    return resolve(realpathSync(parent), relative(parent, normalized));
   }
 }
 
