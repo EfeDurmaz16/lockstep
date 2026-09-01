@@ -508,9 +508,17 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
           ? ok("sdk/py.typed")
           : bad("no sdk/py.typed inside the import package");
       }
-      return walkFiles(ctx.root).some((name) => name.includes("/") && name.endsWith("/py.typed"))
-        ? ok("py.typed inside an import package")
-        : bad("no py.typed inside an import package");
+      {
+        // A marker under docs/ or a fixture types nothing. It counts only when it
+        // sits beside Python modules, which is where an installer looks for it.
+        const names = walkFiles(ctx.root);
+        const typed = names.some((name) => {
+          if (!name.endsWith("/py.typed")) return false;
+          const dir = name.slice(0, -"py.typed".length);
+          return names.some((sibling) => sibling.startsWith(dir) && sibling.endsWith(".py"));
+        });
+        return typed ? ok("py.typed inside an import package") : bad("no py.typed inside an import package");
+      }
     case "PKG-06":
       return has(ctx.docs + ctx.ts, /adapters\/node|Missing adapter/)
         ? bad("required adapter side-effect import")
