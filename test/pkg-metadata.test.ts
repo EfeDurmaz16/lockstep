@@ -104,6 +104,14 @@ describe("artifact delivery metadata", () => {
     expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("dual ESM and CJS compiled exports");
   });
 
+  it("scores PKG-05 from the packaged py.typed beside the module", () => {
+    const { files } = harborFiles();
+    const root = mkdtempSync(join(tmpdir(), "lockstep-pkg-pytyped-"));
+    delete files["py.typed"];
+    writeGenerated(root, files);
+    expect(scoreDirectory(root, { house: true }).results.find((row) => row.id === "PKG-05")).toMatchObject({ status: "pass", detail: "py.typed" });
+  });
+
   it("rejects a source-only root export", () => {
     const { files } = harborFiles();
     const root = mkdtempSync(join(tmpdir(), "lockstep-pkg-source-"));

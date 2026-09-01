@@ -170,8 +170,14 @@ function loadText(root: string): Record<string, string> {
   return out;
 }
 
-function hasNestedFile(root: string, name: string): boolean {
-  return walkFiles(root).some((path) => path === name || path.endsWith(`/${name}`));
+/** walkFiles only yields text sources, so marker files such as py.typed need
+ * their own walk. */
+function hasNestedFile(root: string, name: string, depth = 0): boolean {
+  if (depth > 7 || !existsSync(root)) return false;
+  return readdirSync(root, { withFileTypes: true }).some((entry) =>
+    entry.isDirectory()
+      ? !entry.name.startsWith(".") && !SKIP_DIR.has(entry.name) && hasNestedFile(join(root, entry.name), name, depth + 1)
+      : entry.name === name);
 }
 
 function joinMatching(files: Record<string, string>, test: (name: string) => boolean): string {
