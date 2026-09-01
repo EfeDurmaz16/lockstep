@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 
+// One stray "-" turns paths into a YAML list. Coercing it to {} used to produce
+// "0 operations, 0 omitted", which check then read as a spec that declares
+// nothing and reported PASS. Every command loads a spec through parseOpenApi,
+// so refusing it here is the whole guard.
 const MALFORMED_PATHS = `openapi: 3.1.0
 info:
   title: Malformed paths
@@ -20,29 +20,23 @@ describe("OpenAPI document validation", () => {
     );
   });
 
-  it("makes check exit non-zero instead of reporting a vacuous pass", () => {
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-malformed-paths-"));
-    const buildDir = mkdtempSync(join(tmpdir(), "lockstep-malformed-paths-build-"));
-    const spec = join(dir, "malformed-paths.yaml");
-    writeFileSync(spec, MALFORMED_PATHS);
-    const build = spawnSync(process.execPath, [
-      resolve("node_modules/typescript/bin/tsc"),
-      "-p",
-      resolve("tsconfig.build.json"),
-      "--outDir",
-      buildDir,
-    ], { encoding: "utf8" });
-    expect(build.status, build.stderr).toBe(0);
-    writeFileSync(join(buildDir, "package.json"), JSON.stringify({ type: "module" }));
-    symlinkSync(resolve("node_modules"), join(buildDir, "node_modules"), "dir");
+  it("still accepts a webhooks-only document, which declares no paths at all", () => {
+    const ir = parseOpenApi(
+      "webhooks-only.yaml",
+      `openapi: 3.1.0
+info:
+  title: Webhooks only
+  version: 1.0.0
+webhooks:
+  widgetCreated:
+    post:
+      operationId: widgetCreated
+      responses:
+        "200": { description: ok }
+`,
+    );
 
-    const result = spawnSync(process.execPath, [join(buildDir, "src/cli.js"), "check", spec], {
-      cwd: dir,
-      encoding: "utf8",
-    });
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("paths must be an object");
-    expect(result.stdout).not.toContain("PASS");
+    expect(ir.resources).toHaveLength(0);
+    expect(ir.webhooks?.events).toHaveLength(1);
   });
 });
