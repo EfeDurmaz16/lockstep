@@ -187,6 +187,114 @@ describe("deterministic SDK quality review", () => {
     verifySdkQualityArtifactTrees(truth, left, right, prepared.truthSha256);
   });
 
+  it("blinds three-character brand tokens instead of letting them survive", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-short-token-"));
+    const left = join(root, "left");
+    const right = join(root, "right");
+    mkdirSync(left);
+    mkdirSync(right);
+    writeFileSync(join(left, "client.ts"), "export const get = () => 'IBM';\n");
+    writeFileSync(join(right, "client.ts"), "export const get = () => 'ibm-rival';\n");
+    const provenance = {
+      format: 1,
+      relation: "same-api",
+      pairId: "short-pair",
+      snapshotDate: "2026-08-31",
+      apiId: "ibm",
+      apiEvidence: { source: "local", sha256: sha256("api bytes") },
+      left: { artifactId: "ibm-sdk", kind: "generated-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: hashSdkQualityTree(left) },
+      right: { artifactId: "rival-sdk", kind: "published-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: hashSdkQualityTree(right) },
+      commonOperations: ["GET /v1/items"],
+      limitations: [],
+    };
+    const prepared = prepareSdkQualityReview({
+      pairId: "short-pair",
+      provenance,
+      provenanceAuthority: { sharedEvidence: "api bytes" },
+      leftRoot: left,
+      rightRoot: right,
+      operations: [{
+        operationId: "items.get",
+        method: "GET",
+        path: "/v1/items",
+        left: { path: "client.ts", lineStart: 1, lineEnd: 1, symbol: "get" },
+        right: { path: "client.ts", lineStart: 1, lineEnd: 1, symbol: "get" },
+      }],
+      blindTokens: [],
+      outDir: join(root, "out"),
+    });
+    const bundleText = [
+      readFileSync(join(prepared.bundleDir, "sources", "a", "op-001.txt"), "utf8"),
+      readFileSync(join(prepared.bundleDir, "sources", "b", "op-001.txt"), "utf8"),
+    ].join("\n");
+    expect(bundleText).not.toMatch(/ibm/i);
+  });
+
+  it("requires every provenance common operation to be mapped exactly once", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-unmapped-"));
+    const left = join(root, "left");
+    const right = join(root, "right");
+    mkdirSync(left);
+    mkdirSync(right);
+    writeFileSync(join(left, "client.ts"), "export const get = true;\n");
+    writeFileSync(join(right, "client.ts"), "export const get = true;\n");
+    const operation = {
+      operationId: "items.get",
+      method: "GET" as const,
+      path: "/v1/items",
+      left: { path: "client.ts", lineStart: 1, lineEnd: 1, symbol: "get" },
+      right: { path: "client.ts", lineStart: 1, lineEnd: 1, symbol: "get" },
+    };
+    const options = {
+      pairId: "unmapped-pair",
+      provenance: {
+        format: 1,
+        relation: "same-api",
+        pairId: "unmapped-pair",
+        snapshotDate: "2026-08-31",
+        apiId: "unmapped-api",
+        apiEvidence: { source: "local", sha256: sha256("api bytes") },
+        left: { artifactId: "left-sdk", kind: "generated-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: hashSdkQualityTree(left) },
+        right: { artifactId: "right-sdk", kind: "published-sdk", language: "TypeScript", version: "1", source: "local", artifactSha256: hashSdkQualityTree(right) },
+        commonOperations: ["GET /v1/items", "GET /v1/items/{p}"],
+        limitations: [],
+      },
+      provenanceAuthority: { sharedEvidence: "api bytes" },
+      leftRoot: left,
+      rightRoot: right,
+      operations: [operation],
+      blindTokens: [],
+      outDir: join(root, "out"),
+    };
+    expect(() => prepareSdkQualityReview(options)).toThrow(/omit common operations: GET \/v1\/items\/\{p\}/);
+    expect(() => prepareSdkQualityReview({
+      ...options,
+      provenance: { ...options.provenance, commonOperations: ["GET /v1/items"] },
+      operations: [operation, { ...operation, operationId: "items.again" }],
+    })).toThrow(/twice/);
+    expect(existsSync(options.outDir)).toBe(false);
+  });
+
+  it("hashes trees in complete-path byte order rather than per-directory order", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-order-"));
+    mkdirSync(join(root, "release"));
+    writeFileSync(join(root, "release", "archive.tgz"), "archive");
+    writeFileSync(join(root, "release-manifest.json"), "manifest");
+    const expected = createHash("sha256").update("sdk-quality-tree-v1\0");
+    for (const [path, body] of [["release-manifest.json", "manifest"], ["release/archive.tgz", "archive"]]) {
+      expected.update(path!).update("\0").update(sha256(body!)).update("\0");
+    }
+    expect(compareSdkQualityPathBytes("release-manifest.json", "release/archive.tgz")).toBeLessThan(0);
+    expect(hashSdkQualityTree(root)).toBe(expected.digest("hex"));
+  });
+
+  it("rejects impossible provenance snapshot dates", () => {
+    const { prepared } = fixture();
+    const truth = JSON.parse(readFileSync(prepared.truthPath, "utf8")) as SdkQualityReviewTruth;
+    expect(() => parseSdkQualityPairProvenance({ ...truth.provenance, snapshotDate: "2026-02-31" })).toThrow(/real YYYY-MM-DD/);
+    expect(() => parseSdkQualityPairProvenance({ ...truth.provenance, snapshotDate: "2026-99-99" })).toThrow(/real YYYY-MM-DD/);
+  });
+
   it("uses the frozen rival A/B assignment rule", () => {
     const assignment = sdkQualityAssignment("widgets-ts-1");
     expect(assignment.rule).toBe("sha1(pairId)[0] % 2");
