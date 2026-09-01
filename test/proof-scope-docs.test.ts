@@ -60,7 +60,9 @@ describe("shipped proof-scope documentation", () => {
 
     expect(generatedReadme).toContain("GraphQL SDL is currently copied to `openapi.yaml`");
     expect(generatedReadme).toContain("restore `api.spec: ./schema.graphql` after every generation");
+    expect(generatedReadme).toContain("```bash\nlockstep generate schema.graphql\n```");
     expect(generatedReadme).toContain("`lockstep check schema.graphql`");
+    expect(generatedReadme).not.toContain("```bash\nlockstep generate\n```");
     expect(generated["AGENTS.md"]).toContain("`lockstep generate schema.graphql`");
     expect(generated["AGENTS.md"]).toContain("Pass `schema.graphql` to generated commands and CI");
     expect(generatedReadme).toContain("A fresh temporary generation represents both in `lockstep check`");

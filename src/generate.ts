@@ -4595,10 +4595,12 @@ function generateDocs(api: ApiIR): string {
       : "`openapi.yaml` contains the selected input text, with a final newline added when needed. It is not emitted from the IR.",
     "",
     "```bash",
-    "lockstep generate",
+    graphql ? "lockstep generate schema.graphql" : "lockstep generate",
     "```",
     "",
-    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
+    graphql
+      ? "That rewrites the surfaces in place. Restore `api.spec: ./schema.graphql`, review the diff, then run `lockstep check schema.graphql`."
+      : "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
     "",
     "## Publish",
     "",

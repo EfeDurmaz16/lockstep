@@ -423,7 +423,9 @@ function stats(file: string, overlay?: SpecOverlay): void {
   const text = readFileSync(resolve(file), "utf8");
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
-    : parseOpenApi(file, text, overlay);
+    : isGraphqlSource(file)
+      ? parseGraphql(file, text)
+      : parseOpenApi(file, text, overlay);
   process.stdout.write(
     JSON.stringify(
       {
