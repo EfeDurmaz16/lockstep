@@ -1433,6 +1433,12 @@ function tsListAll(
   const rowsExpr = (strict: boolean): string =>
     items === "$" ? `looseRows(page${strict ? ", true" : ""}) as Array<${item}>` : tsRowsRead(items, item);
   const rows = rowsExpr(Boolean(op.pagination));
+  const progressCheck = `      // A server that ignores its continuation can replay a full page forever.
+      // Reject it before yielding duplicate rows; a progressing walk may still be arbitrarily long.
+      const pageKey = paginationPageKey(rows);
+      if (seenPages.has(pageKey)) throw new Error("pagination made no progress: repeated page");
+      seenPages.add(pageKey);
+`;
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1484,11 +1490,12 @@ ${wrap}`;
     let q = { ...query };
     let pageNo = Number(query[${JSON.stringify(cursorKey)}] ?? 1);
     if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
+    const seenPages = new Set<string>();
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} };
       const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
       const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
       if (linked) {
@@ -1513,11 +1520,12 @@ ${pageWrap}`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let q = { ...query };
     let offset = Number(query[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+    const seenPages = new Set<string>();
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} };
       const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       // An explicit next: null (or "") is the wire saying done. Absence says nothing
       // and the arithmetic continues, so a page that omits it cannot end the walk early.
       const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
@@ -1542,11 +1550,12 @@ ${pageWrap}`;
     let q = { ...query };
     let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
+    const seenPages = new Set<string>();
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
       const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       let next: unknown = ${next};
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
       const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
@@ -1595,6 +1604,11 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
+  const progressCheck = `            page_key = _pagination_page_key(rows)
+            if page_key in seen_pages:
+                raise RuntimeError("pagination made no progress: repeated page")
+            seen_pages.add(page_key)
+`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
   const awaitList = asyncMode ? "await " : "";
@@ -1658,11 +1672,12 @@ ${yieldRows(8)}${wrap}`;
             page_no = 1
         if page_no < 1:
             page_no = 1
+        seen_pages = set()
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             linked_next = page.get("next") if isinstance(page, dict) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
@@ -1688,11 +1703,12 @@ ${advance}${wrap}`;
             offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
+        seen_pages = set()
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: offset${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
@@ -1716,11 +1732,12 @@ ${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)`
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         seen_cursors = set() if cursor is None else {str(cursor)}
+        seen_pages = set()
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             linked_next = page.get("next") if isinstance(page, dict) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
@@ -2154,6 +2171,18 @@ function continuationQuery(
     out[key] = prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
   }
   return out;
+}
+
+function paginationPageKey(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(paginationPageKey).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, item]) => JSON.stringify(key) + ":" + paginationPageKey(item))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "undefined";
 }
 
 `
@@ -3303,6 +3332,11 @@ def _loose_rows(page: object, strict: bool = False) -> list:
     if strict:
         raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(page.keys()) + "]")
     return []
+
+
+def _pagination_page_key(rows: list) -> str:
+    """Canonical row content used to reject a replayed page before yielding it twice."""
+    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _retry_delay(attempt: int, headers: object) -> float:
