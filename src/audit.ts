@@ -107,7 +107,6 @@ export interface AuditRunOptions {
 }
 
 const AUDIT_MARKER = ".lockstep-audit.json";
-const MANAGED_AUDIT_FOLDERS = ["findings", "traces", "scenarios", "ci", "artifacts"] as const;
 
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
@@ -337,7 +336,7 @@ export function writeAuditFolder(
   try {
   writeFileSync(
     join(output, AUDIT_MARKER),
-    `${JSON.stringify({ schemaVersion: 1, managedFolders: MANAGED_AUDIT_FOLDERS }, null, 2)}\n`,
+    `${JSON.stringify({ schemaVersion: 1 }, null, 2)}\n`,
   );
   mkdirSync(join(output, "findings"), { recursive: true });
   mkdirSync(join(output, "traces"), { recursive: true });
@@ -447,10 +446,8 @@ function hasValidAuditMarker(output: string): boolean {
   const path = join(output, AUDIT_MARKER);
   if (!existsSync(path) || lstatSync(path).isSymbolicLink()) return false;
   try {
-    const marker = JSON.parse(readFileSync(path, "utf8")) as { schemaVersion?: unknown; managedFolders?: unknown };
-    return marker.schemaVersion === 1 &&
-      Array.isArray(marker.managedFolders) &&
-      marker.managedFolders.join("\n") === MANAGED_AUDIT_FOLDERS.join("\n");
+    const marker = JSON.parse(readFileSync(path, "utf8")) as { schemaVersion?: unknown };
+    return marker.schemaVersion === 1;
   } catch {
     return false;
   }
