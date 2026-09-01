@@ -18,6 +18,7 @@ import {
   createRegressionCandidates,
   renderAuditRegressionCi,
 } from "../src/regression.js";
+import { isolatedPythonEnv, spawnSyncPython } from "../src/python-floor.js";
 import type { ScenarioRun } from "../src/scenario.js";
 
 const SPEC = [
@@ -497,7 +498,8 @@ describe("audit regression provenance", () => {
     fx.config.clients![0]!.package = "example-sdk";
     const lockText = '{"packages":{"node_modules/example-sdk":{"version":"1.2.3","integrity":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}\n';
     writeFileSync(lockfile, lockText);
-    expect(() => captureRegressionInputs(fx.config)).toThrow(/needs isolated runtime module attribution/);
+    const before = captureRegressionInputs(fx.config);
+    expect(() => createRegressionCandidates(fx.result, fx.config, before)).toThrow(/needs isolated runtime module attribution/);
 
     fx.config.clients![0]!.provenance = { ecosystem: "npm", lockfile, artifact: packageDir, metadata, integrity: "" };
     expect(() => captureRegressionInputs(fx.config)).toThrow(/verifiable package integrity/);
@@ -515,6 +517,116 @@ describe("audit regression provenance", () => {
     );
     expect(() => captureRegressionInputs(fx.config)).toThrow(/bind its package, version, and integrity in one entry/);
   });
+
+  it("attributes the exact isolated Python environment and binds every installed dependency to the hashed lock", () => {
+    const fx = fixture();
+    const artifact = join(fx.root, "python-env");
+    const packageDir = join(artifact, "example_sdk");
+    const dependencyDir = join(artifact, "example_dep");
+    const packageMetadata = join(artifact, "example_sdk-1.2.3.dist-info", "METADATA");
+    const dependencyMetadata = join(artifact, "example_dep-4.5.6.dist-info", "METADATA");
+    const lockfile = join(fx.root, "requirements.lock");
+    mkdirSync(packageDir, { recursive: true });
+    mkdirSync(dependencyDir, { recursive: true });
+    mkdirSync(join(artifact, "example_sdk-1.2.3.dist-info"), { recursive: true });
+    mkdirSync(join(artifact, "example_dep-4.5.6.dist-info"), { recursive: true });
+    writeFileSync(join(packageDir, "__init__.py"), "VERSION = '1.2.3'\n");
+    const dependencySource = join(dependencyDir, "__init__.py");
+    writeFileSync(dependencySource, "VERSION = '4.5.6'\n");
+    writeFileSync(packageMetadata, "Metadata-Version: 2.1\nName: example-sdk\nVersion: 1.2.3\n");
+    writeFileSync(dependencyMetadata, "Metadata-Version: 2.1\nName: Example_Dep\nVersion: 4.5.6\n");
+    writeFileSync(
+      lockfile,
+      [
+        "example-dep==4.5.6 \\",
+        `    --hash=sha256:${"b".repeat(64)}`,
+        "example-sdk==1.2.3 \\",
+        `    --hash=sha256:${"a".repeat(64)}`,
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(fx.adapterPath, "class PublishedClient:\n    pass\n");
+    const versionProbe = spawnSyncPython(["-c", "import platform; print(platform.python_version())"], {
+      encoding: "utf8",
+      floor: "3.9",
+      withRuntimeDependencies: false,
+      env: isolatedPythonEnv({ pythonPath: artifact }),
+    });
+    expect(versionProbe.status).toBe(0);
+    const pythonVersion = String(versionProbe.stdout).trim();
+    const client = fx.config.clients![0]!;
+    client.language = "py";
+    client.package = "example-sdk";
+    client.pythonRuntime = "3.9";
+    client.provenance = {
+      ecosystem: "pypi",
+      lockfile,
+      artifact,
+      metadata: packageMetadata,
+      integrity: `sha256:${"a".repeat(64)}`,
+    };
+    const npmArtifact = join(fx.root, "node_modules", "unrelated-sdk");
+    const npmMetadata = join(npmArtifact, "package.json");
+    const npmLockfile = join(fx.root, "package-lock.json");
+    mkdirSync(npmArtifact, { recursive: true });
+    writeFileSync(npmMetadata, '{"name":"unrelated-sdk","version":"9.8.7"}\n');
+    writeFileSync(join(npmArtifact, "index.js"), "export const version = '9.8.7';\n");
+    writeFileSync(
+      npmLockfile,
+      `{\"packages\":{\"node_modules/unrelated-sdk\":{\"version\":\"9.8.7\",\"integrity\":\"sha256:${"c".repeat(64)}\"}}}\n`,
+    );
+    fx.config.clients!.unshift({
+      id: "published-npm",
+      label: "Unrelated npm client",
+      language: "ts",
+      path: fx.adapterPath,
+      className: "PublishedClient",
+      kind: "published",
+      package: "unrelated-sdk",
+      version: "9.8.7",
+      provenance: {
+        ecosystem: "npm",
+        lockfile: npmLockfile,
+        artifact: npmArtifact,
+        metadata: npmMetadata,
+        integrity: `sha256:${"c".repeat(64)}`,
+      },
+    });
+    fx.config.regressionCi!.pythonVersion = pythonVersion;
+    fx.result.runs[0]!.report.observations[1]!.surface = "py";
+    fx.result.runs[0]!.report.mismatches[0]!.surface = "py";
+
+    const before = captureRegressionInputs(fx.config);
+    expect(before.harness.runtime.python).toEqual({ version: pythonVersion });
+    expect(before.clients.find((item) => item.id === "published-ts")?.provenance).toMatchObject({
+      ecosystem: "pypi",
+      artifact: { path: "python-env", files: 4 },
+      runtime: {
+        version: pythonVersion,
+        dependencies: { "example-dep": "4.5.6", "example-sdk": "1.2.3" },
+      },
+    });
+    expect(createRegressionCandidates(fx.result, fx.config, before)).toMatchObject({
+      status: "proposed",
+      clients: [{ id: "published-ts", provenance: { ecosystem: "pypi" } }],
+      cases: [{ clientId: "published-ts" }],
+    });
+
+    writeFileSync(dependencySource, "VERSION = 'changed'\n");
+    expect(() => createRegressionCandidates(fx.result, fx.config, before)).toThrow(/inputs changed during the audit/);
+    writeFileSync(dependencySource, "VERSION = '4.5.6'\n");
+    writeFileSync(
+      lockfile,
+      [
+        `example-dep==4.5.6 --hash=sha256:${"b".repeat(64)}`,
+        `example-sdk==1.2.3 --hash=sha256:${"a".repeat(64)}`,
+        "",
+      ].join("\n"),
+    );
+    expect(() => captureRegressionInputs(fx.config)).not.toThrow();
+    writeFileSync(dependencyMetadata, "Metadata-Version: 2.1\nName: Example_Dep\nVersion: 4.5.7\n");
+    expect(() => captureRegressionInputs(fx.config)).toThrow(/lockfile does not exactly bind the executed Python dependency environment/);
+  }, 30_000);
 
   it("emits audit CI only from explicit runtime, install, and secret inputs", () => {
     const fx = fixture();

@@ -1,5 +1,4 @@
 import { operationForRef } from "./ir.js";
-import { dirname } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
@@ -201,7 +200,7 @@ export async function executeScenario(
       pythonRuntime: client.pythonRuntime,
       pythonPath: client.language === "py"
         ? client.provenance?.ecosystem === "pypi"
-          ? dirname(client.provenance.artifact)
+          ? client.provenance.artifact
           : client.provenance?.ecosystem === "local"
             ? client.provenance.artifact
             : undefined
