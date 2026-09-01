@@ -253,7 +253,25 @@ async def run_async():
         await client.raw.getInherited()
 
 asyncio.run(run_async())
-print(json.dumps({"missing": missing_type, "provider_cause": provider_cause, "sync_tokens": sync_tokens, "async_tokens": async_tokens}))
+
+optional_anon = sdk.${className}(${JSON.stringify(server.url)})
+optional_anon.raw.getOptional()
+optional_token = sdk.${className}(${JSON.stringify(server.url)}, token="user:pw")
+optional_token.raw.getOptional()
+token_query = sdk.${className}(${JSON.stringify(server.url)}, token="legacy-key")
+token_query.raw.getQuery()
+
+async def run_async_optional():
+    async with sdk.Async${className}(${JSON.stringify(server.url)}) as anon:
+        await anon.raw.getOptional()
+
+asyncio.run(run_async_optional())
+origin_checks = {
+    "default_port": sdk._origin("http://API.example.com:80/a") == sdk._origin("http://api.example.com/b"),
+    "scheme_split": sdk._origin("https://api.example.com/a") != sdk._origin("http://api.example.com/a"),
+    "host_split": sdk._origin("http://api.example.com/a") != sdk._origin("http://evil.example.com/a"),
+}
+print(json.dumps({"missing": missing_type, "provider_cause": provider_cause, "sync_tokens": sync_tokens, "async_tokens": async_tokens, "origin": origin_checks}))
 `);
       expect(result.stderr, result.stderr).toBe("");
       expect(result.code).toBe(0);
@@ -262,7 +280,15 @@ print(json.dumps({"missing": missing_type, "provider_cause": provider_cause, "sy
         provider_cause: "RuntimeError",
         sync_tokens: ["sync-1", "sync-2"],
         async_tokens: ["async-1", "async-2"],
+        origin: { default_port: true, scheme_split: true, host_split: true },
       });
+      const optional = seen.filter((entry) => entry.url.startsWith("/optional"));
+      expect(optional.map((entry) => entry.authorization)).toEqual([
+        undefined,
+        `Basic ${Buffer.from("user:pw").toString("base64")}`,
+        undefined,
+      ]);
+      expect(seen.some((entry) => entry.url.includes("api_key=legacy-key"))).toBe(true);
       expect(seen.map((entry) => entry.authorization).filter(Boolean)).toContain("Bearer sync-1");
       expect(seen.map((entry) => entry.authorization).filter(Boolean)).toContain("Bearer sync-2");
       expect(seen.some((entry) => entry.url.includes("api_key=query-secret"))).toBe(true);
@@ -504,6 +530,13 @@ except sdk.GraphqlError as error:
           errors: [{ message: "partial failure" }],
         });
       }
+      // The trace records THIS response, even when it is the first call: a stale or
+      // missing lastResponse would attribute the errors to the wrong request.
+      expect((client as { lastResponse?: object }).lastResponse).toMatchObject({
+        status: 400,
+        requestId: "gql-1",
+        graphqlErrors: [{ message: "partial failure" }],
+      });
     } finally {
       await server.close();
     }

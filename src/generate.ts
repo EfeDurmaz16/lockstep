@@ -56,7 +56,7 @@ const GENERATED_PY_RUNTIME_TYPES = [
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
 const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
-const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
+const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
   "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
@@ -124,10 +124,13 @@ function authLabel(api: ApiIR): string {
 function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
   const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
   const query = new Set<string>();
-  const auth = authOf(api);
-  if (auth.kind === "apiKey" && auth.name) {
-    if (auth.in === "query") query.add(auth.name.toLowerCase());
-    else headers.add(auth.name.toLowerCase());
+  // Every declared scheme is redacted, not only the legacy projection: a credential
+  // sent for a non-legacy scheme must never survive into lastRequest or a report.
+  for (const auth of [...Object.values(api.authSchemes ?? {}), authOf(api)]) {
+    if (auth.kind === "apiKey" && auth.name) {
+      if (auth.in === "query") query.add(auth.name.toLowerCase());
+      else headers.add(auth.name.toLowerCase());
+    }
   }
   return { headers: [...headers].sort(), query: [...query].sort() };
 }
@@ -2866,13 +2869,18 @@ ${aliases.join("\n")}
   }
 
   private async applyAuth(url: URL, headers: Record<string, string>, requirements: AuthRequirementSpec[], context: AuthContext, timedOut: () => boolean): Promise<void> {
-    if (!requirements.length || requirements.some((alternative) => alternative.schemes.length === 0)) return;
+    if (!requirements.length) return;
     const configured = this.options.auth;
-    const isCredential = (value: unknown): value is AuthCredential => Boolean(value && typeof value === "object" && "kind" in value);
+    const isCredential = (value: unknown): value is AuthCredential =>
+      Boolean(value && typeof value === "object" && ["bearer", "basic", "apiKey"].includes((value as { kind?: unknown }).kind as string));
     const providerMap = configured && typeof configured === "object" && !isCredential(configured)
       ? configured as Record<string, AuthProvider>
       : undefined;
+    // An anonymous alternative permits the call without credentials, but must not
+    // discard auth the caller explicitly configured: authenticated alternatives run first.
+    let anonymousAllowed = false;
     for (const alternative of requirements) {
+      if (!alternative.schemes.length) { anonymousAllowed = true; continue; }
       const resolved: Array<{ scheme: AuthSchemeSpec; credential: AuthCredential }> = [];
       let complete = true;
       for (const required of alternative.schemes) {
@@ -2895,7 +2903,7 @@ ${aliases.join("\n")}
         );
         const credential = provider
           ? await this.resolveCredential(provider, context, timedOut)
-          : required.name === LEGACY_AUTH_SCHEME
+          : required.name === LEGACY_AUTH_SCHEME || alternative.schemes.length === 1
             ? this.legacyCredential(scheme)
             : undefined;
         if (!credential || credential.kind !== scheme.kind) { complete = false; break; }
@@ -2913,6 +2921,7 @@ ${aliases.join("\n")}
       }
       return;
     }
+    if (anonymousAllowed) return;
     throw new AuthProviderError("authentication required; provide auth for one declared security alternative");
   }
 
@@ -3112,7 +3121,9 @@ ${okBody}
       if (graphql && parsed && typeof parsed === "object") {
         const envelope = parsed as { data?: unknown; errors?: unknown[] };
         if (envelope.errors && envelope.errors.length) {
-          if (this.lastResponse) this.lastResponse.graphqlErrors = redactBody(envelope.errors) as unknown[];
+          // The errors belong to THIS response; recording them on a stale lastResponse
+          // would attribute them to the previous call's status and headers.
+          this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId, graphqlErrors: redactBody(envelope.errors) as unknown[] };
           throw new GraphqlError(response.status, envelope.errors, envelope.data, responseHeaders, requestId);
         }
       }
@@ -4491,6 +4502,20 @@ def _is_credential(value: object) -> bool:
     return isinstance(value, dict) and value.get("kind") in ("bearer", "apiKey", "basic")
 
 
+def _origin(url: str) -> tuple:
+    """Effective HTTP origin: scheme and host case-insensitive, default ports explicit.
+    http://API.example.com:80 and http://api.example.com are the same origin."""
+    parts = urlsplit(url)
+    scheme = (parts.scheme or "").lower()
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port is None:
+        port = {"http": 80, "https": 443}.get(scheme)
+    return (scheme, (parts.hostname or "").lower(), port)
+
+
 def _credential_kind(value: object) -> object:
     return value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
 
@@ -4636,12 +4661,18 @@ ${pyAliases(false).join("\n")}
         self.close()
 
     def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements or any(not alternative.get("schemes") for alternative in requirements):
+        if not requirements:
             return url, headers
+        # An anonymous alternative permits the call without credentials, but must not
+        # discard auth the caller explicitly configured: authenticated alternatives run first.
+        anonymous_allowed = False
         for alternative in requirements:
+            required_schemes = alternative.get("schemes", [])
+            if not required_schemes:
+                anonymous_allowed = True
+                continue
             resolved = []
             complete = True
-            required_schemes = alternative.get("schemes", [])
             for required in required_schemes:
                 scheme_name = required.get("name")
                 scheme = _AUTH_SCHEMES.get(scheme_name)
@@ -4662,7 +4693,7 @@ ${pyAliases(false).join("\n")}
                         if callable(close):
                             close()
                         raise AuthProviderError("async authentication provider requires the async client")
-                elif scheme_name == _LEGACY_AUTH_SCHEME:
+                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
                     credential = _legacy_credential(self._token, scheme)
                 if credential is None or _credential_kind(credential) != scheme.get("kind"):
                     complete = False
@@ -4670,6 +4701,8 @@ ${pyAliases(false).join("\n")}
                 resolved.append((scheme, credential))
             if complete:
                 return _apply_credentials(url, headers, resolved)
+        if anonymous_allowed:
+            return url, headers
         raise AuthProviderError("authentication required; provide auth for one declared security alternative")
 
     def _send(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
@@ -4686,7 +4719,7 @@ ${pyAliases(false).join("\n")}
                 response.close()
                 raise ApiConnectionError(ValueError("too many redirects"))
             next_url = urljoin(current_url, response.headers["location"])
-            if (urlsplit(next_url).scheme, urlsplit(next_url).netloc) != (urlsplit(current_url).scheme, urlsplit(current_url).netloc):
+            if _origin(next_url) != _origin(current_url):
                 response.close()
                 raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
             previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
@@ -4907,12 +4940,18 @@ ${pyAliases(true).join("\n")}
         self._http_loop = loop
 
     async def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements or any(not alternative.get("schemes") for alternative in requirements):
+        if not requirements:
             return url, headers
+        # An anonymous alternative permits the call without credentials, but must not
+        # discard auth the caller explicitly configured: authenticated alternatives run first.
+        anonymous_allowed = False
         for alternative in requirements:
+            required_schemes = alternative.get("schemes", [])
+            if not required_schemes:
+                anonymous_allowed = True
+                continue
             resolved = []
             complete = True
-            required_schemes = alternative.get("schemes", [])
             for required in required_schemes:
                 scheme_name = required.get("name")
                 scheme = _AUTH_SCHEMES.get(scheme_name)
@@ -4932,7 +4971,7 @@ ${pyAliases(true).join("\n")}
                         raise
                     except BaseException as cause:
                         raise AuthProviderError("authentication provider failed", cause) from cause
-                elif scheme_name == _LEGACY_AUTH_SCHEME:
+                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
                     credential = _legacy_credential(self._token, scheme)
                 if credential is None or _credential_kind(credential) != scheme.get("kind"):
                     complete = False
@@ -4940,6 +4979,8 @@ ${pyAliases(true).join("\n")}
                 resolved.append((scheme, credential))
             if complete:
                 return _apply_credentials(url, headers, resolved)
+        if anonymous_allowed:
+            return url, headers
         raise AuthProviderError("authentication required; provide auth for one declared security alternative")
 
     async def _asend(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
@@ -4956,7 +4997,7 @@ ${pyAliases(true).join("\n")}
                 await response.aclose()
                 raise ApiConnectionError(ValueError("too many redirects"))
             next_url = urljoin(current_url, response.headers["location"])
-            if (urlsplit(next_url).scheme, urlsplit(next_url).netloc) != (urlsplit(current_url).scheme, urlsplit(current_url).netloc):
+            if _origin(next_url) != _origin(current_url):
                 await response.aclose()
                 raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
             previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
@@ -5629,7 +5670,7 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog and require the direct TypeScript or Python SDK; the worker bridge refuses binary parts." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog; the worker bridge forwards their bytes unchanged." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -5643,6 +5684,39 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
 
 export function mcpToolsListJson(api: ApiIR): string {
   return JSON.stringify(mcpMetaTools(api));
+}
+
+/**
+ * The credential environment contract of the code-mode MCP bridge: one env var per
+ * required scheme, plus which scheme the compatibility LOCKSTEP_TOKEN fills. Shared by
+ * the bridge and the generated skill so the documented names are the consumed names.
+ */
+function mcpRequiredAuth(api: ApiIR): { entries: Array<{ name: string; env: string; scheme: AuthScheme }>; legacy: string } {
+  const declaredAuthSchemes = api.authSchemes ?? {};
+  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
+    ? declaredAuthSchemes
+    : authOf(api).kind === "none"
+      ? {}
+      : { $default: authOf(api) };
+  const requiredAuthNames = new Set(operationsOf(api).flatMap((op) => (
+    op.authRequirements ?? api.authRequirements ?? (
+      Object.keys(compiledAuthSchemes).length
+        ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
+        : []
+    )
+  ).flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name))));
+  const usedEnvNames = new Set<string>();
+  const entries = Object.entries(compiledAuthSchemes)
+    .filter(([name]) => requiredAuthNames.has(name))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, scheme]) => {
+      const base = `LOCKSTEP_AUTH_${name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "DEFAULT"}`;
+      return { name, env: uniqueIdent(base, usedEnvNames), scheme };
+    });
+  const legacy = api.authRequirements?.[0]?.schemes[0]?.name
+    ?? Object.keys(compiledAuthSchemes).sort()[0]
+    ?? "";
+  return { entries, legacy };
 }
 
 /**
@@ -5671,15 +5745,9 @@ function mcpWorkerSource(): string {
     "  const url = request.url;",
     "  const headers = {};",
     "  request.headers.forEach(function (value, key) { headers[key] = value; });",
-    '  let body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();',
-    "  // Structured bodies cannot cross the thread boundary; marshal them here.",
-    '  if (typeof FormData !== "undefined" && body instanceof FormData) {',
-    '    const boundary = "----lockstepWorkerBoundary7MA4YWxkTrZu0gW";',
-    '    let text = "";',
-    '    body.forEach(function (value, key) { if (typeof value !== "string") throw new Error("multipart part " + key + " is not a string; the worker bridge sends text parts only"); text += "--" + boundary + "\\r\\nContent-Disposition: form-data; name=\\"" + key + "\\"\\r\\n\\r\\n" + value + "\\r\\n"; });',
-    '    body = text + "--" + boundary + "--\\r\\n";',
-    '    if (!Object.keys(headers).some(function (k) { return k.toLowerCase() === "content-type"; })) headers["content-type"] = "multipart/form-data; boundary=" + boundary;',
-    "  }",
+    "  // Bytes cross the thread boundary untouched: a UTF-8 decode here would corrupt binary multipart parts.",
+    '  let body = request.method === "GET" || request.method === "HEAD" ? undefined : new Uint8Array(await request.arrayBuffer());',
+    "  if (body && body.byteLength === 0) body = undefined;",
     "  return new Promise(function (resolve, reject) {",
     "    pending.set(id, { resolve: resolve, reject: reject });",
     '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: request.method, headers: headers, body: body });',
@@ -5707,7 +5775,7 @@ function mcpWorkerSource(): string {
     "        const mod = await import(workerData.sdkUrl);",
     "        const Client = mod[workerData.className];",
     "        const options = { baseUrl: workerData.baseUrl };",
-    "        const client = new Client({ baseUrl: workerData.baseUrl, auth: workerData.auth });",
+    "        const client = new Client({ baseUrl: workerData.baseUrl, auth: workerData.auth, token: workerData.token });",
     "        sandbox = { client: client, spec: workerData.spec, Client: Client, options: options };",
     "        sandbox[workerData.className] = Client;",
     "      }",
@@ -5746,31 +5814,11 @@ function generateMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
     })),
   );
   const tools = mcpMetaTools(api, naming);
-  const declaredAuthSchemes = api.authSchemes ?? {};
-  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
-    ? declaredAuthSchemes
-    : authOf(api).kind === "none"
-      ? {}
-      : { $default: authOf(api) };
-  const requiredAuthNames = new Set(operationsOf(api).flatMap((op) => (
-    op.authRequirements ?? api.authRequirements ?? (
-      Object.keys(compiledAuthSchemes).length
-        ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
-        : []
-    )
-  ).flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name))));
-  const usedEnvNames = new Set<string>();
-  const mcpAuthSchemes = Object.fromEntries(Object.entries(compiledAuthSchemes)
-    .filter(([name]) => requiredAuthNames.has(name))
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([name, scheme], index) => {
-      const base = `LOCKSTEP_AUTH_${name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "DEFAULT"}`;
-      const env = uniqueIdent(base, usedEnvNames);
-      return [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }];
-    }));
-  const legacyAuthScheme = api.authRequirements?.[0]?.schemes[0]?.name
-    ?? Object.keys(compiledAuthSchemes).sort()[0]
-    ?? "";
+  const requiredAuth = mcpRequiredAuth(api);
+  const mcpAuthSchemes = Object.fromEntries(requiredAuth.entries.map(({ name, env, scheme }, index) => (
+    [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }]
+  )));
+  const legacyAuthScheme = requiredAuth.legacy;
   const hasAuth = Object.keys(mcpAuthSchemes).length > 0;
 
   return `import { Worker } from "node:worker_threads";
@@ -5798,6 +5846,12 @@ const CLASS_NAME = ${JSON.stringify(className)};
 // reveals nothing worth stealing.
 const AUTH_SCHEMES: Record<string, { kind: "none" | "bearer" | "basic" | "apiKey"; in?: "header" | "query" | "cookie"; name?: string; scheme?: string; marker: string; env: string }> = ${JSON.stringify(mcpAuthSchemes)};
 const LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)};
+// The compatibility token's public stand-in. The worker's SDK maps its token onto
+// single-scheme requirements, so the marker can surface in any scheme position.
+const LEGACY_TOKEN_MARKER = "__lockstep_ambient_token__";
+const AUTH_QUERY_NAMES = Object.values(AUTH_SCHEMES)
+  .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
+  .map((scheme) => scheme.name as string);
 const WORKER_SOURCE = ${JSON.stringify(mcpWorkerSource())};
 
 type WorkerMessage = {
@@ -5806,33 +5860,49 @@ type WorkerMessage = {
   url?: string;
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array<ArrayBuffer>;
   ok?: boolean;
   json?: string;
   message?: string;
   status?: number;
 };
 
-function addAuth(url: string, headers: Record<string, string>, credentials: Record<string, string>, origin: string): string {
+function addAuth(url: string, headers: Record<string, string>, credentials: Record<string, string>, origin: string, legacyToken?: string): string {
   try { if (new URL(url).origin !== origin) return url; } catch { return url; }
   const target = new URL(url);
   for (const [name, scheme] of Object.entries(AUTH_SCHEMES)) {
-    const credential = credentials[name];
-    if (!credential) continue;
+    // A scheme position may carry its own marker (env credential) or the legacy token
+    // marker (the SDK mapped the compatibility token onto a single-scheme requirement).
+    const pick = (observed: string | undefined): string | undefined => {
+      if (observed === scheme.marker) return credentials[name];
+      if (observed === LEGACY_TOKEN_MARKER) return legacyToken;
+      return undefined;
+    };
     if (scheme.kind === "bearer") {
-      if (headers.authorization === "Bearer " + scheme.marker) headers.authorization = credential.includes(" ") ? credential : "Bearer " + credential;
+      const observed = headers.authorization?.startsWith("Bearer ") ? headers.authorization.slice("Bearer ".length) : undefined;
+      const credential = pick(observed);
+      if (credential) headers.authorization = credential.includes(" ") ? credential : "Bearer " + credential;
     } else if (scheme.kind === "basic") {
-      const marker = "Basic " + Buffer.from(scheme.marker + ":").toString("base64");
-      if (headers.authorization === marker) headers.authorization = "Basic " + Buffer.from(credential.includes(":") ? credential : credential + ":").toString("base64");
+      const observed = headers.authorization === "Basic " + Buffer.from(scheme.marker + ":").toString("base64")
+        ? scheme.marker
+        : headers.authorization === "Basic " + Buffer.from(LEGACY_TOKEN_MARKER + ":").toString("base64")
+          ? LEGACY_TOKEN_MARKER
+          : undefined;
+      const credential = pick(observed);
+      if (credential) headers.authorization = "Basic " + Buffer.from(credential.includes(":") ? credential : credential + ":").toString("base64");
     } else if (scheme.kind === "apiKey" && scheme.in === "query" && scheme.name) {
-      if (target.searchParams.get(scheme.name) === scheme.marker) target.searchParams.set(scheme.name, credential);
-    } else if (scheme.kind === "apiKey" && scheme.in === "cookie" && scheme.name) {
-      const parts = (headers.cookie ?? "").split(";").map((part) => part.trim()).filter(Boolean);
-      const marked = scheme.name + "=" + scheme.marker;
-      if (parts.includes(marked)) headers.cookie = parts.map((part) => part === marked ? scheme.name + "=" + credential : part).join("; ");
+      const credential = pick(target.searchParams.get(scheme.name) ?? undefined);
+      if (credential) target.searchParams.set(scheme.name, credential);
+    } else if (scheme.kind === "apiKey" && scheme.in === "cookie" && scheme.name && headers.cookie) {
+      const prefix = scheme.name + "=";
+      headers.cookie = headers.cookie.split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
+        const credential = part.startsWith(prefix) ? pick(part.slice(prefix.length)) : undefined;
+        return credential ? prefix + credential : part;
+      }).join("; ");
     } else if (scheme.kind === "apiKey" && scheme.name) {
       const header = scheme.name.toLowerCase();
-      if (headers[header] === scheme.marker) headers[header] = credential;
+      const credential = pick(headers[header]);
+      if (credential) headers[header] = credential;
     }
   }
   return target.toString();
@@ -5849,6 +5919,12 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
     if (!location) return response;
     const next = new URL(location, current);
     if (next.origin !== origin) throw new Error("refused cross-origin redirect from authenticated MCP request");
+    // A Location that drops the query must not shed a query API key: the SDK's own
+    // redirect loop never sees these hops, so the credential is restored here.
+    for (const name of AUTH_QUERY_NAMES) {
+      if (next.searchParams.has(name)) continue;
+      for (const value of new URL(current).searchParams.getAll(name)) next.searchParams.append(name, value);
+    }
     if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST")) {
       method = "GET";
       body = undefined;
@@ -5881,7 +5957,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
       env: { LOCKSTEP_BASE_URL: baseUrl },
-      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, auth: ambientAuth },
+      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, auth: ambientAuth, token: legacyToken ? LEGACY_TOKEN_MARKER : undefined },
     });
     let settled = false;
     const stop = () => { clearTimeout(timer); void worker.terminate(); };
@@ -5895,7 +5971,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
       if (msg?.kind === "fetch") {
         try {
           const headers = msg.headers ?? {};
-          const url = addAuth(msg.url ?? "", headers, credentials, origin);
+          const url = addAuth(msg.url ?? "", headers, credentials, origin, legacyToken ?? undefined);
           const res = await sameOriginFetch(url, { method: msg.method, headers, body: msg.body }, origin);
           const body = await res.text();
           worker.postMessage({ kind: "fetchResult", id: msg.id, status: res.status, statusText: res.statusText, headers: [...res.headers.entries()], body });
@@ -6850,13 +6926,22 @@ function generateCodeModeSkill(api: ApiIR): string {
   const names = api.resources.map((resource) => resource.name);
   const shown = names.slice(0, 40).join(", ");
   const more = names.length > 40 ? `, and ${names.length - 40} more` : "";
+  const requiredAuth = mcpRequiredAuth(api);
+  const singleLegacy = requiredAuth.entries.length === 1 && requiredAuth.entries[0]!.name === requiredAuth.legacy;
+  const authNote = !requiredAuth.entries.length
+    ? " This API does not declare authentication."
+    : singleLegacy
+      ? " Token is `LOCKSTEP_TOKEN`."
+      : ` Credentials come from the environment, one variable per scheme: ${requiredAuth.entries
+          .map(({ name, env }) => `\`${env}\` fills ${name}${name === requiredAuth.legacy ? " (or set `LOCKSTEP_TOKEN`)" : ""}`)
+          .join("; ")}. Never write them into this folder.`;
   return `# ${api.name} code mode
 
 Do not load every endpoint into context. This API has ${api.source.operationCount} operations on ${api.resources.length} resources.
 
 ## MCP
 
-Two tools.${authOf(api).kind === "none" ? " This API does not declare authentication." : " Token is `LOCKSTEP_TOKEN`."}
+Two tools.${authNote}
 
 1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
 2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
