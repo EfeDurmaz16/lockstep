@@ -500,7 +500,7 @@ describe("audit regression provenance", () => {
     writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, undefined, snapshotError);
     expect(readdirSync(join(out, "traces")).filter((name) => name.endsWith(".json"))).toHaveLength(2);
     const blocked = JSON.parse(readFileSync(join(out, "regression-candidates.json"), "utf8")) as { status: string; reason: string };
-    expect(blocked).toMatchObject({ status: "blocked", reason: expect.stringMatching(/duplicate regression scenario id/) });
+    expect(blocked).toMatchObject({ status: "blocked", reason: expect.stringMatching(/duplicate (?:regression )?scenario id/) });
   });
 
   it("matches observations by stable step identity when display names repeat", () => {
@@ -588,6 +588,78 @@ describe("audit regression provenance", () => {
     expect(blocked).toContain("configuration-required");
     expect(blocked).toContain("exit 1");
     expect(blocked).not.toContain("lockstep audit");
+  });
+
+  it("provisions the package manager the frozen install needs", () => {
+    const fx = fixture();
+    expect(renderAuditRegressionCi(fx.config)).not.toContain("corepack enable");
+    fx.config.regressionCi!.installCommand = "pnpm install --frozen-lockfile";
+    const workflow = renderAuditRegressionCi(fx.config);
+    expect(workflow.indexOf("corepack enable")).toBeLessThan(workflow.indexOf("pnpm install --frozen-lockfile"));
+    fx.config.regressionCi!.installCommand = "bun install --frozen-lockfile";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/supported frozen install/);
+  });
+
+  it("rejects workflow environment names that shadow each other or the config path", () => {
+    const fx = fixture();
+    fx.config.regressionCi!.baseUrlEnv = "LOCKSTEP_TOKEN";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/must differ from the audit tokenEnv/);
+    fx.config.regressionCi!.baseUrlEnv = "LOCKSTEP_CONFIG";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/shadow LOCKSTEP_CONFIG/);
+  });
+
+  it("requires a hash-pinned Python install before comparing a PyPI published client", () => {
+    const fx = fixture();
+    fx.config.clients!.push({
+      ...fx.config.clients![0]!,
+      id: "published-py",
+      language: "py",
+      provenance: {
+        ecosystem: "pypi",
+        lockfile: fx.configPath,
+        artifact: fx.root,
+        metadata: fx.configPath,
+        integrity: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+    });
+    fx.config.regressionCi!.pythonVersion = "3.9.18";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/pythonInstallCommand is required/);
+    fx.config.regressionCi!.pythonInstallCommand = "pip install -r requirements.txt";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/hash-pinned pip requirements install/);
+    fx.config.regressionCi!.pythonInstallCommand = "pip install --require-hashes --no-deps -r requirements.txt";
+    expect(renderAuditRegressionCi(fx.config)).toContain("pip install --require-hashes --no-deps -r requirements.txt");
+  });
+
+  it("keeps the core audit bundle when regression CI inputs are malformed", () => {
+    const fx = fixture();
+    fx.config.regressionCi!.installCommand = "npm install";
+    const out = join(fx.root, "audit");
+    writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, captureRegressionInputs(fx.config));
+    expect(existsSync(join(out, "report.json"))).toBe(true);
+    const workflow = readFileSync(join(out, "ci", "lockstep.yml"), "utf8");
+    expect(workflow).toContain("configuration-required");
+    expect(workflow).toContain("supported frozen install");
+    expect(workflow).not.toContain("lockstep audit");
+  });
+
+  it("renders each finding from its own run when display names and causes repeat", () => {
+    const fx = fixture();
+    const secondRun = structuredClone(fx.result.runs[0]!);
+    secondRun.scenarioId = "read-widget-again";
+    secondRun.scenario = "read widget again";
+    for (const observation of secondRun.report.observations) {
+      if (observation.request) observation.request.url = "https://sandbox.example.test/widgets/wid_2";
+    }
+    const secondFinding = structuredClone(fx.result.findings[0]!);
+    secondFinding.id = "F02";
+    secondFinding.scenarioId = "read-widget-again";
+    secondFinding.scenario = "read widget again";
+    fx.result.runs.push(secondRun);
+    fx.result.findings.push(secondFinding);
+    const out = join(fx.root, "audit");
+    writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, undefined, "blocked for this test");
+    expect(readFileSync(join(out, "findings", "f01.md"), "utf8")).toContain("/widgets/wid_1");
+    expect(readFileSync(join(out, "findings", "f02.md"), "utf8")).toContain("/widgets/wid_2");
   });
 
   it("fails live audit before execution when the independent base URL is missing", async () => {

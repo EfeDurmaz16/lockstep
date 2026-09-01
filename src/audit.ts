@@ -42,6 +42,7 @@ import {
   createRegressionCandidates,
   regressionTracePaths,
   renderAuditRegressionCi,
+  renderAuditRegressionCiBlocked,
   type RegressionInputSnapshot,
 } from "./regression.js";
 
@@ -71,6 +72,7 @@ export interface AuditConfig {
     auditCommand: string;
     nodeVersion: string;
     pythonVersion?: string;
+    pythonInstallCommand?: string;
     baseUrlEnv: string;
     baseUrlSecret: string;
     tokenSecret: string;
@@ -431,10 +433,7 @@ export function writeAuditFolder(
   writeFileSync(join(output, "report.html"), renderHtml(safe));
   writeFileSync(join(output, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
   const published = (config.clients ?? []).some((client) => client.kind === "published");
-  writeFileSync(
-    join(output, "ci", "lockstep.yml"),
-    result.mode === "live" && published ? renderAuditRegressionCi(config) : renderCi(),
-  );
+  writeFileSync(join(output, "ci", "lockstep.yml"), auditCiWorkflow(result, config, published, extras));
   writeFileSync(join(output, "normalization.md"), renderNorms());
   for (const finding of safe.findings) {
     writeFileSync(join(output, "findings", `${finding.id.toLowerCase()}.md`), renderFinding(finding, safe));
@@ -492,6 +491,20 @@ export function writeAuditFolder(
   promoted = true;
   } finally {
     if (!promoted) rmSync(output, { recursive: true, force: true });
+  }
+}
+
+function auditCiWorkflow(
+  result: AuditResult,
+  config: AuditConfig,
+  published: boolean,
+  extras: string[],
+): string {
+  if (result.mode !== "live" || !published) return renderCi();
+  try {
+    return renderAuditRegressionCi(config);
+  } catch (error) {
+    return renderAuditRegressionCiBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
   }
 }
 
@@ -737,12 +750,11 @@ function requestLine(url?: string, method?: string): string {
 }
 
 function findingEvidence(result: AuditResult, finding: AuditFinding): string {
-  const run = result.runs.find((item) =>
-    item.report.mismatches.some((mismatch) => mismatch.step === finding.step && mismatch.cause === finding.cause),
-  );
-  const http = run?.report.observations.find((item) => item.surface === "http" && item.step === finding.step);
+  const run = findingRun(result, finding);
+  const http = run?.report.observations.find((item) => item.surface === "http" && sameStep(item, finding));
   const client = run?.report.observations.find(
-    (item) => item.step === finding.step && (item.label === finding.client || item.clientId === finding.client),
+    (item) => sameStep(item, finding) &&
+      (finding.clientId ? item.clientId === finding.clientId : item.label === finding.client || item.clientId === finding.client),
   );
   const lines = [
     "## Evidence",
@@ -850,9 +862,32 @@ function renderFindings(result: AuditResult): string {
   return lines.join("\n");
 }
 
+function sameStep(item: { step: string; stepId?: string; operationId?: string }, finding: AuditFinding): boolean {
+  if (finding.stepId && item.stepId) {
+    return item.stepId === finding.stepId && item.operationId === finding.operationId;
+  }
+  return item.step === finding.step;
+}
+
+function findingMismatch(run: ScenarioRun, finding: AuditFinding): Mismatch | undefined {
+  return run.report.mismatches.find((item) =>
+    sameStep(item, finding) &&
+    item.cause === finding.cause &&
+    (!finding.clientId || !item.clientId || item.clientId === finding.clientId),
+  );
+}
+
+function findingRun(result: AuditResult, finding: AuditFinding): ScenarioRun | undefined {
+  if (finding.scenarioId) {
+    const byId = result.runs.find((item) => item.scenarioId === finding.scenarioId);
+    if (byId) return byId;
+  }
+  return result.runs.find((item) => findingMismatch(item, finding));
+}
+
 function renderFinding(finding: AuditFinding, result: AuditResult): string {
-  const run = result.runs.find((item) => item.report.mismatches.some((mismatch) => mismatch.step === finding.step && mismatch.cause === finding.cause));
-  const mismatch = run?.report.mismatches.find((item) => item.step === finding.step && item.cause === finding.cause);
+  const run = findingRun(result, finding);
+  const mismatch = run ? findingMismatch(run, finding) : undefined;
   const pretty = run && mismatch ? formatFailures({ ...run.report, mismatches: [mismatch] }) : "";
   return [
     `# ${finding.id} ${finding.title}`,
