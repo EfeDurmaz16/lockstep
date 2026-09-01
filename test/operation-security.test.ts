@@ -53,6 +53,100 @@ paths:
     ]);
   });
 
+  it("selects an operation security transport when the root only allows anonymous access", () => {
+    const ir = parseOpenApi(
+      "anonymous-root-operation-security.yaml",
+      `openapi: 3.1.0
+info: { title: Anonymous Root Operation Security, version: "1" }
+components:
+  securitySchemes:
+    RequiredQuery: { type: apiKey, in: query, name: api_key }
+security: [{}]
+paths:
+  /widgets:
+    get:
+      operationId: widgets
+      security: [{ RequiredQuery: [] }]
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(ir.authScheme).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
+    expect(operationsOf(ir)[0]?.security).toEqual([
+      { schemes: [{ name: "RequiredQuery", scopes: [] }] },
+    ]);
+  });
+
+  it("classifies an operation that omits security as public when a sibling secures itself", () => {
+    const ir = parseOpenApi(
+      "omitted-operation-security.yaml",
+      `openapi: 3.1.0
+info: { title: Omitted Operation Security, version: "1" }
+components:
+  securitySchemes:
+    HeaderKey: { type: apiKey, in: header, name: X-API-Key }
+paths:
+  /secured:
+    get:
+      operationId: secured
+      security: [{ HeaderKey: [] }]
+      responses: { "200": { description: ok } }
+  /open:
+    get:
+      operationId: open
+      responses: { "200": { description: ok } }
+`,
+    );
+    const byId = new Map(operationsOf(ir).map((op) => [op.id, op]));
+
+    expect(byId.get("open")?.security).toEqual([]);
+    expect(byId.get("secured")?.security).toEqual([
+      { schemes: [{ name: "HeaderKey", scopes: [] }] },
+    ]);
+  });
+
+  it("leaves security undefined when the spec never declares any", () => {
+    const ir = parseOpenApi(
+      "no-security-anywhere.yaml",
+      `openapi: 3.1.0
+info: { title: No Security Anywhere, version: "1" }
+paths:
+  /open:
+    get:
+      operationId: open
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(operationsOf(ir)[0]?.security).toBeUndefined();
+  });
+
+  it("prefers an apiKey or bearer alternative over basic when tied transports cover every operation", () => {
+    const ir = parseOpenApi(
+      "operation-security-basic-tie.yaml",
+      `openapi: 3.1.0
+info: { title: Operation Security Basic Tie, version: "1" }
+components:
+  securitySchemes:
+    BasicAuth: { type: http, scheme: basic }
+    QueryKey: { type: apiKey, in: query, name: api_key }
+paths:
+  /widgets:
+    get:
+      operationId: widgets
+      security: [{ BasicAuth: [] }, { QueryKey: [] }]
+      responses: { "200": { description: ok } }
+  /things:
+    get:
+      operationId: things
+      security: [{ BasicAuth: [] }, { QueryKey: [] }]
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(ir.authScheme).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
+  });
+
   it("selects the first transport when every operation offers the same auth alternatives", () => {
     const ir = parseOpenApi(
       "operation-security-or.yaml",

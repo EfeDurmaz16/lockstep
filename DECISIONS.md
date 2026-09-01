@@ -953,7 +953,11 @@ schema comparison accepted the body and reported no finding.
 `Operation.security` now preserves `operation.security ?? root.security` in the
 IR. Each OpenAPI Security Requirement Object keeps its named schemes and scopes;
 schemes inside one object are AND, objects in the array are OR, and an explicit
-empty array means public. Trust adds the authored auth obligation from the
+empty array means public. An empty requirement object is the anonymous
+alternative and also means public. When the root declares no security and a
+sibling operation declares its own, an operation that omits `security` is
+public under OpenAPI semantics and is recorded as an explicit empty list, so it
+never inherits the ambient scheme its secured siblings elected. Trust adds the authored auth obligation from the
 operation description. Markdown links are reduced to their visible label, then
 sentences are retained only when they use explicit credential requirement
 grammar such as `management key required`, `requires an API key`, `must
@@ -975,11 +979,15 @@ one of its OR alternatives is public or contains one declared scheme whose wire
 transport matches that token. An AND of schemes or an alternative that needs a
 different header, query key, or cookie abstains. A uniform 401 produced by the
 wrong credential shape is not evidence about the operation's auth class.
-The ambient transport follows root security when present. Without root security,
+The ambient transport follows root security when present; a root that only
+allows anonymous access counts as absent for this choice, so a secured
+operation override still elects the transport. Without root security,
 it follows the uniquely most common transport named by operation-level security;
 a split tie abstains instead of falling back to component declaration order. If
-every secured operation offers the same tied transports as OR alternatives, the
-first authored alternative is valid for the whole set and becomes ambient.
+every secured operation offers the same tied transports as OR alternatives, any
+of them satisfies the whole set: an apiKey or bearer alternative wins over
+basic, because the ambient token is one opaque value rather than a
+user:password pair, and authored order breaks the remaining tie.
 Schemes inside an AND requirement are never ambient candidates by themselves;
 a singleton OR alternative wins over an unsatisfiable multi-scheme alternative.
 

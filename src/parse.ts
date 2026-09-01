@@ -519,12 +519,17 @@ function authSchemeFromOperations(
       }
     }
   }
-  const ranked = [...byTransport.values()].sort((a, b) => b.count - a.count || a.order - b.order);
+  const basicLast = (scheme: AuthScheme) => (scheme.kind === "basic" ? 1 : 0);
+  const ranked = [...byTransport.values()].sort(
+    (a, b) => b.count - a.count || basicLast(a.scheme) - basicLast(b.scheme) || a.order - b.order,
+  );
   if (!ranked.length) return { seen };
   const tied = ranked[1] && ranked[0]!.count === ranked[1].count;
   // If tied transports are named by every secured operation, they are valid OR
-  // alternatives everywhere. The first authored transport is deterministic and
-  // can satisfy the whole set. A split tie has no safe ambient choice.
+  // alternatives everywhere and any one can satisfy the whole set. An apiKey or
+  // bearer alternative wins over basic because LOCKSTEP_TOKEN is one opaque
+  // value, not a user:password pair; authored order breaks the remaining tie.
+  // A split tie has no safe ambient choice.
   if (tied && ranked[0]!.count !== securedOperations) return { seen };
   return { seen, scheme: ranked[0]!.scheme };
 }
@@ -533,7 +538,13 @@ function detectAuth(doc: Json, declared = declaredSecuritySchemes(doc)): AuthSch
   const required = authSchemeFromRequirement(doc.security, declared);
   if (required) return required;
   const rootSecurity = Array.isArray(doc.security) ? doc.security : undefined;
-  if (rootSecurity?.length) return { kind: "none" };
+  // A root of empty requirement objects, like `security: [{}]`, is the valid
+  // anonymous form of `security: []`: public by default, so a secured operation
+  // override still gets to choose the ambient transport below.
+  const anonymousRoot = rootSecurity?.length
+    ? rootSecurity.every((requirement) => isRecord(requirement) && Object.keys(requirement).length === 0)
+    : false;
+  if (rootSecurity?.length && !anonymousRoot) return { kind: "none" };
   const operationRequired = authSchemeFromOperations(doc, declared);
   if (operationRequired.scheme) return operationRequired.scheme;
   if (operationRequired.seen) return { kind: "none" };
@@ -805,6 +816,11 @@ export function parseOpenApi(
   }
 
   const shares = tagShares(pending);
+  // Without root security, an operation that omits `security` is public under
+  // OpenAPI semantics. Record that as an explicit empty requirement list when a
+  // sibling operation declares its own security, so trust does not group public
+  // operations into the ambient scheme those secured siblings elected.
+  const operationSecurityDeclared = pending.some((item) => Array.isArray(item.op.security));
   const grouped = new Map<string, Resource>();
   pending.forEach((item, index) => {
     const tag = firstUsableTag(item.tags);
@@ -841,7 +857,7 @@ export function parseOpenApi(
         item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",
       summary: asString(item.op.summary) || undefined,
       description: asString(item.op.description) || undefined,
-      security: securityRequirementsFrom(item.op.security ?? doc.security),
+      security: securityRequirementsFrom(item.op.security ?? doc.security ?? (operationSecurityDeclared ? [] : undefined)),
       successDescription: item.successDescription,
       deprecated: item.op.deprecated === true,
       errorStatuses: item.errorStatuses,
