@@ -214,9 +214,12 @@ describe("one native surface plan", () => {
       "thread.start()",
       "try:",
       "    client = sdk.NativeClient(f'http://127.0.0.1:{server.server_port}')",
-      "    semantic = client.users.get('u_1').model_dump(by_alias=True, exclude_unset=True)",
+      "    semantic = client.users.get('u_1')",
       "    raw = client.raw.getUser('u_1')",
       "    assert semantic == raw",
+      "    validating = sdk.NativeClient(f'http://127.0.0.1:{server.server_port}', validate=True)",
+      "    validated = validating.users.get('u_1')",
+      "    assert validated.model_dump(by_alias=True, exclude_unset=True) == raw",
       "finally:",
       "    server.shutdown()",
     ].join("\n");

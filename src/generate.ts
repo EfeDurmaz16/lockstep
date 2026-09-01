@@ -3245,8 +3245,18 @@ ${members.join("\n\n")}`;
       const invoke = `self._client.raw.${planned.raw.py}(${contract.callArgs.join(", ")})`;
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
+      // With validation off, hand back the raw decoded body exactly like the
+      // TypeScript surface: no lax Pydantic coercion, no foreign exception
+      // type. Models materialize only when the caller opted into validation,
+      // and a strict parse failure surfaces as the kit's own ValidationError.
+      const modelReturn = pyValidationTables
+        ? `        try:
+            return ${model?.name}.model_validate(data, strict=self._client._strict_response_validation)
+        except _PydanticValidationError as error:
+            raise ValidationError("$", "$: response does not match the declared schema") from error`
+        : `        return ${model?.name}.model_validate(data, strict=self._client._strict_response_validation)`;
       const body = model
-        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        return ${model.name}.model_validate(data, strict=self._client._strict_response_validation)`
+        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
         : `${setup}        return ${call}`;
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved))}${body}`;
@@ -3313,7 +3323,7 @@ import urllib.request
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
 ${typing}
-from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field, field_validator as _field_validator
+from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field, ValidationError as _PydanticValidationError, field_validator as _field_validator
 
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
 
@@ -5576,11 +5586,11 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
   lines.push(
     "## Native and raw surfaces",
     "",
-    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods; existing positional calls remain valid.",
+    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods. Positional body and query bags are a breaking change on resource methods; `client.raw` keeps the exact positional operation surface.",
     "",
     "`client.raw` keeps the generated operation methods available for compatibility and exact wire-level integration. CLI, MCP, docs, and both SDKs use the names recorded in `surface-manifest.json`.",
     "",
-    "Python resource methods return Pydantic v2 response models. Unknown response fields are preserved. Pass `strict_response_validation=True` to reject coercion; raw methods continue to return decoded JSON.",
+    "By default Python resource methods hand back the decoded JSON body exactly like TypeScript. Pass `validate=True` or `strict_response_validation=True` and responses parse into exported Pydantic v2 models; unknown response fields are preserved, and `strict_response_validation=True` rejects coercion. Raw methods always return decoded JSON.",
     "",
   );
   if (kitValidationTables(api)) {

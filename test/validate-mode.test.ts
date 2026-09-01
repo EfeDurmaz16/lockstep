@@ -88,6 +88,7 @@ def fake_urlopen(request, timeout=None):
 
 urllib.request.urlopen = fake_urlopen
 loose = sdk.VClient("http://stub")
+assert loose.things.get("thing_1")["count"] == "three"
 assert loose.raw.getThing("thing_1")["count"] == "three"
 strict = sdk.VClient("http://stub", validate=True)
 try:
@@ -95,10 +96,16 @@ try:
     print("NO_RAISE")
 except sdk.ValidationError as error:
     print("RAISED", error.path)
+pydantic_strict = sdk.VClient("http://stub", strict_response_validation=True)
+try:
+    pydantic_strict.things.get("thing_1")
+    print("STRICT_NO_RAISE")
+except sdk.ValidationError:
+    print("STRICT_RAISED_KIT_TYPE")
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);
-    expect(run.stdout.trim()).toBe("RAISED $.count");
+    expect(run.stdout.trim()).toBe("RAISED $.count\nSTRICT_RAISED_KIT_TYPE");
   }, 60000);
 });
 
