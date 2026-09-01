@@ -1538,18 +1538,17 @@ function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination && isPageable(op, api.schemas)));
 }
 
-/** Pagers currently inject query parameters only. A required REST body cannot
- * be omitted, and GraphQL pagination variables live in its body, not query. */
-function requiresBody(op: Operation): boolean {
-  return Boolean(op.body) && (op.bodyRequired || Boolean(op.graphql));
+/** Pagers currently inject query parameters as the first method argument. Any
+ * request-body slot, including an optional one, occupies that position. */
+function hasRequestBody(op: Operation): boolean {
+  return Boolean(op.body);
 }
 
 /**
  * Which list ops get an async-generator pager. A pager only accepts a query, so it cannot
- * supply a required request body: emitting one calls the list method with the body missing
- * (TS2554) or the query where the body belongs (TS2353). Across the corpus every required-body
- * list op is pag=none, so there is no cursor to advance and nothing is lost by skipping it.
- * The plain list method still exists and works.
+ * supply or skip a request-body argument safely. Emitting one for any body-bearing operation
+ * calls the list method with the query where the body belongs. The plain list method still
+ * exists and can receive an explicit body and query.
  */
 function listResponseField(op: Operation, schemas: Record<string, Schema>): Schema | undefined {
   const direct = unionArraySchema(op.success, schemas);
@@ -1577,7 +1576,7 @@ function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): b
 }
 
 function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
-  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op) && hasListResponseShape(op, schemas);
+  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !hasRequestBody(op) && hasListResponseShape(op, schemas);
 }
 
 function tsListAll(
@@ -3037,6 +3036,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
     const model = uniqueIdent(`${base}${pascalTypeName(alias)}ResponseModel`, modelNames);
     responseModels.set(opKey(resource, op), { name: model, nullable: schema.nullable });
     const usedFields = new Set<string>(PYDANTIC_MODEL_RESERVED);
+    const rejectExplicitNull: string[] = [];
     const fields = Object.entries(schema.properties).map(([wire, field]) => {
       const candidate = pyIdent(wire);
       const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
@@ -3044,14 +3044,27 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
       const required = schema.required.includes(wire);
       const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
+      const resolvedField = resolveSchema(field, api.schemas);
+      if (!required && resolvedField.kind !== "any" && !resolvedField.nullable) {
+        rejectExplicitNull.push(attr);
+      }
       return required
         ? `    ${attr}: ${rendered}${aliasArg ? ` = _Field(${aliasArg.slice(2)})` : ""}`
         : `    ${attr}: ${opt(rendered)} = _Field(default=None${aliasArg})`;
     });
+    const rejectNullValidator = rejectExplicitNull.length
+      ? `
+    @_field_validator(${rejectExplicitNull.map((field) => JSON.stringify(field)).join(", ")}, mode="before")
+    @classmethod
+    def ${uniqueIdent("_reject_explicit_null", usedFields)}(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("field may be omitted but may not be null")
+        return value`
+      : "";
     return [`class ${model}(_BaseModel):
     """Validated semantic response. Unknown server fields are preserved."""
     model_config = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
-${fields.length ? fields.join("\n") : "    pass"}
+${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
 
     def __getitem__(self, key: str) -> object:
         return self.model_dump(by_alias=True)[key]`];
@@ -3300,7 +3313,7 @@ import urllib.request
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
 ${typing}
-from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field
+from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field, field_validator as _field_validator
 
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
 
@@ -4109,7 +4122,8 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
-        hasBody: Boolean(op.body) && op.method !== "get",
+        hasBody: Boolean(op.body),
+        bodyRequired: op.bodyRequired,
         binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
       };
     }),
@@ -4132,7 +4146,9 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
             : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
       )
       .join(", ");
-    const body = cmd.hasBody ? `${args ? ", " : ""}JSON.parse(String(flags.body ?? "{}"))` : "";
+    const body = cmd.hasBody
+      ? `${args ? ", " : ""}${cmd.bodyRequired ? "JSON.parse(String(flags.body ?? \"{}\"))" : "flags.body === undefined ? undefined : JSON.parse(flags.body)"}`
+      : "";
     const query = cmd.queryParams.length
       ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
@@ -4882,8 +4898,7 @@ function classicToolSchema(op: Operation, schemas: Record<string, Schema>): { sc
   for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) add(param, false);
   if (op.body && !("body" in properties)) {
     properties.body = jsonSchemaOf(op.body, schemas);
-    // The generated TypeScript takes the body positionally on every method that is not a GET.
-    if (op.method !== "get") required.push("body");
+    if (op.bodyRequired) required.push("body");
   }
   return {
     schema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
@@ -5000,7 +5015,7 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
       const alias = aliasName(aliasesMap, resource, op);
       const args = [
         ...op.pathParams.map((param) => param.name),
-        ...(op.body && op.method !== "get" ? ["body"] : []),
+        ...(op.body ? [op.bodyRequired ? "body" : "body?"] : []),
         ...(op.queryParams.length ? [op.queryParams.some((param) => param.required) ? "query" : "query?"] : []),
         ...(op.headerParams.some((param) => param.required) ? ["headers"] : []),
       ];
