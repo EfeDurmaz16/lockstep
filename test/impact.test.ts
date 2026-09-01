@@ -176,7 +176,8 @@ describe("change impact", () => {
     const waiveOmissions = ["GET /jobs", "POST /jobs", "GET /gadgets"];
     const report = diffIr(before, after, [], { waiveOmissions });
     const rows = report.changes.map((change) => `${change.kind} ${change.category} ${change.path}`);
-    expect(rows).toContain("warning omitted-removed GET /jobs");
+    expect(rows).toContain("breaking omitted-removed GET /jobs");
+    expect(report.breaking).toBe(1);
     expect(rows).toContain("warning omitted-changed POST /jobs");
     expect(rows).toContain("safe added-operation GET /gadgets");
     expect(rows.filter((row) => row.includes("omitted-") && row.includes("/gadgets"))).toEqual([]);

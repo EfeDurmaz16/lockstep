@@ -123,8 +123,9 @@ function diffOmitted(before: ApiIR, after: ApiIR, changes: Change[]): void {
     }
     const modeled = row.method ? afterOpKeys.has(key) : afterOpPaths.has(row.path);
     if (modeled) continue;
+    // The spec promised the operation even though the compiler could not model it. Dropping it breaks callers.
     push(changes, {
-      kind: "warning",
+      kind: "breaking",
       category: "omitted-removed",
       path: key,
       before: row.reason,
