@@ -14,6 +14,7 @@ import { asObject, resolveSchema } from "./schema.js";
 import { runHttp, type Step } from "./harness.js";
 import { startReferenceServer } from "./serve.js";
 import { omissionLine } from "./adapter.js";
+import { omissionKey, splitWaivedOmissions } from "./overlay.js";
 
 export type ImpactKind = "breaking" | "warning" | "safe";
 
@@ -34,7 +35,9 @@ export type ChangeCategory =
   | "field-removed"
   | "field-added"
   | "error-status-removed"
-  | "error-status-added";
+  | "error-status-added"
+  | "omitted-removed"
+  | "omitted-changed";
 
 export interface SurfaceHit {
   surface: "sdk.ts" | "sdk.py" | "sdk.go" | "cli" | "mcp" | "docs" | "skills" | "scenarios";
@@ -65,22 +68,69 @@ export interface ImpactReport {
   observedGone: number;
   specAhead: number;
   observeTarget?: "reference" | "live";
+  /** Omissions the overlay waived so this comparison could run at all. */
+  waived?: string[];
   changes: Change[];
 }
 
-export interface ObserveOptions {
+export interface DiffOptions {
+  waiveOmissions?: string[];
+}
+
+export interface ObserveOptions extends DiffOptions {
   baseUrl?: string;
   token?: string;
   headers?: Record<string, string>;
 }
 
-function assertCompleteDiff(before: ApiIR, after: ApiIR): void {
-  const omitted = [
-    ...(before.omitted ?? []).map((row) => `before: ${omissionLine(row)}`),
-    ...(after.omitted ?? []).map((row) => `after: ${omissionLine(row)}`),
+/** Refuses unwaived omissions; returns the waived ones so the report can name them. */
+function assertCompleteDiff(before: ApiIR, after: ApiIR, waive?: string[]): string[] {
+  const beforeSplit = splitWaivedOmissions(before.omitted, waive);
+  const afterSplit = splitWaivedOmissions(after.omitted, waive);
+  const refused = [
+    ...beforeSplit.refused.map((row) => `before: ${omissionLine(row)}`),
+    ...afterSplit.refused.map((row) => `after: ${omissionLine(row)}`),
   ];
-  if (!omitted.length) return;
-  throw new Error(["diff refuses incomplete IRs:", ...omitted.map((row) => `- ${row}`)].join("\n"));
+  if (refused.length) {
+    throw new Error(["diff refuses incomplete IRs:", ...refused.map((row) => `- ${row}`)].join("\n"));
+  }
+  return [
+    ...beforeSplit.waived.map((row) => `before: ${omissionLine(row)}`),
+    ...afterSplit.waived.map((row) => `after: ${omissionLine(row)}`),
+  ];
+}
+
+/** An omitted operation still names a spec promise. Its removal or change must not vanish from the diff. */
+function diffOmitted(before: ApiIR, after: ApiIR, changes: Change[]): void {
+  const afterOmitted = new Map((after.omitted ?? []).map((row) => [omissionKey(row), row] as const));
+  const afterOpKeys = new Set(ops(after).map((op) => `${op.method.toUpperCase()} ${op.path}`));
+  const afterOpPaths = new Set(ops(after).map((op) => op.path));
+  for (const row of before.omitted ?? []) {
+    const key = omissionKey(row);
+    const match = afterOmitted.get(key);
+    if (match) {
+      if (match.reason !== row.reason) {
+        push(changes, {
+          kind: "warning",
+          category: "omitted-changed",
+          path: key,
+          before: row.reason,
+          after: match.reason,
+          surfaces: [],
+        });
+      }
+      continue;
+    }
+    const modeled = row.method ? afterOpKeys.has(key) : afterOpPaths.has(row.path);
+    if (modeled) continue;
+    push(changes, {
+      kind: "warning",
+      category: "omitted-removed",
+      path: key,
+      before: row.reason,
+      surfaces: [],
+    });
+  }
 }
 
 function resolve(schema: Schema, schemas: Record<string, Schema>, seen = new Set<string>()): Schema {
@@ -296,9 +346,15 @@ function compareSchemas(
   }
 }
 
-export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []): ImpactReport {
-  assertCompleteDiff(before, after);
+export function diffIr(
+  before: ApiIR,
+  after: ApiIR,
+  scenarios: Scenario[] = [],
+  options: DiffOptions = {},
+): ImpactReport {
+  const waived = assertCompleteDiff(before, after, options.waiveOmissions);
   const changes: Change[] = [];
+  diffOmitted(before, after, changes);
   if (before.auth !== after.auth) {
     push(changes, {
       kind: before.auth === "none" || after.auth !== "none" ? "breaking" : "warning",
@@ -453,6 +509,7 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
     observedFailures: 0,
     observedGone: 0,
     specAhead: 0,
+    ...(waived.length ? { waived } : {}),
     changes: unique,
   };
 }
@@ -622,7 +679,7 @@ export async function observeDiff(
   scenarios: Scenario[] = [],
   options: ObserveOptions = {},
 ): Promise<ImpactReport> {
-  const predicted = diffIr(before, after, scenarios);
+  const predicted = diffIr(before, after, scenarios, { waiveOmissions: options.waiveOmissions });
   if (options.baseUrl) return observeLive(predicted, before, after, options, scenarios);
   const server = await startReferenceServer(after);
   const failed = new Set<string>();
@@ -797,7 +854,13 @@ export function formatImpact(report: ImpactReport): string {
   }
   lines.push(`| warning | ${report.warning} |`);
   lines.push(`| safe | ${report.safe} |`);
+  if (report.waived?.length) lines.push(`| waived omissions | ${report.waived.length} |`);
   lines.push(``);
+  if (report.waived?.length) {
+    lines.push(`Waived omissions, named by overlay waiveOmissions. The comparison ran without them:`);
+    for (const row of report.waived) lines.push(`- ${row}`);
+    lines.push(``);
+  }
   for (const change of report.changes) {
     const surfaces = [...new Set(change.surfaces.map((hit) => hit.surface))].join(", ");
     const mark = change.observed

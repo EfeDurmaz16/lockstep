@@ -5,13 +5,13 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
-import { runTrust, trustVerdict, writeTrustFolder } from "../src/trust.js";
+import { formatTrust, runTrust, trustVerdict, writeTrustFolder } from "../src/trust.js";
 import { formatHelp } from "../src/help.js";
 import { defaultRegistryPath } from "../src/adapt.js";
 import { liveHostReachable, warnOfflineSkip } from "./helpers/live-host.js";
 
 describe("lockstep trust", () => {
-  it("refuses an incomplete IR before contacting live HTTP", async () => {
+  it("refuses an incomplete IR before contacting live HTTP, unless the overlay waives it", async () => {
     const ir = parseOpenApi(
       "incomplete-trust",
       `openapi: 3.1.0
@@ -44,6 +44,16 @@ paths:
         "- GET /jobs - success response range 2XX is not supported; exact success status required",
       ].join("\n"));
       expect(contacts).toBe(0);
+
+      const waived = await runTrust(ir, {
+        baseUrl: `http://127.0.0.1:${address.port}`,
+        waiveOmissions: ["GET /jobs"],
+      });
+      expect(contacts).toBeGreaterThan(0);
+      expect(waived.waivedOmissions).toEqual([
+        "GET /jobs - success response range 2XX is not supported; exact success status required",
+      ]);
+      expect(formatTrust(waived)).toContain("waived GET /jobs");
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
     }

@@ -13,6 +13,7 @@ import {
 } from "./adapt.js";
 import { redactValue, secretsFrom } from "./redact.js";
 import { omissionLine } from "./adapter.js";
+import { splitWaivedOmissions } from "./overlay.js";
 
 export interface TrustProbe {
   operationId: string;
@@ -36,6 +37,8 @@ export interface TrustReport {
   probed: TrustProbe[];
   findings: TrustFinding[];
   surfaceLag: SurfaceLag[];
+  /** Omissions the overlay waived so trust could run at all. */
+  waivedOmissions?: string[];
   verdict: string;
   lines: string[];
 }
@@ -114,12 +117,13 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
 
 export async function runTrust(
   ir: ApiIR,
-  options: { baseUrl: string; token?: string; limit?: number; registry?: string },
+  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[] },
 ): Promise<TrustReport> {
-  if (ir.omitted?.length) {
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) {
     throw new Error([
       "trust refuses an incomplete IR:",
-      ...ir.omitted.map((row) => `- ${omissionLine(row)}`),
+      ...refused.map((row) => `- ${omissionLine(row)}`),
     ].join("\n"));
   }
   const steps = trustGets(ir, options.limit);
@@ -153,6 +157,7 @@ export async function runTrust(
     probed,
     findings,
     surfaceLag: surfaceLags,
+    ...(waived.length ? { waivedOmissions: waived.map(omissionLine) } : {}),
     verdict: "",
     lines: [],
   };
@@ -173,6 +178,13 @@ export function formatTrust(report: TrustReport): string {
     report.verdict,
     "",
   ];
+  if (report.waivedOmissions?.length) {
+    lines.push("Waived omissions, named by overlay waiveOmissions. Trust ran without them");
+    for (const row of report.waivedOmissions) {
+      lines.push(`  waived ${row}`);
+    }
+    lines.push("");
+  }
   if (report.findings.length) {
     lines.push("Spec vs wire");
     for (const finding of report.findings.slice(0, 12)) {

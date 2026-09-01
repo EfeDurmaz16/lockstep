@@ -71,6 +71,50 @@ const INCOMPLETE_AFTER = INCOMPLETE_BEFORE
   .replace('version: "1"', 'version: "2"')
   .replace('items: { type: string }', 'items: { type: integer }');
 
+const DRIFT_BEFORE = `openapi: 3.1.0
+info: { title: Drift, version: "1" }
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX": { description: jobs }
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: job }
+  /gadgets:
+    get:
+      operationId: listGadgets
+      responses:
+        "2XX": { description: gadgets }
+`;
+
+const DRIFT_AFTER = `openapi: 3.1.0
+info: { title: Drift, version: "2" }
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      requestBody:
+        content:
+          application/xml:
+            schema: { type: string }
+      responses:
+        "201": { description: job }
+  /gadgets:
+    get:
+      operationId: listGadgets
+      responses:
+        "200":
+          description: gadgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+`;
+
 async function serveJson(
   body: unknown,
   status = 200,
@@ -101,6 +145,45 @@ describe("change impact", () => {
       `- after: ${exact}`,
     ].join("\n"));
     await expect(observeDiff(before, after)).rejects.toThrow(`- before: ${exact}`);
+  });
+
+  it("runs when the overlay waives the omissions and names them in the report", async () => {
+    const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
+    const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
+    const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
+
+    const report = diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] });
+    expect(report.waived).toEqual([`before: ${exact}`, `after: ${exact}`]);
+    expect(report.changes.filter((change) => change.category.startsWith("omitted-"))).toEqual([]);
+    expect(formatImpact(report)).toContain(`- before: ${exact}`);
+    expect(formatImpact(report)).toContain("| waived omissions | 2 |");
+
+    const observed = await observeDiff(before, after, [], { waiveOmissions: ["GET /jobs"] });
+    expect(observed.mode).toBe("observed");
+    expect(observed.waived).toEqual([`before: ${exact}`, `after: ${exact}`]);
+  });
+
+  it("still refuses the omissions the overlay does not waive", () => {
+    const before = parseOpenApi("drift-before", DRIFT_BEFORE);
+    const after = parseOpenApi("drift-after", DRIFT_AFTER);
+    expect(() => diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] })).toThrow(/POST \/jobs/);
+    expect(() => diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] })).not.toThrow(/- before: GET \/jobs/);
+  });
+
+  it("surfaces removed and changed omitted operations as predicted findings", () => {
+    const before = parseOpenApi("drift-before", DRIFT_BEFORE);
+    const after = parseOpenApi("drift-after", DRIFT_AFTER);
+    const waiveOmissions = ["GET /jobs", "POST /jobs", "GET /gadgets"];
+    const report = diffIr(before, after, [], { waiveOmissions });
+    const rows = report.changes.map((change) => `${change.kind} ${change.category} ${change.path}`);
+    expect(rows).toContain("warning omitted-removed GET /jobs");
+    expect(rows).toContain("warning omitted-changed POST /jobs");
+    expect(rows).toContain("safe added-operation GET /gadgets");
+    expect(rows.filter((row) => row.includes("omitted-") && row.includes("/gadgets"))).toEqual([]);
+    const changed = report.changes.find((change) => change.category === "omitted-changed");
+    expect(changed?.before).toBe("success response range 2XX is not supported; exact success status required");
+    expect(changed?.after).toBe("request body content-type application/xml is not supported");
+    expect(report.waived).toContain("after: POST /jobs - request body content-type application/xml is not supported");
   });
 
   it("maps Harbor v1 → v2 onto published-client surfaces", () => {

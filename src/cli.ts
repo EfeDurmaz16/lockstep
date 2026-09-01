@@ -573,11 +573,12 @@ async function main(): Promise<void> {
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
+    const waiveOmissions = project?.overlay?.waiveOmissions;
     const report = argv.includes("--observe")
       ? await observeDiff(before, after, scenarios, liveUrl
-        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv) }
-        : {})
-      : diffIr(before, after, scenarios);
+        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions }
+        : { waiveOmissions })
+      : diffIr(before, after, scenarios, { waiveOmissions });
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
     process.exit(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
@@ -999,7 +1000,8 @@ async function main(): Promise<void> {
     process.exit(result.matched === result.compared ? 0 : 1);
   }
   if (command === "trust") {
-    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const ir = loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
     const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
     const out = resolve(arg("--out", argv) ?? "lockstep-trust");
     const limitRaw = arg("--limit", argv);
@@ -1009,6 +1011,7 @@ async function main(): Promise<void> {
       token,
       limit: limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined,
       registry: arg("--registry", argv),
+      waiveOmissions: project?.overlay?.waiveOmissions,
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
