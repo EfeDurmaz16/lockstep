@@ -493,7 +493,7 @@ describe("cold-start probe black box", () => {
     const verified = verify(fixture);
     expect(verified.status, verified.stderr).toBe(0);
     expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toMatch(
-      /NO_MATCHES: \d+ entries scanned, including 1 symlink metadata entries and 5 dependency entries; 0 external venv runtime targets intentionally unscanned/,
+      /NO_MATCHES: \d+ entries scanned, including 1 symlink metadata entries and 5 dependency entries; 0 external venv runtime target contents scanned/,
     );
   });
 
@@ -513,7 +513,7 @@ describe("cold-start probe black box", () => {
     expect(verified.stderr).toContain("consumer symlink target escapes declared scan roots");
   });
 
-  it("fails when a consumer symlink path or target contains the configured token", () => {
+  it("fails when a consumer symlink path or target contains the configured token, without persisting it", () => {
     const fixture = makeFixture();
     expect(prepare(fixture).status).toBe(0);
     writeSuccessfulEvidence(fixture);
@@ -522,9 +522,9 @@ describe("cold-start probe black box", () => {
     const verified = verify(fixture);
     expect(verified.status).not.toBe(0);
     expect(verified.stderr).toContain("secret scan failed");
-    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
-      `consumer/${TOKEN}: exact`,
-    );
+    const scanReport = readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8");
+    expect(scanReport).toContain("consumer/[REDACTED]: exact");
+    expect(scanReport).not.toContain(TOKEN);
   });
 
   it("rejects non-runtime regular-file symlinks outside the declared scan roots", () => {
@@ -540,7 +540,26 @@ describe("cold-start probe black box", () => {
     expect(verified.stderr).toContain("consumer symlink target escapes declared scan roots");
   });
 
-  it("allows only external venv runtime links as disclosed metadata-only gaps", () => {
+  it("scans external venv runtime target content, including the 3.14 interpreter alias", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const externalFile = join(fixture.root, "python-runtime");
+    const bin = join(fixture.consumer, ".venv", "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(externalFile, "#!/bin/sh\nexec /usr/bin/true\n");
+    symlinkSync(externalFile, join(bin, "python3.14"));
+    symlinkSync("python3.14", join(bin, "\u{1D70B}thon"));
+
+    const verified = verify(fixture);
+    expect(verified.status, verified.stderr).toBe(0);
+    const scan = readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8");
+    expect(scan).toContain("2 external venv runtime target contents scanned");
+    const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"));
+    expect(run.real_gate.blockers).not.toContain("external_venv_runtime_target_content_unscanned");
+  });
+
+  it("fails on the configured token inside an external venv runtime target", () => {
     const fixture = makeFixture();
     expect(prepare(fixture).status).toBe(0);
     writeSuccessfulEvidence(fixture);
@@ -551,11 +570,11 @@ describe("cold-start probe black box", () => {
     symlinkSync(externalFile, join(bin, "python3"));
 
     const verified = verify(fixture);
-    expect(verified.status, verified.stderr).toBe(0);
-    const scan = readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8");
-    expect(scan).toContain("1 external venv runtime targets intentionally unscanned");
-    const run = JSON.parse(readFileSync(join(fixture.bundle, "run.json"), "utf8"));
-    expect(run.real_gate.blockers).toContain("external_venv_runtime_target_content_unscanned");
+    expect(verified.status).not.toBe(0);
+    expect(verified.stderr).toContain("secret scan failed");
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
+      "consumer/.venv/bin/python3: exact",
+    );
   });
 
   it("rejects an external directory disguised as a venv runtime link", () => {

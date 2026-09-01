@@ -578,16 +578,18 @@ function dependencyEmailExemptions(files, consumerRoot) {
 }
 
 function scanSecrets(roots, token) {
-  const needles = secretNeedles(token).map(([kind, value]) => [kind, Buffer.from(value)]);
+  const needleStrings = secretNeedles(token);
+  const needles = needleStrings.map(([kind, value]) => [kind, Buffer.from(value)]);
+  const redactPath = (path) => needleStrings.reduce((text, [, value]) => text.replaceAll(value, "[REDACTED]"), path);
   const findings = [];
   let filesScanned = 0;
   let symlinksScanned = 0;
-  let externalRuntimeTargetsUnscanned = 0;
+  let externalRuntimeTargetsScanned = 0;
   let dependencyEntriesScanned = 0;
   const declaredRoots = roots.map(([, root]) => realpathSync(root));
   function inspect(content, rootName, file, emailExemptions) {
     for (const [kind, needle] of needles) {
-      if (content.includes(needle)) findings.push({ root: rootName, path: file.path, detector: kind });
+      if (content.includes(needle)) findings.push({ root: rootName, path: redactPath(file.path), detector: kind });
     }
     const text = content.toString("utf8");
     for (const [kind, pattern] of SECRET_PATTERNS) {
@@ -596,7 +598,7 @@ function scanSecrets(roots, token) {
       // vendor emails without being classified as caller PII.
       if (file.dependency && kind === "email-address" && emailExemptions.has(file.path)) continue;
       pattern.lastIndex = 0;
-      if (pattern.test(text)) findings.push({ root: rootName, path: file.path, detector: kind });
+      if (pattern.test(text)) findings.push({ root: rootName, path: redactPath(file.path), detector: kind });
     }
   }
   for (const [rootName, root] of roots) {
@@ -621,14 +623,15 @@ function scanSecrets(roots, token) {
         fail(`consumer symlink target cannot be resolved: ${file.path}`);
       }
       if (declaredRoots.some((declaredRoot) => isInside(declaredRoot, target))) continue;
-      const externalRuntimePath = /(?:^|\/)(?:\.venv|venv)\/bin\/python(?:\d+(?:\.\d+)?)?$/;
+      const externalRuntimePath = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:python(?:\d+(?:\.\d+)?t?)?|𝜋thon)$/u;
       if (!externalRuntimePath.test(file.path) || !lstatSync(target).isFile()) {
         fail(`consumer symlink target escapes declared scan roots: ${file.path}`);
       }
-      externalRuntimeTargetsUnscanned += 1;
+      inspect(readFileSync(target), rootName, file, emailExemptions);
+      externalRuntimeTargetsScanned += 1;
     }
   }
-  return { filesScanned, symlinksScanned, externalRuntimeTargetsUnscanned, dependencyEntriesScanned, findings };
+  return { filesScanned, symlinksScanned, externalRuntimeTargetsScanned, dependencyEntriesScanned, findings };
 }
 
 function prepare(values) {
@@ -722,7 +725,7 @@ function verify(values) {
   const token = process.env.PROBE_API_TOKEN;
   if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
   const scan = scanSecrets([["bundle", bundle], ["kit", kit], ["consumer", consumer]], token);
-  const scanSummary = `${scan.filesScanned} entries scanned, including ${scan.symlinksScanned} symlink metadata entries and ${scan.dependencyEntriesScanned} dependency entries; ${scan.externalRuntimeTargetsUnscanned} external venv runtime targets intentionally unscanned`;
+  const scanSummary = `${scan.filesScanned} entries scanned, including ${scan.symlinksScanned} symlink metadata entries and ${scan.dependencyEntriesScanned} dependency entries; ${scan.externalRuntimeTargetsScanned} external venv runtime target contents scanned`;
   writeFileSync(
     resolve(bundle, "secret-scan.txt"),
     scan.findings.length === 0
@@ -761,7 +764,6 @@ function verify(values) {
   if (!observations.generated_tree_unchanged_after_probe) blockers.push("generated_tree_changed_after_probe");
   if (!observations.input_trees_identical) blockers.push("input_trees_not_identical");
   if (!observations.configured_token_and_known_patterns_absent_from_scanned_content) blockers.push("configured_token_or_known_pattern_detected");
-  if (scan.externalRuntimeTargetsUnscanned > 0) blockers.push("external_venv_runtime_target_content_unscanned");
   const probeOutcome = terminal.kind === "call_success"
     ? "reported_success"
     : terminal.kind === "timeout"
@@ -804,7 +806,7 @@ function verify(values) {
       "this validator checks bundle mechanics and schema only; it does not attest agent identity or network traffic",
       "prepare compares caller-provided kit trees; generator execution is not invoked or observed",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
-      "declared dependency trees and symlink metadata are scanned for the configured token and credential patterns; external venv runtime target content is not read",
+      "declared dependency trees, symlink metadata, and external venv runtime target content are scanned for the configured token and credential patterns",
       "email detection exempts Python RECORD-attributed installed-package files, narrow Node package metadata, and standard venv activation scripts",
     ],
   };
