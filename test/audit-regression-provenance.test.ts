@@ -711,6 +711,13 @@ describe("audit regression provenance", () => {
 
     fx.config.regressionCi!.pythonVersion = "3.11.9";
     expect(() => renderAuditRegressionCi(fx.config)).toThrow(/pythonRuntime 3\.10/);
+
+    // An omitted pythonRuntime still executes on the floor, so the workflow may not install
+    // wheels for a different interpreter than the audit runs them on.
+    delete fx.config.clients!.at(-1)!.pythonRuntime;
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/pythonRuntime 3\.9/);
+    fx.config.regressionCi!.pythonVersion = "3.9.18";
+    expect(renderAuditRegressionCi(fx.config)).toContain('uv pip install --python "3.9.18"');
   });
 
   it("fails live audit before execution when the independent base URL is missing", async () => {

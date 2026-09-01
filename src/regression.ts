@@ -981,9 +981,12 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
   const pythonMinor = (ci.pythonVersion ?? "").split(".").slice(0, 2).join(".");
   const pythonInstalls: Array<{ id: string; artifact: string; lockfile: string }> = [];
   for (const client of pythonClients) {
-    if (client.pythonRuntime && client.pythonRuntime !== pythonMinor) {
+    // An omitted pythonRuntime still executes on the floor, so compare the effective minor.
+    // Otherwise the workflow installs wheels for one interpreter and the audit runs them on another.
+    const runtime = client.pythonRuntime ?? DEFAULT_PYTHON_FLOOR;
+    if (runtime !== pythonMinor) {
       throw new Error(
-        `regressionCi pythonVersion must be a patch of published client ${client.id} pythonRuntime ${client.pythonRuntime}`,
+        `regressionCi pythonVersion must be a patch of published client ${client.id} pythonRuntime ${runtime}`,
       );
     }
     if (client.provenance?.ecosystem !== "pypi") continue;
