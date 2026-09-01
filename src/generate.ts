@@ -994,7 +994,9 @@ function pythonSemanticInputs(api: ApiIR, op: Operation, sanitize: boolean): Pyt
         name: "body" as const,
         required: op.bodyRequired,
         optional,
-        ...("nullable" in schema && schema.nullable ? { nullableBody: "body" as const } : {}),
+        // An unconstrained ("any") body admits JSON null, so the explicit-null
+        // branch must exist for it too.
+        ...(schema.kind === "any" || ("nullable" in schema && schema.nullable) ? { nullableBody: "body" as const } : {}),
       });
     }
   }
@@ -1035,7 +1037,7 @@ export function buildSurfacePlan(
         const body = resolveSchema(op.body, api.schemas);
         return { requestBody: Object.freeze({
           required: op.bodyRequired,
-          nullable: body.kind !== "any" && Boolean(body.nullable),
+          nullable: body.kind === "any" || Boolean(body.nullable),
         }) };
       })() : {}),
       semantic: Object.freeze({
@@ -2874,7 +2876,8 @@ ${pyApplyAuth(api)}
   const nullableBody = (op: Operation): boolean => {
     if (!op.body) return false;
     const body = resolveSchema(op.body, api.schemas);
-    return body.kind !== "any" && Boolean(body.nullable);
+    // An unconstrained body admits JSON null, so the explicit-null branch must exist.
+    return body.kind === "any" || Boolean(body.nullable);
   };
   const pyWireBodySchema = (op: Operation): Schema => {
     if (!op.body) return { kind: "any" };
