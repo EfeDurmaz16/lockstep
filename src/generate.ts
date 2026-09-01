@@ -1421,11 +1421,11 @@ function tsSurfaceExample(resourceName: string, alias: string, op: Operation): s
   if (op.pathParams.length) return undefined;
   const required = op.headerParams.filter((param) => param.required);
   if (!required.length) {
-    return op.body && op.method !== "get" ? `await client.${member}({ ... })` : `await client.${member}()`;
+    return op.body ? `await client.${member}({ ... })` : `await client.${member}()`;
   }
   // The headers bag sits after body and query in the signature, so hold their places.
   const args: string[] = [];
-  if (op.body) args.push(op.method === "get" ? "undefined" : "{ ... }");
+  if (op.body) args.push("{ ... }");
   if (op.queryParams.length) args.push("undefined");
   args.push(`{ ${required.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
   return `await client.${member}(${args.join(", ")})`;
@@ -5363,7 +5363,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
   }
   if (!calls.length) {
     const picked = pickExample(api);
-    if (picked && !picked.op.stream && (!picked.op.body || picked.op.method === "get")) {
+    if (picked && !picked.op.stream && !picked.op.body) {
       calls.push(toKitCall(api, picked.resource, picked.op, undefined, undefined, surfacePlan));
     }
   }
@@ -5415,7 +5415,7 @@ function idempotencyDocs(api: ApiIR, naming?: NamingOverlay): string[] {
     const pyNs = planned.semantic.py.resource;
     const verb = planned.semantic.ts.method;
     const pyVerb = planned.semantic.py.method;
-    const body = picked.op.body ? (picked.op.method === "get" ? "undefined, " : "{ ... }, ") : "";
+    const body = picked.op.body ? "{ ... }, " : "";
     const query = picked.op.queryParams.length ? "undefined, " : "";
     const pythonExample = exampleFor(api, picked.resource, picked.op, naming);
     const pythonCall = (() => {

@@ -20,7 +20,6 @@ import { buildSurfacePlan, nsPagerName, validateValue, type SurfaceOperationPlan
 import { dispatchParams } from "./schema.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
-import { jsIdent } from "./ident.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
@@ -635,10 +634,7 @@ export async function runTs(
           ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step)
           : route
           ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers, cookies: step.cookies }, options.callStyle ?? "lockstep")
-          : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
-              surfacePlan.operations.find((row) => row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path)?.raw.ts
-                ?? (typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId))
-            ]!(
+          : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[surfaceOperation(surfacePlan, op).raw.ts]!(
               ...[
                 ...op.pathParams.map((p) => step.args[p.name]),
                 ...(op.body ? [step.body] : []),
