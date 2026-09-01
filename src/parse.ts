@@ -659,12 +659,20 @@ export function parseOpenApi(
   const authSchemes = authSchemesFromDoc(doc);
   const declaredGlobalAuth = authRequirementsFrom(doc.security, authSchemes, "OpenAPI root");
   let globalAuthRequirements = declaredGlobalAuth ?? [];
-  if (!Object.keys(authSchemes).length && declaredGlobalAuth === undefined) {
-    const inferred = inferHeaderKeyAuth(doc);
-    if (inferred) {
-      const inferredName = "__lockstep_inferred_header";
-      authSchemes[inferredName] = inferred;
-      globalAuthRequirements = [{ schemes: [{ name: inferredName, scopes: [] }] }];
+  if (declaredGlobalAuth === undefined) {
+    if (!Object.keys(authSchemes).length) {
+      const inferred = inferHeaderKeyAuth(doc);
+      if (inferred) {
+        const inferredName = "__lockstep_inferred_header";
+        authSchemes[inferredName] = inferred;
+        globalAuthRequirements = [{ schemes: [{ name: inferredName, scopes: [] }] }];
+      }
+    } else {
+      // Declared schemes with no security block still mean the API authenticates.
+      // Keep the first declared usable scheme; [] would read as explicit no-auth
+      // and compile every surface to anonymous calls.
+      const fallback = Object.keys(authSchemes).find((name) => authSchemes[name]!.kind !== "none");
+      if (fallback) globalAuthRequirements = [{ schemes: [{ name: fallback, scopes: [] }] }];
     }
   }
 
@@ -885,11 +893,9 @@ export function parseOpenApi(
   });
 
   // `auth` and `authScheme` are the pre-authority compatibility projection.
-  // When global security was absent, retain the old first-declared-scheme
-  // behavior while the new requirements fields accurately say no global auth.
-  const authScheme = declaredGlobalAuth === undefined && !globalAuthRequirements.length
-    ? Object.values(authSchemes).find((scheme) => scheme.kind !== "none") ?? { kind: "none" as const }
-    : compatibilityAuth(globalAuthRequirements, authSchemes);
+  // The declared-schemes-without-security fallback above already picked the
+  // first usable scheme, so the projection reads straight off the requirements.
+  const authScheme = compatibilityAuth(globalAuthRequirements, authSchemes);
   const webhooks = webhooksFromDoc(doc);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
