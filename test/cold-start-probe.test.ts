@@ -446,6 +446,9 @@ describe("cold-start probe black box", () => {
       mechanics_validated: false,
     });
     expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("NOT_RUN");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "hash-manifest-a.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "hash-manifest-b.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
     writeFileSync(eventsPath, validEvents);
     unlinkSync(join(fixture.consumer, "leak.txt"));
     expect(verify(fixture).status).toBe(0);

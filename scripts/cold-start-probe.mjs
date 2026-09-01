@@ -792,6 +792,39 @@ function verify(values) {
     replaceText(resolve(bundle, name), "NOT_RUN: verification did not complete\n");
   }
 
+  const token = process.env.PROBE_API_TOKEN;
+  if (!token) {
+    for (const name of ["hash-manifest-a.json", "hash-manifest-b.json", "determinism.diff"]) {
+      replaceJson(resolve(bundle, name), []);
+    }
+    fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
+  }
+  let bundlePreflight;
+  let bundleStable = false;
+  try {
+    const before = hashManifest(bundle);
+    bundlePreflight = scanSecrets([["bundle", bundle]], token);
+    const after = hashManifest(bundle);
+    bundleStable = manifestDiff(before, after).length === 0;
+  } finally {
+    for (const name of ["hash-manifest-a.json", "hash-manifest-b.json", "determinism.diff"]) {
+      replaceJson(resolve(bundle, name), []);
+    }
+  }
+  if (bundlePreflight.findings.length > 0 || !bundleStable) {
+    replaceText(resolve(bundle, "secret-scan.txt"), secretScanReport(bundlePreflight, bundleStable));
+    replaceJson(resolve(bundle, "result.json"), {
+      schema_version: 2,
+      status: "VERIFICATION_INCOMPLETE",
+      ok: false,
+      qualifies_for_real_gate: false,
+      mechanics_validated: false,
+      observations: { configured_token_and_credential_patterns_absent: false },
+      limitations: ["bundle preflight secret scan did not pass"],
+    });
+    fail(bundlePreflight.findings.length > 0 ? "bundle preflight secret scan failed" : "bundle changed during preflight scan");
+  }
+
   const preparedRunPath = resolve(bundle, "prepared-run.json");
   const run = validatePreparedRun(readJson(preparedRunPath, "prepared-run.json"));
   if (run.kit_a_path !== kitA || run.kit_b_path !== kitB || run.consumer_path !== consumer) {
@@ -820,8 +853,6 @@ function verify(values) {
   }
   const commands = events.filter((event) => event.kind === "command");
 
-  const token = process.env.PROBE_API_TOKEN;
-  if (!token) fail("PROBE_API_TOKEN is required for fail-closed secret scanning");
   const evidenceRoots = [["bundle", bundle], ["kit-a", kitA], ["kit-b", kitB], ["consumer", consumer]];
   const beforeScan = captureTrees(evidenceRoots);
   const scan = scanSecrets(evidenceRoots, token);
