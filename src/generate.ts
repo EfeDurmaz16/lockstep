@@ -4301,7 +4301,13 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): GeneratedExa
         unpredictableQuery = true;
       }
     } else {
-      exampleQuery[param.name] = declaredArg(param) ?? seedArg(api, resource, param);
+      const declared = declaredArg(param);
+      // The IR carries no pattern or bounds, so `format` is the only constraint a
+      // seed can contradict. A required `uuid` or `date` filled with a seeded id
+      // passes our own reference server and 4xxes an independent one, so the key
+      // stays visible in the example and the gate stops calling it runnable.
+      if (declared === undefined && typeof (param.schema as { format?: unknown }).format === "string") unpredictableQuery = true;
+      exampleQuery[param.name] = declared ?? seedArg(api, resource, param);
     }
   }
   const exampleHeaders: Record<string, string | number | boolean> = { ...dispatch.headers };

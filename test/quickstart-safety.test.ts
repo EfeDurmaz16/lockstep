@@ -72,6 +72,25 @@ describe("consumer quickstart safety", () => {
     expect(readme).toMatch(/client\.bQuery\.list\(\{"filter":"[^"]+"\}\)/);
   });
 
+  it("does not seed a required query value the spec constrains by format", () => {
+    const ir = parseOpenApi(
+      "formatted-query",
+      spec("Formatted Query", {
+        "/a-items": {
+          get: {
+            operationId: "listItems",
+            parameters: [{ name: "since", in: "query", required: true, schema: { type: "string", format: "date-time" } }],
+            responses: LIST_RESPONSE,
+          },
+        },
+        "/z-safe": { get: { operationId: "listSafe", responses: LIST_RESPONSE } },
+      }),
+    );
+    const readme = generateSurfaces(ir).files["README.md"] ?? "";
+    expect(readme).toContain("client.zSafe.list()");
+    expect(readme).not.toContain("client.aItems.list(");
+  });
+
   it("omits the quickstart when every non-destructive call needs an undeclared input", () => {
     const ir = parseOpenApi(
       "unsafe-only",
