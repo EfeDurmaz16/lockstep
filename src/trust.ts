@@ -141,10 +141,16 @@ export function trustGets(ir: ApiIR, limit = DEFAULT_GET_LIMIT): Step[] {
   return trustGetCandidates(ir).slice(0, trustLimit(limit));
 }
 
-const CREDENTIAL = String.raw`(?:(?:management|admin|service|api|access|bearer|secret|client)\s+)?(?:keys?|tokens?|credentials?)`;
+const CREDENTIAL_QUALIFIER = String.raw`(?:management|admin|service|api|access|bearer|secret|client)`;
+const CREDENTIAL_NOUN = String.raw`(?:keys?|tokens?|credentials?)`;
+const CREDENTIAL = String.raw`(?:${CREDENTIAL_QUALIFIER}\s+)?${CREDENTIAL_NOUN}`;
+// "tokens required" alone is resource prose (a token-management API lists
+// tokens); only a qualified credential noun classifies through the bare
+// "<noun> required" grammar.
+const QUALIFIED_CREDENTIAL = String.raw`${CREDENTIAL_QUALIFIER}\s+${CREDENTIAL_NOUN}`;
 const AUTHORIZATION_QUALIFIER = String.raw`(?:[a-z0-9:_-]+\s+)?(?:roles?|scopes?|permissions?)`;
 const AUTH_REQUIREMENTS = [
-  new RegExp(String.raw`\b(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\s+(?:is\s+|are\s+)?required\b`, "i"),
+  new RegExp(String.raw`\b(?:${QUALIFIED_CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\s+(?:is\s+|are\s+)?required\b`, "i"),
   new RegExp(String.raw`\brequires?\s+(?:an?\s+|the\s+)?(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\b`, "i"),
   /\bmust\s+(?:authenticate|authorize)\b/i,
   new RegExp(String.raw`\bmust\s+(?:provide|use)\s+(?:an?\s+|the\s+|your\s+)?${CREDENTIAL}\b`, "i"),

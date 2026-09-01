@@ -308,6 +308,8 @@ paths:
     "Only API keys with usage are included.",
     "Only active API keys can be returned.",
     "Only tokens may be listed.",
+    "Tokens required to appear in this list.",
+    "Keys required by the workspace are listed.",
     "Permissions must contain labels.",
     "Clients must use pagination.",
     "The response must provide metadata.",
