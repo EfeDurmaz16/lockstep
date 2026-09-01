@@ -301,7 +301,7 @@ function lockfileIntegrity(client: ClientTarget, lockfile: RegressionFileAttribu
   if (!client.package || !client.version) return undefined;
   const path = join(root, lockfile.path);
   const text = readFileSync(path, "utf8");
-  if (basename(path) === "package-lock.json" || path.endsWith(".json")) {
+  if (path.endsWith(".json")) {
     const parsed = JSON.parse(text) as {
       packages?: Record<string, { version?: unknown; integrity?: unknown }>;
       dependencies?: Record<string, { version?: unknown; integrity?: unknown }>;
@@ -692,6 +692,9 @@ export function createRegressionCandidates(
   if (new Set(sortedCases.map((item) => item.id)).size !== sortedCases.length) {
     throw new Error("regression candidate id collision");
   }
+  // Every ecosystem still throws before this point: npm and pypi in validateLockedProvenance,
+  // local right below. The "proposed" artifact is the shape the next PR promotes into, not
+  // behavior this branch can reach.
   const localClient = before.clients.find((client) => client.provenance.ecosystem === "local");
   if (localClient) {
     throw new Error(
