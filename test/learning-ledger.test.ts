@@ -427,6 +427,45 @@ describe("immutable self-learning evidence ledger", () => {
     expect(() => score(safe)).not.toThrow();
   });
 
+  it("catches credential keys that a word boundary would skip", () => {
+    for (const line of [
+      "PROXY_AUTHORIZATION=Bearer live_secret_1234567890",
+      "HTTP_COOKIE: session=live_secret_1234567890",
+      `${JSON.stringify({ env: { http_authorization: "Bearer live_secret_1234567890" } })}`,
+    ]) {
+      const variant = fixture(false);
+      const target = variant.producer.cases[0]!.evidence[0]!;
+      variant.producer.cases[0]!.evidence = [write(variant.root, target.path, `${line}\n`)];
+      expect(() => score(variant), line).toThrow(/credential-like material/);
+    }
+  });
+
+  it("scans campaign inputs, runner implementation, and the blind manifest", () => {
+    const inputs = fixture(false);
+    const input = inputs.campaign.cases[0]!.inputs[0]!;
+    inputs.campaign.cases[0]!.inputs = [write(inputs.root, input.path, "Authorization: Bearer live_secret_1234567890\n")];
+    inputs.campaign.caseSetSha256 = learningCaseSetSha256(inputs.campaign.cases);
+    inputs.producer.caseSetSha256 = inputs.campaign.caseSetSha256;
+    inputs.validator.caseSetSha256 = inputs.campaign.caseSetSha256;
+    expect(() => score(inputs)).toThrow(/credential-like material/);
+
+    const implementation = fixture(false);
+    const runnerFile = implementation.producer.runner.implementation[0]!;
+    implementation.producer.runner.implementation = [
+      write(implementation.root, runnerFile.path, "X-API-Key: live_secret_1234567890\n"),
+    ];
+    implementation.campaign.producer.runnerSha256 = sha256Canonical(implementation.producer.runner);
+    expect(() => score(implementation)).toThrow(/credential-like material/);
+
+    const blind = fixture(false);
+    const manifestPath = join(blind.bundle, "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { cases: Array<{ assertion: string }> };
+    manifest.cases[0]!.assertion = "Replayed with Authorization: Bearer live_secret_1234567890";
+    writeFileSync(manifestPath, `${JSON.stringify(manifest)}\n`);
+    refreezeBundle(blind);
+    expect(() => score(blind)).toThrow(/credential-like material/);
+  });
+
   it("does not write files while scoring", () => {
     const item = fixture(false);
     const beforeSource = readdirSync(item.root, { recursive: true }).map(String).sort();

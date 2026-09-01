@@ -483,10 +483,12 @@ function structuredCredentialLines(text: string): string[] {
 function assertCredentialFree(bytes: Buffer, label: string, path: string): void {
   const text = bytes.toString("utf8");
   const searchable = [text, ...structuredCredentialLines(text)].join("\n");
+  // No \b before a key name: a word character can precede it (PROXY_AUTHORIZATION,
+  // HTTP_COOKIE, "http_authorization"), and a word boundary would skip the match.
   const patterns = [
-    /\bauthorization["']?\s*[:=]\s*["']?([A-Za-z][A-Za-z0-9_-]*\s+[^\s"',}]+)/gi,
-    /\b(?:x-api-key|api-key|apikey)["']?\s*[:=]\s*["']?([^\s"',}]+)/gi,
-    /\b(?:cookie|set-cookie)["']?\s*:\s*[^\r\n]*(?:session|sid|auth|token|jwt|api[_-]?key)=([^;\s,"']+)/gi,
+    /["']?authorization["']?\s*[:=]\s*["']?([A-Za-z][A-Za-z0-9_-]*\s+[^\s"',}]+)/gi,
+    /["']?(?:x-api-key|api[_-]?key)["']?\s*[:=]\s*["']?([^\s"',}]+)/gi,
+    /["']?(?:set-)?cookie["']?\s*[:=]\s*[^\r\n]*?(?:session|sid|auth|token|jwt|api[_-]?key)=([^;\s,"']+)/gi,
     /[?&](?:api[_-]?key|access[_-]?token|token)=([^&\s"']+)/gi,
     /["']?(?:api[_-]?key|access[_-]?token|secret|token)["']?\s*[:=]\s*["']?([^\s"',}]{8,})/gi,
   ];
@@ -610,13 +612,13 @@ export function scoreLearningCampaign(
   verifyCaseUnion(expectedCaseIds, validator.cases.map((item) => item.caseId), "validator run");
 
   for (const item of campaign.cases) {
-    for (const file of item.inputs) verifyFile(options.sourceRoot, file, `campaign case ${item.caseId} input`);
+    for (const file of item.inputs) verifyFile(options.sourceRoot, file, `campaign case ${item.caseId} input`, true);
   }
   for (const item of producer.cases) {
     for (const file of item.evidence) verifyFile(options.sourceRoot, file, `producer case ${item.caseId} evidence`, true);
   }
-  for (const file of producer.runner.implementation) verifyFile(options.sourceRoot, file, "producer runner implementation");
-  for (const file of validator.runner.implementation) verifyFile(options.sourceRoot, file, "validator runner implementation");
+  for (const file of producer.runner.implementation) verifyFile(options.sourceRoot, file, "producer runner implementation", true);
+  for (const file of validator.runner.implementation) verifyFile(options.sourceRoot, file, "validator runner implementation", true);
   const bundleSha256 = hashLearningBlindBundle(options.blindBundleRoot);
   if (bundleSha256 !== campaign.blindBundleSha256 || bundleSha256 !== validator.blindBundleSha256) {
     throw new Error("validator blind bundle SHA-256 does not match the frozen campaign bundle");
@@ -625,7 +627,9 @@ export function scoreLearningCampaign(
   if (!existsSync(manifestPath) || lstatSync(manifestPath).isSymbolicLink() || !lstatSync(manifestPath).isFile()) {
     throw new Error("validator blind bundle requires a regular manifest.json");
   }
-  const blindManifest = parseBlindManifest(JSON.parse(readFileSync(manifestPath, "utf8") as string));
+  const manifestBytes = readFileSync(manifestPath);
+  assertCredentialFree(manifestBytes, "validator blind manifest", "manifest.json");
+  const blindManifest = parseBlindManifest(JSON.parse(manifestBytes.toString("utf8")));
   if (blindManifest.campaignId !== campaign.campaignId || blindManifest.caseSetSha256 !== campaign.caseSetSha256) {
     throw new Error("validator blind manifest belongs to a different campaign case set");
   }
