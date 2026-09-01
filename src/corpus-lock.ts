@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { readRegularFileWithin } from "./safe-write.js";
@@ -24,13 +23,6 @@ export interface CorpusLock {
   datasetSha256: string;
   inputSetSha256: string;
   entries: CorpusLockEntry[];
-}
-
-export interface CorpusLockVerification {
-  lockSha256: string;
-  entries: CorpusLockEntry[];
-  missing: string[];
-  changed: { id: string; expected: string; actual: string }[];
 }
 
 export function corpusObjectRelativePath(entry: Pick<CorpusLockEntry, "rawSha256">): string {
@@ -158,31 +150,6 @@ export function parseCorpusLock(registry: CorpusRegistry, text: string): CorpusL
 export function loadCorpusLock(registry: CorpusRegistry, lockPath: string): { lock: CorpusLock; text: string } {
   const text = readRegularFileWithin(registry.root, lockPath, "corpus lock").toString("utf8");
   return { lock: parseCorpusLock(registry, text), text };
-}
-
-export function verifyCorpusLock(registry: CorpusRegistry, lockPath: string): CorpusLockVerification {
-  const { lock, text } = loadCorpusLock(registry, lockPath);
-  const byId = new Map(lock.entries.map((entry) => [entry.id, entry]));
-  const missing: string[] = [];
-  const changed: CorpusLockVerification["changed"] = [];
-  for (const spec of registry.specs) {
-    const expected = byId.get(spec.id);
-    if (!expected) continue;
-    const file = corpusInputFilePath(registry, spec, expected);
-    if (!existsSync(file)) {
-      missing.push(spec.id);
-      continue;
-    }
-    const actual = corpusLockEntry(spec, readCorpusInput(registry, spec, expected, `corpus input ${spec.id}`));
-    if (
-      actual.bytes !== expected.bytes
-      || actual.rawSha256 !== expected.rawSha256
-      || actual.canonicalDocumentSha256 !== expected.canonicalDocumentSha256
-    ) {
-      changed.push({ id: spec.id, expected: expected.rawSha256, actual: actual.rawSha256 });
-    }
-  }
-  return { lockSha256: sha256Bytes(text), entries: lock.entries, missing, changed };
 }
 
 export function formatCorpusLock(lock: CorpusLock): string {
