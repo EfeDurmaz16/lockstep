@@ -29,11 +29,11 @@ jobs:
           path: corpus/objects
           key: corpus-objects-${{ hashFiles('corpus/manifest.json', 'corpus/fetch-lock.json', 'corpus/policy-lock.json') }}
       - name: materialize frozen corpus
-        run: mkdir -p "$RUNNER_TEMP/lockstep-corpus"; report="$RUNNER_TEMP/lockstep-corpus/fetch.json"; pnpm corpus:fetch --json > "$report"; status=$?; cat "$report"; exit $status
+        run: mkdir -p "$RUNNER_TEMP/lockstep-corpus"; report="$RUNNER_TEMP/lockstep-corpus/fetch.json"; status=0; pnpm corpus:fetch --json > "$report" || status=$?; cat "$report"; exit $status
       - name: strict-compile every corpus spec (L1)
-        run: report="$RUNNER_TEMP/lockstep-corpus/compile.json"; pnpm corpus:compile --json > "$report"; status=$?; cat "$report"; exit $status
+        run: report="$RUNNER_TEMP/lockstep-corpus/compile.json"; status=0; pnpm corpus:compile --json > "$report" || status=$?; cat "$report"; exit $status
       - name: four-claims check every corpus spec (L2)
-        run: report="$RUNNER_TEMP/lockstep-corpus/check.json"; pnpm corpus:check --jobs 4 --timeout 300 --json > "$report"; status=$?; cat "$report"; exit $status
+        run: report="$RUNNER_TEMP/lockstep-corpus/check.json"; status=0; pnpm corpus:check --jobs 4 --timeout 300 --json > "$report" || status=$?; cat "$report"; exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:

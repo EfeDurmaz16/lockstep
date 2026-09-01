@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("corpus workflow authority", () => {
@@ -24,5 +27,31 @@ describe("corpus workflow authority", () => {
     expect(workflow).not.toContain("--min-clean");
     expect(workflow).not.toContain("baseline.json");
     expect(workflow).toContain("if: always()");
+  });
+
+  it("still prints the evidence report when the corpus step fails under the Actions default shell", () => {
+    const workflow = readFileSync(".github/workflows/corpus.yml", "utf8");
+    const steps = workflow
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("run: ") && line.includes("lockstep-corpus/"))
+      .map((line) => line.slice("run: ".length));
+    expect(steps).toHaveLength(3);
+
+    const bin = mkdtempSync(join(tmpdir(), "corpus-workflow-"));
+    const stub = join(bin, "pnpm");
+    writeFileSync(stub, '#!/bin/sh\necho "EVIDENCE FOR $*"\nexit 1\n');
+    chmodSync(stub, 0o755);
+
+    for (const step of steps) {
+      // The Actions default shell is `bash -e {0}`, which aborts the step at the
+      // first failing command unless the failure is caught.
+      const result = spawnSync("bash", ["-e", "-c", step], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}`, RUNNER_TEMP: bin },
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("EVIDENCE FOR");
+    }
   });
 });
