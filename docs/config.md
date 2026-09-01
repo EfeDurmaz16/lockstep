@@ -88,7 +88,7 @@ scenarios: ./scenarios/proposed.yaml
 | `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` | unset |
 | `evolve.scenarios` | Path params for live observe | unset |
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
-| `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor | `3.9` |
+| `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor. The emitted regression workflow installs the locked environment for that minor, so `regressionCi.pythonVersion` must be a patch of it | `3.9` |
 | `clients[].provenance` | Exact adapter artifact. For `pypi`, `artifact` is the complete installed import root and `lockfile` must pin and hash every distribution in it. Published Python runs without ambient packages | required for published Python |
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |

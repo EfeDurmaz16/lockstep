@@ -665,6 +665,54 @@ describe("audit regression provenance", () => {
     expect(blocked).not.toContain("lockstep audit");
   });
 
+  it("installs the locked Python environment before the regression audit runs", () => {
+    const fx = fixture();
+    const artifact = join(fx.root, "python-env");
+    const lockfile = join(fx.root, "requirements.lock");
+    mkdirSync(artifact, { recursive: true });
+    writeFileSync(lockfile, `example-sdk==1.2.3 --hash=sha256:${"a".repeat(64)}\n`);
+    fx.config.clients!.push({
+      id: "published-py",
+      label: "Published Python 1.2.3",
+      language: "py",
+      path: fx.adapterPath,
+      className: "PublishedClient",
+      kind: "published",
+      version: "1.2.3",
+      pythonRuntime: "3.10",
+      provenance: {
+        ecosystem: "pypi",
+        lockfile,
+        artifact,
+        metadata: join(artifact, "example_sdk-1.2.3.dist-info", "METADATA"),
+        integrity: `sha256:${"a".repeat(64)}`,
+      },
+    });
+    fx.config.regressionCi!.pythonVersion = "3.10.14";
+
+    const workflow = renderAuditRegressionCi(fx.config);
+    expect(workflow).toContain("astral-sh/setup-uv@v6");
+    expect(workflow).toContain('python-version: "3.10.14"');
+    expect(workflow).toContain('rm -rf "python-env"');
+    expect(workflow).toContain(
+      'uv pip install --python "3.10.14" --target "python-env" --require-hashes -r "requirements.lock"',
+    );
+    expect(workflow).not.toContain(fx.root);
+
+    const parsed = parseYaml(workflow) as {
+      jobs: { "live-http": { steps: Array<{ name?: string; run?: string }> } };
+    };
+    const steps = parsed.jobs["live-http"].steps;
+    const install = steps.findIndex((step) => step.run?.includes("uv pip install"));
+    const audit = steps.findIndex((step) => step.run?.includes("audit --config"));
+    expect(steps[install]?.name).toBe("Install the locked Python environment for published-py");
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(install).toBeLessThan(audit);
+
+    fx.config.regressionCi!.pythonVersion = "3.11.9";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/pythonRuntime 3\.10/);
+  });
+
   it("fails live audit before execution when the independent base URL is missing", async () => {
     const fx = fixture();
     await expect(runAudit(fx.config)).rejects.toThrow(/independent base URL/);

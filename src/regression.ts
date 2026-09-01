@@ -907,6 +907,18 @@ export function createRegressionCandidates(
   };
 }
 
+function workflowPath(root: string, path: string): string {
+  const target = existsSync(path) ? realpathSync(path) : resolve(path);
+  const rel = relative(root, target).split(sep).join("/");
+  if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) {
+    throw new Error(`regressionCi path escapes the customer repository: ${basename(path)}`);
+  }
+  if (!/^[A-Za-z0-9._][A-Za-z0-9._/-]*$/.test(rel)) {
+    throw new Error(`regressionCi path must be a plain repository path: ${basename(path)}`);
+  }
+  return rel;
+}
+
 function configHint(sourcePath?: string): string {
   if (!sourcePath) return "lockstep.yaml";
   return portablePath(repositoryRoot(sourcePath), sourcePath);
@@ -962,9 +974,28 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     throw new Error("regressionCi auditCommand must invoke Lockstep locally without package download");
   }
   if (!/^\d+\.\d+\.\d+$/.test(ci.nodeVersion)) throw new Error("regressionCi nodeVersion must be exact");
-  const needsPython = (config.clients ?? []).some((client) => client.kind === "published" && client.language === "py");
-  if (needsPython && (!ci.pythonVersion || !/^\d+\.\d+\.\d+$/.test(ci.pythonVersion))) {
+  const pythonClients = (config.clients ?? []).filter((client) => client.kind === "published" && client.language === "py");
+  if (pythonClients.length && (!ci.pythonVersion || !/^\d+\.\d+\.\d+$/.test(ci.pythonVersion))) {
     throw new Error("regressionCi pythonVersion is required for a published Python client");
+  }
+  const pythonMinor = (ci.pythonVersion ?? "").split(".").slice(0, 2).join(".");
+  const pythonInstalls: Array<{ id: string; artifact: string; lockfile: string }> = [];
+  for (const client of pythonClients) {
+    if (client.pythonRuntime && client.pythonRuntime !== pythonMinor) {
+      throw new Error(
+        `regressionCi pythonVersion must be a patch of published client ${client.id} pythonRuntime ${client.pythonRuntime}`,
+      );
+    }
+    if (client.provenance?.ecosystem !== "pypi") continue;
+    if (!config.sourcePath) {
+      throw new Error("regressionCi needs the audit config source path to install a published Python environment");
+    }
+    const root = repositoryRoot(config.sourcePath);
+    pythonInstalls.push({
+      id: client.id,
+      artifact: workflowPath(root, client.provenance.artifact),
+      lockfile: workflowPath(root, client.provenance.lockfile),
+    });
   }
   const baseUrlEnv = envName(ci.baseUrlEnv, "baseUrlEnv");
   const baseUrlSecret = secretName(ci.baseUrlSecret, "baseUrlSecret");
@@ -991,8 +1022,9 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     `          node-version: ${JSON.stringify(ci.nodeVersion)}`,
   ];
   if (ci.pythonVersion) {
+    // The harness runs published Python through uv, so the runner needs uv and the exact interpreter.
     lines.push(
-      "      - uses: actions/setup-python@v5",
+      "      - uses: astral-sh/setup-uv@v6",
       "        with:",
       `          python-version: ${JSON.stringify(ci.pythonVersion)}`,
     );
@@ -1001,6 +1033,12 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     "      - run: |",
     `          ${ci.installCommand}`,
     ...(ci.buildCommand ? ["      - run: |", `          ${ci.buildCommand}`] : []),
+    ...pythonInstalls.flatMap((install) => [
+      `      - name: ${JSON.stringify(`Install the locked Python environment for ${install.id}`)}`,
+      "        run: |",
+      `          rm -rf ${JSON.stringify(install.artifact)}`,
+      `          uv pip install --python ${JSON.stringify(ci.pythonVersion)} --target ${JSON.stringify(install.artifact)} --require-hashes -r ${JSON.stringify(install.lockfile)}`,
+    ]),
     "      - name: Require independent sandbox secrets",
     "        env:",
     `          ${baseUrlEnv}: \${{ secrets.${baseUrlSecret} }}`,
