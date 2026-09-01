@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parse } from "yaml";
 import { renderReleaseWorkflow } from "../src/ci-workflow.js";
+
+function git(dir: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+}
 
 describe("generated release workflow", () => {
   const workflow = renderReleaseWorkflow({
@@ -38,6 +46,57 @@ describe("generated release workflow", () => {
     expect(build).not.toContain("|| true");
     expect(build).not.toContain("release-history.json");
     expect(build).toContain("name: release-dists-${{ github.sha }}");
+  });
+
+  it("keeps multi-commit pushes and tags bound to earlier release authority", () => {
+    expect(workflow).toContain('previous_ref="${{ github.event.before }}:release-manifest.json"');
+    expect(workflow).toContain("git rev-list --first-parent --skip=1 HEAD");
+    expect(workflow).toContain('candidate_manifest="$(git rev-parse "$candidate")"');
+    expect(workflow).not.toContain("HEAD^:release-manifest.json");
+
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-release-history-"));
+    try {
+      git(dir, "init", "-q");
+      git(dir, "config", "user.email", "lockstep@example.test");
+      git(dir, "config", "user.name", "Lockstep Test");
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1.2.3" }));
+      writeFileSync(join(dir, "pyproject.toml"), 'version = "1.2.3"\n');
+      writeFileSync(join(dir, "CHANGELOG.md"), "## [1.2.3]\n");
+      writeFileSync(join(dir, "release-manifest.json"), JSON.stringify({ version: "1.2.3", irSha256: "a".repeat(64) }));
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "release 1.2.3");
+      const before = git(dir, "rev-parse", "HEAD");
+
+      writeFileSync(join(dir, "release-manifest.json"), JSON.stringify({ version: "1.2.3", irSha256: "b".repeat(64) }));
+      git(dir, "commit", "-qam", "change generated IR without a version bump");
+      writeFileSync(join(dir, "follow-up.txt"), "multi-commit push\n");
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "follow-up");
+
+      const parsed = parse(workflow) as { jobs: { build: { steps: Array<{ name?: string; run?: string }> } } };
+      const command = parsed.jobs.build.steps.find((step) => step.name?.startsWith("Verify version"))?.run
+        ?.replace("${{ github.event.before }}", before);
+      expect(command).toBeDefined();
+
+      for (const refType of ["branch", "tag"]) {
+        rmSync(join(dir, ".artifact-proof"), { force: true, recursive: true });
+        const result = spawnSync("bash", ["-euo", "pipefail", "-c", command!], {
+          cwd: dir,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            GITHUB_BASE_REF: "main",
+            GITHUB_EVENT_NAME: "push",
+            GITHUB_REF_NAME: refType === "tag" ? "v1.2.3" : "main",
+            GITHUB_REF_TYPE: refType,
+          },
+        });
+        expect(result.status, `${refType}: ${result.stderr}`).not.toBe(0);
+        expect(result.stderr).toContain("changed IR cannot reuse the same SDK version");
+      }
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
   });
 
   it("uses maintained action majors and immutable handoff to isolated publishers", () => {
