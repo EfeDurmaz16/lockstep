@@ -421,8 +421,12 @@ function pySchemaAliases(api: ApiIR): Map<string, string> {
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
-    let base = pyIdent(name.replace(/\.(ya?ml|json)$/i, ""));
-    if (used.has(base)) base = `${base}_schema`;
+    // A schema type name carries a suffix so it can never equal a field name.
+    // Python binds a model field to its Field() value in the class body, so a
+    // field named after its own type shadows that type when pydantic resolves
+    // the postponed annotation, and the module fails to import.
+    let base = `${pascalTypeName(name.replace(/\.(ya?ml|json)$/i, ""))}Type`;
+    if (used.has(base)) base = `${base}Schema`;
     let ident = base;
     let n = 2;
     while (used.has(ident)) {
@@ -4160,8 +4164,15 @@ ${qualifiesForValidation(op) ? `        if self._validate:
     const fields = Object.entries(itemSchema.properties).map(([wire, field]) => {
       const candidate = pyIdent(wire);
       const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
-      const attr = uniqueIdent(safe, usedFields);
+      let attr = uniqueIdent(safe, usedFields);
       const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
+      // Last line of defence for the shadowing above: if the annotation names
+      // this attribute, the class-body binding wins and the import dies. Rename
+      // the attribute and keep the wire name on the alias.
+      if (new RegExp(`\\b${attr}\\b`).test(rendered)) {
+        usedFields.add(attr);
+        attr = uniqueIdent(attr, usedFields);
+      }
       const required = itemSchema.required.includes(wire);
       const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
       const resolvedField = resolveSchema(field, api.schemas);

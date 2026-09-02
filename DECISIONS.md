@@ -1057,3 +1057,28 @@ leading-digit guards). `pyproject.toml` builds with hatchling from that package 
 quickstarts, and smoke tests say `from <import> import ...`. `sdk.py` stays at the kit root as the
 readable source and the input to `lockstep check`; the packaged module is a byte-equal copy. Import
 stability is now a `publish.pypi.import` choice recorded in `lockstep.yaml`, not a compiler constant.
+
+## Python schema type names carry a Type suffix (2026-09-02)
+
+A generated Python model bound a field to its own type name:
+
+```python
+pagination: Optional[pagination] = _Field(default=None)
+```
+
+The class body binds `pagination` to the `Field()` value, so when pydantic resolves the
+postponed annotation it finds a `FieldInfo` instead of the TypedDict and the module fails
+to import: `typing.Optional requires a single type. Got FieldInfo(...)`. The whole kit is
+unusable, not just that model. The frozen nightly corpus hit this on 23 of 166 public
+specs, including api-video, bitbucket, and most of the AWS surface.
+
+Python schema type names are now `pascalTypeName(schema) + "Type"`, so a type identifier
+can never equal a field name derived from a wire property. Field names, wire names, and
+the TypeScript type names are unchanged: only the Python type identifiers move, and they
+now match the PascalCase the rest of the Python surface already used for `Error`,
+`Params`, `Resource`, and `ResponseModel` names. A residual collision, where an annotation
+still names the attribute being bound, renames the attribute and keeps the wire name on
+the `alias`, so the module always imports.
+
+The suffix is unconditional. Skipping it for a name that already ends in `Type` would
+reopen exactly the collision it closes.

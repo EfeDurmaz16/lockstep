@@ -338,10 +338,10 @@ paths:
     expect(files["sdk.ts"]).toContain("getUser(id: string, opts?: RequestOptions): APIPromise<User>");
     expect(files["sdk.ts"]).toContain("createUser(body: NewUser, opts?: RequestOptions): APIPromise<User>");
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
-    expect(files["sdk.py"]).toContain("class User(TypedDict)");
-    expect(files["sdk.py"]).toContain("class NewUser(TypedDict)");
+    expect(files["sdk.py"]).toContain("class UserType(TypedDict)");
+    expect(files["sdk.py"]).toContain("class NewUserType(TypedDict)");
     expect(files["sdk.py"]).toMatch(/def getUser\(self, id: str, max_retries: (Optional\[int\]|int \| None) = None/);
-    expect(files["sdk.py"]).toMatch(/def createUser\(self, body: NewUser, max_retries: (Optional\[int\]|int \| None) = None/);
+    expect(files["sdk.py"]).toMatch(/def createUser\(self, body: NewUserType, max_retries: (Optional\[int\]|int \| None) = None/);
   });
 
   it("keeps recursive schema names instead of inlining forever", () => {
@@ -377,8 +377,8 @@ paths:
     expect(ts).toContain("child?: Node");
     expect(ts).toContain("getNode(id: string, opts?: RequestOptions): APIPromise<Node>");
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
-    expect(py).toContain("class Node(TypedDict)");
-    expect(py).toMatch(/child: NotRequired\[Node\]/);
+    expect(py).toContain("class NodeType(TypedDict)");
+    expect(py).toMatch(/child: NotRequired\[NodeType\]/);
     expect(py).toMatch(/def getNode\(self, id: str, max_retries: (Optional\[int\]|int \| None) = None/);
     expect(tree.schemas.Node?.kind).toBe("object");
     if (tree.schemas.Node?.kind === "object") {
