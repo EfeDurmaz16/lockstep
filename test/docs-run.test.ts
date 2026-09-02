@@ -34,6 +34,31 @@ describe("executable docs", () => {
     }
   });
 
+  it("documents the body of a create whose requestBody omits required (OpenAPI's default)", () => {
+    // bodyRequired answers "must the caller supply a body", not "should the
+    // example send one": a real server 400s a bodyless create, so the runnable
+    // quickstart carries the example body whenever the op models one.
+    const ir = parseOpenApi("widgets", JSON.stringify({
+      openapi: "3.0.0",
+      info: { title: "Widgets", version: "1" },
+      paths: {
+        "/widgets": {
+          post: {
+            operationId: "createWidget",
+            requestBody: { content: { "application/json": { schema: { type: "object", required: ["name"], properties: { name: { type: "string" } } } } } },
+            responses: { "201": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["id", "name"], properties: { id: { type: "string" }, name: { type: "string" } } } } } } },
+          },
+        },
+      },
+    }));
+    expect(ir.resources[0]?.operations[0]?.bodyRequired).toBe(false);
+    const readme = generateSurfaces(ir).files["README.md"] ?? "";
+    expect(readme).toContain('client.widgets.create({"name":"name_1"})');
+    expect(readme).toContain('client.widgets.create(name="name_1")');
+    expect(readme).not.toContain("### TypeScript (unrunnable)");
+    expect(readme).not.toContain("### Python (unrunnable)");
+  });
+
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
     expect(files["README.md"]).toContain("client.customers.list()");

@@ -3264,7 +3264,8 @@ ${members.join("\n\n")}`;
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
       const rawReturn = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, "Response"));
-      const returnType = model ? (model.nullable ? opt(model.name) : model.name) : rawReturn;
+      // Honest annotation: the decoded body comes back by default, the model only with validation on.
+      const returnType = model ? pyUnion([rawReturn, model.name], pep604) : rawReturn;
       const invoke = `self._client.raw.${planned.raw.py}(${contract.callArgs.join(", ")})`;
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
