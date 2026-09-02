@@ -31,7 +31,7 @@ pnpm exec lockstep generate
 pnpm exec lockstep check
 ```
 
-`pnpm exec lockstep generate` writes the kit folder they own, including `ci/lockstep.yml`. It copies the selected input text to `openapi.yaml`, adding a final newline when needed, and writes `lockstep.yaml`. OpenAPI kits can generate again from that folder. A GraphQL kit must rename the copied SDL with a GraphQL extension, update `api.spec` after every generation, and pass the renamed path to generated commands and CI.
+`pnpm exec lockstep generate` writes the kit folder they own, including `ci/lockstep.yml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and writes `lockstep.yaml` pointed at that copy. A stranger can generate again from that folder.
 
 `pnpm exec lockstep check` is green on the stub spec `init` writes. It regenerates fresh temporary surfaces from the resolved spec and runs sampled checks against a local reference server. It does not read the kit under `generate.out` or its lockfile, and it is not exhaustive operation coverage or a published-client audit. Generated kit Python targets `python.floor` (default `3.9`); the temporary check surface currently uses the default floor.
 

@@ -391,7 +391,7 @@ paths:
     const result = await runDocsSuite({ root: packageRoot() });
     expect(result.reports.map((row) => row.spec)).toEqual(["harbor", "polar-slice", "pokeapi-slice"]);
     expect(result.ok).toBe(true);
-    expect(readFileSync(result.path, "utf8")).toContain("Claim 4");
+    expect(readFileSync(result.path, "utf8")).toContain("Sampled check 4");
   }, 60_000);
 
   it("scores Harbor DOC-05 and DOC-08 pass", () => {

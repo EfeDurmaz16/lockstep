@@ -115,7 +115,7 @@ function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Sche
   return undefined;
 }
 
-/** Classic mode emits one tool per operation, so the operation count is the tool count. */
+/** Classic mode emits one tool definition per modeled operation, so operation count is tool count. */
 export const MCP_CLASSIC_MAX = 15;
 
 export type McpMode = "code" | "classic";
@@ -235,7 +235,7 @@ export interface GenerateOptions {
   naming?: NamingOverlay;
   style?: GenerateStyle;
   lockfile?: Lockfile;
-  /** Default `code`: search plus execute. `classic` emits one tool per operation. */
+  /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
 }
 
@@ -4143,9 +4143,12 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
   return lines;
 }
 
+function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
+  return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
+}
+
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
-  const graphql = api.source.openapi === "graphql";
-  const specArgument = graphql ? " schema.graphql" : "";
+  const sourceName = kitSourceName(api);
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
@@ -4153,20 +4156,17 @@ This folder is a generated Lockstep kit for ${api.name}.
 Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
-${graphql ? "\nThis GraphQL source is copied as `openapi.yaml`. Rename it to `schema.graphql`, and restore `api.spec: ./schema.graphql` after every generation. Pass `schema.graphql` to generated commands and CI.\n" : ""}
 
 ## Commands
 
-- Test: \`lockstep check${specArgument}\`
-- Regenerate: \`lockstep generate${specArgument}\`
-- Accept a naming bump: \`lockstep upgrade${specArgument}\`
-- Inspect: \`lockstep inspect${specArgument}\`
+- Test: \`lockstep check\`
+- Regenerate: \`lockstep generate\`
+- Accept a naming bump: \`lockstep upgrade\`
+- Inspect: \`lockstep inspect\`
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
 
-${graphql
-    ? "On every schema change: update `schema.graphql`, regenerate with the explicit path, restore `api.spec: ./schema.graphql`, check with the explicit path, then `diff --observe`. Wire adapters before audit."
-    : "On every spec change: update `openapi.yaml`, regenerate, check, then `diff --observe`. Wire adapters before audit."}
+On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 
 ## Surface
@@ -4556,9 +4556,10 @@ function generateDocs(api: ApiIR): string {
   const pipName = packageSlug(api);
   const example = exampleCall(api);
   const auth = authOf(api).kind !== "none";
-  const graphql = api.source.openapi === "graphql";
   const ids = methodIds(api, "js", true);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids);
+  const sourceName = kitSourceName(api);
+  const graphqlSource = sourceName === "schema.graphql";
   const lines = [
     `# ${api.name}`,
     "",
@@ -4703,18 +4704,16 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Regenerate",
     "",
-    "Keep the copied source and `lockstep.yaml` in this folder.",
-    graphql
-      ? "GraphQL SDL is currently copied to `openapi.yaml`. Rename it to `schema.graphql`; generation rewrites `api.spec` to `openapi.yaml`, so restore `api.spec: ./schema.graphql` after every generation and pass `schema.graphql` to generated commands and CI."
-      : "`openapi.yaml` contains the selected input text, with a final newline added when needed. It is not emitted from the IR.",
+    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
+    graphqlSource
+      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL, with a final newline added when needed. It is not emitted from the IR."
+      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input text, with a final newline added when needed. It is not emitted from the IR.",
     "",
     "```bash",
-    graphql ? "lockstep generate schema.graphql" : "lockstep generate",
+    "lockstep generate",
     "```",
     "",
-    graphql
-      ? "That rewrites the surfaces in place. Restore `api.spec: ./schema.graphql`, review the diff, then run `lockstep check schema.graphql`."
-      : "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
+    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
     "",
     "## Publish",
     "",
@@ -4728,17 +4727,13 @@ function generateDocs(api: ApiIR): string {
     "",
     "On every spec change:",
     "",
-    graphql ? "1. Update `schema.graphql`." : "1. Update `openapi.yaml`.",
-    graphql ? "2. `lockstep generate schema.graphql`, then restore `api.spec: ./schema.graphql` in `lockstep.yaml`." : "2. `lockstep generate`",
-    graphql
-      ? "3. `lockstep check schema.graphql` regenerates fresh temporary surfaces from that schema and runs four sampled checks against its reference server. It does not read this kit or its lockfile."
-      : "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
+    `1. Update \`${sourceName}\`.`,
+    "2. `lockstep generate`",
+    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
-    graphql
-      ? "Before copying `ci/lockstep.yml` into `.github/workflows/`, change its inspect, generate, and check commands to pass `schema.graphql`, and restore `api.spec` after generation."
-      : "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
+    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
     "",
     "## Limits",
     "",
@@ -4901,13 +4896,14 @@ ${rows.join("\n")}
 
 function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
   const auth = authOf(api).kind !== "none";
+  const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
 ${auth ? "# Token comes from the environment named in api.tokenEnv. Do not commit it.\n" : ""}
 
 name: ${JSON.stringify(api.name)}
 
 api:
-  spec: ./openapi.yaml
+  spec: ./${sourceName}
 ${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
 
 generate:
@@ -4983,7 +4979,8 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
     ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
     : {};
   const description = packageDescription(api);
-  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", "openapi"];
+  const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
+  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
   return `${JSON.stringify(
     {
       name,
@@ -5000,7 +4997,7 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "tsconfig.json", "lockstep.lock", "sdk", "skills", "ci"],
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.graphql", "*.txt", "tsconfig.json", "lockstep.lock", "sdk", "skills", "ci"],
       sideEffects: false,
       engines: { node: GENERATED_NODE_SOURCE_FLOOR },
       devDependencies: { "@types/node": "^22" },
@@ -5333,7 +5330,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
-    files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
+    files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
   }
   if (naming.errors) {

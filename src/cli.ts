@@ -176,6 +176,12 @@ function specFrom(argv: string[], project?: ProjectConfig): string {
   missingSpec();
 }
 
+/** A generated GraphQL project preserves the API name because SDL has no title.
+ *  An explicit spec path names itself and must not inherit an unrelated cwd project. */
+function graphqlProjectName(argv: string[], project?: ProjectConfig): string | undefined {
+  return positionals(argv)[0] ? undefined : project?.name;
+}
+
 function parseHeaders(argv: string[]): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const raw of argsAll("--header", argv)) {
@@ -186,17 +192,30 @@ function parseHeaders(argv: string[]): Record<string, string> {
   return headers;
 }
 
-function loadOpenApi(path: string, overlay?: SpecOverlay, webhookSignature?: WebhookSignature): ApiIR {
+function parseApiSource(
+  path: string,
+  text: string,
+  options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string },
+): ApiIR {
+  return isGraphqlSource(path)
+    ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
+    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+}
+
+function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
   if (!existsSync(path)) {
     throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
-  const text = readFileSync(path, "utf8");
-  return isGraphqlSource(path) ? parseGraphql(path, text) : parseOpenApi(path, text, overlay, webhookSignature);
+  return parseApiSource(path, readFileSync(path, "utf8"), options);
 }
 
 function loadProjectApi(argv: string[]): ApiIR {
   const project = projectOf(argv);
-  return loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
+  return loadOpenApi(specFrom(argv, project), {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
 }
 
 function userFile(file: string): string {
@@ -242,7 +261,11 @@ async function generate(argv: string[]): Promise<void> {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = parseApiSource(file, specText, {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
@@ -325,7 +348,11 @@ async function polish(argv: string[]): Promise<void> {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = parseApiSource(file, specText, {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const proposalsPath = arg("--proposals", argv);
@@ -365,7 +392,11 @@ async function upgrade(argv: string[]): Promise<void> {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = parseApiSource(file, specText, {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
   const lockPath = join(out, LOCKFILE_NAME);
   if (!existsSync(lockPath)) {
     process.stderr.write("Need lockstep.lock. Run lockstep generate first.\n");
@@ -543,7 +574,11 @@ async function main(): Promise<void> {
       usage();
     }
     const overlay = project?.overlay;
-    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(beforePath), overlay), loadOpenApi(resolve(afterPath), overlay))));
+    const parseOptions = { overlay, graphqlName: files.length ? undefined : project?.name };
+    process.stdout.write(formatRegen(diffGenerated(
+      loadOpenApi(resolve(beforePath), parseOptions),
+      loadOpenApi(resolve(afterPath), parseOptions),
+    )));
     return;
   }
   if (command === "inspect") {
@@ -553,7 +588,10 @@ async function main(): Promise<void> {
   if (command === "analyze") {
     const project = projectOf(argv);
     const file = specFrom(argv, project);
-    const ir = loadOpenApi(file, project?.overlay);
+    const ir = loadOpenApi(file, {
+      overlay: project?.overlay,
+      graphqlName: graphqlProjectName(argv, project),
+    });
     const out = arg("--out", argv);
     if (out) writeJson(resolve(out), ir);
     stats(file, project?.overlay);
@@ -568,8 +606,9 @@ async function main(): Promise<void> {
       process.stderr.write("Need two OpenAPI files, or evolve.before and evolve.after in lockstep.yaml.\n\n");
       usage();
     }
-    const before = loadOpenApi(resolve(beforePath), project?.overlay);
-    const after = loadOpenApi(resolve(afterPath), project?.overlay);
+    const parseOptions = { overlay: project?.overlay, graphqlName: files.length ? undefined : project?.name };
+    const before = loadOpenApi(resolve(beforePath), parseOptions);
+    const after = loadOpenApi(resolve(afterPath), parseOptions);
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
@@ -853,7 +892,10 @@ async function main(): Promise<void> {
     const specPath = arg("--spec", argv) ? userFile(arg("--spec", argv)!) : project?.spec;
     if (!specPath) missingSpec();
     const language = guessLanguage(pkg, arg("--language", argv));
-    const ir = loadOpenApi(specPath, project?.overlay);
+    const ir = loadOpenApi(specPath, {
+      overlay: project?.overlay,
+      graphqlName: arg("--spec", argv) ? undefined : project?.name,
+    });
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
@@ -996,7 +1038,11 @@ async function main(): Promise<void> {
   }
   if (command === "trust") {
     const project = projectOf(argv);
-    const ir = loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
+    const ir = loadOpenApi(specFrom(argv, project), {
+      overlay: project?.overlay,
+      webhookSignature: project?.webhookSignature,
+      graphqlName: graphqlProjectName(argv, project),
+    });
     const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
     const out = resolve(arg("--out", argv) ?? "lockstep-trust");
     const limitRaw = arg("--limit", argv);

@@ -64,7 +64,7 @@ scenarios: ./scenarios/proposed.yaml
 
 | Key | Role | Default |
 | --- | --- | --- |
-| `name` | Audit title | unset |
+| `name` | Project title. Also names GraphQL IR because SDL has no title field | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
 | `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |

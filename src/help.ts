@@ -74,10 +74,10 @@ Uses api.spec in lockstep.yaml when the path is omitted.
   generate: `lockstep generate [spec] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
-docs, skills, ci/lockstep.yml, package.json, py.typed, the selected input text
-at openapi.yaml with a final newline added when needed, and lockstep.yaml. A copied GraphQL SDL
-must be renamed with a GraphQL extension and api.spec updated before bare
-regeneration.
+docs, skills, ci/lockstep.yml, package.json, sdk/py.typed, and, when the spec
+is passed, lockstep.yaml plus the selected input text as a
+source copy at openapi.yaml or schema.graphql, with a final newline added
+when needed.
 Sanitize operation ids by default.
 Code mode exposes two tool definitions, search and execute, over the full
 catalog. --mcp classic (or generate.mcp: classic in lockstep.yaml) exposes
@@ -85,7 +85,7 @@ one tool definition and dispatch branch per modeled operation through shared
 callTool, and refuses a spec with more than 15 modeled operations.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
-An OpenAPI kit can run lockstep generate again from that folder.
+A generated kit can run lockstep generate again from that folder.
 `,
   polish: `lockstep polish [spec] [--out dir] [--review] [--proposals file]
 
