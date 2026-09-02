@@ -61,6 +61,7 @@
   },
   "dependencies": {
     "@types/node": "^24.3.0",
+    "pyright": "1.1.411",
     "typescript": "^5.9.2",
     "yaml": "^2.8.1"
   },

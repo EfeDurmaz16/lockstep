@@ -1,13 +1,21 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { formatArtifactProof, runArtifactProof, type ArtifactCommandRunner, type ArtifactProofReport } from "./artifact-proof.js";
+import { declaredPythonPackages } from "./package-artifacts.js";
+import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
 
 export interface PublishOptions {
   npm: boolean;
   pypi: boolean;
   live: boolean;
+  identity?: PublishConfig;
+  previousManifestPath?: string;
+  initialRelease?: boolean;
+  /** Test seam for the artifact proof's subprocesses. */
+  proofRunner?: ArtifactCommandRunner;
 }
 
 export interface PublishTarget {
@@ -25,6 +33,32 @@ export interface PublishReport {
   live: boolean;
   targets: PublishTarget[];
   lines: string[];
+  proof?: ArtifactProofReport;
+}
+
+export function provedPublishCommand(
+  registry: "npm" | "pypi",
+  releaseDir: string,
+  artifacts: NonNullable<ArtifactProofReport["artifacts"]>,
+  options: Pick<PublishOptions, "live" | "identity">,
+): string[] {
+  if (registry === "npm") {
+    return [
+      "npm",
+      "publish",
+      join(releaseDir, artifacts.npmTarball),
+      ...(options.identity?.npm?.access ? ["--access", options.identity.npm.access] : []),
+      ...(options.live ? [] : ["--dry-run"]),
+    ];
+  }
+  return [
+    "python3",
+    "-m",
+    "twine",
+    options.live ? "upload" : "check",
+    join(releaseDir, artifacts.pythonWheel),
+    join(releaseDir, artifacts.pythonSdist),
+  ];
 }
 
 export interface WheelInspectorRuntime {
@@ -34,21 +68,33 @@ export interface WheelInspectorRuntime {
 
 export type PublishCommandRunner = (command: string[], cwd: string) => { ok: boolean; detail: string };
 
+/** The package root pyproject.toml declares for the wheel (src/<import>), or
+ *  undefined when the metadata packages nothing. */
+function declaredPackageRoot(pyproject: string): string | undefined {
+  return declaredPythonPackages(pyproject).packages[0];
+}
+
 /** Publishing is irreversible, so the gate fails closed: a kit that does not
  *  strict-compile, carries a stale failure report, or still wears the
  *  placeholder version never reaches a registry. */
-export function publishGate(dir: string): string[] {
+export function publishGate(dir: string, identity?: PublishConfig): string[] {
   const problems: string[] = [];
-  for (const file of ["package.json", "sdk.ts", "cli.ts", "mcp.ts", "sdk.py", "sdk/__init__.py", "sdk/py.typed", "pyproject.toml"]) {
+  for (const file of ["package.json", "sdk.ts", "cli.ts", "mcp.ts", "sdk.py", "pyproject.toml"]) {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
   }
   if (problems.length) return problems;
-  if (readFileSync(join(dir, "sdk.py"), "utf8") !== readFileSync(join(dir, "sdk", "__init__.py"), "utf8")) {
-    problems.push("sdk.py and sdk/__init__.py differ: regenerate before publishing");
-  }
   const pyproject = readFileSync(join(dir, "pyproject.toml"), "utf8");
-  if (!/^packages = \["sdk"\]$/m.test(pyproject) || !/^sdk = \["py\.typed"\]$/m.test(pyproject)) {
-    problems.push("pyproject.toml does not package sdk/__init__.py and sdk/py.typed: regenerate before publishing");
+  const packageRoot = declaredPackageRoot(pyproject);
+  if (!packageRoot) {
+    problems.push("pyproject.toml does not package a Python import package: regenerate before publishing");
+    return problems;
+  }
+  for (const file of [`${packageRoot}/__init__.py`, `${packageRoot}/py.typed`]) {
+    if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
+  }
+  if (problems.length) return problems;
+  if (readFileSync(join(dir, "sdk.py"), "utf8") !== readFileSync(join(dir, packageRoot, "__init__.py"), "utf8")) {
+    problems.push(`sdk.py and ${packageRoot}/__init__.py differ: regenerate before publishing`);
   }
   if (existsSync(join(dir, "COMPILE.md"))) {
     problems.push("COMPILE.md is present: the last generate did not strict-compile");
@@ -59,15 +105,30 @@ export function publishGate(dir: string): string[] {
   } else if (errors.length) {
     problems.push(`the kit does not strict-compile: ${errors.length} errors (first: ${errors[0]?.message})`);
   }
-  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string };
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string; repository?: unknown };
   if (!pkg.name) problems.push("package.json has no name");
   if (!pkg.version || pkg.version === "0.0.0") {
     problems.push("package.json version is 0.0.0: set publish.version in lockstep.yaml or regenerate from a semver spec");
   }
-  const pyVersion = /version = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1];
+  const pyVersion = /version = "([^"]+)"/.exec(pyproject)?.[1];
   if (pyVersion === "0.0.0") problems.push("pyproject.toml version is 0.0.0: regenerate the kit");
   if (pyVersion && pkg.version && pyVersion !== pkg.version) {
     problems.push(`package.json says ${pkg.version} but pyproject.toml says ${pyVersion}: regenerate the kit`);
+  }
+  if (identity?.version && pkg.version !== identity.version) {
+    problems.push(`package.json says ${pkg.version ?? "no version"} but publish.version says ${identity.version}: regenerate the kit`);
+  }
+  if (identity?.version && pyVersion !== identity.version) {
+    problems.push(`pyproject.toml says ${pyVersion ?? "no version"} but publish.version says ${identity.version}: regenerate the kit`);
+  }
+  if (identity?.npm?.name && pkg.name !== identity.npm.name) {
+    problems.push(`package.json name ${pkg.name ?? "is missing"} but publish.npm.name says ${identity.npm.name}: regenerate the kit`);
+  }
+  if (identity?.pypi?.distribution) {
+    const pyName = /name = "([^"]+)"/.exec(pyproject)?.[1];
+    if (pyName !== identity.pypi.distribution) {
+      problems.push(`pyproject.toml name ${pyName ?? "is missing"} but publish.pypi.distribution says ${identity.pypi.distribution}: regenerate the kit`);
+    }
   }
   return problems;
 }
@@ -79,14 +140,20 @@ export function verifyPythonWheel(
   wheelPath: string,
   runtime: WheelInspectorRuntime = { command: "python3", args: [] },
 ): string[] {
+  const packageRoot = existsSync(join(dir, "pyproject.toml"))
+    ? declaredPackageRoot(readFileSync(join(dir, "pyproject.toml"), "utf8"))
+    : undefined;
+  if (!packageRoot) return ["pyproject.toml does not package a Python import package"];
+  // Hatchling installs src/<import> as <import>: the parent directory stays behind.
+  const importName = basename(packageRoot);
   const script = [
     "import hashlib, json, sys, zipfile",
     "with zipfile.ZipFile(sys.argv[1]) as wheel:",
     "    names = wheel.namelist()",
-    "    sdk = wheel.read('sdk/__init__.py') if 'sdk/__init__.py' in names else b''",
+    "    sdk = wheel.read(sys.argv[2]) if sys.argv[2] in names else b''",
     "print(json.dumps({'names': names, 'sdk_sha256': hashlib.sha256(sdk).hexdigest()}))",
   ].join("\n");
-  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath], { encoding: "utf8" });
+  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath, `${importName}/__init__.py`], { encoding: "utf8" });
   if (result.status !== 0) {
     const output = `${result.stderr ?? ""}${result.stdout ?? ""}`.trim();
     return [
@@ -101,12 +168,12 @@ export function verifyPythonWheel(
   }
   const names = Array.isArray(data.names) ? data.names.filter((name): name is string => typeof name === "string") : [];
   const problems: string[] = [];
-  for (const required of ["sdk/__init__.py", "sdk/py.typed"]) {
+  for (const required of [`${importName}/__init__.py`, `${importName}/py.typed`]) {
     if (!names.includes(required)) problems.push(`${wheelPath} is missing ${required}`);
   }
   if (names.includes("sdk.py")) problems.push(`${wheelPath} still contains the obsolete top-level sdk.py module`);
-  if (existsSync(join(dir, "webhooks.py")) && !names.includes("webhooks.py")) {
-    problems.push(`${wheelPath} is missing webhooks.py`);
+  if (existsSync(join(dir, "webhooks.py")) && !names.includes(`${importName}/webhooks.py`)) {
+    problems.push(`${wheelPath} is missing ${importName}/webhooks.py`);
   }
   const sourceHash = createHash("sha256").update(readFileSync(join(dir, "sdk.py"))).digest("hex");
   if (data.sdk_sha256 !== sourceHash) {
@@ -130,15 +197,20 @@ function runStep(command: string[], cwd: string): { ok: boolean; detail: string 
   return { ok: true, detail: output.split("\n").at(-1) ?? "ok" };
 }
 
-/** Prepare and (with live) run the registry uploads. Dry-run is the default:
- *  npm gets --dry-run, and pypi builds the artifacts without uploading. Auth is
- *  whatever the user's own npm and twine already hold; lockstep never sees it. */
+/** Prove immutable registry artifacts, then target those exact bytes. Dry-run
+ * uses npm publish --dry-run and twine check; live mode uploads the same paths.
+ * Auth is whatever the user's own npm and twine already hold; lockstep never
+ * sees it. A registry failure stops the later registries so a half-published
+ * release is visible instead of silently widened. */
 export function runPublish(
   dir: string,
   options: PublishOptions,
   run: PublishCommandRunner = runStep,
 ): PublishReport {
-  const problems = publishGate(dir);
+  const problems = [
+    ...publishGate(dir, options.identity),
+    ...(options.live ? requireLivePublishIdentity(options.identity, options) : []),
+  ];
   const pkg = existsSync(join(dir, "package.json"))
     ? (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string })
     : {};
@@ -151,7 +223,7 @@ export function runPublish(
       registry: "npm",
       name: pkg.name ?? "?",
       version: pkg.version ?? "?",
-      command: ["npm", "publish", "--dry-run"],
+      command: [],
       ran: false,
       ok: false,
       detail: "",
@@ -162,7 +234,7 @@ export function runPublish(
       registry: "pypi",
       name: pyName ?? "?",
       version: (existsSync(join(dir, "pyproject.toml")) ? /version = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1] : undefined) ?? pkg.version ?? "?",
-      command: ["python3", "-m", "build", "--wheel"],
+      command: [],
       ran: false,
       ok: false,
       detail: "",
@@ -174,79 +246,40 @@ export function runPublish(
     for (const problem of problems) lines.push(`  - ${problem}`);
     return { ok: false, live: options.live, targets, lines };
   }
-  let verifiedWheel: string | undefined;
+  const proof = runArtifactProof(dir, {
+    publish: options.identity,
+    previousManifestPath: options.previousManifestPath,
+    initialRelease: options.initialRelease,
+    ...(options.proofRunner ? { runner: options.proofRunner } : {}),
+  });
+  lines.push(formatArtifactProof(proof).trimEnd());
+  if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof };
+  if (!proof.artifacts) {
+    lines.push("publish refused: artifact proof did not materialize immutable release bytes");
+    return { ok: false, live: options.live, targets, lines, proof };
+  }
+  const releaseDir = join(dir, "release");
+  let failed = false;
   for (const target of targets) {
-    if (target.registry === "pypi") {
-      // python3 -m build never cleans dist/. A stale artifact from an earlier
-      // version must not be confused with the wheel this run verifies.
-      rmSync(join(dir, "dist"), { recursive: true, force: true });
-      rmSync(join(dir, "build"), { recursive: true, force: true });
-      for (const entry of readdirSync(dir)) {
-        if (entry.endsWith(".egg-info")) rmSync(join(dir, entry), { recursive: true, force: true });
-      }
+    target.command = provedPublishCommand(target.registry, releaseDir, proof.artifacts, options);
+    if (failed) {
+      target.detail = "skipped after an earlier registry failure";
+      lines.push(`SKIPPED  ${target.registry} ${target.name}@${target.version}  (${target.detail})`);
+      continue;
     }
     const result = run(target.command, dir);
     target.ran = true;
     target.ok = result.ok;
     target.detail = result.detail;
     lines.push(`${target.ok ? "ok" : "FAILED"}  ${target.registry} ${target.name}@${target.version}  (${target.command.join(" ")})`);
-    if (!target.ok) lines.push(`  ${target.detail}`);
-    if (target.registry === "pypi" && target.ok) {
-      const wheels = readdirSync(join(dir, "dist")).filter((name) => name.endsWith(".whl"));
-      const wheelProblems = wheels.length === 1
-        ? verifyPythonWheel(dir, join(dir, "dist", wheels[0] ?? ""))
-        : [`expected one wheel in dist, found ${wheels.length}`];
-      if (wheelProblems.length) {
-        target.ok = false;
-        target.detail = wheelProblems.join("; ");
-        lines.push("FAILED  pypi wheel verification");
-        for (const problem of wheelProblems) lines.push(`  ${problem}`);
-      } else {
-        verifiedWheel = wheels[0];
-        target.detail = `verified dist/${wheels[0]}`;
-        lines.push(`ok  pypi wheel verification  (dist/${wheels[0]})`);
-      }
-    }
-  }
-  if (targets.some((target) => !target.ok)) {
-    lines.push("upload skipped: every requested artifact must pass preparation first.");
-    return { ok: false, live: options.live, targets, lines };
-  }
-  if (!options.live) {
-    lines.push("dry run complete. Re-run with --live to upload.");
-    return { ok: true, live: false, targets, lines };
-  }
-  let uploadFailed = false;
-  for (const target of targets) {
-    if (uploadFailed) {
-      target.ok = false;
-      target.detail = "upload skipped after an earlier registry failure";
-      lines.push(`SKIPPED  ${target.registry} upload  (${target.detail})`);
-      continue;
-    }
-    const command = target.registry === "npm"
-      ? ["npm", "publish"]
-      : verifiedWheel
-        ? ["python3", "-m", "twine", "upload", join("dist", verifiedWheel)]
-        : [];
-    if (!command.length) {
-      target.ok = false;
-      target.detail = "verified PyPI wheel is missing";
-      lines.push(`FAILED  ${target.registry} upload  (${target.detail})`);
-      uploadFailed = true;
-      continue;
-    }
-    const upload = run(command, dir);
-    target.ok = upload.ok;
-    target.detail = upload.detail;
-    lines.push(`${upload.ok ? "ok" : "FAILED"}  ${target.registry} upload  (${command.join(" ")})`);
-    if (!upload.ok) {
-      lines.push(`  ${upload.detail}`);
-      uploadFailed = true;
+    if (!target.ok) {
+      lines.push(`  ${target.detail}`);
+      failed = true;
     }
   }
   const ok = targets.every((target) => target.ok);
-  return { ok, live: options.live, targets, lines };
+  if (ok && !options.live) lines.push("dry run complete. Re-run with --live to upload.");
+  return { ok, live: options.live, targets, lines, proof };
 }
 
 export function formatPublish(report: PublishReport): string {

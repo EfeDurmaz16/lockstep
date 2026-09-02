@@ -10,6 +10,7 @@ import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { pythonArgv } from "./python-floor.js";
 import { jsonEqual } from "./normalize.js";
+import { declaredPythonPackages } from "./package-artifacts.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { writeGenerated } from "./write.js";
 
@@ -54,6 +55,12 @@ function labeledUnrunnable(fence: DocFence): boolean {
 
 function runnableLang(lang: string): boolean {
   return lang === "ts" || lang === "typescript" || lang === "js" || lang === "javascript" || lang === "python";
+}
+
+function reportedLang(fence: DocFence): string {
+  return fence.lang === "python" && /(^|\n)\s*(async def\b|asyncio\.run\()/.test(fence.body)
+    ? "python-async"
+    : fence.lang;
 }
 
 function expectedAfter(fences: DocFence[], index: number): unknown | undefined {
@@ -152,8 +159,7 @@ function firstJsonDifference(expected: unknown, observed: unknown, path = "$"): 
 
 async function runTsFence(
   body: string,
-  sdk: string,
-  packageJson: string,
+  files: Record<string, string>,
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
@@ -161,7 +167,7 @@ async function runTsFence(
   // the kit ships rather than passing it alongside.
   const packageName = (() => {
     try {
-      const value = JSON.parse(packageJson) as { name?: unknown };
+      const value = JSON.parse(files["package.json"] ?? "{}") as { name?: unknown };
       return typeof value.name === "string" && value.name ? value.name : "generated-kit";
     } catch {
       return "generated-kit";
@@ -171,11 +177,10 @@ async function runTsFence(
   writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   // A local-path pnpm install links the owned kit into node_modules. Keep the
   // test package outside node_modules so Node follows that same resolution path
-  // and can execute the TypeScript source exported by the kit.
+  // and resolves the compiled dist artifacts the kit's exports map names.
   const installed = join(cwd, "installed-kit");
   mkdirSync(installed, { recursive: true });
-  writeFileSync(join(installed, "sdk.ts"), sdk);
-  writeFileSync(join(installed, "package.json"), packageJson);
+  writeGenerated(installed, files);
   const packageLink = join(cwd, "node_modules", ...packageName.split("/"));
   mkdirSync(dirname(packageLink), { recursive: true });
   symlinkSync(installed, packageLink, "dir");
@@ -202,18 +207,17 @@ function stagePythonKit(files: Record<string, string>, root: string): string {
   const pyproject = files["pyproject.toml"] ?? "";
   const floor = /requires-python = ">=(3\.\d+)"/.exec(pyproject)?.[1];
   if (!floor) throw new Error("pyproject.toml has no readable requires-python floor");
-  const declared = (key: string) => {
-    const raw = new RegExp(`^${key} = \\[([^\\]]*)\\]`, "m").exec(pyproject)?.[1] ?? "";
-    return [...raw.matchAll(/"([^"]+)"/g)].map((row) => row[1] ?? "");
-  };
-  const packages = declared("packages");
-  const modules = declared("py-modules");
+  const { packages, modules } = declaredPythonPackages(pyproject);
   const staged: Record<string, string> = {};
   for (const [name, body] of Object.entries(files)) {
-    const exposed = name.includes("/")
-      ? packages.includes(name.slice(0, name.indexOf("/")))
-      : name.endsWith(".py") && modules.includes(name.slice(0, -3));
-    if (exposed) staged[name] = body;
+    if (!name.includes("/")) {
+      if (name.endsWith(".py") && modules.includes(name.slice(0, -3))) staged[name] = body;
+      continue;
+    }
+    // A package root such as src/<import> installs as <import>: the parent
+    // directory is the source root and never reaches site-packages.
+    const root = packages.find((pkg) => name.startsWith(`${pkg}/`));
+    if (root) staged[name.slice(root.lastIndexOf("/") + 1)] = body;
   }
   writeGenerated(root, staged);
   return floor;
@@ -251,19 +255,20 @@ export async function runDocsExamples(opts: {
   let pythonKit: { root: string; floor: string } | undefined;
   try {
     for (const [index, fence] of fences.entries()) {
+      const lang = reportedLang(fence);
       if (fence.lang === "json" || fence.lang === "bash") continue;
       if (labeledUnrunnable(fence)) {
-        examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
+        examples.push({ lang, status: "unrunnable", detail: "labeled unrunnable" });
         continue;
       }
       if (!runnableLang(fence.lang)) {
-        examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
+        examples.push({ lang, status: "fail", detail: "unlabeled example was skipped" });
         continue;
       }
       await opts.reset?.();
       const expected = expectedAfter(fences, index);
       if (expected === undefined) {
-        examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
+        examples.push({ lang, status: "fail", detail: "unlabeled example has no expected output" });
         continue;
       }
       const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
@@ -276,20 +281,20 @@ export async function runDocsExamples(opts: {
           })();
           got = await runPyFence(fence.body, pythonKit.root, pythonKit.floor, env);
         } else {
-          got = await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", opts.files["package.json"] ?? "{}", cwd, env);
+          got = await runTsFence(fence.body, opts.files, cwd, env);
         }
         if (jsonEqual(got, expected)) {
-          examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
+          examples.push({ lang, status: "pass", detail: "ok" });
         } else {
           examples.push({
-            lang: fence.lang,
+            lang,
             status: "fail",
             detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
           });
         }
       } catch (error) {
         examples.push({
-          lang: fence.lang,
+          lang,
           status: "fail",
           detail: error instanceof Error ? error.message : String(error),
         });

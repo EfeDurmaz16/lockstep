@@ -30,7 +30,28 @@ export interface ProjectConfig {
   /** OpenAPI cannot describe how a delivery is signed, so the project file does. */
   webhookSignature?: WebhookSignature;
   mcpMode: McpMode;
-  publish?: { version?: string; license?: string };
+  publish?: PublishConfig;
+}
+
+export interface NpmPublishIdentity {
+  name?: string;
+  access?: "public" | "restricted";
+  bin?: string;
+}
+
+export interface PypiPublishIdentity {
+  distribution?: string;
+  import?: string;
+}
+
+/** Registry identity is deliberately separate from the API title. Derived
+ * names are convenient for local kits, but they are not publish authority. */
+export interface PublishConfig {
+  version?: string;
+  license?: string;
+  repository?: string;
+  npm?: NpmPublishIdentity;
+  pypi?: PypiPublishIdentity;
 }
 
 type RawProject = {
@@ -46,7 +67,7 @@ type RawProject = {
   overlay?: unknown;
   naming?: NamingOverlay;
   webhooks?: { signature?: unknown };
-  publish?: { version?: string; license?: string };
+  publish?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -139,15 +160,116 @@ export function loadProjectFile(path: string): ProjectConfig {
     webhookSignature: webhookSignatureFrom(raw.webhooks?.signature),
     mcpMode: parseMcpMode(raw.generate?.mcp),
     naming: isNamingOverlay(raw.naming) ? raw.naming : undefined,
-    publish: raw.publish && (raw.publish.version || raw.publish.license)
-      ? { version: raw.publish.version, license: raw.publish.license }
-      : undefined,
+    publish: parsePublishConfig(raw.publish),
     style: {
       fullDocs: raw.generate?.fullDocs,
       conventionalOrder: raw.generate?.conventionalOrder,
       blankLineRhythm: raw.generate?.blankLineRhythm,
     },
   };
+}
+
+const EXACT_SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
+const NPM_BIN = /^[a-z0-9][a-z0-9._-]*$/;
+const PYPI_NAME = /^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/;
+const PYTHON_IMPORT = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+const PYTHON_KEYWORDS = new Set(["false", "none", "true", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"]);
+
+function optionalString(rec: Record<string, unknown>, key: string, label: string): string | undefined {
+  const value = rec[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || !value.trim()) throw new Error(`${label} must be a non-empty string`);
+  return value.trim();
+}
+
+function objectField(rec: Record<string, unknown>, key: string, label: string): Record<string, unknown> | undefined {
+  const value = rec[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function rejectUnknown(rec: Record<string, unknown>, allowed: readonly string[], label: string): void {
+  const unknown = Object.keys(rec).filter((key) => !allowed.includes(key));
+  if (unknown.length) throw new Error(`${label} has unknown ${unknown.length === 1 ? "key" : "keys"}: ${unknown.join(", ")}`);
+}
+
+export function parsePublishConfig(value: unknown): PublishConfig | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("publish must be an object");
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["version", "license", "repository", "npm", "pypi"], "publish");
+
+  const version = optionalString(rec, "version", "publish.version");
+  if (version && !EXACT_SEMVER.test(version)) throw new Error("publish.version must be an exact semantic version");
+  const license = optionalString(rec, "license", "publish.license");
+  const repository = optionalString(rec, "repository", "publish.repository");
+  if (repository) {
+    const normalized = repository.startsWith("git+") ? repository.slice(4) : repository;
+    let parsed: URL;
+    try {
+      parsed = new URL(normalized);
+    } catch {
+      throw new Error("publish.repository must be an absolute HTTPS URL");
+    }
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      throw new Error("publish.repository must be an absolute HTTPS URL without credentials, query, or fragment");
+    }
+  }
+
+  const npmRaw = objectField(rec, "npm", "publish.npm");
+  let npm: NpmPublishIdentity | undefined;
+  if (npmRaw) {
+    rejectUnknown(npmRaw, ["name", "access", "bin"], "publish.npm");
+    const name = optionalString(npmRaw, "name", "publish.npm.name");
+    if (name && !NPM_NAME.test(name)) throw new Error("publish.npm.name must be a valid lowercase npm package name");
+    const accessValue = npmRaw.access;
+    if (accessValue !== undefined && accessValue !== "public" && accessValue !== "restricted") {
+      throw new Error("publish.npm.access must be public or restricted");
+    }
+    const bin = optionalString(npmRaw, "bin", "publish.npm.bin");
+    if (bin && !NPM_BIN.test(bin)) throw new Error("publish.npm.bin must be a valid lowercase command name");
+    npm = { ...(name ? { name } : {}), ...(accessValue ? { access: accessValue } : {}), ...(bin ? { bin } : {}) };
+  }
+
+  const pypiRaw = objectField(rec, "pypi", "publish.pypi");
+  let pypi: PypiPublishIdentity | undefined;
+  if (pypiRaw) {
+    rejectUnknown(pypiRaw, ["distribution", "import"], "publish.pypi");
+    const distribution = optionalString(pypiRaw, "distribution", "publish.pypi.distribution");
+    if (distribution && !PYPI_NAME.test(distribution)) throw new Error("publish.pypi.distribution must be a valid PyPI distribution name");
+    const importName = optionalString(pypiRaw, "import", "publish.pypi.import");
+    if (importName && !PYTHON_IMPORT.test(importName)) throw new Error("publish.pypi.import must be a valid dotted Python import path");
+    if (importName && importName.split(".").some((part) => PYTHON_KEYWORDS.has(part.toLowerCase()))) {
+      throw new Error("publish.pypi.import cannot contain a Python keyword");
+    }
+    pypi = { ...(distribution ? { distribution } : {}), ...(importName ? { import: importName } : {}) };
+  }
+
+  const parsed = {
+    ...(version ? { version } : {}),
+    ...(license ? { license } : {}),
+    ...(repository ? { repository } : {}),
+    ...(npm ? { npm } : {}),
+    ...(pypi ? { pypi } : {}),
+  };
+  return Object.keys(parsed).length ? parsed : undefined;
+}
+
+/** Live publication cannot rely on a name or version derived from the spec.
+ * It must name the repository and every selected registry identity explicitly. */
+export function requireLivePublishIdentity(
+  publish: PublishConfig | undefined,
+  selected: { npm: boolean; pypi: boolean },
+): string[] {
+  const problems: string[] = [];
+  if (!publish?.version) problems.push("live publish requires explicit publish.version");
+  if (!publish?.repository) problems.push("live publish requires explicit publish.repository");
+  if (selected.npm && !publish?.npm?.name) problems.push("live npm publish requires explicit publish.npm.name");
+  if (selected.pypi && !publish?.pypi?.distribution) problems.push("live PyPI publish requires explicit publish.pypi.distribution");
+  if (selected.pypi && !publish?.pypi?.import) problems.push("live PyPI publish requires explicit publish.pypi.import");
+  return problems;
 }
 
 /** Opt in to one tool per operation. Anything else is a typo, and a typo must not silently ship code mode. */

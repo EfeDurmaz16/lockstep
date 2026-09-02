@@ -406,11 +406,11 @@ describe("generated webhook verifier", () => {
     expect(files["webhooks.py"]).toBeTruthy();
     expect(files["sdk.go"]).not.toMatch(/hmac/i);
     expect(JSON.parse(files["package.json"] ?? "{}").exports["./webhooks"]).toEqual({
-      types: "./webhooks.ts",
-      default: "./webhooks.ts",
+      types: "./dist/webhooks.d.mts",
+      import: "./dist/webhooks.mjs",
     });
-    expect(files["pyproject.toml"]).toContain('packages = ["sdk"]');
-    expect(files["pyproject.toml"]).toContain('py-modules = ["webhooks"]');
+    expect(Object.keys(files)).toContain("src/harbor_hooks/webhooks.py");
+    expect(files["pyproject.toml"]).toContain('packages = ["src/harbor_hooks"]');
   });
 
   it("ships payload types and no verifier when no scheme is declared", () => {

@@ -8,7 +8,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 Provider loop
   inspect [spec]                            read the model
   generate [spec] [--out dir]               kit: SDKs, CLI, mcp.ts, docs, CI, project file
-  publish [dir] [--npm|--pypi] [--live]     upload the kit; dry run unless --live
+  publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
   upgrade [spec] [--out dir] [--accept key] apply a frozen naming bump
   check [spec]                              sampled temporary-surface checks vs local HTTP
@@ -63,6 +63,7 @@ Lab
   compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
   compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
   compare-fresh [--out dir]
+  artifact-proof [dir] [--previous-manifest file|--initial-release] [--json]
 `;
 
 const COMMANDS: Record<string, string> = {
@@ -74,7 +75,7 @@ Uses api.spec in lockstep.yaml when the path is omitted.
   generate: `lockstep generate [spec] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
-docs, skills, ci/lockstep.yml, package.json, sdk/py.typed, and, when the spec
+docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
 is passed, lockstep.yaml plus the selected input text as a
 source copy at openapi.yaml or schema.graphql, with a final newline added
 when needed.

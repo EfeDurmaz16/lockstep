@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join, resolve } from "node:path";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces } from "./generate.js";
+import { declaredPythonPackages } from "./package-artifacts.js";
 import { parseOpenApi } from "./parse.js";
 import { writeGenerated } from "./write.js";
 import { parseDxSpec, type DxKind, type DxRule, type DxSurface } from "./dx-spec.js";
@@ -482,11 +483,16 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       if (!ctx.pkg || !isRecord(ctx.pkg.exports)) return bad("no exports map");
       if (!ctx.kit) return ok("exports map");
       const leaf = ctx.pkg.exports["."];
-      const types = isRecord(leaf) && typeof leaf.types === "string" ? leaf.types : undefined;
-      const def = isRecord(leaf) && typeof leaf.default === "string" ? leaf.default : undefined;
-      if (types !== "./sdk.ts" || def !== "./sdk.ts") return bad("kit exports must point at ./sdk.ts");
+      const esm = isRecord(leaf) && isRecord(leaf.import) ? leaf.import : undefined;
+      const cjs = isRecord(leaf) && isRecord(leaf.require) ? leaf.require : undefined;
+      if (esm?.types !== "./dist/sdk.d.mts" || esm.default !== "./dist/sdk.mjs") {
+        return bad("kit ESM exports must point at compiled SDK artifacts");
+      }
+      if (cjs?.types !== "./dist/sdk.d.cts" || cjs.default !== "./dist/sdk.cjs") {
+        return bad("kit CJS exports must point at compiled SDK artifacts");
+      }
       if (has(ctx.ts, /constructor\s*\(\s*private readonly/)) return bad("sdk.ts uses parameter properties");
-      return ok("exports default and types are ./sdk.ts");
+      return ok("dual ESM and CJS compiled exports");
     }
     case "PKG-02":
       if (!ctx.pkg) return bad("no package.json");
@@ -504,9 +510,13 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
     case "PKG-05":
       if (!ctx.present.has("PY") || !ctx.py.trim()) return na("no python package");
       if (ctx.kit) {
-        return existsSync(join(ctx.root, "sdk", "__init__.py")) && existsSync(join(ctx.root, "sdk", "py.typed"))
-          ? ok("sdk/py.typed")
-          : bad("no sdk/py.typed inside the import package");
+        // The marker must ship inside the package pyproject.toml declares
+        // (src/<import>), which is the only directory the wheel installs.
+        const pyproject = existsSync(join(ctx.root, "pyproject.toml")) ? readFileSync(join(ctx.root, "pyproject.toml"), "utf8") : "";
+        const packaged = declaredPythonPackages(pyproject).packages.find((pkg) => existsSync(join(ctx.root, pkg, "__init__.py")));
+        return packaged && existsSync(join(ctx.root, packaged, "py.typed"))
+          ? ok(`${packaged}/py.typed`)
+          : bad("no py.typed inside the declared import package");
       }
       {
         // A marker under docs/ or a fixture types nothing. It counts only when it

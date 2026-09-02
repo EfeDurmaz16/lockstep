@@ -14,6 +14,7 @@ import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
 import { formatPublish, runPublish } from "./publish.js";
+import { formatArtifactProof, runArtifactProof } from "./artifact-proof.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
@@ -117,6 +118,7 @@ const VALUE_FLAGS = new Set([
   "--jobs",
   "--timeout",
   "--min-clean",
+  "--previous-manifest",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -127,6 +129,7 @@ const BOOLEAN_FLAGS = new Set([
   "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
   "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
   "--live", "--npm", "--pypi",
+  "--initial-release",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -625,15 +628,31 @@ async function main(): Promise<void> {
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
   if (command === "publish") {
-    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, projectOf(argv));
+    const project = projectOf(argv);
+    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, project);
     const wantNpm = argv.includes("--npm");
     const wantPypi = argv.includes("--pypi");
     const report = runPublish(dir, {
       npm: wantNpm || !wantPypi,
       pypi: wantPypi || !wantNpm,
       live: argv.includes("--live"),
+      identity: project?.publish,
+      previousManifestPath: arg("--previous-manifest", argv) ? userFile(arg("--previous-manifest", argv) ?? "") : undefined,
+      initialRelease: argv.includes("--initial-release"),
     });
     process.stdout.write(formatPublish(report));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
+  if (command === "artifact-proof") {
+    const project = projectOf(argv);
+    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, project);
+    const report = runArtifactProof(dir, {
+      publish: project?.publish,
+      previousManifestPath: arg("--previous-manifest", argv) ? userFile(arg("--previous-manifest", argv) ?? "") : undefined,
+      initialRelease: argv.includes("--initial-release"),
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatArtifactProof(report));
     if (!report.ok) process.exitCode = 1;
     return;
   }

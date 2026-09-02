@@ -119,7 +119,8 @@ describe("executable docs", () => {
         token: server.token,
       });
       expect(report.failed).toBe(0);
-      expect(report.runnable).toBe(2);
+      expect(report.runnable).toBe(3);
+      expect(report.examples.filter((row) => row.status === "pass").map((row) => row.lang)).toEqual(["ts", "python", "python-async"]);
       expect(report.unrunnable).toBeGreaterThan(0);
       expect(report.ok).toBe(true);
     } finally {
@@ -318,7 +319,9 @@ describe("executable docs", () => {
 
   it("fails Python claim 4 when the packaging metadata stops exposing the imported module", async () => {
     const files = generateSurfaces(harbor).files;
-    files["pyproject.toml"] = (files["pyproject.toml"] ?? "").replace('packages = ["sdk"]', 'py-modules = ["missing"]');
+    const pythonImport = Object.keys(files).find((name) => /^src\/[^/]+\/__init__\.py$/.test(name))?.split("/")[1] ?? "";
+    expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
+    files["pyproject.toml"] = (files["pyproject.toml"] ?? "").replace(`packages = ["src/${pythonImport}"]`, 'py-modules = ["missing"]');
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
@@ -331,7 +334,7 @@ describe("executable docs", () => {
       });
       expect(report.ok).toBe(false);
       expect(report.examples.find((row) => row.lang === "ts")).toMatchObject({ status: "pass" });
-      expect(report.examples.find((row) => row.lang === "python")?.detail).toMatch(/No module named 'sdk'/);
+      expect(report.examples.find((row) => row.lang === "python")?.detail).toMatch(new RegExp(`No module named '${pythonImport}'`));
     } finally {
       await server.close();
     }
@@ -438,7 +441,7 @@ paths:
         baseUrl: server.url,
       });
       expect(report.failed).toBe(0);
-      expect(report.runnable).toBe(2);
+      expect(report.runnable).toBe(3);
     } finally {
       await server.close();
     }

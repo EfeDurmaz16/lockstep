@@ -148,15 +148,16 @@ describe("C4 shape pass", () => {
     expect(source).not.toContain("client.list.paginate");
   });
 
-  it("names the pip slug and keeps the import as sdk", () => {
+  it("names the pip slug and emits a collision-free branded import", () => {
     const readme = files["README.md"] ?? "";
     const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string };
     expect(pkg.name).toBe("grain-generated-api-seed");
     expect(files["pyproject.toml"]).toContain('name = "grain-generated-api-seed"');
-    expect(files["pyproject.toml"]).toContain('packages = ["sdk"]');
-    expect(readme).toContain("from sdk import");
-    expect(readme).toContain("The npm name is `grain-generated-api-seed`. The pip name is `grain-generated-api-seed`. The Python import is `sdk`.");
-    expect(readme).not.toContain("from grain_generated_api_seed import");
+    expect(files["pyproject.toml"]).toContain('packages = ["src/grain_generated_api_seed"]');
+    expect(readme).toContain("from grain_generated_api_seed import");
+    expect(readme).toContain("The npm name is `grain-generated-api-seed`. The pip name is `grain-generated-api-seed`. The Python import is `grain_generated_api_seed`.");
+    expect(readme).not.toContain("from sdk import");
+    expect(files["src/grain_generated_api_seed/py.typed"]).toBe("");
   });
 
   it("lists addToCart body fields and uses a Grain execute example", () => {

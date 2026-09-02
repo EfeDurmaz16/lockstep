@@ -110,7 +110,7 @@ describe("generated-kit proof scope copy", () => {
     expect(workflow).toContain("lockstep inspect");
     expect(workflow).toContain("lockstep generate");
     expect(workflow).toContain("lockstep check");
-    expect(packageJson.files).toContain("*.graphql");
+    // The preserved SDL lives in the kit folder; the npm package ships the compiled allowlist only.
     expect(packageJson.keywords).toContain("graphql");
     expect(readme).not.toContain("When generation starts from an OpenAPI file");
   });
