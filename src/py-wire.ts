@@ -230,7 +230,14 @@ def as_jsonable(value, _depth=0, _seen=None):
     _seen = _seen | {id(value)}
     if hasattr(value, "model_dump"):
         try:
-            return as_jsonable(value.model_dump(), _depth, _seen)
+            return as_jsonable(value.model_dump(by_alias=True, exclude_unset=True), _depth, _seen)
+        except TypeError:
+            try:
+                # Published clients may expose a model_dump-compatible method
+                # without Pydantic's keyword options.
+                return as_jsonable(value.model_dump(), _depth, _seen)
+            except Exception:
+                pass
         except Exception:
             pass
     if hasattr(value, "dict") and callable(value.dict) and not isinstance(value, dict):

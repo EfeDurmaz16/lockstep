@@ -47,8 +47,8 @@ describe("sse stream", () => {
     expect(files["sdk.ts"]).toContain("async *streamEventsIterator(opts?: RequestOptions): AsyncIterable<unknown>");
     expect(files["sdk.py"]).toContain("class _SseStream:");
     expect(files["sdk.py"]).toContain("def __enter__(self):");
-    expect(files["sdk.py"]).toContain("stream=self.streamEvents_stream");
-    expect(files["sdk.py"]).toContain("iterate=self.streamEvents_iter");
+    expect(files["sdk.py"]).toMatch(/class EventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.streamEvents_iter/);
+    expect(files["sdk.py"]).toMatch(/class AsyncEventsResource:[\s\S]*?def stream\([\s\S]*?self\._client\.streamEvents_stream[\s\S]*?def iterate\([\s\S]*?self\._client\.streamEvents_iter/);
     writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     try {

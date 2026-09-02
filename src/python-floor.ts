@@ -89,7 +89,7 @@ export function pythonArgv(
       ...(!withRuntimeDependencies ? ["--no-project"] : []),
       "--python",
       parsed.text,
-      ...(withRuntimeDependencies ? ["--with", "typing-extensions", "--with", "httpx"] : []),
+      ...(withRuntimeDependencies ? ["--with", "typing-extensions", "--with", "httpx", "--with", "pydantic>=2.11,<2.14"] : []),
       "python",
       // -I implies -E, so PYTHONDONTWRITEBYTECODE is ignored. -B keeps the attributed tree unchanged.
       ...(!withRuntimeDependencies ? ["-I", "-S", "-B"] : []),

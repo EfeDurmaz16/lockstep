@@ -635,6 +635,7 @@ export function parseOpenApi(
     headerParams: Operation["headerParams"];
     cookieParams: Operation["cookieParams"];
     body?: Schema;
+    bodyRequired: boolean;
     bodyEncoding?: BodyEncoding;
     success: Schema;
     successStatus: number;
@@ -656,6 +657,9 @@ export function parseOpenApi(
     for (const [method, raw] of Object.entries(item)) {
       if (!PATH_ITEM_METHODS.includes(method)) continue;
       if (!isRecord(raw)) omitted.push({ method, path, reason: "operation is not an object" });
+      else if (method === "head" && (raw.requestBody !== undefined || collectParams(doc, item, raw).some((param) => asString(param.in) === "body"))) {
+        omitted.push({ method, path, reason: "HEAD request body is not supported by generated transports" });
+      }
       else if (!(HTTP_METHODS as string[]).includes(method)) omitted.push({ method, path, reason: "method not supported" });
     }
     // apis.guru AWS specs key colliding ops as /#Action=Name or /path#param. A
@@ -680,6 +684,7 @@ export function parseOpenApi(
       const headerParams = [];
       const cookieParams = [];
       let body: Schema | undefined;
+      let bodyRequired = false;
       for (const param of collectParams(doc, item, op)) {
         const loc = asString(param.in);
         const name = asString(param.name);
@@ -703,7 +708,10 @@ export function parseOpenApi(
         // Content-Type has no boundary to declare).
         if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
-        if (loc === "body") body = schema;
+        if (loc === "body") {
+          body = schema;
+          bodyRequired = param.required === true;
+        }
       }
       for (const match of wirePath.matchAll(/\{([^}]+)\}/g)) {
         const name = match[1];
@@ -712,6 +720,7 @@ export function parseOpenApi(
       }
       const requestBody = deref(doc, op.requestBody);
       const contentMap = isRecord(requestBody) && isRecord(requestBody.content) ? requestBody.content : undefined;
+      if (contentMap && isRecord(requestBody)) bodyRequired = requestBody.required === true;
       let bodyEncoding: BodyEncoding | undefined;
       if (!body && contentMap) {
         const entries = Object.entries(contentMap);
@@ -732,7 +741,16 @@ export function parseOpenApi(
           }
         }
       }
+      if (body && method === "get") {
+        omitted.push({
+          method,
+          path,
+          reason: "GET request body is not supported by generated transports",
+        });
+        continue;
+      }
       const success = successFromResponses(doc, op.responses);
+      if (!body) bodyRequired = false;
       pending.push({
         path: wirePath,
         namingPath: path,
@@ -745,6 +763,7 @@ export function parseOpenApi(
         headerParams,
         cookieParams,
         body,
+        bodyRequired,
         bodyEncoding,
         success: success.schema,
         successStatus: success.status,
@@ -785,6 +804,7 @@ export function parseOpenApi(
       headerParams: item.headerParams,
       cookieParams: item.cookieParams,
       body: item.body,
+      bodyRequired: item.bodyRequired,
       bodyEncoding: item.bodyEncoding,
       success: item.success,
       successStatus: item.successStatus,

@@ -131,11 +131,15 @@ async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; 
   return mod.BankClient as new (opts: { baseUrl: string; token?: string; maxRetries?: number }) => BankClient;
 }
 
-function runPy(dir: string, code: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
+function runPy(
+  dir: string,
+  code: string,
+  env: Record<string, string> = {},
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
   const script = join(dir, "_idem.py");
   writeFileSync(script, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\n${code}\n`);
   return new Promise((done, fail) => {
-    const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+    const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...env } });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => {
@@ -189,7 +193,7 @@ describe("a retried write carries the caller's idempotency key", () => {
 for key, cls in (("order-sync", sdk.BankClient), ("order-async", sdk.AsyncBankClient)):
     for _attempt in (1, 2):
         client = cls(${JSON.stringify(bank.url)}, token="t")
-        call = client.payments.create({"amount": 1000}, {"Idempotency-Key": key})
+        call = client.payments.create(amount=1000, idempotency_key=key)
         out.append(asyncio.run(call) if cls is sdk.AsyncBankClient else call)
 print(json.dumps(out))`,
       );
@@ -278,10 +282,11 @@ for cls in (sdk.BankClient, sdk.AsyncBankClient):
     for headers in (None, {"Idempotency-Key": "order-1"}):
         client = cls(${JSON.stringify(server.url)}, token="t", max_retries=3)
         try:
+            idempotency_key = headers.get("Idempotency-Key") if headers else None
             if cls is sdk.AsyncBankClient:
-                asyncio.run(client.payments.create({"amount": 1000}, headers))
+                asyncio.run(client.payments.create(amount=1000, idempotency_key=idempotency_key))
             else:
-                client.payments.create({"amount": 1000}, headers)
+                client.payments.create(amount=1000, idempotency_key=idempotency_key)
         except Exception as err:
             out.append(type(err).__name__)
 print(json.dumps(out))`,
@@ -307,5 +312,32 @@ print(json.dumps(out))`,
     expect(readme).toContain("## Idempotency");
     expect(readme).toContain("`Idempotency-Key` is required on 1 of the 1 write operations");
     expect(readme).toContain('await client.payments.create({ ... }, { "Idempotency-Key": orderId });');
+    expect(readme).toMatch(/row = client\.payments\.create\(amount=\d+, idempotency_key=order_id\)/);
+    expect(readme).not.toContain('headers={"Idempotency-Key": order_id}');
   });
+
+  it("executes the generated Python idempotency example", async () => {
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const readme = files["README.md"] ?? "";
+    const section = readme.slice(readme.indexOf("## Idempotency"));
+    const example = section.match(/```python\n([\s\S]*?)```/)?.[1];
+    expect(example).toBeDefined();
+    expect(example).not.toMatch(/# unrunnable/);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-idem-docs-"));
+    writeGenerated(dir, files);
+    const bank = await startBank();
+    try {
+      const result = await runPy(
+        dir,
+        `${example}\nprint(json.dumps(row))`,
+        { LOCKSTEP_BASE_URL: bank.url },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(JSON.parse(result.stdout.trim())).toMatchObject({ id: "pay_1", replayed: false });
+      expect(bank.created).toEqual([{ id: "pay_1", key: "order-42" }]);
+    } finally {
+      await bank.close();
+    }
+  }, 60_000);
 });

@@ -79,6 +79,31 @@ describe("executable docs", () => {
     }
   }, 60_000);
 
+  it("documents the body of a create whose requestBody omits required (OpenAPI's default)", () => {
+    // bodyRequired answers "must the caller supply a body", not "should the
+    // example send one": a real server 400s a bodyless create, so the runnable
+    // quickstart carries the example body whenever the op models one.
+    const ir = parseOpenApi("widgets", JSON.stringify({
+      openapi: "3.0.0",
+      info: { title: "Widgets", version: "1" },
+      paths: {
+        "/widgets": {
+          post: {
+            operationId: "createWidget",
+            requestBody: { content: { "application/json": { schema: { type: "object", required: ["name"], properties: { name: { type: "string" } } } } } },
+            responses: { "201": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["id", "name"], properties: { id: { type: "string" }, name: { type: "string" } } } } } } },
+          },
+        },
+      },
+    }));
+    expect(ir.resources[0]?.operations[0]?.bodyRequired).toBe(false);
+    const readme = generateSurfaces(ir).files["README.md"] ?? "";
+    expect(readme).toContain('client.widgets.create({"name":"name_1"})');
+    expect(readme).toContain('client.widgets.create(name="name_1")');
+    expect(readme).not.toContain("### TypeScript (unrunnable)");
+    expect(readme).not.toContain("### Python (unrunnable)");
+  });
+
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
     expect(files["README.md"]).toContain("client.customers.list()");
@@ -141,7 +166,7 @@ describe("executable docs", () => {
       }),
     );
     const files = generateSurfaces(ir).files;
-    expect(files["README.md"]).toContain('cookies={"locale": "en"}');
+    expect(files["README.md"]).toContain('client.items.list(locale="en")');
     const server = await startReferenceServer(ir);
     try {
       const report = await runDocsExamples({
@@ -161,6 +186,38 @@ describe("executable docs", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("compares documented JSON semantically instead of by object key order", async () => {
+    const files = generateSurfaces(harbor).files;
+    const reorder = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(reorder);
+      if (typeof value !== "object" || value === null) return value;
+      return Object.fromEntries(Object.entries(value as Record<string, unknown>).reverse().map(([key, item]) => [key, reorder(item)]));
+    };
+    const reordered = (files["README.md"] ?? "").replace(/```json\n([\s\S]*?)```/g, (whole, body: string) => {
+      try {
+        return `\`\`\`json\n${JSON.stringify(reorder(JSON.parse(body)), null, 2)}\n\`\`\``;
+      } catch {
+        return whole;
+      }
+    });
+    expect(reordered).not.toBe(files["README.md"]);
+    const server = await startReferenceServer(harbor);
+    try {
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-reordered-json",
+        readme: reordered,
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.failed).toBe(0);
+      expect(report.ok).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
 
   it("fails when the documented JSON is a lie", async () => {
     const files = generateSurfaces(harbor).files;

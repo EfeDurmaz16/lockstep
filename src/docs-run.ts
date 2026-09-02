@@ -9,6 +9,7 @@ import { parseOpenApi } from "./parse.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { pythonArgv } from "./python-floor.js";
+import { jsonEqual } from "./normalize.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { writeGenerated } from "./write.js";
 
@@ -117,6 +118,36 @@ function lastJson(text: string): unknown {
   const start = brace === -1 ? bracket : bracket === -1 ? brace : Math.min(brace, bracket);
   if (start < 0) throw new Error("example printed no JSON");
   return JSON.parse(trimmed.slice(start));
+}
+
+function jsonKind(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function firstJsonDifference(expected: unknown, observed: unknown, path = "$"): string {
+  if (jsonEqual(expected, observed)) return path;
+  if (Array.isArray(expected) && Array.isArray(observed)) {
+    if (expected.length !== observed.length) return `${path}.length`;
+    for (let index = 0; index < expected.length; index += 1) {
+      if (!jsonEqual(expected[index], observed[index])) return firstJsonDifference(expected[index], observed[index], `${path}[${index}]`);
+    }
+  }
+  if (typeof expected === "object" && expected !== null && !Array.isArray(expected)
+    && typeof observed === "object" && observed !== null && !Array.isArray(observed)) {
+    const expectedRecord = expected as Record<string, unknown>;
+    const observedRecord = observed as Record<string, unknown>;
+    for (const key of Object.keys(expectedRecord)) {
+      if (!(key in observedRecord)) return `${path}.${key} (missing)`;
+      if (!jsonEqual(expectedRecord[key], observedRecord[key])) {
+        return firstJsonDifference(expectedRecord[key], observedRecord[key], `${path}.${key}`);
+      }
+    }
+    const extra = Object.keys(observedRecord).find((key) => !(key in expectedRecord));
+    if (extra) return `${path}.${extra} (extra)`;
+  }
+  return `${path}: documented ${jsonKind(expected)}, observed ${jsonKind(observed)}`;
 }
 
 async function runTsFence(
@@ -247,19 +278,13 @@ export async function runDocsExamples(opts: {
         } else {
           got = await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", opts.files["package.json"] ?? "{}", cwd, env);
         }
-        const gotJson = JSON.stringify(got);
-        const expectedJson = JSON.stringify(expected);
-        if (gotJson === expectedJson) {
+        if (jsonEqual(got, expected)) {
           examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
         } else {
-          // Show the first divergence: a bare "did not match" gives the reader nothing to fix.
-          let at = 0;
-          while (at < Math.min(gotJson.length, expectedJson.length) && gotJson[at] === expectedJson[at]) at += 1;
-          const win = (text: string) => text.slice(Math.max(0, at - 30), at + 50);
           examples.push({
             lang: fence.lang,
             status: "fail",
-            detail: `output did not match documented JSON at offset ${at}: documented ...${win(expectedJson)}... observed ...${win(gotJson)}...`,
+            detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
           });
         }
       } catch (error) {

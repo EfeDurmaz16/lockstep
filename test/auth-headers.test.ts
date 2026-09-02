@@ -6,8 +6,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { spawnSync } from "node:child_process";
 import ts from "typescript";
+import { spawnSyncPython } from "../src/python-floor.js";
 
 // Linear class: GraphQL SDL cannot declare auth, the kit defaults to Bearer,
 // and Linear rejects "Bearer lin_api_..." outright. The escape is generic, not
@@ -92,7 +92,8 @@ sdk.HClient("http://stub", token="Basic xyz").me.list()
 sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}).me.list()
 print(json.dumps([h.get("Authorization") for h in seen]))
 `;
-    const run = spawnSync("python3", ["-c", probe], { encoding: "utf8" });
-    expect(JSON.parse(run.stdout.trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
+    const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
+    expect(run.status, String(run.stderr)).toBe(0);
+    expect(JSON.parse(String(run.stdout).trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
   }, 60000);
 });

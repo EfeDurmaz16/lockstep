@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { spawnSync } from "node:child_process";
+import { spawnSyncPython } from "../src/python-floor.js";
 import ts from "typescript";
 
 // Opt-in response validation: off, the client hands back whatever the server
@@ -81,23 +81,41 @@ class FakeHeaders(dict):
     def items(self):
         return [("Content-Type", "application/json")]
 
+BODY = {"id": "thing_1", "count": "three"}
 def fake_urlopen(request, timeout=None):
-    resp = FakeResp({"id": "thing_1", "count": "three"})
+    resp = FakeResp(BODY)
     resp.headers = FakeHeaders()
     return resp
 
 urllib.request.urlopen = fake_urlopen
 loose = sdk.VClient("http://stub")
 assert loose.things.get("thing_1")["count"] == "three"
+assert loose.raw.getThing("thing_1")["count"] == "three"
 strict = sdk.VClient("http://stub", validate=True)
 try:
     strict.things.get("thing_1")
     print("NO_RAISE")
 except sdk.ValidationError as error:
     print("RAISED", error.path)
+pydantic_strict = sdk.VClient("http://stub", strict_response_validation=True)
+try:
+    pydantic_strict.things.get("thing_1")
+    print("STRICT_NO_RAISE")
+except sdk.ValidationError:
+    print("STRICT_RAISED_KIT_TYPE")
+# A coercible lie: the default surface hands back "3" untouched like TypeScript,
+# and validate=True rejects it instead of quietly turning it into 3.
+BODY = {"id": "thing_1", "count": "3"}
+print("LOOSE", json.dumps(loose.things.get("thing_1")["count"]))
+try:
+    strict.things.get("thing_1")
+    print("COERCED")
+except sdk.ValidationError as error:
+    print("RAISED", error.path)
 `;
-    const run = spawnSync("python3", ["-c", probe], { encoding: "utf8" });
-    expect(run.stdout.trim()).toBe("RAISED $.count");
+    const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
+    expect(run.status, String(run.stderr)).toBe(0);
+    expect(String(run.stdout).trim()).toBe('RAISED $.count\nSTRICT_RAISED_KIT_TYPE\nLOOSE "3"\nRAISED $.count');
   }, 60000);
 });
 

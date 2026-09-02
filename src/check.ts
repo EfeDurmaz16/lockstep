@@ -7,7 +7,7 @@ import ts from "typescript";
 import { operationRef, type ApiIR, type Omission } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
-import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls } from "./generate.js";
+import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
@@ -190,6 +190,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
   if (refused.length) return omittedCheckReport(ir, withClaims, refused);
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
   writeGenerated(dir, generated);
   const proposed = proposeScenarios(ir, limit);
@@ -235,7 +236,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const run = await executeScenario(
         ir,
         scenario,
-        { baseUrl: server.url, token: server.token, reset: server.reset },
+        { baseUrl: server.url, token: server.token, reset: server.reset, surfacePlan },
         clients,
       );
       findings += run.report.mismatches.length;
@@ -257,7 +258,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     });
 
     if (withClaims) {
-      const calls = kitCalls(ir);
+      const calls = kitCalls(ir, surfacePlan);
       const surfaces = ["sdk.ts", "cli.ts", "mcp.ts"];
       const typeErrors = strictTypeErrors(dir, surfaces);
 
@@ -449,8 +450,10 @@ export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string)
   if (!list) return 0;
   const steps = [{ name: "list", operationId: operationRef(ir, list), args: {} }];
   const http = await runHttp(ir, steps, { baseUrl, token });
-  const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl, token });
-  const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, { baseUrl, token });
-  const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, { baseUrl, token });
+  const surfacePlan = surfacePlanFromFiles(ir, files.files);
+  const target = { baseUrl, token, target: "generated-semantic" as const, surfacePlan };
+  const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, target);
+  const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, target);
+  const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, target);
   return compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches.length;
 }

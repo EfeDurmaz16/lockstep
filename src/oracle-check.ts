@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asyncClientClassName, clientClassName, generateSurfaces } from "./generate.js";
+import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFromFiles } from "./generate.js";
 import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
@@ -226,6 +226,7 @@ export async function runOracleCheck(
   const headers = options.headers;
   const redactList = token ? [token] : [];
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-oracle-"));
   writeGenerated(dir, generated);
 
@@ -294,11 +295,12 @@ export async function runOracleCheck(
   try {
     if (coveredSteps.length) {
       const clientObs: Observation[] = [];
-      const tsObs = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
+      const generatedTarget = { baseUrl: oracleUrl, token, headers, target: "generated-semantic" as const, surfacePlan };
+      const tsObs = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, coveredSteps, generatedTarget);
       clientObs.push(...tsObs.map((row) => ({ ...row, label: "generated TypeScript", clientId: "generated-ts" })));
-      const pyObs = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
+      const pyObs = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, coveredSteps, generatedTarget);
       clientObs.push(...pyObs.map((row) => ({ ...row, label: "generated Python", clientId: "generated-py" })));
-      const pyAsyncObs = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
+      const pyAsyncObs = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, generatedTarget);
       clientObs.push(...pyAsyncObs.map((row) => ({ ...row, label: "generated Python async", clientId: "generated-py-async" })));
 
       // Client vs oracle: both hit the oracle, so a faithful SDK matches it exactly.

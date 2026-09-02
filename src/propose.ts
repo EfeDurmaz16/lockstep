@@ -111,6 +111,8 @@ function lifecycleIdPath(resource: Resource, create: Operation, get: Operation, 
 
 function todoBody(op: Operation): unknown {
   if (op.method === "get") return undefined;
+  // bodyRequired answers "must the caller supply a body", not "should we send
+  // one": a synthesized scenario exercises the body whenever the op models one.
   if (!op.body) return undefined;
   if (op.body.kind === "object") {
     const body: Record<string, unknown> = {};
@@ -454,7 +456,10 @@ function paginationScenario(
   operation: string,
 ): ProposedScenario {
   const paging = list.pagination!;
-  const limitKey = paging.limitParam ?? "limit";
+  // Never invent an undeclared `limit` query parameter. The raw compatibility
+  // client used to forward it, while the semantic SDK correctly exposes only
+  // modeled inputs, which made generated-vs-HTTP checks disagree by construction.
+  const limitQuery = paging.limitParam ? { [paging.limitParam]: 2 } : {};
   if (paging.style === "page") {
     return candidate({
       name: `list-${resource.name}-page-2`,
@@ -467,13 +472,13 @@ function paginationScenario(
         {
           operation,
           name: `list ${resource.name} page 1`,
-          query: { [limitKey]: 2, [paging.param]: 1 },
+          query: { ...limitQuery, [paging.param]: 1 },
           walkPages: 3,
         },
         {
           operation,
           name: `list ${resource.name} page 2`,
-          query: { [limitKey]: 2, [paging.param]: 2 },
+          query: { ...limitQuery, [paging.param]: 2 },
         },
       ],
     });
@@ -492,13 +497,13 @@ function paginationScenario(
         {
           operation,
           name: `list ${resource.name} page 1`,
-          query: { [limitKey]: 2 },
+          query: limitQuery,
           walkPages: 3,
         },
         {
           operation,
           name: `list ${resource.name} page 2`,
-          query: { [limitKey]: 2, [paging.param]: 2 },
+          query: { ...limitQuery, [paging.param]: 2 },
         },
       ],
     });
@@ -518,7 +523,7 @@ function paginationScenario(
         {
           operation,
           name: `list ${resource.name} page 1`,
-          query: { [limitKey]: 2 },
+          query: limitQuery,
           walkPages: 3,
         },
       ],
@@ -535,14 +540,14 @@ function paginationScenario(
       {
         operation,
         name: `list ${resource.name} page 1`,
-        query: { [limitKey]: 2 },
+        query: limitQuery,
         capture: { cursor: paging.cursorPath },
         walkPages: 3,
       },
       {
         operation,
         name: `list ${resource.name} page 2`,
-        query: { [limitKey]: 2, [paging.param]: "$cursor" },
+        query: { ...limitQuery, [paging.param]: "$cursor" },
       },
     ],
   });

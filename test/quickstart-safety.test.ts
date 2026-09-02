@@ -194,7 +194,7 @@ describe("consumer quickstart safety", () => {
     );
     const readme = generateSurfaces(ir).files["README.md"] ?? "";
     expect(readme).toContain('client.flags.get(true, {"limit":1})');
-    expect(readme).toContain('client.flags.get(True, query={"limit": 1})');
+    expect(readme).toContain('client.flags.get(True, limit=1)');
   });
 
   it("supplies declared required headers and cookies in both runnable examples", () => {
@@ -215,7 +215,7 @@ describe("consumer quickstart safety", () => {
     );
     const readme = generateSurfaces(ir).files["README.md"] ?? "";
     expect(readme).toContain('client.items.list({"X-Tenant":"tenant_1"}, {"session":"session_1"})');
-    expect(readme).toContain('headers={"X-Tenant": "tenant_1"}, cookies={"session": "session_1"}');
+    expect(readme).toContain('client.items.list(x_tenant="tenant_1", session="session_1")');
   });
 
   it("never offers a destructive DELETE as the runnable README or MCP example", () => {

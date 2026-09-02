@@ -104,13 +104,13 @@ sys.path.insert(0, ${JSON.stringify(dir)})
 from sdk import TickerClient, AsyncTickerClient
 
 client = TickerClient(base_url=${JSON.stringify(server.url)})
-for event in client.ticksStream.iterate():
+for event in client.ticks_stream.iterate():
     sync = {"event": event, "last_event_id": client.last_event_id}
     break
 
 async def run_managed():
     aclient = AsyncTickerClient(base_url=${JSON.stringify(server.url)})
-    async with aclient.ticksStream.stream() as stream:
+    async with aclient.ticks_stream.stream() as stream:
         async for event in stream:
             return {"event": event, "last_event_id": aclient.last_event_id}
     return None
@@ -119,7 +119,7 @@ async def run_abandoned():
     # A consumer that walks away mid-iteration. The async generator is finalised
     # later, possibly in another task, so nothing here may hold a cancel scope.
     aclient = AsyncTickerClient(base_url=${JSON.stringify(server.url)})
-    async for event in aclient.ticksStream.iterate():
+    async for event in aclient.ticks_stream.iterate():
         return {"event": event, "last_event_id": aclient.last_event_id}
     return None
 
@@ -231,13 +231,13 @@ sys.path.insert(0, ${JSON.stringify(dir)})
 from sdk import PosterClient, AsyncPosterClient
 
 client = PosterClient(base_url=${JSON.stringify(server.url)})
-for event in client.ticksStream.iterate({"prompt": "hi"}):
+for event in client.ticks_stream.iterate({"prompt": "hi"}):
     sync = json.loads(event["body"])
     break
 
 async def run_async():
     aclient = AsyncPosterClient(base_url=${JSON.stringify(server.url)})
-    async with aclient.ticksStream.stream({"prompt": "hi"}) as stream:
+    async with aclient.ticks_stream.stream({"prompt": "hi"}) as stream:
         async for event in stream:
             return json.loads(event["body"])
     return None
@@ -296,13 +296,13 @@ sys.path.insert(0, ${JSON.stringify(dir)})
 from sdk import TickerClient, AsyncTickerClient
 
 client = TickerClient(base_url=${JSON.stringify(syncServer.url)})
-for event in client.ticksStream.iterate():
+for event in client.ticks_stream.iterate():
     sync = event
     break
 
 async def run_async():
     aclient = AsyncTickerClient(base_url=${JSON.stringify(asyncServer.url)})
-    async with aclient.ticksStream.stream() as stream:
+    async with aclient.ticks_stream.stream() as stream:
         async for event in stream:
             return event
     return None
@@ -350,7 +350,14 @@ const getBodySpec = JSON.stringify({
 describe("SSE request contracts", () => {
   it("rejects a GET stream request body instead of silently dropping it", () => {
     const getBodyIr = parseOpenApi("get-body.json", getBodySpec);
-    expect(() => generateSurfaces(getBodyIr)).toThrow(/GET SSE operation streamTicks cannot declare a request body/);
+    expect(getBodyIr.resources).toEqual([]);
+    expect(getBodyIr.omitted).toEqual([
+      {
+        method: "get",
+        path: "/ticks/stream",
+        reason: "GET request body is not supported by generated transports",
+      },
+    ]);
   });
 });
 
@@ -392,16 +399,16 @@ sys.path.insert(0, ${JSON.stringify(dir)})
 from sdk import TickerClient, AsyncTickerClient
 
 client = TickerClient(base_url=${JSON.stringify(server.url)})
-for _event in client.ticksStream.iterate(last_event_id="sync-resume"):
+for _event in client.ticks_stream.iterate(last_event_id="sync-resume"):
     break
-for _event in client.ticksStream.iterate():
+for _event in client.ticks_stream.iterate():
     break
 
 async def run_async():
     client = AsyncTickerClient(base_url=${JSON.stringify(server.url)})
-    async for _event in client.ticksStream.iterate(last_event_id="async-resume"):
+    async for _event in client.ticks_stream.iterate(last_event_id="async-resume"):
         break
-    async for _event in client.ticksStream.iterate():
+    async for _event in client.ticks_stream.iterate():
         break
 
 asyncio.run(run_async())
@@ -427,12 +434,12 @@ from sdk import TickerClient, AsyncTickerClient
 
 def sync_direct():
     try:
-        next(iter(TickerClient(base_url="http://127.0.0.1:1").ticksStream.stream()))
+        next(iter(TickerClient(base_url="http://127.0.0.1:1").ticks_stream.stream()))
     except Exception as error:
         return {"type": type(error).__name__, "message": str(error)}
 
 async def async_direct():
-    stream = AsyncTickerClient(base_url="http://127.0.0.1:1").ticksStream.stream()
+    stream = AsyncTickerClient(base_url="http://127.0.0.1:1").ticks_stream.stream()
     try:
         await stream.__anext__()
     except Exception as error:
@@ -464,11 +471,11 @@ import asyncio, json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 from sdk import TickerClient, AsyncTickerClient
 
-sync = list(TickerClient(base_url=${JSON.stringify(server.url)}).ticksStream.iterate())
+sync = list(TickerClient(base_url=${JSON.stringify(server.url)}).ticks_stream.iterate())
 
 async def run_async():
     events = []
-    async for event in AsyncTickerClient(base_url=${JSON.stringify(server.url)}).ticksStream.iterate():
+    async for event in AsyncTickerClient(base_url=${JSON.stringify(server.url)}).ticks_stream.iterate():
         events.append(event)
     return events
 
