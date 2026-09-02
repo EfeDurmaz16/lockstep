@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -502,6 +503,54 @@ describe("adapt records the installed version", () => {
     expect(registry.packages[registryKey({ package: "twin-sdk", language: "py", version: "1.0.0" })]?.language)
       .toBe("py");
   });
+
+  // The adapt flags are only wired together inside src/cli.ts, so drive the real command.
+  // A flag missing from VALUE_FLAGS exits 2, and a flag that never reaches adaptDraft leaves
+  // the mapping unversioned, which audit then reports as unavailable.
+  it("records --pkg-version through the real adapt command", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-adapt-cli-"));
+    copyFileSync(resolve("examples/jikan/openapi.yaml"), join(dir, "openapi.yaml"));
+    copyFileSync(resolve("test/fixtures/adapt/jikan-exports.json"), join(dir, "exports.json"));
+    // Build first: the command under test is the compiled cli, and a stale dist would
+    // grade a version of the wiring that is no longer in src.
+    const build = spawnSync(
+      process.execPath,
+      [resolve("node_modules/typescript/bin/tsc"), "-p", "tsconfig.build.json"],
+      { cwd: resolve("."), encoding: "utf8" },
+    );
+    if (build.status !== 0) throw new Error(`tsc failed: ${build.stdout}${build.stderr}`);
+    const run = spawnSync(
+      process.execPath,
+      [
+        resolve("dist/src/cli.js"),
+        "adapt",
+        "jikanpy",
+        "--spec",
+        "openapi.yaml",
+        "--exports",
+        "exports.json",
+        "--language",
+        "py",
+        "--import",
+        "jikanpy",
+        "--ctor",
+        "Jikan",
+        "--pkg-version",
+        "4.3.2",
+        "--out",
+        "adapters/python.py",
+        "--registry",
+        "registry.json",
+      ],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, INIT_CWD: dir } },
+    );
+    expect(run.stderr).not.toMatch(/unknown flag/);
+    expect(run.status).toBe(0);
+    expect(loadRegistry(join(dir, "registry.json")).packages["py:jikanpy@4.3.2"]?.version).toBe("4.3.2");
+    // The version was recorded, so the command must not also print the advice for recording it.
+    expect(run.stderr).not.toMatch(/--pkg-version <exact>/);
+    rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
 
   it("re-keys a registry written under the old package-name key", () => {
     const path = join(mkdtempSync(join(tmpdir(), "lockstep-legacy-registry-")), "registry.json");
