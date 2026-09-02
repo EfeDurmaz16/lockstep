@@ -76,7 +76,7 @@ pnpm lockstep diff --observe
 
 `check` regenerates fresh temporary surfaces from the resolved spec and starts a local reference server from the model. It compares up to 20 proposed runnable scenarios by default, selected CLI and direct `mcp.ts` calls, and runnable fences inside the temporary generated README examples block. It does not read the kit under `generate.out` or its lockfile. That is not exhaustive operation coverage or a published-client audit. M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices pass the sampled checks. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48.
 
-`trust` is the integrator command. It GETs the live base URL, judges the spec against the wire, and names published-SDK lag from the adapter registry. No accounts.
+`trust` is the integrator command. It GETs the live base URL, judges response schemas and declared auth classes against the wire, and names published-SDK lag from the adapter registry. It defaults to eight probes; `--limit` can lower or raise coverage, and reports name what was not probed. No accounts.
 
 `diff` is predicted impact. Exit 0. `diff --observe` starts the v2 reference server and marks which predicted breaks also fail at runtime. `diff --observe --base-url` GETs a live host. It does not POST. It exits 1 only when a predicted removal is gone.
 

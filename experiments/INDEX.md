@@ -53,6 +53,7 @@
 | `patrol/` | Dated GET loop is the evidence machine | Two dated runs and a new-vs-known diff | Lab command. GET only. Redact tokens |
 | `ci/` | Leftover audit workflow is real | Harbor lie exit 1, fix exit 0 | `docs/ci.md` links the logs. Not a foreign API |
 | `demo/` | Screen-shareable Harbor before/after | `lockstep audit --demo` writes the HTML from a live run | Numbers are that run. Harbor is not a customer |
+| OpenRouter auth class | Same declared management-key rule should have one live outcome | 12 refusals, `/credits` returned schema-valid zero billing data; old trust reported 0 | `experiments/openrouter/trust-auth-class-2026-08-31.md` |
 
 ## Final question
 

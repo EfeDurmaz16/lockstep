@@ -941,6 +941,96 @@ steer them back. The name wins: `listAll` now awaits to every row as one array
 This is a return-type break for anyone iterating the old alias with
 `for await`; the failure is loud (a Promise is not iterable), never silent.
 
+## Trust compares operations inside a declared auth class (2026-08-31)
+
+A response can satisfy its 200 schema and still be the wrong response for the
+credential that called it. OpenRouter proved the case: thirteen GET operations
+inherit `security: [{ apiKey: [] }]`, say that a management key is required, and
+declare 401 and 403. A non-management inference key received twelve refusals and
+one schema-valid 200 from `/credits` whose billing totals were zero. Per-response
+schema comparison accepted the body and reported no finding.
+
+Trust reads the auth obligation off `Operation.authRequirements`, the resolved
+`operation.security ?? root.security`, against the `ApiIR.authSchemes` registry.
+Each OpenAPI Security Requirement Object keeps its named schemes and scopes;
+schemes inside one object are AND, objects in the array are OR, and an explicit
+empty array means public. An empty requirement object is the anonymous
+alternative and also means public. When the root declares no security and a
+sibling operation declares its own, an operation that omits `security` is
+public under OpenAPI semantics and inherits an explicit empty list, so it never
+inherits the scheme its secured siblings elected: the declared-schemes fallback
+that keeps a security-less spec authenticated applies only when no operation
+declares security either. Trust adds the authored auth obligation from the
+operation description. Markdown links are reduced to their visible label, then
+sentences are retained only when they use explicit credential requirement
+grammar such as `management key required`, `requires an API key`, `must
+authenticate`, `admin role required`, or `requires billing:read scope`.
+`Must provide` and `must use` qualify only when their direct object is a
+credential, so pagination and response-shape prose do not form auth classes.
+`Only` qualifies a credential only when access language follows it, such as
+`only management keys can access`; token counts and API keys with usage remain
+resource prose. `Required` qualifies only when the clause ends there or
+continues into access language such as `to access` or `for this endpoint`, so
+`keys required by the workspace`, `tokens required for this prompt`, and
+`requires a token to be redeemed` remain resource prose.
+Retained clauses are case-folded,
+whitespace-normalized, compared exactly, and kept in the class key. Unique prose
+therefore forms a unique class and cannot pollute the broader security class.
+There is no vendor or path list and no model in the decision. Resource phrases
+such as token counts, active roles, API keys with usage, or permission labels do
+not qualify as credential requirements.
+
+Trust carries one token. The harness shapes it into the transport named by the
+operation's own requirement, the first OR alternative that requires a scheme,
+exactly as the generated client does, so that alternative is the only one the
+vote can rest on. A requirement votes when it is public or when that
+alternative names one declared scheme. An AND of schemes abstains: distinct
+secrets per scheme are not one opaque token, and a uniform 401 produced by the
+wrong credential shape is not evidence about the operation's auth class.
+A root requirement that one declared scheme cannot satisfy alone, an AND of
+schemes, still says the API is secured; the compatibility projection
+`ApiIR.authScheme` reads the first usable scheme out of it rather than
+compiling the API as public. A root requirement naming a scheme the spec never
+declared is refused at parse instead of compiling as public.
+
+The live vote has two outcomes: any 2xx is accepted; 401 and 403 are auth
+refusals. 402, 404, 429, network failures, and 5xx do not vote because payment,
+missing data, throttling, transport, and availability do not establish auth
+behaviour. A followed redirect does not vote either: its final status belongs
+to the page the server sent us to, often a login screen, not to the operation,
+so a 302 to a 200 login page is never counted as acceptance. A class needs at
+least four voting operations, with exactly one
+outcome in the minority. Three matching peers establish repeatable behaviour;
+a split class is evidence of ambiguity but not evidence of which operation is
+wrong. A declared-public class is the exception to the minority rule: it is
+anchored to its declaration, a 2xx conforms whatever its peers did, and every
+401 or 403 in it is drift because the spec promised no credential is needed.
+
+Every class is recorded as uniform, drift, ambiguous, insufficient, or
+unsupported. Ambiguous means both outcomes have more than one operation;
+insufficient means fewer than four operations voted; unsupported means one
+token cannot satisfy the declared security requirement. These
+states remain visible in the verdict, Markdown, JSON, HTML, and console output.
+No-finding is therefore not presented as uniform evidence when the vote was
+split, too small, or made with an incompatible credential transport.
+
+A lone 2xx among refusals is critical. It can expose privileged data or return a
+believable false value, as `/credits` did. A lone refusal among 2xx responses is
+high. It blocks a usable operation loudly but does not return accepted false
+data. Both rationales live beside the implementation so severity cannot drift
+away from the vote.
+
+Trust still defaults to eight GET probes. That default is retained because
+raising it silently changes live traffic, latency, and rate-limit exposure.
+`--limit` now lowers or raises the default without a hidden cap. The console,
+verdict, Markdown files, JSON, HTML, and embedded `lines` name the total
+probeable operations, how many ran, and how many were not probed. A bounded run
+may be partial, but it may not look complete. Probeable means a safe non-stream
+GET with no path variable and no required query, header, or cookie input. Trust
+does not invent an identifier and count that guess as coverage. A required
+api-key parameter is already supplied when it is the inferred ambient token
+transport, so it does not remove an otherwise runnable GET from coverage.
+
 ## Kits ship compiled dist artifacts (2026-09-01). This reverses "Source-only TypeScript kits (2026-08-23)"
 
 The source-only contract pointed `package.json` `exports` at `./sdk.ts` and leaned on Node 22+

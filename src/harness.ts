@@ -115,6 +115,8 @@ export interface Observation {
   operationId?: string;
   ok: boolean;
   status?: number;
+  /** Fetch followed a redirect; the status belongs to the final URL, not the requested one. */
+  redirected?: boolean;
   value?: unknown;
   error?: string;
   /** Application-level failure that a matching HTTP status cannot make successful. */
@@ -428,7 +430,22 @@ export async function runHttp(
       // mislabels their content type. Treating that header as SSE would bypass
       // the errors verdict and turn a 200 failure into success.
       const sse = !op.graphql && (op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream"));
-      const responseBody = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      let responseBody: unknown;
+      if (sse) responseBody = parseSseEvents(text);
+      else if (!text) responseBody = {};
+      else {
+        try {
+          responseBody = JSON.parse(text);
+        } catch (error) {
+          // Auth-class consistency needs a real 401/403 to remain a refusal even
+          // when the server answers with plain text or malformed JSON. Any other
+          // status keeps the decode failure: a 2xx that claims JSON and does not
+          // parse must not become a successful oracle value the generated
+          // clients cannot produce.
+          if (response.status !== 401 && response.status !== 403) throw error;
+          responseBody = text;
+        }
+      }
       let value = responseBody;
       let graphqlError: GraphqlError | undefined;
       // The SDK's contract for a GraphQL op is the payload at data[field]; the
@@ -467,6 +484,7 @@ export async function runHttp(
         operationId: step.operationId,
         ok,
         status: response.status,
+        ...(response.redirected ? { redirected: true } : {}),
         value,
         ...(graphqlError ? {
           // Count only the server's own errors array; a synthetic reader error

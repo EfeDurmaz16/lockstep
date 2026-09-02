@@ -25,7 +25,7 @@ pnpm lockstep help --all
 | `regenerate` | Which generated files change |
 | `audit` | Published clients vs live HTTP |
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |
-| `trust` | Integrator folder: spec vs live GET, plus published-SDK lag |
+| `trust` | Integrator folder: response and auth-class drift vs live GET, plus published-SDK lag and explicit coverage |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
 | `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL |
 | `init` | Write `lockstep.yaml` |

@@ -287,7 +287,7 @@ export interface ApiIR {
   description?: string;
   auth: AuthKind;
   authScheme?: AuthScheme;
-  /** Declared security schemes, keyed by their authored OpenAPI name. */
+  /** Declared security schemes, keyed by their authored OpenAPI name. Operation requirements name these, so a probe can match a requirement to its token transport. */
   authSchemes?: Record<string, AuthScheme>;
   /** Global OpenAPI security alternatives. An empty array means no global auth requirement. */
   authRequirements?: AuthRequirement[];

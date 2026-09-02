@@ -674,6 +674,13 @@ export function parseOpenApi(
   const firstServer = baseUrlFromDoc(doc);
   const authSchemes = authSchemesFromDoc(doc);
   const declaredGlobalAuth = authRequirementsFrom(doc.security, authSchemes, "OpenAPI root");
+  // Without root security, an operation that omits `security` is public under
+  // OpenAPI semantics. When a sibling operation declares its own security the
+  // spec is authoring auth per operation, so the omitting operations inherit an
+  // explicit empty requirement list instead of the ambient scheme their secured
+  // siblings elected, and trust does not group public operations into it.
+  const operationSecurityDeclared = Object.values(paths).some((item) =>
+    isRecord(item) && HTTP_METHODS.some((method) => isRecord(item[method]) && Array.isArray((item[method] as Json).security)));
   let globalAuthRequirements = declaredGlobalAuth ?? [];
   if (declaredGlobalAuth === undefined) {
     if (!Object.keys(authSchemes).length) {
@@ -761,7 +768,8 @@ export function parseOpenApi(
         continue;
       }
       const kind = inferKind(method, path);
-      const authRequirements = authRequirementsFrom(op.security, authSchemes, `${method.toUpperCase()} ${path}`) ?? globalAuthRequirements;
+      const authRequirements = authRequirementsFrom(op.security, authSchemes, `${method.toUpperCase()} ${path}`)
+        ?? (declaredGlobalAuth === undefined && operationSecurityDeclared ? [] : globalAuthRequirements);
       const pathParams = [];
       const queryParams = [];
       const headerParams = [];

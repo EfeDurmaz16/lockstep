@@ -1,0 +1,147 @@
+openapi: 3.1.0
+info:
+  title: OpenRouter Management Auth Slice
+  version: "1.0.0"
+servers:
+  - url: http://127.0.0.1
+components:
+  securitySchemes:
+    apiKey:
+      description: API key as bearer token in Authorization header
+      type: http
+      scheme: bearer
+  schemas:
+    ManagementResult:
+      type: object
+      additionalProperties: true
+    CreditsResult:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [total_credits, total_usage]
+          properties:
+            total_credits: { type: number }
+            total_usage: { type: number }
+  responses:
+    ManagementResult:
+      description: Management result
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ManagementResult" }
+    Unauthorized:
+      description: Authentication required or invalid credentials
+    Forbidden:
+      description: Authentication succeeded but has insufficient permissions
+security:
+  - apiKey: []
+paths:
+  /activity:
+    get:
+      operationId: getUserActivity
+      description: Returns account activity. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /analytics/meta:
+    get:
+      operationId: getAnalyticsMeta
+      description: Returns analytics metadata. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /byok:
+    get:
+      operationId: listBYOKKeys
+      description: Lists BYOK credentials. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /credits:
+    get:
+      operationId: getCredits
+      description: Gets total credits purchased and used. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200":
+          description: Total credits purchased and used
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreditsResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /guardrails:
+    get:
+      operationId: listGuardrails
+      description: Lists guardrails. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /guardrails/assignments/keys:
+    get:
+      operationId: listKeyAssignments
+      description: Lists key assignments. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /guardrails/assignments/members:
+    get:
+      operationId: listMemberAssignments
+      description: Lists member assignments. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /keys:
+    get:
+      operationId: list
+      description: Lists API keys. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /observability/destinations:
+    get:
+      operationId: listObservabilityDestinations
+      description: Lists observability destinations. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /organization/members:
+    get:
+      operationId: listOrganizationMembers
+      description: Lists organization members. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /scim/group-mappings:
+    get:
+      operationId: listScimGroupMappings
+      description: Lists SCIM group mappings. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /scim/groups:
+    get:
+      operationId: listScimGroups
+      description: Lists SCIM groups. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      description: Lists workspaces. [Management key](/docs/guides/overview/auth/management-api-keys) required.
+      responses:
+        "200": { $ref: "#/components/responses/ManagementResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
