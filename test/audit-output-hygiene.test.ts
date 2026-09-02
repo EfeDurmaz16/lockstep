@@ -17,6 +17,13 @@ import {
 } from "../src/audit.js";
 import { parseOpenApi } from "../src/parse.js";
 
+function traceFile(out: string, scenario: string): string {
+  const name = readdirSync(join(out, "traces")).find((entry) => entry === `${scenario}.json` || entry.startsWith(`${scenario}-`));
+  if (!name) throw new Error(`no trace for ${scenario} in ${join(out, "traces")}`);
+  return join(out, "traces", name);
+}
+
+
 const SPEC = [
   "openapi: 3.0.3",
   "info: { title: Output Hygiene, version: '1' }",
@@ -322,7 +329,7 @@ describe("audit output hygiene", () => {
       redactExtraKeys: ["body", "args", "query", "headers", "value"],
     });
 
-    const trace = readFileSync(join(out, "traces", "boundary.json"), "utf8");
+    const trace = readFileSync(traceFile(out, "boundary"), "utf8");
     for (const secret of [
       "STEP_BODY_SECRET",
       "ARGS_SECRET",
@@ -363,7 +370,7 @@ describe("audit output hygiene", () => {
       redactExtraKeys: ["report"],
     });
 
-    const trace = readFileSync(join(out, "traces", "read-account.json"), "utf8");
+    const trace = readFileSync(traceFile(out, "read-account"), "utf8");
     expect(trace).not.toContain("acct_private");
     expect(trace).toContain("[REDACTED]");
     expect(JSON.parse(trace).report.observations).toHaveLength(1);

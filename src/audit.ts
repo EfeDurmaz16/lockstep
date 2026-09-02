@@ -37,6 +37,14 @@ import {
   type SurfaceLag,
 } from "./adapt.js";
 import { renderCi } from "./ci-workflow.js";
+import {
+  captureRegressionInputs,
+  createRegressionCandidates,
+  regressionTracePaths,
+  renderAuditRegressionCi,
+  renderAuditRegressionCiBlocked,
+  type RegressionInputSnapshot,
+} from "./regression.js";
 
 export { renderCi };
 
@@ -50,6 +58,7 @@ export interface AuditConfig {
   spec: string;
   scenarios?: string;
   token?: string;
+  tokenInline?: boolean;
   tokenEnv?: string;
   baseUrl?: string;
   headers?: Record<string, string>;
@@ -57,6 +66,18 @@ export interface AuditConfig {
   packages?: { npm?: string[]; pypi?: string[] };
   includeGenerated?: boolean;
   redactExtraKeys?: string[];
+  regressionCi?: {
+    installCommand: string;
+    buildCommand?: string;
+    auditCommand: string;
+    nodeVersion: string;
+    pythonVersion?: string;
+    pythonInstallCommand?: string;
+    baseUrlEnv: string;
+    baseUrlSecret: string;
+    tokenSecret: string;
+    environment: string;
+  };
   overlay?: SpecOverlay;
 }
 
@@ -66,7 +87,12 @@ export interface AuditFinding {
   severity: Severity;
   class: FindingClass;
   client: string;
+  clientId?: string;
+  scenario?: string;
+  scenarioId?: string;
   step: string;
+  stepId?: string;
+  operationId?: string;
   cause: string;
   expected: unknown;
   observed: unknown;
@@ -140,10 +166,24 @@ export function loadAuditConfig(path: string): AuditConfig {
     headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
     token: fromEnv || raw.token,
+    tokenInline: typeof raw.token === "string" && raw.token.length > 0,
     redactExtraKeys,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
     includeGenerated: raw.includeGenerated === true,
-    clients: (raw.clients ?? []).map((client) => ({ ...client, path: resolve(root, client.path) })),
+    clients: (raw.clients ?? []).map((client) => ({
+      ...client,
+      path: resolve(root, client.path),
+      provenance: client.provenance?.ecosystem === "local"
+        ? { ...client.provenance, artifact: resolve(root, client.provenance.artifact) }
+        : client.provenance
+          ? {
+              ...client.provenance,
+              lockfile: resolve(root, client.provenance.lockfile),
+              artifact: resolve(root, client.provenance.artifact),
+              metadata: resolve(root, client.provenance.metadata),
+            }
+          : undefined,
+    })),
     overlay: overlayFromUnknown(raw.overlay),
   };
 }
@@ -152,7 +192,7 @@ export function loadScenarios(target: string): ScenarioDoc {
   if (target.endsWith(".yaml") || target.endsWith(".yml") || target.endsWith(".json")) {
     return parseScenarioDoc(readFileSync(target, "utf8"));
   }
-  const files = readdirSync(target).filter((name) => /\.(ya?ml|json)$/.test(name));
+  const files = readdirSync(target).filter((name) => /\.(ya?ml|json)$/.test(name)).sort();
   const scenarios: Scenario[] = [];
   let name: string | undefined;
   let token: string | undefined;
@@ -206,7 +246,12 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
         severity: mismatch.severity,
         class: mismatch.class ?? classifyFindingClass(mismatch.cause, mismatch.observed),
         client: mismatch.label ?? mismatch.surface,
+        clientId: mismatch.clientId,
+        scenario: run.scenario,
+        scenarioId: run.scenarioId,
         step: mismatch.step,
+        stepId: mismatch.stepId,
+        operationId: mismatch.operationId,
         cause: mismatch.cause,
         expected: mismatch.expected,
         observed: mismatch.observed,
@@ -223,6 +268,31 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
 export async function runAudit(config: AuditConfig, options?: AuditRunOptions): Promise<AuditResult> {
   const startedAt = Date.now();
   const runDate = (options?.now?.() ?? new Date(startedAt)).toISOString().slice(0, 10);
+  const baseUrl = options?.baseUrl ?? config.baseUrl;
+  assertRedactionKeysAvoidControlPlane([
+    ...(config.redactExtraKeys ?? []),
+    ...Object.keys(config.headers ?? {}),
+    ...Object.keys(options?.headers ?? {}),
+  ]);
+  if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
+  if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
+  let regressionSnapshot: RegressionInputSnapshot | undefined;
+  let regressionSnapshotError: string | undefined;
+  if (config.mode === "live" && (config.clients ?? []).some((client) => client.kind === "published")) {
+    const runtimeHeaders = Object.keys(options?.headers ?? {});
+    const runtimeTokenOverridesConfig = Boolean(options?.token && options.token !== config.token);
+    if (runtimeHeaders.length) {
+      regressionSnapshotError = "regression provenance refuses runtime --header values; configure noncredential headers in the source config";
+    } else if (runtimeTokenOverridesConfig) {
+      regressionSnapshotError = "regression provenance refuses a runtime token outside the configured tokenEnv";
+    } else {
+      try {
+        regressionSnapshot = captureRegressionInputs(config);
+      } catch (error) {
+        regressionSnapshotError = error instanceof Error ? error.message : String(error);
+      }
+    }
+  }
   const specText = readFileSync(config.spec, "utf8");
   const ir = parseOpenApi(config.spec, specText, config.overlay);
   const generated = generateSurfaces(ir, { sanitizeIds: true });
@@ -266,7 +336,6 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   }
 
   const runs: ScenarioRun[] = [];
-  const baseUrl = options?.baseUrl ?? config.baseUrl;
   let token = options?.token ?? config.token;
   const headers = { ...config.headers, ...options?.headers };
   let timeToFirstFindingMs: number | undefined;
@@ -307,7 +376,19 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
     timeToFirstFindingMs,
     surfaceLag: surfaceLags,
   };
-  if (options?.out) writeAuditFolder(options.out, result, specText, generated.files, config, token);
+  if (options?.out) {
+    writeAuditFolder(
+      options.out,
+      result,
+      specText,
+      generated.files,
+      config,
+      token,
+      regressionSnapshot,
+      regressionSnapshotError,
+      Object.keys(options.headers ?? {}),
+    );
+  }
   return result;
   } finally {
     if (genDir) rmSync(genDir, { recursive: true, force: true });
@@ -322,10 +403,21 @@ export function writeAuditFolder(
   generated: Record<string, string>,
   config: AuditConfig,
   token?: string,
+  regressionSnapshot?: RegressionInputSnapshot,
+  regressionSnapshotError?: string,
+  runtimeHeaderNames: string[] = [],
 ): void {
+  // Header values are evidence, not needles: a benign "application/json" or "1" would
+  // otherwise be split out of every string in the bundle and destroy the stable IDs.
+  // Configured header names are redacted by key instead.
   const extras = secretsFrom(token);
+  const extraKeys = [
+    ...(config.redactExtraKeys ?? []),
+    ...Object.keys(config.headers ?? {}),
+    ...runtimeHeaderNames,
+  ];
+  assertAuditControlPlaneSurvivesRedaction(result, extras, extraKeys);
   const safe = redactValue(result, extras) as AuditResult;
-  const extraKeys = config.redactExtraKeys ?? [];
   if (extraKeys.length) {
     safe.runs = redactPayloadKeys(safe.runs, extras, extraKeys) as ScenarioRun[];
     safe.findings = redactPayloadKeys(safe.findings, extras, extraKeys) as AuditFinding[];
@@ -356,22 +448,58 @@ export function writeAuditFolder(
   writeFileSync(join(output, "surface-lag.md"), renderSurfaceLag(safe));
   writeFileSync(join(output, "report.html"), renderHtml(safe));
   writeFileSync(join(output, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
-  writeFileSync(join(output, "ci", "lockstep.yml"), renderCi());
+  const published = (config.clients ?? []).some((client) => client.kind === "published");
+  writeFileSync(join(output, "ci", "lockstep.yml"), auditCiWorkflow(result, config, published, extras));
   writeFileSync(join(output, "normalization.md"), renderNorms());
   for (const finding of safe.findings) {
     writeFileSync(join(output, "findings", `${finding.id.toLowerCase()}.md`), renderFinding(finding, safe));
   }
-  for (const run of safe.runs) {
-    writeFileSync(join(output, "traces", `${slug(run.scenario)}.json`), JSON.stringify(run, null, 2) + "\n");
+  const tracePaths = regressionTracePaths(safe.runs);
+  for (const [index, run] of safe.runs.entries()) {
+    writeFileSync(join(output, tracePaths[index] ?? `traces/run-${index + 1}.json`), JSON.stringify(run, null, 2) + "\n");
+  }
+  if (result.mode === "live" && published && safe.findings.some((finding) => finding.class === "client")) {
+    let regressionCandidates: ReturnType<typeof createRegressionCandidates> | {
+      schemaVersion: 1;
+      status: "blocked";
+      assertion: "matches-live-http";
+      reason: string;
+      cases: [];
+    };
+    try {
+      if (!regressionSnapshot) throw new Error(regressionSnapshotError ?? "regression inputs were not captured before audit execution");
+      regressionCandidates = createRegressionCandidates(safe, config, regressionSnapshot);
+    } catch (error) {
+      let reason = error instanceof Error ? error.message : String(error);
+      const roots = [process.cwd(), config.sourcePath ? dirname(resolve(config.sourcePath)) : ""]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      for (const root of roots) reason = reason.split(root).join("[PATH]");
+      reason = reason
+        .replace(/file:\/\/\/[^\s)'"`,;]+/g, "[PATH]")
+        .replace(/(^|[\s('"`])\/[^\s)'"`,;]+/g, "$1[PATH]");
+      reason = redactString(reason, extras);
+      regressionCandidates = {
+        schemaVersion: 1,
+        status: "blocked",
+        assertion: "matches-live-http",
+        reason,
+        cases: [],
+      };
+    }
+    if (regressionCandidates) {
+      writeFileSync(join(output, "regression-candidates.json"), `${JSON.stringify(regressionCandidates, null, 2)}\n`);
+    }
   }
   if (config.scenarios && existsSync(config.scenarios)) {
     const sources = config.scenarios.endsWith(".yaml") || config.scenarios.endsWith(".yml") || config.scenarios.endsWith(".json")
       ? [readFileSync(config.scenarios, "utf8")]
-      : readdirSync(config.scenarios)
+        : readdirSync(config.scenarios)
           .filter((name) => /\.(ya?ml|json)$/.test(name))
+          .sort()
           .map((name) => readFileSync(join(config.scenarios ?? "", name), "utf8"));
     const text = sources
-      .map((source) => redactScenarioSource(source, extras, config.redactExtraKeys))
+      .map((source) => redactScenarioSource(source, extras, extraKeys))
       .join("\n---\n");
     writeFileSync(join(output, "scenarios", "used.yaml"), text);
   }
@@ -379,6 +507,93 @@ export function writeAuditFolder(
   promoted = true;
   } finally {
     if (!promoted) rmSync(output, { recursive: true, force: true });
+  }
+}
+
+function auditCiWorkflow(
+  result: AuditResult,
+  config: AuditConfig,
+  published: boolean,
+  extras: string[],
+): string {
+  if (result.mode !== "live" || !published) return renderCi();
+  try {
+    return renderAuditRegressionCi(config);
+  } catch (error) {
+    return renderAuditRegressionCiBlocked(redactString(error instanceof Error ? error.message : String(error), extras));
+  }
+}
+
+// Stable identities the audit is written to preserve. A redaction rule that names one of
+// them, or a secret that is a substring of one, would silently rewrite the evidence.
+const CONTROL_PLANE_KEYS = new Set([
+  "class", "client", "clientid", "confidence", "id", "label", "mode", "name",
+  "operationid", "oracle", "scenario", "scenarioid", "severity", "step", "stepid", "surface",
+]);
+
+function assertRedactionKeysAvoidControlPlane(extraKeys: readonly string[]): void {
+  for (const key of extraKeys) {
+    if (CONTROL_PLANE_KEYS.has(key.toLowerCase())) {
+      throw new Error(`audit redaction key ${key} names a control-plane field; redact a payload key instead`);
+    }
+  }
+}
+
+function assertAuditControlPlaneSurvivesRedaction(
+  result: AuditResult,
+  extras: string[],
+  extraKeys: string[] = [],
+): void {
+  assertRedactionKeysAvoidControlPlane(extraKeys);
+  const check = (path: string, value: unknown): void => {
+    if (typeof value !== "string" || redactString(value, extras) === value) return;
+    throw new Error(`audit redaction overlaps control-plane ${path}; use a nonsecret stable identifier`);
+  };
+
+  check("mode", result.mode);
+  for (const [runIndex, run] of result.runs.entries()) {
+    check(`runs[${runIndex}].scenarioId`, run.scenarioId);
+    check(`runs[${runIndex}].scenario`, run.scenario);
+    check(`runs[${runIndex}].report.oracle`, run.report.oracle);
+    for (const [stepIndex, step] of run.steps.entries()) {
+      check(`runs[${runIndex}].steps[${stepIndex}].id`, step.id);
+      check(`runs[${runIndex}].steps[${stepIndex}].name`, step.name);
+      check(`runs[${runIndex}].steps[${stepIndex}].operationId`, step.operationId);
+    }
+    for (const [observationIndex, observation] of run.report.observations.entries()) {
+      const root = `runs[${runIndex}].report.observations[${observationIndex}]`;
+      check(`${root}.surface`, observation.surface);
+      check(`${root}.step`, observation.step);
+      check(`${root}.clientId`, observation.clientId);
+      check(`${root}.label`, observation.label);
+      check(`${root}.stepId`, observation.stepId);
+      check(`${root}.operationId`, observation.operationId);
+    }
+    for (const [mismatchIndex, mismatch] of run.report.mismatches.entries()) {
+      const root = `runs[${runIndex}].report.mismatches[${mismatchIndex}]`;
+      check(`${root}.surface`, mismatch.surface);
+      check(`${root}.step`, mismatch.step);
+      check(`${root}.clientId`, mismatch.clientId);
+      check(`${root}.label`, mismatch.label);
+      check(`${root}.stepId`, mismatch.stepId);
+      check(`${root}.operationId`, mismatch.operationId);
+      check(`${root}.severity`, mismatch.severity);
+      check(`${root}.class`, mismatch.class);
+    }
+  }
+  for (const [findingIndex, finding] of result.findings.entries()) {
+    const root = `findings[${findingIndex}]`;
+    check(`${root}.id`, finding.id);
+    check(`${root}.severity`, finding.severity);
+    check(`${root}.class`, finding.class);
+    check(`${root}.client`, finding.client);
+    check(`${root}.clientId`, finding.clientId);
+    check(`${root}.scenario`, finding.scenario);
+    check(`${root}.scenarioId`, finding.scenarioId);
+    check(`${root}.step`, finding.step);
+    check(`${root}.stepId`, finding.stepId);
+    check(`${root}.operationId`, finding.operationId);
+    check(`${root}.confidence`, finding.confidence);
   }
 }
 
@@ -507,10 +722,6 @@ function redactScenarioSource(text: string, extras: string[], extraKeys: string[
   return redactString(stringifyYaml(safe), extras).replace(/^(token:\s*).+$/gm, `$1${REDACTED}`);
 }
 
-function slug(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scenario";
-}
-
 function surfaceLagBullets(result: AuditResult): string[] {
   const lags = result.surfaceLag ?? [];
   if (!lags.length) return ["- No published SDK in the adapt registry matches this spec"];
@@ -580,8 +791,9 @@ function renderReadme(result: AuditResult): string {
     "- `matrix.md` is scenario × surface.",
     "- `surface-lag.md` is published-client coverage of the current spec.",
     "- `traces/` is the raw HTTP and client observations.",
+    "- `regression-candidates.json` proposes cases only when runtime provenance is proven; otherwise it records why promotion is blocked.",
     "- `reproduce.sh` reruns the suite.",
-    "- `ci/lockstep.yml` is the leftover CI workflow.",
+    "- `ci/lockstep.yml` reruns published clients against independent live HTTP when regression CI inputs are configured.",
     "",
     "The API is the source of truth. Clients should agree with it.",
     "",
@@ -605,12 +817,11 @@ function requestLine(url?: string, method?: string): string {
 }
 
 function findingEvidence(result: AuditResult, finding: AuditFinding): string {
-  const run = result.runs.find((item) =>
-    item.report.mismatches.some((mismatch) => mismatch.step === finding.step && mismatch.cause === finding.cause),
-  );
-  const http = run?.report.observations.find((item) => item.surface === "http" && item.step === finding.step);
+  const run = findingRun(result, finding);
+  const http = run?.report.observations.find((item) => item.surface === "http" && sameStep(item, finding));
   const client = run?.report.observations.find(
-    (item) => item.step === finding.step && (item.label === finding.client || item.clientId === finding.client),
+    (item) => sameStep(item, finding) &&
+      (finding.clientId ? item.clientId === finding.clientId : item.label === finding.client || item.clientId === finding.client),
   );
   const lines = [
     "## Evidence",
@@ -718,9 +929,32 @@ function renderFindings(result: AuditResult): string {
   return lines.join("\n");
 }
 
+function sameStep(item: { step: string; stepId?: string; operationId?: string }, finding: AuditFinding): boolean {
+  if (finding.stepId && item.stepId) {
+    return item.stepId === finding.stepId && item.operationId === finding.operationId;
+  }
+  return item.step === finding.step;
+}
+
+function findingMismatch(run: ScenarioRun, finding: AuditFinding): Mismatch | undefined {
+  return run.report.mismatches.find((item) =>
+    sameStep(item, finding) &&
+    item.cause === finding.cause &&
+    (!finding.clientId || !item.clientId || item.clientId === finding.clientId),
+  );
+}
+
+function findingRun(result: AuditResult, finding: AuditFinding): ScenarioRun | undefined {
+  if (finding.scenarioId) {
+    const byId = result.runs.find((item) => item.scenarioId === finding.scenarioId);
+    if (byId) return byId;
+  }
+  return result.runs.find((item) => findingMismatch(item, finding));
+}
+
 function renderFinding(finding: AuditFinding, result: AuditResult): string {
-  const run = result.runs.find((item) => item.report.mismatches.some((mismatch) => mismatch.step === finding.step && mismatch.cause === finding.cause));
-  const mismatch = run?.report.mismatches.find((item) => item.step === finding.step && item.cause === finding.cause);
+  const run = findingRun(result, finding);
+  const mismatch = run ? findingMismatch(run, finding) : undefined;
   const pretty = run && mismatch ? formatFailures({ ...run.report, mismatches: [mismatch] }) : "";
   return [
     `# ${finding.id} ${finding.title}`,
