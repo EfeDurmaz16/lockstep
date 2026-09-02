@@ -5,16 +5,18 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The launcher reads the compiler's own promotion formula out of dist, so build before importing it.
-execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
-
 // The tracked JavaScript launcher must stay runnable before TypeScript is trusted.
 // @ts-expect-error The launcher deliberately has no compiled declaration file.
-const { attestEvidence, canonicalJson, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
+const { attestEvidence, canonicalJson, loadCompilerPromotion, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
   attestEvidence: (evidence: Record<string, unknown>, actual: Record<string, unknown>) => Record<string, unknown>;
   canonicalJson: (value: unknown) => string;
+  loadCompilerPromotion: () => Promise<void>;
   validateEvidence: (stdout: string, kind: string, scope: { mode: "full" | "partial" | "shard"; selector?: string; shard?: Record<string, unknown>; aggregateRequired?: boolean }, status: number, actual: Record<string, unknown>) => Record<string, unknown>;
 };
+
+// The launcher takes the promotion formula out of dist, so build before loading it.
+execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+await loadCompilerPromotion();
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -62,6 +64,8 @@ describe("corpus evidence launcher", () => {
     }
     symlinkSync(resolve("node_modules"), join(root, "node_modules"), "dir");
     writeFileSync(join(root, "dist/src/cli.js"), `${readFileSync(join(root, "dist/src/cli.js"), "utf8")}\n// stale\n`);
+    // Unparseable: the launcher must reject the stale build without ever loading a line of it.
+    writeFileSync(join(root, "dist/src/corpus-evidence.js"), `${readFileSync(join(root, "dist/src/corpus-evidence.js"), "utf8")}\nthis is not javascript\n`);
 
     const result = spawnSync(process.execPath, [join(root, "scripts/corpus-run.mjs"), "corpus-compile", "corpus/manifest.json", "--json"], {
       cwd: root,

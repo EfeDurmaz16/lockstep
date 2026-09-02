@@ -7,8 +7,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The promotion formula is the compiler's own, imported once so the launcher cannot drift from it.
-import { corpusPromotion } from "../dist/src/corpus-evidence.js";
+// The promotion formula is the compiler's own, so the launcher cannot drift from it. It is loaded
+// only after the executable is proven fresh, so a stale or tampered dist never runs in this process.
+let corpusPromotion;
+
+export async function loadCompilerPromotion() {
+  ({ corpusPromotion } = await import("../dist/src/corpus-evidence.js"));
+}
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const launcherPath = fileURLToPath(import.meta.url);
@@ -203,6 +208,7 @@ export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, 
   verdict(evidence.integrity, new Set(["pass", "fail"]), "integrity");
   verdict(evidence.quality, new Set(["pass", "fail"]), "quality");
   verdict(evidence.promotion, new Set(["pass", "fail", "not-applicable"]), "promotion");
+  if (!corpusPromotion) throw new Error("launcher did not load the compiler promotion formula");
   if (canonicalJson(evidence.promotion) !== canonicalJson(corpusPromotion(evidence.scope.mode, actual, evidence.integrity, evidence.quality))) {
     throw new Error("evidence promotion disagrees with independently measured prerequisites");
   }
@@ -237,7 +243,7 @@ export function attestEvidence(evidence, actual) {
   return { ...body, runId: sha256(canonicalJson(body)) };
 }
 
-function main() {
+async function main() {
   const command = process.argv[2];
   const commandArgs = process.argv.slice(3);
   if (!allowed.has(command)) fail("expected corpus-compile or corpus-check");
@@ -245,6 +251,7 @@ function main() {
   let build;
   try {
     build = verifyFreshBuild();
+    await loadCompilerPromotion();
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
@@ -299,4 +306,4 @@ function main() {
   process.exit(child.status ?? 1);
 }
 
-if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(launcherPath)) main();
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(launcherPath)) await main();
