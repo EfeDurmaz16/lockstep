@@ -59,6 +59,28 @@ describe("local check", () => {
     expect(report.findings).toBe(0);
   });
 
+  it("matches HTTP on a 205 success, which carries no body on the wire", async () => {
+    const ir = parseOpenApi(
+      "reset-content",
+      `openapi: 3.1.0
+info: { title: Reset Content, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "205": { description: reset }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+
+    expect(ir.resources[0]?.operations[0]?.successStatus).toBe(205);
+    expect(report.scenarios).toBe(1);
+    expect(report.findings).toBe(0);
+    expect(report.ok, report.claims.map((row) => row.detail).join("; ")).toBe(true);
+  }, 40_000);
+
   it("fails claim 1 when proposed scenarios cannot safely run", async () => {
     const ir = parseOpenApi(
       "delete-only",
@@ -163,6 +185,41 @@ paths:
     expect(text).not.toContain("Claim 1 SDK equals HTTP");
     expect(text).toContain("Result: FAIL");
   });
+
+  it("runs the claims when the overlay waives the omission and names it as waived", async () => {
+    const ir = parseOpenApi(
+      "waived-2xx-range",
+      `openapi: 3.1.0
+info: { title: Partial Range, version: "1" }
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["POST /jobs"] });
+    const text = formatCheck(report);
+
+    // The claims ran and judged the surfaces; the refusal report would say "not run".
+    expect(report.generated.length).toBeGreaterThan(0);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.detail.startsWith("not run"))).toBe(true);
+    expect(report.waived).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+    expect(text).not.toContain("not run because the IR is incomplete");
+    expect(text).toContain("1 spec operation omitted, waived by overlay waiveOmissions");
+    expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
+
+    // An omission the overlay does not name still refuses the run.
+    const partial = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["GET /nowhere"] });
+    expect(partial.ok).toBe(false);
+    expect(partial.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(formatCheck(partial)).toContain("not run because the IR is incomplete");
+  }, 120_000);
 
   it("checks nested lifecycles when operation ids collide", async () => {
     const ir = parseOpenApi(
@@ -497,7 +554,7 @@ paths:
   it("emits a customer-kit CI workflow", () => {
     const yml = renderCi();
     expect(yml).toContain("lockstep check");
-    expect(yml).toContain("Install the Lockstep CLI, then run the sampled generated-kit checks.");
+    expect(yml).toContain("Install the Lockstep CLI, then run the sampled temporary-surface checks.");
     expect(yml).not.toContain("pnpm lockstep");
     expect(yml).not.toContain("pnpm build");
     expect(readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8")).toBe(yml);

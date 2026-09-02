@@ -35,13 +35,13 @@ describe("generated-kit proof scope copy", () => {
     expect(text).not.toContain("pass those claims");
     expect(text).not.toContain("four-claim harness");
     expect(text).not.toContain("GraphQL SDL is local input to `inspect` and `serve` only");
-    expect(text).toContain("four sampled generated-kit checks");
-    expect(text).toContain("MCP-shaped dispatch module");
-    expect(text).toContain("No JSON-RPC transport or server entrypoint");
+    expect(text).toContain("four sampled checks");
+    expect(text).toContain("`mcp.ts` dispatch module");
+    expect(text).toContain("no JSON-RPC transport or server entrypoint");
     expect(text).toContain("`openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
     expect(text).not.toContain("GraphQL output is not a regeneration-ready kit project");
-    expect(text).toContain("one tool descriptor per operation");
-    expect(text).toContain("Cap 15 tools");
+    expect(text).toContain("one tool definition and dispatch branch per modeled operation");
+    expect(text).toContain("refuses more than 15 modeled operations");
     expect(text).not.toContain("one handler per operation");
   });
 
@@ -82,9 +82,9 @@ describe("generated-kit proof scope copy", () => {
     const ir = parseOpenApi("sample", spec);
     const readme = generateSurfaces(ir, { specText: spec }).files["README.md"] ?? "";
 
-    expect(readme).toContain("four sampled generated-kit checks");
-    expect(readme).toContain("sampled generated-surface checks against a spec-derived reference server");
-    expect(readme).toContain("included in `lockstep check`'s sampled SDK-vs-HTTP scenarios");
+    expect(readme).toContain("four sampled checks");
+    expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
+    expect(readme).toContain("A fresh temporary generation represents both in `lockstep check`");
     expect(readme).toContain("When generation starts from an OpenAPI file");
     expect(readme).not.toContain("This kit ships proof");
     expect(readme).not.toContain("both pass `lockstep check`");
@@ -115,12 +115,12 @@ describe("generated-kit proof scope copy", () => {
     expect(readme).not.toContain("When generation starts from an OpenAPI file");
   });
 
-  it("describes classic MCP as descriptors dispatched through callTool", () => {
+  it("describes classic MCP as one dispatch branch per modeled operation", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: Classic, version: '1' }\npaths: {}\n";
     const ir = parseOpenApi("classic", spec);
     const files = generateSurfaces(ir, { mcpMode: "classic" }).files;
 
-    expect(files["AGENTS.md"]).toContain("one tool descriptor per operation through `listTools`");
-    expect(files["AGENTS.md"]).toContain("dispatches it through `callTool`");
+    expect(files["AGENTS.md"]).toContain("one tool definition and dispatch branch per modeled operation");
+    expect(files["AGENTS.md"]).toContain("through shared `callTool`");
   });
 });

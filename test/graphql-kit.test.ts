@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,13 @@ import { writeGenerated } from "../src/write.js";
 
 const SLICE = resolve("examples/linear/schema.graphql");
 
-describe("a GraphQL schema compiles to a kit with sampled checks", () => {
+describe("a GraphQL schema compiles to a kit that proves the four claims", () => {
+  it("analyzes GraphQL through the product CLI", () => {
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "analyze", SLICE], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ openapi: "graphql", operations: 11, resources: 4 });
+  });
+
   it("strict-compiles the generated surfaces", () => {
     const ir = parseGraphql(SLICE, readFileSync(SLICE, "utf8"));
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;

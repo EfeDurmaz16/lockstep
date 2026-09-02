@@ -80,8 +80,8 @@ describe("classic MCP mode", () => {
         phone: { type: ["string", "null"] },
       },
     });
-    expect(files["AGENTS.md"]).toContain("one tool descriptor per operation through `listTools`");
-    expect(files["AGENTS.md"]).toContain("dispatches it through `callTool`");
+    expect(files["AGENTS.md"]).toContain("one tool definition and dispatch branch per modeled operation");
+    expect(files["AGENTS.md"]).toContain("through shared `callTool`");
     expect(files["AGENTS.md"]).not.toContain("`search` then `execute`");
   });
 
@@ -141,6 +141,21 @@ describe("classic MCP mode", () => {
       /classic MCP mode refuses 40 operations.*cap is 15/i,
     );
     expect(() => generateSurfaces(fatIr(40))).not.toThrow();
+  });
+
+  it("keeps code mode flat, caps its search results, and caps classic tool definitions", () => {
+    const code = generateSurfaces(fatIr(40)).files["mcp.ts"] ?? "";
+    const codeCatalog = JSON.parse(code.match(/export const catalog = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
+    const codeTools = JSON.parse(code.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
+    expect(codeCatalog).toHaveLength(40);
+    expect(codeTools).toHaveLength(2);
+    expect(code).toContain("value.slice(0, 15)");
+
+    const classic = generateSurfaces(fatIr(15), { mcpMode: "classic" }).files["mcp.ts"] ?? "";
+    const classicTools = JSON.parse(classic.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
+    expect(classicTools).toHaveLength(15);
+    expect(classic.match(/export async function callTool/g)).toHaveLength(1);
+    expect(() => generateSurfaces(fatIr(16), { mcpMode: "classic" })).toThrow(/cap is 15/i);
   });
 
   it("reads the mode from the project file", () => {

@@ -6,10 +6,10 @@ describe("cli help", () => {
     const help = formatHelp();
     expect(help).toContain("inspect [spec]");
     expect(help).toContain("generate [spec]");
-    expect(help).toContain("polish [openapi]");
-    expect(help).toContain("upgrade [openapi]");
+    expect(help).toContain("polish [spec]");
+    expect(help).toContain("upgrade [spec]");
     expect(help).toContain("audit [--config lockstep.yaml]");
-    expect(help).toContain("trust [openapi]");
+    expect(help).toContain("trust [spec]");
     expect(help).toContain("Integrator");
     expect(help).toContain("adapt <package>");
     expect(help).toContain("lockstep.yaml is the project file");
@@ -40,10 +40,10 @@ describe("cli help", () => {
 
   it("explains a single command", () => {
     expect(formatHelp("check")).toContain("four sampled checks");
-    expect(formatHelp("check")).toContain("Zero coverage is");
+    expect(formatHelp("check")).toContain("Reachable zero coverage");
     expect(formatHelp("generate")).toContain("source copy at openapi.yaml or schema.graphql");
-    expect(formatHelp("generate")).toContain("one tool descriptor per");
-    expect(formatHelp("generate")).toContain("dispatches it through callTool");
+    expect(formatHelp("generate")).toContain("selected input text");
+    expect(formatHelp("generate")).toContain("one tool definition and dispatch branch per modeled operation");
     expect(formatHelp("upgrade")).toContain("--accept");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");

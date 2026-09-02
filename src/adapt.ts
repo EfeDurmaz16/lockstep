@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { declarationPathsForPackage, hasDeclarations } from "./adapt-declarations.js";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -8,7 +8,7 @@ import { jsIdent, pyIdent } from "./ident.js";
 import { packageRoot } from "./project.js";
 import { pythonArgv, spawnSyncPython } from "./python-floor.js";
 
-export const ADAPT_REGISTRY_VERSION = 1;
+export const ADAPT_REGISTRY_VERSION = 2;
 
 export interface AdaptPathParam {
   name: string;
@@ -227,9 +227,24 @@ export function defaultRegistryPath(root = packageRoot()): string {
   return resolve(root, "experiments/adapt/registry.json");
 }
 
+/**
+ * Storage key for one reviewed mapping. A package name alone is not an identity:
+ * npm `foo` and PyPI `foo` are different clients, and `foo@2` is not `foo@1`. Keying
+ * on the name alone let the second adapt overwrite the first, or worse, merge v1
+ * mappings into a v2 entry and report coverage the reviewed install never had.
+ */
+export function registryKey(entry: Pick<AdaptPackageEntry, "package" | "language" | "version">): string {
+  return `${entry.language}:${entry.package}@${entry.version ?? "unversioned"}`;
+}
+
 export function loadRegistry(path: string): AdaptRegistry {
   if (!existsSync(path)) return { version: ADAPT_REGISTRY_VERSION, updated: "", packages: {} };
-  return JSON.parse(readFileSync(path, "utf8")) as AdaptRegistry;
+  const raw = JSON.parse(readFileSync(path, "utf8")) as AdaptRegistry;
+  // Re-key on read so a registry written under the old package-name key migrates, and so
+  // a key that disagrees with the entry it holds cannot be looked up by the name it claims.
+  const packages: Record<string, AdaptPackageEntry> = {};
+  for (const entry of Object.values(raw.packages ?? {})) packages[registryKey(entry)] = entry;
+  return { ...raw, packages };
 }
 
 export function writeRegistry(path: string, registry: AdaptRegistry): void {
@@ -244,13 +259,14 @@ export function writeRegistry(path: string, registry: AdaptRegistry): void {
 
 export function upsertRegistry(path: string, entry: AdaptPackageEntry, merge = true): AdaptRegistry {
   const registry = loadRegistry(path);
-  const prev = registry.packages[entry.package];
+  const key = registryKey(entry);
+  const prev = registry.packages[key];
   if (merge && prev) {
     const byId = new Map(prev.mappings.map((row) => [row.operationId, row]));
     for (const row of entry.mappings) byId.set(row.operationId, row);
-    registry.packages[entry.package] = { ...entry, mappings: [...byId.values()] };
+    registry.packages[key] = { ...entry, mappings: [...byId.values()] };
   } else {
-    registry.packages[entry.package] = entry;
+    registry.packages[key] = entry;
   }
   if (!registry.updated) registry.updated = new Date().toISOString().slice(0, 10);
   writeRegistry(path, registry);
@@ -258,7 +274,7 @@ export function upsertRegistry(path: string, entry: AdaptPackageEntry, merge = t
 }
 
 export function officialPolarRoutes(pkg: string, language: "ts" | "py", root = packageRoot()): Record<string, PolarOfficialRoute> {
-  const entry = loadRegistry(defaultRegistryPath(root)).packages[pkg];
+  const entry = registryEntriesFor(loadRegistry(defaultRegistryPath(root)), pkg, language)[0];
   const ids = entry?.mappings.map((row) => row.operationId) ?? [];
   return polarRoutesFromIds(ids, language);
 }
@@ -399,6 +415,45 @@ export function flattenExportTree(tree: ExportTree): string[] {
   return flattenTree(tree);
 }
 
+function pythonDistName(raw: string): string {
+  return (raw.split(/[[<>=!~;\s]/)[0] ?? "").toLowerCase().replace(/[-_.]+/g, "_");
+}
+
+/**
+ * Version of `pkg` as actually installed under `dir`, or undefined when it cannot be read
+ * with certainty. A guessed version would be written into a reviewed mapping and then
+ * compared against the audited client, so an unreadable install stays unversioned.
+ */
+export function installedPackageVersion(dir: string, pkg: string, language: "ts" | "py"): string | undefined {
+  if (language === "ts") {
+    const pkgDir = resolveAdaptPackageDir(dir, pkg);
+    if (!pkgDir) return undefined;
+    try {
+      const meta = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { name?: string; version?: string };
+      if (meta.name !== pkg) return undefined;
+      return typeof meta.version === "string" && meta.version ? meta.version : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const want = pythonDistName(pkg);
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return undefined;
+  }
+  for (const name of names) {
+    if (!name.endsWith(".dist-info")) continue;
+    const base = name.slice(0, -".dist-info".length);
+    const cut = base.lastIndexOf("-");
+    if (cut <= 0) continue;
+    if (pythonDistName(base.slice(0, cut)) !== want) continue;
+    return base.slice(cut + 1) || undefined;
+  }
+  return undefined;
+}
+
 export function introspectNpm(sandbox: string, pkg: string): ExportTree {
   const pkgDir = resolveAdaptPackageDir(sandbox, pkg);
   if (!pkgDir) throw new Error(`${pkg}: ${UNBUILT_PACKAGE_ERROR}`);
@@ -443,7 +498,7 @@ export function guessLanguage(pkg: string, explicit?: string): "ts" | "py" {
   return "py";
 }
 
-export function adaptPublished(opts: {
+export interface AdaptDraftOptions {
   ir: ApiIR;
   pkg: string;
   language: "ts" | "py";
@@ -452,7 +507,60 @@ export function adaptPublished(opts: {
   importName?: string;
   ctor?: string;
   version?: string;
-}): { mappings: AdaptMapping[]; source: string; entry: AdaptPackageEntry } {
+}
+
+/**
+ * The exports to map, paired with the install they were read from. Paired because the
+ * version stamped on the mapping is read off that install: a tree that travels without
+ * its install root stamps nothing, and audit reports an unversioned mapping as
+ * unavailable. Keeping them one value means no call site can pass one and forget the other.
+ */
+export interface AdaptSurface {
+  tree: ExportTree;
+  /** undefined only when the tree came from a file rather than an install, as with `--exports`. */
+  installRoot?: string;
+}
+
+/** The published surface named by the adapt flags: an exports file, a directory, or a sandbox install. */
+export function readAdaptSurface(opts: {
+  pkg: string;
+  language: "ts" | "py";
+  exportsFile?: string;
+  installDir?: string;
+  sandbox?: string;
+  importName?: string;
+}): AdaptSurface {
+  if (opts.exportsFile) return { tree: JSON.parse(readFileSync(opts.exportsFile, "utf8")) as ExportTree };
+  const installRoot = opts.installDir ?? installPublished(opts.pkg, opts.language, opts.sandbox);
+  const tree =
+    opts.language === "py"
+      ? introspectPython(installRoot, opts.importName ?? opts.pkg.replace(/-/g, "_"))
+      : introspectNpm(installRoot, opts.pkg);
+  return { tree, installRoot };
+}
+
+/**
+ * The adapt draft plus the version stamped on its registry entry. The install on disk is
+ * the truth: `versionFlag` only fills the gap when there is no install to read, as with
+ * `--exports`. A flag that could restamp a real install would write a version the reviewed
+ * mapping never had, and audit binds coverage to exactly that version.
+ */
+export function adaptDraft(
+  opts: Omit<AdaptDraftOptions, "version" | "tree"> & { surface: AdaptSurface; versionFlag?: string },
+): { mappings: AdaptMapping[]; source: string; entry: AdaptPackageEntry; version?: string } {
+  const version =
+    (opts.surface.installRoot
+      ? installedPackageVersion(opts.surface.installRoot, opts.pkg, opts.language)
+      : undefined)
+    ?? opts.versionFlag;
+  return { ...adaptPublished({ ...opts, tree: opts.surface.tree, version }), version };
+}
+
+export function adaptPublished(opts: AdaptDraftOptions): {
+  mappings: AdaptMapping[];
+  source: string;
+  entry: AdaptPackageEntry;
+} {
   refuseRemotePackage(opts.pkg);
   const mappings = mapOpsToExports(opts.ir, opts.tree, opts.language);
   const source =
@@ -498,15 +606,33 @@ export interface SurfaceLagOp {
   path: string;
 }
 
-export interface SurfaceLag {
+export interface SurfaceLagIdentity {
   package: string;
   language?: "ts" | "py";
   version?: string;
+}
+
+export interface SurfaceLagCoverage extends SurfaceLagIdentity {
+  mapping?: undefined;
   covered: number;
   total: number;
   uncovered: SurfaceLagOp[];
-  mapping?: "unavailable";
-  reason?: string;
+}
+
+export interface SurfaceLagUnavailable extends SurfaceLagIdentity {
+  mapping: "unavailable";
+  reason: string;
+}
+
+/**
+ * Either a coverage count or the reason there is none. Split so an unavailable row
+ * carries no `covered` or `total` for a renderer to print as a real number.
+ */
+export type SurfaceLag = SurfaceLagCoverage | SurfaceLagUnavailable;
+
+/** `(pkg lang version)` for one row. Every renderer prints the same label. */
+export function lagLabel(lag: SurfaceLagIdentity): string {
+  return `${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""}`;
 }
 
 export function opKey(method: string, path: string): string {
@@ -514,7 +640,7 @@ export function opKey(method: string, path: string): string {
   return `${method.toUpperCase()} ${trimmed}`;
 }
 
-export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): SurfaceLag {
+export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): SurfaceLagCoverage {
   const uncovered = mappings.filter((row) => !mappedTarget(row)).map((row) => ({
     operationId: row.operationId,
     method: row.method.toUpperCase(),
@@ -528,48 +654,69 @@ export function surfaceLagFromMappings(pkg: string, mappings: AdaptMapping[]): S
   };
 }
 
+/**
+ * A shared method and path is a coincidence, not evidence: Harbor and Polar both publish
+ * `GET /v1/customers`. A mapping counts as covering an operation only when it also names
+ * that operation's own id, which only a mapping adapted from this spec can do.
+ */
+function coversOperation(mappings: AdaptMapping[]): (op: Operation) => boolean {
+  const byKey = new Map<string, Set<string>>();
+  for (const row of mappings) {
+    if (!mappedTarget(row)) continue;
+    const key = opKey(row.method, row.path);
+    const ids = byKey.get(key) ?? new Set<string>();
+    ids.add(row.operationId);
+    byKey.set(key, ids);
+  }
+  return (op) => byKey.get(opKey(op.method, op.path))?.has(op.id) === true;
+}
+
 export function surfaceLag(
   ir: ApiIR,
   mappings: AdaptMapping[],
   pkg = "published",
   language?: "ts" | "py",
   version?: string,
-): SurfaceLag {
-  const covered = new Set(mappings.filter((row) => mappedTarget(row)).map((row) => opKey(row.method, row.path)));
+): SurfaceLagCoverage {
+  const covers = coversOperation(mappings);
   const uncovered: SurfaceLagOp[] = [];
   for (const resource of ir.resources) {
     for (const op of resource.operations) {
-      if (!covered.has(opKey(op.method, op.path))) {
-        uncovered.push({ operationId: op.id, method: op.method.toUpperCase(), path: op.path });
-      }
+      if (!covers(op)) uncovered.push({ operationId: op.id, method: op.method.toUpperCase(), path: op.path });
     }
   }
   const total = ir.resources.reduce((n, resource) => n + resource.operations.length, 0);
   return { package: pkg, language, version, covered: total - uncovered.length, total, uncovered };
 }
 
-export function matchingRegistryPackages(ir: ApiIR, registry: AdaptRegistry): AdaptPackageEntry[] {
-  const keys = new Set<string>();
-  for (const resource of ir.resources) {
-    for (const op of resource.operations) keys.add(opKey(op.method, op.path));
-  }
-  return Object.values(registry.packages).filter((entry) =>
-    entry.mappings.some((row) => mappedTarget(row) && keys.has(opKey(row.method, row.path))),
+/** Reviewed entries that declare this package, narrowed by language when one is given. */
+export function registryEntriesFor(
+  registry: AdaptRegistry,
+  pkg: string,
+  language?: "ts" | "py",
+): AdaptPackageEntry[] {
+  return Object.values(registry.packages).filter(
+    (entry) => entry.package === pkg && (!language || entry.language === language),
   );
+}
+
+export function matchingRegistryPackages(ir: ApiIR, registry: AdaptRegistry): AdaptPackageEntry[] {
+  const ops = ir.resources.flatMap((resource) => resource.operations);
+  return Object.values(registry.packages).filter((entry) => ops.some(coversOperation(entry.mappings)));
 }
 
 export function formatSurfaceLag(lag: SurfaceLag): string {
   if (lag.mapping === "unavailable") {
     return [
       "published client mapping unavailable",
-      `(${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})`,
-      lag.reason ? `reason: ${lag.reason}` : "",
+      `(${lagLabel(lag)})`,
+      `reason: ${lag.reason}`,
       "",
-    ].filter(Boolean).join("\n");
+    ].join("\n");
   }
   const lines = [
     `published client covers ${lag.covered} of ${lag.total} operations`,
-    lag.package ? `(${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})` : "",
+    lag.package ? `(${lagLabel(lag)})` : "",
   ].filter(Boolean);
   for (const row of lag.uncovered) {
     lines.push(`- ${row.method} ${row.path} ${row.operationId}`);

@@ -37,7 +37,7 @@ import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-offici
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
 import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
-import type { SpecOverlay } from "./overlay.js";
+import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
@@ -53,16 +53,13 @@ import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
 import { formatCompareFresh, runCompareFresh, writeCompareFresh } from "./compare-fresh.js";
 import {
-  adaptPublished,
+  adaptDraft,
   defaultRegistryPath,
   formatAdapt,
   guessLanguage,
-  installPublished,
-  introspectNpm,
-  introspectPython,
+  readAdaptSurface,
   refuseRemotePackage,
   upsertRegistry,
-  type ExportTree,
 } from "./adapt.js";
 
 function usage(topic?: string): never {
@@ -108,6 +105,7 @@ const VALUE_FLAGS = new Set([
   "--ctor",
   "--import",
   "--from-dir",
+  "--pkg-version",
   "--sandbox",
   "--accept",
   "--date",
@@ -167,7 +165,7 @@ function projectOf(argv: string[]): ProjectConfig | undefined {
 }
 
 function missingSpec(): never {
-  process.stderr.write("Need an OpenAPI or GraphQL file, or api.spec in lockstep.yaml.\n\n");
+  process.stderr.write("Need an OpenAPI file or GraphQL SDL, or api.spec in lockstep.yaml.\n\n");
   usage();
 }
 
@@ -206,7 +204,7 @@ function parseApiSource(
 
 function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
   if (!existsSync(path)) {
-    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the spec path.`);
+    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   return parseApiSource(path, readFileSync(path, "utf8"), options);
 }
@@ -260,7 +258,7 @@ async function generate(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the spec path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
   const ir = parseApiSource(file, specText, {
@@ -347,7 +345,7 @@ async function polish(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the spec path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
   const ir = parseApiSource(file, specText, {
@@ -391,7 +389,7 @@ async function upgrade(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the spec path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
   const ir = parseApiSource(file, specText, {
@@ -460,7 +458,9 @@ function stats(file: string, overlay?: SpecOverlay): void {
   const text = readFileSync(resolve(file), "utf8");
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
-    : parseOpenApi(file, text, overlay);
+    : isGraphqlSource(file)
+      ? parseGraphql(file, text)
+      : parseOpenApi(file, text, overlay);
   process.stdout.write(
     JSON.stringify(
       {
@@ -612,11 +612,12 @@ async function main(): Promise<void> {
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
+    const waiveOmissions = project?.overlay?.waiveOmissions;
     const report = argv.includes("--observe")
       ? await observeDiff(before, after, scenarios, liveUrl
-        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv) }
-        : {})
-      : diffIr(before, after, scenarios);
+        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions }
+        : { waiveOmissions })
+      : diffIr(before, after, scenarios, { waiveOmissions });
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
     process.exit(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
@@ -646,31 +647,22 @@ async function main(): Promise<void> {
     const limit = limitRaw ? Number(limitRaw) : 20;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
-    if (ir.omitted?.length) {
-      if (against || emulate) {
-        const report = await runOracleCheck(ir, against ?? `emulator:${emulate}`, { limit });
-        process.stdout.write(formatOracleCheck(report));
-        process.exit(1);
-      }
-      const report = await runLocalCheck(ir, { limit });
-      if (argv.includes("--json")) {
-        process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted }, null, 2)}\n`);
-      } else {
-        process.stdout.write(formatCheck(report));
-      }
-      process.exit(1);
-    }
-    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
+    const waiveOmissions = project?.overlay?.waiveOmissions;
+    const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
+    const files = refused
+      ? undefined
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
     if (against || emulate) {
-      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
+      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string) => runOracleCheck(ir, url, opts);
-      const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
+      // A refused IR never contacts the oracle, so do not stand an emulator up for it.
+      const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));
       process.exit(report.ok ? 0 : 1);
     }
-    const report = await runLocalCheck(ir, { limit, files });
+    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [] }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }
@@ -907,24 +899,23 @@ async function main(): Promise<void> {
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
-    let tree: ExportTree = {};
-    if (exportsPath) {
-      tree = JSON.parse(readFileSync(userFile(exportsPath), "utf8")) as ExportTree;
-    } else if (fromDir) {
-      const loaded = userFile(fromDir);
-      tree = language === "py" ? introspectPython(loaded, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(loaded, pkg);
-    } else {
-      const sandbox = installPublished(pkg, language, arg("--sandbox", argv));
-      tree = language === "py" ? introspectPython(sandbox, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(sandbox, pkg);
-    }
-    const result = adaptPublished({
+    const surface = readAdaptSurface({
+      pkg,
+      language,
+      exportsFile: exportsPath ? userFile(exportsPath) : undefined,
+      installDir: fromDir ? userFile(fromDir) : undefined,
+      sandbox: arg("--sandbox", argv),
+      importName: arg("--import", argv),
+    });
+    const result = adaptDraft({
       ir,
       pkg,
       language,
       className,
-      tree,
+      surface,
       importName: arg("--import", argv),
       ctor: arg("--ctor", argv),
+      versionFlag: arg("--pkg-version", argv),
     });
     const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
     mkdirSync(dirname(out), { recursive: true });
@@ -932,6 +923,11 @@ async function main(): Promise<void> {
     const registryFlag = arg("--registry", argv);
     upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
     process.stdout.write(formatAdapt(pkg, result.mappings, out));
+    if (!result.version) {
+      process.stderr.write(
+        `${pkg}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
+      );
+    }
     return;
   }
   if (command === "init") {
@@ -1041,7 +1037,12 @@ async function main(): Promise<void> {
     process.exit(result.matched === result.compared ? 0 : 1);
   }
   if (command === "trust") {
-    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const ir = loadOpenApi(specFrom(argv, project), {
+      overlay: project?.overlay,
+      webhookSignature: project?.webhookSignature,
+      graphqlName: graphqlProjectName(argv, project),
+    });
     const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
     const out = resolve(arg("--out", argv) ?? "lockstep-trust");
     const limitRaw = arg("--limit", argv);
@@ -1051,6 +1052,7 @@ async function main(): Promise<void> {
       token,
       limit: limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined,
       registry: arg("--registry", argv),
+      waiveOmissions: project?.overlay?.waiveOmissions,
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
