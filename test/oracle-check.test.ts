@@ -336,7 +336,10 @@ describe("oracle conformance mode", () => {
     expect(report.ok).toBe(false);
     expect(report.votes).toEqual([expect.objectContaining({ ok: true })]);
     expect(report.claims[1]?.detail).toContain("no comparable generated-reference read");
-    expect(report.lines.join("\n")).toContain("Result: FAIL");
+    // Nothing disagreed, so this is unproven rather than broken, and the reason is printed.
+    expect(report.findings).toBe(0);
+    expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
+    expect(report.lines.join("\n")).toContain("equality was not proven");
     expect(report.lines.join("\n")).toContain("0 collection, 1 singular, 0 seeded by id");
   }, 40_000);
 
@@ -356,6 +359,8 @@ describe("oracle conformance mode", () => {
     expect(report.votes).toEqual([
       expect.objectContaining({ ok: false, attribution: "reference-server" }),
     ]);
+    expect(report.findings).toBe(1);
+    expect(report.lines.join("\n")).toContain("Result: FAIL");
     expect(report.lines.join("\n")).toContain("1 collection, 0 singular, 0 seeded by id");
   }, 40_000);
 
@@ -373,7 +378,8 @@ describe("oracle conformance mode", () => {
     expect(report.claims[1]).toEqual(expect.objectContaining({ ok: false }));
     expect(report.claims[1]?.detail).toContain("no reference comparison");
     expect(report.ok).toBe(false);
-    expect(report.lines.join("\n")).toContain("Result: FAIL");
+    expect(report.findings).toBe(0);
+    expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
   }, 40_000);
 
   it("caps discovery and voting at the requested operation limit", async () => {

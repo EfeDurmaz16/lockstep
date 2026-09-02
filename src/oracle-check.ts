@@ -477,8 +477,11 @@ export async function runOracleCheck(
     ...claims.map((claim) => `${claim.ok ? "✓" : "✗"} ${claim.title}\n  ${claim.detail}`).flatMap((line) => line.split("\n")),
     ...(specFindings.length ? ["", "Spec vs oracle (informational)", ...specFindings.slice(0, 20).map((row) => `  - ${row}`)] : []),
     "",
-    `Result: ${findings ? "FAIL" : inconclusive ? "INCONCLUSIVE" : ok ? "PASS" : "FAIL"}`,
-    ...(inconclusive && !findings ? [inconclusiveReason] : []),
+    // FAIL only when a source was actually caught disagreeing. A claim that never
+    // gathered evidence is unproven, not broken, so it reads INCONCLUSIVE and still
+    // exits 1: the run has no right to a green tick either way.
+    `Result: ${findings ? "FAIL" : ok ? "PASS" : "INCONCLUSIVE"}`,
+    ...(findings || ok ? [] : [inconclusive ? inconclusiveReason : refDetail]),
     "",
     "That is not a published-client audit. Use audit for that.",
   ];
