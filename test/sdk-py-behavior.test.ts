@@ -222,7 +222,7 @@ except sdk.RateLimitError as err:
 client = Client(${JSON.stringify(server.url)}, "t")
 started = time.time()
 row = client.customers.get("c1")
-print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.phone}))
+print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.get("phone")}))
 `);
       expect(result.stderr, result.stderr).toBe("");
       const body = JSON.parse(result.stdout) as { elapsed_ms: number; phone: null };
@@ -315,7 +315,7 @@ print(json.dumps(client.last_response))
         `
 client = Client(${JSON.stringify(server.url)})
 row = client.customers.get("customer_1")
-print(json.dumps({"id": row.id}))
+print(json.dumps({"id": row.get("id")}))
 `,
         { LOCKSTEP_TOKEN: server.token },
       );
@@ -428,7 +428,7 @@ async def _main():
     client = AsyncClient(${JSON.stringify(server.url)}, "t")
     started = time.time()
     row = await client.customers.get("c1")
-    print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.phone}))
+    print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.get("phone")}))
 asyncio.run(_main())
 `,
       );
@@ -569,7 +569,7 @@ AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)})
     row = await client.customers.get("customer_1")
-    print(json.dumps({"id": row.id}))
+    print(json.dumps({"id": row.get("id")}))
 asyncio.run(_main())
 `,
         { LOCKSTEP_TOKEN: server.token },

@@ -87,16 +87,21 @@ describe("audit surface lag", () => {
     ];
 
     const unavailable = configuredAuditSurfaceLag(ir, clients, registry);
-    expect(unavailable).toHaveLength(1);
+    expect(unavailable).toHaveLength(2);
     expect(unavailable[0]).toMatchObject({
       package: "expected-sdk",
       language: "ts",
       mapping: "unavailable",
       reason: "reviewed mapping language is py",
     });
+    expect(unavailable[1]).toMatchObject({
+      package: "Local fixture",
+      mapping: "unavailable",
+      reason: "audit client is a local artifact with no registry-attributable package",
+    });
     expect(unavailable.map((row) => row.package)).not.toContain("wrong-sdk");
 
-    registry.packages["expected-sdk"] = {
+    registry.packages["ts:expected-sdk@1.0.0"] = {
       package: "expected-sdk",
       language: "ts",
       version: "1.0.0",
@@ -104,7 +109,31 @@ describe("audit surface lag", () => {
     };
     expect(configuredAuditSurfaceLag(ir, clients, registry)).toEqual([
       expect.objectContaining({ package: "expected-sdk", language: "ts", covered: 1, total: 1 }),
+      expect.objectContaining({ package: "Local fixture", mapping: "unavailable" }),
     ]);
+  });
+
+  it("names an unversioned reviewed mapping as the reason it is unavailable", () => {
+    const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
+    const ir = parseOpenApi("empty", spec);
+    const rows = configuredAuditSurfaceLag(ir, [{
+      id: "sdk",
+      label: "SDK",
+      language: "ts",
+      path: "/tmp/sdk.ts",
+      className: "Sdk",
+      kind: "published",
+      package: "sdk",
+      version: "1.0.0",
+    }], {
+      version: 1,
+      updated: "2026-08-30",
+      packages: { sdk: { package: "sdk", language: "ts", mappings: [] } },
+    });
+    expect(rows[0]).toMatchObject({
+      mapping: "unavailable",
+      reason: "reviewed mapping version unversioned does not match audited version 1.0.0",
+    });
   });
 
   it("reports unavailable instead of borrowing a mapping from another version", () => {
@@ -284,7 +313,7 @@ describe("audit surface lag", () => {
     expect(rows[1]?.mapping).toBeUndefined();
   });
 
-  it("fails closed when a registry key and embedded package disagree", () => {
+  it("fails closed when a registry entry declares a different package than the key", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
     const ir = parseOpenApi("empty", spec);
     const rows = configuredAuditSurfaceLag(ir, [{
@@ -313,8 +342,52 @@ describe("audit surface lag", () => {
       expect.objectContaining({
         package: "expected-sdk",
         mapping: "unavailable",
-        reason: "reviewed mapping declares package wrong-sdk instead of expected-sdk",
+        reason: "no reviewed adapter mapping for this package",
       }),
+    ]);
+  });
+
+  it("binds each language of one package name to its own reviewed mapping", () => {
+    const spec = [
+      "openapi: 3.0.3",
+      "info: { title: Widgets, version: '1' }",
+      "paths:",
+      "  /widgets:",
+      "    get:",
+      "      operationId: widgets:list",
+      "      responses:",
+      "        '200': { description: ok }",
+      "",
+    ].join("\n");
+    const ir = parseOpenApi("widgets", spec);
+    const mapping = {
+      operationId: "widgets:list",
+      method: "get",
+      path: "/widgets",
+      target: "widgets.list",
+      confidence: "high" as const,
+    };
+    const registry: AdaptRegistry = {
+      version: 2,
+      updated: "2026-08-30",
+      packages: {
+        "ts:twin-sdk@1.0.0": { package: "twin-sdk", language: "ts", version: "1.0.0", mappings: [mapping] },
+        "py:twin-sdk@1.0.0": { package: "twin-sdk", language: "py", version: "1.0.0", mappings: [mapping] },
+      },
+    };
+    const client = (id: string, language: "ts" | "py"): ClientTarget => ({
+      id,
+      label: `twin ${language}`,
+      language,
+      path: `/tmp/${id}`,
+      className: "Twin",
+      kind: "published",
+      package: "twin-sdk",
+      version: "1.0.0",
+    });
+    expect(configuredAuditSurfaceLag(ir, [client("ts", "ts"), client("py", "py")], registry)).toEqual([
+      expect.objectContaining({ package: "twin-sdk", language: "ts", covered: 1, total: 1 }),
+      expect.objectContaining({ package: "twin-sdk", language: "py", covered: 1, total: 1 }),
     ]);
   });
 

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      # Install the Lockstep CLI, then run the sampled generated-kit checks.
+      # Install the Lockstep CLI, then run the sampled temporary-surface checks.
       - run: lockstep inspect
       - run: lockstep generate
       - run: lockstep check
@@ -34,6 +34,8 @@ export interface ReleaseWorkflowOptions {
   pythonVersion?: string;
   pythonFloor?: string;
   defaultBranch?: string;
+  /** Preserved kit source the sampled conformance job regenerates from. */
+  source?: "openapi.yaml" | "schema.graphql";
 }
 
 const ACTION = {
@@ -67,6 +69,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
   const nodeRuntimes = [...new Set([nodeFloor, node])];
   const pythonRuntimes = [...new Set([pythonFloor, python])];
   const branch = options.defaultBranch ?? "main";
+  const source = options.source ?? "openapi.yaml";
   const artifact = "release-dists-${{ github.sha }}";
   const npmAccess = publish.npm?.access ?? (publish.npm?.name?.startsWith("@") ? "public" : undefined);
   const npmName = options.names?.npm ?? publish.npm?.name ?? "";
@@ -90,7 +93,19 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "  contents: read",
     "",
     "jobs:",
+    "  conformance:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    `      - uses: ${ACTION.checkout}`,
+    `      - uses: ${ACTION.setupNode}`,
+    "        with:",
+    `          node-version: ${JSON.stringify(node)}`,
+    "      # Install the Lockstep CLI, then run the sampled temporary-surface checks from the preserved source.",
+    `      - run: lockstep inspect ${source}`,
+    `      - run: lockstep generate ${source}`,
+    `      - run: lockstep check ${source}`,
     "  build:",
+    "    needs: conformance",
     "    runs-on: ubuntu-latest",
     "    permissions:",
     "      contents: read",
@@ -114,8 +129,22 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "      - name: Verify version, tag, changelog, and IR release authority",
     "        run: |",
     "          mkdir -p .artifact-proof",
-    "          if [ \"$GITHUB_EVENT_NAME\" = \"pull_request\" ]; then previous_ref=\"origin/$GITHUB_BASE_REF:release-manifest.json\"; else previous_ref=\"HEAD^:release-manifest.json\"; fi",
-    "          if git cat-file -e \"$previous_ref\" 2>/dev/null; then",
+    "          previous_ref=\"\"",
+    "          if [ \"$GITHUB_EVENT_NAME\" = \"pull_request\" ]; then",
+    "            previous_ref=\"origin/$GITHUB_BASE_REF:release-manifest.json\"",
+    "          elif [ \"$GITHUB_REF_TYPE\" = \"branch\" ]; then",
+    "            previous_ref=\"${{ github.event.before }}:release-manifest.json\"",
+    "          else",
+    "            current_manifest=\"$(git rev-parse HEAD:release-manifest.json)\"",
+    "            while IFS= read -r commit; do",
+    "              candidate=\"$commit:release-manifest.json\"",
+    "              if git cat-file -e \"$candidate\" 2>/dev/null; then",
+    "                candidate_manifest=\"$(git rev-parse \"$candidate\")\"",
+    "                if [ \"$candidate_manifest\" != \"$current_manifest\" ]; then previous_ref=\"$candidate\"; break; fi",
+    "              fi",
+    "            done < <(git rev-list --first-parent --skip=1 HEAD)",
+    "          fi",
+    "          if [ -n \"$previous_ref\" ] && git cat-file -e \"$previous_ref\" 2>/dev/null; then",
     "            git show \"$previous_ref\" > .artifact-proof/previous-release-manifest.json",
     "          elif [ -f .lockstep-initial-release.json ]; then",
     "            cp .lockstep-initial-release.json .artifact-proof/initial-release.json",
@@ -124,7 +153,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "            echo 'Schema: {\"format\":1,\"initialRelease\":true,\"version\":\"<release version>\",\"irSha256\":\"<release manifest IR hash>\"}' >&2",
     "            exit 1",
     "          fi",
-    "          node --input-type=module --eval 'import fs from \"node:fs\"; const p=JSON.parse(fs.readFileSync(\"package.json\",\"utf8\")); const m=JSON.parse(fs.readFileSync(\"release-manifest.json\",\"utf8\")); const py=fs.readFileSync(\"pyproject.toml\",\"utf8\"); if(p.version!==m.version || !py.includes(`version = \"${m.version}\"`)) throw new Error(\"release authority mismatch\"); if(process.env.GITHUB_REF_TYPE===\"tag\" && process.env.GITHUB_REF_NAME!==`v${m.version}`) throw new Error(\"tag and package version disagree\"); const c=fs.readFileSync(\"CHANGELOG.md\",\"utf8\"); if(!c.includes(`## [${m.version}]`) && !c.includes(`## ${m.version}`)) throw new Error(\"changelog version missing\"); const prevPath=\".artifact-proof/previous-release-manifest.json\"; const initialPath=\".artifact-proof/initial-release.json\"; if(fs.existsSync(prevPath)){const prev=JSON.parse(fs.readFileSync(prevPath,\"utf8\")); if(prev.version===m.version && prev.irSha256!==m.irSha256) throw new Error(\"changed IR cannot reuse the same SDK version\");}else{const initial=JSON.parse(fs.readFileSync(initialPath,\"utf8\")); if(initial?.format!==1 || initial?.initialRelease!==true || initial?.version!==m.version || initial?.irSha256!==m.irSha256) throw new Error(\"initial release attestation must bind this version and IR SHA-256\");}}'",
+    "          node --input-type=module --eval 'import fs from \"node:fs\"; const p=JSON.parse(fs.readFileSync(\"package.json\",\"utf8\")); const m=JSON.parse(fs.readFileSync(\"release-manifest.json\",\"utf8\")); const py=fs.readFileSync(\"pyproject.toml\",\"utf8\"); if(p.version!==m.version || !py.includes(`version = \"${m.version}\"`)) throw new Error(\"release authority mismatch\"); if(process.env.GITHUB_REF_TYPE===\"tag\" && process.env.GITHUB_REF_NAME!==`v${m.version}`) throw new Error(\"tag and package version disagree\"); const c=fs.readFileSync(\"CHANGELOG.md\",\"utf8\"); if(!c.includes(`## [${m.version}]`) && !c.includes(`## ${m.version}`)) throw new Error(\"changelog version missing\"); const prevPath=\".artifact-proof/previous-release-manifest.json\"; const initialPath=\".artifact-proof/initial-release.json\"; if(fs.existsSync(prevPath)){const prev=JSON.parse(fs.readFileSync(prevPath,\"utf8\")); if(prev.version===m.version && prev.irSha256!==m.irSha256) throw new Error(\"changed IR cannot reuse the same SDK version\"); if(prev.version===m.version && prev.generatedSha256!==m.generatedSha256) throw new Error(\"changed generated bytes cannot reuse the same SDK version\");}else{const initial=JSON.parse(fs.readFileSync(initialPath,\"utf8\")); if(initial?.format!==1 || initial?.initialRelease!==true || initial?.version!==m.version || initial?.irSha256!==m.irSha256) throw new Error(\"initial release attestation must bind this version and IR SHA-256\");}'",
     "      - name: Pack npm and prove exact contents",
     "        run: |",
     "          mkdir -p release/npm .artifact-proof/npm .artifact-proof/repro/npm",

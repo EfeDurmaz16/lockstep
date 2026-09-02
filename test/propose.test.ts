@@ -182,7 +182,7 @@ paths:
     );
   });
 
-  it("does not promote synthesized required pagination inputs", () => {
+  it("never marks the pager's own required paging input as a human input", () => {
     const ir = parseOpenApi(
       "required-pagination",
       `openapi: 3.0.3
@@ -207,7 +207,8 @@ paths:
     );
     const pagination = proposeScenarios(ir, 20).find((item) => item.reason === "pagination");
     expect(pagination?.steps.map((step) => step.query)).toEqual([{ page: 1 }, { page: 2 }]);
-    expect(pagination?.needsHuman).toEqual(["query.page"]);
+    expect(pagination?.needsHuman).toEqual([]);
+    expect(scenarioInputGaps(ir, pagination!)).toEqual([]);
   });
 
   it("keeps a body pager walk when a captured cursor has the wrong JSON type", () => {
@@ -455,6 +456,58 @@ paths:
     expect(coverage.resourcesCovered).toBeGreaterThanOrEqual(3);
   });
 
+  it("mints the missing-* id in the shape the path param declares", () => {
+    const ir = parseOpenApi(
+      "integer-id",
+      `openapi: 3.0.3
+info: { title: Integer Id, version: "1" }
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: integer } } }
+        "404": { description: missing }
+`,
+    );
+    const missing = proposeScenarios(ir, 20).find((item) => item.name.startsWith("missing-"));
+    // A UUID string normalizes to NaN for an integer param, so the completion pass
+    // used to replace it with 1, which the reference server has actually seeded.
+    expect(missing?.steps[0]?.args).toEqual({ id: 999999999 });
+    expect(missing?.steps[0]?.expect).toEqual({ status: 404 });
+    expect(scenarioInputGaps(ir, missing!)).toEqual([]);
+  });
+
+  it("marks a path param it cannot synthesize as needing a human", () => {
+    const ir = parseOpenApi(
+      "array-path",
+      `openapi: 3.0.3
+info: { title: Array Path, version: "1" }
+paths:
+  /items/{ids}:
+    get:
+      operationId: getItems
+      parameters:
+        - { in: path, name: ids, required: true, schema: { type: array, items: { type: string } } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string } } }
+`,
+    );
+    const get = proposeScenarios(ir, 20).find((item) => item.steps.some((step) => step.args && "ids" in step.args));
+    expect(get?.steps[0]?.args).toEqual({ ids: "TODO_ids" });
+    expect(get?.needsHuman).toContain("path.ids");
+  });
+
   it("does not emit missing-* when the get needs two path params", () => {
     const ir = parseOpenApi("undeclared-path", readFileSync(resolve("test/fixtures/undeclared-path.yaml"), "utf8"));
     const proposed = proposeScenarios(ir, 20);
@@ -647,5 +700,22 @@ paths:
       reason: "GET request body is not supported by generated transports",
     });
     expect(proposeScenarios(ir, 20)).toEqual([]);
+  });
+
+  it("synthesizes a body for an optional request body", () => {
+    // bodyRequired answers "must the caller supply a body", not "should we
+    // send one": the harbor PATCH regression stays visible only when the
+    // proposed scenario actually exercises the optional body.
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const update = ir.resources
+      .flatMap((resource) => resource.operations)
+      .find((op) => op.method === "patch" && op.path === "/v1/customers/{id}");
+    expect(update?.bodyRequired).toBe(false);
+    const steps = proposeScenarios(ir, 50).flatMap((scenario) => scenario.steps);
+    const patched = steps.find((step) => step.operation === (update ? `${update.method.toUpperCase()} ${update.path}` : "") || step.operation === update?.id);
+    expect(patched).toBeTruthy();
+    // The completion pass fills the optional body with input-complete values, so
+    // the pin is that the body is exercised, not that it carries placeholders.
+    expect(patched?.body).toMatchObject({ email: expect.any(String), name: expect.any(String) });
   });
 });

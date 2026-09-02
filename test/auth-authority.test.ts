@@ -135,6 +135,33 @@ describe("OpenAPI auth authority", () => {
     expect(operation(ir, "getPublic").authRequirements).toEqual([]);
   });
 
+  it("keeps the first declared usable scheme when the spec has no security block", () => {
+    const ir = parseOpenApi(
+      "declared-only.json",
+      minimalDoc({
+        components: {
+          securitySchemes: {
+            Key: { type: "apiKey", in: "header", name: "X-Key" },
+            Legacy: { type: "http", scheme: "digest" },
+          },
+        },
+      }),
+    );
+
+    expect(ir.authRequirements).toEqual([{ schemes: [{ name: "Key", scopes: [] }] }]);
+    expect(operation(ir, "getItems").authRequirements).toEqual(ir.authRequirements);
+    expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-Key" });
+
+    const allUnsupported = parseOpenApi(
+      "declared-unsupported.json",
+      minimalDoc({
+        components: { securitySchemes: { Legacy: { type: "http", scheme: "digest" } } },
+      }),
+    );
+    expect(allUnsupported.authRequirements).toEqual([]);
+    expect(allUnsupported.auth).toBe("none");
+  });
+
   it("fails closed for malformed, unknown, and unsupported required security", () => {
     expect(() => parseOpenApi("bad.json", minimalDoc({ security: { bearer: [] } }))).toThrow(
       /security must be an array/,

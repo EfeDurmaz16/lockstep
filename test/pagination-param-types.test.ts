@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { pathToFileURL } from "node:url";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
@@ -21,6 +24,29 @@ const SPEC = JSON.stringify({
   } } },
 });
 
+// A required, string-typed page size, walked over a next link that drops it. The
+// pager re-reads the limit from that link, so the value it carries is undefined and
+// the emitted key must disappear with it: `String(undefined)` would put the literal
+// "undefined" on the wire, and the Python pager omits the key here.
+const REQUIRED_LIMIT_SPEC = JSON.stringify({
+  openapi: "3.0.3", info: { title: "P", version: "1" }, servers: [{ url: "https://p.example" }],
+  paths: { "/things": { get: {
+    operationId: "listThings",
+    parameters: [
+      { name: "page", in: "query", schema: { type: "integer" } },
+      { name: "per_page", in: "query", required: true, schema: { type: "string" } },
+    ],
+    responses: { "200": { description: "ok", content: { "application/json": { schema: {
+      type: "object",
+      properties: {
+        items: { type: "array", items: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
+        next: { type: "string", nullable: true },
+      },
+    } } } } },
+    "x-pagination": { style: "page", param: "page", limitParam: "per_page" },
+  } } },
+});
+
 describe("pagination coerces the injected value to the query param type", () => {
   it("strict-compiles a page-style pager over a string page param", () => {
     const ir = parseOpenApi("p", SPEC);
@@ -30,21 +56,39 @@ describe("pagination coerces the injected value to the query param type", () => 
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
 
-  it("preserves a required limit instead of widening it to undefined", () => {
-    const required = JSON.parse(SPEC) as {
-      paths: Record<string, { get: { parameters: Array<{ name: string; required?: boolean }> } }>;
-    };
-    required.paths["/things"]!.get.parameters.find((param) => param.name === "per_page")!.required = true;
-    required.paths["/things"]!.get["x-pagination" as keyof typeof required.paths["/things"]["get"]] = {
-      style: "page",
-      param: "page",
-      limitParam: "per_page",
-    } as never;
-    const sdk = generateSurfaces(parseOpenApi("required-limit", JSON.stringify(required)), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+  it("drops a required limit the next link omitted instead of sending it as undefined", async () => {
+    const sdk = generateSurfaces(parseOpenApi("required-limit", REQUIRED_LIMIT_SPEC), { sanitizeIds: true }).files["sdk.ts"] ?? "";
     const dir = mkdtempSync(join(tmpdir(), "pag-required-limit-"));
     writeGenerated(dir, { "sdk.ts": sdk });
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
-    expect(sdk).toContain('"per_page": limit');
-    expect(sdk).not.toContain('"per_page": limit == null ? undefined : limit');
-  });
+
+    const calls: string[] = [];
+    const server = createServer((req, res) => {
+      calls.push(req.url ?? "");
+      const page = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("page");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(
+        page === "2" ? { items: [{ id: "b" }], next: null }
+        : page === "1" ? { items: [{ id: "a" }], next: "/things?page=2" }
+        : { items: [], next: null },
+      ));
+    });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const mod = await import(pathToFileURL(join(dir, "sdk.ts")).href) as {
+        PClient: new (options: { baseUrl: string }) => {
+          paginateThings: (query: { per_page: string }) => AsyncGenerator<{ id?: string }>;
+        };
+      };
+      const client = new mod.PClient({ baseUrl: `http://127.0.0.1:${port}` });
+      const ids: Array<string | undefined> = [];
+      for await (const row of client.paginateThings({ per_page: "1" })) ids.push(row.id);
+      expect(ids).toEqual(["a", "b"]);
+      expect(calls[1]).toBe("/things?page=2");
+      expect(calls.filter((call) => call.includes("undefined"))).toEqual([]);
+    } finally {
+      await new Promise<void>((ok) => server.close(() => ok()));
+    }
+  }, 30_000);
 });

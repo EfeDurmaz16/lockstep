@@ -422,7 +422,10 @@ function parseSpecEvidence(raw: unknown, label: string): SdkQualitySpecEvidence 
 
 function provenanceBase(record: Record<string, unknown>, label: string): SdkQualityProvenanceBase {
   const snapshotDate = stringValue(record.snapshotDate, `${label}.snapshotDate`, 10);
-  if (!ISO_DATE.test(snapshotDate)) fail(`${label}.snapshotDate`, "must be YYYY-MM-DD");
+  const parsedDate = new Date(`${snapshotDate}T00:00:00Z`);
+  if (!ISO_DATE.test(snapshotDate) || Number.isNaN(parsedDate.getTime()) || !parsedDate.toISOString().startsWith(snapshotDate)) {
+    fail(`${label}.snapshotDate`, "must be a real YYYY-MM-DD date");
+  }
   const commonOperations = stringArray(record.commonOperations, `${label}.commonOperations`, 10_000);
   if (!commonOperations.length) fail(`${label}.commonOperations`, "must not be empty");
   if (!commonOperations.every((operation) => HTTP_OPERATION.test(operation))) {

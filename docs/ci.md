@@ -6,7 +6,7 @@ Lockstep is meant to run on an OpenAPI pull request.
 spec change → inspect → generate → check → diff --observe → audit
 ```
 
-`check` runs four sampled generated-kit checks against a local reference server: generated SDKs match HTTP for proposed runnable scenarios, selected CLI `--json` calls match the SDK, selected direct `mcp.ts` dispatch calls match the SDK, and two README examples run and match documented JSON. That is not a published-client audit.
+`check` regenerates fresh temporary surfaces from the resolved spec and runs four sampled checks against a local reference server. It compares up to 20 proposed runnable scenarios by default, selected CLI and direct `mcp.ts` dispatch calls, and runnable fences inside the temporary generated README examples block. It does not read the kit under `generate.out` or its lockfile. The dispatch module has no JSON-RPC transport or server entrypoint. This is not exhaustive operation coverage or a published-client audit.
 
 `diff` is predicted. It exits 0 so a large spec-ahead count does not fail the build.
 

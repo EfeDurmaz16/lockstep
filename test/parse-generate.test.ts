@@ -612,7 +612,9 @@ describe("AGENTS.md surface map fidelity", () => {
   it("mirrors real pager signatures instead of a fixed (query?)", () => {
     const ir = parseOpenApi("harbor", harborText);
     const agents = generateSurfaces(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    expect(agents).toMatch(/- customers: list\(\), create\(body\), get\(id\), update\(id, body\)/);
+    // Harbor's PATCH omits requestBody.required, which OpenAPI defaults to optional,
+    // so the surface map advertises the body slot as optional.
+    expect(agents).toMatch(/- customers: list\(\), create\(body\), get\(id\), update\(id, body\?\)/);
     expect(agents).not.toMatch(/- customers:.*paginate/);
     expect(agents).toMatch(/- orders:.*paginate\(query\?, opts\?\) \[async iterator\]/);
     const required = JSON.stringify({
