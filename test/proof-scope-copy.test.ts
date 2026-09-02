@@ -54,6 +54,13 @@ describe("generated-kit proof scope copy", () => {
     expect(agents).toContain("preserves the SDL as `schema.graphql`");
   });
 
+  it("keeps the public site off the proof framing the tracked docs dropped", () => {
+    const site = readFileSync(resolve("apps/web/index.html"), "utf8");
+
+    expect(site).not.toMatch(/proves? (?:the )?four (?:kit )?claims/i);
+    expect(site).toContain("samples four generated-kit checks against a reference server");
+  });
+
   it("does not turn the generated README's sampled checks into a proof claim", () => {
     const spec = [
       "openapi: 3.0.3",
