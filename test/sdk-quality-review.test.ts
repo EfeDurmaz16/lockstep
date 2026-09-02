@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -187,7 +187,7 @@ describe("deterministic SDK quality review", () => {
     verifySdkQualityArtifactTrees(truth, left, right, prepared.truthSha256);
   });
 
-  it("blinds three-character brand tokens instead of letting them survive", () => {
+  it("blinds three-character brand tokens and publishes into a missing output parent", () => {
     const root = mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-short-token-"));
     const left = join(root, "left");
     const right = join(root, "right");
@@ -221,13 +221,15 @@ describe("deterministic SDK quality review", () => {
         right: { path: "client.ts", lineStart: 1, lineEnd: 1, symbol: "get" },
       }],
       blindTokens: [],
-      outDir: join(root, "out"),
+      outDir: join(root, "nested", "missing", "out"),
     });
     const bundleText = [
       readFileSync(join(prepared.bundleDir, "sources", "a", "op-001.txt"), "utf8"),
       readFileSync(join(prepared.bundleDir, "sources", "b", "op-001.txt"), "utf8"),
     ].join("\n");
     expect(bundleText).not.toMatch(/ibm/i);
+    expect(prepared.bundleDir).toBe(join(realpathSync(root), "nested", "missing", "out", "bundle"));
+    expect(readdirSync(join(root, "nested", "missing"))).toEqual(["out"]);
   });
 
   it("requires every provenance common operation to be mapped exactly once", () => {

@@ -11,8 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
 import {
   SDK_QUALITY_PROTOCOL,
   SDK_QUALITY_REVIEW_AXES,
@@ -417,7 +416,11 @@ interface StagedReviewOutput {
 
 function ensureFreshOutput(outDir: string, leftRoot: string, rightRoot: string): StagedReviewOutput {
   if (existsSync(outDir)) throw new Error("review output must not already exist");
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-review-")));
+  // Stage beside the destination so the final rename never crosses a
+  // filesystem boundary (tmpfs /tmp against a workspace volume fails with EXDEV).
+  const parent = dirname(outDir);
+  mkdirSync(parent, { recursive: true });
+  const root = realpathSync(mkdtempSync(join(parent, ".lockstep-sdk-quality-review-")));
   assertSeparateOutput(root, leftRoot, rightRoot);
   const bundle = resolve(root, "bundle");
   mkdirSync(resolve(bundle, "sources", "a"), { recursive: true });
