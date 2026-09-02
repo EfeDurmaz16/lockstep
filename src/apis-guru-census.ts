@@ -52,7 +52,6 @@ export interface ApisGuruCensusReport {
     changed: string[];
   };
   updated: boolean;
-  ok: boolean;
 }
 
 export interface ApisGuruCensusOptions {
@@ -284,7 +283,6 @@ function report(
     duplicateUrlCount: lock.duplicateUrlCount,
     changes,
     updated,
-    ok: true,
   };
 }
 
@@ -367,7 +365,6 @@ export function formatApisGuruCensus(reportValue: ApisGuruCensusReport): string 
       ? `  changes +${reportValue.changes.added.length} -${reportValue.changes.removed.length} ~${reportValue.changes.changed.length}`
       : "  changes not compared; rerun with --update-lock to compare against APIs.guru",
     `  lock ${reportValue.updated ? "updated" : "verified"} ${reportValue.path}`,
-    "  result PASS",
     "",
   ].join("\n");
 }

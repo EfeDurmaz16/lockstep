@@ -47,7 +47,6 @@ function fakeFetch(fn: (url: string, init: RequestInit | undefined) => Response 
 describe("APIs.guru preferred census", () => {
   it("self-verifies the tracked preferred census denominator", async () => {
     const report = await runApisGuruCensus("corpus/apis-guru-census-lock.json");
-    expect(report.ok).toBe(true);
     expect(report.updated).toBe(false);
     expect(report.apiCount).toBe(2_529);
     expect(report.uniqueDocumentUrls).toBe(2_529);
@@ -62,11 +61,13 @@ describe("APIs.guru preferred census", () => {
     const text = formatApisGuruCensus(report);
     expect(text).toContain("changes not compared; rerun with --update-lock");
     expect(text).not.toContain("changes +0 -0 ~0");
+    expect(text).not.toContain("PASS");
+    expect(report).not.toHaveProperty("ok");
   });
 
   it("rejects a lock identity the live catalog would refuse", () => {
     const lock = createApisGuruCensusLock(catalog({ "a.example": api() }));
-    const tampered = { ...lock, entries: [{ ...lock.entries[0], apiId: "a.example\n  result PASS" }] };
+    const tampered = { ...lock, entries: [{ ...lock.entries[0], apiId: "a.example\n  lock verified elsewhere" }] };
     expect(() => parseApisGuruCensusLock(JSON.stringify(tampered))).toThrow(/printable/);
     expect(() => parseApisGuruList(catalog({ "a.example\n": api() }))).toThrow(/printable/);
   });
@@ -160,7 +161,6 @@ describe("APIs.guru preferred census", () => {
         return response(bytes);
       }),
     });
-    expect(report.ok).toBe(true);
     expect(report.mode).toBe("live-refresh");
     expect(report.sourceObserved).toBe(true);
     expect(report.updated).toBe(true);
