@@ -1139,3 +1139,25 @@ guess which lists are not lists.
 Measured before landing: 43 list-kind GETs across the example specs and both
 Catena specs, 9 flip, all nine in Catena, none in Harbor, Polar, Whop, Jikan,
 or the widget fixture.
+
+## A page with nowhere for rows is not a page (2026-09-03)
+
+Sardis `GET /api/v2/ledger/entries` declares `limit` and `offset` and answers
+with a bare `type: object`: FastAPI writes that for every handler typed
+`-> dict`. Parse read the offset param as a pager, the items path fell back to
+`$`, and the reference server had nowhere to write rows or a continuation, so
+every page was the same empty envelope and check 1 failed with "pagination
+made no progress" in all three generated clients. Against the real server the
+same pager would have yielded the whole envelope as one row.
+
+Parse now declares no pager when the success shape is an object with zero
+declared properties and no array key: the rows are undeclared, so the pager
+is too, and `limit` and `offset` stay plain arguments. An object that declares
+fields keeps its pager even when no field is an array, because a nested or
+untyped rows field is still a declared place a project overlay can name, and
+two existing pins depend on exactly that. A bare array page is unaffected.
+
+Measured before landing: 29 pagers across the example specs, both Catena
+specs, and Sardis. Two drop, both Sardis, both bare objects
+(`/ledger/entries`, `/agents/{agent_id}/activity`). Harbor, Whop, Jikan,
+the widget and customer fixtures, and Catena are unchanged.

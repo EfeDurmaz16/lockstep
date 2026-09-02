@@ -1206,12 +1206,21 @@ function paginationFrom(op: Operation, schemas: Record<string, Schema>): Paginat
   if (!continuation && !page && !offset) return undefined;
   const style = continuation ? "cursor" : page ? "page" : "offset";
   const terminal = style === "page" ? listPageTerminalPaths(op.success, schemas) : undefined;
+  const itemsPath = listItemsPath(op.success, schemas, { paginated: true });
+  // A page whose declared shape has nowhere for rows is not a page the generated
+  // pager can walk: an offset param beside a bare `type: object` (FastAPI `-> dict`,
+  // Sardis `GET /ledger/entries`) reads the whole envelope as one row, and every
+  // page looks like the last. The rows are undeclared, so the pager is too; the
+  // params stay plain arguments. An object that declares fields keeps its pager:
+  // a nested or untyped rows field is still a declared place an overlay can name.
+  const envelope = asObject(op.success, schemas);
+  if (itemsPath === "$" && envelope && Object.keys(envelope.properties).length === 0) return undefined;
   return {
     style,
     param: (continuation ?? page ?? offset)!.name,
     ...(location === "body" ? { location } : {}),
     limitParam: limit?.name,
-    itemsPath: listItemsPath(op.success, schemas, { paginated: true }),
+    itemsPath,
     cursorPath: listCursorPath(op.success, schemas),
     ...terminal,
   };
