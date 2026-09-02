@@ -1165,6 +1165,13 @@ export async function startReferenceServer(
       }
 
       if (op.kind === "get") {
+        // A singleton read (`GET /me`, `GET /policy`, `GET /accounts/{id}/balance`)
+        // names no record of its own: it answers with the resource's first stored
+        // record, the same row the list path used to serve for it.
+        if (!op.pathParams.length) {
+          const first = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
+          return send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: first ?? seedRecord(resource, 1, ir.schemas) }));
+        }
         const record = lookup(id);
         return record
           ? send(op.successStatus || 200, shapeSuccess(op.success, ir.schemas, { index: 1, overlay: record }))

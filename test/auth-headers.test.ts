@@ -27,7 +27,7 @@ function compileKit(dir: string): void {
   writeFileSync(join(dir, "sdk.js"), source);
 }
 
-async function sentAuth(Client: new (opts: object) => { me: { list: () => Promise<unknown> } }, opts: object): Promise<Record<string, string>> {
+async function sentAuth(Client: new (opts: object) => { me: { get: () => Promise<unknown> } }, opts: object): Promise<Record<string, string>> {
   let captured: Record<string, string> = {};
   const original = globalThis.fetch;
   const fakeFetch: typeof fetch = async (input, init) => {
@@ -37,7 +37,7 @@ async function sentAuth(Client: new (opts: object) => { me: { list: () => Promis
   };
   globalThis.fetch = fakeFetch;
   try {
-    await new Client({ baseUrl: "http://stub", ...opts }).me.list();
+    await new Client({ baseUrl: "http://stub", ...opts }).me.get();
   } finally {
     globalThis.fetch = original;
   }
@@ -74,9 +74,9 @@ def send(request):
     return httpx.Response(200, json={}, request=request)
 
 transport = httpx.Client(transport=httpx.MockTransport(send))
-sdk.HClient("http://stub", token="plain_key", http_client=transport).me.list()
-sdk.HClient("http://stub", token="Basic xyz", http_client=transport).me.list()
-sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}, http_client=transport).me.list()
+sdk.HClient("http://stub", token="plain_key", http_client=transport).me.get()
+sdk.HClient("http://stub", token="Basic xyz", http_client=transport).me.get()
+sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}, http_client=transport).me.get()
 transport.close()
 print(json.dumps(seen))
 `;

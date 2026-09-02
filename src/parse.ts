@@ -345,9 +345,16 @@ function refineSingletonGets(ir: ApiIR): void {
     if (resolved.kind === "union") return resolved.variants.some((variant) => declaresShape(variant));
     return resolved.kind === "object" && Object.keys(resolved.properties).length > 0;
   };
+  // A plural leaf names a collection whatever a minimal response says, so
+  // `/widgets` answering `{ id }` stays a list; `/me`, `/policy`, `/token`, and
+  // `/accounts/{id}/balance` are the singular reads this is for.
+  const pluralLeaf = (path: string): boolean => {
+    const leaf = path.split("/").filter((segment) => segment && !segment.startsWith("{")).at(-1) ?? "";
+    return singularize(leaf) !== leaf;
+  };
   for (const resource of ir.resources) {
     for (const op of resource.operations) {
-      if (op.method !== "get" || op.kind !== "list" || op.pagination) continue;
+      if (op.method !== "get" || op.kind !== "list" || op.pagination || pluralLeaf(op.path)) continue;
       if (!declaresShape(op.success) || carriesCollection(op.success)) continue;
       op.kind = "get";
       op.name = opName("get", resource.name);
