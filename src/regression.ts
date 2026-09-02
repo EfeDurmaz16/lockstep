@@ -331,26 +331,19 @@ export function regressionTracePath(run: ScenarioRun): string {
 }
 
 export function regressionTracePaths(runs: ScenarioRun[]): string[] {
-  const totals = new Map<string, number>();
-  for (const run of runs) {
-    const identity = run.scenarioId ?? run.scenario;
-    totals.set(identity, (totals.get(identity) ?? 0) + 1);
-  }
   const seen = new Map<string, number>();
   return runs.map((run) => {
-    const identity = run.scenarioId ?? run.scenario;
     const base = regressionTracePath(run);
-    if ((totals.get(identity) ?? 0) === 1) return base;
-    const occurrence = (seen.get(identity) ?? 0) + 1;
-    seen.set(identity, occurrence);
-    return base.replace(/\.json$/, `-${occurrence}.json`);
+    const occurrence = (seen.get(base) ?? 0) + 1;
+    seen.set(base, occurrence);
+    return occurrence === 1 ? base : base.replace(/\.json$/, `-${occurrence}.json`);
   });
 }
 
-function traceAttribution(run: ScenarioRun): RegressionFileAttribution {
+function traceAttribution(run: ScenarioRun, path: string): RegressionFileAttribution {
   const text = `${JSON.stringify(run, null, 2)}\n`;
   return {
-    path: regressionTracePath(run),
+    path,
     bytes: Buffer.byteLength(text),
     sha256: sha256(text),
   };
@@ -374,7 +367,7 @@ function lockfileIntegrity(client: ClientTarget, lockfile: RegressionFileAttribu
   if (!client.package || !client.version) return undefined;
   const path = join(root, lockfile.path);
   const text = readFileSync(path, "utf8");
-  if (basename(path) === "package-lock.json" || path.endsWith(".json")) {
+  if (path.endsWith(".json")) {
     const parsed = JSON.parse(text) as {
       packages?: Record<string, { version?: unknown; integrity?: unknown }>;
       dependencies?: Record<string, { version?: unknown; integrity?: unknown }>;
@@ -844,13 +837,16 @@ export function createRegressionCandidates(
     throw new Error("regression inputs changed during the audit; refusing stale provenance");
   }
   const clientIds = new Set(publishedFindings.map(({ client }) => client.id));
+  const tracePaths = regressionTracePaths(result.runs);
   const cases = new Map<string, RegressionCandidate>();
   for (const { finding, client } of publishedFindings) {
     if (!finding.scenarioId || !finding.stepId || !finding.scenario || !finding.operationId || !finding.clientId) {
       throw new Error(`finding ${finding.id} lacks stable client, scenario, step, or operation attribution`);
     }
-    const run = result.runs.find((item) => item.scenarioId === finding.scenarioId);
-    if (!run) throw new Error(`finding ${finding.id} references a missing scenario run`);
+    const runIndex = result.runs.findIndex((item) => item.scenarioId === finding.scenarioId);
+    const run = result.runs[runIndex];
+    const tracePath = tracePaths[runIndex];
+    if (!run || !tracePath) throw new Error(`finding ${finding.id} references a missing scenario run`);
     const http = run.report.observations.find((item) =>
       item.surface === "http" && item.stepId === finding.stepId && item.operationId === finding.operationId,
     );
@@ -878,7 +874,7 @@ export function createRegressionCandidates(
       step: finding.step,
       operationId: finding.operationId,
       sourceFindingIds: [finding.id],
-      evidence: traceAttribution(run),
+      evidence: traceAttribution(run, tracePath),
     });
   }
 
@@ -924,27 +920,32 @@ function configHint(sourcePath?: string): string {
   return portablePath(repositoryRoot(sourcePath), sourcePath);
 }
 
+export function renderAuditRegressionCiBlocked(reason?: string): string {
+  const message = reason
+    ? `Regression CI is not configured for a live rerun: ${reason}`
+    : "Configure regressionCi install, audit command, runtimes, base URL secret, and token secret before enabling this workflow.";
+  return [
+    "name: lockstep published SDK regression",
+    "on:",
+    "  workflow_dispatch:",
+    "jobs:",
+    "  configuration-required:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - run: |",
+    `          echo ${JSON.stringify(message.replace(/[\r\n]+/g, " "))} >&2`,
+    "          exit 1",
+    "",
+  ].join("\n");
+}
+
 export function renderAuditRegressionCi(config: AuditConfig): string {
   const tokenEnv = config.tokenEnv ?? "LOCKSTEP_TOKEN";
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) {
     throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   }
   const ci = config.regressionCi;
-  if (!ci) {
-    return [
-      "name: lockstep published SDK regression",
-      "on:",
-      "  workflow_dispatch:",
-      "jobs:",
-      "  configuration-required:",
-      "    runs-on: ubuntu-latest",
-      "    steps:",
-      "      - run: |",
-      '          echo "Configure regressionCi install, audit command, runtimes, base URL secret, and token secret before enabling this workflow." >&2',
-      "          exit 1",
-      "",
-    ].join("\n");
-  }
+  if (!ci) return renderAuditRegressionCiBlocked();
   const envName = (value: string, field: string): string => {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) throw new Error(`regressionCi ${field} must be an environment variable name`);
     return value;
@@ -964,9 +965,10 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
       throw new Error(`regressionCi ${field} must be one explicit shell line`);
     }
   }
-  if (!/^(?:npm ci|pnpm install --frozen-lockfile|yarn install --immutable|bun install --frozen-lockfile)$/.test(ci.installCommand)) {
+  if (!/^(?:npm ci|pnpm install --frozen-lockfile|yarn install --immutable)$/.test(ci.installCommand)) {
     throw new Error("regressionCi installCommand must perform a supported frozen install");
   }
+  const packageManager = ci.installCommand.split(" ")[0] ?? "npm";
   if (ci.buildCommand && !/^(?:npm run build|pnpm build|yarn build|bun run build)$/.test(ci.buildCommand)) {
     throw new Error("regressionCi buildCommand must use a supported local build script");
   }
@@ -1003,6 +1005,12 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
   const baseUrlEnv = envName(ci.baseUrlEnv, "baseUrlEnv");
   const baseUrlSecret = secretName(ci.baseUrlSecret, "baseUrlSecret");
   const tokenSecret = secretName(ci.tokenSecret, "tokenSecret");
+  if (baseUrlEnv === tokenEnv) {
+    throw new Error("regressionCi baseUrlEnv must differ from the audit tokenEnv");
+  }
+  if (baseUrlEnv === "LOCKSTEP_CONFIG" || tokenEnv === "LOCKSTEP_CONFIG") {
+    throw new Error("regressionCi secret environment names must not shadow LOCKSTEP_CONFIG");
+  }
   if (!/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(ci.environment)) {
     throw new Error("regressionCi environment must be an explicit safe GitHub environment name");
   }
@@ -1033,6 +1041,7 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     );
   }
   lines.push(
+    ...(packageManager === "npm" ? [] : ["      - run: corepack enable"]),
     "      - run: |",
     `          ${ci.installCommand}`,
     ...(ci.buildCommand ? ["      - run: |", `          ${ci.buildCommand}`] : []),
