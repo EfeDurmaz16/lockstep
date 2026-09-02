@@ -3260,8 +3260,13 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
           ...(bodySelector ? [`${bodySelector} is not NOT_GIVEN`] : []),
         ];
         setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
-        // No client-side required-field gate: the TypeScript surface and HTTP accept a partial
-        // body (a PATCH with one nullable field), so Python must send what it is given too.
+        // Presence is the only client-side body gate, mirroring the TypeScript signature that
+        // makes a required body a compile error. A partial body (a PATCH with one nullable
+        // field) is sent as given, because HTTP and the TypeScript surface accept it.
+        const requiredObjectFields = plannedBody?.fields.filter((field) => field.required) ?? [];
+        if (!optionalBody && requiredObjectFields.length) {
+          setup.push(`        if not ${bodyPresent}: raise TypeError("body is required")`);
+        }
         callArgs.push(optionalBody
           ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
           : bodyBag);
