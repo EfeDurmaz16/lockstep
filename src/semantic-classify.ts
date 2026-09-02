@@ -80,7 +80,12 @@ function looksLikeCollectionLeaf(leaf: string): boolean {
 
 export function classify(op: Pick<Operation, "method" | "path" | "kind" | "id">): Classification {
   const segments = staticPathSegments(op.path);
-  const role = roleFromHttp(op.method, op.path);
+  // The path alone reads every id-less GET as a list. Parse has seen the
+  // response: a GET that pages nothing and answers one object is a singleton
+  // read (`/me`, `/policy`, `/accounts/{id}/balance`), and the surface follows
+  // that verdict so it says `me.get()` and `accounts.getBalance(id)`.
+  const httpRole = roleFromHttp(op.method, op.path);
+  const role = httpRole === "list" && op.method === "get" && op.kind === "get" ? "get" : httpRole;
   if (isRpcPath(op.path) && segments.length) {
     const leaf = segments.at(-1) ?? "action";
     const entity = segments.at(-2) ?? leaf;
