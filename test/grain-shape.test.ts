@@ -153,9 +153,9 @@ describe("C4 shape pass", () => {
     const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string };
     expect(pkg.name).toBe("grain-generated-api-seed");
     expect(files["pyproject.toml"]).toContain('name = "grain-generated-api-seed"');
-    expect(files["pyproject.toml"]).toContain('py-modules = ["sdk"]');
+    expect(files["pyproject.toml"]).toContain('packages = ["sdk"]');
     expect(readme).toContain("from sdk import");
-    expect(readme).toContain("The pip name is `grain-generated-api-seed`. The import is `sdk`.");
+    expect(readme).toContain("The npm name is `grain-generated-api-seed`. The pip name is `grain-generated-api-seed`. The Python import is `sdk`.");
     expect(readme).not.toContain("from grain_generated_api_seed import");
   });
 

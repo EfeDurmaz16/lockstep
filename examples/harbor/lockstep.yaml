@@ -48,7 +48,7 @@ regressionCi:
   installCommand: pnpm install --frozen-lockfile
   buildCommand: pnpm build
   auditCommand: pnpm lockstep
-  nodeVersion: "26.7.0"
+  nodeVersion: "22.23.2"
   pythonVersion: "3.9.18"
   baseUrlEnv: LOCKSTEP_BASE_URL
   baseUrlSecret: LOCKSTEP_BASE_URL
