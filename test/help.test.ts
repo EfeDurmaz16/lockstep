@@ -41,7 +41,9 @@ describe("cli help", () => {
   it("explains a single command", () => {
     expect(formatHelp("check")).toContain("four sampled checks");
     expect(formatHelp("check")).toContain("Reachable zero coverage");
+    expect(formatHelp("generate")).toContain("source copy at openapi.yaml or schema.graphql");
     expect(formatHelp("generate")).toContain("selected input text");
+    expect(formatHelp("generate")).toContain("one tool definition and dispatch branch per modeled operation");
     expect(formatHelp("upgrade")).toContain("--accept");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");

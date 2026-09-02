@@ -187,8 +187,8 @@ export async function runOracleCheck(
   if (refused.length) {
     const detail = `not run; ${refused.length} declared operation${refused.length === 1 ? " was" : "s were"} omitted: ${refused.map(omissionLine).join("; ")}`;
     const claims: OracleClaim[] = [
-      { title: "SDK equals the independent oracle", ok: false, detail },
-      { title: "generated reference server equals the independent oracle", ok: false, detail },
+      { title: "generated SDKs match the independent oracle on covered GETs", ok: false, detail },
+      { title: "generated reference-server reads match the independent oracle where comparable", ok: false, detail },
     ];
     const lines = [
       "LOCKSTEP CHECK --against",
@@ -198,7 +198,7 @@ export async function runOracleCheck(
       `Oracle not contacted: ${oracleUrl}`,
       ...refused.map((row) => `  - ${omissionLine(row)}`),
       "",
-      "Claims",
+      "Sampled checks",
       ...claims.flatMap((claim) => `✗ ${claim.title}\n  ${claim.detail}`.split("\n")),
       "",
       "Result: INCONCLUSIVE",
@@ -362,7 +362,7 @@ export async function runOracleCheck(
 
   const inconclusive = covered.length === 0;
   const inconclusiveReason = collections.length === 0 ? NO_DISCOVERY_CANDIDATE : NOTHING_VERIFIED;
-  // Claims read from the deduplicated votes, not the raw mismatch lists: a divergence the
+  // Checks read from the deduplicated votes, not the raw mismatch lists: a divergence the
   // client already owns (attributed client-first) is not also charged to the reference server.
   const clientCauses = votes.filter((v) => v.attribution === "client");
   const refCauses = votes.filter((v) => v.attribution === "reference-server");
@@ -374,7 +374,7 @@ export async function runOracleCheck(
 
   const claims: OracleClaim[] = [
     {
-      title: "SDK equals the independent oracle",
+      title: "generated SDKs match the independent oracle on covered GETs",
       ok: clientOk,
       detail: inconclusive
         ? inconclusiveReason
@@ -383,7 +383,7 @@ export async function runOracleCheck(
           : clientCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
     },
     {
-      title: "generated reference server equals the independent oracle",
+      title: "generated reference-server reads match the independent oracle where comparable",
       ok: refOk,
       detail: inconclusive
         ? inconclusiveReason
