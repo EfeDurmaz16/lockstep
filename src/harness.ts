@@ -1,8 +1,8 @@
-import { spawnPython } from "./python-floor.js";
+import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import {
@@ -37,6 +37,11 @@ const HARNESS_CLASS_RE =
   /importerror|modulenotfounderror|cannot load|no adapter|empty adapter|did not execute|does not define class|no classes/i;
 const HARNESS_DID_NOT_RUN_RE =
   /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i;
+// A published client that refuses to run because Lockstep handed it no credential never
+// reached HTTP, so it is not evidence about the API. Only consulted when the client left
+// no wire trace at all, so a real 401 body still reads as a client answer.
+const HARNESS_NO_CREDENTIAL_RE =
+  /(?:provide|missing|no|without)\s+\W?(?:token|api[ _-]?key|apikey|credential)|(?:token|api[ _-]?key|apikey|credential)\b[^\n]{0,40}(?:is required|are required|must be set|not provided|is missing)/i;
 
 const WIRE_COMPARISON_KEY = randomBytes(32).toString("hex");
 
@@ -62,42 +67,20 @@ export interface RunOptions {
   pythonIsolated?: boolean;
 }
 
-const SAFE_PYTHON_ENV = [
-  "PATH",
-  "HOME",
-  "TMPDIR",
-  "TMP",
-  "TEMP",
-  "LANG",
-  "LC_ALL",
-  "TZ",
-  "CI",
-  "NO_COLOR",
-  "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
-  "UV_CACHE_DIR",
-  "UV_PYTHON_INSTALL_DIR",
-  "UV_PYTHON_PREFERENCE",
-  "SystemRoot",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
-] as const;
+function pathInside(root: string, candidate: string): boolean {
+  const rel = relative(resolve(root), resolve(candidate));
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
+}
 
-function isolatedPythonEnv(options: RunOptions): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const name of SAFE_PYTHON_ENV) {
-    const value = process.env[name];
-    if (value !== undefined) env[name] = value;
+function pythonImportRoots(sdkPath: string, options: RunOptions): string[] {
+  if (!options.pythonIsolated) return [dirname(sdkPath)];
+  if (!options.pythonPath) return [];
+  const roots = [options.pythonPath];
+  const adapterDir = dirname(sdkPath);
+  if (pathInside(options.pythonPath, adapterDir) && resolve(adapterDir) !== resolve(options.pythonPath)) {
+    roots.unshift(adapterDir);
   }
-  return {
-    ...env,
-    PYTHONDONTWRITEBYTECODE: "1",
-    PYTHONNOUSERSITE: "1",
-    PYTHONPATH: options.pythonPath ?? "",
-    LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
-    LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY,
-  };
+  return roots;
 }
 
 export interface RequestTrace {
@@ -588,6 +571,7 @@ export async function runPython(
   baseUrlOrOptions: string | RunOptions,
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
+  const importRoots = pythonImportRoots(sdkPath, options);
   const operations = operationsOf(api);
   const routeMap = Object.fromEntries(
     routesFromIr(api).flatMap((route, index) => {
@@ -609,8 +593,8 @@ export async function runPython(
   );
   const script = `
 import asyncio, importlib.util, inspect, json, os, sys
+${[...importRoots].reverse().map((root) => `sys.path.insert(0, ${JSON.stringify(root)})`).join("\n")}
 ${PYTHON_WIRE_PRELUDE}
-sys.path.insert(0, ${JSON.stringify(dirname(sdkPath))})
 _spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
 if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
@@ -634,7 +618,9 @@ if Client is None:
 payload = json.loads(sys.stdin.read())
 steps = payload["steps"]
 client_headers = payload.get("headers") or {}
-token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
+# No token means None, never "". A published client that formats every non-None token
+# into a header sends "Bearer " and dies inside its transport, and that reads as an SDK defect.
+token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
 client_params = inspect.signature(Client).parameters
 client_kwargs = {}
 if "headers" in client_params:
@@ -804,7 +790,7 @@ print(json.dumps(out, default=as_jsonable))
   writeFileSync(file, script);
   return new Promise((resolve) => {
     const childEnv = options.pythonIsolated
-      ? isolatedPythonEnv(options)
+      ? { ...isolatedPythonEnv({ pythonPath: options.pythonPath, token: options.token }), LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY }
       : {
           ...process.env,
           PYTHONDONTWRITEBYTECODE: "1",
@@ -1416,7 +1402,7 @@ export function classifyFindingClass(cause: string, observed?: unknown): Finding
 function clientDidNotRun(observed: Observation): boolean {
   if (observed.wire && observed.wire.length > 0) return false;
   const error = observed.error ?? "";
-  return HARNESS_DID_NOT_RUN_RE.test(error);
+  return HARNESS_DID_NOT_RUN_RE.test(error) || HARNESS_NO_CREDENTIAL_RE.test(error);
 }
 
 export function formatReport(report: ConformanceReport): string {

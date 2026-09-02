@@ -51,6 +51,70 @@ paths:
                   resources: { type: object }
 `;
 
+const INCOMPLETE_BEFORE = `openapi: 3.1.0
+info: { title: Incomplete, version: "1" }
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX":
+          description: jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+`;
+
+const INCOMPLETE_AFTER = INCOMPLETE_BEFORE
+  .replace('version: "1"', 'version: "2"')
+  .replace('items: { type: string }', 'items: { type: integer }');
+
+const DRIFT_BEFORE = `openapi: 3.1.0
+info: { title: Drift, version: "1" }
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX": { description: jobs }
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: job }
+  /gadgets:
+    get:
+      operationId: listGadgets
+      responses:
+        "2XX": { description: gadgets }
+`;
+
+const DRIFT_AFTER = `openapi: 3.1.0
+info: { title: Drift, version: "2" }
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      requestBody:
+        content:
+          application/xml:
+            schema: { type: string }
+      responses:
+        "201": { description: job }
+  /gadgets:
+    get:
+      operationId: listGadgets
+      responses:
+        "200":
+          description: gadgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+`;
+
 async function serveJson(
   body: unknown,
   status = 200,
@@ -70,6 +134,116 @@ async function serveJson(
 }
 
 describe("change impact", () => {
+  it("names unwaived omissions in predicted and observed reports instead of refusing", async () => {
+    const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
+    const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
+    const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
+
+    const report = diffIr(before, after);
+    expect(report.omitted).toEqual([`before: ${exact}`, `after: ${exact}`]);
+    expect(report.waived).toBeUndefined();
+    expect(impactExitCode(report)).toBe(0);
+    expect(formatImpact(report)).toContain("| omitted operations | 2 |");
+    expect(formatImpact(report)).toContain(`- before: ${exact}`);
+
+    const observed = await observeDiff(before, after);
+    expect(observed.mode).toBe("observed");
+    expect(observed.omitted).toEqual([`before: ${exact}`, `after: ${exact}`]);
+  });
+
+  it("runs when the overlay waives the omissions and names them in the report", async () => {
+    const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
+    const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
+    const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
+
+    const report = diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] });
+    expect(report.waived).toEqual([`before: ${exact}`, `after: ${exact}`]);
+    expect(report.changes.filter((change) => change.category.startsWith("omitted-"))).toEqual([]);
+    expect(formatImpact(report)).toContain(`- before: ${exact}`);
+    expect(formatImpact(report)).toContain("| waived omissions | 2 |");
+
+    const observed = await observeDiff(before, after, [], { waiveOmissions: ["GET /jobs"] });
+    expect(observed.mode).toBe("observed");
+    expect(observed.waived).toEqual([`before: ${exact}`, `after: ${exact}`]);
+  });
+
+  it("keeps naming the omissions the overlay does not waive", () => {
+    const before = parseOpenApi("drift-before", DRIFT_BEFORE);
+    const after = parseOpenApi("drift-after", DRIFT_AFTER);
+    const report = diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] });
+    expect(report.omitted?.filter((row) => row.includes("GET /jobs"))).toEqual([]);
+    expect(report.omitted?.filter((row) => row.includes("POST /jobs")).length).toBe(2);
+    expect(report.waived?.filter((row) => row.includes("GET /jobs")).length).toBe(1);
+    const rows = report.changes.map((change) => `${change.kind} ${change.category} ${change.path}`);
+    expect(rows).toContain("breaking omitted-removed GET /jobs");
+    expect(rows).toContain("warning omitted-changed POST /jobs");
+  });
+
+  it("keeps every removed omitted operation when their paths share a suffix", () => {
+    const spec = (paths: string) => `openapi: 3.1.0
+info: { title: Dotted, version: "1" }
+paths:
+${paths}
+  /ping:
+    get:
+      operationId: ping
+      responses:
+        "200": { description: ok }
+`;
+    const range = `    get:
+      operationId: x
+      responses:
+        "2XX": { description: x }
+`;
+    const before = parseOpenApi("dotted-before", spec(`  /a.json:\n${range}  /b.json:\n${range}`));
+    const after = parseOpenApi("dotted-after", spec(""));
+    const report = diffIr(before, after);
+    const removed = report.changes.filter((change) => change.category === "omitted-removed").map((change) => change.path);
+    expect(removed).toEqual(["GET /a.json", "GET /b.json"]);
+    expect(report.breaking).toBe(2);
+  });
+
+  it("treats an omitted fragment path that becomes modeled as fixed, not removed", () => {
+    const before = parseOpenApi("fragment-before", `openapi: 3.1.0
+info: { title: Fragment, version: "1" }
+paths:
+  "/#Action=Create":
+    post:
+      operationId: create
+      responses:
+        "2XX": { description: created }
+`);
+    const after = parseOpenApi("fragment-after", `openapi: 3.1.0
+info: { title: Fragment, version: "2" }
+paths:
+  "/#Action=Create":
+    post:
+      operationId: create
+      responses:
+        "200": { description: created }
+`);
+    const report = diffIr(before, after);
+    expect(report.changes.filter((change) => change.category === "omitted-removed")).toEqual([]);
+    expect(report.changes.map((change) => change.category)).toContain("added-operation");
+  });
+
+  it("surfaces removed and changed omitted operations as predicted findings", () => {
+    const before = parseOpenApi("drift-before", DRIFT_BEFORE);
+    const after = parseOpenApi("drift-after", DRIFT_AFTER);
+    const waiveOmissions = ["GET /jobs", "POST /jobs", "GET /gadgets"];
+    const report = diffIr(before, after, [], { waiveOmissions });
+    const rows = report.changes.map((change) => `${change.kind} ${change.category} ${change.path}`);
+    expect(rows).toContain("breaking omitted-removed GET /jobs");
+    expect(report.breaking).toBe(1);
+    expect(rows).toContain("warning omitted-changed POST /jobs");
+    expect(rows).toContain("safe added-operation GET /gadgets");
+    expect(rows.filter((row) => row.includes("omitted-") && row.includes("/gadgets"))).toEqual([]);
+    const changed = report.changes.find((change) => change.category === "omitted-changed");
+    expect(changed?.before).toBe("success response range 2XX is not supported; exact success status required");
+    expect(changed?.after).toBe("request body content-type application/xml is not supported");
+    expect(report.waived).toContain("after: POST /jobs - request body content-type application/xml is not supported");
+  });
+
   it("maps Harbor v1 → v2 onto published-client surfaces", () => {
     const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));

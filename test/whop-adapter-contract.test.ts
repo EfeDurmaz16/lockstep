@@ -8,6 +8,8 @@ import { parse as parseYaml } from "yaml";
 import { loadAuditConfig } from "../src/audit.js";
 import { parseOpenApi } from "../src/parse.js";
 import { executeScenario, parseScenarioDoc } from "../src/scenario.js";
+import { captureRegressionInputs } from "../src/regression.js";
+import { isolatedPythonEnv, spawnSyncPython } from "../src/python-floor.js";
 
 const ROOT = resolve("examples/whop");
 const VERSION = "1.0.14";
@@ -82,7 +84,9 @@ describe("Whop Fern adapter contract", () => {
       version: VERSION,
       provenance: { ecosystem: "pypi", integrity: `sha256:${PYTHON_WHEEL_SHA256}` },
     });
-    expect(loaded.clients?.find((item) => item.id === "published-py")?.pythonRuntime).toBe("3.10");
+    const loadedPython = loaded.clients?.find((item) => item.id === "published-py");
+    expect(loadedPython?.pythonRuntime).toBe("3.10");
+    expect(loadedPython?.provenance?.artifact).toBe(resolve(ROOT, ".pydeps"));
   });
 
   it("rejects invalid or non-Python runtime selectors", () => {
@@ -195,4 +199,38 @@ describe("Whop Fern adapter contract", () => {
       await new Promise<void>((done, reject) => server.close((error) => error ? reject(error) : done()));
     }
   });
+
+  it.runIf(PACKAGE_SMOKE)("attributes the complete installed Python environment without ambient resolution", () => {
+    const config = loadAuditConfig(resolve(ROOT, "lockstep.yaml"));
+    const artifact = resolve(ROOT, ".pydeps");
+    const versionProbe = spawnSyncPython(["-c", "import platform; print(platform.python_version())"], {
+      encoding: "utf8",
+      floor: "3.10",
+      withRuntimeDependencies: false,
+      env: isolatedPythonEnv({ pythonPath: artifact }),
+    });
+    expect(versionProbe.status).toBe(0);
+    config.regressionCi = {
+      installCommand: "npm ci",
+      auditCommand: "./node_modules/.bin/lockstep",
+      nodeVersion: process.versions.node,
+      pythonVersion: String(versionProbe.stdout).trim(),
+      baseUrlEnv: "LOCKSTEP_BASE_URL",
+      baseUrlSecret: "LOCKSTEP_BASE_URL",
+      tokenSecret: "WHOP_API_KEY",
+      environment: "audit-sandbox",
+    };
+
+    const snapshot = captureRegressionInputs(config);
+    const python = snapshot.clients.find((item) => item.id === "published-py");
+    expect(python?.provenance).toMatchObject({
+      ecosystem: "pypi",
+      artifact: { path: "examples/whop/.pydeps", files: expect.any(Number) },
+      runtime: {
+        version: config.regressionCi.pythonVersion,
+        dependencies: { httpx: "0.28.1", "whop-sdk": VERSION },
+      },
+    });
+    expect(python?.provenance.artifact.files).toBeGreaterThan(100);
+  }, 30_000);
 });
