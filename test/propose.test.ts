@@ -182,7 +182,7 @@ paths:
     );
   });
 
-  it("does not promote synthesized required pagination inputs", () => {
+  it("never marks the pager's own required paging input as a human input", () => {
     const ir = parseOpenApi(
       "required-pagination",
       `openapi: 3.0.3
@@ -207,7 +207,8 @@ paths:
     );
     const pagination = proposeScenarios(ir, 20).find((item) => item.reason === "pagination");
     expect(pagination?.steps.map((step) => step.query)).toEqual([{ page: 1 }, { page: 2 }]);
-    expect(pagination?.needsHuman).toEqual(["query.page"]);
+    expect(pagination?.needsHuman).toEqual([]);
+    expect(scenarioInputGaps(ir, pagination!)).toEqual([]);
   });
 
   it("keeps a body pager walk when a captured cursor has the wrong JSON type", () => {

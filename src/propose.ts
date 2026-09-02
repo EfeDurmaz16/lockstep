@@ -813,13 +813,10 @@ function paginationScenario(
   core: number,
   operation: string,
 ): ProposedScenario {
+  // The pager supplies its own page/cursor/limit values, so a required paging query
+  // param is never a human input. Whatever else the list operation requires is still
+  // flagged by the completion pass, so needsHuman stays empty here.
   const paging = list.pagination!;
-  const syntheticNeeds = paging.location === "body"
-    ? []
-    : list.queryParams
-        .filter((param) => param.required)
-        .filter((param) => param.name === paging.param || param.name === paging.limitParam)
-        .map((param) => `query.${param.name}`);
   // Never invent an undeclared `limit` query parameter. The raw compatibility
   // client used to forward it, while the semantic SDK correctly exposes only
   // modeled inputs, which made generated-vs-HTTP checks disagree by construction.
@@ -834,7 +831,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: syntheticNeeds,
+      needsHuman: [],
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -859,7 +856,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: syntheticNeeds,
+      needsHuman: [],
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -905,7 +902,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: syntheticNeeds,
+      needsHuman: [],
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -922,7 +919,7 @@ function paginationScenario(
   return candidate({
     name: `list-${resource.name}-page-2`,
     rank: 21 - core,
-    needsHuman: syntheticNeeds,
+    needsHuman: [],
     reason: "pagination",
     ignore: ["id", "created_at"],
     atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
