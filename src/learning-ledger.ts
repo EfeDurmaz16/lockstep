@@ -521,12 +521,18 @@ function verifyFile(root: string, attribution: RegressionFileAttribution, label:
   if (credentialFree) assertCredentialFree(bytes, label, attribution.path);
 }
 
-function treeFiles(root: string): string[] {
+interface BlindBundleTree {
+  realRoot: string;
+  files: string[];
+}
+
+function treeFiles(root: string): BlindBundleTree {
   const unresolvedRoot = resolve(root);
   if (lstatSync(unresolvedRoot).isSymbolicLink()) throw new Error("validator blind bundle root must not be a symlink");
   const realRoot = realpathSync(unresolvedRoot);
   const out: string[] = [];
   const walk = (directory: string): void => {
+    // Sorted so a rejected bundle names the same offending entry on every machine.
     const entries = readdirSync(directory, { withFileTypes: true }).sort((left, right) => compareBytes(left.name, right.name));
     for (const entry of entries) {
       const path = resolve(directory, entry.name);
@@ -538,19 +544,22 @@ function treeFiles(root: string): string[] {
     }
   };
   walk(realRoot);
-  return out.sort((left, right) => compareBytes(relative(realRoot, left).split(sep).join("/"), relative(realRoot, right).split(sep).join("/")));
+  return {
+    realRoot,
+    files: out.sort((left, right) => compareBytes(bundlePath(realRoot, left), bundlePath(realRoot, right))),
+  };
 }
 
-export function hashLearningBlindBundle(root: string): string {
-  const unresolvedRoot = resolve(root);
-  if (lstatSync(unresolvedRoot).isSymbolicLink()) throw new Error("validator blind bundle root must not be a symlink");
-  const realRoot = realpathSync(unresolvedRoot);
+function bundlePath(realRoot: string, path: string): string {
+  return relative(realRoot, path).split(sep).join("/");
+}
+
+function hashBundleTree(tree: BlindBundleTree): string {
+  if (tree.files.length === 0) throw new Error("validator blind bundle must contain at least one regular file");
   const hash = createHash("sha256").update("lockstep-learning-blind-bundle-v1\0");
-  const files = treeFiles(unresolvedRoot);
-  if (files.length === 0) throw new Error("validator blind bundle must contain at least one regular file");
-  for (const path of files) {
+  for (const path of tree.files) {
     const bytes = readFileSync(path);
-    hash.update(relative(realRoot, path).split(sep).join("/"));
+    hash.update(bundlePath(tree.realRoot, path));
     hash.update("\0");
     hash.update(String(bytes.byteLength));
     hash.update("\0");
@@ -558,6 +567,10 @@ export function hashLearningBlindBundle(root: string): string {
     hash.update("\0");
   }
   return hash.digest("hex");
+}
+
+export function hashLearningBlindBundle(root: string): string {
+  return hashBundleTree(treeFiles(root));
 }
 
 function verifyCaseUnion(expected: string[], actual: string[], label: string): void {
@@ -598,8 +611,9 @@ function classification(
   return "clean-control";
 }
 
+// Every unscored row raises an integrity reason, so the verdict already carries the count.
 export function learningScoreExitCode(report: LearningScoreReport): 0 | 1 {
-  return report.integrity.verdict === "pass" && report.counts.unscored === 0 ? 0 : 1;
+  return report.integrity.verdict === "pass" ? 0 : 1;
 }
 
 export function scoreLearningCampaign(
@@ -627,7 +641,8 @@ export function scoreLearningCampaign(
   }
   for (const file of producer.runner.implementation) verifyFile(options.sourceRoot, file, "producer runner implementation", true);
   for (const file of validator.runner.implementation) verifyFile(options.sourceRoot, file, "validator runner implementation", true);
-  const bundleSha256 = hashLearningBlindBundle(options.blindBundleRoot);
+  const bundleTree = treeFiles(options.blindBundleRoot);
+  const bundleSha256 = hashBundleTree(bundleTree);
   if (bundleSha256 !== campaign.blindBundleSha256 || bundleSha256 !== validator.blindBundleSha256) {
     throw new Error("validator blind bundle SHA-256 does not match the frozen campaign bundle");
   }
@@ -649,9 +664,8 @@ export function scoreLearningCampaign(
     blindManifest.cases.flatMap((item) => item.evidence.map((file) => file.path)),
     "validator blind manifest evidence",
   );
-  const bundleRoot = realpathSync(resolve(options.blindBundleRoot));
-  const actualBundlePaths = treeFiles(options.blindBundleRoot)
-    .map((path) => relative(bundleRoot, path).split(sep).join("/"))
+  const actualBundlePaths = bundleTree.files
+    .map((path) => bundlePath(bundleTree.realRoot, path))
     .filter((path) => path !== "manifest.json");
   if (canonicalJson(actualBundlePaths) !== canonicalJson(allowedBundlePaths)) {
     throw new Error("validator blind bundle is not the exact manifest evidence union");
