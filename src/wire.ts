@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 
 export interface WireTrace {
   method: string;
@@ -59,7 +59,7 @@ function parseBody(raw: unknown): unknown {
 }
 
 function redactPublicValue(value: unknown, secrets: readonly string[], key?: string): unknown {
-  if (key && bodyCredentialLike(key)) return "[REDACTED]";
+  if (key && credentialLike(key)) return "[REDACTED]";
   if (typeof value === "string") return redactText(value, secrets);
   if (Array.isArray(value)) return value.map((item) => redactPublicValue(item, secrets));
   if (value && typeof value === "object") {
@@ -74,23 +74,18 @@ function redactText(value: string, secrets: readonly string[]): string {
     .reduce((safe, secret) => safe.split(secret).join("<credential>"), value);
 }
 
-function credentialLike(name: string): boolean {
+export function credentialLike(name: string): boolean {
   const compact = name.toLowerCase().replace(/[-_]/g, "");
   return compact === "password" || compact === "privatekey" || compact.endsWith("secret") || compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
 }
 
-function bodyCredentialLike(name: string): boolean {
-  const compact = name.toLowerCase().replace(/[-_]/g, "");
-  return credentialLike(name) || compact === "password" || compact.endsWith("secret") || compact === "privatekey";
+// A tag nobody holds the key for is not evidence: the no-key form recorded one constant
+// for every credential. withFetchTrace mints a key when the caller shares none.
+function credentialTag(value: string, comparisonKey: string): string {
+  return `<credential:${createHmac("sha256", comparisonKey).update(value).digest("hex")}>`;
 }
 
-function credentialTag(value: string, comparisonKey?: string, knownSafe?: string): string {
-  return comparisonKey
-    ? `<credential:${createHmac("sha256", comparisonKey).update(value).digest("hex")}>`
-    : knownSafe !== undefined && knownSafe !== value ? knownSafe : "<credential:mismatch>";
-}
-
-function canonicalCredential(value: unknown): string {
+export function canonicalCredential(value: unknown): string {
   if (value === undefined) return "undefined";
   if (typeof value === "bigint") return `bigint:${value.toString()}`;
   if (Array.isArray(value)) return `[${value.map(canonicalCredential).join(",")}]`;
@@ -100,9 +95,9 @@ function canonicalCredential(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function redactValue(value: unknown, secrets: readonly string[], comparisonKey?: string, key?: string): unknown {
-  if (key && bodyCredentialLike(key)) {
-    return credentialTag(canonicalCredential(value), comparisonKey, typeof value === "string" ? redactText(value, secrets) : undefined);
+export function redactValue(value: unknown, secrets: readonly string[], comparisonKey: string, key?: string): unknown {
+  if (key && credentialLike(key)) {
+    return credentialTag(canonicalCredential(value), comparisonKey);
   }
   if (typeof value === "string") return redactText(value, secrets);
   if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets, comparisonKey));
@@ -112,16 +107,16 @@ function redactValue(value: unknown, secrets: readonly string[], comparisonKey?:
   return value;
 }
 
-function redactHeaders(headers: Record<string, string>, secrets: readonly string[], comparisonKey?: string): Record<string, string> {
+export function redactHeaders(headers: Record<string, string>, secrets: readonly string[], comparisonKey: string): Record<string, string> {
   return Object.fromEntries(Object.entries(headers).map(([key, value]) => {
     const safe = redactText(value, secrets);
     const sensitive = /^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || credentialLike(key);
     if (!sensitive) return [key, safe];
-    return [key, credentialTag(value, comparisonKey, safe)];
+    return [key, credentialTag(value, comparisonKey)];
   }));
 }
 
-function redactUrl(raw: string, secrets: readonly string[], comparisonKey?: string, pathTemplate?: string): string {
+export function redactUrl(raw: string, secrets: readonly string[], comparisonKey: string, pathTemplate?: string): string {
   try {
     const url = new URL(raw);
     if (pathTemplate) {
@@ -140,7 +135,7 @@ function redactUrl(raw: string, secrets: readonly string[], comparisonKey?: stri
           // Keep redacting the secret path slot even when the wire URL contains a
           // malformed percent escape. Falling back to the raw URL leaks the slot.
         }
-        actual[actualIndex] = credentialTag(decoded, comparisonKey, redactText(decoded, secrets));
+        actual[actualIndex] = credentialTag(decoded, comparisonKey);
       }
       url.pathname = actual.join("/");
     }
@@ -149,7 +144,7 @@ function redactUrl(raw: string, secrets: readonly string[], comparisonKey?: stri
       url.searchParams.delete(key);
       for (const value of values) {
         url.searchParams.append(key, credentialLike(key)
-          ? credentialTag(value, comparisonKey, redactText(value, secrets))
+          ? credentialTag(value, comparisonKey)
           : redactText(value, secrets));
       }
     }
@@ -200,10 +195,13 @@ function omittedResponseBody(response: Response): Record<string, unknown> | unde
   const tooLarge = declaredLength !== undefined && Number.isFinite(declaredLength) && declaredLength > 1_048_576;
   const unknownBinaryLength = !contentType.toLowerCase().includes("json") && declaredLength === undefined;
   if (streaming || tooLarge || unknownBinaryLength) {
+    // The key is absent, not undefined, when the wire declared no length: the Python
+    // recorder writes the same object and an undefined-valued key is not the same JSON.
+    const known = declaredLength !== undefined && Number.isFinite(declaredLength);
     return {
-      bytes: declaredLength !== undefined && Number.isFinite(declaredLength) ? declaredLength : undefined,
       contentType: contentType || "application/octet-stream",
       omitted: streaming ? "stream" : "unbuffered",
+      ...(known ? { bytes: declaredLength } : {}),
     };
   }
   return undefined;
@@ -212,7 +210,7 @@ function omittedResponseBody(response: Response): Record<string, unknown> | unde
 async function parseResponse(response: Response): Promise<unknown> {
   const contentType = response.headers.get("content-type") ?? "";
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (contentType.includes("json")) {
+  if (contentType.toLowerCase().includes("json")) {
     try {
       return bytes.length ? JSON.parse(bytes.toString("utf8")) : undefined;
     } catch {
@@ -241,7 +239,7 @@ export async function canonicalRequestBody(request: Request): Promise<unknown> {
 export async function withFetchTrace<T>(run: () => Promise<T>, options: FetchTraceOptions = {}): Promise<FetchTraceResult<T>> {
   const traces: WireTrace[] = [];
   const secrets = options.secrets ?? [];
-  const comparisonKey = options.comparisonKey;
+  const comparisonKey = options.comparisonKey ?? randomBytes(32).toString("hex");
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: FetchInput, init?: RequestInit) => {
     const started = Date.now();
@@ -269,7 +267,7 @@ export async function withFetchTrace<T>(run: () => Promise<T>, options: FetchTra
         requestHeaders,
         requestBody,
         status: response.status,
-        responseHeaders: redactHeaders(headerRecord(response.headers), secrets),
+        responseHeaders: redactHeaders(headerRecord(response.headers), secrets, comparisonKey),
         responseBody: redactPublicValue(omitted ?? await parseResponse(response.clone()), secrets),
         ms: Date.now() - started,
       });

@@ -6,12 +6,15 @@ import { buyerImpact, type Severity } from "./severity.js";
 import {
   defaultRegistryPath,
   formatSurfaceLag,
+  lagLabel,
   loadRegistry,
   matchingRegistryPackages,
   surfaceLag,
   type SurfaceLag,
 } from "./adapt.js";
 import { redactValue, secretsFrom } from "./redact.js";
+import { omissionLine } from "./adapter.js";
+import { splitWaivedOmissions } from "./overlay.js";
 
 export interface TrustProbe {
   operationId: string;
@@ -35,6 +38,8 @@ export interface TrustReport {
   probed: TrustProbe[];
   findings: TrustFinding[];
   surfaceLag: SurfaceLag[];
+  /** Omissions the overlay waived so trust could run at all. */
+  waivedOmissions?: string[];
   verdict: string;
   lines: string[];
 }
@@ -94,7 +99,7 @@ function failedGetReason(failed: TrustProbe[]): string {
 
 export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag" | "probed">): string {
   const blocking = report.findings.filter((item) => item.severity !== "informational");
-  const lag = report.surfaceLag.filter((item) => item.uncovered.length);
+  const lag = report.surfaceLag.filter((item) => item.mapping !== "unavailable" && item.uncovered.length);
   const failed = report.probed.filter((item) => !item.ok);
   if (blocking.length) {
     return `The spec does not match live GET on ${blocking.length} point${blocking.length === 1 ? "" : "s"}. Do not treat the spec as a complete claim.`;
@@ -113,8 +118,15 @@ export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag"
 
 export async function runTrust(
   ir: ApiIR,
-  options: { baseUrl: string; token?: string; limit?: number; registry?: string },
+  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[] },
 ): Promise<TrustReport> {
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) {
+    throw new Error([
+      "trust refuses an incomplete IR:",
+      ...refused.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const steps = trustGets(ir, options.limit);
   const http = steps.length
     ? await runHttp(ir, steps, { baseUrl: options.baseUrl, token: options.token })
@@ -146,6 +158,7 @@ export async function runTrust(
     probed,
     findings,
     surfaceLag: surfaceLags,
+    ...(waived.length ? { waivedOmissions: waived.map(omissionLine) } : {}),
     verdict: "",
     lines: [],
   };
@@ -166,6 +179,13 @@ export function formatTrust(report: TrustReport): string {
     report.verdict,
     "",
   ];
+  if (report.waivedOmissions?.length) {
+    lines.push("Waived omissions, named by overlay waiveOmissions. Trust ran without them");
+    for (const row of report.waivedOmissions) {
+      lines.push(`  waived ${row}`);
+    }
+    lines.push("");
+  }
   if (report.findings.length) {
     lines.push("Spec vs wire");
     for (const finding of report.findings.slice(0, 12)) {
@@ -175,7 +195,11 @@ export function formatTrust(report: TrustReport): string {
   }
   if (report.surfaceLag.length) {
     for (const lag of report.surfaceLag) {
-      lines.push(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`);
+      lines.push(
+        lag.mapping === "unavailable"
+          ? `published client mapping unavailable (${lagLabel(lag)}): ${lag.reason}`
+          : `published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`,
+      );
     }
     lines.push("");
   }
@@ -197,6 +221,13 @@ export function writeTrustFolder(out: string, report: TrustReport, token?: strin
     `GET probes: ${safe.probed.length}`,
     `Spec-vs-wire findings: ${safe.findings.length}`,
     "",
+    ...(safe.waivedOmissions?.length
+      ? [
+        "Waived omissions, named by overlay waiveOmissions. Trust ran without them:",
+        ...safe.waivedOmissions.map((row) => `- ${row}`),
+        "",
+      ]
+      : []),
     "This folder is for the integrator. It does not require an account.",
     "Only GET was sent. Tokens are not written here.",
     "",
@@ -227,11 +258,16 @@ function renderTrustHtml(report: TrustReport): string {
     .map((item) => `<li><strong>${escape(item.severity)}</strong> ${escape(item.step)}: ${escape(item.cause)}</li>`)
     .join("");
   const lags = report.surfaceLag
-    .map((lag) => `<li>${escape(lag.package)} covers ${lag.covered} of ${lag.total}</li>`)
+    .map((lag) =>
+      lag.mapping === "unavailable"
+        ? `<li>${escape(lagLabel(lag))} mapping unavailable: ${escape(lag.reason)}</li>`
+        : `<li>${escape(lagLabel(lag))} covers ${lag.covered} of ${lag.total}</li>`,
+    )
     .join("");
   const probes = report.probed
     .map((row) => `<tr><td>GET</td><td>${escape(row.path)}</td><td>${row.status ?? ""}</td><td>${row.ok ? "ok" : "fail"}</td></tr>`)
     .join("");
+  const waived = (report.waivedOmissions ?? []).map((row) => `<li>${escape(row)}</li>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -252,6 +288,7 @@ function renderTrustHtml(report: TrustReport): string {
     <h1>${escape(report.name)}</h1>
     <p>${escape(report.verdict)}</p>
     <p class="muted">${escape(report.baseUrl)} · GET only · tokens are not written</p>
+    ${waived ? `<h2>Waived omissions</h2><p class="muted">Named by overlay waiveOmissions. Trust ran without them.</p><ul>${waived}</ul>` : ""}
     <h2>Probes</h2>
     <table><thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Result</th></tr></thead><tbody>${probes}</tbody></table>
     <h2>Spec vs wire</h2>

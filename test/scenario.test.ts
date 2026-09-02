@@ -38,6 +38,14 @@ scenarios:
     expect(doc.scenarios[0]?.steps[0]?.expect?.status).toBe(404);
   });
 
+  it("refuses stable ids that are not unique nonempty strings", () => {
+    expect(() => parseScenarioDoc("scenarios:\n  - id: 1\n    name: numeric\n    steps: []\n"))
+      .toThrow(/id must be a nonempty string/);
+    expect(() => parseScenarioDoc(
+      "scenarios:\n  - name: repeat\n    steps:\n      - id: same\n        operation: getCustomer\n      - id: same\n        operation: getCustomer\n",
+    )).toThrow(/duplicate step id same/);
+  });
+
   it("reads a list item field when the capture path assumed a bare array", () => {
     expect(captureValue({ results: [{ title: "Home" }] }, "$.0.title")).toBe("Home");
     expect(captureValue({ results: [{ title: "Home" }] }, "$.0.id")).toBeUndefined();

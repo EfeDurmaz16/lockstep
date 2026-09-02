@@ -128,9 +128,13 @@ export function sliceIr(ir: ApiIR, prefer: string[] = [], maxOps = SLICE_MAX_OPS
     picked.push({ ...resource, operations: keep });
     ops += keep.length;
   }
+  const keptPaths = new Set(picked.flatMap((resource) => resource.operations.map((op) => op.path)));
+  const omitted = (ir.omitted ?? []).filter((row) => keptPaths.has(row.path));
+  const { omitted: _fullSpecOmitted, ...rest } = ir;
   return {
-    ...ir,
+    ...rest,
     resources: picked,
+    ...(omitted.length ? { omitted } : {}),
     source: { ...ir.source, operationCount: ops, pathCount: picked.reduce((n, resource) => n + new Set(resource.operations.map((op) => op.path)).size, 0) },
   };
 }

@@ -4,6 +4,7 @@ import {
   operationRef,
   operationsOf,
   type ApiIR,
+  type Omission,
   type Operation,
   type Resource,
   type Schema,
@@ -13,6 +14,9 @@ import type { Scenario } from "./scenario.js";
 import { asObject, resolveSchema } from "./schema.js";
 import { runHttp, type Step } from "./harness.js";
 import { startReferenceServer } from "./serve.js";
+import { omissionLine } from "./adapter.js";
+import { omissionKey, splitWaivedOmissions } from "./overlay.js";
+import { pathForNaming } from "./shape.js";
 
 export type ImpactKind = "breaking" | "warning" | "safe";
 
@@ -33,7 +37,9 @@ export type ChangeCategory =
   | "field-removed"
   | "field-added"
   | "error-status-removed"
-  | "error-status-added";
+  | "error-status-added"
+  | "omitted-removed"
+  | "omitted-changed";
 
 export interface SurfaceHit {
   surface: "sdk.ts" | "sdk.py" | "sdk.go" | "cli" | "mcp" | "docs" | "skills" | "scenarios";
@@ -64,13 +70,74 @@ export interface ImpactReport {
   observedGone: number;
   specAhead: number;
   observeTarget?: "reference" | "live";
+  /** Omissions neither IR could model and the overlay did not waive. The comparison ran without them. */
+  omitted?: string[];
+  /** Omissions the overlay waived. Named so the reader knows what was accepted. */
+  waived?: string[];
   changes: Change[];
 }
 
-export interface ObserveOptions {
+export interface DiffOptions {
+  waiveOmissions?: string[];
+}
+
+export interface ObserveOptions extends DiffOptions {
   baseUrl?: string;
   token?: string;
   headers?: Record<string, string>;
+}
+
+/**
+ * diff is predicted and exits 0, so an omission never refuses it. Every
+ * omission is named in the report: waived ones as accepted by the overlay,
+ * the rest as operations this comparison could not read.
+ */
+function splitDiffOmissions(before: ApiIR, after: ApiIR, waive?: string[]): { omitted: string[]; waived: string[] } {
+  const beforeSplit = splitWaivedOmissions(before.omitted, waive);
+  const afterSplit = splitWaivedOmissions(after.omitted, waive);
+  const name = (side: "before" | "after") => (row: Omission) => `${side}: ${omissionLine(row)}`;
+  return {
+    omitted: [...beforeSplit.refused.map(name("before")), ...afterSplit.refused.map(name("after"))],
+    waived: [...beforeSplit.waived.map(name("before")), ...afterSplit.waived.map(name("after"))],
+  };
+}
+
+/** An omitted operation still names a spec promise. Its removal or change must not vanish from the diff. */
+function diffOmitted(before: ApiIR, after: ApiIR, changes: Change[]): void {
+  const afterOmitted = new Map((after.omitted ?? []).map((row) => [omissionKey(row), row] as const));
+  const afterOpKeys = new Set(ops(after).map((op) => `${op.method.toUpperCase()} ${op.path}`));
+  const afterOpPaths = new Set(ops(after).map((op) => op.path));
+  // Omissions keep the spec's raw path; modeled ops route on the wire path (no # or ?).
+  const wirePath = (path: string) => pathForNaming(path) || "/";
+  for (const row of before.omitted ?? []) {
+    const key = omissionKey(row);
+    const match = afterOmitted.get(key);
+    if (match) {
+      if (match.reason !== row.reason) {
+        push(changes, {
+          kind: "warning",
+          category: "omitted-changed",
+          path: key,
+          before: row.reason,
+          after: match.reason,
+          surfaces: [],
+        });
+      }
+      continue;
+    }
+    const modeled = row.method
+      ? afterOpKeys.has(`${row.method.toUpperCase()} ${wirePath(row.path)}`)
+      : afterOpPaths.has(wirePath(row.path));
+    if (modeled) continue;
+    // The spec promised the operation even though the compiler could not model it. Dropping it breaks callers.
+    push(changes, {
+      kind: "breaking",
+      category: "omitted-removed",
+      path: key,
+      before: row.reason,
+      surfaces: [],
+    });
+  }
 }
 
 function resolve(schema: Schema, schemas: Record<string, Schema>, seen = new Set<string>()): Schema {
@@ -286,8 +353,15 @@ function compareSchemas(
   }
 }
 
-export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []): ImpactReport {
+export function diffIr(
+  before: ApiIR,
+  after: ApiIR,
+  scenarios: Scenario[] = [],
+  options: DiffOptions = {},
+): ImpactReport {
+  const { omitted, waived } = splitDiffOmissions(before, after, options.waiveOmissions);
   const changes: Change[] = [];
+  diffOmitted(before, after, changes);
   if (before.auth !== after.auth) {
     push(changes, {
       kind: before.auth === "none" || after.auth !== "none" ? "breaking" : "warning",
@@ -416,7 +490,9 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
   const unique: Change[] = [];
   const seen = new Map<string, Change>();
   for (const change of changes) {
-    const key = `${change.kind}:${change.category}:${change.path.split(".").at(-1)}:${JSON.stringify(change.before)}:${JSON.stringify(change.after)}`;
+    // Omitted changes are keyed by "METHOD /path"; a dotted path like /a.json must not collapse into /b.json.
+    const pathKey = change.category.startsWith("omitted-") ? change.path : change.path.split(".").at(-1);
+    const key = `${change.kind}:${change.category}:${pathKey}:${JSON.stringify(change.before)}:${JSON.stringify(change.after)}`;
     const existing = seen.get(key);
     if (existing) {
       existing.operationId = preferOperationId(after, change.category, existing.operationId, change.operationId);
@@ -442,6 +518,8 @@ export function diffIr(before: ApiIR, after: ApiIR, scenarios: Scenario[] = []):
     observedFailures: 0,
     observedGone: 0,
     specAhead: 0,
+    ...(omitted.length ? { omitted } : {}),
+    ...(waived.length ? { waived } : {}),
     changes: unique,
   };
 }
@@ -611,7 +689,7 @@ export async function observeDiff(
   scenarios: Scenario[] = [],
   options: ObserveOptions = {},
 ): Promise<ImpactReport> {
-  const predicted = diffIr(before, after, scenarios);
+  const predicted = diffIr(before, after, scenarios, { waiveOmissions: options.waiveOmissions });
   if (options.baseUrl) return observeLive(predicted, before, after, options, scenarios);
   const server = await startReferenceServer(after);
   const failed = new Set<string>();
@@ -786,7 +864,19 @@ export function formatImpact(report: ImpactReport): string {
   }
   lines.push(`| warning | ${report.warning} |`);
   lines.push(`| safe | ${report.safe} |`);
+  if (report.omitted?.length) lines.push(`| omitted operations | ${report.omitted.length} |`);
+  if (report.waived?.length) lines.push(`| waived omissions | ${report.waived.length} |`);
   lines.push(``);
+  if (report.omitted?.length) {
+    lines.push(`Omitted operations the compiler could not model. The comparison ran without them; name them in overlay waiveOmissions to accept that:`);
+    for (const row of report.omitted) lines.push(`- ${row}`);
+    lines.push(``);
+  }
+  if (report.waived?.length) {
+    lines.push(`Waived omissions, named by overlay waiveOmissions. The comparison ran without them:`);
+    for (const row of report.waived) lines.push(`- ${row}`);
+    lines.push(``);
+  }
   for (const change of report.changes) {
     const surfaces = [...new Set(change.surfaces.map((hit) => hit.surface))].join(", ");
     const mark = change.observed

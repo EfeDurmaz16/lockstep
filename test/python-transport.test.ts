@@ -82,23 +82,23 @@ describe("generated Python transport", () => {
     });
     const { dir, className } = writeKit("inventory.json", source);
     const generated = readFileSync(join(dir, "sdk.py"), "utf8");
-    expect(generated).toMatch(/def list\([^)]*\) -> list\[[A-Za-z]+ResponseModel\]:/);
+    expect(generated).toMatch(/def list\([^)]*\) -> [^:]*list\[[A-Za-z]+ResponseModel\][^:]*:/);
     expect(generated).toMatch(/def listWidgets\([^)]*\) -> ApiResponse\[list\[/);
     const server = await listen((_request, response) => {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify([{ id: "w1", count: "7" }]));
+      response.end(JSON.stringify([{ id: "w1", count: 7 }]));
     });
     try {
       const result = await runPython(dir, `
 import asyncio
 import sdk
 
-client = sdk.${className}(${JSON.stringify(server.url)})
+client = sdk.${className}(${JSON.stringify(server.url)}, validate=True)
 sync_items = client.widgets.list()
 raw = client.with_raw_response.widgets.list()
 
 async def run_async():
-    async with sdk.Async${className}(${JSON.stringify(server.url)}) as client:
+    async with sdk.Async${className}(${JSON.stringify(server.url)}, validate=True) as client:
         values = await client.widgets.list()
         return {"type": type(values[0]).__name__, "count": values[0].count}
 
@@ -122,7 +122,7 @@ print(json.dumps({
         sync: { type: "WidgetsListResponseModel", count: 7 },
         raw: { type: "WidgetsListResponseModel", count: 7 },
         async: { type: "WidgetsListResponseModel", count: 7 },
-        strict_error: "ValidationError",
+        strict_error: null,
       });
     } finally {
       await server.close();
@@ -169,13 +169,13 @@ async def run_async():
     raw = await client.with_raw_response.customers.get("c1")
     await client.aclose()
     await client.aclose()
-    result = {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data.id, "close_calls": transport.close_calls}
+    result = {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data["id"], "close_calls": transport.close_calls}
     await transport.aclose()
     return result
 
 async_result = asyncio.run(run_async())
 print(json.dumps({
-    "sync": {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data.id, "close_calls": sync_transport.close_calls},
+    "sync": {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data["id"], "close_calls": sync_transport.close_calls},
     "async": async_result,
 }))
 sync_transport.close()

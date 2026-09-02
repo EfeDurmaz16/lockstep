@@ -1,8 +1,8 @@
-import { spawnPython } from "./python-floor.js";
-import { createHmac, randomBytes } from "node:crypto";
+import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import {
@@ -17,16 +17,15 @@ import {
   type Operation,
   type Schema,
 } from "./ir.js";
-import { buildSurfacePlan, nsPagerName, validateValue, type SurfaceOperationPlan, type SurfacePlan } from "./generate.js";
+import { buildSurfacePlan, isPageable, nsPagerName, validateValue, type SurfaceOperationPlan, type SurfacePlan } from "./generate.js";
 import { dispatchParams } from "./schema.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
-import { jsIdent } from "./ident.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
 import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
-import { canonicalRequestBody, withFetchTrace, type WireTrace } from "./wire.js";
+import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactValue as redactWireValue, withFetchTrace, type WireTrace } from "./wire.js";
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
@@ -39,6 +38,11 @@ const HARNESS_CLASS_RE =
   /importerror|modulenotfounderror|cannot load|no adapter|empty adapter|did not execute|does not define class|no classes/i;
 const HARNESS_DID_NOT_RUN_RE =
   /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i;
+// A published client that refuses to run because Lockstep handed it no credential never
+// reached HTTP, so it is not evidence about the API. Only consulted when the client left
+// no wire trace at all, so a real 401 body still reads as a client answer.
+const HARNESS_NO_CREDENTIAL_RE =
+  /(?:provide|missing|no|without)\s+\W?(?:token|api[ _-]?key|apikey|credential)|(?:token|api[ _-]?key|apikey|credential)\b[^\n]{0,40}(?:is required|are required|must be set|not provided|is missing)/i;
 
 const WIRE_COMPARISON_KEY = randomBytes(32).toString("hex");
 
@@ -70,42 +74,20 @@ export interface RunOptions {
   surfacePlan?: SurfacePlan;
 }
 
-const SAFE_PYTHON_ENV = [
-  "PATH",
-  "HOME",
-  "TMPDIR",
-  "TMP",
-  "TEMP",
-  "LANG",
-  "LC_ALL",
-  "TZ",
-  "CI",
-  "NO_COLOR",
-  "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
-  "UV_CACHE_DIR",
-  "UV_PYTHON_INSTALL_DIR",
-  "UV_PYTHON_PREFERENCE",
-  "SystemRoot",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
-] as const;
+function pathInside(root: string, candidate: string): boolean {
+  const rel = relative(resolve(root), resolve(candidate));
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
+}
 
-function isolatedPythonEnv(options: RunOptions): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const name of SAFE_PYTHON_ENV) {
-    const value = process.env[name];
-    if (value !== undefined) env[name] = value;
+function pythonImportRoots(sdkPath: string, options: RunOptions): string[] {
+  if (!options.pythonIsolated) return [dirname(sdkPath)];
+  if (!options.pythonPath) return [];
+  const roots = [options.pythonPath];
+  const adapterDir = dirname(sdkPath);
+  if (pathInside(options.pythonPath, adapterDir) && resolve(adapterDir) !== resolve(options.pythonPath)) {
+    roots.unshift(adapterDir);
   }
-  return {
-    ...env,
-    PYTHONDONTWRITEBYTECODE: "1",
-    PYTHONNOUSERSITE: "1",
-    PYTHONPATH: options.pythonPath ?? "",
-    LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
-    LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY,
-  };
+  return roots;
 }
 
 export interface RequestTrace {
@@ -174,8 +156,11 @@ export function asRunOptions(baseUrlOrOptions: string | RunOptions): RunOptions 
   return typeof baseUrlOrOptions === "string" ? { baseUrl: baseUrlOrOptions } : baseUrlOrOptions;
 }
 
-function shouldWalk(op: Operation, step: Step): boolean {
-  return Boolean(step.walkPages && step.walkPages > 0 && op.method === "get" && (op.kind === "list" || op.pagination));
+function shouldWalk(api: ApiIR, op: Operation, step: Step): boolean {
+  // isPageable is the generator's own answer to "does this operation get a pager".
+  // Expecting a walk the generated surface was never given is the harness marking
+  // its own gap as a client mismatch.
+  return Boolean(step.walkPages && step.walkPages > 0 && op.method === "get" && isPageable(op, api.schemas));
 }
 
 async function walkGeneratedListAll(
@@ -339,7 +324,6 @@ function authHeaders(api: ApiIR, op: Operation, options: RunOptions, hasBody: bo
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
-    ...options.headers,
   };
   for (const { name, scheme: auth } of authSchemesForOperation(api, op)) {
     // An AND requirement may carry distinct secrets per scheme; the single token
@@ -359,6 +343,9 @@ function authHeaders(api: ApiIR, op: Operation, options: RunOptions, hasBody: bo
       headers.authorization = token.includes(" ") ? token : `Bearer ${token}`;
     }
   }
+  // A caller header outranks the token here because it outranks it in the generated
+  // client too. Two precedence rules would compare two differently configured requests.
+  for (const [key, value] of Object.entries(options.headers ?? {})) headers[key.toLowerCase()] = value;
   // multipart bodies carry their own boundary Content-Type set by fetch/FormData, so we leave it
   // unset here; runHttp records the one fetch actually produced.
   if (hasBody && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
@@ -400,7 +387,8 @@ export async function runHttp(
       const cookies = Object.entries(step.cookies ?? {})
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
-      if (cookies.length) headers.cookie = cookies.join("; ");
+      // Append: a cookie-borne API key already lives in headers.cookie.
+      if (cookies.length) headers.cookie = [headers.cookie, ...cookies].filter(Boolean).join("; ");
     }
     if (op.bodyEncoding === "multipart") {
       for (const key of Object.keys(headers)) {
@@ -437,7 +425,7 @@ export async function runHttp(
         value = (value as { data?: Record<string, unknown> }).data?.[op.graphql.field];
       }
       const walk =
-        response.ok && shouldWalk(op, step)
+        response.ok && shouldWalk(api, op, step)
           ? await walkPagesFrom(url.toString(), value, {
               maxPages: step.walkPages,
               itemsPath: op.pagination?.itemsPath,
@@ -529,104 +517,21 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   }, requestSecrets(options), op.path);
 }
 
-function requestCredentialLike(name: string): boolean {
-  const compact = name.toLowerCase().replace(/[-_]/g, "");
-  return compact === "password" || compact === "privatekey" || compact.endsWith("secret") ||
-    compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
-}
-
 /** Every secret the run may put on the wire: the compatibility token plus named credentials. */
 function requestSecrets(options: RunOptions): string[] {
   return [options.token, ...Object.values(options.credentials ?? {})].filter((value): value is string => Boolean(value));
 }
 
-function redactRequestText(value: string, token?: string | string[]): string {
-  let out = value;
-  for (const secret of Array.isArray(token) ? token : token ? [token] : []) {
-    if (secret) out = out.split(secret).join("<credential>");
-  }
-  return out;
-}
-
-function requestCredentialTag(value: string): string {
-  return `<credential:${createHmac("sha256", WIRE_COMPARISON_KEY).update(value).digest("hex")}>`;
-}
-
-function canonicalRequestCredential(value: unknown): string {
-  if (value === undefined) return "undefined";
-  if (typeof value === "bigint") return `bigint:${value.toString()}`;
-  if (Array.isArray(value)) return `[${value.map(canonicalRequestCredential).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, item]) => `${JSON.stringify(name)}:${canonicalRequestCredential(item)}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-function redactRequestValue(value: unknown, token?: string | string[], key?: string): unknown {
-  if (key && requestCredentialLike(key)) {
-    return requestCredentialTag(canonicalRequestCredential(value));
-  }
-  if (typeof value === "string") return redactRequestText(value, token);
-  if (Array.isArray(value)) return value.map((item) => redactRequestValue(item, token));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([childKey, item]) => [childKey, redactRequestValue(item, token, childKey)]));
-  }
-  return value;
-}
-
-function redactRequestUrl(raw: string, token?: string | string[], pathTemplate?: string): string {
-  try {
-    const url = new URL(raw);
-    if (pathTemplate) {
-      const actual = url.pathname.split("/");
-      const template = pathTemplate.split("/");
-      const start = actual.length - template.length;
-      for (let index = 0; index < template.length; index += 1) {
-        const match = /^\{([^}]+)\}$/.exec(template[index] ?? "");
-        const actualIndex = start + index;
-        if (!match || actualIndex < 0 || !requestCredentialLike(match[1]!)) continue;
-        const segment = actual[actualIndex] ?? "";
-        let decoded = segment;
-        try {
-          decoded = decodeURIComponent(segment);
-        } catch {
-          // A malformed escape must not make the whole URL redaction fall back to
-          // the raw URL. Tag the encoded segment itself instead.
-        }
-        actual[actualIndex] = requestCredentialTag(decoded);
-      }
-      url.pathname = actual.join("/");
-    }
-    for (const key of [...url.searchParams.keys()]) {
-      const values = url.searchParams.getAll(key);
-      url.searchParams.delete(key);
-      for (const value of values) url.searchParams.append(
-        key,
-        requestCredentialLike(key) ? requestCredentialTag(value) : redactRequestText(value, token),
-      );
-    }
-    return redactRequestText(url.toString(), token);
-  } catch {
-    return redactRequestText(raw, token);
-  }
-}
-
-function redactRequestHeaders(headers: Record<string, string>, token?: string | string[]): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers).map(([key, value]) => {
-    const safe = redactRequestText(value, token);
-    const sensitive = /^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key);
-    if (!sensitive) return [key, safe];
-    return [key, requestCredentialTag(value)];
-  }));
-}
-
 function redactRequestTrace(request: RequestTrace, token?: string | string[], pathTemplate?: string): RequestTrace {
+  // One redactor for the recorded wire and for the request trace. A second copy is a
+  // second answer to "is this a credential", and the weaker copy is the one that leaks.
+  const secrets = Array.isArray(token) ? token : token ? [token] : [];
   return {
     ...request,
-    url: redactRequestUrl(request.url, token, pathTemplate),
-    headers: redactRequestHeaders(request.headers, token),
-    query: redactRequestValue(request.query, token) as Record<string, string> | undefined,
-    body: redactRequestValue(request.body, token),
+    url: redactUrl(request.url, secrets, WIRE_COMPARISON_KEY, pathTemplate),
+    headers: redactHeaders(request.headers, secrets, WIRE_COMPARISON_KEY),
+    query: redactWireValue(request.query, secrets, WIRE_COMPARISON_KEY) as Record<string, string> | undefined,
+    body: redactWireValue(request.body, secrets, WIRE_COMPARISON_KEY),
   };
 }
 
@@ -681,10 +586,7 @@ export async function runTs(
           ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step)
           : route
           ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers, cookies: step.cookies }, options.callStyle ?? "lockstep")
-          : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[
-              surfacePlan.operations.find((row) => row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path)?.raw.ts
-                ?? (typeof (client as Record<string, unknown>)[step.operationId] === "function" ? step.operationId : jsIdent(step.operationId))
-            ]!(
+          : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[surfaceOperation(surfacePlan, op).raw.ts]!(
               ...[
                 ...op.pathParams.map((p) => step.args[p.name]),
                 ...(op.body ? [step.body] : []),
@@ -698,7 +600,7 @@ export async function runTs(
       const wire = traces[0];
       let walk: PageWalk | undefined;
       let walkError: string | undefined;
-      if (shouldWalk(op, step)) {
+      if (shouldWalk(api, op, step)) {
         try {
           walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, op, step, surfacePlan);
         } catch (error) {
@@ -764,6 +666,7 @@ export async function runPython(
   baseUrlOrOptions: string | RunOptions,
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
+  const importRoots = pythonImportRoots(sdkPath, options);
   const operations = operationsOf(api);
   const routeMap = Object.fromEntries(
     routesFromIr(api).flatMap((route, index) => {
@@ -785,8 +688,8 @@ export async function runPython(
   );
   const script = `
 import asyncio, importlib.util, inspect, json, os, sys
+${[...importRoots].reverse().map((root) => `sys.path.insert(0, ${JSON.stringify(root)})`).join("\n")}
 ${PYTHON_WIRE_PRELUDE}
-sys.path.insert(0, ${JSON.stringify(dirname(sdkPath))})
 _spec = importlib.util.spec_from_file_location("lockstep_published_client", ${JSON.stringify(sdkPath)})
 if _spec is None or _spec.loader is None:
     raise ImportError(${JSON.stringify(`cannot load ${sdkPath}`)})
@@ -811,7 +714,9 @@ if Client is None:
 payload = json.loads(sys.stdin.read())
 steps = payload["steps"]
 client_headers = payload.get("headers") or {}
-token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or ""
+# No token means None, never "". A published client that formats every non-None token
+# into a header sends "Bearer " and dies inside its transport, and that reads as an SDK defect.
+token = os.environ.get("LOCKSTEP_CLIENT_TOKEN") or None
 client_params = inspect.signature(Client).parameters
 client_kwargs = {}
 if "headers" in client_params:
@@ -868,12 +773,17 @@ def generated_semantic(route, step):
         kwargs[body_plan["name"]] = _mod.JSON_NULL if body is None and body_plan.get("nullableBody") else body
     for group, values in (
         (inputs["query"], step.get("query") or {}),
-        (inputs["headers"], step.get("headers") or {}),
         (inputs["cookies"], step.get("cookies") or {}),
     ):
         for field in group:
             if field["wire"] in values:
                 kwargs[field["name"]] = values[field["wire"]]
+    # Header names are case-insensitive on the wire, so a scenario spelling
+    # differs harmlessly on the HTTP and TS paths; match the plan the same way.
+    lowered_headers = {str(key).lower(): value for key, value in (step.get("headers") or {}).items()}
+    for field in inputs["headers"]:
+        if field["wire"].lower() in lowered_headers:
+            kwargs[field["name"]] = lowered_headers[field["wire"].lower()]
     for key, value in (step.get("headers") or {}).items():
         if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
             kwargs["idempotency_key"] = value
@@ -1005,6 +915,8 @@ for step in steps:
             payload = dict(args)
             if step.get("query"):
                 payload.update({k: v for k, v in step["query"].items() if v is not None})
+            if step.get("cookies"):
+                payload.update({k: v for k, v in step["cookies"].items() if v is not None})
             if isinstance(body, dict):
                 payload.update(body)
             elif body is not None:
@@ -1054,7 +966,7 @@ print(json.dumps(out, default=as_jsonable))
   writeFileSync(file, script);
   return new Promise((resolve) => {
     const childEnv = options.pythonIsolated
-      ? isolatedPythonEnv(options)
+      ? { ...isolatedPythonEnv({ pythonPath: options.pythonPath, token: options.token }), LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY }
       : {
           ...process.env,
           PYTHONDONTWRITEBYTECODE: "1",
@@ -1297,7 +1209,7 @@ export function compare(
 }
 
 function scrubResponseValue(value: unknown, key?: string): unknown {
-  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key))) {
+  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || credentialLike(key))) {
     return "[REDACTED]";
   }
   // An arbitrary response string can be a credential even when its field name and
@@ -1316,6 +1228,9 @@ function scrubPublicObservation(observation: Observation): Observation {
   return {
     ...safe,
     ...(observation.value !== undefined ? { value: scrubResponseValue(observation.value) } : {}),
+    // Page ids and item fingerprints are response strings. Without this they are the one
+    // response-derived field the public report prints verbatim.
+    ...(observation.walk ? { walk: scrubResponseValue(observation.walk) as typeof observation.walk } : {}),
     ...(safe.response
       ? { response: { ...safe.response, body: scrubResponseValue(observation.response?.body) } }
       : {}),
@@ -1343,7 +1258,7 @@ function scrubPublicMismatch(mismatch: Mismatch): Mismatch {
 }
 
 function scrubDiagnosticValue(value: unknown, key?: string): unknown {
-  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || requestCredentialLike(key))) {
+  if (key && (/^(authorization|proxy-authorization|cookie|set-cookie)$/i.test(key) || credentialLike(key))) {
     return "[REDACTED]";
   }
   if (typeof value === "string") {
@@ -1668,7 +1583,7 @@ export function classifyFindingClass(cause: string, observed?: unknown): Finding
 function clientDidNotRun(observed: Observation): boolean {
   if (observed.wire && observed.wire.length > 0) return false;
   const error = observed.error ?? "";
-  return HARNESS_DID_NOT_RUN_RE.test(error);
+  return HARNESS_DID_NOT_RUN_RE.test(error) || HARNESS_NO_CREDENTIAL_RE.test(error);
 }
 
 export function formatReport(report: ConformanceReport): string {
