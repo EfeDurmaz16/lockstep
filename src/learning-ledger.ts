@@ -120,6 +120,8 @@ export interface LearningScoreReport {
   producerRunSha256: string;
   validatorRunId: string;
   validatorRunSha256: string;
+  /** Whether the two runs are internally consistent over the declared case set.
+   * A pass does not prove the coordinator declared every case it ran. */
   integrity: { verdict: "pass" | "fail"; reasons: string[] };
   counts: Record<LearningClassification, number> & { total: number };
   promotion: {
