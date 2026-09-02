@@ -132,11 +132,11 @@ runnable scenarios, selected CLI --json calls equal the SDK, selected
 direct mcp.ts dispatch calls equal the SDK, and the generated README
 examples block runs. It does not read generate.out or its lockfile.
 
---against probes parameter-free GETs and seeded GET-by-id calls, then
+--against probes every parameter-free GET and seeded GET-by-id calls, then
 compares generated TypeScript, sync Python, and async Python with an
 independent HTTP oracle on covered GETs. No candidates is inconclusive
-without contacting the oracle; no candidate returning an HTTP status
-means the oracle is unreachable. Only a successful response is covered.
+without contacting the oracle. All candidates returning no HTTP status means
+the oracle is unreachable. Only a successful response is covered.
 Every other outcome (an unimplemented route, an auth or rate-limit refusal,
 a server error, a GraphQL error envelope, a transport failure) is recorded
 as an emulator gap: out of the vote, never able to fail the run and never
