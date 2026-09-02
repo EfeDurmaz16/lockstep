@@ -681,6 +681,7 @@ describe("harness named credentials", () => {
         path: url.pathname + url.search,
         apiKey: request.headers["x-api-key"] as string | undefined,
         cookie: request.headers.cookie,
+        ...(request.headers.authorization ? { authorization: request.headers.authorization } : {}),
       });
       json(response);
     });
@@ -688,6 +689,8 @@ describe("harness named credentials", () => {
       const observations = await runHttp(ir, [
         { name: "and", operationId: "getAnd", args: {} },
         { name: "query", operationId: "getQuery", args: {} },
+        // security [{}, { BasicAuth: [] }]: the SDK sends a configured credential, so the baseline must too.
+        { name: "optional", operationId: "getOptional", args: {} },
       ], {
         baseUrl: server.url,
         token: "legacy-token",
@@ -696,6 +699,7 @@ describe("harness named credentials", () => {
       expect(seen).toEqual([
         { path: "/and", apiKey: "header-secret", cookie: "session=cookie-secret" },
         { path: "/query?api_key=legacy-token", apiKey: undefined, cookie: undefined },
+        { path: "/optional", apiKey: undefined, cookie: undefined, authorization: `Basic ${Buffer.from("legacy-token:").toString("base64")}` },
       ]);
       expect(observations.every((row) => row.status === 200)).toBe(true);
       // Named credentials are secrets: none may survive into the recorded traces.

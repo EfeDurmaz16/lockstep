@@ -306,8 +306,11 @@ function encodeRequestBody(body: unknown, bodyEncoding?: string): string | FormD
 function authSchemesForOperation(api: ApiIR, op: Operation): Array<{ name?: string; scheme: AuthScheme }> {
   const requirements = op.authRequirements ?? api.authRequirements;
   if (requirements !== undefined) {
-    if (!requirements.length || requirements.some((alternative) => !alternative.schemes.length)) return [];
-    return requirements[0]!.schemes.flatMap((required) => {
+    // The generated SDK authenticates an optional-auth operation when a credential is
+    // configured, so the HTTP baseline sends the first authenticated alternative too.
+    const alternative = requirements.find((candidate) => candidate.schemes.length);
+    if (!alternative) return [];
+    return alternative.schemes.flatMap((required) => {
       const scheme = api.authSchemes?.[required.name];
       return scheme ? [{ name: required.name, scheme }] : [];
     });
