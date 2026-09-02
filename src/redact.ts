@@ -53,7 +53,7 @@ function redactUnknown(
 ): unknown {
   if (key) {
     const name = key.toLowerCase();
-    if (redactedKeys.has(name) || SENSITIVE_KEY_PATTERN.test(name)) return REDACTED;
+    if (redactedKeys.has(name) || SENSITIVE_KEY_PATTERN.test(name) || secretLikeKey(name)) return REDACTED;
   }
   if (typeof value === "string") return redactString(value, extras);
   if (Array.isArray(value)) {
@@ -67,6 +67,12 @@ function redactUnknown(
     return out;
   }
   return value;
+}
+
+function secretLikeKey(name: string): boolean {
+  const compact = name.toLowerCase().replace(/[-_]/g, "");
+  return compact === "password" || compact === "privatekey" || compact.endsWith("secret") ||
+    compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
 }
 
 export function redactValue(

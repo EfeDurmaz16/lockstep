@@ -570,6 +570,17 @@ export function applyListFilter(
  *  retyped. One predicate for the server, the prediction, and the surfaces. */
 export function encodedBodySurvives(op: Operation, schemas: Record<string, Schema>): boolean {
   if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
+  const hasBinary = (schema: Schema, seen = new Set<Schema>()): boolean => {
+    const resolved = resolveSchema(schema, schemas);
+    if (seen.has(resolved)) return false;
+    seen.add(resolved);
+    if (resolved.kind === "string") return resolved.format === "binary";
+    if (resolved.kind === "array") return resolved.items ? hasBinary(resolved.items, seen) : false;
+    if (resolved.kind === "object") return Object.values(resolved.properties).some((child) => hasBinary(child, new Set(seen)));
+    if (resolved.kind === "union") return resolved.variants.some((child) => hasBinary(child, new Set(seen)));
+    return false;
+  };
+  if (op.body && hasBinary(op.body)) return false;
   return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
 }
 

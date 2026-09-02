@@ -6,7 +6,7 @@ import { goIdent, jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from ".
 import { renderTs, tsPropertyKey, type TypeNode } from "./typenode.js";
 import { generateAdapterPy, generateAdapterTs, omissionLine } from "./adapter.js";
 import { parsePythonFloor, pyOptional, pythonRequires, pyUnion, usesPep604 } from "./python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "./schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, declaredArg, dispatchParams, ENVELOPE_SKIP, listItemsPath, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "./schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./serve.js";
 import { renderCi } from "./ci-workflow.js";
 import { nameOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -143,6 +143,17 @@ function authLabel(api: ApiIR): string {
   }
   if (auth.kind === "basic") return "basic (LOCKSTEP_TOKEN is the key; empty password)";
   return auth.kind;
+}
+
+function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
+  const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
+  const query = new Set<string>();
+  const auth = authOf(api);
+  if (auth.kind === "apiKey" && auth.name) {
+    if (auth.in === "query") query.add(auth.name.toLowerCase());
+    else headers.add(auth.name.toLowerCase());
+  }
+  return { headers: [...headers].sort(), query: [...query].sort() };
 }
 
 function tsApplyAuth(api: ApiIR): string {
@@ -342,8 +353,30 @@ function takeTypeName(reg: TypeRegistry, want: string): string {
   return ident;
 }
 
-function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist): string {
-  if (!expand) {
+interface InputTypeContext {
+  binaryType: string;
+  schemas: Record<string, Schema>;
+  refs?: Set<string>;
+}
+
+function schemaContainsBinary(schema: Schema, schemas: Record<string, Schema>, seen = new Set<string>()): boolean {
+  if (schema.kind === "string") return schema.format === "binary";
+  if (schema.kind === "array") return schemaContainsBinary(schema.items, schemas, seen);
+  if (schema.kind === "object") return Object.values(schema.properties).some((field) => schemaContainsBinary(field, schemas, seen));
+  if (schema.kind === "union") return schema.variants.some((variant) => schemaContainsBinary(variant, schemas, seen));
+  if (schema.kind === "ref") {
+    if (seen.has(schema.name)) return false;
+    const target = schemas[schema.name];
+    if (!target) return false;
+    const next = new Set(seen);
+    next.add(schema.name);
+    return schemaContainsBinary(target, schemas, next);
+  }
+  return false;
+}
+
+function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist, input?: InputTypeContext): string {
+  if (!expand && !(input && schemaContainsBinary(schema, input.schemas))) {
     const named = namedType(schema, aliases);
     if (named) return withTsNull(schema, named);
   }
@@ -351,7 +384,9 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
   let inner = "unknown";
   switch (schema.kind) {
     case "string":
-      inner = schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
+      inner = input && schema.format === "binary"
+        ? input.binaryType
+        : schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
       break;
     case "number":
     case "integer":
@@ -361,7 +396,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
       inner = "boolean";
       break;
     case "array":
-      inner = `Array<${tsType(schema.items, aliases, false, nestHoist(ctx, "Item"))}>`;
+      inner = `Array<${tsType(schema.items, aliases, false, nestHoist(ctx, "Item"), input)}>`;
       break;
     case "object": {
       const entries = Object.entries(schema.properties);
@@ -379,7 +414,7 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
       const fields = entries.map(([key, value]) => {
         const optional = schema.required.includes(key) ? "" : "?";
         const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
-        const field = `  ${tsPropertyKey(key)}${optional}: ${tsType(value, aliases, false, child)};`;
+        const field = `  ${tsPropertyKey(key)}${optional}: ${tsType(value, aliases, false, child, input)};`;
         return `${tsFieldDoc(schema.descriptions?.[key])}${field}`;
       });
       ctx.reg.open.delete(schema);
@@ -392,11 +427,19 @@ function tsType(schema: Schema, aliases: Map<string, string>, expand = false, ho
     }
     case "union":
       // Variants stay inline: a union member has no property name to be named after.
-      inner = schema.variants.map((variant) => tsType(variant, aliases, false, { name: "", reg: ctx.reg })).join(" | ") || "unknown";
+      inner = schema.variants.map((variant) => tsType(variant, aliases, false, { name: "", reg: ctx.reg }, input)).join(" | ") || "unknown";
       break;
-    case "ref":
-      inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
+    case "ref": {
+      const target = input?.schemas[schema.name];
+      if (input && target && !input.refs?.has(schema.name) && schemaContainsBinary(target, input.schemas)) {
+        const refs = new Set(input.refs);
+        refs.add(schema.name);
+        inner = tsType(target, aliases, true, ctx, { ...input, refs });
+      } else {
+        inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
+      }
       break;
+    }
     case "any":
       inner = "unknown";
       break;
@@ -478,15 +521,18 @@ function pyType(
   quoteRefs = false,
   defining?: string,
   hoist?: Hoist,
+  input?: InputTypeContext,
 ): string {
-  if (!expand) {
+  if (!expand && !(input && schemaContainsBinary(schema, input.schemas))) {
     const named = pyNamedType(schema, aliases, pep604, quoteRefs, defining);
     if (named) return withPyNone(schema, named, pep604);
   }
   let inner = "object";
   switch (schema.kind) {
     case "string":
-      inner = schema.enum?.length
+      inner = input && schema.format === "binary"
+        ? input.binaryType
+        : schema.enum?.length
         ? `Literal[${schema.enum.map((value) => JSON.stringify(value)).join(", ")}]`
         : "str";
       break;
@@ -500,7 +546,7 @@ function pyType(
       inner = "bool";
       break;
     case "array":
-      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining, hoist && nestHoist(hoist, "Item"))}]`;
+      inner = `list[${pyType(schema.items, aliases, false, pep604, quoteRefs, defining, hoist && nestHoist(hoist, "Item"), input)}]`;
       break;
     case "object": {
       const entries = Object.entries(schema.properties);
@@ -516,20 +562,27 @@ function pyType(
       }
       const ident = takeTypeName(hoist.reg, hoist.name);
       hoist.reg.open.set(schema, ident);
-      hoist.reg.types.set(ident, pyTypedDict(ident, schema, aliases, pep604, hoist.reg));
+      hoist.reg.types.set(ident, pyTypedDict(ident, schema, aliases, pep604, hoist.reg, input));
       hoist.reg.open.delete(schema);
       inner = quoteIdent(ident, quoteRefs);
       break;
     }
     case "union":
       // Variants stay inline: a union member has no property name to be named after.
-      inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining)), pep604);
+      inner = pyUnion(schema.variants.map((variant) => pyType(variant, aliases, false, pep604, quoteRefs, defining, undefined, input)), pep604);
       break;
     case "ref": {
-      const ident = aliases.get(schema.name);
-      inner = ident === undefined
-        ? UNRESOLVED_REF_TYPE.py
-        : quoteIdent(ident, quoteRefs || ident === defining);
+      const target = input?.schemas[schema.name];
+      if (input && target && !input.refs?.has(schema.name) && schemaContainsBinary(target, input.schemas)) {
+        const refs = new Set(input.refs);
+        refs.add(schema.name);
+        inner = pyType(target, aliases, true, pep604, quoteRefs, defining, hoist, { ...input, refs });
+      } else {
+        const ident = aliases.get(schema.name);
+        inner = ident === undefined
+          ? UNRESOLVED_REF_TYPE.py
+          : quoteIdent(ident, quoteRefs || ident === defining);
+      }
       break;
     }
     case "any":
@@ -550,11 +603,12 @@ function pyTypedDict(
   aliases: Map<string, string>,
   pep604: boolean,
   reg: TypeRegistry,
+  input?: InputTypeContext,
 ): string {
   const entries = Object.entries(schema.properties);
   const classOk = entries.every(([key]) => pyIdent(key) === key);
   const fields = entries.map(([key, value]) => {
-    const ty = pyType(value, aliases, false, pep604, !classOk, undefined, { name: `${ident}${pascalTypeName(key)}`, reg });
+    const ty = pyType(value, aliases, false, pep604, !classOk, undefined, { name: `${ident}${pascalTypeName(key)}`, reg }, input);
     const annotated = schema.required.includes(key) ? ty : `NotRequired[${ty}]`;
     return classOk ? `    ${key}: ${annotated}` : `    ${JSON.stringify(key)}: ${annotated},`;
   });
@@ -889,13 +943,13 @@ function resourceAliasMaps(
     }
   }
   for (const row of rows) {
-    if (isPageable(row.op)) {
+    if (isPageable(row.op, api.schemas)) {
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
       usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
     }
   }
   for (const [ns, nsRows] of usedByNs.entries()) {
-    const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op));
+    const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op, api.schemas));
     if (pageable.length > 1) {
       for (const row of pageable) nsRows.add(nsPagerName(lang, out.get(opKey(row.resource, row.op)) ?? resourceAlias(row.op, lang, naming), false));
     }
@@ -1317,7 +1371,7 @@ function pathSegments(path: string): string[] {
 }
 
 function hasPaginatedOps(api: ApiIR): boolean {
-  return api.resources.some((resource) => resource.operations.some((op) => op.pagination));
+  return api.resources.some((resource) => resource.operations.some((op) => op.pagination && isPageable(op, api.schemas)));
 }
 
 /** A non-GET body is required in the generated signature (tsOpContract marks it `?` only for GET). */
@@ -1332,8 +1386,33 @@ function requiresBody(op: Operation): boolean {
  * list op is pag=none, so there is no cursor to advance and nothing is lost by skipping it.
  * The plain list method still exists and works.
  */
-function isPageable(op: Operation): boolean {
-  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op);
+function listResponseField(op: Operation, schemas: Record<string, Schema>): Schema | undefined {
+  const direct = unionArraySchema(op.success, schemas);
+  if (direct) return direct;
+  const path = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
+  if (path === "$") return op.success;
+  let current = op.success;
+  for (const segment of pathSegments(path)) {
+    const object = asObject(current, schemas);
+    const field = object?.properties[segment];
+    if (!field) return undefined;
+    current = field;
+  }
+  return current;
+}
+
+function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): boolean {
+  const field = listResponseField(op, schemas);
+  if (!field) return false;
+  // An explicit pagination contract is authoritative even when the response
+  // envelope is intentionally loose and rows must be located at runtime.
+  if (op.pagination) return true;
+  if (unionArraySchema(field, schemas)) return true;
+  return false;
+}
+
+export function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
+  return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !requiresBody(op) && hasListResponseShape(op, schemas);
 }
 
 function tsListAll(
@@ -1379,8 +1458,13 @@ function tsListAll(
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
-  const limitRead = limitKey ? `    const limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
+  const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}] ?? 100;\n` : "";
   const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)}` : "";
+  const shortPageStop = limitKey
+    ? `      const requestedSize = Number(limit);
+      if (Number.isFinite(requestedSize) && requestedSize > 0 && rows.length < requestedSize) break;
+`
+    : "";
   const item = tsListItemType(op, api, aliases, hoist);
   const queryType = queryTypeName ?? (op.queryParams.length ? tsQueryType(op.queryParams, sanitize, aliases) : undefined);
   // Read the path the IR declares. A fixed list of envelope keys reads the wrong field
@@ -1392,6 +1476,13 @@ function tsListAll(
   const rowsExpr = (strict: boolean): string =>
     items === "$" ? `looseRows(page${strict ? ", true" : ""}) as Array<${item}>` : tsRowsRead(items, item);
   const rows = rowsExpr(Boolean(op.pagination));
+  const progressCheck = `      // A server that ignores its continuation can replay a page forever.
+      // Reject the repeat before yielding duplicate rows. Only the previous page is
+      // held, so a streaming walk stays O(1) in memory however long the list is.
+      const pageKey = paginationPageKey(rows);
+      if (pageKey === lastPageKey) throw new Error("pagination made no progress: repeated page");
+      lastPageKey = pageKey;
+`;
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1431,20 +1522,36 @@ ${wrap}`;
   if (style === "page") {
     const advance = named
       ? `      const nextValue = ${named};
-      if (rows.length === 0 || nextValue == null) break;
+      if (nextValue == null) break;
       const nextPage = Number(nextValue);
       if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
       pageNo = nextPage;`
-      // Stop on an empty page, never a short one: a server that caps per_page below the
-      // requested value returns a short-but-full page with more to come.
-      : `      if (rows.length === 0) break;
-      pageNo += 1;`;
+      // Never stop on a short page: a server that caps per_page below the requested
+      // value returns a short-but-full page with more to come.
+      : `      pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
-    let pageNo = 1;
+    let q = { ...query };
+    let pageNo = Number(query[${JSON.stringify(cursorKey)}] ?? 1);
+    if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} });
+      const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} };
+      const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
+      // An empty page ends the walk even when the body still carries a continuation.
+      // Following a next link past the end is an unbounded GET flood of a live API.
+      if (rows.length === 0) break;
+      const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
+      const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
+      if (linked) {
+        const linkedPage = Number(linked[${JSON.stringify(cursorKey)}]);
+        if (!Number.isFinite(linkedPage) || linkedPage <= pageNo) break;
+        q = linked as unknown as typeof q;
+        pageNo = linkedPage;
+${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
+        continue;
+      }
 ${advance}
     }
   }
@@ -1456,39 +1563,62 @@ ${pageWrap}`;
     // itself, by the rows it saw. Treating the offset param as a cursor (the old
     // fallthrough) never advanced and ended every walk on page one. Stops on an
     // empty page, and on a short page when the request carried a limit.
-    const shortStop = limitKey
-      ? `      const size = Number(limit);
-      if (Number.isFinite(size) && size > 0 && rows.length < size) break;
-`
-      : "";
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
+    let q = { ...query };
     let offset = Number(query[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} });
+      const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} };
+      const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
+      // An empty page ends the walk even when the body still carries a continuation.
+      // Following a next link past the end is an unbounded GET flood of a live API.
+      if (rows.length === 0) break;
       // An explicit next: null (or "") is the wire saying done. Absence says nothing
       // and the arithmetic continues, so a page that omits it cannot end the walk early.
       const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
       if (rec && "next" in rec && (rec.next === null || rec.next === "")) break;
-      if (rows.length === 0) break;
-${shortStop}      offset += rows.length;
+      const linked = continuationQuery(rec?.next, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
+      if (linked) {
+        const linkedOffset = Number(linked[${JSON.stringify(cursorKey)}]);
+        if (!Number.isFinite(linkedOffset) || linkedOffset <= offset) break;
+        q = linked as unknown as typeof q;
+        offset = linkedOffset;
+${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
+        continue;
+      }
+${shortPageStop}      offset += rows.length;
     }
   }
 
 ${pageWrap}`;
   }
   return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
+    let q = { ...query };
     let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
+    const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
-      const page = await this.${list}({ ...query, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} });
+      const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
+      const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
-      const next = ${next};
-      if (!next || rows.length === 0) break;
+${progressCheck}      for (const row of rows) yield row;
+      let next: unknown = ${next};
+      const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
+      const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
+      if (linked) {
+        q = linked as unknown as typeof q;
+        next = linked[${JSON.stringify(cursorKey)}] as unknown as string | number | undefined;
+${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
+      }
+      if (next == null || String(next) === "" || rows.length === 0) break;
+      const cursorKey = String(next);
+      if (seenCursors.has(cursorKey)) break;
+      seenCursors.add(cursorKey);
       // The injected value is coerced to the param type at the call, so the cursor
       // itself stays the loose wire type looseNext returns.
-      cursor = next;
+      cursor = ${coerce("next", cursorKind, true)};
     }
   }
 
@@ -1505,6 +1635,15 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const limitKey = op.pagination?.limitParam;
   const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)}, 100)\n` : "";
   const pyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit` : "";
+  const pyShortPageStop = limitKey
+    ? `
+            try:
+                _size = int(limit)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                _size = 0
+            if _size > 0 and len(rows) < _size:
+                break`
+    : "";
   const pyNextCursor = op.pagination?.cursorPath
     ? pyPathRead(op.pagination.cursorPath)
     : "_loose_cursor(page)";
@@ -1513,6 +1652,11 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
+  const progressCheck = `            page_key = _pagination_page_key(rows)
+            if page_key == last_page_key:
+                raise RuntimeError("pagination made no progress: repeated page")
+            last_page_key = page_key
+`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
   const awaitList = asyncMode ? "await " : "";
@@ -1555,7 +1699,7 @@ ${yieldRows(8)}${wrap}`;
   if (style === "page") {
     const advance = op.pagination?.cursorPath
       ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            if not rows or nxt is None:
+            if nxt is None:
                 break
             try:
                 next_page = int(nxt)
@@ -1564,59 +1708,101 @@ ${yieldRows(8)}${wrap}`;
             if next_page <= page_no:
                 break
             page_no = next_page`
-      // Stop on an empty page, never a short one (a capped per_page returns a short full page).
-      : `            if not rows:
-                break
-            page_no += 1`;
+      // Never stop on a short page (a capped per_page returns a short full page).
+      : `            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
-        page_no = 1
+        try:
+            page_no = int(q.get(${JSON.stringify(cursorKey)}, 1))  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            page_no = 1
+        if page_no < 1:
+            page_no = 1
+        last_page_key = None
 ${pyLimitRead}        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}})
+            request_q = {**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}}
+            page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
+            # An empty page ends the walk even when the body still carries a continuation.
+            # Following a next link past the end is an unbounded GET flood of a live API.
+            if not rows:
+                break
+            linked_next = page.get("next") if isinstance(page, dict) else None
+            linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
+            if linked_query is not None:
+                try:
+                    linked_page = int(linked_query.get(${JSON.stringify(cursorKey)}, ""))
+                except (TypeError, ValueError):
+                    break
+                if linked_page <= page_no:
+                    break
+                q = linked_query
+                page_no = linked_page
+${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
+                continue
 ${advance}${wrap}`;
   }
   if (style === "offset") {
     // An offset API carries no cursor on the wire: the client advances the offset
     // itself, by the rows it saw. Stops on an empty page, and on a short page when
     // the request carried a limit.
-    const shortStop = limitKey
-      ? `
-            try:
-                _size = int(limit)  # type: ignore[arg-type]
-            except (TypeError, ValueError):
-                _size = 0
-            if _size > 0 and len(rows) < _size:
-                break`
-      : "";
     return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         try:
             offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
+        last_page_key = None
 ${pyLimitRead}        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: offset${pyLimitArg}})
+            request_q = {**q, ${JSON.stringify(cursorKey)}: offset${pyLimitArg}}
+            page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
+            # An empty page ends the walk even when the body still carries a continuation.
+            # Following a next link past the end is an unbounded GET flood of a live API.
+            if not rows:
+                break
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
-            if not rows:
-                break${shortStop}
+            linked_query = _continuation_query(page.get("next") if isinstance(page, dict) else None, self.base_url, ${JSON.stringify(op.path)}, request_q)
+            if linked_query is not None:
+                try:
+                    linked_offset = int(linked_query.get(${JSON.stringify(cursorKey)}, ""))
+                except (TypeError, ValueError):
+                    break
+                if linked_offset <= offset:
+                    break
+                q = linked_query
+                offset = linked_offset
+${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
+                continue${pyShortPageStop}
             offset += len(rows)${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
+        seen_cursors = set() if cursor is None else {str(cursor)}
+        last_page_key = None
 ${pyLimitRead}        while True:
-            page = ${awaitList}self.${list}({**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}})
+            request_q = {**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}}
+            page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            if not nxt or not rows:
+            linked_next = page.get("next") if isinstance(page, dict) else None
+            linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
+            if linked_query is not None:
+                q = linked_query
+                nxt = linked_query.get(${JSON.stringify(cursorKey)})
+${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
+            if nxt is None or nxt == "" or not rows:
                 break
+            cursor_key = str(nxt)
+            if cursor_key in seen_cursors:
+                break
+            seen_cursors.add(cursor_key)
             cursor = nxt${wrap}`;
 }
 
@@ -1715,7 +1901,10 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
   };
   const namedBody = (resource: Resource, op: Operation, alias: string): string | undefined => {
     if (!op.body) return undefined;
-    const rendered = tsType(op.body, typeAliases, false, hoistFor(op, alias, "Body"));
+    const input = op.bodyEncoding === "multipart"
+      ? { binaryType: "UploadValue", schemas: api.schemas }
+      : undefined;
+    const rendered = tsType(op.body, typeAliases, false, hoistFor(op, alias, "Body"), input);
     if (!rendered.trim().startsWith("{")) return rendered;
     const key = opCacheKey(resource, op);
     const hit = bodyByOp.get(key);
@@ -1786,7 +1975,7 @@ ${bodyLines}
   );
   const listAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => isPageable(op))
+      .filter((op) => isPageable(op, api.schemas))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
         return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
@@ -1817,7 +2006,7 @@ ${bodyLines}
         const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
         return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}>;`;
       });
-      const lists = rows.filter(({ op }) => isPageable(op));
+      const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
       const single = lists.length === 1;
       const usedPagerNames = new Set<string>();
       for (const list of lists) {
@@ -1862,7 +2051,7 @@ ${bodyLines}
       binds.push(`    const ${local} = ${className}.prototype.${id}.bind(this);`);
       return `    ${tsProp(alias)}: (${contract.names.join(", ")}) => ${local}(${contract.names.join(", ")}),`;
     });
-    const lists = rows.filter(({ op }) => isPageable(op));
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
     const usedPagerNames2 = new Set<string>();
     for (const list of lists) {
@@ -1960,7 +2149,7 @@ ${bodyLines}
           const envelope = okData as { data?: Record<string, unknown> | null; errors?: unknown[] };
           const value = envelope.data ? envelope.data[graphql.field] : undefined;
           if (envelope.errors && envelope.errors.length) {
-            if (this.lastResponse) this.lastResponse.graphqlErrors = envelope.errors;
+            if (this.lastResponse) this.lastResponse.graphqlErrors = redactBody(envelope.errors) as unknown[];
             // Partial data comes back with the errors attached; no data at all throws.
             if (value === undefined || value === null) {
               throw new GraphqlError(response.status, envelope.errors, Object.fromEntries(response.headers.entries()), requestId);
@@ -2007,6 +2196,47 @@ ${logicalReturn}`;
   return undefined;
 }
 
+function continuationQuery(
+  next: unknown,
+  baseUrl: string,
+  path: string,
+  currentQuery: Record<string, unknown>,
+): Record<string, string | string[]> | undefined {
+  if (typeof next !== "string" || !next) return undefined;
+  const lower = next.toLowerCase();
+  const isReference = lower.startsWith("http://") || lower.startsWith("https://") ||
+    next.startsWith("/") || next.startsWith("?") || next.startsWith("./") || next.startsWith("../") ||
+    next.includes("?") || next.includes("/");
+  if (!isReference) return undefined;
+  const root = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
+  const expected = new URL(root + (path.startsWith("/") ? path : "/" + path));
+  for (const [key, value] of Object.entries(currentQuery)) {
+    if (value === undefined || value === null) continue;
+    if (Array.isArray(value)) for (const item of value) expected.searchParams.append(key, String(item));
+    else expected.searchParams.set(key, String(value));
+  }
+  const linked = new URL(next, expected);
+  if (linked.origin !== expected.origin || linked.pathname !== expected.pathname) return undefined;
+  const out: Record<string, string | string[]> = {};
+  for (const [key, value] of linked.searchParams) {
+    const prior = out[key];
+    out[key] = prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
+  }
+  return out;
+}
+
+function paginationPageKey(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(paginationPageKey).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, item]) => JSON.stringify(key) + ":" + paginationPageKey(item))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
 `
     : "";
 
@@ -2014,7 +2244,7 @@ ${logicalReturn}`;
   // itemsFromPage fallback (LOOSE_ROW_KEYS), so both readers count one page the
   // same way. Emitted only when a pager actually reads "$".
   const rowsHelper = api.resources.some((resource) =>
-    resource.operations.some((op) => isPageable(op) && (op.pagination?.itemsPath ?? "$") === "$"))
+    resource.operations.some((op) => isPageable(op, api.schemas) && (op.pagination?.itemsPath ?? "$") === "$"))
     ? `function looseRows(page: unknown, strict = false): unknown[] {
   if (Array.isArray(page)) return page;
   if (!page || typeof page !== "object") return [];
@@ -2065,13 +2295,69 @@ function errorParam(body: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+const SENSITIVE_HEADER_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).headers)});
+const SENSITIVE_QUERY_NAMES = new Set<string>(${JSON.stringify(credentialNames(api).query)});
+
+function credentialLike(name: string): boolean {
+  const compact = name.toLowerCase().replace(/[-_]/g, "");
+  return compact === "password" || compact === "privatekey" || compact.endsWith("secret") || compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
+}
+
+function bodyCredentialLike(name: string): boolean {
+  const compact = name.toLowerCase().replace(/[-_]/g, "");
+  return credentialLike(name) || compact === "password" || compact.endsWith("secret") || compact === "privatekey";
+}
+
+function redactHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers).map(([key, value]) => [
+    key,
+    SENSITIVE_HEADER_NAMES.has(key.toLowerCase()) || credentialLike(key) ? "[REDACTED]" : value,
+  ]));
+}
+
+function redactUrl(url: URL, pathTemplate?: string): string {
+  const copy = new URL(url.toString());
+  if (pathTemplate) {
+    const actual = copy.pathname.split("/");
+    const template = pathTemplate.split("/");
+    const start = actual.length - template.length;
+    for (let index = 0; index < template.length; index += 1) {
+      const match = /^\\{([^}]+)\\}$/.exec(template[index] ?? "");
+      const actualIndex = start + index;
+      if (!match || actualIndex < 0 || !credentialLike(match[1]!)) continue;
+      actual[actualIndex] = "[REDACTED]";
+    }
+    copy.pathname = actual.join("/");
+  }
+  for (const key of [...copy.searchParams.keys()]) {
+    if (SENSITIVE_QUERY_NAMES.has(key.toLowerCase()) || credentialLike(key)) copy.searchParams.set(key, "[REDACTED]");
+  }
+  return copy.toString();
+}
+
+function redactBody(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return "[BINARY]";
+  if (seen.has(value)) return "[CIRCULAR]";
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((item) => redactBody(item, seen));
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+    key,
+    bodyCredentialLike(key) ? "[REDACTED]" : key === "data" && isUploadValue(value) ? "[BINARY]" : redactBody(item, seen),
+  ]));
+}
+
 function parseRetryAfter(headers: Record<string, string>): number | undefined {
-  const ms = Number(headers["retry-after-ms"] ?? headers["Retry-After-Ms"]);
-  if (Number.isFinite(ms) && ms >= 0) return ms;
+  const rawMs = headers["retry-after-ms"] ?? headers["Retry-After-Ms"];
+  if (rawMs !== undefined && rawMs.trim() !== "") {
+    const ms = Number(rawMs);
+    if (Number.isFinite(ms) && ms >= 0) return ms;
+  }
   const raw = headers["retry-after"] ?? headers["Retry-After"];
   if (!raw) return undefined;
   const seconds = Number(raw);
-  if (Number.isFinite(seconds)) return seconds * 1000;
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  if (/^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(raw.trim())) return undefined;
   const when = Date.parse(raw);
   return Number.isFinite(when) ? Math.max(0, when - Date.now()) : undefined;
 }
@@ -2085,7 +2371,7 @@ export class ApiError extends Error {
   readonly requestId?: string;
   constructor(status: number, body: unknown, headers: Record<string, string> = {}, requestId?: string, code?: string, type?: string) {
     super(requestId ? \`\${status} \${requestId}\` : String(status));
-    Object.assign(this, { name: "ApiError", status, body, headers, requestId, code: code ?? errorCode(body), type });
+    Object.assign(this, { name: "ApiError", status, body: redactBody(body), headers: redactHeaders(headers), requestId, code: code ?? errorCode(body), type });
   }
 }
 
@@ -2140,7 +2426,7 @@ export class GraphqlError extends ApiError {
   constructor(status: number, errors: unknown[], headers: Record<string, string> = {}, requestId?: string) {
     super(status, { errors }, headers, requestId, undefined, "graphql_error");
     this.name = "GraphqlError";
-    this.errors = errors;
+    this.errors = redactBody(errors) as unknown[];
   }
 }
 
@@ -2214,7 +2500,7 @@ ${aliases.join("\n")}
     // A GraphQL request is a document; the caller's body is the variables.
     const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
     // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
-    const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); for (const [k, v] of formBodyPairs(payload)) fd.append(k, v); return fd; })() : undefined;
+    const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); appendMultipartBody(fd, payload); return fd; })() : undefined;
 ${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.headers ?? {})) headers[key.toLowerCase()] = value;
     if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
     if (extraHeaders) {
@@ -2222,6 +2508,11 @@ ${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.he
         // Header names are case-insensitive on the wire; a spec-declared
         // Content-Type must overwrite the transport default, not join it.
         if (value !== undefined) headers[key.toLowerCase()] = String(value);
+      }
+    }
+    if (bodyEncoding === "multipart") {
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === "content-type") delete headers[key];
       }
     }
     if (opts?.lastEventId !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === "last-event-id")) {
@@ -2243,7 +2534,7 @@ ${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.he
     // write the spec does not call idempotent, sent without a key, has nothing to dedupe on,
     // so an ambiguous 429 or 5xx is handed back rather than replayed.
     const maxRetries = unsafe && !retry && headers[${IDEMPOTENCY_HEADER_JSON}] === undefined ? 0 : requested;
-    this.lastRequest = { method, url: url.toString(), headers, body: payload };
+    this.lastRequest = { method, url: redactUrl(url, path), headers: redactHeaders(headers), body: redactBody(payload) };
     const timeoutMs = opts?.timeout ?? this.options.timeout ?? 80_000;
     let last: ApiError | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
@@ -2277,7 +2568,7 @@ ${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.he
       opts?.signal?.removeEventListener("abort", onAbort);
       if (response.ok) {
         const requestId = response.headers.get("x-request-id") ?? undefined;
-        this.lastResponse = { status: response.status, headers: Object.fromEntries(response.headers.entries()), requestId };
+        this.lastResponse = { status: response.status, headers: redactHeaders(Object.fromEntries(response.headers.entries())), requestId };
 ${okBody}
       }
       let parsed: unknown = undefined;
@@ -2286,18 +2577,10 @@ ${okBody}
       last = errorFromStatus(response.status, parsed, requestId, Object.fromEntries(response.headers.entries()));
       const retryable = retry || unsafe;
       if (!retryable || (response.status !== 429 && response.status < 500) || attempt >= maxRetries) break;
-      const retryAfterMs = Number(response.headers.get("retry-after-ms"));
-      const retryAfter = response.headers.get("retry-after") ?? response.headers.get("Retry-After");
-      let delay = 0;
-      if (Number.isFinite(retryAfterMs) && retryAfterMs >= 0) delay = Math.min(60_000, retryAfterMs);
-      else if (retryAfter) {
-        const seconds = Number(retryAfter);
-        if (Number.isFinite(seconds)) delay = Math.min(60_000, seconds * 1000);
-        else {
-          const when = Date.parse(retryAfter);
-          if (Number.isFinite(when)) delay = Math.min(60_000, Math.max(0, when - Date.now()));
-        }
-      } else {
+      const retryAfter = parseRetryAfter(Object.fromEntries(response.headers.entries()));
+      let delay: number;
+      if (retryAfter !== undefined) delay = Math.min(60_000, retryAfter);
+      else {
         const base = Math.min(1000 * 2 ** attempt, 8000);
         const jitter = Math.random() * 0.2 * base;
         delay = Math.max(0, base - jitter);
@@ -2345,14 +2628,24 @@ ${pyApplyAuth(api)}
             data = json.dumps(wire_body).encode()
         elif method not in ("GET", "HEAD") and body is not None:
             if multipart:
-                # text parts only; a binary file (format: binary) is stringified, not streamed.
-                boundary = "----lockstepFormBoundary7MA4YWxkTrZu0gW"
+                pairs = _multipart_pairs(body)
+                boundary = _multipart_boundary(pairs)
                 segments = []
-                for key, value in _form_pairs(body):
-                    segments.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name="{key}"\\r\\n\\r\\n{value}\\r\\n')
-                segments.append(f"--{boundary}--\\r\\n")
+                for key, value in pairs:
+                    safe_key = _safe_multipart_metadata(key, "field name")
+                    if isinstance(value, Upload):
+                        safe_name = _safe_multipart_metadata(value.filename, "filename")
+                        safe_type = _safe_multipart_metadata(value.content_type, "content type")
+                        head = f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"; filename="{safe_name}"\\r\\nContent-Type: {safe_type}\\r\\n\\r\\n'
+                        segments.extend((head.encode(), value.data, b"\\r\\n"))
+                    elif isinstance(value, (bytes, bytearray, memoryview)):
+                        head = f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"; filename="blob"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n'
+                        segments.extend((head.encode(), bytes(value), b"\\r\\n"))
+                    else:
+                        segments.append(f'--{boundary}\\r\\nContent-Disposition: form-data; name="{safe_key}"\\r\\n\\r\\n{value}\\r\\n'.encode())
+                segments.append(f"--{boundary}--\\r\\n".encode())
                 headers["content-type"] = f"multipart/form-data; boundary={boundary}"
-                data = "".join(segments).encode()
+                data = b"".join(segments)
             elif form:
                 headers["content-type"] = "application/x-www-form-urlencoded"
                 data = urlencode(_form_pairs(body)).encode()
@@ -2363,6 +2656,11 @@ ${pyApplyAuth(api)}
             for key, value in extra_headers.items():
                 if value is not None:
                     headers[str(key)] = str(value)
+        if multipart and data is not None:
+            for key in list(headers):
+                if key.lower() == "content-type":
+                    del headers[key]
+            headers["content-type"] = f"multipart/form-data; boundary={boundary}"
         if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(last_event_id)
         if extra_cookies:
@@ -2376,7 +2674,7 @@ ${pyApplyAuth(api)}
                 del headers[existing]
             if supplied is not None:
                 headers[${IDEMPOTENCY_HEADER_JSON}] = str(supplied)
-        self.last_request = {"method": method, "url": url, "headers": headers, "body": wire_body}
+        self.last_request = {"method": method, "url": _redact_url(url, path), "headers": _redact_headers(headers), "body": _redact_body(wire_body)}
         return url, headers, data`;
   // Retries are decided after _prepare: whether a replay is safe depends on the key.
   const pySetup = (acceptExpr: string) => `        unsafe = ${PY_UNSAFE_EXPR}
@@ -2430,7 +2728,7 @@ ${pyApplyAuth(api)}
         const args = [
           "self",
           ...op.pathParams.map((p, i) => `${pathNames[i] ?? p.name}: ${pyType(p.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"))}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Body"), op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -2470,12 +2768,12 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const asyncMethods = emitOps(true);
   const pyListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => isPageable(op))
+      .filter((op) => isPageable(op, api.schemas))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, false)),
   );
   const asyncListAll = api.resources.flatMap((resource) =>
     resource.operations
-      .filter((op) => isPageable(op))
+      .filter((op) => isPageable(op, api.schemas))
       .map((op) => pyListAllFn(op, sanitize, ids, resource.name, pep604, true)),
   );
   const pyStreamHelpers = (asyncMode: boolean) =>
@@ -2485,7 +2783,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
         const args = [
           "self",
           ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
-          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
+          ...(op.body ? [`body: ${pyType(op.body, typeAliases, false, pep604, false, undefined, undefined, op.bodyEncoding === "multipart" ? { binaryType: "Upload", schemas: api.schemas } : undefined)}${op.method === "get" || gqlOptionalBody(op) ? " = None" : ""}`] : []),
           ...(op.queryParams.length ? [`query: ${opt("dict[str, object]")} = None`] : []),
           ...(op.headerParams.length ? [`headers: ${opt("dict[str, object]")} = None`] : []),
           ...(op.cookieParams.length ? [`cookies: ${opt("dict[str, object]")} = None`] : []),
@@ -2542,7 +2840,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       const alias = aliasName(aliasesMap, resource, op);
       return `            ${alias}=self.${methodId(op, "py", sanitize, ids, resource.name)}`;
     });
-    const lists = rows.filter(({ op }) => isPageable(op));
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const singlePy = lists.length === 1;
     const usedPyPagers = new Set<string>();
     for (const list of lists) {
@@ -2585,14 +2883,17 @@ except ImportError:
 # This package ships a sync client and an async client. Sync is the default import.
 import asyncio
 import json
+import math
 import os
 import random
+import secrets
 import socket
 import time
 import urllib.error
 import urllib.request
+from email.utils import parsedate_to_datetime
 from types import SimpleNamespace
-from urllib.parse import quote as _urlquote, urlencode
+from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
 ${typing}
 
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
@@ -2600,7 +2901,78 @@ __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} 
 def _path_seg(value: object) -> str:
     return _urlquote(str(value), safe="-_.!~*'()")
 
-${types}def _form_pairs(body):
+
+_SENSITIVE_HEADER_NAMES = set(${JSON.stringify(credentialNames(api).headers)})
+_SENSITIVE_QUERY_NAMES = set(${JSON.stringify(credentialNames(api).query)})
+
+
+def _credential_like(name: object) -> bool:
+    compact = str(name).lower().replace("-", "").replace("_", "")
+    return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
+
+
+def _body_credential_like(name: object) -> bool:
+    compact = str(name).lower().replace("-", "").replace("_", "")
+    return _credential_like(name) or compact == "password" or compact.endswith("secret") or compact == "privatekey"
+
+
+def _redact_headers(headers: object) -> dict:
+    items = headers.items() if hasattr(headers, "items") else []
+    return {
+        str(key): "[REDACTED]" if str(key).lower() in _SENSITIVE_HEADER_NAMES or _credential_like(key) else str(value)
+        for key, value in items
+    }
+
+
+def _redact_url(url: str, path_template: str = "") -> str:
+    parsed = urlsplit(url)
+    path = parsed.path
+    if path_template:
+        actual = path.split("/")
+        template = path_template.split("/")
+        start = len(actual) - len(template)
+        for index, segment in enumerate(template):
+            if segment.startswith("{") and segment.endswith("}") and _credential_like(segment[1:-1]):
+                actual_index = start + index
+                if actual_index >= 0:
+                    actual[actual_index] = "%5BREDACTED%5D"
+        path = "/".join(actual)
+    query = [
+        (key, "[REDACTED]" if key.lower() in _SENSITIVE_QUERY_NAMES or _credential_like(key) else value)
+        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+    ]
+    return urlunsplit((parsed.scheme, parsed.netloc, path, urlencode(query, doseq=True), parsed.fragment))
+
+
+${types}class Upload:
+    """A binary multipart part with explicit wire metadata."""
+    def __init__(self, data: bytes, filename: str, content_type: str = "application/octet-stream") -> None:
+        self.data = bytes(data)
+        self.filename = filename
+        self.content_type = content_type
+
+
+def _redact_body(value: object, seen=None) -> object:
+    if isinstance(value, (Upload, bytes, bytearray, memoryview)):
+        if isinstance(value, Upload):
+            return {"data": "[BINARY]", "filename": value.filename, "content_type": value.content_type}
+        return "[BINARY]"
+    if not isinstance(value, (dict, list, tuple)):
+        return value
+    seen = set() if seen is None else seen
+    marker = id(value)
+    if marker in seen:
+        return "[CIRCULAR]"
+    seen.add(marker)
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTED]" if _body_credential_like(key) else _redact_body(item, seen)
+            for key, item in value.items()
+        }
+    return [_redact_body(item, seen) for item in value]
+
+
+def _form_pairs(body):
     """Flatten a form/multipart body to wire pairs (style=form, explode=true), mirroring the TS client."""
     out = []
 
@@ -2620,6 +2992,54 @@ ${types}def _form_pairs(body):
         for key, value in body.items():
             walk(str(key), value)
     return out
+
+
+def _multipart_pairs(body):
+    """Flatten multipart values while preserving Upload and raw byte values."""
+    out = []
+
+    def walk(prefix, value):
+        if value is None:
+            return
+        if isinstance(value, (Upload, bytes, bytearray, memoryview)):
+            out.append((prefix, value))
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(prefix, item)
+        elif isinstance(value, dict):
+            for key, inner in value.items():
+                walk(f"{prefix}[{key}]" if prefix else str(key), inner)
+        else:
+            out.append((prefix, str(value)))
+
+    if isinstance(body, dict):
+        for key, value in body.items():
+            walk(str(key), value)
+    return out
+
+
+def _multipart_boundary(pairs):
+    """Choose a runtime boundary that cannot occur in any part payload."""
+    payloads = []
+    for _, value in pairs:
+        if isinstance(value, Upload):
+            payloads.append(value.data)
+        elif isinstance(value, (bytes, bytearray, memoryview)):
+            payloads.append(bytes(value))
+        else:
+            payloads.append(str(value).encode())
+    while True:
+        boundary = "----lockstep-" + secrets.token_hex(16)
+        marker = boundary.encode()
+        if all(marker not in payload for payload in payloads):
+            return boundary
+
+
+def _safe_multipart_metadata(value, label):
+    text = str(value)
+    if "\\r" in text or "\\n" in text:
+        raise ValueError(f"multipart {label} must not contain CR or LF")
+    return text.replace('"', "%22")
 
 
 ${stream
@@ -2782,27 +3202,37 @@ def _retry_after_ms(headers: object) -> ${opt("float")}:
     get = getattr(headers, "get", None)
     if not callable(get):
         return None
-    raw_ms = get("Retry-After-Ms") or get("retry-after-ms")
+    raw_ms = get("Retry-After-Ms")
+    if raw_ms is None:
+        raw_ms = get("retry-after-ms")
     if raw_ms is not None:
         try:
-            return float(raw_ms)
+            value = float(raw_ms)
+            if math.isfinite(value) and value >= 0:
+                return value
         except (TypeError, ValueError):
-            return None
-    raw = get("Retry-After") or get("retry-after")
+            pass
+    raw = get("Retry-After")
+    if raw is None:
+        raw = get("retry-after")
     if raw is None:
         return None
     try:
-        return float(raw) * 1000.0
+        seconds = float(raw)
+        return seconds * 1000.0 if math.isfinite(seconds) and seconds >= 0 else None
     except (TypeError, ValueError):
-        return None
+        try:
+            return max(0.0, (parsedate_to_datetime(str(raw)).timestamp() - time.time()) * 1000.0)
+        except (TypeError, ValueError, OverflowError):
+            return None
 
 
 ${pyValidationHelper}class ApiError(RuntimeError):
     def __init__(self, status: int, body: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None, code: ${opt("str")} = None, type: ${opt("str")} = None) -> None:
         self.status = status
-        self.body = body
+        self.body = _redact_body(body)
         self.request_id = request_id
-        self.headers = headers or {}
+        self.headers = _redact_headers(headers or {})
         self.code = code if code is not None else _error_code(body)
         self.type = type
         super().__init__(f"{status}" + (f" {request_id}" if request_id else ""))
@@ -2849,7 +3279,7 @@ class ConflictError(ApiError):
 class GraphqlError(ApiError):
     def __init__(self, status: int, errors: object = None, request_id: ${opt("str")} = None, headers: ${opt("dict[str, str]")} = None) -> None:
         super().__init__(status, {"errors": errors}, request_id, headers, None, "graphql_error")
-        self.errors = errors
+        self.errors = _redact_body(errors)
 
 
 def _graphql_unwrap(payload: object, field: str, last_response: object) -> object:
@@ -2859,7 +3289,7 @@ def _graphql_unwrap(payload: object, field: str, last_response: object) -> objec
     value = data.get(field) if isinstance(data, dict) else None
     if errors:
         if isinstance(last_response, dict):
-            last_response["graphql_errors"] = errors
+            last_response["graphql_errors"] = _redact_body(errors)
         if value is None:
             raise GraphqlError(200, errors)
     return value
@@ -2911,6 +3341,36 @@ def _loose_cursor(page: dict) -> object:
     return None
 
 
+def _wire_origin(parts) -> tuple:
+    """URL.origin, which the TypeScript pager compares: host casing and a default port carry no meaning."""
+    default = {"http": 80, "https": 443}.get(parts.scheme.lower())
+    return (parts.scheme.lower(), (parts.hostname or "").lower(), parts.port or default)
+
+
+def _continuation_query(next_value: object, base_url: str, path: str, current_query: dict) -> object:
+    if not isinstance(next_value, str) or not next_value:
+        return None
+    lower = next_value.lower()
+    if not (lower.startswith("http://") or lower.startswith("https://") or next_value.startswith(("/", "?", "./", "../")) or "?" in next_value or "/" in next_value):
+        return None
+    root = base_url[:-1] if base_url.endswith("/") else base_url
+    expected_url = root + (path if path.startswith("/") else "/" + path)
+    current_url = expected_url + (("?" + urlencode(current_query, doseq=True)) if current_query else "")
+    expected = urlsplit(expected_url)
+    linked = urlsplit(urljoin(current_url, next_value))
+    if (_wire_origin(linked), linked.path) != (_wire_origin(expected), expected.path):
+        return None
+    out = {}
+    for key, value in parse_qsl(linked.query, keep_blank_values=True):
+        if key not in out:
+            out[key] = value
+        elif isinstance(out[key], list):
+            out[key].append(value)
+        else:
+            out[key] = [out[key], value]
+    return out
+
+
 def _loose_rows(page: object, strict: bool = False) -> list:
     """Rows for an undeclared itemsPath: the same keys the harness reads."""
     if isinstance(page, list):
@@ -2932,24 +3392,15 @@ def _loose_rows(page: object, strict: bool = False) -> list:
     return []
 
 
+def _pagination_page_key(rows: list) -> str:
+    """Canonical row content used to reject a replayed page before yielding it twice."""
+    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
 def _retry_delay(attempt: int, headers: object) -> float:
-    get = getattr(headers, "get", None)
-    retry_after_ms = get("Retry-After-Ms") if callable(get) else None
-    if retry_after_ms is None and callable(get):
-        retry_after_ms = get("retry-after-ms")
-    retry_after = get("Retry-After") if callable(get) else None
-    if retry_after is None and callable(get):
-        retry_after = get("retry-after")
+    retry_after_ms = _retry_after_ms(headers)
     if retry_after_ms is not None:
-        try:
-            return min(60.0, float(retry_after_ms) / 1000.0)
-        except ValueError:
-            return 0.0
-    if retry_after:
-        try:
-            return min(60.0, float(retry_after))
-        except ValueError:
-            return 0.0
+        return min(60.0, retry_after_ms / 1000.0)
     base = min(1.0 * (2 ** attempt), 8.0)
     jitter = random.random() * 0.2 * base
     return max(0.0, base - jitter)
@@ -2993,7 +3444,7 @@ ${pySetup('"text/event-stream"')}
                     raise last
                 time.sleep(_retry_delay(attempt, error.headers))
                 continue
-            self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": response.headers.get("X-Request-Id") if response.headers else None}
+            self.last_response = {"status": int(response.status), "headers": _redact_headers(response.headers or {}), "request_id": response.headers.get("X-Request-Id") if response.headers else None}
             return response
         raise last if last else ApiError(0)
 
@@ -3010,7 +3461,7 @@ ${pySetup("accept")}
                 with urllib.request.urlopen(request, timeout=timeout_s) as response:
                     raw = response.read()
                     request_id = response.headers.get("X-Request-Id") if response.headers else None
-                    self.last_response = {"status": int(response.status), "headers": dict(response.headers.items()) if response.headers else {}, "request_id": request_id}
+                    self.last_response = {"status": int(response.status), "headers": _redact_headers(response.headers or {}), "request_id": request_id}
                     if not raw:
                         return {}
                     ctype = (response.headers.get("Content-Type") or "").lower()
@@ -3039,24 +3490,7 @@ ${pySetup("accept")}
                 retryable = retry or unsafe
                 if not retryable or (error.code != 429 and error.code < 500) or attempt >= retries:
                     raise last from error
-                retry_after_ms = error.headers.get("Retry-After-Ms") if error.headers else None
-                retry_after = error.headers.get("Retry-After") if error.headers else None
-                delay = 0.0
-                if retry_after_ms is not None:
-                    try:
-                        delay = min(60.0, float(retry_after_ms) / 1000.0)
-                    except ValueError:
-                        delay = 0.0
-                elif retry_after:
-                    try:
-                        delay = min(60.0, float(retry_after))
-                    except ValueError:
-                        delay = 0.0
-                else:
-                    base = min(1.0 * (2 ** attempt), 8.0)
-                    jitter = random.random() * 0.2 * base
-                    delay = max(0.0, base - jitter)
-                time.sleep(delay)
+                time.sleep(_retry_delay(attempt, error.headers))
             except (socket.timeout, _BuiltinTimeoutError) as error:
                 raise TimeoutError(0, {"error": "timeout"}) from error
             except urllib.error.URLError as error:
@@ -3116,7 +3550,7 @@ ${pySetup('"text/event-stream"')}
                     raise last
                 await asyncio.sleep(_retry_delay(attempt, response.headers))
                 continue
-            self.last_response = {"status": int(response.status_code), "headers": dict(response.headers), "request_id": response.headers.get("X-Request-Id")}
+            self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": response.headers.get("X-Request-Id")}
             return session, response
         raise last if last else ApiError(0)
 
@@ -3134,7 +3568,7 @@ ${pySetup("accept")}
                 try:
                     response = await session.request(method, url, content=data, headers=headers)
                     request_id = response.headers.get("X-Request-Id") or response.headers.get("x-request-id")
-                    self.last_response = {"status": int(response.status_code), "headers": dict(response.headers.items()), "request_id": request_id}
+                    self.last_response = {"status": int(response.status_code), "headers": _redact_headers(response.headers), "request_id": request_id}
                     if response.status_code >= 400:
                         raw_error = response.content
                         parsed: object
@@ -3177,22 +3611,22 @@ ${asyncStreamHelpers.join("\n\n")}
 `;
 }
 
-function cliFlags(op: Operation): string {
+function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
   return [
     ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
     ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
     ...op.headerParams.map((p) => `--${p.name} <${p.name}>`),
     ...op.cookieParams.map((p) => `--${p.name} <${p.name}>`),
-    ...(op.body ? ["--body <json>"] : []),
+    ...(op.body ? [op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, schemas) ? "[binary upload: SDK only]" : "--body <json>"] : []),
   ].join(" ");
 }
 
-function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>): string {
+function cliResourceHelp(resource: Resource, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
   const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name;
   const lines = [ns, ""];
   for (const op of resource.operations) {
     const verb = aliasName(aliasesMap, resource, op);
-    const flags = cliFlags(op);
+    const flags = cliFlags(op, schemas);
     lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
   }
   const list = resource.operations.find((op) => op.kind === "list");
@@ -3258,13 +3692,14 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
         hasBody: Boolean(op.body) && op.method !== "get",
+        binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
       };
     }),
   );
   const resourceHelp = Object.fromEntries(
     api.resources.map((resource) => [
       resource.operations[0] ? surfaceNs(resource.operations[0], "js", undefined, resource.name) : resource.name,
-      cliResourceHelp(resource, aliasesMap),
+      cliResourceHelp(resource, aliasesMap, api.schemas),
     ]),
   );
   const rootHelp = cliRootHelp(api, aliasesMap);
@@ -3290,6 +3725,7 @@ function generateCli(api: ApiIR, sanitize: boolean): string {
       ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
     return `  if (verb === ${JSON.stringify(cmd.verb)}) {
+${cmd.binaryBody ? "      process.stderr.write(\"binary multipart uploads are not accepted as JSON; use the TypeScript or Python SDK\\n\");\n      process.exit(2);\n" : ""}
       const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
       print(result, jsonl, json);
       return true;
@@ -3661,6 +4097,8 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
   const className = clientClassName(api);
   const example = executeExample(api);
   const auth = authOf(api).kind !== "none";
+  const canPage = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)));
+  const hasBinary = operationsOf(api).some((op) => op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas));
   return [
     {
       name: "search",
@@ -3675,7 +4113,7 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. Compose calls, paginate, and return only the data the user asked for.${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog and require the direct TypeScript or Python SDK; the worker bridge refuses binary parts." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -3812,6 +4250,7 @@ function generateMcp(api: ApiIR, sanitize: boolean): string {
       pathParams: op.pathParams.map((param) => param.name),
       queryParams: op.queryParams.map((param) => param.name),
       body: catalogBodyFields(op, api.schemas),
+      binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
     })),
   );
   const tools = mcpMetaTools(api);
@@ -3862,6 +4301,32 @@ function addAuth(url: string, headers: Record<string, string>, token: string | u
 ${mcpProxyAuthBody(api)}
 }
 
+async function sameOriginFetch(url: string, init: RequestInit, origin: string): Promise<Response> {
+  let current = url;
+  let method = (init.method ?? "GET").toUpperCase();
+  let body = init.body;
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  for (let hop = 0; hop <= 5; hop += 1) {
+    const response = await fetch(current, { ...init, method, headers, body, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+    const location = response.headers.get("location");
+    if (!location) return response;
+    const next = new URL(location, current);
+    if (next.origin !== origin) throw new Error("refused cross-origin redirect from authenticated MCP request");
+    if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST")) {
+      method = "GET";
+      body = undefined;
+      // fetch drops the request-body headers with the body. Keeping content-type here
+      // makes a strict redirect target reject the MCP call the direct SDK completes.
+      for (const name of Object.keys(headers)) {
+        if (/^(content-type|content-length|content-encoding|content-language|content-location)$/i.test(name)) delete headers[name];
+      }
+    }
+    current = next.toString();
+  }
+  throw new Error("too many redirects from authenticated MCP request");
+}
+
 function runInWorker(mode: "search" | "execute", code: string): Promise<unknown> {
   // Read the environment per call, not at import: the token and base URL may be set
   // after this module loads, and the token must never be captured in a module constant.
@@ -3888,7 +4353,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
         try {
           const headers = msg.headers ?? {};
           const url = addAuth(msg.url ?? "", headers, token, origin);
-          const res = await fetch(url, { method: msg.method, headers, body: msg.body });
+          const res = await sameOriginFetch(url, { method: msg.method, headers, body: msg.body }, origin);
           const body = await res.text();
           worker.postMessage({ kind: "fetchResult", id: msg.id, status: res.status, statusText: res.statusText, headers: [...res.headers.entries()], body });
         } catch (error) {
@@ -4020,7 +4485,7 @@ function classicToolName(ns: string, verb: string, taken: Set<string>): string {
   return name;
 }
 
-function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[] }[] {
+function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; description: string; inputSchema: object }; call: string; required: string[]; unsupported?: string }[] {
   const ids = methodIds(api, "js", sanitize);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids);
   const taken = new Set<string>();
@@ -4029,6 +4494,7 @@ function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; des
       const verb = aliasName(aliasesMap, resource, op);
       const { schema, required } = classicToolSchema(op, api.schemas);
       const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
+      const binaryUpload = Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas));
       const args = [
         ...op.pathParams.map((param) => `arg(args, ${JSON.stringify(param.name)})`),
         ...(op.body ? [`arg(args, "body")`] : []),
@@ -4039,11 +4505,12 @@ function classicRows(api: ApiIR, sanitize: boolean): { tool: { name: string; des
       return {
         tool: {
           name: classicToolName(surfaceNs(op, "js", undefined, gqlResourceOf(api, op)), verb, taken),
-          description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${op.deprecated ? " Deprecated." : ""}`,
+          description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${binaryUpload ? " Binary upload requires the direct TypeScript or Python SDK; classic JSON tools refuse it." : ""}${op.deprecated ? " Deprecated." : ""}`,
           inputSchema: schema,
         },
         call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
         required,
+        ...(binaryUpload ? { unsupported: "binary multipart uploads require the direct TypeScript or Python SDK" } : {}),
       };
     }),
   );
@@ -4054,7 +4521,7 @@ function generateClassicMcp(api: ApiIR, sanitize: boolean): string {
   const rows = classicRows(api, sanitize);
   const branches = rows.map(
     (row) => `  if (name === ${JSON.stringify(row.tool.name)}) {
-${row.required.length ? `    requireAll(args, ${JSON.stringify(row.required)});\n` : ""}    return () => ${row.call};
+${row.unsupported ? `    throw new Error(${JSON.stringify(row.unsupported)});\n` : ""}${row.required.length ? `    requireAll(args, ${JSON.stringify(row.required)});\n` : ""}    return () => ${row.call};
   }`,
   );
 
@@ -4125,7 +4592,7 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
       ];
       members.push(`${alias}(${args.join(", ")})`);
     }
-    const lists = rows.filter(({ op }) => isPageable(op));
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const pagerSig = (list: { resource: Resource; op: Operation }) => {
       if (!list.op.queryParams.length && !list.op.pagination) return "()";
       return list.op.queryParams.some((param) => param.required) ? "(query)" : "(query?)";
@@ -4148,6 +4615,13 @@ function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
 }
 
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
+  const pagination = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)))
+    ? `
+## Pagination
+
+\`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`await client.x.${PAGER_DEPRECATED.js}(query)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
+`
+    : "";
   const sourceName = kitSourceName(api);
   return `# Agent notes
 
@@ -4173,12 +4647,7 @@ ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write i
 
 TypeScript members below; Python mirrors them in snake_case on the same namespaces.
 
-${agentSurfaceLines(api, sanitize, naming).join("\n")}
-
-## Pagination
-
-\`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`await client.x.${PAGER_DEPRECATED.js}(query)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
-`;
+${agentSurfaceLines(api, sanitize, naming).join("\n")}${pagination}`;
 }
 
 interface ExampleCandidate {
