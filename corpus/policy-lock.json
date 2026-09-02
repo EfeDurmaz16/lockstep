@@ -1,0 +1,1348 @@
+{
+  "format": 1,
+  "dataset": "nightly-public-openapi-v1",
+  "stages": {
+    "compile": {
+      "sha256": "610479e21ef937f58941a8379eac7d2b50251eb88e2e8ee68e976d6ec60e7c61",
+      "entries": [
+        {
+          "id": "1password-connect",
+          "gate": "required"
+        },
+        {
+          "id": "1password-events",
+          "gate": "required"
+        },
+        {
+          "id": "ably",
+          "gate": "required"
+        },
+        {
+          "id": "adobe-aem",
+          "gate": "required"
+        },
+        {
+          "id": "adyen-checkout",
+          "gate": "required"
+        },
+        {
+          "id": "amadeus",
+          "gate": "required"
+        },
+        {
+          "id": "api-video",
+          "gate": "required"
+        },
+        {
+          "id": "apideck-accounting",
+          "gate": "required"
+        },
+        {
+          "id": "appcenter",
+          "gate": "required"
+        },
+        {
+          "id": "apple-app-store-connect",
+          "gate": "required"
+        },
+        {
+          "id": "appwrite",
+          "gate": "required"
+        },
+        {
+          "id": "archive-org-search",
+          "gate": "required"
+        },
+        {
+          "id": "asana",
+          "gate": "required"
+        },
+        {
+          "id": "balldontlie",
+          "gate": "required"
+        },
+        {
+          "id": "betfair",
+          "gate": "required"
+        },
+        {
+          "id": "bigoven",
+          "gate": "required"
+        },
+        {
+          "id": "bitbucket",
+          "gate": "required"
+        },
+        {
+          "id": "box",
+          "gate": "required"
+        },
+        {
+          "id": "braze",
+          "gate": "required"
+        },
+        {
+          "id": "brex",
+          "gate": "required"
+        },
+        {
+          "id": "bungie",
+          "gate": "required"
+        },
+        {
+          "id": "bunq",
+          "gate": "required"
+        },
+        {
+          "id": "circleci",
+          "gate": "required"
+        },
+        {
+          "id": "clever",
+          "gate": "required"
+        },
+        {
+          "id": "clever-cloud",
+          "gate": "required"
+        },
+        {
+          "id": "ebay-sell-account",
+          "gate": "required"
+        },
+        {
+          "id": "examples-widget-openapi",
+          "gate": "required"
+        },
+        {
+          "id": "github",
+          "gate": "required"
+        },
+        {
+          "id": "guru-6-dot-authentiqio-appspot-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-ably-net-control",
+          "gate": "required"
+        },
+        {
+          "id": "guru-abstractapi-com-geolocation",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-accountservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balancecontrolservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformconfigurationnotification-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformpaymentnotification-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformreportnotification-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformtransfernotification-v3",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-binlookupservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-checkoutservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-checkoututilityservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-dataprotectionservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-fundservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-hopservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-legalentityservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-managementnotificationservice-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-managementservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-marketpaynotificationservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-notificationconfigurationservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-paymentservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-payoutservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-recurringservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-storedvalueservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-testcardservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-tfmapiservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-transferservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-agco-ats-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-airbyte-local-config",
+          "gate": "required"
+        },
+        {
+          "id": "guru-alertersystem-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-flight-price-analysis",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-location-score",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-travel-recommendations",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-trip-parser",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-accessanalyzer",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-acm",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-acm-pca",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-alexaforbusiness",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-amp",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-amplify",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-amplifybackend",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apigateway",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apigatewaymanagementapi",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apigatewayv2",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appconfig",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appflow",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appintegrations",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-application-autoscaling",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-application-insights",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-applicationcostprofiler",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appmesh",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apprunner",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appstream",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appsync",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-athena",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-auditmanager",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-autoscaling",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-autoscaling-plans",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-awsmigrationhub",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-backup",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-batch",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-braket",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-budgets",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-ce",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-chime",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloud9",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-clouddirectory",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudformation",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudfront",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudhsm",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudhsmv2",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudsearch",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudsearchdomain",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudtrail",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codeartifact",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codebuild",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codecommit",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codedeploy",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codeguru-reviewer",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codeguruprofiler",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amentum-space-atmosphere",
+          "gate": "required"
+        },
+        {
+          "id": "guru-anchore-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apache-org",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apacta-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-api-gov-uk-vehicle-enquiry",
+          "gate": "required"
+        },
+        {
+          "id": "guru-api2cart-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-api2pdf-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apicurio-local-registry",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apidapp-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apigee-local-registry",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apigee-net-marketcheck-cars",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apimatic-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apis-guru",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apisetu-gov-in-aaharjh",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apispot-io-whois",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apiz-ebay-com-commerce-identity",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apptigent-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-arespass-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-art19-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-asuarez-dev-searchly",
+          "gate": "required"
+        },
+        {
+          "id": "guru-atlassian-com-jira",
+          "gate": "required"
+        },
+        {
+          "id": "guru-ato-gov-au",
+          "gate": "required"
+        },
+        {
+          "id": "guru-authentiq-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-autodealerdata-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-axesso-de",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bbc-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bbci-co-uk",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bclaws-ca-bclaws",
+          "gate": "required"
+        },
+        {
+          "id": "guru-beezup-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bhagavadgita-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-biapi-pro",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bigdatacloud-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bigredcloud-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bikewise-org",
+          "gate": "required"
+        },
+        {
+          "id": "guru-billbee-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-billingo-hu",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bintable-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-biztoc-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bluemix-net-containers",
+          "gate": "required"
+        },
+        {
+          "id": "guru-botify-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-botschaft-local",
+          "gate": "required"
+        },
+        {
+          "id": "guru-brainbi-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-britbox-co-uk",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bulksms-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-byautomata-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-c19qrserver-local",
+          "gate": "required"
+        },
+        {
+          "id": "guru-callfire-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-calorieninjas-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-canada-holidays-ca",
+          "gate": "required"
+        },
+        {
+          "id": "guru-cdcgov-local-prime-data-hub",
+          "gate": "required"
+        },
+        {
+          "id": "guru-chaingateway-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-change-local",
+          "gate": "required"
+        },
+        {
+          "id": "guru-chompthis-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-circl-lu-hashlookup",
+          "gate": "required"
+        },
+        {
+          "id": "guru-circuitsandbox-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-clickmeter-com",
+          "gate": "required"
+        },
+        {
+          "id": "paypal-orders",
+          "gate": "required"
+        }
+      ]
+    },
+    "localConformance": {
+      "sha256": "1d2d468c5bf9968420dbce77a4d12f1d6e1482bc5793ee3d9a061b7dbb3c206f",
+      "entries": [
+        {
+          "id": "1password-connect",
+          "gate": "required"
+        },
+        {
+          "id": "1password-events",
+          "gate": "required"
+        },
+        {
+          "id": "ably",
+          "gate": "required"
+        },
+        {
+          "id": "adobe-aem",
+          "gate": "required"
+        },
+        {
+          "id": "adyen-checkout",
+          "gate": "required"
+        },
+        {
+          "id": "amadeus",
+          "gate": "required"
+        },
+        {
+          "id": "api-video",
+          "gate": "required"
+        },
+        {
+          "id": "apideck-accounting",
+          "gate": "required"
+        },
+        {
+          "id": "appcenter",
+          "gate": "required"
+        },
+        {
+          "id": "apple-app-store-connect",
+          "gate": "required"
+        },
+        {
+          "id": "appwrite",
+          "gate": "required"
+        },
+        {
+          "id": "archive-org-search",
+          "gate": "required"
+        },
+        {
+          "id": "asana",
+          "gate": "required"
+        },
+        {
+          "id": "balldontlie",
+          "gate": "required"
+        },
+        {
+          "id": "betfair",
+          "gate": "required"
+        },
+        {
+          "id": "bigoven",
+          "gate": "required"
+        },
+        {
+          "id": "bitbucket",
+          "gate": "required"
+        },
+        {
+          "id": "box",
+          "gate": "required"
+        },
+        {
+          "id": "braze",
+          "gate": "required"
+        },
+        {
+          "id": "brex",
+          "gate": "required"
+        },
+        {
+          "id": "bungie",
+          "gate": "required"
+        },
+        {
+          "id": "bunq",
+          "gate": "required"
+        },
+        {
+          "id": "circleci",
+          "gate": "required"
+        },
+        {
+          "id": "clever",
+          "gate": "required"
+        },
+        {
+          "id": "clever-cloud",
+          "gate": "required"
+        },
+        {
+          "id": "ebay-sell-account",
+          "gate": "required"
+        },
+        {
+          "id": "examples-widget-openapi",
+          "gate": "required"
+        },
+        {
+          "id": "github",
+          "gate": "quarantine",
+          "quarantine": {
+            "reason": "exceeds the nightly 300 second per-spec check budget",
+            "evidence": "https://github.com/EfeDurmaz16/lockstep/actions/runs/33303420566"
+          }
+        },
+        {
+          "id": "guru-6-dot-authentiqio-appspot-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-ably-net-control",
+          "gate": "required"
+        },
+        {
+          "id": "guru-abstractapi-com-geolocation",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-accountservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balancecontrolservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformconfigurationnotification-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformpaymentnotification-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformreportnotification-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-balanceplatformtransfernotification-v3",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-binlookupservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-checkoutservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-checkoututilityservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-dataprotectionservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-fundservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-hopservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-legalentityservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-managementnotificationservice-v1",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-managementservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-marketpaynotificationservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-notificationconfigurationservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-paymentservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-payoutservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-recurringservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-storedvalueservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-testcardservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-tfmapiservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-adyen-com-transferservice",
+          "gate": "required"
+        },
+        {
+          "id": "guru-agco-ats-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-airbyte-local-config",
+          "gate": "required"
+        },
+        {
+          "id": "guru-alertersystem-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-flight-price-analysis",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-location-score",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-travel-recommendations",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amadeus-com-amadeus-trip-parser",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-accessanalyzer",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-acm",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-acm-pca",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-alexaforbusiness",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-amp",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-amplify",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-amplifybackend",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apigateway",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apigatewaymanagementapi",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apigatewayv2",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appconfig",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appflow",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appintegrations",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-application-autoscaling",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-application-insights",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-applicationcostprofiler",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appmesh",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-apprunner",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appstream",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-appsync",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-athena",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-auditmanager",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-autoscaling",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-autoscaling-plans",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-awsmigrationhub",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-backup",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-batch",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-braket",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-budgets",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-ce",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-chime",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloud9",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-clouddirectory",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudformation",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudfront",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudhsm",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudhsmv2",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudsearch",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudsearchdomain",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-cloudtrail",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codeartifact",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codebuild",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codecommit",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codedeploy",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codeguru-reviewer",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amazonaws-com-codeguruprofiler",
+          "gate": "required"
+        },
+        {
+          "id": "guru-amentum-space-atmosphere",
+          "gate": "required"
+        },
+        {
+          "id": "guru-anchore-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apache-org",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apacta-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-api-gov-uk-vehicle-enquiry",
+          "gate": "required"
+        },
+        {
+          "id": "guru-api2cart-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-api2pdf-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apicurio-local-registry",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apidapp-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apigee-local-registry",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apigee-net-marketcheck-cars",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apimatic-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apis-guru",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apisetu-gov-in-aaharjh",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apispot-io-whois",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apiz-ebay-com-commerce-identity",
+          "gate": "required"
+        },
+        {
+          "id": "guru-apptigent-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-arespass-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-art19-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-asuarez-dev-searchly",
+          "gate": "required"
+        },
+        {
+          "id": "guru-atlassian-com-jira",
+          "gate": "required"
+        },
+        {
+          "id": "guru-ato-gov-au",
+          "gate": "required"
+        },
+        {
+          "id": "guru-authentiq-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-autodealerdata-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-axesso-de",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bbc-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bbci-co-uk",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bclaws-ca-bclaws",
+          "gate": "required"
+        },
+        {
+          "id": "guru-beezup-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bhagavadgita-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-biapi-pro",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bigdatacloud-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bigredcloud-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bikewise-org",
+          "gate": "required"
+        },
+        {
+          "id": "guru-billbee-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-billingo-hu",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bintable-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-biztoc-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bluemix-net-containers",
+          "gate": "required"
+        },
+        {
+          "id": "guru-botify-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-botschaft-local",
+          "gate": "required"
+        },
+        {
+          "id": "guru-brainbi-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-britbox-co-uk",
+          "gate": "required"
+        },
+        {
+          "id": "guru-bulksms-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-byautomata-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-c19qrserver-local",
+          "gate": "required"
+        },
+        {
+          "id": "guru-callfire-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-calorieninjas-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-canada-holidays-ca",
+          "gate": "required"
+        },
+        {
+          "id": "guru-cdcgov-local-prime-data-hub",
+          "gate": "required"
+        },
+        {
+          "id": "guru-chaingateway-io",
+          "gate": "required"
+        },
+        {
+          "id": "guru-change-local",
+          "gate": "required"
+        },
+        {
+          "id": "guru-chompthis-com",
+          "gate": "required"
+        },
+        {
+          "id": "guru-circl-lu-hashlookup",
+          "gate": "required"
+        },
+        {
+          "id": "guru-circuitsandbox-net",
+          "gate": "required"
+        },
+        {
+          "id": "guru-clickmeter-com",
+          "gate": "required"
+        },
+        {
+          "id": "paypal-orders",
+          "gate": "required"
+        }
+      ]
+    }
+  }
+}

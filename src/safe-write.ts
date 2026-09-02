@@ -147,3 +147,21 @@ export function readRegularFile(path: string, label: string): Buffer {
   requireRegularFile(path, label);
   return readFileSync(path);
 }
+
+/** Read a regular file below a caller-owned root without following symlinks in
+ * any path component. */
+export function readRegularFileWithin(root: string, rel: string, label: string): Buffer {
+  const { root: resolvedRoot, target } = checkedTarget(root, rel);
+  requireDirectory(resolvedRoot, `${label} root`);
+  const rootReal = realpathSync(resolvedRoot);
+  const parentRel = relative(resolvedRoot, dirname(target));
+  let current = resolvedRoot;
+  for (const segment of parentRel.split(sep).filter(Boolean)) {
+    current = join(current, segment);
+    requireDirectory(current, `${label} directory ${relative(resolvedRoot, current)}`);
+    if (!contained(rootReal, realpathSync(current))) throw new Error(`${label} path escapes root`);
+  }
+  requireRegularFile(target, label);
+  if (!contained(rootReal, realpathSync(target))) throw new Error(`${label} path escapes root`);
+  return readFileSync(target);
+}

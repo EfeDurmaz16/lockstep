@@ -1,4 +1,6 @@
 {
+  "format": 1,
+  "dataset": "nightly-public-openapi-v1",
   "updated": "2026-08-26",
   "specs": [
     {
@@ -26,7 +28,13 @@
       "url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
       "file": "corpus/raw/github.json",
       "kind": "infra",
-      "why": "huge, missing securitySchemes, Link pagination"
+      "why": "huge, missing securitySchemes, Link pagination",
+      "quarantine": {
+        "localConformance": {
+          "reason": "exceeds the nightly 300 second per-spec check budget",
+          "evidence": "https://github.com/EfeDurmaz16/lockstep/actions/runs/33303420566"
+        }
+      }
     },
     {
       "name": "1Password Events",

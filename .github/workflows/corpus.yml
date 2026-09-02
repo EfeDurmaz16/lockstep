@@ -13,27 +13,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26.7.0
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.9"
-      - run: uv python install 3.9 3.13
+          python-version: "3.9.18"
+      - run: uv python install 3.9.18
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: test "$(corepack --version)" = "0.34.6"
       - run: corepack enable
-      - run: pnpm install
+      - run: test "$(pnpm --version)" = "11.9.0"
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: actions/cache@v4
         with:
-          path: corpus/raw
-          key: corpus-raw-${{ hashFiles('corpus/manifest.json') }}
-      - run: pnpm corpus:fetch
+          path: corpus/objects
+          key: corpus-objects-${{ hashFiles('corpus/manifest.json', 'corpus/fetch-lock.json', 'corpus/policy-lock.json') }}
+      - name: materialize frozen corpus
+        run: mkdir -p "$RUNNER_TEMP/lockstep-corpus"; report="$RUNNER_TEMP/lockstep-corpus/fetch.json"; status=0; pnpm corpus:fetch --json > "$report" || status=$?; cat "$report"; exit $status
       - name: strict-compile every corpus spec (L1)
-        run: pnpm corpus:compile > compile.txt && cat compile.txt
+        run: report="$RUNNER_TEMP/lockstep-corpus/compile.json"; status=0; pnpm corpus:compile --json > "$report" || status=$?; cat "$report"; exit $status
       - name: four-claims check every corpus spec (L2)
-        run: pnpm corpus:check --jobs 4 --timeout 300 --min-clean $(node -p "require('./corpus/baseline.json').checkClean") > check.txt; status=$?; cat check.txt; exit $status
+        run: report="$RUNNER_TEMP/lockstep-corpus/check.json"; status=0; pnpm corpus:check --jobs 4 --timeout 300 --json > "$report" || status=$?; cat "$report"; exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: corpus-report
-          path: |
-            compile.txt
-            check.txt
+          path: ${{ runner.temp }}/lockstep-corpus

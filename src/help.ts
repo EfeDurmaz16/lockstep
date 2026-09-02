@@ -46,8 +46,10 @@ Lab
   bakeoff
   demo-lies
   corpus-stats <manifest.json>
-  corpus-compile <manifest.json>
-  corpus-check <manifest.json> [--jobs N] [--timeout SECONDS] [--only SUBSTR] [--min-clean N]
+  corpus-fetch <manifest.json> [--lock file] [--update-lock] [--json]
+  corpus-policy-freeze <manifest.json> [--policy-lock file]
+  corpus-compile <manifest.json> [--lock file] [--policy-lock file] [--json]
+  corpus-check <manifest.json> [--lock file] [--policy-lock file] [--jobs N] [--timeout SECONDS] [--only SUBSTR] [--json]
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>
