@@ -966,7 +966,10 @@ authenticate`, `admin role required`, or `requires billing:read scope`.
 credential, so pagination and response-shape prose do not form auth classes.
 `Only` qualifies a credential only when access language follows it, such as
 `only management keys can access`; token counts and API keys with usage remain
-resource prose.
+resource prose. `Required` qualifies only when the clause ends there or
+continues into access language such as `to access` or `for this endpoint`, so
+`keys required by the workspace`, `tokens required for this prompt`, and
+`requires a token to be redeemed` remain resource prose.
 Retained clauses are case-folded,
 whitespace-normalized, compared exactly, and kept in the class key. Unique prose
 therefore forms a unique class and cannot pollute the broader security class.

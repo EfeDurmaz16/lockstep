@@ -141,20 +141,21 @@ export function trustGets(ir: ApiIR, limit = DEFAULT_GET_LIMIT): Step[] {
   return trustGetCandidates(ir).slice(0, trustLimit(limit));
 }
 
-const CREDENTIAL_QUALIFIER = String.raw`(?:management|admin|service|api|access|bearer|secret|client)`;
-const CREDENTIAL_NOUN = String.raw`(?:keys?|tokens?|credentials?)`;
-const CREDENTIAL = String.raw`(?:${CREDENTIAL_QUALIFIER}\s+)?${CREDENTIAL_NOUN}`;
-// "tokens required" alone is resource prose (a token-management API lists
-// tokens); only a qualified credential noun classifies through the bare
-// "<noun> required" grammar.
-const QUALIFIED_CREDENTIAL = String.raw`${CREDENTIAL_QUALIFIER}\s+${CREDENTIAL_NOUN}`;
+const CREDENTIAL = String.raw`(?:(?:management|admin|service|api|access|bearer|secret|client)\s+)?(?:keys?|tokens?|credentials?)`;
 const AUTHORIZATION_QUALIFIER = String.raw`(?:[a-z0-9:_-]+\s+)?(?:roles?|scopes?|permissions?)`;
+const ACCESS_VERB = String.raw`(?:access|call|read|write|view|manage|administer|fetch|retrieve|create|update|modify|delete|remove|list|invoke|execute|use|authenticate|authorize)`;
+const TARGET_NOUN = String.raw`(?:endpoint|operation|request|call|route|method|resource|api)s?`;
+// A requirement clause ends after "required" or points at the operation. "Keys
+// required by the workspace" and "tokens required for this prompt" describe
+// the resource; "key required to access this endpoint" is auth.
+const REQUIREMENT_TAIL = String.raw`(?:$|(?=\s*[,;:)])|\s+(?:to\s+${ACCESS_VERB}\b|(?:for|on)\s+(?:(?:this|all|every|each|any|the)\s+)?${TARGET_NOUN}\b))`;
 const AUTH_REQUIREMENTS = [
-  new RegExp(String.raw`\b(?:${QUALIFIED_CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\s+(?:is\s+|are\s+)?required\b`, "i"),
-  new RegExp(String.raw`\brequires?\s+(?:an?\s+|the\s+)?(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\b`, "i"),
+  new RegExp(String.raw`\b(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\s+(?:is\s+|are\s+)?required${REQUIREMENT_TAIL}`, "i"),
+  // "requires a token to be redeemed" spends the resource; it does not demand one.
+  new RegExp(String.raw`\brequires?\s+(?:an?\s+|the\s+)?(?:${CREDENTIAL}|authentication|authorization|${AUTHORIZATION_QUALIFIER})\b(?!\s+to\s+be\b)`, "i"),
   /\bmust\s+(?:authenticate|authorize)\b/i,
   new RegExp(String.raw`\bmust\s+(?:provide|use)\s+(?:an?\s+|the\s+|your\s+)?${CREDENTIAL}\b`, "i"),
-  new RegExp(String.raw`\bonly\s+(?:${CREDENTIAL}\s+(?:(?:can|may|must)\s+(?:access|call|read|write|manage|administer|fetch|create|update|delete|list|invoke|authenticate|authorize|use)\b|are\s+(?:accepted|allowed|supported|authorized)\b|have\s+access\b)|authenticated(?:\s+(?:callers?|users?|clients?))?|authorized(?:\s+(?:callers?|users?|clients?))?)\b`, "i"),
+  new RegExp(String.raw`\bonly\s+(?:${CREDENTIAL}\s+(?:(?:can|may|must)\s+${ACCESS_VERB}\b|are\s+(?:accepted|allowed|supported|authorized)\b|have\s+access\b)|authenticated(?:\s+(?:callers?|users?|clients?))?|authorized(?:\s+(?:callers?|users?|clients?))?)\b`, "i"),
 ];
 
 function authClauses(op: Operation): string[] {

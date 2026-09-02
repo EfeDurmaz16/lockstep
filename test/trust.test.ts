@@ -310,6 +310,10 @@ paths:
     "Only tokens may be listed.",
     "Tokens required to appear in this list.",
     "Keys required by the workspace are listed.",
+    "Returns the number of tokens required for this prompt.",
+    "API keys required by the integration are listed.",
+    "Credentials required to connect are returned.",
+    "Requires a token to be redeemed.",
     "Permissions must contain labels.",
     "Clients must use pagination.",
     "The response must provide metadata.",
@@ -346,6 +350,9 @@ paths:
     "Requires billing:read scope.",
     "Only management keys can access this operation.",
     "Clients must use an access token.",
+    "Credentials required.",
+    "An API key is required to access this endpoint.",
+    "Authentication required for this endpoint.",
   ])(
     "keeps an explicit authorization qualifier out of an ordinary bearer class: %s",
     (qualifier) => {
