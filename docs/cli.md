@@ -16,7 +16,7 @@ pnpm lockstep help --all
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |
 | `check` | Sample generated surfaces against a local reference server |
 | `check --against <url>` | Sample generated SDKs against an independent HTTP oracle on covered GETs. Zero coverage is inconclusive; uncovered ops are gaps, never red |
-| `check --emulate <service>` | Same, standing up the oracle with the optional `emulate` peer |
+| `check --emulate <service>` | Loopback fixture from the pinned optional `emulate` peer. Measures generator compatibility, not vendor truth |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |
 | `diff` | Predicted impact. Exit 0 |
