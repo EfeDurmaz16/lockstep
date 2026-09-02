@@ -484,6 +484,30 @@ paths:
     expect(scenarioInputGaps(ir, missing!)).toEqual([]);
   });
 
+  it("marks a path param it cannot synthesize as needing a human", () => {
+    const ir = parseOpenApi(
+      "array-path",
+      `openapi: 3.0.3
+info: { title: Array Path, version: "1" }
+paths:
+  /items/{ids}:
+    get:
+      operationId: getItems
+      parameters:
+        - { in: path, name: ids, required: true, schema: { type: array, items: { type: string } } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string } } }
+`,
+    );
+    const get = proposeScenarios(ir, 20).find((item) => item.steps.some((step) => step.args && "ids" in step.args));
+    expect(get?.steps[0]?.args).toEqual({ ids: "TODO_ids" });
+    expect(get?.needsHuman).toContain("path.ids");
+  });
+
   it("does not emit missing-* when the get needs two path params", () => {
     const ir = parseOpenApi("undeclared-path", readFileSync(resolve("test/fixtures/undeclared-path.yaml"), "utf8"));
     const proposed = proposeScenarios(ir, 20);

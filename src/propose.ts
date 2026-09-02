@@ -60,15 +60,19 @@ function lifecycleUpdate(operations: Operation[], get: Operation | undefined): O
   return (get ? updates.find((update) => update.path === get.path) : undefined) ?? updates[0];
 }
 
-function pathArg(param: { name: string; schema: Schema; example?: unknown; default?: unknown }): unknown {
-  const scalar = param.schema.kind === "union"
-    ? param.schema.variants.find((variant) =>
-        variant.kind === "string" || variant.kind === "integer" || variant.kind === "number" || variant.kind === "boolean",
-      )
-    : param.schema;
-  if (scalar?.kind === "integer" || scalar?.kind === "number") return 1;
-  if (scalar?.kind === "boolean") return true;
-  return `${param.name}_1`;
+/** A synthetic path argument the schema actually accepts, or undefined when no
+ * guess fits. Returning undefined is the point: the completion pass then writes a
+ * TODO marker and flags the param as needing a human, instead of handing
+ * scenarioInputGaps a value it will reject as invalid. */
+function pathArg(
+  param: Operation["pathParams"][number],
+  schemas: Record<string, Schema>,
+): string | number | boolean | undefined {
+  for (const guess of [`${param.name}_1`, 1, true]) {
+    const normalized = normalizedParamValue(param.schema, guess, schemas);
+    if (normalized !== undefined) return normalized;
+  }
+  return undefined;
 }
 
 /** An id the reference server cannot have seeded, in whichever shape the path
@@ -91,10 +95,6 @@ function isTodoArg(value: unknown): boolean {
 
 function inputRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function todoValue(path: string): string {
-  return `TODO_${path.split(".").at(-1) ?? "value"}`;
 }
 
 function schemaNullable(schema: Schema, schemas: Record<string, Schema>): boolean {
@@ -313,7 +313,9 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
         args[param.name] = raw;
         generatedNeeds.add(`path.${param.name}`);
       } else {
-        args[param.name] = normalizedDeclaredParam(param, ir.schemas) ?? pathArg(param);
+        args[param.name] = normalizedDeclaredParam(param, ir.schemas)
+          ?? pathArg(param, ir.schemas)
+          ?? `TODO_${param.name}`;
         if (isTodoArg(args[param.name])) generatedNeeds.add(`path.${param.name}`);
       }
     }
@@ -347,7 +349,7 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
           values[key] = location === "header" ? String(normalizedDeclared) : normalizedDeclared;
           continue;
         }
-        values[key] = existing ?? todoValue(marker);
+        values[key] = existing ?? `TODO_${param.name}`;
         generatedNeeds.add(marker);
       }
       return Object.keys(values).length ? values : undefined;
