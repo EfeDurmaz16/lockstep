@@ -270,14 +270,30 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   // JSON Schema `const` is a one-member enum. Reading it is what keeps the stub
   // and the validation table on the same value: Polar types a media discriminator
   // as `const: product_media`, and dropping it let the server serve `service_1`.
+  // An untyped enum of booleans or numbers is typed by its members, the way an
+  // untyped `const` is above. Reading it as a string enum kept only the string
+  // members, which for `{ enum: [true] }` is none, and an empty enum is a
+  // validator that rejects every value: Catena's `POST /feedback` answers
+  // `{ success: true }` and the generated client refused its own server.
+  const members = Array.isArray(raw.enum) ? raw.enum.filter((x) => x !== null) : [];
+  if (!type && members.length && !members.some((x) => typeof x === "string")) {
+    if (members.every((x) => typeof x === "boolean")) return { kind: "boolean", nullable };
+    if (members.every((x) => typeof x === "number")) {
+      return members.every((x) => Number.isInteger(x)) ? { kind: "integer", nullable } : { kind: "number", nullable };
+    }
+  }
   if (type === "string" || raw.enum || typeof raw.const === "string") {
+    const stringEnum = Array.isArray(raw.enum)
+      ? raw.enum.filter((x): x is string => typeof x === "string")
+      : typeof raw.const === "string"
+        ? [raw.const]
+        : undefined;
     return {
       kind: "string",
-      enum: Array.isArray(raw.enum)
-        ? raw.enum.filter((x): x is string => typeof x === "string")
-        : typeof raw.const === "string"
-          ? [raw.const]
-          : undefined,
+      // Never emit an empty enum: it admits nothing, so no server could answer
+      // and no client could send. A string field with no usable members is a
+      // plain string.
+      enum: stringEnum && stringEnum.length ? stringEnum : undefined,
       format: asString(raw.format) || undefined,
       nullable,
     };
