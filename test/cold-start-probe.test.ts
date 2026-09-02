@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -39,7 +42,7 @@ interface ProbeRun {
   [key: string]: unknown;
 }
 
-function makeFixture(kind: OracleKind = "independent", language: "typescript" | "python" = "typescript"): Fixture {
+function makeFixture(kind: OracleKind = "test-fixture", language: "typescript" | "python" = "typescript"): Fixture {
   const root = mkdtempSync(join(tmpdir(), "lockstep-cold-probe-"));
   const kitA = join(root, "kit-a");
   const kitB = join(root, "kit-b");
@@ -68,6 +71,68 @@ function makeFixture(kind: OracleKind = "independent", language: "typescript" | 
   return { root, kitA, kitB, consumer, bundle, runInput };
 }
 
+function sha256(path: string): string {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+interface OwnedFixture extends Fixture {
+  generatorRoot: string;
+  spec: string;
+  config: string;
+  lockfile: string;
+  generatorCommit: string;
+}
+
+let sharedOwnedGeneratorRoot: string | undefined;
+
+/** A clean shared clone of this checkout with just enough of node_modules to
+ * build and run the generator. Producer-owned prepare rebuilds dist/ inside it. */
+function ownedGeneratorRoot(): string {
+  if (sharedOwnedGeneratorRoot) return sharedOwnedGeneratorRoot;
+  const root = mkdtempSync(join(tmpdir(), "lockstep-owned-generator-"));
+  const generatorRoot = join(root, "generator");
+  const cloned = spawnSync("git", ["clone", "--quiet", "--shared", resolve("."), generatorRoot], { encoding: "utf8" });
+  if (cloned.status !== 0) throw new Error(cloned.stderr || "failed to clone generator fixture");
+  const modules = join(generatorRoot, "node_modules");
+  mkdirSync(join(modules, "@types"), { recursive: true });
+  mkdirSync(join(modules, ".pnpm"), { recursive: true });
+  for (const name of ["typescript", "yaml"] as const) {
+    cpSync(realpathSync(resolve("node_modules", name)), join(modules, name), { recursive: true });
+  }
+  cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules/undici-types")), join(modules, "undici-types"), { recursive: true });
+  cpSync(realpathSync(resolve("node_modules/@types/node")), join(modules, "@types/node"), { recursive: true });
+  cpSync(resolve("node_modules/.pnpm/lock.yaml"), join(modules, ".pnpm/lock.yaml"));
+  sharedOwnedGeneratorRoot = generatorRoot;
+  return generatorRoot;
+}
+
+function makeOwnedFixture(generatorRoot = ownedGeneratorRoot()): OwnedFixture {
+  const root = mkdtempSync(join(tmpdir(), "lockstep-owned-probe-"));
+  const commit = spawnSync("git", ["-C", generatorRoot, "rev-parse", "HEAD"], { encoding: "utf8" });
+  if (commit.status !== 0) throw new Error(commit.stderr || "failed to resolve generator commit");
+  const generatorCommit = commit.stdout.trim();
+  const spec = join(generatorRoot, "examples/harbor/openapi.yaml");
+  const config = join(generatorRoot, "examples/harbor/lockstep.yaml");
+  const lockfile = join(generatorRoot, "pnpm-lock.yaml");
+  const kitA = join(root, "kit-a");
+  const kitB = join(root, "kit-b");
+  const consumer = join(root, "consumer");
+  const bundle = join(root, "bundle");
+  for (const path of [kitA, kitB, consumer, bundle]) mkdirSync(path);
+  const runInput = join(root, "run-input.json");
+  writeFileSync(runInput, JSON.stringify({
+    run_id: "probe-owned-typescript",
+    language: "typescript",
+    human_hints: 0,
+    generator_commit: generatorCommit,
+    spec_sha256: sha256(spec),
+    config_sha256: sha256(config),
+    lockfile_sha256: sha256(lockfile),
+    oracle: { kind: "independent", base_url: "https://sandbox.example.test/v1" },
+  }));
+  return { root, generatorRoot, spec, config, lockfile, kitA, kitB, consumer, bundle, runInput, generatorCommit };
+}
+
 function runScript(args: string[], options: { input?: string; token?: string } = {}) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: "utf8",
@@ -85,6 +150,20 @@ function prepare(fixture: Fixture, token = TOKEN) {
     "--out", fixture.bundle,
     "--run", fixture.runInput,
   ], { token });
+}
+
+function prepareOwned(fixture: OwnedFixture) {
+  return runScript([
+    "prepare",
+    "--kit-a", fixture.kitA,
+    "--kit-b", fixture.kitB,
+    "--consumer", fixture.consumer,
+    "--out", fixture.bundle,
+    "--run", fixture.runInput,
+    "--generator-root", fixture.generatorRoot,
+    "--spec", fixture.spec,
+    "--config", fixture.config,
+  ]);
 }
 
 function readEvents(fixture: Fixture): Array<Record<string, unknown>> {
@@ -258,8 +337,17 @@ describe("cold-start probe black box", () => {
     });
     expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
     const preparedRun = JSON.parse(readFileSync(join(fixture.bundle, "prepared-run.json"), "utf8"));
-    expect(preparedRun).toMatchObject({ schema_version: 2, started_at_utc: expect.any(String) });
+    expect(preparedRun).toMatchObject({
+      schema_version: 3,
+      started_at_utc: expect.any(String),
+      determinism_evidence: { mode: "caller_provided_trees" },
+    });
     expect(preparedRun).not.toHaveProperty("probe_started_at_utc");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "generation.json"), "utf8"))).toEqual({
+      schema_version: 1,
+      mode: "caller_provided_trees",
+      limitation: "caller-provided kit trees; generator execution was not invoked or observed",
+    });
 
     writeSuccessfulEvidence(fixture);
     const verified = verify(fixture);
@@ -279,6 +367,7 @@ describe("cold-start probe black box", () => {
       config_sha256: CONFIG_SHA256,
       lockfile_sha256: LOCKFILE_SHA256,
       finding_count: 0,
+      generation_mode: "caller_provided_trees",
       started_at_utc: expect.any(String),
       probe_started_at_utc: expect.any(String),
       tree_evidence: {
@@ -286,8 +375,8 @@ describe("cold-start probe black box", () => {
         temporal_attestation: false,
       },
       oracle_evidence: {
-        kind: "independent",
-        base_url: "https://sandbox.example.test/v1",
+        kind: "test-fixture",
+        base_url: "http://127.0.0.1:43123/",
         reported_call: {
           method: "GET",
           http_status: 200,
@@ -299,9 +388,10 @@ describe("cold-start probe black box", () => {
         reported_under_15_minutes: true,
         reported_zero_human_hints: true,
         reported_auth_discovered: true,
-        independent_oracle_configured: true,
+        independent_oracle_configured: false,
         reported_read_only: true,
         reported_parsed_json: true,
+        generator_execution_reported_by_prepare: false,
         current_trees_identical_at_verify: true,
         scanned_roots_stable_during_verify: true,
         configured_token_and_credential_patterns_absent: true,
@@ -310,6 +400,7 @@ describe("cold-start probe black box", () => {
     });
     expect(finalRun.real_gate.blockers).toContain("event_stream_is_caller_authored_and_unattested");
     expect(finalRun.real_gate.blockers).toContain("http_exchange_is_not_observed_by_this_validator");
+    expect(finalRun.real_gate.blockers).toContain("generator_execution_is_not_invoked_or_observed");
     expect(finalRun.observations).not.toHaveProperty("generated_tree_unchanged_after_probe");
     expect(finalRun.observations).not.toHaveProperty("input_trees_identical");
     expect(finalRun).not.toHaveProperty("gates");
@@ -328,14 +419,14 @@ describe("cold-start probe black box", () => {
     expect(redacted).not.toContain("person@example.test");
     expect(redacted).not.toContain("private");
     const allEvidence = [
-      "prepared-run.json", "result.json", "events.jsonl", "commands.redacted.txt", "stdout.redacted.txt",
-      "stderr.redacted.txt", "response.redacted.json", "hash-manifest-a.json", "hash-manifest-b.json",
-      "determinism.diff", "secret-scan.txt",
+      "prepared-run.json", "result.json", "generation.json", "events.jsonl", "commands.redacted.txt",
+      "stdout.redacted.txt", "stderr.redacted.txt", "response.redacted.json", "hash-manifest-a.json",
+      "hash-manifest-b.json", "determinism.diff", "secret-scan.txt",
     ].map((name) => readFileSync(join(fixture.bundle, name), "utf8")).join("\n");
     expect(allEvidence).not.toContain(TOKEN);
     expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("NO_MATCHES");
 
-    const pythonFixture = makeFixture("independent", "python");
+    const pythonFixture = makeFixture("test-fixture", "python");
     expect(prepare(pythonFixture).status).toBe(0);
     writeSuccessfulEvidence(pythonFixture, 43_000);
     const pythonVerified = verify(pythonFixture);
@@ -348,20 +439,151 @@ describe("cold-start probe black box", () => {
     });
   });
 
-  it("keeps independent and fixture observations equally unable to claim the real gate", () => {
-    const fixture = makeFixture("test-fixture");
-    expect(prepare(fixture).status).toBe(0);
+  it("refuses caller-provided trees for an independent oracle", () => {
+    const fixture = makeFixture("independent");
+    const refused = prepare(fixture);
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain("independent oracle preparation requires producer-owned generator execution");
+  });
+
+  it("recomputes provenance and runs two byte-identical Harbor generations before an independent probe", () => {
+    const fixture = makeOwnedFixture();
+    const staleDistArtifact = join(fixture.generatorRoot, "dist", "src", "STALE_DIST_PROBE.js");
+    mkdirSync(join(fixture.generatorRoot, "dist", "src"), { recursive: true });
+    writeFileSync(staleDistArtifact, "// leftover artifact a rebuild would not delete\n");
+    const prepared = prepareOwned(fixture);
+    expect(prepared.status, prepared.stderr).toBe(0);
+    expect(existsSync(staleDistArtifact)).toBe(false);
+    expect(prepared.stdout).toContain("byte-identical producer-owned generations");
+    const generation = JSON.parse(readFileSync(join(fixture.bundle, "generation.json"), "utf8"));
+    expect(generation).toMatchObject({
+      schema_version: 1,
+      mode: "producer_owned",
+      generator_commit: fixture.generatorCommit,
+      spec_sha256: sha256(fixture.spec),
+      config_sha256: sha256(fixture.config),
+      lockfile_sha256: sha256(fixture.lockfile),
+      installed_lock_sha256: sha256(join(fixture.generatorRoot, "node_modules/.pnpm/lock.yaml")),
+      installed_dependency_contents: "recorded_not_verified",
+      checkout_clean_before: true,
+      checkout_clean_after: true,
+      inputs_unchanged_after_generation: true,
+      steps: [
+        { stage: "build_generator", exit_code: 0 },
+        { stage: "generate_a", exit_code: 0 },
+        { stage: "generate_b", exit_code: 0 },
+      ],
+    });
+    expect(generation.installed_tree_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "prepared-run.json"), "utf8"))).toMatchObject({
+      schema_version: 3,
+      determinism_evidence: { mode: "producer_owned" },
+    });
+    expect(readFileSync(join(fixture.kitA, "sdk.ts"), "utf8")).toContain("export class HarborClient");
+
     writeSuccessfulEvidence(fixture);
+    const generationPath = join(fixture.bundle, "generation.json");
+    const originalGeneration = readFileSync(generationPath, "utf8");
+    const withoutTreeHash = { ...generation };
+    delete withoutTreeHash.installed_tree_sha256;
+    writeFileSync(generationPath, `${JSON.stringify(withoutTreeHash, null, 2)}\n`);
+    const rejected = verify(fixture);
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toContain("producer-owned provenance is incomplete or inconsistent");
+    writeFileSync(generationPath, originalGeneration);
+
     const verified = verify(fixture);
     expect(verified.status, verified.stderr).toBe(0);
-    expect(verified.stdout).toContain("EVIDENCE_VALIDATED_ONLY");
-    expect(JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"))).toMatchObject({
+    const result = JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"));
+    expect(result).toMatchObject({
       status: "EVIDENCE_VALIDATED_ONLY",
       ok: false,
       qualifies_for_real_gate: false,
-      observations: { independent_oracle_configured: false },
+      mechanics_validated: true,
+      generation_mode: "producer_owned",
+      generator_commit: fixture.generatorCommit,
+      observations: {
+        independent_oracle_configured: true,
+        generator_execution_reported_by_prepare: true,
+        current_trees_identical_at_verify: true,
+      },
       real_gate: { status: "blocked_untrusted_attestation" },
     });
+    expect(result.real_gate.blockers).toContain("producer_owned_generation_evidence_is_unsigned");
+    expect(result.real_gate.blockers).toContain("installed_dependency_contents_are_recorded_not_verified");
+    expect(result.real_gate.blockers).toContain("provenance_hashes_are_unattested_inputs");
+    expect(result.real_gate.blockers).not.toContain("generator_execution_is_not_invoked_or_observed");
+    expect(result.limitations).toContain(
+      "prepare reports that it invoked the generator twice from a clean checkout and recomputed input provenance; this validator cannot re-attest that from the bundle, and the evidence is not signed by a trusted runner",
+    );
+    expect(result.limitations).toContain(
+      "prepare hashed the installed dependency tree it executed; those contents are recorded, not verified against lockfile registry integrity",
+    );
+  });
+
+  it("fails producer-owned preparation on wrong provenance, a dirty checkout, or generator failure", () => {
+    const wrongCommit = makeOwnedFixture();
+    const wrongRun = JSON.parse(readFileSync(wrongCommit.runInput, "utf8"));
+    writeFileSync(wrongCommit.runInput, JSON.stringify({ ...wrongRun, generator_commit: "f".repeat(40) }));
+    const wrongCommitResult = prepareOwned(wrongCommit);
+    expect(wrongCommitResult.status).not.toBe(0);
+    expect(wrongCommitResult.stderr).toContain("generator_commit does not match the clean checkout HEAD");
+
+    writeFileSync(wrongCommit.runInput, JSON.stringify({ ...wrongRun, lockfile_sha256: "f".repeat(64) }));
+    const wrongLockfileResult = prepareOwned(wrongCommit);
+    expect(wrongLockfileResult.status).not.toBe(0);
+    expect(wrongLockfileResult.stderr).toContain("lockfile_sha256 does not match the generator checkout pnpm-lock.yaml");
+
+    const failedGeneration = makeOwnedFixture();
+    const invalidSpec = join(failedGeneration.root, "invalid-openapi.yaml");
+    writeFileSync(invalidSpec, "openapi: [invalid\n");
+    const failedRun = JSON.parse(readFileSync(failedGeneration.runInput, "utf8"));
+    writeFileSync(failedGeneration.runInput, JSON.stringify({ ...failedRun, spec_sha256: sha256(invalidSpec) }));
+    failedGeneration.spec = invalidSpec;
+    const failedResult = prepareOwned(failedGeneration);
+    expect(failedResult.status).not.toBe(0);
+    expect(failedResult.stderr).toContain("generate_a failed with exit 1");
+    expect(JSON.parse(readFileSync(join(failedGeneration.bundle, "generation.json"), "utf8"))).toMatchObject({
+      mode: "producer_owned",
+      installed_dependency_contents: "recorded_not_verified",
+      checkout_clean_before: true,
+      checkout_clean_after: null,
+      inputs_unchanged_after_generation: null,
+      steps: [
+        { stage: "build_generator", exit_code: 0 },
+        { stage: "generate_a", exit_code: 1 },
+      ],
+    });
+
+    const externalRoot = mkdtempSync(join(tmpdir(), "lockstep-external-modules-"));
+    const externalGenerator = join(externalRoot, "generator");
+    const externalClone = spawnSync("git", ["clone", "--quiet", "--shared", resolve("."), externalGenerator], { encoding: "utf8" });
+    if (externalClone.status !== 0) throw new Error(externalClone.stderr || "failed to clone external modules fixture");
+    // `node_modules/` in .gitignore matches directories only, so a link needs its own exclude.
+    writeFileSync(join(externalGenerator, ".git/info/exclude"), "node_modules\n", { flag: "a" });
+    symlinkSync(realpathSync(resolve("node_modules")), join(externalGenerator, "node_modules"), "dir");
+    const externalModules = makeOwnedFixture(externalGenerator);
+    const externalModulesResult = prepareOwned(externalModules);
+    expect(externalModulesResult.status).not.toBe(0);
+    expect(externalModulesResult.stderr).toContain("generator node_modules must be a real directory");
+
+    const untracked = makeOwnedFixture();
+    const untrackedPath = join(untracked.generatorRoot, "UNTRACKED_PROBE");
+    writeFileSync(untrackedPath, "untracked mutation\n");
+    const untrackedResult = prepareOwned(untracked);
+    unlinkSync(untrackedPath);
+    expect(untrackedResult.status).not.toBe(0);
+    expect(untrackedResult.stderr).toContain("generator checkout has tracked, staged, or untracked changes");
+
+    const dirty = makeOwnedFixture();
+    const dirtyReadme = join(dirty.generatorRoot, "README.md");
+    const originalReadme = readFileSync(dirtyReadme);
+    writeFileSync(dirtyReadme, "tracked mutation\n");
+    const dirtyResult = prepareOwned(dirty);
+    writeFileSync(dirtyReadme, originalReadme);
+    expect(dirtyResult.status).not.toBe(0);
+    expect(dirtyResult.stderr).toContain("generator checkout has tracked, staged, or untracked changes");
   });
 
   it("rejects injected pass or gate claims in prepared run evidence", () => {
@@ -827,7 +1049,7 @@ describe("cold-start probe black box", () => {
     writeSuccessfulEvidence(fixture);
     const packages = join(fixture.consumer, ".venv", "lib", "python3.9", "site-packages", "vendor");
     mkdirSync(packages, { recursive: true });
-    writeFileSync(join(packages, "log.txt"), "caller@example.test\n");
+    writeFileSync(join(packages, "log.txt"), "caller@acme.com\n");
 
     const verified = verify(fixture);
     expect(verified.status).not.toBe(0);
@@ -842,13 +1064,33 @@ describe("cold-start probe black box", () => {
     writeSuccessfulEvidence(fixture);
     const metadata = join(fixture.consumer, ".venv", "lib", "python3.9", "site-packages", "fake.dist-info");
     mkdirSync(metadata, { recursive: true });
-    writeFileSync(join(fixture.consumer, "caller.txt"), "caller@example.test\n");
+    writeFileSync(join(fixture.consumer, "caller.txt"), "caller@acme.com\n");
     writeFileSync(join(metadata, "RECORD"), "../../../../caller.txt,sha256=placeholder,1\n");
 
     const verified = verify(fixture);
     expect(verified.status).not.toBe(0);
     expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain(
       `${reportRef("consumer", "caller.txt")}: email-address in content`,
+    );
+  });
+
+  it("tolerates reserved example-domain emails but not a real address beside them", () => {
+    const reserved = makeFixture();
+    writeFileSync(join(reserved.kitA, "README.md"), "Contact support@example.com or ops@api.example\n");
+    writeFileSync(join(reserved.kitB, "README.md"), "Contact support@example.com or ops@api.example\n");
+    expect(prepare(reserved).status).toBe(0);
+    writeSuccessfulEvidence(reserved);
+    const accepted = verify(reserved);
+    expect(accepted.status, accepted.stderr).toBe(0);
+
+    const mixed = makeFixture();
+    expect(prepare(mixed).status).toBe(0);
+    writeSuccessfulEvidence(mixed);
+    writeFileSync(join(mixed.consumer, "notes.txt"), "support@example.com and person@acme.com\n");
+    const rejected = verify(mixed);
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(mixed.bundle, "secret-scan.txt"), "utf8")).toContain(
+      `${reportRef("consumer", "notes.txt")}: email-address in content`,
     );
   });
 
@@ -915,7 +1157,7 @@ describe("cold-start probe black box", () => {
     writeFileSync(oldSchemaPath, `${JSON.stringify({ ...oldSchemaRun, schema_version: 1 })}\n`);
     const oldSchemaResult = verify(oldSchema);
     expect(oldSchemaResult.status).not.toBe(0);
-    expect(oldSchemaResult.stderr).toContain("schema_version must be 2; re-run prepare");
+    expect(oldSchemaResult.stderr).toContain("schema_version must be 3; re-run prepare");
 
     const invalidEvent = makeFixture();
     expect(prepare(invalidEvent).status).toBe(0);
@@ -1133,7 +1375,7 @@ describe("cold-start probe black box", () => {
     ["base64 token in kit", "kit", Buffer.from(TOKEN).toString("base64")],
     ["hex token in consumer", "consumer", Buffer.from(TOKEN).toString("hex")],
     ["known secret pattern", "consumer", "ghp_1234567890abcdefghijklmnop"],
-    ["email-shaped personal data", "consumer", "person@example.test"],
+    ["email-shaped personal data", "consumer", "person@acme.com"],
   ])("fails the secret scan for %s", (_name, target, leaked) => {
     const fixture = makeFixture();
     expect(prepare(fixture).status).toBe(0);
