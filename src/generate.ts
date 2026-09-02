@@ -1477,6 +1477,35 @@ function gqlOptionalBody(op: Operation): boolean {
   return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
 }
 
+/** The wire constants that name an operation, spread over whatever the caller
+ *  passed so a caller can never drop or override them. */
+/** Python mirror of `tsWireArgs`: the constants win over anything the caller passed. */
+function pyWireArgs(op: Operation): { query: string; headers: string } {
+  const dispatch = dispatchParams(op);
+  const literal = (constants: Record<string, string>): string =>
+    `{${Object.entries(constants).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(", ")}}`;
+  const merge = (constants: Record<string, string>, has: boolean, name: string): string => {
+    if (!Object.keys(constants).length) return has ? name : "None";
+    return has ? `{**(${name} or {}), **${literal(constants)}}` : literal(constants);
+  };
+  return {
+    query: merge(dispatch.query, op.queryParams.length > 0, "query"),
+    headers: merge(dispatch.headers, op.headerParams.length > 0, "headers"),
+  };
+}
+
+function tsWireArgs(op: Operation): { query: string; headers: string } {
+  const dispatch = dispatchParams(op);
+  const merge = (constants: Record<string, string>, has: boolean, name: string): string => {
+    if (!Object.keys(constants).length) return has ? name : "undefined";
+    return has ? `{ ...${name}, ...${JSON.stringify(constants)} }` : JSON.stringify(constants);
+  };
+  return {
+    query: merge(dispatch.query, op.queryParams.length > 0, "query"),
+    headers: merge(dispatch.headers, op.headerParams.length > 0, "headers"),
+  };
+}
+
 function tsOpContract(
   op: Operation,
   sanitize: boolean,
@@ -2553,8 +2582,9 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
-      const queryArg = op.queryParams.length ? "query" : "undefined";
-      const headerArg = op.headerParams.length ? "headers" : "undefined";
+      const wire = tsWireArgs(op);
+      const queryArg = wire.query;
+      const headerArg = wire.headers;
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
       const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
@@ -2599,8 +2629,9 @@ ${bodyLines}
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
-      const queryArg = op.queryParams.length ? "query" : "undefined";
-      const headerArg = op.headerParams.length ? "headers" : "undefined";
+      const wire = tsWireArgs(op);
+      const queryArg = wire.query;
+      const headerArg = wire.headers;
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async ${streamManagerIds.get(op)!}(${contract.params}): Promise<SSEStream<unknown>> {
     const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
@@ -4006,14 +4037,15 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
 `
           : "";
         const bodyArg = op.body ? "body" : "None";
-        const queryArg = op.queryParams.length ? "query" : "None";
+        const pyWire = pyWireArgs(op);
+        const queryArg = pyWire.query;
         args.push(
           `max_retries: ${opt("int")} = None`,
           `timeout: ${opt("float")} = None`,
           `idempotency_key: ${opt("str")} = None`,
           ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
         );
-        const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
+        const extraArgs = `, ${pyWire.headers}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
@@ -7255,15 +7287,16 @@ function exampleFor(
     encodedBodySurvives(op, api.schemas) &&
     !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
-  const dispatch = dispatchParams(op);
+  // Wire constants never appear in a documented call: the transport sends them
+  // and the params type does not admit them.
   // The documented call must satisfy its own params type: every required query
-  // key gets its dispatch value, the spec's declared value, or a seed. A seed is
+  // key gets the spec's declared value or a seed. A seed is
   // only safe when the key cannot filter the served list (it names no item
   // field); a required filter with no declared value makes the example
   // unpredictable, so the gate stays unrunnable rather than documenting a lie.
   const itemFields = Object.keys(asObject(itemSchema(op.success, api.schemas) ?? op.success, api.schemas)?.properties ?? {});
   const seeded = seedRecord(resource, 1, api.schemas);
-  const exampleQuery: Record<string, string | number | boolean> = { ...dispatch.query };
+  const exampleQuery: Record<string, string | number | boolean> = {};
   let unpredictableQuery = false;
   for (const param of op.queryParams) {
     if (!param.required || exampleQuery[param.name] !== undefined) continue;
@@ -7287,7 +7320,7 @@ function exampleFor(
       exampleQuery[param.name] = declared ?? seedArg(api, resource, param);
     }
   }
-  const exampleHeaders: Record<string, string | number | boolean> = { ...dispatch.headers };
+  const exampleHeaders: Record<string, string | number | boolean> = {};
   const exampleCookies: Record<string, string | number | boolean> = {};
   let missingRequiredTransportParam = false;
   for (const [params, values] of [
@@ -7403,15 +7436,13 @@ function toKitCall(
   const ns = planned.semantic.ts.resource;
   const verb = planned.semantic.ts.method;
   const seed = String(seedId(resource, 1, api.schemas));
-  const dispatch = dispatchParams(op);
-  const hasDq = Object.keys(dispatch.query).length > 0;
-  const hasDh = Object.keys(dispatch.headers).length > 0;
-  // The positional tail after the path args: body, dispatch query, dispatch
-  // headers, trimmed at trailing gaps. sdkValue replays exactly this.
+  // The positional tail after the path args: body, query, headers, trimmed at
+  // trailing gaps. sdkValue replays exactly this. Wire constants are not in it:
+  // the transport sends them and no surface asks for them.
   const tail: unknown[] = [
     ...(op.body ? [body] : []),
-    ...(op.queryParams.length ? [hasDq ? dispatch.query : undefined] : []),
-    ...(op.headerParams.length ? [hasDh ? dispatch.headers : undefined] : []),
+    ...(op.queryParams.length ? [undefined] : []),
+    ...(op.headerParams.length ? [undefined] : []),
   ];
   while (tail.length && tail[tail.length - 1] === undefined) tail.pop();
   const args = [
@@ -7419,7 +7450,6 @@ function toKitCall(
     ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
   ].join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
-  const dispatchFlags = [...Object.entries(dispatch.query), ...Object.entries(dispatch.headers)].flatMap(([name, value]) => [`--${name}`, value]);
   return {
     resource: ns,
     verb,
@@ -7427,12 +7457,10 @@ function toKitCall(
     pathCount: op.pathParams.length,
     pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), ...dispatchFlags, "--json"],
+    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), "--json"],
     toolName: classicToolName(ns, verb, new Set()),
     toolArgs: {
       ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
-      ...dispatch.query,
-      ...dispatch.headers,
       ...(body ? { body } : {}),
     },
     tail,
