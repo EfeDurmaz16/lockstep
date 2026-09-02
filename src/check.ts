@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { operationRef, type ApiIR } from "./ir.js";
+import { operationRef, type ApiIR, type Omission } from "./ir.js";
 import { omissionLine } from "./adapter.js";
+import { splitWaivedOmissions } from "./overlay.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -36,6 +37,8 @@ export interface CheckReport {
   findings: number;
   ok: boolean;
   claims: ClaimResult[];
+  /** Omissions the overlay waived so the claims could run at all. */
+  waived?: string[];
   lines: string[];
 }
 
@@ -43,6 +46,7 @@ export interface CheckOptions {
   limit?: number;
   claims?: boolean;
   files?: Record<string, string>;
+  waiveOmissions?: string[];
 }
 
 function materialize(value: unknown): unknown {
@@ -129,20 +133,19 @@ export function formatCheck(report: CheckReport): string {
   return `${report.lines.join("\n")}\n`;
 }
 
-function formatClaim(claim: ClaimResult): string {
-  return `${claim.ok ? "✓" : "✗"} Claim ${claim.id} ${claim.title}\n  ${claim.detail}`;
+function formatSampledCheck(claim: ClaimResult): string {
+  return `${claim.ok ? "✓" : "✗"} Check ${claim.id} ${claim.title}\n  ${claim.detail}`;
 }
 
-function omittedCheckReport(ir: ApiIR, withClaims: boolean): CheckReport {
-  const omitted = ir.omitted ?? [];
+function omittedCheckReport(ir: ApiIR, withClaims: boolean, omitted: Omission[]): CheckReport {
   const count = omitted.length;
   const countDetail = `${count} declared operation${count === 1 ? " was" : "s were"} omitted`;
   const exactDetail = `${countDetail}: ${omitted.map(omissionLine).join("; ")}`;
   const allClaims: ClaimResult[] = [
-    { id: "1", title: "SDK equals HTTP", ok: false, detail: `not run; ${exactDetail}` },
-    { id: "2", title: "CLI equals SDK", ok: false, detail: `not run; ${exactDetail}` },
-    { id: "3", title: "direct mcp.ts equals SDK", ok: false, detail: `not run; ${exactDetail}` },
-    { id: "4", title: "documented examples run", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "1", title: "generated SDKs match HTTP on proposed runnable scenarios", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "2", title: "selected CLI JSON calls match the SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "3", title: "selected direct mcp.ts calls match the SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "4", title: "generated README examples match documented JSON", ok: false, detail: `not run; ${exactDetail}` },
   ];
   const claims = withClaims ? allClaims : allClaims.slice(0, 1);
   const lines = [
@@ -159,8 +162,8 @@ function omittedCheckReport(ir: ApiIR, withClaims: boolean): CheckReport {
     "Proposal",
     "✗ not run because the IR is incomplete",
     "",
-    "Claims",
-    ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
+    "Sampled checks",
+    ...claims.flatMap((claim) => formatSampledCheck(claim).split("\n")),
     "",
     "Result: FAIL",
     "",
@@ -184,7 +187,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const options = asOptions(limitOrOptions);
   const limit = options.limit ?? 20;
   const withClaims = options.claims !== false;
-  if (ir.omitted?.length) return omittedCheckReport(ir, withClaims);
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) return omittedCheckReport(ir, withClaims, refused);
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
   const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
@@ -242,7 +246,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     }
     claims.push({
       id: "1",
-      title: "SDK equals HTTP",
+      title: "generated SDKs match HTTP on proposed runnable scenarios",
       ok: scenarios.length > 0 ? findings === 0 : declaredOperationCount === 0,
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
@@ -250,7 +254,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
           : declaredOperationCount === 0
             ? "the spec declares no operations"
-            : `0 runnable scenarios from ${proposed.length} proposed; SDK equals HTTP was not exercised${omittedCount ? `; ${omittedDetail}` : ""}`,
+            : `0 runnable scenarios from ${proposed.length} proposed; the SDK-vs-HTTP sample was not exercised${omittedCount ? `; ${omittedDetail}` : ""}`,
     });
 
     if (withClaims) {
@@ -259,15 +263,17 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const typeErrors = strictTypeErrors(dir, surfaces);
 
       const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
-      const mcpTitle = classicMcp ? "direct mcp.ts tools equal SDK" : "direct mcp.ts execute equals SDK";
+      const mcpTitle = classicMcp
+        ? "selected direct mcp.ts tool calls match the SDK"
+        : "selected direct mcp.ts execute calls match the SDK";
       if (!typeErrors) {
         // An unrunnable gate is an unknown, never a pass. See docs/limitations.md.
         const detail = "strict typecheck unavailable: node ambient types did not resolve, so the generated TypeScript was not verified. Install @types/node beside lockstep.";
-        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "2", title: "selected CLI JSON calls match the SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
       } else if (typeErrors.length) {
         const detail = `generated TypeScript does not typecheck: ${formatTypeErrors(typeErrors)}`;
-        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "2", title: "selected CLI JSON calls match the SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
       } else if (!calls.length) {
         // A webhooks-only document declares no operations at all: there is no
@@ -276,7 +282,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         const emptyDetail = declaredOperationCount === 0
           ? "the spec declares no operations"
           : `no comparable call${omittedCount ? `; ${omittedDetail}` : ""}`;
-        claims.push({ id: "2", title: "CLI equals SDK", ok: declaredOperationCount === 0, detail: emptyDetail });
+        claims.push({ id: "2", title: "selected CLI JSON calls match the SDK", ok: declaredOperationCount === 0, detail: emptyDetail });
         claims.push({ id: "3", title: mcpTitle, ok: declaredOperationCount === 0, detail: emptyDetail });
       } else {
         compileJs(dir, surfaces);
@@ -335,7 +341,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         }
         claims.push({
           id: "2",
-          title: "CLI equals SDK",
+          title: "selected CLI JSON calls match the SDK",
           ok: cliFails.length === 0,
           detail: cliFails.length
             ? cliFails.join("; ")
@@ -357,7 +363,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       if (operationCount === 0) {
         claims.push({
           id: "4",
-          title: "documented examples run",
+          title: "generated README examples match documented JSON",
           ok: declaredOperationCount === 0,
           detail: declaredOperationCount === 0
             ? "the spec declares no operations to document"
@@ -375,7 +381,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       });
       claims.push({
         id: "4",
-        title: "documented examples run",
+        title: "generated README examples match documented JSON",
         ok: docs.ok,
         detail: docs.ok
           ? `${docs.runnable} examples matched documented JSON`
@@ -400,8 +406,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "",
     "API",
     `✓ ${ir.name} ${ir.version}, ${ir.source.operationCount} operations, ${ir.resources.length} resources`,
-    ...(ir.omitted?.length
-      ? [`  ${ir.omitted.length} spec operations omitted`, ...ir.omitted.map((row) => `  - ${omissionLine(row)}`)]
+    ...(waived.length
+      ? [
+        `  ${waived.length} spec operation${waived.length === 1 ? "" : "s"} omitted, waived by overlay waiveOmissions`,
+        ...waived.map((row) => `  - waived ${omissionLine(row)}`),
+      ]
       : []),
     "",
     "Generation",
@@ -410,8 +419,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "Proposal",
     `✓ ${coverage.scenarios} scenarios, ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources`,
     "",
-    "Claims",
-    ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
+    "Sampled checks",
+    ...claims.flatMap((claim) => formatSampledCheck(claim).split("\n")),
     "",
     `Result: ${ok ? "PASS" : "FAIL"}`,
     "",
@@ -428,6 +437,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     findings,
     ok,
     claims,
+    ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
     lines,
   };
 }

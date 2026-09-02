@@ -665,7 +665,7 @@ describe("public SDK quality surface", () => {
     const pyChanged = block.replace(
       `def ${target.semantic.py.method}(self, id: str, *,`,
       `def ${target.semantic.py.method}(self, id: int, *,`,
-    ).replace(" -> CustomersGetResponseModel:", " -> bool:");
+    ).replace(" -> Union[Customer, CustomersGetResponseModel]:", " -> bool:");
     expect(pyChanged).not.toBe(block);
     const pyManifest = inspectPythonPublicSurface(api, {
       ...files,
@@ -702,7 +702,7 @@ describe("public SDK quality surface", () => {
     const pyWidened = block.replace(
       `def ${target.semantic.py.method}(self, id: str, *,`,
       `def ${target.semantic.py.method}(self, id: Union[str, int], *,`,
-    ).replace(" -> CustomersGetResponseModel:", " -> Union[CustomersGetResponseModel, int]:");
+    ).replace(" -> Union[Customer, CustomersGetResponseModel]:", " -> Union[Customer, CustomersGetResponseModel, int]:");
     expect(pyWidened).not.toBe(block);
     const pyManifest = inspectPythonPublicSurface(api, {
       ...files,
