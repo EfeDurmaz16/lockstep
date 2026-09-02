@@ -228,7 +228,10 @@ function scenariosNeedToken(source?: string): boolean {
     return true;
   }
   if (doc.token) return false;
-  return doc.scenarios.some((scenario) => scenario.auth !== false);
+  // A scenario whose every step opts out never sends a credential, so do not demand one.
+  return doc.scenarios.some((scenario) =>
+    scenario.auth !== false && scenario.steps.some((step) => step.auth !== false)
+  );
 }
 
 function compileTs(source: string): boolean {

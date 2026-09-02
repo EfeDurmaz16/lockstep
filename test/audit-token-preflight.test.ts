@@ -49,6 +49,17 @@ const UNAUTHENTICATED_SCENARIOS = [
   "",
 ].join("\n");
 
+const STEP_OPT_OUT_SCENARIOS = [
+  "scenarios:",
+  "  - name: read widget",
+  "    steps:",
+  "      - name: get widget",
+  "        operation: getWidget",
+  "        auth: false",
+  "        args: { id: wid_1 }",
+  "",
+].join("\n");
+
 const servers: ReturnType<typeof createServer>[] = [];
 
 afterEach(async () => {
@@ -145,6 +156,17 @@ describe("audit token preflight", () => {
     const config = loadAuditConfig(fx.configPath);
 
     expect(config.tokenEnvConfigured).toBe(true);
+    const result = await runAudit(config);
+    expect(result.findings).toEqual([]);
+    expect(fx.requests()).toBe(1);
+  }, 30_000);
+
+  it("does not require a configured token when every step opts out of authentication", async () => {
+    const tokenEnv = `LOCKSTEP_MISSING_TOKEN_${process.pid}`;
+    delete process.env[tokenEnv];
+    const fx = await fixture(tokenEnv, STEP_OPT_OUT_SCENARIOS, false);
+    const config = loadAuditConfig(fx.configPath);
+
     const result = await runAudit(config);
     expect(result.findings).toEqual([]);
     expect(fx.requests()).toBe(1);
