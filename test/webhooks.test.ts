@@ -409,7 +409,8 @@ describe("generated webhook verifier", () => {
       types: "./webhooks.ts",
       default: "./webhooks.ts",
     });
-    expect(files["pyproject.toml"]).toContain('py-modules = ["sdk", "webhooks"]');
+    expect(files["pyproject.toml"]).toContain('packages = ["sdk"]');
+    expect(files["pyproject.toml"]).toContain('py-modules = ["webhooks"]');
   });
 
   it("ships payload types and no verifier when no scheme is declared", () => {

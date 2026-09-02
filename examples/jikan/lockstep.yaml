@@ -9,7 +9,6 @@ includeGenerated: false
 api:
   spec: ./openapi.yaml
   baseUrl: https://api.jikan.moe
-  tokenEnv: LOCKSTEP_TOKEN
 
 generate:
   out: ../../generated/jikan
