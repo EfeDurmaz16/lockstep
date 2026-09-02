@@ -134,17 +134,21 @@ async function serveJson(
 }
 
 describe("change impact", () => {
-  it("refuses predicted and observed comparisons when either IR omitted an operation", async () => {
+  it("names unwaived omissions in predicted and observed reports instead of refusing", async () => {
     const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
     const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
     const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
 
-    expect(() => diffIr(before, after)).toThrow([
-      "diff refuses incomplete IRs:",
-      `- before: ${exact}`,
-      `- after: ${exact}`,
-    ].join("\n"));
-    await expect(observeDiff(before, after)).rejects.toThrow(`- before: ${exact}`);
+    const report = diffIr(before, after);
+    expect(report.omitted).toEqual([`before: ${exact}`, `after: ${exact}`]);
+    expect(report.waived).toBeUndefined();
+    expect(impactExitCode(report)).toBe(0);
+    expect(formatImpact(report)).toContain("| omitted operations | 2 |");
+    expect(formatImpact(report)).toContain(`- before: ${exact}`);
+
+    const observed = await observeDiff(before, after);
+    expect(observed.mode).toBe("observed");
+    expect(observed.omitted).toEqual([`before: ${exact}`, `after: ${exact}`]);
   });
 
   it("runs when the overlay waives the omissions and names them in the report", async () => {
@@ -163,11 +167,64 @@ describe("change impact", () => {
     expect(observed.waived).toEqual([`before: ${exact}`, `after: ${exact}`]);
   });
 
-  it("still refuses the omissions the overlay does not waive", () => {
+  it("keeps naming the omissions the overlay does not waive", () => {
     const before = parseOpenApi("drift-before", DRIFT_BEFORE);
     const after = parseOpenApi("drift-after", DRIFT_AFTER);
-    expect(() => diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] })).toThrow(/POST \/jobs/);
-    expect(() => diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] })).not.toThrow(/- before: GET \/jobs/);
+    const report = diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] });
+    expect(report.omitted?.filter((row) => row.includes("GET /jobs"))).toEqual([]);
+    expect(report.omitted?.filter((row) => row.includes("POST /jobs")).length).toBe(2);
+    expect(report.waived?.filter((row) => row.includes("GET /jobs")).length).toBe(1);
+    const rows = report.changes.map((change) => `${change.kind} ${change.category} ${change.path}`);
+    expect(rows).toContain("breaking omitted-removed GET /jobs");
+    expect(rows).toContain("warning omitted-changed POST /jobs");
+  });
+
+  it("keeps every removed omitted operation when their paths share a suffix", () => {
+    const spec = (paths: string) => `openapi: 3.1.0
+info: { title: Dotted, version: "1" }
+paths:
+${paths}
+  /ping:
+    get:
+      operationId: ping
+      responses:
+        "200": { description: ok }
+`;
+    const range = `    get:
+      operationId: x
+      responses:
+        "2XX": { description: x }
+`;
+    const before = parseOpenApi("dotted-before", spec(`  /a.json:\n${range}  /b.json:\n${range}`));
+    const after = parseOpenApi("dotted-after", spec(""));
+    const report = diffIr(before, after);
+    const removed = report.changes.filter((change) => change.category === "omitted-removed").map((change) => change.path);
+    expect(removed).toEqual(["GET /a.json", "GET /b.json"]);
+    expect(report.breaking).toBe(2);
+  });
+
+  it("treats an omitted fragment path that becomes modeled as fixed, not removed", () => {
+    const before = parseOpenApi("fragment-before", `openapi: 3.1.0
+info: { title: Fragment, version: "1" }
+paths:
+  "/#Action=Create":
+    post:
+      operationId: create
+      responses:
+        "2XX": { description: created }
+`);
+    const after = parseOpenApi("fragment-after", `openapi: 3.1.0
+info: { title: Fragment, version: "2" }
+paths:
+  "/#Action=Create":
+    post:
+      operationId: create
+      responses:
+        "200": { description: created }
+`);
+    const report = diffIr(before, after);
+    expect(report.changes.filter((change) => change.category === "omitted-removed")).toEqual([]);
+    expect(report.changes.map((change) => change.category)).toContain("added-operation");
   });
 
   it("surfaces removed and changed omitted operations as predicted findings", () => {

@@ -4,6 +4,7 @@ import {
   operationRef,
   operationsOf,
   type ApiIR,
+  type Omission,
   type Operation,
   type Resource,
   type Schema,
@@ -15,6 +16,7 @@ import { runHttp, type Step } from "./harness.js";
 import { startReferenceServer } from "./serve.js";
 import { omissionLine } from "./adapter.js";
 import { omissionKey, splitWaivedOmissions } from "./overlay.js";
+import { pathForNaming } from "./shape.js";
 
 export type ImpactKind = "breaking" | "warning" | "safe";
 
@@ -68,7 +70,9 @@ export interface ImpactReport {
   observedGone: number;
   specAhead: number;
   observeTarget?: "reference" | "live";
-  /** Omissions the overlay waived so this comparison could run at all. */
+  /** Omissions neither IR could model and the overlay did not waive. The comparison ran without them. */
+  omitted?: string[];
+  /** Omissions the overlay waived. Named so the reader knows what was accepted. */
   waived?: string[];
   changes: Change[];
 }
@@ -83,21 +87,19 @@ export interface ObserveOptions extends DiffOptions {
   headers?: Record<string, string>;
 }
 
-/** Refuses unwaived omissions; returns the waived ones so the report can name them. */
-function assertCompleteDiff(before: ApiIR, after: ApiIR, waive?: string[]): string[] {
+/**
+ * diff is predicted and exits 0, so an omission never refuses it. Every
+ * omission is named in the report: waived ones as accepted by the overlay,
+ * the rest as operations this comparison could not read.
+ */
+function splitDiffOmissions(before: ApiIR, after: ApiIR, waive?: string[]): { omitted: string[]; waived: string[] } {
   const beforeSplit = splitWaivedOmissions(before.omitted, waive);
   const afterSplit = splitWaivedOmissions(after.omitted, waive);
-  const refused = [
-    ...beforeSplit.refused.map((row) => `before: ${omissionLine(row)}`),
-    ...afterSplit.refused.map((row) => `after: ${omissionLine(row)}`),
-  ];
-  if (refused.length) {
-    throw new Error(["diff refuses incomplete IRs:", ...refused.map((row) => `- ${row}`)].join("\n"));
-  }
-  return [
-    ...beforeSplit.waived.map((row) => `before: ${omissionLine(row)}`),
-    ...afterSplit.waived.map((row) => `after: ${omissionLine(row)}`),
-  ];
+  const name = (side: "before" | "after") => (row: Omission) => `${side}: ${omissionLine(row)}`;
+  return {
+    omitted: [...beforeSplit.refused.map(name("before")), ...afterSplit.refused.map(name("after"))],
+    waived: [...beforeSplit.waived.map(name("before")), ...afterSplit.waived.map(name("after"))],
+  };
 }
 
 /** An omitted operation still names a spec promise. Its removal or change must not vanish from the diff. */
@@ -105,6 +107,8 @@ function diffOmitted(before: ApiIR, after: ApiIR, changes: Change[]): void {
   const afterOmitted = new Map((after.omitted ?? []).map((row) => [omissionKey(row), row] as const));
   const afterOpKeys = new Set(ops(after).map((op) => `${op.method.toUpperCase()} ${op.path}`));
   const afterOpPaths = new Set(ops(after).map((op) => op.path));
+  // Omissions keep the spec's raw path; modeled ops route on the wire path (no # or ?).
+  const wirePath = (path: string) => pathForNaming(path) || "/";
   for (const row of before.omitted ?? []) {
     const key = omissionKey(row);
     const match = afterOmitted.get(key);
@@ -121,7 +125,9 @@ function diffOmitted(before: ApiIR, after: ApiIR, changes: Change[]): void {
       }
       continue;
     }
-    const modeled = row.method ? afterOpKeys.has(key) : afterOpPaths.has(row.path);
+    const modeled = row.method
+      ? afterOpKeys.has(`${row.method.toUpperCase()} ${wirePath(row.path)}`)
+      : afterOpPaths.has(wirePath(row.path));
     if (modeled) continue;
     // The spec promised the operation even though the compiler could not model it. Dropping it breaks callers.
     push(changes, {
@@ -353,7 +359,7 @@ export function diffIr(
   scenarios: Scenario[] = [],
   options: DiffOptions = {},
 ): ImpactReport {
-  const waived = assertCompleteDiff(before, after, options.waiveOmissions);
+  const { omitted, waived } = splitDiffOmissions(before, after, options.waiveOmissions);
   const changes: Change[] = [];
   diffOmitted(before, after, changes);
   if (before.auth !== after.auth) {
@@ -484,7 +490,9 @@ export function diffIr(
   const unique: Change[] = [];
   const seen = new Map<string, Change>();
   for (const change of changes) {
-    const key = `${change.kind}:${change.category}:${change.path.split(".").at(-1)}:${JSON.stringify(change.before)}:${JSON.stringify(change.after)}`;
+    // Omitted changes are keyed by "METHOD /path"; a dotted path like /a.json must not collapse into /b.json.
+    const pathKey = change.category.startsWith("omitted-") ? change.path : change.path.split(".").at(-1);
+    const key = `${change.kind}:${change.category}:${pathKey}:${JSON.stringify(change.before)}:${JSON.stringify(change.after)}`;
     const existing = seen.get(key);
     if (existing) {
       existing.operationId = preferOperationId(after, change.category, existing.operationId, change.operationId);
@@ -510,6 +518,7 @@ export function diffIr(
     observedFailures: 0,
     observedGone: 0,
     specAhead: 0,
+    ...(omitted.length ? { omitted } : {}),
     ...(waived.length ? { waived } : {}),
     changes: unique,
   };
@@ -855,8 +864,14 @@ export function formatImpact(report: ImpactReport): string {
   }
   lines.push(`| warning | ${report.warning} |`);
   lines.push(`| safe | ${report.safe} |`);
+  if (report.omitted?.length) lines.push(`| omitted operations | ${report.omitted.length} |`);
   if (report.waived?.length) lines.push(`| waived omissions | ${report.waived.length} |`);
   lines.push(``);
+  if (report.omitted?.length) {
+    lines.push(`Omitted operations the compiler could not model. The comparison ran without them; name them in overlay waiveOmissions to accept that:`);
+    for (const row of report.omitted) lines.push(`- ${row}`);
+    lines.push(``);
+  }
   if (report.waived?.length) {
     lines.push(`Waived omissions, named by overlay waiveOmissions. The comparison ran without them:`);
     for (const row of report.waived) lines.push(`- ${row}`);

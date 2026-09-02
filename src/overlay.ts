@@ -17,7 +17,8 @@ export interface SpecOverlay {
   /**
    * Omissions the project accepts, named as "METHOD /path". A waived omission
    * lets the claims run and is named as waived in the report. An omission the
-   * overlay does not name still refuses the run.
+   * overlay does not name still refuses check, audit, and trust. diff never
+   * refuses; it names every omission either way.
    */
   waiveOmissions?: string[];
 }
