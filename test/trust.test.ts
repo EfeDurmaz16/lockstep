@@ -184,6 +184,32 @@ paths:
     expect(trustExitCode(report)).toBe(1);
   });
 
+  it("fails closed when the spec exposes no probeable GET at all", async () => {
+    const ir = parseOpenApi(
+      "no-probeable-gets",
+      `openapi: 3.1.0
+info: { title: No Probeable GETs, version: "1" }
+servers: [{ url: http://127.0.0.1:1 }]
+paths:
+  /users/{id}:
+    get:
+      operationId: getUser
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok } }
+`,
+    );
+    const report = await runTrust(ir, {
+      baseUrl: ir.baseUrl,
+      registry: resolve("test/fixtures/no-openrouter-registry.json"),
+    });
+
+    expect(report.coverage).toMatchObject({ probeable: 0, probed: 0, skipped: 0 });
+    expect(report.verdict).toContain("No live GET evidence ran");
+    expect(report.verdict).toContain("The spec exposed no automatically probeable GET operations.");
+    expect(report.verdict).not.toContain("All 0 probeable");
+    expect(trustExitCode(report)).toBe(1);
+  });
+
   it("fails closed when a selected GET receives no HTTP status", async () => {
     const server = createServer();
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
