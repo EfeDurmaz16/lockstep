@@ -8,13 +8,13 @@ Same machine. Two readers.
 
 Lockstep runs the same scenarios through live HTTP and the clients you already ship. If the published Python SDK returns `email: null` while HTTP returns a string, the suite fails with a cause, a trace, and a leftover CI workflow.
 
-Generation writes a folder they own. Verification is the proof. Change impact is the evolve step.
+Generation writes a folder they own. Verification supplies scoped evidence. Change impact is the evolve step.
 That folder is not a taste win against a hand-written SDK.
 
 ```text
 UNDERSTAND → GENERATE → VERIFY → EVOLVE
    IR           SDKs      HTTP vs       spec v1 vs v2
-               CLI MCP    published     predicted, then observed
+               CLI mcp.ts published     predicted, then observed
 ```
 
 ## Install
@@ -67,13 +67,22 @@ pnpm lockstep trust
 
 `lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
 
-`lockstep generate` writes the kit: TypeScript, Python, CLI, code-mode MCP, docs, skills, `ci/lockstep.yml`, `package.json`, `py.typed`, `lockstep.lock`, and (when you pass a spec) `openapi.yaml` plus `lockstep.yaml`. A stranger can run `lockstep generate` again from that folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
+`lockstep generate` writes the kit: TypeScript, Python, CLI, an `mcp.ts` dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `py.typed`, `lockstep.lock`, an `ir.json` or omission note, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml`, adding a final newline when needed; it does not emit that file from the IR. An OpenAPI kit can regenerate from that folder. A GraphQL kit currently needs its copied SDL renamed with a GraphQL extension and `api.spec` updated after every generation; its commands and CI must pass that GraphQL path explicitly. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
 
-`lockstep check` proves four claims against a reference server built from the spec: SDK equals HTTP, CLI `--json` equals the SDK, MCP execute equals the SDK, and documented examples match that JSON. That is not a published-client audit.
+`lockstep check` regenerates fresh temporary surfaces from the resolved spec and runs four sampled checks against a reference server built from that spec. It does not read the files under `generate.out` or the existing `lockstep.lock`:
 
-M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass those claims on a 16-operation slice. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15, parity MB2 0/5, family 3 0/2. Those used a mismatched picker. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48, a tie. We do not claim we beat a commercial generator on taste. Pages: `experiments/parity/REPORT.md`, `experiments/rival/SCORECARD.md`.
+- Proposed runnable scenarios, up to `--limit` (default 20), compare generated TypeScript, sync Python, and async Python with HTTP
+- Selected CLI `--json` calls match `JSON.stringify` of the generated SDK
+- Selected direct `mcp.ts` dispatch calls match the generated SDK; `mcp.ts` has no JSON-RPC transport or server entrypoint
+- Runnable fences inside the generated README examples block match their documented JSON, normally one TypeScript and one Python example
 
-Generated Python targets `python.floor` (default `3.9`). Sync is the default import. The async client uses httpx and is covered by `lockstep check`. Go is generated only and is not executed.
+That is not exhaustive operation coverage or a published-client audit.
+
+`lockstep check --against <url>` probes every parameter-free GET. If none exists, the result is inconclusive without contacting the oracle. If candidates exist but none returns an HTTP status, the oracle is reported unreachable. Once any discovery probe responds, 404, 501, and individual transport errors are gaps. The three temporary generated clients vote on covered GETs, including GET-by-id calls seeded from returned ids. The generated reference server votes only on comparable parameter-free GETs and can abstain on auth or different data populations. A reachable oracle with zero covered operations is inconclusive. Failed and inconclusive runs exit 1.
+
+M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass the sampled checks on a 16-operation slice. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15, parity MB2 0/5, family 3 0/2. Those used a mismatched picker. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48, a tie. We do not claim we beat a commercial generator on taste. Pages: `experiments/parity/REPORT.md`, `experiments/rival/SCORECARD.md`.
+
+Generated kit Python targets `python.floor` (default `3.9`). Sync is the default import and the async client uses httpx. A fresh temporary check generation represents both clients at the default floor; `lockstep check` does not read the emitted kit. Go is generated only and is not executed.
 
 `lockstep trust` is the integrator command. It GETs the live API, judges the spec against the wire, and names published-SDK surface lag from the adapter registry. It writes a folder a stranger can read. No accounts.
 
@@ -85,7 +94,7 @@ Measured evidence lives in `experiments/`. Compile success is not API compatibil
 
 ## What we do not do
 
-We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). M3C is 24/24 on the easy band, 23/23 on the 31 to 100 band, and 51/51 on every spec over 100 operations. We do not generate one MCP tool per HTTP endpoint. We do not treat a predicted 73-break report as equal to an observed break.
+We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). M3C is 24/24 on the easy band, 23/23 on the 31 to 100 band, and 51/51 on every spec over 100 operations. Default code mode exposes two tool definitions over the full catalog, not one per endpoint. Opt-in classic mode exposes one definition per modeled operation and refuses more than 15 modeled operations. We do not treat a predicted 73-break report as equal to an observed break.
 
 ## License
 

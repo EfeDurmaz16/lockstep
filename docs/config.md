@@ -67,12 +67,12 @@ scenarios: ./scenarios/proposed.yaml
 | `name` | Audit title | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
-| `api.spec` | OpenAPI file for inspect, generate, check, propose, serve | required for those commands |
+| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
-| `generate.mcp` | MCP surface: `code` is `search` plus `execute`, `classic` is one tool per operation and is refused above 15 operations | `code` |
+| `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
