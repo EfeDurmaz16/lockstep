@@ -137,10 +137,6 @@ export function trustGetCandidates(ir: ApiIR): Step[] {
     });
 }
 
-export function trustGets(ir: ApiIR, limit = DEFAULT_GET_LIMIT): Step[] {
-  return trustGetCandidates(ir).slice(0, trustLimit(limit));
-}
-
 const CREDENTIAL = String.raw`(?:(?:management|admin|service|api|access|bearer|secret|client)\s+)?(?:keys?|tokens?|credentials?)`;
 const AUTHORIZATION_QUALIFIER = String.raw`(?:[a-z0-9:_-]+\s+)?(?:roles?|scopes?|permissions?)`;
 const ACCESS_VERB = String.raw`(?:access|call|read|write|view|manage|administer|fetch|retrieve|create|update|modify|delete|remove|list|invoke|execute|use|authenticate|authorize)`;
