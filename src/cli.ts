@@ -653,11 +653,15 @@ async function main(): Promise<void> {
     const limit = limitRaw ? Number(limitRaw) : 20;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
+    // The corpus harness reads this verdict off a pipe, so every exit below sets
+    // the status and returns: process.exit() would drop the tail of a verdict
+    // larger than the 64 KiB pipe buffer and read back as a missing verdict.
     if (ir.omitted?.length) {
       if (against || emulate) {
         const report = await runOracleCheck(ir, against ?? `emulator:${emulate}`, { limit });
         process.stdout.write(formatOracleCheck(report));
-        process.exit(1);
+        process.exitCode = 1;
+        return;
       }
       const report = await runLocalCheck(ir, { limit });
       if (argv.includes("--json")) {
@@ -665,7 +669,8 @@ async function main(): Promise<void> {
       } else {
         process.stdout.write(formatCheck(report));
       }
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
     const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     if (against || emulate) {
@@ -673,7 +678,8 @@ async function main(): Promise<void> {
       const run = (url: string) => runOracleCheck(ir, url, opts);
       const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
       process.stdout.write(formatOracleCheck(report));
-      process.exit(report.ok ? 0 : 1);
+      process.exitCode = report.ok ? 0 : 1;
+      return;
     }
     const report = await runLocalCheck(ir, { limit, files });
     if (argv.includes("--json")) {
@@ -681,7 +687,8 @@ async function main(): Promise<void> {
     } else {
       process.stdout.write(formatCheck(report));
     }
-    process.exit(report.ok ? 0 : 1);
+    process.exitCode = report.ok ? 0 : 1;
+    return;
   }
   if (command === "stats") {
     if (!argv[0]) usage();

@@ -100,6 +100,31 @@ describe("corpus evidence launcher", () => {
     expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
   }, 30_000);
 
+  it("drains a check child verdict larger than 64 KiB through the pipe the corpus harness reads", () => {
+    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+    const root = mkdtempSync(join(tmpdir(), "corpus-child-drain-"));
+    const paths: Record<string, string> = {};
+    // Every entry is refused by the compiler, so the verdict carries 900 omissions
+    // and the child returns before it needs a reference server.
+    for (let index = 0; index < 900; index += 1) {
+      paths[`/omitted-operation-for-the-drain-regression-${String(index).padStart(4, "0")}`] = "not-an-object";
+    }
+    const spec = join(root, "spec.json");
+    writeFileSync(spec, JSON.stringify({ openapi: "3.0.0", info: { title: "Drain", version: "1" }, paths }));
+
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", spec, "--json"], {
+      stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+      maxBuffer: 8 * 1024 * 1024,
+    });
+
+    expect(result.status).toBe(1);
+    expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
+    const verdict = JSON.parse(result.stdout) as { claims: unknown[]; omissions: unknown[] };
+    expect(verdict.claims).toHaveLength(4);
+    expect(verdict.omissions).toHaveLength(900);
+  }, 60_000);
+
   it("drains attested evidence larger than 64 KiB through the launcher output path", () => {
     const fixture = consistentEvidence();
     const body = { ...fixture.evidence, results: Array.from({ length: 166 }, (_, index) => ({ id: index, detail: "x".repeat(512) })) };
