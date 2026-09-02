@@ -1,0 +1,2731 @@
+{
+  "format": 1,
+  "kits": [
+    {
+      "id": "example.customer",
+      "input": "examples/customer/openapi.yaml",
+      "config": "examples/customer/lockstep.yaml",
+      "lock": null,
+      "authority": {
+        "inputSha256": "10431526d80d26c2619a737cc9b855591971d30f4ae518b15c4750fe2bfaeda7",
+        "configSha256": "3d5828bd37fd6c05fa7c2ea0f703572e7e67b481348609166eeef2dfd4d5e531",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "6dd3d89de85e12004948281c228fe0d549c210917c236db3ba74157e9850dc05",
+        "surfaceManifestSha256": "faa6d55e33c606487855f2b569ed0a5d01ab38e385d9a035d39d88656435eb7a",
+        "artifactManifestSha256": "90401bccd63ce850210a20d90408bc2eab6b2f4a74394238ca7e3952872212dc"
+      },
+      "operationIds": [
+        "GET /things listThings"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 1000,
+          "sha256": "6a45ae60b50f1583be226eb1ef83ac12c4c6f932da7072bafa299e8c89ba1940"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 98,
+          "sha256": "af090eee237b0a5c9c08d181ec56a5acd25587519fca68230016444db37b3cb4"
+        },
+        {
+          "path": "README.md",
+          "bytes": 6652,
+          "sha256": "856eac47e3e500fe313f75e1c1da6255f58ef3558b330b60efe520a0c4ccc14e"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 493,
+          "sha256": "71cddf779d9beb3c68d8f84f9cf530453c9f458fa8b657cf4180a6a7d6ba3463"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 485,
+          "sha256": "671a518a025b7a0d07f5db96781ff740d19ed866774f6def011d74cfee135a10"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 5928,
+          "sha256": "90401bccd63ce850210a20d90408bc2eab6b2f4a74394238ca7e3952872212dc"
+        },
+        {
+          "path": "bin/customer-api.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16321,
+          "sha256": "941158bf7b0fe269bc73c4eb3236f18e7d39b40f8afebac43befb1accf5236a8"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 5314,
+          "sha256": "628e01ca6ffadbe898d9c17ea2cc265f89410fe34804ab20b7a9fd10b91f3d69"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 5145,
+          "sha256": "bf4c06c7079d7b3fa1a63efbbe64b77916ca80dcf9393c9f38a574531056e1df"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 4157,
+          "sha256": "8ed918e1f92cafd53af951631f141452144c7794933bcaabfac321ab20e31e90"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 15351,
+          "sha256": "70d0e428541426bfbc67f6e10ecddde09e5b9c20a9401cf43edfdc42e8d1f402"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 46828,
+          "sha256": "50b8e6b70e2f4d3853dc9dabbdbed6a15f7c1ca16a7ffd7df4e260fd34745e4e"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 8381,
+          "sha256": "aafaa2a7ad98a5a818c30b377fb266da27708b5b2d54f32e7204943fd067aeea"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 8381,
+          "sha256": "aafaa2a7ad98a5a818c30b377fb266da27708b5b2d54f32e7204943fd067aeea"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 45465,
+          "sha256": "ef5f97e781caec8fd2ef4a347bf73594646afafcfb398b830e1949a7b39dbf5e"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 1512,
+          "sha256": "7cd7f0d3134bdececc16d4ad3b771ed9d8478d66f8d24788ae59e191c6c02c3b"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 643,
+          "sha256": "6dd3d89de85e12004948281c228fe0d549c210917c236db3ba74157e9850dc05"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 350,
+          "sha256": "67ac0aa68cf3505015cdd220026a80586e10a5f89e2e0e1f4c91d7126c150b1d"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 15011,
+          "sha256": "69bfff96236f638d189d5deaf2a5ae9754cd88a630611d04ad1723dd2c71ce73"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 589,
+          "sha256": "10431526d80d26c2619a737cc9b855591971d30f4ae518b15c4750fe2bfaeda7"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1323,
+          "sha256": "03fc989f2b39096f21f200d4e455824abb37d37bbc74f2e825c96ee05eb5d083"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 796,
+          "sha256": "47e23adc6376719016b3f76ca6f2de06051e2843f67c0c2e43decc1215cb39a5"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 1645,
+          "sha256": "4745cd316cf50504f76ad2bb48c579d1f7166a0f9ad5f4699ce04d2833edcf7d"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 2289,
+          "sha256": "31b86bd65a31a969b07f079a7cc44a35636cf894fa165777b7f97f4ddc9fe174"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 2426,
+          "sha256": "2feb1f2ea0b13dbd06edd1d1ff3a5fbda82088be8a0505cb2418375fc4731e19"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1887,
+          "sha256": "d650432747bf344a1a0909c2b9afbec451836f8d782ce6b07746c2cb6d8241bb"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 3175,
+          "sha256": "22151d644e917fd98126a1e61e52c7198378b57a3087eecaa0b32245ca02c474"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 76775,
+          "sha256": "90331fbf177b1b322928c331de1b4f24a91e3e72f5375bbe6991d4064eb1fc6c"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 47647,
+          "sha256": "b2b9e01f9cf0defa1ae9e0418a033edacbdb469127e5e78127ab61d0d586f665"
+        },
+        {
+          "path": "skills/things/SKILL.md",
+          "bytes": 243,
+          "sha256": "3b5c3583560e1ab4fe46697430b186321de2b0cf907ed215edf95fcf36b68303"
+        },
+        {
+          "path": "src/customer_api/__init__.py",
+          "bytes": 76775,
+          "sha256": "90331fbf177b1b322928c331de1b4f24a91e3e72f5375bbe6991d4064eb1fc6c"
+        },
+        {
+          "path": "src/customer_api/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 990,
+          "sha256": "faa6d55e33c606487855f2b569ed0a5d01ab38e385d9a035d39d88656435eb7a"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 293,
+          "sha256": "6efb39ccd5e00b9e47060fba71c05e8f30a82c4aa5a50a1616eb389189cb9891"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 270,
+          "sha256": "99a3e4b8d59c2c8ef84a6a52e76e7943ec91936bcde3a42a5987e1e4b42d54de"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 791,
+          "sha256": "ad0dabd45a042e4c9e575ec4f3201a2ccb0341728de02f466c94d0fc027c2390"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "90401bccd63ce850210a20d90408bc2eab6b2f4a74394238ca7e3952872212dc",
+        "proofSha256": "6d0cb28db49377c5f3efb7a0879dd68440f113c224ad19a0e713b7e0c573ccd2",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "customer-api",
+            "pypi": "customer-api",
+            "version": "0.0.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR 0568dad4c3377aefb355c1c79eb9d07d178800b0e6a512902209a6088fed3887"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "39 generated file hashes agree for IR 0568dad4c3377aefb355c1c79eb9d07d178800b0e6a512902209a6088fed3887"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.0.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.0.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.0.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import customer-api"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require customer-api"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh customer-api executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import customer_api"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for customer_api; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import customer_api"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist customer_api; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/customer-api-0.0.0.tgz",
+            "pythonWheel": "pypi/customer_api-0.0.0-py3-none-any.whl",
+            "pythonSdist": "pypi/customer_api-0.0.0.tar.gz",
+            "sha256": {
+              "npm/customer-api-0.0.0.tgz": "313467c3bf63f3b9bb66b41ef0ae0eb1062d71f1ecf4348eb9e85c084556e9e6",
+              "pypi/customer_api-0.0.0-py3-none-any.whl": "75d1815124f9493408bf1054aff5a53d1ba369e485d5d04c757cc25e033ca7bb",
+              "pypi/customer_api-0.0.0.tar.gz": "35053990bba037d7c0130458ecc6fd7d55e55cec5fbda6b3fb7d5ab9193b532d"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "example.harbor",
+      "input": "examples/harbor/openapi.yaml",
+      "config": "examples/harbor/lockstep.yaml",
+      "lock": null,
+      "authority": {
+        "inputSha256": "8bb43dbf29ab49888c07c57daf4a15620c6a56a9df39363716fb04491d8f0a96",
+        "configSha256": "d1bdcfd32959b0f5b8b840509189f7b165eb8817b637b7c8c8996451469aafab",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "c6490dc59a0d68ed3655ecc881ba0248b510265be28c72e0dbc64a7ecbd4709d",
+        "surfaceManifestSha256": "8997a6f7344eab025efe5e0043de3de4485cf48407e45509324c07d4c63a07dd",
+        "artifactManifestSha256": "fde98172b6431ff72a9a9750f85d927156636bef0bf7c394cdae06dbd7dc9a8e"
+      },
+      "operationIds": [
+        "GET /v1/customers listCustomers",
+        "GET /v1/customers/{id} getCustomer",
+        "GET /v1/health getHealth",
+        "GET /v1/orders listOrders",
+        "GET /v1/orders/{id} getOrder",
+        "GET /v1/orders/{id}/items listOrderItems",
+        "GET /v1/shipments/{id} getShipment",
+        "PATCH /v1/customers/{id} updateCustomer",
+        "POST /v1/customers createCustomer",
+        "POST /v1/orders createOrder",
+        "POST /v1/orders/{id}/items addOrderItem",
+        "POST /v1/shipments createShipment"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 1781,
+          "sha256": "b02f35b7b8dbd10edb24aa4752544ade4e2d7743f92ea0717ba23626d58432a4"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 93,
+          "sha256": "edc160535328cf14d239fdbb24977a5761c943b22438d74d38a3692270a4c62f"
+        },
+        {
+          "path": "README.md",
+          "bytes": 9403,
+          "sha256": "8e32358a04a03a8a0d39c801b2bcf1b11e5e2d2e8d91d0423830954589fbe40b"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 5041,
+          "sha256": "56e1d2418b4eac799fb3dec22deb018d081ebcd3a6f9aef45fddaf57d44186b2"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 3773,
+          "sha256": "1a6ca9611f76b0ba35f4edda8963606fa547ad4d921037063f0d2ece346b190b"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 6396,
+          "sha256": "fde98172b6431ff72a9a9750f85d927156636bef0bf7c394cdae06dbd7dc9a8e"
+        },
+        {
+          "path": "bin/harbor.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16207,
+          "sha256": "080882c69d8786c270fa0524fd1d590c8cc57bec1e977d22b4f659441c266191"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 8586,
+          "sha256": "2111492c041eb49b087c8c1f50814de0f3ea803945f998edafbe21240bfed04a"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 8284,
+          "sha256": "f3917970b0434b3f10913ad985875f0623f90c6490c940016a544b426efe3c3c"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 13661,
+          "sha256": "3c7265e3fa5a1844928a216cd022206b3b060b2c95359b71a3b9047a569b9273"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 20090,
+          "sha256": "8a4e8a6c8616e3d201a6e523079d56b06be40e061e78ce480f23a0424eff8980"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 65678,
+          "sha256": "e3aad81c6e6deb51c83c16994ab035a5023e79819eeeeed86eb5cacc5fc3f4b3"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 19353,
+          "sha256": "dc14f243acdea970345ee01ef59f92627eb24f77323034114913ad9614166854"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 19353,
+          "sha256": "dc14f243acdea970345ee01ef59f92627eb24f77323034114913ad9614166854"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 64126,
+          "sha256": "407e9a2bd8ab26b44ae85d2f32de5c941359b0b3bec347eeea03b68773bf3b1c"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 35013,
+          "sha256": "f5769c8f7bfcc1e53cd49a3cba6e5dd837046b3e6a6248e2eb8dc52c0b1ca139"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 9793,
+          "sha256": "c6490dc59a0d68ed3655ecc881ba0248b510265be28c72e0dbc64a7ecbd4709d"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 441,
+          "sha256": "d87d2c935458f1641a478ce9a597d7890768cd1c97b2c7312367f322820f589b"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 19026,
+          "sha256": "af8b3000d232bba14dba498c830dc0eff5fbe5e7af986a75b8b3cdaf1d1c8ea4"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 8206,
+          "sha256": "8bb43dbf29ab49888c07c57daf4a15620c6a56a9df39363716fb04491d8f0a96"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1304,
+          "sha256": "26d92e3603762c3013e1e26772d6c76b86a51d39a848f176153f5523a5cbe8c5"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 779,
+          "sha256": "d552b18a2ddce09ee71c90148453f23abc3129049fdda6d3548fc6cc1b08d71d"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 2751,
+          "sha256": "2f5454d162a9c931cbe0c19ee1a950ede4962db193453d5bebb27b85babb0e14"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 3446,
+          "sha256": "c0952b20740b08dbef2f6213b5b04aac514394080879aacc4791236479916452"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 3583,
+          "sha256": "b7810ca610ae56ba9666ef41f27f7d23c188b467977b9b40c0eff5b6e6bc553c"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1737,
+          "sha256": "56a72176175ec01148af7d9187abdbe23c3612163bcc3fad3982215477b062b6"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 4616,
+          "sha256": "10f420ebe211912a7aaae8657f6e00432f2088a5cc5dabcbe6639efbd1c686a0"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 165818,
+          "sha256": "11b78786ef01ebb8c81cd2b3a94ad2315d244dcb8f0c8df326dd04239f9ab2b4"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 71937,
+          "sha256": "4924d1482005abd48b121a8863ab0327d262cedaeaf85ac696c470b143527cfe"
+        },
+        {
+          "path": "skills/customers/SKILL.md",
+          "bytes": 450,
+          "sha256": "802ae764e6eca64a2838b8447c705cb2946900de7277c5c5378697d1d5040a9f"
+        },
+        {
+          "path": "skills/health/SKILL.md",
+          "bytes": 243,
+          "sha256": "2d881b69a781062fe7f6b5e68ef736165a049b069d95ad32024335000e82d5dc"
+        },
+        {
+          "path": "skills/orders/SKILL.md",
+          "bytes": 483,
+          "sha256": "23f3719a9af1e0034eae0107cb8175fb69fd6b51934a31be64878bb7ddfd1302"
+        },
+        {
+          "path": "skills/shipments/SKILL.md",
+          "bytes": 328,
+          "sha256": "6535b147f9b2c661123c6ac769bd4018a73a4e222c258d9637b4c08296365b40"
+        },
+        {
+          "path": "src/harbor/__init__.py",
+          "bytes": 165818,
+          "sha256": "11b78786ef01ebb8c81cd2b3a94ad2315d244dcb8f0c8df326dd04239f9ab2b4"
+        },
+        {
+          "path": "src/harbor/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 16586,
+          "sha256": "8997a6f7344eab025efe5e0043de3de4485cf48407e45509324c07d4c63a07dd"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 279,
+          "sha256": "c6a70b7baa802c3108634c17c84a6aa3ebaa5b635b89e0378ebbb60f45f26835"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 254,
+          "sha256": "fbfeaa6b8a85a4ee92ae7de598489305be3b852d63d0c695fdd5d8452897de62"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 773,
+          "sha256": "5516735675e4d2e8020d0321c3424cd0d9d6d3274e4e57efe34d6f2384033efb"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "fde98172b6431ff72a9a9750f85d927156636bef0bf7c394cdae06dbd7dc9a8e",
+        "proofSha256": "cd0105772ecc673a8475aab46c6966d0b5b800bfabe6efb520480f8718f63ceb",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "harbor",
+            "pypi": "harbor",
+            "version": "0.1.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR fd4619dc5ceeeba619e88f0a6ecb5332409c024156ccbdaf2cbf957ba172fa8d"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "42 generated file hashes agree for IR fd4619dc5ceeeba619e88f0a6ecb5332409c024156ccbdaf2cbf957ba172fa8d"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.1.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.1.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.1.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import harbor"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require harbor"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh harbor executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import harbor"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for harbor; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import harbor"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist harbor; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/harbor-0.1.0.tgz",
+            "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
+            "sha256": {
+              "npm/harbor-0.1.0.tgz": "d33d68739a082f1029b501672674cdac5e92ae8a09389727ed9ee832b3dc85cf",
+              "pypi/harbor-0.1.0-py3-none-any.whl": "977880e194925fd70ac150a4db89197e07d3f6075f40951d99674907596d0ec5",
+              "pypi/harbor-0.1.0.tar.gz": "09068fdb5c073d95a474d8bc31a569c4a23d18d4d5fe4cd97ef16be4a8078425"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "example.harbor-v2",
+      "input": "examples/harbor/openapi-v2.yaml",
+      "config": "examples/harbor/lockstep.yaml",
+      "lock": null,
+      "authority": {
+        "inputSha256": "cd286fa1f51b85787506905f116285e68c4defa9f3ac815da42f85e93d551697",
+        "configSha256": "d1bdcfd32959b0f5b8b840509189f7b165eb8817b637b7c8c8996451469aafab",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "ebe5012173b32f852fdc09d57cf2d7b3c115d7b2033778ebcaff34c6249df81d",
+        "surfaceManifestSha256": "bd302152e8f323c8de254e3fbdf6f214bff93ee204cb897b37f3fb25a29179da",
+        "artifactManifestSha256": "5a25e0c758c00c24f4356f5e459e1f8b12a33151f875d25a9a804e745de2f068"
+      },
+      "operationIds": [
+        "GET /v1/customers listCustomers",
+        "GET /v1/customers/{id} getCustomer",
+        "GET /v1/health getHealth",
+        "GET /v1/orders listOrders",
+        "GET /v1/orders/{id} getOrder",
+        "GET /v1/orders/{id}/items listOrderItems",
+        "GET /v1/shipments listShipments",
+        "GET /v1/shipments/{id} getShipment",
+        "PATCH /v1/customers/{id} updateCustomer",
+        "POST /v1/customers createCustomer",
+        "POST /v1/orders createOrder",
+        "POST /v1/orders/{id}/items addOrderItem",
+        "POST /v1/shipments createShipment"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 1789,
+          "sha256": "4216aa596419e994158c15a8ee46d3a8d7ab9078d4dbcdafad41290f115957b0"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 93,
+          "sha256": "d20f76f47d3e1302218f6ec24e9eff0c28184a85e0d96bd5ec9496941292aa82"
+        },
+        {
+          "path": "README.md",
+          "bytes": 9550,
+          "sha256": "c9be732145d22c360ec787e88da3ec1b6fc5b29d2d822b03eb459d530a9af054"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 5452,
+          "sha256": "20688b5a8bb599b062e032d0b674e5178add611f1382c5b49897b3b8d667ad90"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 4076,
+          "sha256": "9b460912c7bb19fc2a02f19e52f4125df098f98033a7f67767d1f66464020a8d"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 6397,
+          "sha256": "5a25e0c758c00c24f4356f5e459e1f8b12a33151f875d25a9a804e745de2f068"
+        },
+        {
+          "path": "bin/harbor.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16207,
+          "sha256": "080882c69d8786c270fa0524fd1d590c8cc57bec1e977d22b4f659441c266191"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 8768,
+          "sha256": "0481b2d7bdb9a67a816d66bf768aa22979fcc79978b57451fa7ce5f1ca1175c1"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 8474,
+          "sha256": "9ea14c2b5a3a730b28be7b4df755869d571346239dde7916ddac92dc61d33d2e"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 14481,
+          "sha256": "198d105b8857e5a40e66307eead8b8b20667fc86801f37444e3cc20d2225eb5a"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 20459,
+          "sha256": "35aa7f622d32437078c25ae4cca65e9784a62491bf154672d50d6c4ed3a3d2c7"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 66644,
+          "sha256": "2dc404aed09ce2db66cd88c73bd7dfd10e3fe9cf0bfc64a745643e48a5da7dd7"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 20061,
+          "sha256": "ed147d9e9b2ff8794979837ad46eccc4688e3c1f8d7f6bf9e24c9377325bde26"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 20061,
+          "sha256": "ed147d9e9b2ff8794979837ad46eccc4688e3c1f8d7f6bf9e24c9377325bde26"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 65092,
+          "sha256": "ac710fd3b48105a0d9aa3c7d4bfb7d9dd3fa25a05569280a6b40e0d02effb2cf"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 37422,
+          "sha256": "0a2683d1e542cca98ab36a30b6b0b74f7f38a6c96c5e7cc40ebd841786d7e97d"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 10371,
+          "sha256": "ebe5012173b32f852fdc09d57cf2d7b3c115d7b2033778ebcaff34c6249df81d"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 441,
+          "sha256": "d87d2c935458f1641a478ce9a597d7890768cd1c97b2c7312367f322820f589b"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 19341,
+          "sha256": "169227ae7d95352383d9412c9ce4cd8bd1a95493104878ff11b95d37ec141f10"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 8579,
+          "sha256": "cd286fa1f51b85787506905f116285e68c4defa9f3ac815da42f85e93d551697"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1300,
+          "sha256": "ec8437ad5fcebab880b0964db3f433d3f61f91872fbcd529fd16a3a4cff8b384"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 775,
+          "sha256": "2ea0c35c41cd8f8f9b3c34d7a3ed0324e2dd1e06645d4b7208244d82e3739f56"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 2761,
+          "sha256": "a131856ec15342cd5ed105e854c9231191ad57fd456adabc587bd68080957db6"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 3476,
+          "sha256": "0c18a9cf092aac770d85956fbe3b0d70e4375ef8393dd68d71bd8afa6d3cd068"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 3613,
+          "sha256": "e7d10f9f230ff2f9deecef8499c483f7b74cdf108f18dbb20f0fed88d4feb9fc"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1737,
+          "sha256": "a7047e292ea84755f58d66ee113ec325c47db3b3fd06a6214cd41262bf09b57b"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 4724,
+          "sha256": "46253fef176831be20b5a2d3dba114c88ad7756aabb7aa6fd4d74606b30359b4"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 173131,
+          "sha256": "ce49ebe531a0bf06634c3548f630fc25096070f8ee0fff8dd708a217a001d1f7"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 73266,
+          "sha256": "c5981de91697b2fc7b1cc0d75cf2931c41654f903743bdb56cc592307bbede36"
+        },
+        {
+          "path": "skills/customers/SKILL.md",
+          "bytes": 450,
+          "sha256": "802ae764e6eca64a2838b8447c705cb2946900de7277c5c5378697d1d5040a9f"
+        },
+        {
+          "path": "skills/health/SKILL.md",
+          "bytes": 243,
+          "sha256": "2d881b69a781062fe7f6b5e68ef736165a049b069d95ad32024335000e82d5dc"
+        },
+        {
+          "path": "skills/orders/SKILL.md",
+          "bytes": 483,
+          "sha256": "23f3719a9af1e0034eae0107cb8175fb69fd6b51934a31be64878bb7ddfd1302"
+        },
+        {
+          "path": "skills/shipments/SKILL.md",
+          "bytes": 383,
+          "sha256": "e67be144a7f41b2024983dfd419e032350a09350cf416a50a64991f4ceca359a"
+        },
+        {
+          "path": "src/harbor/__init__.py",
+          "bytes": 173131,
+          "sha256": "ce49ebe531a0bf06634c3548f630fc25096070f8ee0fff8dd708a217a001d1f7"
+        },
+        {
+          "path": "src/harbor/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 17723,
+          "sha256": "bd302152e8f323c8de254e3fbdf6f214bff93ee204cb897b37f3fb25a29179da"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 279,
+          "sha256": "c6a70b7baa802c3108634c17c84a6aa3ebaa5b635b89e0378ebbb60f45f26835"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 254,
+          "sha256": "fbfeaa6b8a85a4ee92ae7de598489305be3b852d63d0c695fdd5d8452897de62"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 773,
+          "sha256": "5516735675e4d2e8020d0321c3424cd0d9d6d3274e4e57efe34d6f2384033efb"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "5a25e0c758c00c24f4356f5e459e1f8b12a33151f875d25a9a804e745de2f068",
+        "proofSha256": "525b03928d667785e6e8252abfe7da4c228d11e911577cdf723d8733d26d81bf",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "harbor",
+            "pypi": "harbor",
+            "version": "0.1.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR 0e4b5ad96801565485e3414d07d4a2ed4dacb1e5e7f97ece8a5d2981b523292c"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "42 generated file hashes agree for IR 0e4b5ad96801565485e3414d07d4a2ed4dacb1e5e7f97ece8a5d2981b523292c"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.1.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.1.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.1.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import harbor"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require harbor"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh harbor executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import harbor"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for harbor; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import harbor"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist harbor; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/harbor-0.1.0.tgz",
+            "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
+            "sha256": {
+              "npm/harbor-0.1.0.tgz": "e10b0ea67c435c1e794868e4e1e5006553f5ad1a0b1a1a2f17a62fe0afc6b41f",
+              "pypi/harbor-0.1.0-py3-none-any.whl": "a8eb991722b00a50f8f3edbbd43591b5e77a84ab029dabaf1eb5905786837759",
+              "pypi/harbor-0.1.0.tar.gz": "c660cbba6922f06c80c0599cf27c2cea44691c57e82b659fc787ddbc2f9d4c96"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "example.jikan",
+      "input": "examples/jikan/openapi.yaml",
+      "config": "examples/jikan/lockstep.yaml",
+      "lock": null,
+      "authority": {
+        "inputSha256": "e1133867c527bd924be3823a20fb8a5b0b6fb66d4919ebb2381adbeb88c518ab",
+        "configSha256": "92f2db705181194be64e5e90867b762376725da239a80afadad63b5c7374a208",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "5e7e63cb91c21420228c161cedf207a1656692412c1cf8666a7c658e8ac81753",
+        "surfaceManifestSha256": "0231af155b31ef3951d4e6c31232f165afd672668ed364fd591c7e877f6b982a",
+        "artifactManifestSha256": "bbe8b5674177de1ad6a36e9846f7d790243215cd5b00bba441f775e7b51cc2cc"
+      },
+      "operationIds": [
+        "GET /v4/anime/{id} getAnime"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 993,
+          "sha256": "a70a782cb0e629afc534474ab7cae8eb7776320fe7cb445e7a1193fa5d8dcf64"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 91,
+          "sha256": "b663ee752f691a1db61b0bba3156fc1a751616a99b53e0dd12592fc503ee448b"
+        },
+        {
+          "path": "README.md",
+          "bytes": 6302,
+          "sha256": "181b52b92dd892773944311084a35b4a0215058d6eb84a51cfda2065700bf89c"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 497,
+          "sha256": "87c4919626fba0228ec9a7428bd0f1e1b62cad5aa240e8717d515ce6d48c541d"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 477,
+          "sha256": "9dbf8be5d152c014fc9fd4a07f0dbba78e52f65069b6c65004a3ed954688752a"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 5906,
+          "sha256": "bbe8b5674177de1ad6a36e9846f7d790243215cd5b00bba441f775e7b51cc2cc"
+        },
+        {
+          "path": "bin/jikan.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16188,
+          "sha256": "5ce0f483ab479eefdf932791e4c95ff1938d0ee025de95c64a5926ca1340944a"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 5606,
+          "sha256": "b37af22bf4e4fd59720b680c0c0c562d007f32ae96b2e58f52be6184ae6b8083"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 5422,
+          "sha256": "b3a6ba63fb2e0987468c510b940be3512fd44e689d4587746115cb015c229c40"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 4177,
+          "sha256": "9e01f2284cf20c3bc2d3687b4ba380e01e53135f141d96f7738763e0229c0fc6"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 15374,
+          "sha256": "d45513ed8b4b61b97a61c98b49034d91b33e9bc82df5f68c6c92f7e650712271"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 47000,
+          "sha256": "d0890e03d4b5a2fe7f7da9347f8f47c4199badee3d96bf4c6b32023790a1da8c"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 8405,
+          "sha256": "bd5de4ee18a0e100f0804cc3a6d095d0fccdd3a3a780efd4badd3e91fd84751c"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 8405,
+          "sha256": "bd5de4ee18a0e100f0804cc3a6d095d0fccdd3a3a780efd4badd3e91fd84751c"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 45649,
+          "sha256": "4f562547de205a3ae449a4da12899430cec27024e7ef29ab18a0fc0f129a3fea"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 2612,
+          "sha256": "c96e85ccd287f0b46092e531120238a008aaf8e14dd6fd59ba1152f16726df15"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 926,
+          "sha256": "5e7e63cb91c21420228c161cedf207a1656692412c1cf8666a7c658e8ac81753"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 336,
+          "sha256": "10794b186d4d7d9a770405540c3b4c8c63e6356a02e716c0a37906f296ea6ff7"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 15024,
+          "sha256": "37eaaf6279a81ee57460d9fc4d1c4951ea36ee58f66485c68f741fc247777923"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 861,
+          "sha256": "e1133867c527bd924be3823a20fb8a5b0b6fb66d4919ebb2381adbeb88c518ab"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1289,
+          "sha256": "a410b497966e2c59638b41edd3f58ef01671b18e1ccc4398f07204056e16e8bb"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 765,
+          "sha256": "4ede477e24b48d85033e2b2365f2e399ca9409ea6856a2dcfaa86c3a32e1047b"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 1531,
+          "sha256": "4c4ec0d63c2689c58dbaee1441947b7b0deed349eca02e94f16019bea16ce3d0"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 2151,
+          "sha256": "79143902e17bf6155633751297073015d84ef8b9d04885b9c7a7635f6f93b587"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 2288,
+          "sha256": "cabe66ea9052258b1d550b57ef53cd54a393bb20e084fe45fd7d8723a85f8338"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1712,
+          "sha256": "c0267ac97b54a1db79e7f30454de8f2c2d6bbf68a1851281434e9485479bb755"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 3202,
+          "sha256": "63810c5711f2c19c3dd814708aa33ecfe0efa2a5de7845c166f2764525523cd9"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 77255,
+          "sha256": "137ee1432a9d5729e61fa4745966e99dcf91933a59680701a326bf18e9041e3b"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 47815,
+          "sha256": "2bc01ab36e2290365a413149bcbb631a0c91c0c58592b511cf52a8970c31d309"
+        },
+        {
+          "path": "skills/anime/SKILL.md",
+          "bytes": 263,
+          "sha256": "bb193897d742385452c15f13a70ebed83b63019b6a83dc8616036acd8d70d278"
+        },
+        {
+          "path": "src/jikan/__init__.py",
+          "bytes": 77255,
+          "sha256": "137ee1432a9d5729e61fa4745966e99dcf91933a59680701a326bf18e9041e3b"
+        },
+        {
+          "path": "src/jikan/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 1114,
+          "sha256": "0231af155b31ef3951d4e6c31232f165afd672668ed364fd591c7e877f6b982a"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 274,
+          "sha256": "fb7cb2ddb9796bebfe2fafed4757d8f5eb93f3f9ee805e01f070603978ce7181"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 248,
+          "sha256": "61b1c4ed9ea3003dd90f699638bb5f9add6a89f646f0a259291cbf4f22d22c37"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 766,
+          "sha256": "626e3729fb3f72f105d1122a7f3a7d93e34eb145357c1b64243347bb501d6500"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "bbe8b5674177de1ad6a36e9846f7d790243215cd5b00bba441f775e7b51cc2cc",
+        "proofSha256": "fe5a20fa2808dc2a27dd4f0d39cb656863a701712def9647ab64a0db72fc329b",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "jikan",
+            "pypi": "jikan",
+            "version": "0.1.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR ef1a23d34d67f0266aaa04b1327dd38dbc468a951f01bab88bf2754638dce1d0"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "39 generated file hashes agree for IR ef1a23d34d67f0266aaa04b1327dd38dbc468a951f01bab88bf2754638dce1d0"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.1.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.1.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.1.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import jikan"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require jikan"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh jikan executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import jikan"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for jikan; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import jikan"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist jikan; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/jikan-0.1.0.tgz",
+            "pythonWheel": "pypi/jikan-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/jikan-0.1.0.tar.gz",
+            "sha256": {
+              "npm/jikan-0.1.0.tgz": "cb64cb1b7ebf109621e9c5e7be9090eb5397c034ccdf0b1d71503108bc0140fa",
+              "pypi/jikan-0.1.0-py3-none-any.whl": "fcd52da1c91f08f3bbb20d15ff154848f17083fa909210e5749b63bb63db2cb1",
+              "pypi/jikan-0.1.0.tar.gz": "d50377da26c048ef2d05edbc36be27019a63591e13fb48fe9e0ba3136cd7911a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "example.whop",
+      "input": "examples/whop/openapi.yaml",
+      "config": "examples/whop/lockstep.yaml",
+      "lock": null,
+      "authority": {
+        "inputSha256": "6f950d64ae192ece7a0c7194e8b7a1530036b825e4445c42cb42d6f8b74ac0ac",
+        "configSha256": "abdf22365379ae1854ce270afa324c58a583f3179ba8818b3c253f1ac6d1f1da",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "3f094ef1b3df566cb5f7ce7be3adaa8c2f6910e6c65704d7a60857483b8e4d70",
+        "surfaceManifestSha256": "c358acbae28244963f4dfcaeb82e297e4b118c1fb1447ad18342ff94eb338d59",
+        "artifactManifestSha256": "47864d1deca99c79222967bbe8fc5e23aa8d2b35ec582510b2f2be5ce44c40b2"
+      },
+      "operationIds": [
+        "GET /users/{id} getUser"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 1073,
+          "sha256": "25e7527865faa26b0cf003501c30578ff2e5d756831263b8e957368165145489"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 90,
+          "sha256": "c1e409941754b9a09016295f868a44a3478388be9f8eadfdce1fb59bdc79a485"
+        },
+        {
+          "path": "README.md",
+          "bytes": 7578,
+          "sha256": "ae5c6c7393569c8a6f1220eff117ccc78d2e500a39a568ec78122405e50943c2"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 492,
+          "sha256": "8fac5d9b88ea3aad937d8f509946c7887def518923a1b4fab9c2fbbf8f0bab43"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 472,
+          "sha256": "8c2c621c03b8f3215cec95b81cd14025aafaf8d1d7824e28ab645912fd312aa9"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 5905,
+          "sha256": "47864d1deca99c79222967bbe8fc5e23aa8d2b35ec582510b2f2be5ce44c40b2"
+        },
+        {
+          "path": "bin/whop.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16169,
+          "sha256": "cc8c438bd0a5959978ea2469c648fe2b86cd590916dcc96b9170480346bbfe1e"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 5314,
+          "sha256": "596d7c481395091e2a12cd43895290449a2142f4852903b23e289e6f5c0f0952"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 5153,
+          "sha256": "3504c8f77e0e77f654c516a28d279aaaa431b62f11c22bda9df16664d40e930d"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 4575,
+          "sha256": "a7c95a672739a12cd0fb2187528147556c56b21f675be0c9258c521ba66cc1e9"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 15784,
+          "sha256": "6bd5963fc766b735a3fd2edee38deea18c3b32789c75e1eabcdeb2686aa9c768"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 47684,
+          "sha256": "7119f1b1dca4b9e6d41692b71a0318402adc6acca37f77e2965b97d638ef009d"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 8708,
+          "sha256": "8a07a4b137997a0d6e237b69e73b653087df3dcdcc0ee5c7943a9efb4506b78d"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 8708,
+          "sha256": "8a07a4b137997a0d6e237b69e73b653087df3dcdcc0ee5c7943a9efb4506b78d"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 46336,
+          "sha256": "69cccc888008dbcf7ebcc0c47b2f67ef5a4bb9541b7fd5e606b9ef0dd1e776f4"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 5046,
+          "sha256": "c8df4a8749947d7700c233888efe5a58a116dbca3e649e3709269bc64eb85f1f"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 923,
+          "sha256": "3f094ef1b3df566cb5f7ce7be3adaa8c2f6910e6c65704d7a60857483b8e4d70"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 437,
+          "sha256": "e02983d7c2e47329c2180453f9fe9e189c1a35e6b94f89527273687dbf6f1e64"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 15418,
+          "sha256": "0ff6fd90cc85e51fa899ca81ac3777f882517d190483f75c202b0dc15b7ec583"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 1599,
+          "sha256": "6f950d64ae192ece7a0c7194e8b7a1530036b825e4445c42cb42d6f8b74ac0ac"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1285,
+          "sha256": "f13ef31edfcc04153129e3480b852f2e7aee0508f6b99b77674ab1d6536d081a"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 762,
+          "sha256": "bddc2811e90be3c128b5ed5696bdeda8d4e7f42308efbf86d58aa5019ed8417f"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 2244,
+          "sha256": "14bd7d8798d1bc186e7a0556ceda03ea3c566271227465dce4cfa58410043856"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 2831,
+          "sha256": "360d95af4b10c7420bd9a9306043650ee6bf50b6f53016edd166eef7c6f817ea"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 2968,
+          "sha256": "e2d381a652c6798d36da8d7189c4949630a2cc0ce500bece019161088c22bab8"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1687,
+          "sha256": "1ecb3c8e13570046cc59c753234100c092e45f94005b1b28f294659e5463a604"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 3195,
+          "sha256": "f18d79b34e8f938ccafac99a4c968a6a01e43553c8916c256e492647177d9a24"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 78917,
+          "sha256": "c56fe3d3c7e61d77ff889f4ba849b923f81b05b5f20eb61830e0ed57f9a7b923"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 48631,
+          "sha256": "22d301159d01257a693841e9747d5211b8da0bca1697385094d48d7169caea6f"
+        },
+        {
+          "path": "skills/users/SKILL.md",
+          "bytes": 286,
+          "sha256": "919666778e61eddbf064f4afa0ffdf193dbe8b2258db1784739c7d373d13fc55"
+        },
+        {
+          "path": "src/whop/__init__.py",
+          "bytes": 78917,
+          "sha256": "c56fe3d3c7e61d77ff889f4ba849b923f81b05b5f20eb61830e0ed57f9a7b923"
+        },
+        {
+          "path": "src/whop/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 1108,
+          "sha256": "c358acbae28244963f4dfcaeb82e297e4b118c1fb1447ad18342ff94eb338d59"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 269,
+          "sha256": "29f3d14992a2876247492f4f38559165e65db80df318cfba45dadd6365725622"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 242,
+          "sha256": "38056848b9f78f0e9ac7f1a6b1a44a3d78b3b8331000c33cf37a78aa16b59fb9"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 759,
+          "sha256": "4eeb3ee67f99dabf7474b9762890fcb93ae0d5e42cb08d58ed283903f197370c"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "47864d1deca99c79222967bbe8fc5e23aa8d2b35ec582510b2f2be5ce44c40b2",
+        "proofSha256": "93133e61feff7e5a14b74bb6bc0f2a972d53592e8d0c76740074931728d2f54b",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "whop",
+            "pypi": "whop",
+            "version": "0.1.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR e2d2f457f23488e59d211010e725b0b5c993f765b16259876395172cb0f3cde0"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "39 generated file hashes agree for IR e2d2f457f23488e59d211010e725b0b5c993f765b16259876395172cb0f3cde0"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.1.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.1.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.1.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import whop"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require whop"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh whop executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import whop"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for whop; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import whop"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist whop; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/whop-0.1.0.tgz",
+            "pythonWheel": "pypi/whop-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/whop-0.1.0.tar.gz",
+            "sha256": {
+              "npm/whop-0.1.0.tgz": "7f97afa2eb0d81d2163e249f8096130451a2b9f9263adb15a3439499793f9bd5",
+              "pypi/whop-0.1.0-py3-none-any.whl": "c95281b39eb17a1fb2698a1cbcf9f99398f5e687d71858949110e798ab35a7a1",
+              "pypi/whop-0.1.0.tar.gz": "87d21c2f5a2d6237b222227871caed7a4e85d63cb1eea816f72aecd2a7678bd8"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "example.widget",
+      "input": "examples/widget/openapi.yaml",
+      "config": null,
+      "lock": null,
+      "authority": {
+        "inputSha256": "1b729b2a2f98dc910a1f7966740172187e928a7a965a617f614663dfb5af39ae",
+        "configSha256": "1b846e9bf9286237a634039276abf0805ea168da2a5780c01536902b9c0a3285",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "62f6bdf4afbebbee958860e028cc96230379184581aa10344886469d4d959a70",
+        "surfaceManifestSha256": "b634a831a6340fd276cfe434ba00f63b7b909427767c659350c96bb99bb2e78c",
+        "artifactManifestSha256": "b05c3c021d6ad029875c2e5be0c19be0ea55c29d0abacaabcec6149512dd35e5"
+      },
+      "operationIds": [
+        "DELETE /users/{id} deleteUser",
+        "GET /users listUsers",
+        "GET /users/{id} getUser",
+        "PATCH /users/{id} updateUser",
+        "POST /users createUser"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 1048,
+          "sha256": "fedbec1e74ee3be6f62e81d40566475a24570c67348a3d9dad2c6681b4394d12"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 92,
+          "sha256": "5285162e5688567fa6f5f594e5e544059512d849186b2ad4f994f1b5d1c8bd3c"
+        },
+        {
+          "path": "README.md",
+          "bytes": 7562,
+          "sha256": "aa9602deea841507fb49646363b9d1164b9cc19ee32b23a09e0ed3162acc7036"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 2091,
+          "sha256": "dd2bf1a9abc4582e4049fb0aa47660fa35569165eda1c0c0d883d4083f2f7a56"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 1615,
+          "sha256": "12ab49c3a6ecf3cc2fae887748611502dbf643aa3affa7fa44b3f5a3a5f23f7d"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 5918,
+          "sha256": "b05c3c021d6ad029875c2e5be0c19be0ea55c29d0abacaabcec6149512dd35e5"
+        },
+        {
+          "path": "bin/widget.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16207,
+          "sha256": "da744fb64a0aa09b4685998345fa0491d4acd0de60d4af562ecb15a7fe3754b7"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 6139,
+          "sha256": "0d8447198fdcd2f56b97beac06c03dee3176c9e2ce2449c6160cdddcb4e1025f"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 6006,
+          "sha256": "03fd29b9a1c033cb58cb76bb5ade92b3cf43ceca32a15af277d79c10b16becd3"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 7301,
+          "sha256": "f707fd42739dd806f69d456dbc81fa44217e9175b890addd12bf6327ca520d4b"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 16837,
+          "sha256": "6ee7cd8fe89539a83c1e3e66998fda80b56d08b93abd8e816ba3ad877ccf2776"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 50424,
+          "sha256": "2fdc829824079303da04873ef363d1b08d7a7c7049e7641260863cfbd5262deb"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 11290,
+          "sha256": "330156d5972bb453870ca21a418c4d6ededfe808568ad0f69c6823f463727605"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 11290,
+          "sha256": "330156d5972bb453870ca21a418c4d6ededfe808568ad0f69c6823f463727605"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 49070,
+          "sha256": "9057ee4bd39ee59f79a98dd023ece15f3defd1ee2bf8b7dff47b8baec9e0a6c1"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 9207,
+          "sha256": "2707ceda36fc42dcfc9a0da8e861f2d3cd4d34e61626585b4a3d2c599bf84983"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 3371,
+          "sha256": "62f6bdf4afbebbee958860e028cc96230379184581aa10344886469d4d959a70"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 338,
+          "sha256": "38e740165773f954f82ae031407752d2c8f54dec88e981577cf1dc5b42313d73"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 16243,
+          "sha256": "cb4cc879b72638009bd76a68ccee45b9859d604f0e0ba749130c7fa99486236c"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 2574,
+          "sha256": "1b729b2a2f98dc910a1f7966740172187e928a7a965a617f614663dfb5af39ae"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1317,
+          "sha256": "c32b010b503b4b1900cafc614e87a3984551003ea96827314481e790bbd43581"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 792,
+          "sha256": "fbd643c1015bc352c2128adac7df87bbf29d0767f4246469b4c7ba49714450dc"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 2058,
+          "sha256": "5081e22cae27114192982921926399fdab0deaf07161d529c97df1a9cdf9e2b7"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 2782,
+          "sha256": "69f187f88ee820edd7536b5726a4075b4ed11c27cff79766b9faf32478951249"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 2919,
+          "sha256": "f0149452809ec445f668b3186d3808e7ab8414eaea1d2bd78662686d4d7dfd82"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1737,
+          "sha256": "980f7cb21a07daf3a0444488fb0138f0b80125a9952df65584ad1492efaf7e20"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 3690,
+          "sha256": "0f6b0b3706c5b4407df6c1355eb738264c36a318ad49b91f7ad96179048be06d"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 103407,
+          "sha256": "40f20879676e66ca2e220e59ec81fc52e43512afbd0a9cec5fc6ded141a4de80"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 52747,
+          "sha256": "d69963bb44c78734666eaa39cd6bb45551b3562c72f741d3e974744ba6d0c19e"
+        },
+        {
+          "path": "skills/users/SKILL.md",
+          "bytes": 436,
+          "sha256": "7f8ac528378daeabfd8fa5d47c4bccda299fa3beb286a1148c036399aae8bdfe"
+        },
+        {
+          "path": "src/widget/__init__.py",
+          "bytes": 103407,
+          "sha256": "40f20879676e66ca2e220e59ec81fc52e43512afbd0a9cec5fc6ded141a4de80"
+        },
+        {
+          "path": "src/widget/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 6513,
+          "sha256": "b634a831a6340fd276cfe434ba00f63b7b909427767c659350c96bb99bb2e78c"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 279,
+          "sha256": "1113042045177c956a8cd827cb64e1ffd342c39aa315bd357f8521c1118f5f53"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 254,
+          "sha256": "ce86601f3a077e4a94f37bc4b1baee00c786b1249b1390fd31aa68bcb388c31c"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 773,
+          "sha256": "73bb9ce4d291d31b75b63156e777efdd95274c6442ebf565bb002f7bfaff7dea"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "b05c3c021d6ad029875c2e5be0c19be0ea55c29d0abacaabcec6149512dd35e5",
+        "proofSha256": "83562ad6bb9ebc332077c81b315e301539c2bfe1ce3955a23201a519612db315",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "widget",
+            "pypi": "widget",
+            "version": "0.1.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR e7aff46b8d5021c2ef794a76ae6e24d6e72961a5cffa5e0782d3f91397568457"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "39 generated file hashes agree for IR e7aff46b8d5021c2ef794a76ae6e24d6e72961a5cffa5e0782d3f91397568457"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.1.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.1.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.1.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import widget"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require widget"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh widget executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import widget"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for widget; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import widget"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist widget; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/widget-0.1.0.tgz",
+            "pythonWheel": "pypi/widget-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/widget-0.1.0.tar.gz",
+            "sha256": {
+              "npm/widget-0.1.0.tgz": "5d786d7bb9da6a9f48ba0db6eac3e685f34ba6e18f5103810f655434e94718f3",
+              "pypi/widget-0.1.0-py3-none-any.whl": "6b461df3bacaeb6308edfa6f6868da7c5c9244b556f0c00125826ac93f7feb3a",
+              "pypi/widget-0.1.0.tar.gz": "bc6bda7cbb973fb2a87f46953f562af316bb764a792207ac247069baf1b0124a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "fixture.kit-cold",
+      "input": "test/fixtures/kit-cold.yaml",
+      "config": null,
+      "lock": null,
+      "authority": {
+        "inputSha256": "68f302ee26c9393768cb5cdab6287d987e52e10d617e3723429ccd94adfeaedb",
+        "configSha256": "1b846e9bf9286237a634039276abf0805ea168da2a5780c01536902b9c0a3285",
+        "sourceLockSha256": "64fd2ac611323f9d823f41193f3cb7c2a8fe0f6d50a60d8560d1925744d898c1"
+      },
+      "manifests": {
+        "generatedLockSha256": "686195f6d9d228517b7e8be0220e2dd49d688cd20c576a59239a4b8a724e15a2",
+        "surfaceManifestSha256": "1af9b72738885e77229f058e4a2a1cb391d3034a87e457000684f963b656e311",
+        "artifactManifestSha256": "850994d9a677aa5700bca84606340e364ceadad63780736f1b20147aa6e5db2c"
+      },
+      "operationIds": [
+        "GET /notes listNotes",
+        "GET /notes/{id} getNote",
+        "POST /notes createNote"
+      ],
+      "surfaceCheckIds": [
+        "public-surface.capabilities",
+        "public-surface.documentation",
+        "public-surface.naming",
+        "public-surface.python.call-signatures",
+        "public-surface.python.types",
+        "public-surface.sync-async-parity",
+        "public-surface.typescript.call-signatures",
+        "public-surface.typescript.types"
+      ],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "bytes": 1020,
+          "sha256": "ccd48a5e32bf0bc91c53ac080c4961ce4138ec47d7cb44f3d696c6d9bd34e1cd"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "bytes": 96,
+          "sha256": "7fb4ef263034b304498f3d05c56685d339ff186fae2b85f708409800f5bac504"
+        },
+        {
+          "path": "README.md",
+          "bytes": 7008,
+          "sha256": "2c6cd47937b92152c0892ea43cb97935145eb436773196a5abe71e1b14d3b886"
+        },
+        {
+          "path": "adapter.py",
+          "bytes": 1272,
+          "sha256": "74b9bfd33671318f99bff757806b0e74e36afe0fc99262b20a2fb1e1d630caa1"
+        },
+        {
+          "path": "adapter.ts",
+          "bytes": 1036,
+          "sha256": "bd7a161d779722dfbbb78620e8c5eeea5bf8eb00d21ee10790781098eab1e69a"
+        },
+        {
+          "path": "artifact-manifest.json",
+          "bytes": 5926,
+          "sha256": "850994d9a677aa5700bca84606340e364ceadad63780736f1b20147aa6e5db2c"
+        },
+        {
+          "path": "bin/cold-notes.mjs",
+          "bytes": 287,
+          "sha256": "fe7b5225fab9d609e339bf005a9d5f7f27e9fce35fb69e10b4ad4e6bc6fa4c89"
+        },
+        {
+          "path": "ci/canonicalize-npm.mjs",
+          "bytes": 9146,
+          "sha256": "0c61db820fc3510aa62fcbbb8292ce9e82f8f8c1c75bf9ba72c94fac1d0ba6f1"
+        },
+        {
+          "path": "ci/lockstep.yml",
+          "bytes": 16283,
+          "sha256": "66a9094626074dcf26ec48fa389bdee92802559a590423e3ca32310b3054b9d6"
+        },
+        {
+          "path": "cli.ts",
+          "bytes": 5707,
+          "sha256": "8b46d9bdba7de99d4f54353dcf6a5ac0dded289e9beffb0368de306282210ed6"
+        },
+        {
+          "path": "dist/cli.d.mts",
+          "bytes": 72,
+          "sha256": "10dac7a361feb39178720cf0fed3c8e0181051e0003dc73ed4dd2b4a5b067ab2"
+        },
+        {
+          "path": "dist/cli.mjs",
+          "bytes": 5552,
+          "sha256": "123ee3e9f9205241768e0cffe9bbd66d7a25c0d59c41bbf07c78a41c6c90bd9b"
+        },
+        {
+          "path": "dist/mcp.d.mts",
+          "bytes": 5681,
+          "sha256": "9e9a9dd1e29ee7b3e384455bf3fc35cb4a6ebc177393b8d209f9034832b355c6"
+        },
+        {
+          "path": "dist/mcp.mjs",
+          "bytes": 16041,
+          "sha256": "07565f80b994fa6c47796d0df29a153e54d2f11220dd5500195802226c7f1fc1"
+        },
+        {
+          "path": "dist/sdk.cjs",
+          "bytes": 48607,
+          "sha256": "ddbe6da6e36318d4b2d97233dfbb05d835b08d390efc2c373bd99376697d16cc"
+        },
+        {
+          "path": "dist/sdk.d.cts",
+          "bytes": 9722,
+          "sha256": "2227e2bbffea089fdf693dfbfb69ab199d580b17906ff6750dcc065b7c1a5308"
+        },
+        {
+          "path": "dist/sdk.d.mts",
+          "bytes": 9722,
+          "sha256": "2227e2bbffea089fdf693dfbfb69ab199d580b17906ff6750dcc065b7c1a5308"
+        },
+        {
+          "path": "dist/sdk.mjs",
+          "bytes": 47244,
+          "sha256": "eaa0cce54e1d402a945bc762c0919b35c781a7fd12691d8d1bdbae6c10c89207"
+        },
+        {
+          "path": "ir.json",
+          "bytes": 5067,
+          "sha256": "edbfaa271f61224d2c45d18f5bd6a05c8532415579bbed6660aa6c86974d6a77"
+        },
+        {
+          "path": "lockstep.lock",
+          "bytes": 2213,
+          "sha256": "686195f6d9d228517b7e8be0220e2dd49d688cd20c576a59239a4b8a724e15a2"
+        },
+        {
+          "path": "lockstep.yaml",
+          "bytes": 346,
+          "sha256": "2420aa08fba747cfcc5e57df7c962641b06c617f24f8244fd251311610d3668c"
+        },
+        {
+          "path": "mcp.ts",
+          "bytes": 15585,
+          "sha256": "0b10217d598c3178d0de63caf86eaece689ce8ab60125ba2b206b81c016b8f85"
+        },
+        {
+          "path": "openapi.yaml",
+          "bytes": 1396,
+          "sha256": "68f302ee26c9393768cb5cdab6287d987e52e10d617e3723429ccd94adfeaedb"
+        },
+        {
+          "path": "package.json",
+          "bytes": 1330,
+          "sha256": "2409ea5cee83e350690263daf99f704a234e7f7c8064162d710d338d61cb5530"
+        },
+        {
+          "path": "pyproject.toml",
+          "bytes": 794,
+          "sha256": "eacb7080834c0d2ec83102cec688f6efe8d619aa40ef1960e56c133ae7629d47"
+        },
+        {
+          "path": "quickstart.mjs",
+          "bytes": 1803,
+          "sha256": "92e45f4b7aba2e7c20f181e8ac86ff91dd85b48e61f1f334fcd5605ea676e85c"
+        },
+        {
+          "path": "quickstart.py",
+          "bytes": 2487,
+          "sha256": "a85c4e293328b2a9d886149aec73bda84590dee08178dfa1c2e4bef5e5bb3a26"
+        },
+        {
+          "path": "quickstart_async.py",
+          "bytes": 2624,
+          "sha256": "e5291bec74e8ede860f678721d7fc536bcd738809b5fef18ebbc1665aca98b60"
+        },
+        {
+          "path": "release-manifest.json",
+          "bytes": 1837,
+          "sha256": "5c40c21656a6fe18b95df4b9183416138227cbd9ffd85c9785f3f11d826261cd"
+        },
+        {
+          "path": "sdk.go",
+          "bytes": 3421,
+          "sha256": "c3f02990e9f9526281e13d434438ab13cee88dc7979cf66a8c5f7e2057af5ffc"
+        },
+        {
+          "path": "sdk.py",
+          "bytes": 88757,
+          "sha256": "621f40f456bf25df2d6297cc1aec33fcb6e3910caa9571c73ee3e02c2a57348b"
+        },
+        {
+          "path": "sdk.ts",
+          "bytes": 50029,
+          "sha256": "264730e54bb164696ef7224aa22bffc8dc9c31eefeb1d2960d5a360b510f685d"
+        },
+        {
+          "path": "skills/notes/SKILL.md",
+          "bytes": 286,
+          "sha256": "c4fd61419d6d67916b171b533948f2d4ff6b62298dad7d5c545baefec8619ee0"
+        },
+        {
+          "path": "src/cold_notes/__init__.py",
+          "bytes": 88757,
+          "sha256": "621f40f456bf25df2d6297cc1aec33fcb6e3910caa9571c73ee3e02c2a57348b"
+        },
+        {
+          "path": "src/cold_notes/py.typed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "surface-manifest.json",
+          "bytes": 3438,
+          "sha256": "1af9b72738885e77229f058e4a2a1cb391d3034a87e457000684f963b656e311"
+        },
+        {
+          "path": "tests/smoke.mjs",
+          "bytes": 295,
+          "sha256": "a3c0226f3c5c35011710a66ddcd1695d256b49358cd238faff4ef179fef4b6b4"
+        },
+        {
+          "path": "tests/smoke.py",
+          "bytes": 273,
+          "sha256": "aab1407b56ed164e991ade195b38804ab8b0834132f779649d162ddedfe472cc"
+        },
+        {
+          "path": "tests/typecheck.py",
+          "bytes": 795,
+          "sha256": "e20530657712b420052dc3963b7a9dc9759d410fe33458b7a7133b3a628af50e"
+        },
+        {
+          "path": "tsconfig.json",
+          "bytes": 320,
+          "sha256": "f4cee52225a1874491786f615ac1fad45520ff8b9d6917ef7cafd1b103dc8b80"
+        }
+      ],
+      "artifactProof": {
+        "artifactManifestSha256": "850994d9a677aa5700bca84606340e364ceadad63780736f1b20147aa6e5db2c",
+        "proofSha256": "77fdc4cce75db62b0bfc6141e1b4aac82a2c479f0194f59924c9faff15fa78de",
+        "report": {
+          "format": 1,
+          "ok": true,
+          "package": {
+            "npm": "cold-notes",
+            "pypi": "cold-notes",
+            "version": "0.1.0"
+          },
+          "checks": [
+            {
+              "id": "release.manifest",
+              "status": "passed",
+              "evidence": "format 1, IR fce8ba7f6be771f7c5f9e4dc8c929d1e3c96e57d5e219ffa18812d5a5afbf2c8"
+            },
+            {
+              "id": "release.artifact-manifest",
+              "status": "passed",
+              "evidence": "39 generated file hashes agree for IR fce8ba7f6be771f7c5f9e4dc8c929d1e3c96e57d5e219ffa18812d5a5afbf2c8"
+            },
+            {
+              "id": "release.version",
+              "status": "passed",
+              "evidence": "0.1.0 agrees across manifests"
+            },
+            {
+              "id": "release.changelog",
+              "status": "passed",
+              "evidence": "CHANGELOG.md names 0.1.0"
+            },
+            {
+              "id": "release.ir-version",
+              "status": "passed",
+              "evidence": "0.1.0 explicitly declared as the initial release"
+            },
+            {
+              "id": "npm.pack.contents",
+              "status": "passed",
+              "evidence": "17 exact files; 17 exact files; Node 26.7.0, npm 11.19.0"
+            },
+            {
+              "id": "npm.consumer.esm",
+              "status": "passed",
+              "evidence": "fresh ESM import cold-notes"
+            },
+            {
+              "id": "npm.consumer.cjs",
+              "status": "passed",
+              "evidence": "fresh CommonJS require cold-notes"
+            },
+            {
+              "id": "npm.consumer.types",
+              "status": "passed",
+              "evidence": "fresh ESM and CommonJS consumers strict-typecheck"
+            },
+            {
+              "id": "npm.bin.smoke",
+              "status": "passed",
+              "evidence": "fresh cold-notes executable"
+            },
+            {
+              "id": "npm.mcp.smoke",
+              "status": "passed",
+              "evidence": "fresh MCP subpath import exposes callTool"
+            },
+            {
+              "id": "python.wheel.contents",
+              "status": "passed",
+              "evidence": "5 exact files"
+            },
+            {
+              "id": "python.sdist.contents",
+              "status": "passed",
+              "evidence": "13 exact files"
+            },
+            {
+              "id": "python.wheel.install.import",
+              "status": "passed",
+              "evidence": "fresh wheel import cold_notes"
+            },
+            {
+              "id": "python.wheel.pytyped",
+              "status": "passed",
+              "evidence": "installed wheel carries py.typed"
+            },
+            {
+              "id": "python.wheel.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for cold_notes; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "python.sdist.install.import",
+              "status": "passed",
+              "evidence": "fresh sdist import cold_notes"
+            },
+            {
+              "id": "python.sdist.pytyped",
+              "status": "passed",
+              "evidence": "installed sdist carries py.typed"
+            },
+            {
+              "id": "python.sdist.pyright",
+              "status": "passed",
+              "evidence": "Pyright completeness 1 with 0 errors for sdist cold_notes; strict installed consumer has 0 diagnostics across 1 file"
+            },
+            {
+              "id": "quickstart.typescript",
+              "status": "passed",
+              "evidence": "packaged TypeScript quickstart executes"
+            },
+            {
+              "id": "quickstart.python.sync",
+              "status": "passed",
+              "evidence": "sync Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "quickstart.python.async",
+              "status": "passed",
+              "evidence": "async Python quickstart executes against installed wheel"
+            },
+            {
+              "id": "tests.generated.typescript",
+              "status": "passed",
+              "evidence": "generated TypeScript smoke tests pass"
+            },
+            {
+              "id": "tests.generated.python",
+              "status": "passed",
+              "evidence": "generated Python smoke tests pass against installed wheel"
+            },
+            {
+              "id": "release.artifacts",
+              "status": "passed",
+              "evidence": "materialized 3 immutable files with SHA-256 under release"
+            }
+          ],
+          "artifacts": {
+            "npmTarball": "npm/cold-notes-0.1.0.tgz",
+            "pythonWheel": "pypi/cold_notes-0.1.0-py3-none-any.whl",
+            "pythonSdist": "pypi/cold_notes-0.1.0.tar.gz",
+            "sha256": {
+              "npm/cold-notes-0.1.0.tgz": "f2986f54dbad5df1583702eba0826d67c585c0c0bc8debf79852dc3fa811f4e5",
+              "pypi/cold_notes-0.1.0-py3-none-any.whl": "a25ce3d7f46de726ccd0f3570d61aa47aebb5e0a58d70e0e4bf80e5b41ba37e4",
+              "pypi/cold_notes-0.1.0.tar.gz": "6c40368cfe5a80a5fcec3b056de97ed56e4b63179916b79ed4cab030e02294af"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

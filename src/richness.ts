@@ -261,7 +261,7 @@ export function measureSpecRichness(text: string, filePath?: string): SpecRichne
 
 export function measureDocCompleteness(sdkTs: string): DocCompleteness {
   const methods: Array<{ description: boolean; params: boolean; returns: boolean; example: boolean }> = [];
-  const re = /(?:\/\*\*([\s\S]*?)\*\/\n)?  async (\*?)([A-Za-z_][A-Za-z0-9_]*)\(([^)]*)\)/g;
+  const re = /(?:\/\*\*([\s\S]*?)\*\/\n)?  (?!constructor\b)(?:async )?(\*?)([A-Za-z_][A-Za-z0-9_]*)\(([^)]*)\)/g;
   for (const match of sdkTs.matchAll(re)) {
     const doc = match[1] ?? "";
     const args = match[4] ?? "";

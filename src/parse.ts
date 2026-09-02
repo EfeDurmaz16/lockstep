@@ -18,7 +18,7 @@ import type {
   Webhook,
   WebhookSignature,
 } from "./ir.js";
-import { listCursorPath, listItemsPath, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
+import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
@@ -1044,25 +1044,42 @@ function attachPagination(ir: ApiIR): void {
 }
 
 function paginationFrom(op: Operation, schemas: Record<string, Schema>): Pagination | undefined {
-  const cursor = op.queryParams.find((param) => CURSOR_QUERY.has(param.name));
-  const page = op.queryParams.find((param) => PAGE_QUERY.has(param.name));
-  const offset = op.queryParams.find((param) => OFFSET_QUERY.has(param.name));
-  const limit = op.queryParams.find((param) => LIMIT_QUERY.has(param.name));
+  const body = op.bodyEncoding === undefined || op.bodyEncoding === "json"
+    ? asObject(op.body ?? { kind: "any" }, schemas)
+    : undefined;
+  const bodyParams = body
+    ? Object.entries(body.properties).map(([name, schema]) => ({ name, schema }))
+    : [];
+  const source = op.queryParams.some((param) =>
+    CURSOR_QUERY.has(param.name)
+    || PAGE_QUERY.has(param.name)
+    || OFFSET_QUERY.has(param.name)
+    || TIME_CURSOR_QUERY.includes(param.name))
+    ? op.queryParams
+    : bodyParams;
+  const location: Pagination["location"] = source === op.queryParams ? "query" : "body";
+  const cursor = source.find((param) => CURSOR_QUERY.has(param.name));
+  const page = source.find((param) => PAGE_QUERY.has(param.name));
+  const offset = source.find((param) => OFFSET_QUERY.has(param.name));
+  const limit = source.find((param) => LIMIT_QUERY.has(param.name));
   // A timestamp continuation only counts when nothing more explicit is declared.
   const timeCursor = cursor || page || offset
     ? undefined
-    : TIME_CURSOR_QUERY.map((name) => op.queryParams.find((param) => param.name === name)).find(Boolean);
+    : TIME_CURSOR_QUERY.map((name) => source.find((param) => param.name === name)).find(Boolean);
   const continuation = cursor ?? timeCursor;
   // No continuation, page, or offset param means there is no declared way to reach page 2.
-  // A limit alone paginates nothing, so emit a single-fetch walker rather than inventing a
-  // `cursor` query key the spec never declared (which loops forever against a real server).
+  // A limit alone paginates nothing. Do not emit a pager or invent a `cursor` key the
+  // spec never declared (which loops forever against a real server).
   if (!continuation && !page && !offset) return undefined;
   const style = continuation ? "cursor" : page ? "page" : "offset";
+  const terminal = style === "page" ? listPageTerminalPaths(op.success, schemas) : undefined;
   return {
     style,
     param: (continuation ?? page ?? offset)!.name,
+    ...(location === "body" ? { location } : {}),
     limitParam: limit?.name,
     itemsPath: listItemsPath(op.success, schemas, { paginated: true }),
     cursorPath: listCursorPath(op.success, schemas),
+    ...terminal,
   };
 }

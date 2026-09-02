@@ -6,7 +6,7 @@ import { jsIdent } from "./ident.js";
 import { firstResourceName, prepareK14Excerpt, sliceFirstResource, vendorRoot } from "./kit-panel.js";
 import { parseOpenApi } from "./parse.js";
 import { packageRoot } from "./project.js";
-import { nameOperation } from "./semantic-name.js";
+import { nameSurfaceOperation } from "./semantic-name.js";
 import type { Resource } from "./ir.js";
 
 export const PARITY_DIFF_PATH = "experiments/parity/DIFF.md";
@@ -103,9 +103,9 @@ export function splitExcerpt(text: string): { resource: string; error: string } 
 export function surfaceMethodNames(resource: Resource): string[] {
   const names: string[] = [];
   for (const op of resource.operations) {
-    const named = nameOperation(op);
+    const named = nameSurfaceOperation(op);
     const same = resource.operations.filter(
-      (item) => nameOperation(item).method === named.method && nameOperation(item).resource === named.resource,
+      (item) => nameSurfaceOperation(item).method === named.method && nameSurfaceOperation(item).resource === named.resource,
     );
     names.push(same.length === 1 ? named.method : jsIdent(op.id));
   }
@@ -624,4 +624,3 @@ export async function runParityPrepare(opts?: { root?: string }): Promise<{
   writeFileSync(join(repo, "experiments/parity/selection.json"), `${JSON.stringify(selection, null, 2)}\n`);
   return { markdown, excerpts };
 }
-

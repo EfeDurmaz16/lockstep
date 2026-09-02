@@ -74,17 +74,19 @@ describe("python floor", () => {
     expect(py).toMatch(/Benefit = Union\["BenefitCustom", "BenefitDiscord"\]/);
     expect(py).toContain("NodeList = list[");
     expect(py.indexOf("class BenefitCustom")).toBeLessThan(py.indexOf("Benefit = Union["));
-    expect(py.indexOf("class LLMMetadata")).toBeLessThan(py.indexOf("EventPayload"));
+    expect(py.indexOf("class LLMMetadata")).toBeLessThan(py.indexOf("\nEventPayload ="));
     expect(py).toMatch(/JsonValue = Union\[.*list\["JsonValue"\]/);
     expect(py).not.toMatch(/^[A-Za-z_][A-Za-z0-9_]* = .+\|./m);
     expect(generateSurfaces(ir).files["pyproject.toml"]).toContain('requires-python = ">=3.9"');
   });
 
   it("emits PEP 604 unions on a 3.10 floor", () => {
-    const py = generateSurfaces(ir, { pythonFloor: "3.10" }).files["sdk.py"] ?? "";
+    const files = generateSurfaces(ir, { pythonFloor: "3.10" }).files;
+    const py = files["sdk.py"] ?? "";
     expect(py).toContain('Benefit = "BenefitCustom" | "BenefitDiscord"');
     expect(py).toContain("int | None");
-    expect(generateSurfaces(ir, { pythonFloor: "3.10" }).files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
+    expect(files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
+    expect(files["ci/lockstep.yml"]).toContain('python: ["3.10","3.14"]');
   });
 
   it("imports on 3.9 and 3.13 and evaluates every TypedDict hint", async () => {

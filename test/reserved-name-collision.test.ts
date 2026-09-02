@@ -103,10 +103,10 @@ describe("reserved-name collisions", () => {
     const dir = generate("py-members", spec);
     const py = readFileSync(join(dir, "sdk.py"), "utf8");
     // The colliding resources stay reachable under deterministic renames.
-    expect(py).toMatch(/self\.with_raw_response_2 = /);
-    expect(py).toMatch(/self\.close_2 = /);
+    expect(py).toMatch(/self\.with_raw_response_2(?:: [A-Za-z_0-9]+)? = /);
+    expect(py).toMatch(/self\.close_2(?:: [A-Za-z_0-9]+)? = /);
     // The client's own members survive: raw-response projection and lifecycle close.
-    expect(py).toMatch(/self\.with_raw_response = _WithRawResponse\(self\)/);
+    expect(py).toMatch(/self\.with_raw_response(?:: _WithRawResponse)? = _WithRawResponse\(self\)/);
     expect(py).toMatch(/\n    def close\(self\) -> None:/);
   });
 

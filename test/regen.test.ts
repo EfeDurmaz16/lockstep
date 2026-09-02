@@ -36,8 +36,8 @@ describe("regenerate after a spec change", () => {
     const sdk = report.files.find((file) => file.file === "sdk.ts");
     expect(sdk?.status).toBe("changed");
     expect(sdk?.added).toContain("listShipments");
-    expect(sdk?.added).toContain("paginateShipments");
-    expect(sdk?.added).toContain("listAllShipments");
+    expect(sdk?.added).not.toContain("paginateShipments");
+    expect(sdk?.added).not.toContain("listAllShipments");
   });
 
   it("changes generated TypeScript when a deep response field is renamed", () => {

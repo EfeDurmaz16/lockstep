@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
+import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, provePyrightConsumer, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
 import { generateSurfaces } from "../src/generate.js";
 import type { ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
@@ -59,7 +59,7 @@ describe("artifact proof contract", () => {
   });
 
   it("keeps stable IDs and renders only recorded evidence", () => {
-    expect(MINIMUM_PYRIGHT_COMPLETENESS).toBe(0.75);
+    expect(MINIMUM_PYRIGHT_COMPLETENESS).toBe(1);
     expect(new Set(ARTIFACT_CHECK_IDS).size).toBe(ARTIFACT_CHECK_IDS.length);
     expect(ARTIFACT_CHECK_IDS).toContain("npm.consumer.cjs");
     expect(ARTIFACT_CHECK_IDS).toContain("python.wheel.pyright");
@@ -123,14 +123,17 @@ describe("artifact proof contract", () => {
     expect(tsc.startsWith(kit)).toBe(false);
   });
 
-  it("records measured Pyright completeness and enforces the PR55 transition floor", () => {
+  it("requires complete package-owned types and a diagnostic-free strict consumer", () => {
     const output = (score: number, errors = 0) => JSON.stringify({
       summary: { errorCount: errors },
       typeCompleteness: { completenessScore: score },
     });
-    expect(provePyright(output(0.7634011090573013))).toBe("Pyright completeness 0.7634011090573013 with 0 errors");
-    expect(() => provePyright(output(0.74))).toThrow(/expected at least 0.75/);
+    expect(provePyright(output(1))).toBe("Pyright completeness 1 with 0 errors");
+    expect(() => provePyright(output(0.999))).toThrow(/expected at least 1/);
     expect(() => provePyright(output(1, 1))).toThrow(/reported 1 errors/);
+    expect(provePyrightConsumer(JSON.stringify({ summary: { filesAnalyzed: 1, errorCount: 0, warningCount: 0, informationCount: 0 } }))).toBe("strict installed consumer has 0 diagnostics across 1 file");
+    expect(() => provePyrightConsumer(JSON.stringify({ summary: { filesAnalyzed: 1, errorCount: 0, warningCount: 1, informationCount: 0 } }))).toThrow(/0\/1\/0/);
+    expect(() => provePyrightConsumer(JSON.stringify({ summary: { filesAnalyzed: 0, errorCount: 0, warningCount: 0, informationCount: 0 } }))).toThrow(/analyzed no files/);
   });
 
   it("replays artifact hashes and rejects a tampered generated file", () => {
@@ -172,6 +175,27 @@ describe("artifact proof contract", () => {
     expect(commands).toEqual([]);
   });
 
+  it("pins SOURCE_DATE_EPOCH for packers regardless of the ambient environment", () => {
+    const { dir } = generatedKit();
+    const previous = process.env.SOURCE_DATE_EPOCH;
+    process.env.SOURCE_DATE_EPOCH = "1700000000";
+    const epochs = new Set<string | undefined>();
+    try {
+      runArtifactProof(dir, {
+        initialRelease: true,
+        releaseDir: false,
+        runner: (_command, _args, options) => {
+          epochs.add(options.env.SOURCE_DATE_EPOCH);
+          return { status: 1, stdout: "", stderr: "stop" };
+        },
+      });
+    } finally {
+      if (previous === undefined) delete process.env.SOURCE_DATE_EPOCH;
+      else process.env.SOURCE_DATE_EPOCH = previous;
+    }
+    expect([...epochs]).toEqual(["946684800"]);
+  });
+
   it("reports bounded redacted subprocess context with an actionable prerequisite hint", () => {
     const { dir } = generatedKit();
     let npmArgs: string[] = [];
@@ -193,7 +217,7 @@ describe("artifact proof contract", () => {
     expect(evidence).not.toContain(`sk_${"x".repeat(32)}`);
     expect(evidence).toContain("set npm_config_cache to a writable isolated directory");
     expect(evidence.length).toBeLessThan(1_500);
-    expect(npmArgs).toContain("--ignore-scripts");
+    expect(npmArgs).toEqual(["--version"]);
   });
 
   it.each([

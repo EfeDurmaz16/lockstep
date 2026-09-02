@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "scope": "generated-kit-entrypoints",
+  "kits": [
+    {
+      "id": "example.customer",
+      "input": "examples/customer/openapi.yaml",
+      "config": "examples/customer/lockstep.yaml",
+      "lock": null
+    },
+    {
+      "id": "example.harbor",
+      "input": "examples/harbor/openapi.yaml",
+      "config": "examples/harbor/lockstep.yaml",
+      "lock": null
+    },
+    {
+      "id": "example.harbor-v2",
+      "input": "examples/harbor/openapi-v2.yaml",
+      "config": "examples/harbor/lockstep.yaml",
+      "lock": null
+    },
+    {
+      "id": "example.jikan",
+      "input": "examples/jikan/openapi.yaml",
+      "config": "examples/jikan/lockstep.yaml",
+      "lock": null
+    },
+    {
+      "id": "example.whop",
+      "input": "examples/whop/openapi.yaml",
+      "config": "examples/whop/lockstep.yaml",
+      "lock": null
+    },
+    {
+      "id": "example.widget",
+      "input": "examples/widget/openapi.yaml",
+      "config": null,
+      "lock": null
+    },
+    {
+      "id": "fixture.kit-cold",
+      "input": "test/fixtures/kit-cold.yaml",
+      "config": null,
+      "lock": null
+    }
+  ]
+}

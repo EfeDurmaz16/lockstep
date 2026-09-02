@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ApiIR, Operation, Resource } from "./ir.js";
-import { nameOperation, type NamingOverlay } from "./semantic-name.js";
+import { nameSurfaceOperation, type NamingOverlay } from "./semantic-name.js";
 
 export const LOCKFILE_NAME = "lockstep.lock";
 export const LOCKFILE_FORMAT = 1 as const;
@@ -233,7 +233,7 @@ export function namingFromLock(api: ApiIR, lock?: Lockfile, policy?: NamingOverl
           methods[op.id] = unit.method;
         }
         if (unit.resource) {
-          const current = nameOperation(op, policy).resource;
+          const current = nameSurfaceOperation(op, policy).resource;
           resources[current] = unit.resource;
           resources[op.id] = unit.resource;
         }
@@ -286,7 +286,7 @@ export function buildLockfile(api: ApiIR, options?: { naming?: NamingOverlay; lo
         next.units[key] = reused;
         continue;
       }
-      const named = nameOperation(op, naming);
+      const named = nameSurfaceOperation(op, naming);
       next.units[key] = {
         kind: "operation",
         key,

@@ -84,6 +84,7 @@ async function loadRuntime(): Promise<Runtime> {
   const raw = Object.fromEntries(buildSurfacePlan(ir).operations.map((operation) => [operation.operationId, operation.raw.ts]));
   const errorNames = [
     "ApiError",
+    "AuthenticationError",
     "AuthProviderError",
     "TimeoutError",
     "RequestAbortedError",
@@ -161,6 +162,184 @@ describe("generated TypeScript transport behavior", () => {
       const [rawData, response] = await Promise.all([rawRequest, rawRequest.asResponse()]);
       expect(rawData).toEqual({ hit: 2 });
       expect(await response.json()).toEqual(rawData);
+      expect(hits).toBe(2);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("returns an invalid-JSON 200 through asResponse without parsing or a second request", async () => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_raw" });
+      response.end("not-json");
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url });
+      const request = call(runtime, client, "getPublic");
+      expect(request).toBeInstanceOf(Promise);
+      const response = await request.asResponse();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-request-id")).toBe("req_raw");
+      expect(await response.text()).toBe("not-json");
+      expect(hits).toBe(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("transfers sole REST asResponse body ownership at headers without parsing or extending the attempt", async () => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_owned" });
+      response.flushHeaders();
+      setTimeout(() => response.end(JSON.stringify({ owned: true })), 80);
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, timeout: 25, maxRetries: 0 });
+      const response = await call(runtime, client, "getPublic").asResponse();
+      expect(await response.json()).toEqual({ owned: true });
+      expect(hits).toBe(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each(["ordinary", "withResponse"] as const)("keeps the attempt timeout active while %s access consumes a delayed body", async (surface) => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_delayed" });
+      response.flushHeaders();
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, timeout: 30, maxRetries: 1 });
+      const request = call(runtime, client, "getPublic");
+      const pending = surface === "ordinary" ? request : request.withResponse();
+      const error = await rejection(Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("delayed body did not honor the attempt timeout")), 1_000)),
+      ]));
+      expect(error).toBeInstanceOf(runtime.errors.TimeoutError);
+      expect(hits).toBe(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each(["ordinary", "withResponse"] as const)("keeps caller cancellation through %s body consumption and removes its listener", async (surface) => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    let headersResolve!: () => void;
+    const headers = new Promise<void>((resolveHeaders) => { headersResolve = resolveHeaders; });
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_aborted" });
+      response.flushHeaders();
+      headersResolve();
+    });
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const originalAdd = signal.addEventListener.bind(signal);
+    const originalRemove = signal.removeEventListener.bind(signal);
+    let added = 0;
+    let removed = 0;
+    Object.defineProperty(signal, "addEventListener", {
+      configurable: true,
+      value(...args: unknown[]) {
+        if (args[0] === "abort") added += 1;
+        return Reflect.apply(originalAdd, signal, args);
+      },
+    });
+    Object.defineProperty(signal, "removeEventListener", {
+      configurable: true,
+      value(...args: unknown[]) {
+        if (args[0] === "abort") removed += 1;
+        return Reflect.apply(originalRemove, signal, args);
+      },
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, timeout: 1_000, maxRetries: 1 });
+      const request = call(runtime, client, "getPublic", { signal });
+      const pending = surface === "ordinary" ? request : request.withResponse();
+      const settled = rejection(Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("delayed body did not honor caller cancellation")), 1_000)),
+      ]));
+      await headers;
+      await new Promise<void>((resolveDelay) => setTimeout(resolveDelay, 20));
+      controller.abort("caller stopped after headers");
+      const error = await settled;
+      expect(error).toBeInstanceOf(runtime.errors.RequestAbortedError);
+      expect(hits).toBe(1);
+      expect(added).toBe(2);
+      expect(removed).toBe(added);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("preserves typed final error metadata and redacts response diagnostics", async () => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      hits += 1;
+      response.writeHead(401, {
+        "content-type": "application/json",
+        "set-cookie": "session=server-secret",
+        "x-request-id": "req_denied",
+        "x-trace": "trace-safe",
+      });
+      response.end(JSON.stringify({ error: { message: "access denied", api_token: "server-secret" } }));
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, auth: { kind: "bearer", token: "client-secret" }, maxRetries: 0 });
+      const error = await rejection(call(runtime, client, "getInherited").asResponse());
+      expect(error).toBeInstanceOf(runtime.errors.AuthenticationError);
+      expect(error).toMatchObject({
+        status: 401,
+        type: "authentication_error",
+        requestId: "req_denied",
+        body: { error: { message: "access denied", api_token: "[REDACTED]" } },
+      });
+      expect(error.message).toContain("access denied");
+      expect(error.headers).toMatchObject({ "set-cookie": "[REDACTED]", "x-request-id": "req_denied", "x-trace": "trace-safe" });
+      expect(JSON.stringify(error)).not.toContain("server-secret");
+      expect(JSON.stringify(error)).not.toContain("client-secret");
+      expect(hits).toBe(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("keeps concurrent response data and request IDs bound to their own calls", async () => {
+    const runtime = await loadRuntime();
+    let hits = 0;
+    const server = await listen((_request, response) => {
+      const hit = ++hits;
+      const send = () => {
+        response.writeHead(200, { "content-type": "application/json", "x-request-id": `req_${hit}` });
+        response.end(JSON.stringify({ hit }));
+      };
+      if (hit === 1) setTimeout(send, 40);
+      else send();
+    });
+    try {
+      const client = new runtime.Client({ baseUrl: server.url, auth: { kind: "bearer", token: "secret" } });
+      const first = call(runtime, client, "getInherited").withResponse();
+      const second = call(runtime, client, "getInherited").withResponse();
+      const [slow, fast] = await Promise.all([first, second]);
+      expect(slow.data).toEqual({ hit: 1 });
+      expect(slow.requestId).toBe("req_1");
+      expect(await slow.response.json()).toEqual({ hit: 1 });
+      expect(fast.data).toEqual({ hit: 2 });
+      expect(fast.requestId).toBe("req_2");
+      expect(await fast.response.json()).toEqual({ hit: 2 });
       expect(hits).toBe(2);
     } finally {
       await server.close();

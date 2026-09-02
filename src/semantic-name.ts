@@ -24,6 +24,68 @@ const ROLE_LEAF: Record<Exclude<ClosedRole, "action">, string> = {
   delete: "delete",
 };
 
+const AUTHORED_ROLE_VERBS: Record<Exclude<ClosedRole, "action">, readonly string[]> = {
+  list: ["list", "listAll"],
+  get: ["get", "retrieve", "fetch", "find", "show", "read"],
+  create: ["create", "add", "insert"],
+  update: ["update", "modify", "replace", "upsert", "edit"],
+  delete: ["delete", "remove", "destroy"],
+};
+
+const UNINFLECTED_ENTITIES = new Set(["news", "series", "species", "status"]);
+const IRREGULAR_ENTITIES = new Map([["statuses", "status"]]);
+
+function singularEntity(raw: string, operationId: string): string {
+  const lower = raw.toLowerCase();
+  if (UNINFLECTED_ENTITIES.has(lower)) return raw;
+  const irregular = IRREGULAR_ENTITIES.get(lower);
+  if (irregular) return irregular;
+  const candidates = [
+    raw,
+    ...(lower.endsWith("ies") ? [`${raw.slice(0, -3)}y`] : []),
+    ...(lower.endsWith("es") ? [raw.slice(0, -2)] : []),
+    ...(lower.endsWith("s") && !lower.endsWith("ss") ? [raw.slice(0, -1)] : []),
+  ].filter((candidate, index, all) => candidate && all.indexOf(candidate) === index);
+  const authored = operationId.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  const evidenced = candidates
+    .filter((candidate) => authored.endsWith(candidate.replace(/[^A-Za-z0-9]/g, "").toLowerCase()))
+    .sort((left, right) => right.length - left.length)[0];
+  if (evidenced) return evidenced;
+  if (lower.endsWith("ies")) return `${raw.slice(0, -3)}y`;
+  if (lower.endsWith("sses")) return raw.slice(0, -2);
+  if (lower.endsWith("s") && !lower.endsWith("ss")) return raw.slice(0, -1);
+  return raw;
+}
+
+function authoredNestedVerb(
+  role: Exclude<ClosedRole, "action">,
+  operationId: string,
+): string | undefined {
+  const compact = operationId.replace(/[^A-Za-z0-9]/g, "");
+  const lower = compact.toLowerCase();
+  return AUTHORED_ROLE_VERBS[role].find((verb) => lower.startsWith(verb.toLowerCase()));
+}
+
+/**
+ * A nested collection is part of its stable top-level resource, not a new
+ * client namespace assembled from path fragments. Keep the nested entity in
+ * the method so the flattened surface remains readable and collision-safe.
+ */
+function nestedCollectionName(
+  row: ReturnType<typeof classify>,
+  op: Pick<Operation, "id" | "stream">,
+): { resource: string; method: string } | undefined {
+  const parents = row.parent?.split(".").filter(Boolean) ?? [];
+  // A declared stream owns its full route namespace. The stream helpers live on
+  // that namespace, so flattening /ticks/stream like an ordinary nested list
+  // would move ticksStream.stream() to ticks.stream().
+  if (op.stream || !parents.length || row.role === "action") return undefined;
+  const resource = joinResource([parents[0]!]);
+  const verb = authoredNestedVerb(row.role, op.id) ?? ROLE_LEAF[row.role];
+  const entity = row.role === "list" ? row.entity : singularEntity(row.entity, op.id);
+  return { resource, method: `${camelSeg(verb)}${pascalSeg(entity)}` };
+}
+
 export function camelSeg(raw: string): string {
   const parts = raw.replace(/[^A-Za-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "root";
@@ -64,6 +126,20 @@ export function nameOperation(op: Pick<Operation, "method" | "path" | "kind" | "
     method = op.method;
   }
   const named = applyOverlay(resource, method, op, overlay);
+  return { ...named, role: row.role, operationId: op.id };
+}
+
+/** Opinionated generated-surface name. The lexical name remains separately
+ * measurable against the mined corpus; every sold surface consumes this name
+ * through SurfacePlan. */
+export function nameSurfaceOperation(
+  op: Pick<Operation, "method" | "path" | "kind" | "id" | "stream">,
+  overlay?: NamingOverlay,
+): NamedOperation {
+  const row = classify(op);
+  const nested = nestedCollectionName(row, op);
+  if (!nested) return nameOperation(op, overlay);
+  const named = applyOverlay(nested.resource, nested.method, op, overlay);
   return { ...named, role: row.role, operationId: op.id };
 }
 

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ArtifactCommandRunner } from "../../src/artifact-proof.js";
+import { ARTIFACT_NPM_VERSION } from "../../src/artifact-toolchain.js";
 import type { ApiIR } from "../../src/ir.js";
 
 /** A spec-free IR whose generated kit the proof can prove without registries. */
@@ -23,6 +24,9 @@ export const materializationRunner: ArtifactCommandRunner = (command, args, opti
     npm: { name: string; files: string[] };
     python: { wheelFiles: string[]; sdistFiles: string[] };
   };
+  if (command === "npm" && args[0] === "--version") {
+    return { status: 0, stdout: `${ARTIFACT_NPM_VERSION}\n`, stderr: "" };
+  }
   if (command === "npm" && args[0] === "pack") {
     const release = releaseAt();
     const destination = args[args.indexOf("--pack-destination") + 1]!;
@@ -45,16 +49,22 @@ export const materializationRunner: ArtifactCommandRunner = (command, args, opti
   if (command === "python3" && args[0] === "-c") {
     const release = releaseAt();
     const archive = args[2] ?? "";
-    return {
-      status: 0,
-      stdout: JSON.stringify(archive.endsWith(".whl") ? release.python.wheelFiles : release.python.sdistFiles),
-      stderr: "",
-    };
+    const listing = archive.endsWith(".tgz")
+      ? release.npm.files
+      : archive.endsWith(".whl") ? release.python.wheelFiles : release.python.sdistFiles;
+    return { status: 0, stdout: JSON.stringify(listing), stderr: "" };
   }
   if (command === process.execPath && args.includes("--verifytypes")) {
     return {
       status: 0,
       stdout: JSON.stringify({ summary: { errorCount: 0 }, typeCompleteness: { completenessScore: 1 } }),
+      stderr: "",
+    };
+  }
+  if (command === process.execPath && args.includes("--outputjson")) {
+    return {
+      status: 0,
+      stdout: JSON.stringify({ summary: { filesAnalyzed: 1, errorCount: 0, warningCount: 0, informationCount: 0 } }),
       stderr: "",
     };
   }

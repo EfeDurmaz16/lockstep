@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
+import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces, type GenerateOptions } from "./generate.js";
 import { parseLockfile } from "./lockfile.js";
@@ -40,9 +41,10 @@ export const ARTIFACT_CHECK_IDS = [
   "release.artifacts",
 ] as const;
 
-/** PR55 delivery floor measured on the generated Harbor wheel. PR56 owns the
- * generator-wide type and docstring work that raises this contract to 1.00. */
-export const MINIMUM_PYRIGHT_COMPLETENESS = 0.75;
+/** The installed package's Lockstep-owned public surface must be complete.
+ * Third-party types deliberately present in signatures, such as httpx.Response
+ * and Pydantic models, remain consumer-checked but are not scored as our code. */
+export const MINIMUM_PYRIGHT_COMPLETENESS = 1;
 
 export type ArtifactCheckId = (typeof ARTIFACT_CHECK_IDS)[number];
 
@@ -122,7 +124,7 @@ function defaultRunner(command: string, args: string[], options: { cwd: string; 
 }
 
 function credentialFreeEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, SOURCE_DATE_EPOCH: "946684800" };
   for (const key of [
     "NODE_AUTH_TOKEN", "NPM_TOKEN", "NPM_CONFIG_TOKEN", "TWINE_PASSWORD", "TWINE_USERNAME",
     "PYPI_API_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
@@ -148,7 +150,7 @@ function runOrThrow(
     const context = sanitized.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-6)
       .map((line) => line.slice(0, 240)).join(" | ").slice(0, 1200);
     const hint = /No module named (?:build|hatchling)/i.test(raw)
-      ? "install the pinned Python build prerequisite (build==1.3.0)"
+      ? `install the pinned Python build prerequisite (build==${ARTIFACT_PYTHON_BUILD_VERSION})`
       : /npm.*(?:cache|_cacache)|cache folder.*(?:permission|root-owned)|EACCES|EPERM/i.test(raw)
         ? "set npm_config_cache to a writable isolated directory"
         : undefined;
@@ -356,10 +358,33 @@ function exactContents(actual: string[], expected: string[], label: string): str
   const e = [...expected].sort();
   const missing = e.filter((path) => !a.includes(path));
   const extra = a.filter((path) => !e.includes(path));
-  if (missing.length || extra.length) {
-    throw new Error(`${label} differs: ${missing.length} missing, ${extra.length} extra`);
+  if (a.length !== e.length || missing.length || extra.length) {
+    throw new Error(`${label} differs: ${missing.length} missing, ${extra.length} extra, ${a.length} actual versus ${e.length} expected`);
   }
   return `${a.length} exact files`;
+}
+
+function finalNpmArchiveContents(
+  runner: ArtifactCommandRunner,
+  archive: string,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  const source = [
+    "import json,sys,tarfile",
+    "with tarfile.open(sys.argv[1], 'r:gz') as archive:",
+    " members=archive.getmembers()",
+    " if any(not member.isfile() for member in members): raise SystemExit('final npm archive contains a non-file member')",
+    " names=[member.name for member in members]",
+    " if any(not name.startswith('package/') for name in names): raise SystemExit('final npm archive contains an unscoped member')",
+    " print(json.dumps([name[len('package/'):] for name in names],separators=(',',':')))",
+  ].join("\n");
+  const stdout = runOrThrow(runner, "python3", ["-c", source, archive], cwd, env).stdout;
+  const parsed = JSON.parse(stdout) as unknown;
+  if (!Array.isArray(parsed) || parsed.some((path) => typeof path !== "string")) {
+    throw new Error("final npm archive listing is invalid");
+  }
+  return parsed as string[];
 }
 
 function parsePack(stdout: string): { filename: string; files: string[] } {
@@ -386,6 +411,20 @@ export function provePyright(stdout: string): string {
     throw new Error(`Pyright completeness is ${String(score ?? "unknown")}, expected at least ${MINIMUM_PYRIGHT_COMPLETENESS}`);
   }
   return `Pyright completeness ${score} with 0 errors`;
+}
+
+export function provePyrightConsumer(stdout: string): string {
+  const parsed = JSON.parse(stdout) as {
+    summary?: { filesAnalyzed?: unknown; errorCount?: unknown; warningCount?: unknown; informationCount?: unknown };
+  };
+  if (typeof parsed.summary?.filesAnalyzed !== "number" || parsed.summary.filesAnalyzed < 1) {
+    throw new Error("Pyright consumer analyzed no files");
+  }
+  const counts = [parsed.summary?.errorCount, parsed.summary?.warningCount, parsed.summary?.informationCount];
+  if (counts.some((count) => count !== 0)) {
+    throw new Error(`Pyright consumer reported ${counts.map((count) => String(count ?? "unknown")).join("/")} error/warning/information diagnostics`);
+  }
+  return `strict installed consumer has 0 diagnostics across ${parsed.summary.filesAnalyzed} file`;
 }
 
 function pythonExecutable(venv: string): string {
@@ -507,11 +546,22 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
 
     prove("npm.pack.contents", () => {
       const expected = requireManifest();
+      if (process.version !== `v${ARTIFACT_NODE_VERSION}`) {
+        throw new Error(`Node ${ARTIFACT_NODE_VERSION} is required for byte-reproducible tarballs, found ${process.version}`);
+      }
+      const npmVersion = runOrThrow(runner, "npm", ["--version"], dir, env).stdout.trim();
+      if (npmVersion !== ARTIFACT_NPM_VERSION) {
+        throw new Error(`npm ${ARTIFACT_NPM_VERSION} is required for byte-reproducible tarballs, found ${npmVersion || "unknown"}`);
+      }
       const out = join(temp, "npm-pack");
       mkdirSync(out, { recursive: true });
       const result = runOrThrow(runner, "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], dir, env);
       npmPack = parsePack(result.stdout);
-      return exactContents(npmPack.files, expected.npm.files, "npm tarball");
+      const tarball = join(out, npmPack.filename);
+      runOrThrow(runner, process.execPath, [join(dir, "ci", "canonicalize-npm.mjs"), tarball], dir, env);
+      const precursor = exactContents(npmPack.files, expected.npm.files, "npm pack precursor");
+      const final = exactContents(finalNpmArchiveContents(runner, tarball, dir, env), expected.npm.files, "final npm tarball");
+      return `${precursor}; ${final}; Node ${ARTIFACT_NODE_VERSION}, npm ${npmVersion}`;
     });
 
     const consumer = join(temp, "npm-consumer");
@@ -609,9 +659,10 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     });
     prove("python.wheel.pyright", () => {
       const expected = requirePythonInstall();
-      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "--verifytypes", expected.python.import, "--outputjson"], { cwd: dir, env: pythonToolEnv(env, venv) });
+      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "--verifytypes", expected.python.import, "--ignoreexternal", "--outputjson"], { cwd: dir, env: pythonToolEnv(env, venv) });
       if (result.status !== 0 && result.status !== 1) throw new Error(`Pyright exited ${result.status}`);
-      return `${provePyright(result.stdout)} for ${expected.python.import}`;
+      const consumer = runOrThrow(runner, process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(venv), "typecheck.py", "--outputjson"], join(dir, "tests"), pythonToolEnv(env, venv));
+      return `${provePyright(result.stdout)} for ${expected.python.import}; ${provePyrightConsumer(consumer.stdout)}`;
     });
     const requireSdistInstall = (): ReleaseManifest => {
       const expected = requirePythonBuild();
@@ -634,9 +685,10 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     });
     prove("python.sdist.pyright", () => {
       const expected = requireSdistInstall();
-      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "--verifytypes", expected.python.import, "--outputjson"], { cwd: dir, env: pythonToolEnv(env, sdistVenv) });
+      const result = runner(process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "--verifytypes", expected.python.import, "--ignoreexternal", "--outputjson"], { cwd: dir, env: pythonToolEnv(env, sdistVenv) });
       if (result.status !== 0 && result.status !== 1) throw new Error(`Pyright exited ${result.status}`);
-      return `${provePyright(result.stdout)} for sdist ${expected.python.import}`;
+      const consumer = runOrThrow(runner, process.execPath, [resolveArtifactTool("pyright"), "--pythonpath", pythonExecutable(sdistVenv), "typecheck.py", "--outputjson"], join(dir, "tests"), pythonToolEnv(env, sdistVenv));
+      return `${provePyright(result.stdout)} for sdist ${expected.python.import}; ${provePyrightConsumer(consumer.stdout)}`;
     });
 
     prove("quickstart.typescript", () => {
@@ -669,7 +721,7 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       if (checks.some((check) => check.status === "failed")) throw new Error("proved artifacts not materialized because an earlier check failed");
       if (!npmPack || !wheel || !sdist) throw new Error("proved package artifacts are unavailable");
       const releaseDir = options.releaseDir === false ? undefined : (options.releaseDir ?? join(dir, "release"));
-      if (!releaseDir) return "materialization explicitly disabled";
+      if (!releaseDir) throw new Error("proved artifact materialization is required for a passing report");
       ensureSafeDirectory(releaseDir);
       ensureSafeDirectory(releaseDir, "npm");
       ensureSafeDirectory(releaseDir, "pypi");
