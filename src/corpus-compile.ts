@@ -109,14 +109,14 @@ export function compileCorpusManifest(
       missing.push(spec.id);
       continue;
     }
-    const text = readCorpusInput(registry, spec, expectedEntry, `corpus input ${spec.id}`).toString("utf8");
-    const inputSha256 = sha256Bytes(text);
+    const bytes = readCorpusInput(registry, spec, expectedEntry, `corpus input ${spec.id}`);
+    const inputSha256 = sha256Bytes(bytes);
     if (expectedEntry.rawSha256 !== inputSha256) {
       changed.push({ id: spec.id, expected: expectedEntry.rawSha256, actual: inputSha256 });
       continue;
     }
     results.push({
-      ...compileCorpusSpec(spec.name, file, text),
+      ...compileCorpusSpec(spec.name, file, bytes.toString("utf8")),
       id: spec.id,
       gate: spec.gates.compile,
       inputSha256,

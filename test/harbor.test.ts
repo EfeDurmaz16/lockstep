@@ -8,6 +8,13 @@ import { loadAuditConfig, runAudit } from "../src/audit.js";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
 import { renderAuditRegressionCi, type RegressionCandidatesBlocked } from "../src/regression.js";
+import { spawnSyncPython } from "../src/python-floor.js";
+
+function executedPythonVersion(): string {
+  const probe = spawnSyncPython(["-c", "import platform; print(platform.python_version())"], { encoding: "utf8" });
+  if (probe.status !== 0 || typeof probe.stdout !== "string") throw new Error("cannot probe the audit Python runtime");
+  return probe.stdout.trim();
+}
 
 describe("Harbor generator", () => {
   it("does not send query parameters as a GET body", () => {
@@ -24,6 +31,10 @@ describe("Harbor reference sandbox", () => {
     const server = await startHarborServer(0);
     const config = loadAuditConfig(resolve("examples/harbor/lockstep.yaml"));
     config.token = server.token;
+    // The example pins the runtimes this repo runs; a checkout on a different patch
+    // release must still exercise the provenance path past runtime attribution.
+    config.regressionCi!.nodeVersion = process.versions.node;
+    config.regressionCi!.pythonVersion = executedPythonVersion();
     const beforeDir = mkdtempSync(join(tmpdir(), "harbor-before-"));
     const before = await runAudit(config, {
       baseUrl: server.url,
@@ -68,8 +79,8 @@ describe("Harbor reference sandbox", () => {
       status: "blocked",
       cases: [],
     });
-    expect(candidates.reason).toMatch(
-      /does not match executed (?:Node|Python)|isolated runtime module attribution/,
+    expect(candidates.reason).toBe(
+      "published client published-py local provenance needs isolated runtime module attribution before candidate promotion",
     );
   }, 90_000);
 });

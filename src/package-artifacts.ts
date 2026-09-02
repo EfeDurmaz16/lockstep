@@ -27,6 +27,16 @@ export interface PackageArtifactOptions {
   description?: string;
 }
 
+/** Bare names that Node resolves to the runtime before consulting node_modules.
+ * Keep this frozen instead of reading the executing Node's module list: generated
+ * package identity must not change when Lockstep runs on another supported patch. */
+const NODE_BARE_BUILTINS = new Set([
+  "assert", "buffer", "cluster", "console", "constants", "crypto", "dgram", "dns", "domain",
+  "events", "fs", "http", "http2", "https", "inspector", "module", "net", "os", "path",
+  "process", "punycode", "querystring", "readline", "repl", "stream", "sys", "timers", "tls",
+  "tty", "url", "util", "v8", "vm", "wasi", "zlib",
+]);
+
 const PYTHON_KEYWORDS = new Set([
   "false", "none", "true", "and", "as", "assert", "async", "await", "break", "class", "continue",
   "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in",
@@ -45,7 +55,7 @@ function safePythonSegment(value: string): string {
 
 export function packageNames(api: ApiIR, publish?: PublishConfig): PackageNames {
   const derived = slug(api.name);
-  const npm = publish?.npm?.name ?? derived;
+  const npm = publish?.npm?.name ?? (NODE_BARE_BUILTINS.has(derived) ? `${derived}-client` : derived);
   const pythonDistribution = publish?.pypi?.distribution ?? derived;
   const pythonImport = publish?.pypi?.import ?? safePythonSegment(pythonDistribution);
   const npmLeaf = npm.split("/").at(-1) ?? derived;
@@ -56,6 +66,16 @@ export function packageNames(api: ApiIR, publish?: PublishConfig): PackageNames 
     pythonImport,
     pythonPath: pythonImport.split(".").join("/"),
   };
+}
+
+/** The package roots and flat modules a pyproject.toml declares, as written
+ *  (`src/<import>` for a generated kit). A wheel exposes exactly these. */
+export function declaredPythonPackages(pyproject: string): { packages: string[]; modules: string[] } {
+  const declared = (key: string) => {
+    const raw = new RegExp(`^${key} = \\[([^\\]]*)\\]`, "m").exec(pyproject)?.[1] ?? "";
+    return [...raw.matchAll(/"([^"]+)"/g)].map((row) => row[1] ?? "");
+  };
+  return { packages: declared("packages"), modules: declared("py-modules") };
 }
 
 function rewriteLocalTsImports(source: string): string {
@@ -114,7 +134,8 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
 
 function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean): string {
   const publish = options.publish;
-  const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", "openapi"];
+  const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
+  const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
   const exports: Record<string, unknown> = {
     ".": {
       import: { types: "./dist/sdk.d.mts", default: "./dist/sdk.mjs" },

@@ -11,8 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from "node:path";
 import {
   SDK_QUALITY_PROTOCOL,
   SDK_QUALITY_REVIEW_AXES,
@@ -293,9 +292,10 @@ function derivedBlindTokens(provenance: SdkQualityPairProvenance, supplied: stri
     provenance.right.artifactId,
     ...(provenance.relation === "same-api" ? [provenance.apiId] : []),
   ];
-  const tokens = sources.flatMap((source) => [source, ...source.split(/[^A-Za-z0-9]+/)])
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 4 && !BLIND_STOP_WORDS.has(token.toLowerCase()));
+  const tokens = sources.flatMap((source) => [
+    source.trim(),
+    ...source.split(/[^A-Za-z0-9]+/).map((fragment) => fragment.trim()).filter((fragment) => fragment.length >= 4),
+  ]).filter((token) => token.length > 0 && !BLIND_STOP_WORDS.has(token.toLowerCase()));
   return [...new Set(tokens)].sort((left, right) => right.length - left.length || left.localeCompare(right, "en"));
 }
 
@@ -344,7 +344,7 @@ function listTree(root: string): Array<{ path: string; sha256: string }> {
     }
   };
   walk(rootReal);
-  return files;
+  return files.sort((left, right) => compareSdkQualityPathBytes(left.path, right.path));
 }
 
 export function hashSdkQualityTree(root: string): string {
@@ -416,7 +416,11 @@ interface StagedReviewOutput {
 
 function ensureFreshOutput(outDir: string, leftRoot: string, rightRoot: string): StagedReviewOutput {
   if (existsSync(outDir)) throw new Error("review output must not already exist");
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "lockstep-sdk-quality-review-")));
+  // Stage beside the destination so the final rename never crosses a
+  // filesystem boundary (tmpfs /tmp against a workspace volume fails with EXDEV).
+  const parent = dirname(outDir);
+  mkdirSync(parent, { recursive: true });
+  const root = realpathSync(mkdtempSync(join(parent, ".lockstep-sdk-quality-review-")));
   assertSeparateOutput(root, leftRoot, rightRoot);
   const bundle = resolve(root, "bundle");
   mkdirSync(resolve(bundle, "sources", "a"), { recursive: true });
@@ -459,6 +463,10 @@ export function prepareSdkQualityReview(options: PrepareSdkQualityReviewOptions)
       throw new Error(`${operation.operationId} is not in the provenance common operation set`);
     }
   }
+  const mapped = new Set(sortedOperations.map((operation) => normalizedOperation(operation.method, operation.path)));
+  if (mapped.size !== sortedOperations.length) throw new Error("review operations map the same common operation twice");
+  const unmapped = provenance.commonOperations.filter((operation) => !mapped.has(operation));
+  if (unmapped.length) throw new Error(`review operations omit common operations: ${unmapped.join(", ")}`);
 
   const assignment = sdkQualityAssignment(options.pairId);
   const artifactTreeSha256 = combinedTreeHash(assignment, leftBefore, rightBefore);

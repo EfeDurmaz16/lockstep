@@ -24,7 +24,9 @@ describe("wire intercept", () => {
       expect(traces[0]?.method).toBe("GET");
       expect(traces[0]?.url).toContain("/v1/organizations/");
       expect(traces[0]?.status).toBe(200);
-      expect(traces[0]?.requestHeaders.authorization).toBe("Bearer <credential>");
+      // A tag, not a readable value: the recorder keys every credential so equal
+      // secrets compare equal without the plaintext ever reaching the trace.
+      expect(traces[0]?.requestHeaders.authorization).toMatch(/^<credential:[a-f0-9]{64}>$/);
       expect(JSON.stringify(traces)).not.toContain("test-token");
       expect(traces[0]?.responseBody).toMatchObject({ ok: true });
     } finally {
@@ -65,9 +67,11 @@ describe("wire intercept", () => {
         });
         await fetch(`${base}/binary`);
       });
-      expect(traces[0]?.url).toContain("access_token=%3Ccredential%3Amismatch%3E");
-      expect(traces[0]?.requestHeaders["x-api-key"]).toBe("<credential:mismatch>");
-      expect(traces[0]?.responseHeaders["x-api-key"]).toBe("<credential:mismatch>");
+      expect(traces[0]?.url).toMatch(/access_token=%3Ccredential%3A[a-f0-9]{64}%3E/);
+      expect(traces[0]?.requestHeaders["x-api-key"]).toMatch(/^<credential:[a-f0-9]{64}>$/);
+      expect(traces[0]?.responseHeaders["x-api-key"]).toMatch(/^<credential:[a-f0-9]{64}>$/);
+      // Two different secrets are two different tags. One shared constant said nothing.
+      expect(traces[0]?.requestHeaders["x-api-key"]).not.toBe(traces[0]?.responseHeaders["x-api-key"]);
       expect(traces[0]?.requestBody).toMatchObject({
         tag: ["a", "b"],
         file: {
@@ -133,6 +137,37 @@ describe("wire intercept", () => {
       expect(traces[0]?.url).toMatch(/password-resets\/%3Ccredential:[a-f0-9]{64}%3E/);
       expect(JSON.stringify(traces)).not.toContain(malformedSecret);
       expect(JSON.stringify(traces)).not.toContain("raw-secret");
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
+  });
+
+  it("records an omitted body and an uppercase json content type the way the Python recorder does", async () => {
+    const server = createServer((req, res) => {
+      if (req.url === "/upper") {
+        res.writeHead(200, { "content-type": "APPLICATION/JSON" });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+      // No content-length and a non-json type: the body is not buffered, and the
+      // Python recorder writes {contentType, omitted} with no bytes key at all.
+      res.writeHead(200, { "content-type": "application/octet-stream", "transfer-encoding": "chunked" });
+      res.end("unbuffered-payload");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("bind failed");
+    const base = `http://127.0.0.1:${address.port}`;
+    try {
+      const { traces } = await withFetchTrace(async () => {
+        await fetch(`${base}/upper`);
+        await fetch(`${base}/chunked`);
+      }, { comparisonKey: "test-key" });
+      // A content type the server shouted is still json.
+      expect(traces[0]?.responseBody).toEqual({ ok: true });
+      expect(traces[1]?.responseBody).toEqual({ contentType: "application/octet-stream", omitted: "unbuffered" });
+      expect(Object.keys(traces[1]?.responseBody as object)).not.toContain("bytes");
+      expect(JSON.stringify(traces)).not.toContain("unbuffered-payload");
     } finally {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     }

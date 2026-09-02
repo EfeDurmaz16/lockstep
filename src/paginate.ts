@@ -119,17 +119,22 @@ export function cursorFromPage(body: unknown, cursorPath?: string): string | und
   return undefined;
 }
 
-function nextLink(body: unknown): string | undefined {
+function nextLink(body: unknown, pagination?: Pagination): string | undefined {
   if (!isRecord(body) || typeof body.next !== "string" || !body.next) return undefined;
   // A bare token ("2", an opaque cursor) is not fetchable. Absolute and common
   // relative URL references are. They are resolved and origin-checked below.
   const lower = body.next.toLowerCase();
-  return lower.startsWith("http://") || lower.startsWith("https://") ||
+  if (lower.startsWith("http://") || lower.startsWith("https://") ||
     body.next.startsWith("/") || body.next.startsWith("?") ||
-    body.next.startsWith("./") || body.next.startsWith("../") ||
-    body.next.includes("?") || body.next.includes("/")
-    ? body.next
-    : undefined;
+    body.next.startsWith("./") || body.next.startsWith("../")) return body.next;
+  // A query separator only ever appears in a link: an opaque cursor does not carry one.
+  if (body.next.includes("?")) return body.next;
+  // A bare slash is ambiguous, and about a third of base64 cursors carry one. When the
+  // spec declares this same field as the cursor, the spec is saying it is a token, and
+  // reading it as a relative path walks a route that does not exist, which ends the
+  // oracle walk at page one while the generated pager keeps going on the same token.
+  if (!body.next.includes("/")) return undefined;
+  return pagination?.cursorPath && readPath(body, pagination.cursorPath) === body.next ? undefined : body.next;
 }
 
 function limitFromUrl(current?: URL, pagination?: Pagination): number | undefined {
@@ -142,7 +147,7 @@ function limitFromUrl(current?: URL, pagination?: Pagination): number | undefine
 export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, pagination?: Pagination): boolean {
   const items = itemsFromPage(body, itemsPath);
   if (items.length === 0) return true;
-  if (nextLink(body)) return false;
+  if (nextLink(body, pagination)) return false;
   if ((pagination?.style ?? "cursor") === "cursor") return !cursorFromPage(body, pagination?.cursorPath);
   // An offset page that carries an explicit `next: null` (or "") is the wire saying
   // done. Absence says nothing: the arithmetic walk continues, so a page that omits
@@ -160,7 +165,7 @@ export function pageExhausted(body: unknown, itemsPath?: string, current?: URL, 
 }
 
 export function nextPageUrl(body: unknown, pagination?: Pagination, current?: URL): string | undefined {
-  const link = nextLink(body);
+  const link = nextLink(body, pagination);
   if (link && current) return new URL(link, current).toString();
   if (link) return link;
   const cursor = cursorFromPage(body, pagination?.cursorPath);
