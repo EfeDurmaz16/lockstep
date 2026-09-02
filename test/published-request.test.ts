@@ -100,6 +100,30 @@ describe("published request evidence", () => {
     expect(report.mismatches[0]?.observed).toMatchObject({ method: "GET", path: "/v3/anime/1", status: 410 });
   });
 
+  it("blames the harness when a published client refused to run without a credential", () => {
+    const http: Observation[] = [{
+      surface: "http",
+      step: "get user",
+      ok: true,
+      status: 200,
+      value: { id: "user_test" },
+      request: { method: "GET", url: "https://api.whop.com/api/v1/users/j", headers: {} },
+    }];
+    const client: Observation[] = [{
+      surface: "ts",
+      step: "get user",
+      ok: false,
+      error: "Please provide token when initializing the client",
+      label: "@whop/sdk 1.0.14",
+      request: { method: "GET", url: "https://api.whop.com/api/v1/users/j", headers: {} },
+    }];
+    const report = compare(http, client, {});
+
+    expect(report.ok).toBe(false);
+    expect(report.mismatches[0]?.cause).toContain("published client did not execute");
+    expect(report.mismatches[0]?.class).toBe("harness");
+  });
+
   it("loads a Python adapter that is not named sdk.py and records the wire path", async () => {
     const server = await startServer();
     const dir = mkdtempSync(join(tmpdir(), "lockstep-adapter-"));

@@ -35,6 +35,11 @@ const HARNESS_CLASS_RE =
   /importerror|modulenotfounderror|cannot load|no adapter|empty adapter|did not execute|does not define class|no classes/i;
 const HARNESS_DID_NOT_RUN_RE =
   /importerror|modulenotfounderror|typeerror|cannot load|no adapter|did not execute/i;
+// A published client that refuses to run because Lockstep handed it no credential never
+// reached HTTP, so it is not evidence about the API. Only consulted when the client left
+// no wire trace at all, so a real 401 body still reads as a client answer.
+const HARNESS_NO_CREDENTIAL_RE =
+  /(?:provide|missing|no|without)\s+\W?(?:token|api[ _-]?key|apikey|credential)|(?:token|api[ _-]?key|apikey|credential)\b[^\n]{0,40}(?:is required|are required|must be set|not provided|is missing)/i;
 
 export interface Step {
   id?: string;
@@ -1025,7 +1030,7 @@ export function classifyFindingClass(cause: string, observed?: unknown): Finding
 function clientDidNotRun(observed: Observation): boolean {
   if (observed.wire && observed.wire.length > 0) return false;
   const error = observed.error ?? "";
-  return HARNESS_DID_NOT_RUN_RE.test(error);
+  return HARNESS_DID_NOT_RUN_RE.test(error) || HARNESS_NO_CREDENTIAL_RE.test(error);
 }
 
 export function formatReport(report: ConformanceReport): string {
