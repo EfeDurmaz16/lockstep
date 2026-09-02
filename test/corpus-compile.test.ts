@@ -36,7 +36,7 @@ const RUNNER: CorpusRunnerEvidence = {
   authority: "ci-clean-install",
 };
 
-function manifestLab(content?: string): { root: string; manifest: string; lock: string; policy: string } {
+function manifestLab(content?: string | Buffer): { root: string; manifest: string; lock: string; policy: string } {
   const root = mkdtempSync(join(tmpdir(), "corpus-compile-"));
   const manifest = join(root, "manifest.json");
   const file = "spec.yaml";
@@ -169,6 +169,20 @@ paths:
     expect(report.missing).toEqual(["spec"]);
     expect(corpusEvidenceExitCode(evidence)).toBe(1);
     expect(evidence.integrity.verdict).toBe("fail");
+  });
+
+  it("binds the exact locked bytes, not a lossy UTF-8 round trip", () => {
+    const bytes = Buffer.concat([
+      Buffer.from("openapi: 3.0.0\ninfo:\n  title: Bytes\n  version: '1'\n  description: \"", "utf8"),
+      Buffer.from([0xa9]),
+      Buffer.from("\"\npaths: {}\n", "utf8"),
+    ]);
+    const lab = manifestLab(bytes);
+    const report = compileCorpusManifest(lab.manifest, { root: lab.root, lockPath: "lock.json", policyPath: "policy.json" });
+    expect(report.changed).toEqual([]);
+    expect(report.missing).toEqual([]);
+    expect(report.results).toHaveLength(1);
+    expect(report.results[0]?.inputSha256).toBe(sha256Bytes(bytes));
   });
 
   it("fails before parsing when current bytes differ from the lock", () => {

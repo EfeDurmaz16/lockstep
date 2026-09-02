@@ -32,7 +32,8 @@ jobs:
       - run: LOCKSTEP_WHOP_PACKAGE_TEST=1 pnpm exec vitest run test/whop-adapter-contract.test.ts
       - run: pnpm build
       - run: pnpm quality:check
-      - run: pnpm exec vitest run --exclude test/sdk-quality-corpus.test.ts
+      - run: pnpm exec tsc -p tsconfig.json --noEmit
+      - run: pnpm test
       - run: pnpm lockstep help
       - run: pnpm lockstep inspect
       - run: pnpm lockstep generate

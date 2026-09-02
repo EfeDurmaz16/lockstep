@@ -120,6 +120,8 @@ export interface LearningScoreReport {
   producerRunSha256: string;
   validatorRunId: string;
   validatorRunSha256: string;
+  /** Whether the two runs are internally consistent over the declared case set.
+   * A pass does not prove the coordinator declared every case it ran. */
   integrity: { verdict: "pass" | "fail"; reasons: string[] };
   counts: Record<LearningClassification, number> & { total: number };
   promotion: {
@@ -444,21 +446,60 @@ function placeholderCredential(value: string): boolean {
     || (normalized.startsWith("[") && normalized.endsWith("]"));
 }
 
+function structuredCredentialLines(text: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text) as unknown;
+  } catch {
+    return [];
+  }
+
+  const lines: string[] = [];
+  const pending: Array<{ value: unknown; parent?: string }> = [{ value: parsed }];
+  while (pending.length) {
+    const entry = pending.pop()!;
+    if (Array.isArray(entry.value)) {
+      for (const value of entry.value) pending.push({ value, parent: entry.parent });
+      continue;
+    }
+    if (typeof entry.value !== "object" || entry.value === null) continue;
+
+    const record = entry.value as Record<string, unknown>;
+    const name = typeof record.name === "string" ? record.name : undefined;
+    const value = typeof record.value === "string" ? record.value : undefined;
+    if (name !== undefined && value !== undefined) {
+      const parent = entry.parent?.toLowerCase();
+      if (parent === "cookies") lines.push(`Cookie: ${name}=${value}`);
+      else if (parent === "querystring" || parent === "query") lines.push(`?${name}=${value}`);
+      else lines.push(`${name}: ${value}`);
+    }
+
+    for (const [key, child] of Object.entries(record)) {
+      if (typeof child === "string") lines.push(`${key}: ${child}`);
+      else if (typeof child === "object" && child !== null) pending.push({ value: child, parent: key });
+    }
+  }
+  return lines;
+}
+
 function assertCredentialFree(bytes: Buffer, label: string, path: string): void {
   const text = bytes.toString("utf8");
+  const searchable = [text, ...structuredCredentialLines(text)].join("\n");
+  // No \b before a key name: a word character can precede it (PROXY_AUTHORIZATION,
+  // HTTP_COOKIE, "http_authorization"), and a word boundary would skip the match.
   const patterns = [
-    /\bauthorization\s*[:=]\s*["']?([A-Za-z][A-Za-z0-9_-]*\s+[^\s"',}]+)/gi,
-    /\b(?:x-api-key|api-key|apikey)\s*[:=]\s*["']?([^\s"',}]+)/gi,
-    /\b(?:cookie|set-cookie)\s*:\s*[^\r\n]*(?:session|sid|auth|token|jwt|api[_-]?key)=([^;\s,"']+)/gi,
+    /["']?authorization["']?\s*[:=]\s*["']?([A-Za-z][A-Za-z0-9_-]*\s+[^\s"',}]+)/gi,
+    /["']?(?:x-api-key|api[_-]?key)["']?\s*[:=]\s*["']?([^\s"',}]+)/gi,
+    /["']?(?:set-)?cookie["']?\s*[:=]\s*[^\r\n]*?(?:session|sid|auth|token|jwt|api[_-]?key)=([^;\s,"']+)/gi,
     /[?&](?:api[_-]?key|access[_-]?token|token)=([^&\s"']+)/gi,
     /["']?(?:api[_-]?key|access[_-]?token|secret|token)["']?\s*[:=]\s*["']?([^\s"',}]{8,})/gi,
   ];
   for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
+    for (const match of searchable.matchAll(pattern)) {
       if (!placeholderCredential(match[1] ?? "")) throw new Error(`${label} contains credential-like material: ${path}`);
     }
   }
-  if (/(?:\bsk-[A-Za-z0-9_-]{12,}|\bghp_[A-Za-z0-9]{12,}|\bgithub_pat_[A-Za-z0-9_]{12,}|\bxox[baprs]-[A-Za-z0-9-]{12,})/.test(text)) {
+  if (/(?:\bsk-[A-Za-z0-9_-]{12,}|\bghp_[A-Za-z0-9]{12,}|\bgithub_pat_[A-Za-z0-9_]{12,}|\bxox[baprs]-[A-Za-z0-9-]{12,})/.test(searchable)) {
     throw new Error(`${label} contains credential-like material: ${path}`);
   }
 }
@@ -482,12 +523,18 @@ function verifyFile(root: string, attribution: RegressionFileAttribution, label:
   if (credentialFree) assertCredentialFree(bytes, label, attribution.path);
 }
 
-function treeFiles(root: string): string[] {
+interface BlindBundleTree {
+  realRoot: string;
+  files: string[];
+}
+
+function treeFiles(root: string): BlindBundleTree {
   const unresolvedRoot = resolve(root);
   if (lstatSync(unresolvedRoot).isSymbolicLink()) throw new Error("validator blind bundle root must not be a symlink");
   const realRoot = realpathSync(unresolvedRoot);
   const out: string[] = [];
   const walk = (directory: string): void => {
+    // Sorted so a rejected bundle names the same offending entry on every machine.
     const entries = readdirSync(directory, { withFileTypes: true }).sort((left, right) => compareBytes(left.name, right.name));
     for (const entry of entries) {
       const path = resolve(directory, entry.name);
@@ -499,19 +546,22 @@ function treeFiles(root: string): string[] {
     }
   };
   walk(realRoot);
-  return out.sort((left, right) => compareBytes(relative(realRoot, left).split(sep).join("/"), relative(realRoot, right).split(sep).join("/")));
+  return {
+    realRoot,
+    files: out.sort((left, right) => compareBytes(bundlePath(realRoot, left), bundlePath(realRoot, right))),
+  };
 }
 
-export function hashLearningBlindBundle(root: string): string {
-  const unresolvedRoot = resolve(root);
-  if (lstatSync(unresolvedRoot).isSymbolicLink()) throw new Error("validator blind bundle root must not be a symlink");
-  const realRoot = realpathSync(unresolvedRoot);
+function bundlePath(realRoot: string, path: string): string {
+  return relative(realRoot, path).split(sep).join("/");
+}
+
+function hashBundleTree(tree: BlindBundleTree): string {
+  if (tree.files.length === 0) throw new Error("validator blind bundle must contain at least one regular file");
   const hash = createHash("sha256").update("lockstep-learning-blind-bundle-v1\0");
-  const files = treeFiles(unresolvedRoot);
-  if (files.length === 0) throw new Error("validator blind bundle must contain at least one regular file");
-  for (const path of files) {
+  for (const path of tree.files) {
     const bytes = readFileSync(path);
-    hash.update(relative(realRoot, path).split(sep).join("/"));
+    hash.update(bundlePath(tree.realRoot, path));
     hash.update("\0");
     hash.update(String(bytes.byteLength));
     hash.update("\0");
@@ -519,6 +569,10 @@ export function hashLearningBlindBundle(root: string): string {
     hash.update("\0");
   }
   return hash.digest("hex");
+}
+
+export function hashLearningBlindBundle(root: string): string {
+  return hashBundleTree(treeFiles(root));
 }
 
 function verifyCaseUnion(expected: string[], actual: string[], label: string): void {
@@ -539,20 +593,29 @@ function verifyRunIdentity(
   if (sha256Canonical(run.runner) !== expected.runnerSha256) throw new Error(`${role} runner does not match the coordinator assignment`);
 }
 
+// findingIds are already sorted and deduplicated, so index equality is set equality.
+function sameFindingIds(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
 function classification(
-  producer: Pick<LearningObservationRow, "observation" | "reason">,
-  validator: Pick<LearningObservationRow, "observation" | "reason">,
+  producer: Pick<LearningObservationRow, "observation" | "reason" | "findingIds">,
+  validator: Pick<LearningObservationRow, "observation" | "reason" | "findingIds">,
 ): LearningClassification {
   if (producer.observation === "inconclusive" || validator.observation === "inconclusive") return "unscored";
   if (producer.observation === validator.observation && producer.reason !== validator.reason) return "unscored";
-  if (producer.observation === "finding" && validator.observation === "finding") return "found";
+  if (producer.observation === "finding" && validator.observation === "finding") {
+    // Two findings on the same case only corroborate when they cite the same findings.
+    return sameFindingIds(producer.findingIds, validator.findingIds) ? "found" : "unscored";
+  }
   if (producer.observation === "no-finding" && validator.observation === "finding") return "missed";
   if (producer.observation === "finding" && validator.observation === "no-finding") return "false-positive";
   return "clean-control";
 }
 
+// Every unscored row raises an integrity reason, so the verdict already carries the count.
 export function learningScoreExitCode(report: LearningScoreReport): 0 | 1 {
-  return report.integrity.verdict === "pass" && report.counts.unscored === 0 ? 0 : 1;
+  return report.integrity.verdict === "pass" ? 0 : 1;
 }
 
 export function scoreLearningCampaign(
@@ -573,14 +636,15 @@ export function scoreLearningCampaign(
   verifyCaseUnion(expectedCaseIds, validator.cases.map((item) => item.caseId), "validator run");
 
   for (const item of campaign.cases) {
-    for (const file of item.inputs) verifyFile(options.sourceRoot, file, `campaign case ${item.caseId} input`);
+    for (const file of item.inputs) verifyFile(options.sourceRoot, file, `campaign case ${item.caseId} input`, true);
   }
   for (const item of producer.cases) {
     for (const file of item.evidence) verifyFile(options.sourceRoot, file, `producer case ${item.caseId} evidence`, true);
   }
-  for (const file of producer.runner.implementation) verifyFile(options.sourceRoot, file, "producer runner implementation");
-  for (const file of validator.runner.implementation) verifyFile(options.sourceRoot, file, "validator runner implementation");
-  const bundleSha256 = hashLearningBlindBundle(options.blindBundleRoot);
+  for (const file of producer.runner.implementation) verifyFile(options.sourceRoot, file, "producer runner implementation", true);
+  for (const file of validator.runner.implementation) verifyFile(options.sourceRoot, file, "validator runner implementation", true);
+  const bundleTree = treeFiles(options.blindBundleRoot);
+  const bundleSha256 = hashBundleTree(bundleTree);
   if (bundleSha256 !== campaign.blindBundleSha256 || bundleSha256 !== validator.blindBundleSha256) {
     throw new Error("validator blind bundle SHA-256 does not match the frozen campaign bundle");
   }
@@ -588,7 +652,9 @@ export function scoreLearningCampaign(
   if (!existsSync(manifestPath) || lstatSync(manifestPath).isSymbolicLink() || !lstatSync(manifestPath).isFile()) {
     throw new Error("validator blind bundle requires a regular manifest.json");
   }
-  const blindManifest = parseBlindManifest(JSON.parse(readFileSync(manifestPath, "utf8") as string));
+  const manifestBytes = readFileSync(manifestPath);
+  assertCredentialFree(manifestBytes, "validator blind manifest", "manifest.json");
+  const blindManifest = parseBlindManifest(JSON.parse(manifestBytes.toString("utf8")));
   if (blindManifest.campaignId !== campaign.campaignId || blindManifest.caseSetSha256 !== campaign.caseSetSha256) {
     throw new Error("validator blind manifest belongs to a different campaign case set");
   }
@@ -600,9 +666,8 @@ export function scoreLearningCampaign(
     blindManifest.cases.flatMap((item) => item.evidence.map((file) => file.path)),
     "validator blind manifest evidence",
   );
-  const bundleRoot = realpathSync(resolve(options.blindBundleRoot));
-  const actualBundlePaths = treeFiles(options.blindBundleRoot)
-    .map((path) => relative(bundleRoot, path).split(sep).join("/"))
+  const actualBundlePaths = bundleTree.files
+    .map((path) => bundlePath(bundleTree.realRoot, path))
     .filter((path) => path !== "manifest.json");
   if (canonicalJson(actualBundlePaths) !== canonicalJson(allowedBundlePaths)) {
     throw new Error("validator blind bundle is not the exact manifest evidence union");
@@ -648,9 +713,11 @@ export function scoreLearningCampaign(
     .map((row) => {
       const produced = producerById.get(row.caseId)!;
       const validated = validatorById.get(row.caseId)!;
-      return produced.observation === "inconclusive" || validated.observation === "inconclusive"
-        ? `${row.caseId}: inconclusive observation`
-        : `${row.caseId}: producer and validator disagree on reason`;
+      if (produced.observation === "inconclusive" || validated.observation === "inconclusive") {
+        return `${row.caseId}: inconclusive observation`;
+      }
+      if (produced.reason !== validated.reason) return `${row.caseId}: producer and validator disagree on reason`;
+      return `${row.caseId}: producer and validator cite different findings`;
     });
   const body = {
     format: 1 as const,

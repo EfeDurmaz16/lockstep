@@ -5,9 +5,10 @@ import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFro
 import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
-import { redactString } from "./redact.js";
+import { isSecretKey, redactString } from "./redact.js";
+import { splitWaivedOmissions } from "./overlay.js";
 import { getPath } from "./scenario.js";
-import { listItemsPath, volatileFieldNames } from "./schema.js";
+import { listItemsPath, unionArraySchema, volatileFieldNames } from "./schema.js";
 import { VOLATILE_KEY } from "./normalize.js";
 import { startReferenceServer } from "./serve.js";
 import { writeGenerated } from "./write.js";
@@ -25,12 +26,18 @@ export interface OracleCheckOptions {
   token?: string;
   headers?: Record<string, string>;
   source?: OracleSource;
+  waiveOmissions?: string[];
 }
 
 export interface OracleGap {
   operationId: string;
   status: number;
   reason?: string;
+}
+
+export interface OracleUnprobed {
+  operationId: string;
+  reason: "limit";
 }
 
 export interface OracleVote {
@@ -64,20 +71,24 @@ export interface OracleCheckReport {
   operations: number;
   covered: number;
   gaps: OracleGap[];
+  unprobed: OracleUnprobed[];
   votes: OracleVote[];
   abstentions: OracleAbstention[];
   specFindings: string[];
   findings: number;
   ok: boolean;
-  /** True when no finding exists but at least one required claim was not verified. */
+  /** True when no operation was covered or the operation limit left eligible reads unprobed.
+   *  A verified claim that gathered no evidence is unproven instead: see `claims[].verified`. */
   inconclusive: boolean;
   claims: OracleClaim[];
+  /** Omissions the overlay waived so the vote could run at all. */
+  waived?: string[];
   lines: string[];
 }
 
 /**
- * A discovery candidate. `refComparable` marks a successful response that actually
- * carried a collection, whose body the generated reference server and the oracle can
+ * A discovery candidate. `refComparable` is derived only from the authored response
+ * shape and marks a collection whose body the generated reference server and oracle can
  * compare (volatile fields and headers aside). A seeded GET-by-id is not refComparable:
  * its id comes from the oracle's own data, which the reference server does not hold, so
  * only the SDK-vs-oracle vote runs.
@@ -87,6 +98,15 @@ interface Candidate {
   op: Operation;
   refComparable: boolean;
   discoveredBy: "param-free" | "seeded-id";
+}
+
+/** Whether the authored response shape declares collection rows. Runtime data must not
+ * decide this: an oracle that renames or omits the declared envelope is evidence of a
+ * disagreement, not permission to silently reclassify the operation as singular. */
+function isReferenceComparable(op: Operation, ir: ApiIR): boolean {
+  if (op.pagination) return true;
+  if (unionArraySchema(op.success, ir.schemas)) return true;
+  return listItemsPath(op.success, ir.schemas) !== "$";
 }
 
 /**
@@ -105,7 +125,7 @@ function paramFreeGets(ir: ApiIR): Candidate[] {
     out.push({
       step: { name: ref, operationId: ref, args: {} },
       op,
-      refComparable: false,
+      refComparable: isReferenceComparable(op, ir),
       discoveredBy: "param-free",
     });
   }
@@ -185,8 +205,18 @@ function firstFor(mismatches: Mismatch[], step: string): Mismatch | undefined {
   return mismatches.find((row) => row.step === step);
 }
 
-function credentialLike(name: string): boolean {
-  return /auth|credential|key|password|secret|sig|token/i.test(name);
+/**
+ * Below this length a value is not distinctive enough to blank out of diagnostics:
+ * redacting "1" or "/v1" corrupts every status code and count in the report.
+ */
+const MIN_REDACTED_LENGTH = 8;
+
+/**
+ * Header names whose value is a credential. Narrower than a bare substring match:
+ * "sig" alone also matches X-Design-Id, so a plain id would be blanked everywhere.
+ */
+function credentialHeader(name: string): boolean {
+  return isSecretKey(name) || /auth|credential|password|secret|token/i.test(name);
 }
 
 function secretVariants(value: string): string[] {
@@ -220,7 +250,7 @@ function oracleUrlSecrets(raw: string): string[] {
 
 function headerSecrets(headers?: Record<string, string>): string[] {
   return Object.entries(headers ?? {})
-    .filter(([name]) => credentialLike(name))
+    .filter(([name]) => credentialHeader(name))
     .flatMap(([, value]) => secretVariants(value));
 }
 
@@ -246,6 +276,7 @@ function displayOracleUrl(raw: string, redactList: string[]): string {
       url.username = "redacted";
       url.password = "";
     }
+    if (url.pathname !== "/") url.pathname = "/redacted";
     for (const name of new Set(url.searchParams.keys())) url.searchParams.set(name, "redacted");
     url.hash = "";
     return redactString(url.toString(), redactList);
@@ -326,7 +357,8 @@ function sourceLines(source: OracleSource, oracleUrl: string, contacted: boolean
  * not vote on it. The generated server alone can never outvote the oracle.
  *
  * A reachable oracle that shares no covered operation with the spec is inconclusive, not a
- * pass: nothing was verified, so the run fails loudly rather than going vacuously green.
+ * pass. A limit-truncated candidate set is also inconclusive because the claims cover the
+ * modeled API, not only the sampled prefix.
  */
 export async function runOracleCheck(
   ir: ApiIR,
@@ -345,12 +377,15 @@ export async function runOracleCheck(
   const token = options.token;
   const headers = options.headers;
   if (!Number.isInteger(limit) || limit <= 0) throw new Error("oracle check limit must be a positive integer");
-  const omittedFixtureNotStarted = source.kind === "emulator-fixture" && Boolean(ir.omitted?.length) && !source.evidence;
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  // A refused IR never contacts the target, so an emulator fixture was never stood up and
+  // there is no URL to validate.
+  const omittedFixtureNotStarted = source.kind === "emulator-fixture" && refused.length > 0 && !source.evidence;
   if (!omittedFixtureNotStarted) validateOracleUrl(oracleUrl);
   const redactList = [...new Set([
     ...secretVariants(token ?? ""),
-    ...headerSecrets(headers),
-    ...oracleUrlSecrets(oracleUrl),
+    ...[...headerSecrets(headers), ...oracleUrlSecrets(oracleUrl)]
+      .filter((value) => value.length >= MIN_REDACTED_LENGTH),
   ])].sort((left, right) => right.length - left.length);
   const reportUrl = omittedFixtureNotStarted ? "" : displayOracleUrl(oracleUrl, redactList);
   const safeTargetDiagnostic = (value: string): string => redactString(value.split(oracleUrl).join(reportUrl), redactList);
@@ -364,13 +399,13 @@ export async function runOracleCheck(
   };
   if (source.kind === "emulator-fixture") {
     if (source.evidence) assertEmulatorFixtureSession(oracleUrl, source.service, source.evidence);
-    else if (!ir.omitted?.length) throw new Error("emulator fixture checks require evidence from an active Lockstep session");
+    else if (!refused.length) throw new Error("emulator fixture checks require evidence from an active Lockstep session");
   }
-  if (ir.omitted?.length) {
-    const detail = `not run; ${ir.omitted.length} declared operation${ir.omitted.length === 1 ? " was" : "s were"} omitted: ${ir.omitted.map(omissionLine).join("; ")}`;
+  if (refused.length) {
+    const detail = `not run; ${refused.length} declared operation${refused.length === 1 ? " was" : "s were"} omitted: ${refused.map(omissionLine).join("; ")}`;
     const claims: OracleClaim[] = [
-      { title: `SDK equals ${words.definite}`, verified: false, ok: false, detail },
-      { title: `generated reference server equals ${words.definite}`, verified: false, ok: false, detail },
+      { title: `generated SDKs match ${words.definite} on covered GETs`, verified: false, ok: false, detail },
+      { title: `generated reference-server reads match ${words.definite} where comparable`, verified: false, ok: false, detail },
     ];
     const lines = [
       `LOCKSTEP CHECK ${words.command}`,
@@ -378,9 +413,9 @@ export async function runOracleCheck(
       "API",
       `${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations`,
       ...sourceLines(source, reportUrl, false),
-      ...ir.omitted.map((row) => `  - ${omissionLine(row)}`),
+      ...refused.map((row) => `  - ${omissionLine(row)}`),
       "",
-      "Claims",
+      "Sampled checks",
       ...claims.flatMap((claim) => `? ${claim.title}\n  ${claim.detail}`.split("\n")),
       "",
       "Result: INCONCLUSIVE",
@@ -396,6 +431,7 @@ export async function runOracleCheck(
       operations: ir.source.operationCount,
       covered: 0,
       gaps: [],
+      unprobed: [],
       votes: [],
       abstentions: [],
       specFindings: [],
@@ -412,7 +448,11 @@ export async function runOracleCheck(
   writeGenerated(dir, generated);
 
   // Phase 1: coverage discovery against the independent oracle.
-  const roots = paramFreeGets(ir).slice(0, limit);
+  const rootCandidates = paramFreeGets(ir);
+  const roots = rootCandidates.slice(0, limit);
+  const unprobed: OracleUnprobed[] = rootCandidates
+    .slice(limit)
+    .map((candidate) => ({ operationId: candidate.step.operationId, reason: "limit" }));
   const rootObs = await targetCall("oracle discovery", () =>
     runHttp(ir, roots.map((candidate) => candidate.step), { baseUrl: oracleUrl, token, headers }));
   const reached = rootObs.some((row) => row.status !== undefined);
@@ -434,16 +474,22 @@ export async function runOracleCheck(
       gaps.push({ operationId: candidate.step.operationId, status: obs?.status ?? 0, reason: gapReason(obs) });
       return;
     }
-    const observedCandidate = { ...candidate, refComparable: itemCount(obs.value, candidate.op, ir) !== undefined };
-    covered.push({ candidate: observedCandidate, obs });
+    covered.push({ candidate, obs });
     const resource = resourceOf(ir, candidate.op);
-    if (observedCandidate.refComparable && resource && !seeds.has(resource)) {
+    if (candidate.refComparable && resource && !seeds.has(resource)) {
       const seed = seedFrom(obs?.value, candidate.op, ir);
       if (seed !== undefined) seeds.set(resource, seed);
     }
   });
 
-  const byId = seededGetById(ir, seeds).slice(0, Math.max(0, limit - roots.length));
+  const byIdCandidates = seededGetById(ir, seeds);
+  const remaining = Math.max(0, limit - roots.length);
+  const byId = byIdCandidates.slice(0, remaining);
+  unprobed.push(
+    ...byIdCandidates
+      .slice(remaining)
+      .map((candidate) => ({ operationId: candidate.step.operationId, reason: "limit" as const })),
+  );
   if (byId.length) {
     const byIdObs = await targetCall("oracle seeded discovery", () =>
       runHttp(ir, byId.map((c) => c.step), { baseUrl: oracleUrl, token, headers }));
@@ -509,7 +555,8 @@ export async function runOracleCheck(
       // two are independent data stores, so a value compare only means "same data, field by
       // field" when they hold the same number of items; a differently populated collection
       // (the empty-emulator case) is a data difference, not a bug, so the reference server
-      // abstains on it rather than false-red. The client-vs-oracle vote still stands there.
+      // abstains on it rather than false-red. The client-vs-oracle vote still stands there,
+      // while an all-abstained reference claim remains explicitly unproven.
       if (refCovered.length) {
         server = await startReferenceServer(ir, 0, { token });
         const refSteps = refCovered.map((row) => row.candidate.step);
@@ -572,52 +619,66 @@ export async function runOracleCheck(
     await server?.close();
   }
 
-  const clientVerified = covered.length > 0;
-  const coverageInconclusiveReason = roots.length === 0 ? noDiscoveryCandidate : nothingVerified;
-  // Aggregate attribution stays client-first, but independent claims read their own
-  // comparison axis. One operation can break both claims and must make both red.
+  const noCoverage = covered.length === 0;
+  const incomplete = unprobed.length > 0;
+  const limitReason = `${unprobed.length} eligible operation${unprobed.length === 1 ? " was" : "s were"} not probed because the operation limit is ${limit}`;
+  const noCoverageReason = roots.length === 0 ? noDiscoveryCandidate : nothingVerified;
+  const inconclusive = noCoverage || incomplete;
+  const inconclusiveReason = noCoverage
+    ? incomplete
+      ? `${noCoverageReason}; ${limitReason}`
+      : noCoverageReason
+    : limitReason;
+  // The votes stay client-first so one operation is not listed twice there, but the two
+  // claims read their own comparison axis: an operation that breaks both must red both.
   const clientCauses = axisCauses(clientMismatches, covered, "client", redactList);
   const refCauses = axisCauses(refMismatches, covered, "reference-server", redactList);
   const findings = clientCauses.length + refCauses.length;
-  const abstained = abstentions.length;
-  const refVerified = refCompared > 0;
-  const referenceInconclusiveReason = !clientVerified
-    ? coverageInconclusiveReason
-    : collectionCount
-      ? `${collectionCount} collection read${collectionCount === 1 ? "" : "s"} abstained: ${abstentionSummary(abstentions)}`
-      : "no collection reads could compare the generated reference server";
+  const clientVerified = !inconclusive;
   const clientOk = clientVerified && clientCauses.length === 0;
+  const refVerified = clientVerified && refCompared > 0;
+  const referenceUnproven = !refVerified;
   const refOk = refVerified && refCauses.length === 0;
-  const inconclusive = findings === 0 && (!clientVerified || !refVerified);
-  const inconclusiveReason = !clientVerified ? coverageInconclusiveReason : referenceInconclusiveReason;
-  const ok = findings === 0 && clientVerified && refVerified;
+  const ok = clientOk && refOk;
+  const abstained = abstentions.length;
+
+  let clientDetail: string;
+  if (clientCauses.length) clientDetail = clientCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; ");
+  else if (inconclusive) clientDetail = inconclusiveReason;
+  else if (clientOk) {
+    clientDetail = `${covered.length} covered operation${covered.length === 1 ? "" : "s"}, TypeScript, Python, and async Python matched ${words.definite}`;
+  } else clientDetail = "the SDK comparison was not proven";
+
+  let refDetail: string;
+  if (refCauses.length) refDetail = refCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; ");
+  else if (inconclusive) refDetail = inconclusiveReason;
+  else if (referenceUnproven) {
+    refDetail = collectionCount
+      ? `${collectionCount} declared collection read${collectionCount === 1 ? "" : "s"} produced no reference comparison, so equality was not proven${abstained ? ` (${abstentionSummary(abstentions)})` : ""}`
+      : `${covered.length} covered operation${covered.length === 1 ? " had" : "s had"} no comparable generated-reference read, so equality was not proven`;
+  } else {
+    refDetail = `${refCompared} reference read${refCompared === 1 ? "" : "s"} agreed with ${words.definite}${abstained ? `, ${abstained} abstained (${abstentionSummary(abstentions)})` : ""}`;
+  }
 
   const claims: OracleClaim[] = [
     {
-      title: `SDK equals ${words.definite}`,
+      title: `generated SDKs match ${words.definite} on covered GETs`,
       verified: clientVerified,
       ok: clientOk,
-      detail: !clientVerified
-        ? coverageInconclusiveReason
-        : clientOk
-          ? `${covered.length} covered operation${covered.length === 1 ? "" : "s"}, TypeScript, Python, and async Python matched ${words.definite}`
-          : clientCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
+      detail: clientDetail,
     },
     {
-      title: `generated reference server equals ${words.definite}`,
+      title: `generated reference-server reads match ${words.definite} where comparable`,
       verified: refVerified,
       ok: refOk,
-      detail: !refVerified
-        ? referenceInconclusiveReason
-        : refOk
-          ? `${refCompared} reference read${refCompared === 1 ? "" : "s"} agreed with ${words.definite}${abstained ? `, ${abstained} abstained (${abstentionSummary(abstentions)})` : ""}`
-          : refCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
+      detail: refDetail,
     },
   ];
 
-  const coverageLine = !clientVerified
-    ? `0 covered (${coverageInconclusiveReason}), ${gaps.length} ${words.short} gap${gaps.length === 1 ? "" : "s"}`
-    : `${covered.length} covered (${collectionCount} collection, ${singularCount} singular, ${seededCount} seeded by id), ${gaps.length} ${words.short} gap${gaps.length === 1 ? "" : "s"} (out of the vote, never red)`;
+  const coverageLine =
+    `${covered.length} covered (${collectionCount} collection, ${singularCount} singular, ${seededCount} seeded by id), ` +
+    `${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"} (out of the vote, never red), ` +
+    `${unprobed.length} unprobed by limit`;
 
   const lines = [
     `LOCKSTEP CHECK ${words.command}`,
@@ -625,11 +686,19 @@ export async function runOracleCheck(
     "API",
     `${ir.name} ${ir.version}, ${ir.source.operationCount} operations`,
     ...sourceLines(source, reportUrl, roots.length > 0),
+    ...(waived.length
+      ? [
+        `${waived.length} omission${waived.length === 1 ? "" : "s"} waived by overlay waiveOmissions. The vote ran without them`,
+        ...waived.map((row) => `  - waived ${omissionLine(row)}`),
+      ]
+      : []),
     "",
     "Phase 1: coverage",
     coverageLine,
     ...gaps.slice(0, 20).map((gap) => `  - ${gap.operationId}: ${gap.status || "no response"}${gap.reason ? ` (${gap.reason})` : ""}`),
     ...(gaps.length > 20 ? [`  ... ${gaps.length - 20} more gaps`] : []),
+    ...unprobed.slice(0, 20).map((row) => `  - ${row.operationId}: not probed (--limit ${limit})`),
+    ...(unprobed.length > 20 ? [`  ... ${unprobed.length - 20} more unprobed operations`] : []),
     "",
     source.kind === "emulator-fixture"
       ? "Phase 2: three-source compatibility check (client, generated server, emulator fixture)"
@@ -637,8 +706,11 @@ export async function runOracleCheck(
     ...claims.map((claim) => `${!claim.verified ? "?" : claim.ok ? "✓" : "✗"} ${claim.title}\n  ${claim.detail}`).flatMap((line) => line.split("\n")),
     ...(specFindings.length ? ["", `Spec vs ${words.short} (informational)`, ...specFindings.slice(0, 20).map((row) => `  - ${row}`)] : []),
     "",
-    `Result: ${inconclusive ? "INCONCLUSIVE" : ok ? "PASS" : "FAIL"}`,
-    ...(inconclusive ? [inconclusiveReason] : []),
+    // FAIL only when a source was actually caught disagreeing. A claim that never
+    // gathered evidence is unproven, not broken, so it reads INCONCLUSIVE and still
+    // exits 1: the run has no right to a green tick either way.
+    `Result: ${findings ? "FAIL" : ok ? "PASS" : "INCONCLUSIVE"}`,
+    ...(findings || ok ? [] : [inconclusive ? inconclusiveReason : refDetail]),
     "",
     ...(source.kind === "emulator-fixture"
       ? ["An emulator fixture measures generator compatibility, not live vendor truth. Use --against for an independent oracle."]
@@ -653,6 +725,7 @@ export async function runOracleCheck(
     operations: ir.source.operationCount,
     covered: covered.length,
     gaps,
+    unprobed,
     votes,
     abstentions,
     specFindings,
@@ -660,6 +733,7 @@ export async function runOracleCheck(
     ok,
     inconclusive,
     claims,
+    ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
     lines,
   };
 }

@@ -127,12 +127,13 @@ export function compileCorpusManifest(
       missing.push(spec.id);
       continue;
     }
-    const text = readCorpusInput(registry, spec, expectedEntry, `corpus input ${spec.id}`).toString("utf8");
-    const inputSha256 = sha256Bytes(text);
+    const bytes = readCorpusInput(registry, spec, expectedEntry, `corpus input ${spec.id}`);
+    const inputSha256 = sha256Bytes(bytes);
     if (expectedEntry.rawSha256 !== inputSha256) {
       changed.push({ id: spec.id, expected: expectedEntry.rawSha256, actual: inputSha256 });
       continue;
     }
+    const text = bytes.toString("utf8");
     const compiled = compileCorpusSpec(spec.name, file, text);
     let inventory: SpecInventory | undefined;
     let inventoryError: string | undefined;

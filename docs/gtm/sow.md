@@ -2,7 +2,7 @@
 
 **Project.** Lockstep agent-readiness kit for [Company] `[API name]`.
 
-**Scope.** One OpenAPI document. One command writes the folder they own: TypeScript SDK, Python SDK, CLI, code-mode MCP, docs, skills, `openapi.yaml`, `lockstep.yaml`, leftover `ci/lockstep.yml`, and a README that says how to regenerate. The four claims run against a reference server built from that spec. The customer owns the code. Nothing in the folder requires calling us.
+**Scope.** One OpenAPI document. One command writes the folder they own: TypeScript SDK, Python SDK, CLI, a code-mode `mcp.ts` dispatch module, docs, skills, `openapi.yaml`, `lockstep.yaml`, leftover `ci/lockstep.yml`, and a README that says how to regenerate. `lockstep check` runs four sampled checks over a fresh temporary regeneration against a reference server built from that spec; it does not read the delivered folder. The customer owns the code. Nothing in the folder requires calling us.
 
 **Out of scope.** Hosting their API. Rewriting the service. A public docs portal. A hosted control plane. Accounts. Dashboards. Extra execution languages. Cloning their existing SDK style. A claim that the kit beats a hand-written vendor SDK.
 
@@ -14,7 +14,7 @@
 
 1. `lockstep generate <their spec> --out kit` writes the folder from a cold spec. No prior `lockstep.yaml` is required.
 2. A stranger can follow the README and run `lockstep generate` again from that folder.
-3. `lockstep check` proves the four claims on the reference server, or names which claim failed. That is not a published-client audit.
+3. `lockstep check` passes its four sampled checks against the reference server, or names which check failed. It verifies a fresh temporary regeneration, not the delivered folder, and it is not a published-client audit.
 4. On every spec change the leftover `ci/lockstep.yml` runs generate, check, and `diff --observe`. `lockstep audit` compares published clients to live HTTP after they wire adapters.
 
 **Maintenance.** Regenerate plus conformance plus drift on every spec change.

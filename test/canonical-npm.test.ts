@@ -86,8 +86,8 @@ describe("canonical npm archives", () => {
       { name: `package/src/${"a".repeat(80)}/${"b".repeat(40)}.js`, body: "export {}\n" },
       { name: `package/bin/${"c".repeat(105)}.mjs`, body: "process.exit(0)\n" },
     ];
-    writeFileSync(left, gzipSync(testTar(files, 0), { level: 1, mtime: 0 }));
-    writeFileSync(right, gzipSync(testTar([...files].reverse(), 1), { level: 9, mtime: 0 }));
+    writeFileSync(left, gzipSync(testTar(files, 0), { level: 1 }));
+    writeFileSync(right, gzipSync(testTar([...files].reverse(), 1), { level: 9 }));
 
     expect(runCanonicalizer(script, left).status).toBe(0);
     expect(runCanonicalizer(script, right).status).toBe(0);
@@ -106,7 +106,7 @@ describe("canonical npm archives", () => {
     writeFileSync(script, renderCanonicalNpmScript(), { mode: 0o600 });
     for (const [name, type] of [["package/../secret", 48], ["package/link", 50]] as const) {
       const archive = join(root, `${type}.tgz`);
-      writeFileSync(archive, gzipSync(testTar([{ name, body: "x", type }], 0), { mtime: 0 }));
+      writeFileSync(archive, gzipSync(testTar([{ name, body: "x", type }], 0)));
       const result = runCanonicalizer(script, archive);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain("cannot canonicalize npm archive");
@@ -116,7 +116,7 @@ describe("canonical npm archives", () => {
       name: `package/bin/${"x".repeat(105)}.mjs`,
       body: "x",
       paxSize: 2,
-    }], 0), { mtime: 0 }));
+    }], 0)));
     const result = runCanonicalizer(script, mismatched);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("PAX size differs");
