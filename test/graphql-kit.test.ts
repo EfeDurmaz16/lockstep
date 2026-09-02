@@ -30,7 +30,9 @@ describe("a GraphQL schema compiles to a kit with sampled checks", () => {
 
   it("preserves the SDL as the generated project's bare-command source", async () => {
     const sdl = "type Query { ping: String! }\n";
-    const ir = parseGraphql("schema.graphql", sdl);
+    // Not schema.graphql: SDL carries no title, so the IR name comes from the file
+    // name, and the kit copy is always schema.graphql.
+    const ir = parseGraphql("ping-api.graphql", sdl);
     const first = generateSurfaces(ir, { specText: sdl }).files;
     const dir = mkdtempSync(join(tmpdir(), "graphql-project-"));
     writeGenerated(dir, first);
@@ -39,7 +41,12 @@ describe("a GraphQL schema compiles to a kit with sampled checks", () => {
     expect(project.spec).toBe(join(dir, "schema.graphql"));
     expect(project.generateOut).toBe(dir);
     const copied = readFileSync(project.spec!, "utf8");
+    // A bare regenerate from the kit folder must keep the API name, which only
+    // lockstep.yaml still holds. This is what the CLI feeds back in.
+    expect(parseGraphql(project.spec!, copied).name).not.toBe(ir.name);
+    expect(project.name).toBe(ir.name);
     const loaded = parseGraphql(project.spec!, copied, { name: project.name });
+    expect(loaded.name).toBe(ir.name);
     const again = generateSurfaces(loaded, { specText: copied }).files;
     expect(again["schema.graphql"]).toBe(copied);
     expect(again["lockstep.yaml"]).toBe(first["lockstep.yaml"]);
