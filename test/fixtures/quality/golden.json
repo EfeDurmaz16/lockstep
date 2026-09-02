@@ -395,7 +395,7 @@
       "manifests": {
         "generatedLockSha256": "c6490dc59a0d68ed3655ecc881ba0248b510265be28c72e0dbc64a7ecbd4709d",
         "surfaceManifestSha256": "8997a6f7344eab025efe5e0043de3de4485cf48407e45509324c07d4c63a07dd",
-        "artifactManifestSha256": "fde98172b6431ff72a9a9750f85d927156636bef0bf7c394cdae06dbd7dc9a8e"
+        "artifactManifestSha256": "c1b4f6cb64427a23e0700a0c620d31a62dbfefd72fb74dc18dfabf62b2cf543b"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -450,7 +450,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6396,
-          "sha256": "fde98172b6431ff72a9a9750f85d927156636bef0bf7c394cdae06dbd7dc9a8e"
+          "sha256": "c1b4f6cb64427a23e0700a0c620d31a62dbfefd72fb74dc18dfabf62b2cf543b"
         },
         {
           "path": "bin/harbor.mjs",
@@ -494,8 +494,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 65678,
-          "sha256": "e3aad81c6e6deb51c83c16994ab035a5023e79819eeeeed86eb5cacc5fc3f4b3"
+          "bytes": 65680,
+          "sha256": "2ff8a682cbabda473ebae02155aeca27703e8be6096f7c50a2783d8c806e5391"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -509,8 +509,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 64126,
-          "sha256": "407e9a2bd8ab26b44ae85d2f32de5c941359b0b3bec347eeea03b68773bf3b1c"
+          "bytes": 64128,
+          "sha256": "588d618a46149af1ea0fbd51e1ab9dfa1299c03f25e6387a47a7c1ad51d3ecf7"
         },
         {
           "path": "ir.json",
@@ -565,7 +565,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1737,
-          "sha256": "56a72176175ec01148af7d9187abdbe23c3612163bcc3fad3982215477b062b6"
+          "sha256": "198184a2fe04c5147631ded664f2f5b719bf38596c35b5cb813995f6446f8fc1"
         },
         {
           "path": "sdk.go",
@@ -579,8 +579,8 @@
         },
         {
           "path": "sdk.ts",
-          "bytes": 71937,
-          "sha256": "4924d1482005abd48b121a8863ab0327d262cedaeaf85ac696c470b143527cfe"
+          "bytes": 71939,
+          "sha256": "075749fbbb941f5639933a96aa8678ebc3e57cded5dba8b90b340cd4f7b73e96"
         },
         {
           "path": "skills/customers/SKILL.md",
@@ -639,8 +639,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "fde98172b6431ff72a9a9750f85d927156636bef0bf7c394cdae06dbd7dc9a8e",
-        "proofSha256": "cd0105772ecc673a8475aab46c6966d0b5b800bfabe6efb520480f8718f63ceb",
+        "artifactManifestSha256": "c1b4f6cb64427a23e0700a0c620d31a62dbfefd72fb74dc18dfabf62b2cf543b",
+        "proofSha256": "007bfaf25177b870f8f1f353d5a376638a50dd9003c6c4a4cec462e3cd0f9819",
         "report": {
           "format": 1,
           "ok": true,
@@ -781,9 +781,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "d33d68739a082f1029b501672674cdac5e92ae8a09389727ed9ee832b3dc85cf",
+              "npm/harbor-0.1.0.tgz": "0da89925abd68f04fa37f2d0d1d93d695b074c5f3fd86cafb7e38a75f68d06d3",
               "pypi/harbor-0.1.0-py3-none-any.whl": "977880e194925fd70ac150a4db89197e07d3f6075f40951d99674907596d0ec5",
-              "pypi/harbor-0.1.0.tar.gz": "09068fdb5c073d95a474d8bc31a569c4a23d18d4d5fe4cd97ef16be4a8078425"
+              "pypi/harbor-0.1.0.tar.gz": "f7543f544910d022fcc4c861c5ec2c21fd7e6a6d071bd2deabf5207f4470e6ac"
             }
           }
         }
@@ -802,7 +802,7 @@
       "manifests": {
         "generatedLockSha256": "ebe5012173b32f852fdc09d57cf2d7b3c115d7b2033778ebcaff34c6249df81d",
         "surfaceManifestSha256": "bd302152e8f323c8de254e3fbdf6f214bff93ee204cb897b37f3fb25a29179da",
-        "artifactManifestSha256": "5a25e0c758c00c24f4356f5e459e1f8b12a33151f875d25a9a804e745de2f068"
+        "artifactManifestSha256": "c093053274ef53e501d3caebeb576c1ab5730499fba99771b6a550faae724e60"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -858,7 +858,7 @@
         {
           "path": "artifact-manifest.json",
           "bytes": 6397,
-          "sha256": "5a25e0c758c00c24f4356f5e459e1f8b12a33151f875d25a9a804e745de2f068"
+          "sha256": "c093053274ef53e501d3caebeb576c1ab5730499fba99771b6a550faae724e60"
         },
         {
           "path": "bin/harbor.mjs",
@@ -902,8 +902,8 @@
         },
         {
           "path": "dist/sdk.cjs",
-          "bytes": 66644,
-          "sha256": "2dc404aed09ce2db66cd88c73bd7dfd10e3fe9cf0bfc64a745643e48a5da7dd7"
+          "bytes": 66646,
+          "sha256": "6428cb743f20e0d51f3b7ccac2f3d2f98f6dd3f879d2f6fa6117e6a0d8c60867"
         },
         {
           "path": "dist/sdk.d.cts",
@@ -917,8 +917,8 @@
         },
         {
           "path": "dist/sdk.mjs",
-          "bytes": 65092,
-          "sha256": "ac710fd3b48105a0d9aa3c7d4bfb7d9dd3fa25a05569280a6b40e0d02effb2cf"
+          "bytes": 65094,
+          "sha256": "88a1b5ea9b1e19d4672a43508f1f4128325ca5fbcdc1e0ac2fc951a1cdc20278"
         },
         {
           "path": "ir.json",
@@ -973,7 +973,7 @@
         {
           "path": "release-manifest.json",
           "bytes": 1737,
-          "sha256": "a7047e292ea84755f58d66ee113ec325c47db3b3fd06a6214cd41262bf09b57b"
+          "sha256": "63341b91cb6c1db1aef5c4816ad1bf4b5806cd0102b65b24b318ae7b2c35fdff"
         },
         {
           "path": "sdk.go",
@@ -987,8 +987,8 @@
         },
         {
           "path": "sdk.ts",
-          "bytes": 73266,
-          "sha256": "c5981de91697b2fc7b1cc0d75cf2931c41654f903743bdb56cc592307bbede36"
+          "bytes": 73268,
+          "sha256": "14123b03f5c39d07780900ca36e544fee2a7f1ba5cf6cba6be067c80c4a3fb5c"
         },
         {
           "path": "skills/customers/SKILL.md",
@@ -1047,8 +1047,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "5a25e0c758c00c24f4356f5e459e1f8b12a33151f875d25a9a804e745de2f068",
-        "proofSha256": "525b03928d667785e6e8252abfe7da4c228d11e911577cdf723d8733d26d81bf",
+        "artifactManifestSha256": "c093053274ef53e501d3caebeb576c1ab5730499fba99771b6a550faae724e60",
+        "proofSha256": "4a1213f7a9583a9d7d77a23b60e596252f6d9e780ec05b39c5d78530700bc121",
         "report": {
           "format": 1,
           "ok": true,
@@ -1189,9 +1189,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "e10b0ea67c435c1e794868e4e1e5006553f5ad1a0b1a1a2f17a62fe0afc6b41f",
+              "npm/harbor-0.1.0.tgz": "9aa70dcf0e21a931ce8fba0962d48b05b9680138e04a899b2c71aa1a94bb3531",
               "pypi/harbor-0.1.0-py3-none-any.whl": "a8eb991722b00a50f8f3edbbd43591b5e77a84ab029dabaf1eb5905786837759",
-              "pypi/harbor-0.1.0.tar.gz": "c660cbba6922f06c80c0599cf27c2cea44691c57e82b659fc787ddbc2f9d4c96"
+              "pypi/harbor-0.1.0.tar.gz": "83cd37ebd970f81001d3ab84d335efedd46de332665fb82396d1c74f8bdd5f98"
             }
           }
         }

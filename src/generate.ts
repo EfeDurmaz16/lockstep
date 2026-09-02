@@ -11,7 +11,7 @@ import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId,
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
-import { canonicalIrSha256, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -47,9 +47,10 @@ const GENERATED_ERROR_TYPES = [
   "LogicalError", "GraphqlError", "ValidationError",
 ];
 const GENERATED_TS_RUNTIME_TYPES = [
-  "APIResponse", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
+  "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
   "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
   "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+  "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
 ];
 const GENERATED_PY_RUNTIME_TYPES = [
   "ApiResponse", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential", "AuthProvider",
@@ -1779,7 +1780,11 @@ function tsListAll(
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}];\n` : "";
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit == null ? undefined : ${coerceNumeric("limit", limitKind)}` : "";
+  // Spread the key in only when there is a value. A linked next that omits the page
+  // size leaves limit undefined, and a bare cast would put the literal "undefined" on
+  // the wire; a `limit == null ? undefined` guard does not type-check against a
+  // required param. Omitting the key is what the Python pager already does.
+  const limitArg = limitKey ? `, ...(limit == null ? {} : { ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)} })` : "";
   const shortPageStop = limitKey
     ? `      const requestedSize = Number(limit);
       if (Number.isFinite(requestedSize) && requestedSize > 0 && rows.length < requestedSize) break;
@@ -1862,7 +1867,7 @@ ${wrap}`;
     return rows;
   }`;
     const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}];\n` : "";
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: limit == null ? undefined : ${coerceNumeric("limit", limitKind)}` : "";
+    const bodyLimitArg = limitKey ? `, ...(limit == null ? {} : { ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)} })` : "";
     if (style === "page") {
       const advance = named
         ? `      const nextValue = ${named};
@@ -8206,12 +8211,16 @@ function packageDescription(api: ApiIR): string | undefined {
   return sentence.length > 160 ? `${sentence.slice(0, 157)}...` : sentence;
 }
 
-/** The published version: the spec's own version when it is semver, else 0.1.0.
+/** The published version: the spec's own version when npm and Python can both
+ *  represent it deterministically, else 0.1.0.
  *  A date-styled API version (Stripe's 2026-07-29.dahlia) is real information but
  *  not a package version; it stays visible in the README header. */
 export function kitVersion(api: ApiIR, override?: string): string {
-  if (override) return override;
-  return /^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(api.version) ? api.version : "0.1.0";
+  if (override) {
+    if (!isPortablePackageVersion(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
+    return override;
+  }
+  return isPortablePackageVersion(api.version) ? api.version : "0.1.0";
 }
 
 
