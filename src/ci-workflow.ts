@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      # Install the Lockstep CLI, then this workflow proves the four claims.
+      # Install the Lockstep CLI, then run the sampled temporary-surface checks.
       - run: lockstep inspect
       - run: lockstep generate
       - run: lockstep check

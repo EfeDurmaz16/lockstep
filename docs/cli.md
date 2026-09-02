@@ -11,11 +11,11 @@ pnpm lockstep help --all
 | Command | Job |
 | --- | --- |
 | `inspect` | Read the model |
-| `generate` | Write SDK, CLI, MCP, docs, skills, package.json, lockfile |
+| `generate` | Write SDK, CLI, `mcp.ts`, docs, skills, package.json, lockfile |
 | `polish` | Prose-only docs into `lockstep.lock` |
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |
-| `check` | Generated clients vs a local reference server |
-| `check --against <url>` | Prove claim one against an independent HTTP oracle. Uncovered ops are gaps, never red |
+| `check` | Regenerate fresh temporary surfaces, then run sampled client, CLI, direct `mcp.ts`, and README-example checks against a local reference server |
+| `check --against <url>` | Probe every parameter-free GET, then compare temporary generated clients and, where comparable, the generated reference server with an independent oracle. All-no-status discovery is unreachable; no candidates or reachable zero coverage is inconclusive |
 | `check --emulate <service>` | Same, standing up the oracle with the optional `emulate` peer |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |
@@ -32,6 +32,6 @@ pnpm lockstep help --all
 
 Lab commands stay behind `lockstep help --all`.
 
-JSON: `diff --json`. Exit codes: 0 success or predicted-only, 1 observed break or audit findings, 2 usage error.
+JSON: `diff --json`. Exit codes: 0 success or predicted-only, 1 failed or inconclusive check, observed break, or audit findings, 2 usage error.
 
 See `docs/config.md` for `lockstep.yaml`.

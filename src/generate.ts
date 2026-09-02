@@ -3621,7 +3621,7 @@ function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSch
   return [
     {
       name: "search",
-      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
+      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need; at most ${MCP_CLASSIC_MAX} rows come back per call. The full catalog never enters the model context.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -3872,7 +3872,10 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
 }
 
 export async function search(code: string): Promise<unknown> {
-  return runInWorker("search", code);
+  const value = await runInWorker("search", code);
+  // The 15-row cap is shared with classic mode: an agent never loads an
+  // unbounded operation list into its context through this tool.
+  return Array.isArray(value) ? value.slice(0, ${MCP_CLASSIC_MAX}) : value;
 }
 
 export async function execute(code: string): Promise<unknown> {
@@ -4098,24 +4101,29 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
 }
 
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
+  const graphql = api.source.openapi === "graphql";
+  const specArgument = graphql ? " schema.graphql" : "";
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or MCP. ${mode === "classic" ? `MCP is classic mode: one tool per operation, ${api.source.operationCount} tools.` : "MCP is code mode: `search` then `execute`. The catalog lives in process, not in the model context."} Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
+${graphql ? "\nThis GraphQL source is copied as `openapi.yaml`. Rename it to `schema.graphql`, and restore `api.spec: ./schema.graphql` after every generation. Pass `schema.graphql` to generated commands and CI.\n" : ""}
 
 ## Commands
 
-- Test: \`lockstep check\`
-- Regenerate: \`lockstep generate\`
-- Accept a naming bump: \`lockstep upgrade\`
-- Inspect: \`lockstep inspect\`
+- Test: \`lockstep check${specArgument}\`
+- Regenerate: \`lockstep generate${specArgument}\`
+- Accept a naming bump: \`lockstep upgrade${specArgument}\`
+- Inspect: \`lockstep inspect${specArgument}\`
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
 
-On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
+${graphql
+    ? "On every schema change: update `schema.graphql`, regenerate with the explicit path, restore `api.spec: ./schema.graphql`, check with the explicit path, then `diff --observe`. Wire adapters before audit."
+    : "On every spec change: update `openapi.yaml`, regenerate, check, then `diff --observe`. Wire adapters before audit."}
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 
 ## Surface
@@ -4448,6 +4456,7 @@ function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
   const example = exampleCall(api);
   const auth = authOf(api).kind !== "none";
+  const graphql = api.source.openapi === "graphql";
   const ids = methodIds(api, "js", true);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids);
   const lines = [
@@ -4519,7 +4528,7 @@ function generateDocs(api: ApiIR): string {
         example.py,
         "```",
         "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and both pass \`lockstep check\`.`,
+        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
         "",
         "Expected output:",
         "",
@@ -4583,13 +4592,18 @@ function generateDocs(api: ApiIR): string {
     "",
     "## Regenerate",
     "",
-    "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
+    "Keep the copied source and `lockstep.yaml` in this folder.",
+    graphql
+      ? "GraphQL SDL is currently copied to `openapi.yaml`. Rename it to `schema.graphql`; generation rewrites `api.spec` to `openapi.yaml`, so restore `api.spec: ./schema.graphql` after every generation and pass `schema.graphql` to generated commands and CI."
+      : "`openapi.yaml` contains the selected input text, with a final newline added when needed. It is not emitted from the IR.",
     "",
     "```bash",
-    "lockstep generate",
+    graphql ? "lockstep generate schema.graphql" : "lockstep generate",
     "```",
     "",
-    "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
+    graphql
+      ? "That rewrites the surfaces in place. Restore `api.spec: ./schema.graphql`, review the diff, then run `lockstep check schema.graphql`."
+      : "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
     "",
     "## Publish",
     "",
@@ -4603,17 +4617,21 @@ function generateDocs(api: ApiIR): string {
     "",
     "On every spec change:",
     "",
-    "1. Update `openapi.yaml`.",
-    "2. `lockstep generate`",
-    "3. `lockstep check` proves the four claims against a reference server built from that spec.",
+    graphql ? "1. Update `schema.graphql`." : "1. Update `openapi.yaml`.",
+    graphql ? "2. `lockstep generate schema.graphql`, then restore `api.spec: ./schema.graphql` in `lockstep.yaml`." : "2. `lockstep generate`",
+    graphql
+      ? "3. `lockstep check schema.graphql` regenerates fresh temporary surfaces from that schema and runs four sampled checks against its reference server. It does not read this kit or its lockfile."
+      : "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
-    "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
+    graphql
+      ? "Before copying `ci/lockstep.yml` into `.github/workflows/`, change its inspect, generate, and check commands to pass `schema.graphql`, and restore `api.spec` after generation."
+      : "Copy `ci/lockstep.yml` into `.github/workflows/` to run that loop on every pull request.",
     "",
     "## Limits",
     "",
-    "This kit ships proof. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the claim.",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
     "",
   );
   const webhooks = api.webhooks;
@@ -4685,7 +4703,7 @@ function generateDocs(api: ApiIR): string {
     lines.push("");
   }
   if (compact) {
-    lines.push("## Agents", "", "Generated MCP is code mode: `search` then `execute`. Do not load every operation into context.", "");
+    lines.push("## Agents", "", `Generated \`mcp.ts\` is a code-mode dispatch module with two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.`, "");
   }
   return `${lines.join("\n")}\n`;
 }

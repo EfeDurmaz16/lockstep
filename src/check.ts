@@ -210,7 +210,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const typeErrors = strictTypeErrors(dir, surfaces);
 
       const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
-      const mcpTitle = classicMcp ? "MCP tools equal SDK" : "MCP execute equals SDK";
+      const mcpTitle = classicMcp ? "direct mcp.ts tools equal SDK" : "direct mcp.ts execute equals SDK";
       if (!typeErrors) {
         // An unrunnable gate is an unknown, never a pass. See docs/limitations.md.
         const detail = "strict typecheck unavailable: node ambient types did not resolve, so the generated TypeScript was not verified. Install @types/node beside lockstep.";

@@ -1,0 +1,963 @@
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { describe, expect, it } from "vitest";
+
+const SCRIPT = resolve("scripts/cold-start-probe.mjs");
+const TOKEN = "probe-secret-value-123456789";
+const GENERATOR_COMMIT = "1".repeat(40);
+const SPEC_SHA256 = "2".repeat(64);
+const CONFIG_SHA256 = "3".repeat(64);
+const LOCKFILE_SHA256 = "4".repeat(64);
+
+type OracleKind = "independent" | "test-fixture";
+
+interface Fixture {
+  root: string;
+  kitA: string;
+  kitB: string;
+  consumer: string;
+  bundle: string;
+  runInput: string;
+}
+
+interface ProbeRun {
+  run_id: string;
+  language: "typescript" | "python";
+  started_at_utc: string;
+  oracle: { base_url: string };
+  [key: string]: unknown;
+}
+
+function makeFixture(kind: OracleKind = "independent", language: "typescript" | "python" = "typescript"): Fixture {
+  const root = mkdtempSync(join(tmpdir(), "lockstep-cold-probe-"));
+  const kitA = join(root, "kit-a");
+  const kitB = join(root, "kit-b");
+  const consumer = join(root, "consumer");
+  const bundle = join(root, "bundle");
+  for (const path of [kitA, kitB, consumer, bundle]) mkdirSync(path);
+  for (const kit of [kitA, kitB]) {
+    writeFileSync(join(kit, "sdk.ts"), "export const language = 'typescript';\n");
+    writeFileSync(join(kit, "sdk.py"), "language = 'python'\n");
+    writeFileSync(join(kit, "empty.txt"), "");
+  }
+  const runInput = join(root, "run-input.json");
+  writeFileSync(runInput, JSON.stringify({
+    run_id: `probe-${kind}-${language}`,
+    language,
+    human_hints: 0,
+    generator_commit: GENERATOR_COMMIT,
+    spec_sha256: SPEC_SHA256,
+    config_sha256: CONFIG_SHA256,
+    lockfile_sha256: LOCKFILE_SHA256,
+    oracle: {
+      kind,
+      base_url: kind === "independent" ? "https://sandbox.example.test/v1" : "http://127.0.0.1:43123",
+    },
+  }));
+  return { root, kitA, kitB, consumer, bundle, runInput };
+}
+
+function runScript(args: string[], options: { input?: string; token?: string } = {}) {
+  return spawnSync(process.execPath, [SCRIPT, ...args], {
+    encoding: "utf8",
+    input: options.input,
+    env: { ...process.env, PROBE_API_TOKEN: options.token ?? TOKEN },
+  });
+}
+
+function prepare(fixture: Fixture, token = TOKEN) {
+  return runScript([
+    "prepare",
+    "--kit-a", fixture.kitA,
+    "--kit-b", fixture.kitB,
+    "--consumer", fixture.consumer,
+    "--out", fixture.bundle,
+    "--run", fixture.runInput,
+  ], { token });
+}
+
+function readEvents(fixture: Fixture): Array<Record<string, unknown>> {
+  return readFileSync(join(fixture.bundle, "events.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+function writeSuccessfulEvidence(fixture: Fixture, elapsedMs = 42_000) {
+  const run = JSON.parse(readFileSync(join(fixture.bundle, "prepared-run.json"), "utf8")) as ProbeRun;
+  const at = (elapsed: number) => new Date(Date.parse(run.started_at_utc) + elapsed).toISOString();
+  const common = (seq: number, stage: string, kind: string, elapsed_ms: number) => ({
+    schema_version: 1,
+    run_id: run.run_id,
+    seq,
+    stage,
+    kind,
+    runtime: run.language === "python" ? "python" : "node",
+    at_utc: at(elapsed_ms),
+    elapsed_ms,
+  });
+  const events = [
+    { ...common(1, "setup", "file_read", 0), path: "README.md" },
+    {
+      ...common(2, "install", "command", 1_000),
+      command_redacted: "pnpm install",
+      exit_code: 0,
+      stdout_redacted: "installed",
+      stderr_redacted: "",
+    },
+    { ...common(3, "install", "stage_result", 10_000), status: "succeeded" },
+    { ...common(4, "auth", "stage_result", 20_000), status: "succeeded" },
+    {
+      ...common(5, "call", "call_success", elapsedMs),
+      method: "GET",
+      http_status: 200,
+      authenticated: true,
+      parsed_json: true,
+      oracle_url: run.oracle.base_url,
+    },
+  ];
+  writeFileSync(join(fixture.bundle, "events.jsonl"), `${events.map((event) => JSON.stringify(event)).join("\n")}\n`);
+  writeFileSync(join(fixture.consumer, "package.json"), "{\"private\":true}\n");
+}
+
+function writeFinding(fixture: Fixture, overrides: Record<string, unknown> = {}) {
+  const run = JSON.parse(readFileSync(join(fixture.bundle, "prepared-run.json"), "utf8")) as ProbeRun & {
+    oracle: { base_url: string };
+  };
+  writeFileSync(join(fixture.bundle, "findings.json"), `${JSON.stringify([{
+    finding_id: "finding-1",
+    run_id: run.run_id,
+    observed_at_utc: run.started_at_utc,
+    elapsed_ms: 1_000,
+    stage: "install",
+    category: "setup.context_and_path",
+    surface: "typescript",
+    severity: "workaround",
+    intent: "install the generated kit",
+    observed: "needed one retry",
+    expected: "first command succeeds",
+    command_redacted: "pnpm install",
+    exit_code: 1,
+    stdout_ref: "events.jsonl",
+    stderr_ref: "events.jsonl",
+    file_ref: "events.jsonl",
+    oracle: run.oracle.base_url,
+    suspected_generator_owner: "packaging template",
+    affected_kits: ["typescript"],
+    confidence: "high",
+    status: "proposed",
+    ...overrides,
+  }])}\n`);
+}
+
+function writeTerminalEvidence(fixture: Fixture, terminal: "failure" | "timeout") {
+  const run = JSON.parse(readFileSync(join(fixture.bundle, "prepared-run.json"), "utf8")) as ProbeRun;
+  const at = (elapsed: number) => new Date(Date.parse(run.started_at_utc) + elapsed).toISOString();
+  const runtime = run.language === "python" ? "python" : "node";
+  const base = (seq: number, stage: string, kind: string, elapsed_ms: number) => ({
+    schema_version: 1,
+    run_id: run.run_id,
+    seq,
+    stage,
+    kind,
+    runtime,
+    at_utc: at(elapsed_ms),
+    elapsed_ms,
+  });
+  const events = [
+    { ...base(1, "setup", "file_read", 0), path: "README.md" },
+    {
+      ...base(2, "install", "command", 1_000),
+      command_redacted: "pnpm install",
+      exit_code: terminal === "failure" ? 1 : 124,
+      stdout_redacted: "",
+      stderr_redacted: terminal === "failure" ? "install failed" : "timed out",
+    },
+    terminal === "failure"
+      ? {
+          ...base(3, "install", "failure", 2_000),
+          finding_id: "finding-1",
+          message_redacted: "install failed",
+        }
+      : { ...base(3, "install", "timeout", 900_000), timeout_ms: 900_000 },
+  ];
+  writeFileSync(join(fixture.bundle, "events.jsonl"), `${events.map((event) => JSON.stringify(event)).join("\n")}\n`);
+  writeFileSync(join(fixture.consumer, "partial-install.txt"), "no generated edits\n");
+  if (terminal === "failure") writeFinding(fixture);
+}
+
+function verify(fixture: Fixture, extraArgs: string[] = [], input = JSON.stringify({
+  id: "personal-id-value",
+  active: true,
+  count: 7,
+  nested: { email: "person@example.test" },
+  rows: [{ value: "private" }],
+  nullable: null,
+}), token = TOKEN) {
+  return runScript([
+    "verify",
+    "--bundle", fixture.bundle,
+    "--kit-a", fixture.kitA,
+    "--kit-b", fixture.kitB,
+    "--consumer", fixture.consumer,
+    ...extraArgs,
+  ], { input, token });
+}
+
+describe("cold-start probe black box", () => {
+  it("validates synthetic TypeScript and Python evidence without persisting response values or the token", () => {
+    const fixture = makeFixture();
+    const prepared = prepare(fixture);
+    expect(prepared.status, prepared.stderr).toBe(0);
+    const manifest = JSON.parse(readFileSync(join(fixture.bundle, "hash-manifest-a.json"), "utf8")) as Array<{
+      path: string;
+      kind: "directory" | "file" | "symlink";
+      mode: number;
+      bytes: number;
+      sha256: string;
+    }>;
+    expect(manifest.map((entry) => entry.path)).toEqual(["empty.txt", "sdk.py", "sdk.ts"]);
+    expect(manifest[0]).toMatchObject({
+      path: "empty.txt",
+      kind: "file",
+      bytes: 0,
+      sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    });
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
+
+    writeSuccessfulEvidence(fixture);
+    const verified = verify(fixture);
+    expect(verified.status, verified.stderr).toBe(0);
+    expect(verified.stdout).toContain("EVIDENCE_VALIDATED_ONLY");
+    expect(verified.stdout).toContain("real gate remains blocked");
+
+    const finalRun = JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"));
+    expect(finalRun).toMatchObject({
+      status: "EVIDENCE_VALIDATED_ONLY",
+      probe_outcome: "reported_success",
+      ok: false,
+      qualifies_for_real_gate: false,
+      mechanics_validated: true,
+      generator_commit: GENERATOR_COMMIT,
+      spec_sha256: SPEC_SHA256,
+      config_sha256: CONFIG_SHA256,
+      lockfile_sha256: LOCKFILE_SHA256,
+      finding_count: 0,
+      tree_evidence: {
+        comparison: "both kit trees and all scanned roots captured before and after the secret scan",
+        temporal_attestation: false,
+      },
+      oracle_evidence: {
+        kind: "independent",
+        base_url: "https://sandbox.example.test/v1",
+        reported_call: {
+          method: "GET",
+          http_status: 200,
+          authenticated: true,
+          parsed_json: true,
+        },
+      },
+      observations: {
+        reported_under_15_minutes: true,
+        reported_zero_human_hints: true,
+        reported_auth_discovered: true,
+        independent_oracle_configured: true,
+        reported_read_only: true,
+        reported_parsed_json: true,
+        current_trees_identical_at_verify: true,
+        scanned_roots_stable_during_verify: true,
+        configured_token_and_credential_patterns_absent: true,
+      },
+      real_gate: { status: "blocked_untrusted_attestation" },
+    });
+    expect(finalRun.real_gate.blockers).toContain("event_stream_is_caller_authored_and_unattested");
+    expect(finalRun.real_gate.blockers).toContain("http_exchange_is_not_observed_by_this_validator");
+    expect(finalRun.observations).not.toHaveProperty("generated_tree_unchanged_after_probe");
+    expect(finalRun.observations).not.toHaveProperty("input_trees_identical");
+    expect(finalRun).not.toHaveProperty("gates");
+    expect(finalRun).not.toHaveProperty("result");
+    const redacted = readFileSync(join(fixture.bundle, "response.redacted.json"), "utf8");
+    expect(redacted).toContain('"field_count": 6');
+    expect(redacted).toContain('"value_shape": "string"');
+    expect(redacted).toContain('"value_shape": "number"');
+    expect(redacted).toContain('"value_shape": "boolean"');
+    expect(redacted).toContain('"value_shape": "null"');
+    for (const key of ["id", "active", "count", "nested", "email", "rows", "nullable", "value"]) {
+      expect(redacted).not.toContain(`\"${key}\"`);
+    }
+    expect(redacted).not.toContain("personal-id-value");
+    expect(redacted).not.toContain("person@example.test");
+    expect(redacted).not.toContain("private");
+    const allEvidence = [
+      "prepared-run.json", "result.json", "events.jsonl", "commands.redacted.txt", "stdout.redacted.txt",
+      "stderr.redacted.txt", "response.redacted.json", "hash-manifest-a.json", "hash-manifest-b.json",
+      "determinism.diff", "secret-scan.txt",
+    ].map((name) => readFileSync(join(fixture.bundle, name), "utf8")).join("\n");
+    expect(allEvidence).not.toContain(TOKEN);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("NO_MATCHES");
+
+    const pythonFixture = makeFixture("independent", "python");
+    expect(prepare(pythonFixture).status).toBe(0);
+    writeSuccessfulEvidence(pythonFixture, 43_000);
+    const pythonVerified = verify(pythonFixture);
+    expect(pythonVerified.status, pythonVerified.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(join(pythonFixture.bundle, "result.json"), "utf8"))).toMatchObject({
+      language: "python",
+      status: "EVIDENCE_VALIDATED_ONLY",
+      ok: false,
+      qualifies_for_real_gate: false,
+    });
+  });
+
+  it("keeps independent and fixture observations equally unable to claim the real gate", () => {
+    const fixture = makeFixture("test-fixture");
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const verified = verify(fixture);
+    expect(verified.status, verified.stderr).toBe(0);
+    expect(verified.stdout).toContain("EVIDENCE_VALIDATED_ONLY");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"))).toMatchObject({
+      status: "EVIDENCE_VALIDATED_ONLY",
+      ok: false,
+      qualifies_for_real_gate: false,
+      observations: { independent_oracle_configured: false },
+      real_gate: { status: "blocked_untrusted_attestation" },
+    });
+  });
+
+  it("rejects injected pass or gate claims in prepared run evidence", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const runPath = join(fixture.bundle, "prepared-run.json");
+    const run = JSON.parse(readFileSync(runPath, "utf8"));
+    writeFileSync(runPath, `${JSON.stringify({ ...run, ok: true, gates: { real: true } })}\n`);
+    const result = verify(fixture);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("run input contains an unknown field");
+  });
+
+  it.each(["failure", "timeout"] as const)("finalizes a terminal %s without requiring a response", (terminal) => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeTerminalEvidence(fixture, terminal);
+    const verified = verify(fixture, [], "");
+    expect(verified.status, verified.stderr).toBe(0);
+    expect(verified.stdout).toContain("EVIDENCE_VALIDATED_ONLY");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "response.redacted.json"), "utf8"))).toEqual({ present: false });
+    expect(readFileSync(join(fixture.bundle, "commands.redacted.txt"), "utf8")).toContain("pnpm install");
+    expect(readFileSync(join(fixture.bundle, "stderr.redacted.txt"), "utf8")).toMatch(/failed|timed out/);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("NO_MATCHES");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"))).toMatchObject({
+      status: "EVIDENCE_VALIDATED_ONLY",
+      probe_outcome: terminal === "failure" ? "reported_failure" : "reported_timeout",
+      first_success_elapsed_ms: null,
+      finding_count: terminal === "failure" ? 1 : 0,
+      ok: false,
+      qualifies_for_real_gate: false,
+      mechanics_validated: true,
+      real_gate: { status: "blocked_untrusted_attestation" },
+    });
+  });
+
+  it("makes successful verification and corrected retries converge", () => {
+    const repeated = makeFixture();
+    expect(prepare(repeated).status).toBe(0);
+    writeSuccessfulEvidence(repeated);
+    expect(verify(repeated).status).toBe(0);
+    const stableFiles = [
+      "hash-manifest-a.json",
+      "hash-manifest-b.json",
+      "determinism.diff",
+      "response.redacted.json",
+      "commands.redacted.txt",
+      "stdout.redacted.txt",
+      "stderr.redacted.txt",
+      "secret-scan.txt",
+    ];
+    const first = Object.fromEntries(stableFiles.map((name) => [name, readFileSync(join(repeated.bundle, name), "utf8")]));
+    expect(verify(repeated).status).toBe(0);
+    const second = Object.fromEntries(stableFiles.map((name) => [name, readFileSync(join(repeated.bundle, name), "utf8")]));
+    expect(second).toEqual(first);
+    expect(JSON.parse(readFileSync(join(repeated.bundle, "result.json"), "utf8"))).toMatchObject({
+      mechanics_validated: true,
+      observations: { current_trees_identical_at_verify: true },
+    });
+
+    writeFileSync(join(repeated.consumer, "leak-after-success.txt"), TOKEN);
+    expect(verify(repeated).status).not.toBe(0);
+    expect(JSON.parse(readFileSync(join(repeated.bundle, "response.redacted.json"), "utf8"))).toMatchObject({
+      present: false,
+      status: "NOT_RUN",
+    });
+    for (const name of ["commands.redacted.txt", "stdout.redacted.txt", "stderr.redacted.txt"]) {
+      expect(readFileSync(join(repeated.bundle, name), "utf8")).toContain("NOT_RUN");
+    }
+    expect(JSON.parse(readFileSync(join(repeated.bundle, "hash-manifest-a.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(repeated.bundle, "hash-manifest-b.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(repeated.bundle, "determinism.diff"), "utf8"))).toEqual([]);
+    unlinkSync(join(repeated.consumer, "leak-after-success.txt"));
+    expect(verify(repeated).status).toBe(0);
+    expect(JSON.parse(readFileSync(join(repeated.bundle, "response.redacted.json"), "utf8"))).toMatchObject({
+      present: true,
+    });
+
+    const corrected = makeFixture();
+    expect(prepare(corrected).status).toBe(0);
+    writeSuccessfulEvidence(corrected);
+    const leak = join(corrected.consumer, "leak.txt");
+    writeFileSync(leak, TOKEN);
+    expect(verify(corrected).status).not.toBe(0);
+    expect(JSON.parse(readFileSync(join(corrected.bundle, "result.json"), "utf8"))).toMatchObject({ mechanics_validated: false });
+    unlinkSync(leak);
+    const retried = verify(corrected);
+    expect(retried.status, retried.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(join(corrected.bundle, "result.json"), "utf8"))).toMatchObject({ mechanics_validated: true });
+  });
+
+  it("invalidates prior success before parsing mutable evidence", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    expect(verify(fixture).status).toBe(0);
+    const eventsPath = join(fixture.bundle, "events.jsonl");
+    const validEvents = readFileSync(eventsPath, "utf8");
+    writeFileSync(eventsPath, "{}\n");
+    writeFileSync(join(fixture.consumer, "leak.txt"), TOKEN);
+
+    const rejected = verify(fixture);
+
+    expect(rejected.status).not.toBe(0);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"))).toMatchObject({
+      status: "VERIFICATION_INCOMPLETE",
+      ok: false,
+      mechanics_validated: false,
+    });
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("NOT_RUN");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "hash-manifest-a.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "hash-manifest-b.json"), "utf8"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toEqual([]);
+    writeFileSync(eventsPath, validEvents);
+    unlinkSync(join(fixture.consumer, "leak.txt"));
+    expect(verify(fixture).status).toBe(0);
+  });
+
+  it("captures current kit trees after consuming the caller response", async () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const child = spawn(process.execPath, [
+      SCRIPT,
+      "verify",
+      "--bundle", fixture.bundle,
+      "--kit-a", fixture.kitA,
+      "--kit-b", fixture.kitB,
+      "--consumer", fixture.consumer,
+    ], {
+      env: { ...process.env, PROBE_API_TOKEN: TOKEN },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stderr = "";
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 300));
+    writeFileSync(join(fixture.kitA, "sdk.ts"), "changed while stdin was held open\n");
+    child.stdin.end("{}\n");
+    const status = await new Promise<number | null>((resolveClose, reject) => {
+      child.once("error", reject);
+      child.once("close", resolveClose);
+    });
+
+    expect(status, stderr).not.toBe(0);
+    expect(stderr).toContain("current kit trees differ");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"))).toMatchObject({
+      mechanics_validated: false,
+      observations: { current_trees_identical_at_verify: false },
+    });
+  });
+
+  it("binds event runtime to language and call URLs to the configured base path", () => {
+    for (const mutation of ["runtime", "oracle", "query"] as const) {
+      const fixture = makeFixture();
+      expect(prepare(fixture).status).toBe(0);
+      writeSuccessfulEvidence(fixture);
+      const eventPath = join(fixture.bundle, "events.jsonl");
+      const events = readFileSync(eventPath, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      if (mutation === "runtime") events[1].runtime = "python";
+      else if (mutation === "oracle") events.at(-1).oracle_url = "https://sandbox.example.test/v10/resources";
+      else events.at(-1).oracle_url = "https://sandbox.example.test/v1/resources?api_key=customer-secret";
+      writeFileSync(eventPath, `${events.map((event) => JSON.stringify(event)).join("\n")}\n`);
+      const result = verify(fixture);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(/runtime must be node|outside the configured base path/);
+    }
+  });
+
+  it("reports added, removed, and changed files between generations", () => {
+    const cases = [
+      ["added", (fixture: Fixture) => writeFileSync(join(fixture.kitB, "added.txt"), "new")],
+      ["removed", (fixture: Fixture) => writeFileSync(join(fixture.kitA, "only-a.txt"), "old")],
+      ["changed", (fixture: Fixture) => writeFileSync(join(fixture.kitB, "sdk.ts"), "changed\n")],
+    ] as const;
+    for (const [change, mutate] of cases) {
+      const fixture = makeFixture();
+      mutate(fixture);
+      const result = prepare(fixture);
+      expect(result.status).not.toBe(0);
+      expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toContainEqual(
+        expect.objectContaining({ change }),
+      );
+    }
+  });
+
+  it("recomputes both current kit trees instead of trusting forged derived artifacts", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    for (const name of ["hash-manifest-a.json", "hash-manifest-b.json", "determinism.diff"]) {
+      writeFileSync(join(fixture.bundle, name), "[]\n");
+    }
+    writeFileSync(join(fixture.kitA, "sdk.ts"), "agent hand edit\n");
+    const result = verify(fixture);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("current kit trees differ");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "hash-manifest-a.json"), "utf8"))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: "sdk.ts" })]),
+    );
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toContainEqual({
+      path: "sdk.ts",
+      change: "changed",
+    });
+    const finalResult = JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"));
+    expect(finalResult).toMatchObject({
+      ok: false,
+      qualifies_for_real_gate: false,
+      mechanics_validated: false,
+      observations: { current_trees_identical_at_verify: false },
+      real_gate: { status: "blocked_untrusted_attestation" },
+    });
+    expect(finalResult.observations).not.toHaveProperty("generated_tree_unchanged_after_probe");
+    expect(finalResult.observations).not.toHaveProperty("input_trees_identical");
+  });
+
+  it("rejects unsafe roots and non-empty output before preparing evidence", () => {
+    const nonEmpty = makeFixture();
+    writeFileSync(join(nonEmpty.bundle, "keep.txt"), "do not overwrite");
+    const outputResult = prepare(nonEmpty);
+    expect(outputResult.status).not.toBe(0);
+    expect(outputResult.stderr).toContain("output directory must be empty");
+    expect(readFileSync(join(nonEmpty.bundle, "keep.txt"), "utf8")).toBe("do not overwrite");
+
+    const nonFreshConsumer = makeFixture();
+    writeFileSync(join(nonFreshConsumer.consumer, "existing.txt"), "not fresh");
+    const consumerResult = prepare(nonFreshConsumer);
+    expect(consumerResult.status).not.toBe(0);
+    expect(consumerResult.stderr).toContain("consumer directory must be fresh and empty");
+
+    const symlinked = makeFixture();
+    const link = join(symlinked.root, "kit-link");
+    symlinkSync(symlinked.kitA, link);
+    const unsafe = runScript([
+      "prepare", "--kit-a", link, "--kit-b", symlinked.kitB, "--consumer", symlinked.consumer,
+      "--out", symlinked.bundle, "--run", symlinked.runInput,
+    ]);
+    expect(unsafe.status).not.toBe(0);
+    expect(unsafe.stderr).toContain("must not be a symlink");
+  });
+
+  it("scans real pnpm and Python virtualenv install trees without following their symlinks", () => {
+    const fixture = makeFixture();
+    for (const kit of [fixture.kitA, fixture.kitB]) {
+      writeFileSync(join(kit, "package.json"), JSON.stringify({
+        name: "lockstep-probe-kit",
+        version: "1.0.0",
+        type: "module",
+        bin: { probe: "bin.mjs" },
+        author: "maintainer@example.test",
+      }));
+      writeFileSync(join(kit, "bin.mjs"), "#!/usr/bin/env node\n");
+    }
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const packed = spawnSync("pnpm", ["pack", "--pack-destination", fixture.root], {
+      cwd: fixture.kitA,
+      encoding: "utf8",
+    });
+    expect(packed.status, packed.stderr).toBe(0);
+    const tarball = join(fixture.root, "lockstep-probe-kit-1.0.0.tgz");
+    const installed = spawnSync("pnpm", ["add", "--offline", "--ignore-scripts", tarball], {
+      cwd: fixture.consumer,
+      encoding: "utf8",
+    });
+    expect(installed.status, installed.stderr).toBe(0);
+    const virtualenv = spawnSync("python3", ["-m", "venv", "--without-pip", join(fixture.consumer, ".venv")], {
+      encoding: "utf8",
+    });
+    expect(virtualenv.status, virtualenv.stderr).toBe(0);
+
+    const verified = verify(fixture);
+
+    expect(verified.status, verified.stderr).toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("NO_MATCHES");
+  });
+
+  it("hashes link payloads and entry modes without traversing escaping or cyclic targets", () => {
+    const cases = [
+      ["retargeted symlink", "client-link", (fixture: Fixture) => {
+        for (const kit of [fixture.kitA, fixture.kitB]) symlinkSync("sdk.ts", join(kit, "client-link"));
+        expect(prepare(fixture).status).toBe(0);
+        unlinkSync(join(fixture.kitA, "client-link"));
+        symlinkSync("sdk.py", join(fixture.kitA, "client-link"));
+      }],
+      ["link replaced by a regular file", "client-link", (fixture: Fixture) => {
+        for (const kit of [fixture.kitA, fixture.kitB]) symlinkSync("sdk.ts", join(kit, "client-link"));
+        expect(prepare(fixture).status).toBe(0);
+        unlinkSync(join(fixture.kitA, "client-link"));
+        writeFileSync(join(fixture.kitA, "client-link"), "sdk.ts");
+      }],
+      ["file mode changed", "sdk.ts", (fixture: Fixture) => {
+        expect(prepare(fixture).status).toBe(0);
+        chmodSync(join(fixture.kitA, "sdk.ts"), 0o600);
+      }],
+    ] as const;
+    for (const [_name, path, mutate] of cases) {
+      const fixture = makeFixture();
+      mutate(fixture);
+      writeSuccessfulEvidence(fixture);
+      const result = verify(fixture);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain("current kit trees differ");
+      expect(JSON.parse(readFileSync(join(fixture.bundle, "determinism.diff"), "utf8"))).toContainEqual({
+        path,
+        change: "changed",
+      });
+    }
+
+    const safeCycle = makeFixture();
+    for (const kit of [safeCycle.kitA, safeCycle.kitB]) {
+      symlinkSync("cycle-b", join(kit, "cycle-a"));
+      symlinkSync("cycle-a", join(kit, "cycle-b"));
+      symlinkSync("../../outside", join(kit, "escaping-link"));
+    }
+    expect(prepare(safeCycle).status).toBe(0);
+    writeSuccessfulEvidence(safeCycle);
+    expect(verify(safeCycle).status).toBe(0);
+  });
+
+  it("fails closed on invalid run, event, and finding structures and at exactly 15 minutes", () => {
+    const invalidRun = makeFixture();
+    writeFileSync(invalidRun.runInput, JSON.stringify({
+      run_id: "bad-run",
+      language: "go",
+      human_hints: 1,
+      generator_commit: "not-a-commit",
+      spec_sha256: SPEC_SHA256,
+      config_sha256: CONFIG_SHA256,
+      oracle: { kind: "independent", base_url: "http://not-secure.test" },
+    }));
+    expect(prepare(invalidRun).status).not.toBe(0);
+
+    const invalidEvent = makeFixture();
+    expect(prepare(invalidEvent).status).toBe(0);
+    const invalidEventRun = JSON.parse(readFileSync(join(invalidEvent.bundle, "prepared-run.json"), "utf8")) as ProbeRun;
+    writeFileSync(join(invalidEvent.bundle, "events.jsonl"), `${JSON.stringify({
+      schema_version: 1,
+      run_id: invalidEventRun.run_id,
+      seq: 2,
+      stage: "setup",
+      kind: "file_read",
+      runtime: "node",
+      at_utc: invalidEventRun.started_at_utc,
+      elapsed_ms: 0,
+      path: "README.md",
+    })}\n`);
+    const invalidEventResult = verify(invalidEvent);
+    expect(invalidEventResult.status).not.toBe(0);
+    expect(invalidEventResult.stderr).toContain("contiguous seq 1");
+
+    const prematureTimeout = makeFixture();
+    expect(prepare(prematureTimeout).status).toBe(0);
+    writeTerminalEvidence(prematureTimeout, "timeout");
+    const prematureRun = JSON.parse(readFileSync(join(prematureTimeout.bundle, "prepared-run.json"), "utf8")) as ProbeRun;
+    const prematureEvents = readEvents(prematureTimeout);
+    const prematureTimeoutEvent = prematureEvents[2];
+    if (!prematureTimeoutEvent) throw new Error("expected timeout event");
+    prematureTimeoutEvent.elapsed_ms = 1_001;
+    prematureTimeoutEvent.at_utc = new Date(Date.parse(prematureRun.started_at_utc) + 1_001).toISOString();
+    writeFileSync(
+      join(prematureTimeout.bundle, "events.jsonl"),
+      `${prematureEvents.map((event) => JSON.stringify(event)).join("\n")}\n`,
+    );
+    const prematureResult = verify(prematureTimeout);
+    expect(prematureResult.status).not.toBe(0);
+    expect(prematureResult.stderr).toContain("invalid timeout");
+
+    const invalidFinding = makeFixture();
+    expect(prepare(invalidFinding).status).toBe(0);
+    writeSuccessfulEvidence(invalidFinding);
+    writeFileSync(join(invalidFinding.bundle, "findings.json"), "[{\"finding_id\":\"incomplete\"}]\n");
+    const findingResult = verify(invalidFinding);
+    expect(findingResult.status).not.toBe(0);
+    expect(findingResult.stderr).toContain("wrong run_id");
+
+    const timedOut = makeFixture();
+    expect(prepare(timedOut).status).toBe(0);
+    writeSuccessfulEvidence(timedOut, 900_000);
+    const timeoutResult = verify(timedOut);
+    expect(timeoutResult.status, timeoutResult.stderr).toBe(0);
+    expect(timeoutResult.stdout).toContain("EVIDENCE_VALIDATED_ONLY");
+    expect(JSON.parse(readFileSync(join(timedOut.bundle, "result.json"), "utf8"))).toMatchObject({
+      ok: false,
+      qualifies_for_real_gate: false,
+      observations: { reported_under_15_minutes: false },
+      real_gate: { status: "blocked_untrusted_attestation" },
+    });
+  });
+
+  it("rejects oversized structured event and response inputs before parsing them", () => {
+    const oversizedEvents = makeFixture();
+    expect(prepare(oversizedEvents).status).toBe(0);
+    writeFileSync(join(oversizedEvents.bundle, "events.jsonl"), "x".repeat((1024 * 1024) + 1));
+    const eventsResult = verify(oversizedEvents);
+    expect(eventsResult.status).not.toBe(0);
+    expect(eventsResult.stderr).toContain("events.jsonl exceeds the 1048576-byte limit");
+    expect(JSON.parse(readFileSync(join(oversizedEvents.bundle, "result.json"), "utf8"))).toMatchObject({
+      status: "VERIFICATION_INCOMPLETE",
+      mechanics_validated: false,
+    });
+
+    const oversizedResponse = makeFixture();
+    expect(prepare(oversizedResponse).status).toBe(0);
+    writeSuccessfulEvidence(oversizedResponse);
+    const responseResult = verify(oversizedResponse, [], JSON.stringify("x".repeat(1024 * 1024)));
+    expect(responseResult.status).not.toBe(0);
+    expect(responseResult.stderr).toContain("stdin response exceeds the 1048576-byte limit");
+    expect(JSON.parse(readFileSync(join(oversizedResponse.bundle, "response.redacted.json"), "utf8"))).toMatchObject({
+      present: false,
+      status: "NOT_RUN",
+    });
+  });
+
+  it("retains proposed findings but rejects mutable status, wrong severity, and unsafe or missing refs", () => {
+    const valid = makeFixture();
+    expect(prepare(valid).status).toBe(0);
+    writeSuccessfulEvidence(valid);
+    writeFinding(valid);
+    const validResult = verify(valid);
+    expect(validResult.status, validResult.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(join(valid.bundle, "result.json"), "utf8"))).toMatchObject({ finding_count: 1 });
+
+    for (const overrides of [
+      { status: "accepted" },
+      { severity: "high" },
+      { oracle: "independent" },
+      { stdout_ref: "../outside.txt" },
+      { file_ref: "missing.json" },
+    ]) {
+      const fixture = makeFixture();
+      expect(prepare(fixture).status).toBe(0);
+      writeSuccessfulEvidence(fixture);
+      writeFinding(fixture, overrides);
+      const result = verify(fixture);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(
+        /status must remain proposed|invalid severity|exact configured oracle base URL|safe relative bundle path|must exist inside/,
+      );
+    }
+  });
+
+  it("requires unique failure and retry links to unique structured findings", () => {
+    const missing = makeFixture();
+    expect(prepare(missing).status).toBe(0);
+    writeTerminalEvidence(missing, "failure");
+    writeFileSync(join(missing.bundle, "findings.json"), "[]\n");
+    const missingResult = verify(missing, [], "");
+    expect(missingResult.status).not.toBe(0);
+    expect(missingResult.stderr).toContain("references a missing finding_id");
+
+    const duplicateLink = makeFixture();
+    expect(prepare(duplicateLink).status).toBe(0);
+    writeTerminalEvidence(duplicateLink, "failure");
+    const path = join(duplicateLink.bundle, "events.jsonl");
+    const events = readFileSync(path, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    const failure = events.at(-1);
+    failure.seq = 4;
+    events.splice(2, 0, {
+      ...failure,
+      seq: 3,
+      kind: "retry",
+      elapsed_ms: 1_500,
+      at_utc: new Date(Date.parse(failure.at_utc) - 500).toISOString(),
+      reason_redacted: "retrying install",
+      message_redacted: undefined,
+    });
+    writeFileSync(path, `${events.map((event) => JSON.stringify(event)).join("\n")}\n`);
+    const duplicateLinkResult = verify(duplicateLink, [], "");
+    expect(duplicateLinkResult.status).not.toBe(0);
+    expect(duplicateLinkResult.stderr).toContain("must be unique per event");
+
+    const duplicateFinding = makeFixture();
+    expect(prepare(duplicateFinding).status).toBe(0);
+    writeTerminalEvidence(duplicateFinding, "failure");
+    const findingsPath = join(duplicateFinding.bundle, "findings.json");
+    const findings = JSON.parse(readFileSync(findingsPath, "utf8"));
+    writeFileSync(findingsPath, `${JSON.stringify([findings[0], findings[0]])}\n`);
+    const duplicateFindingResult = verify(duplicateFinding, [], "");
+    expect(duplicateFindingResult.status).not.toBe(0);
+    expect(duplicateFindingResult.stderr).toContain("duplicates finding_id");
+  });
+
+  it.each([
+    ["exact token in bundle", "bundle", TOKEN],
+    ["base64 token in kit", "kit", Buffer.from(TOKEN).toString("base64")],
+    ["hex token in consumer", "consumer", Buffer.from(TOKEN).toString("hex")],
+    ["known secret pattern", "consumer", "ghp_1234567890abcdefghijklmnop"],
+  ])("fails the secret scan for %s", (_name, target, leaked) => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const root = target === "bundle" ? fixture.bundle : target === "kit" ? fixture.kitA : fixture.consumer;
+    writeFileSync(join(root, "leak.txt"), leaked);
+    const result = verify(fixture);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("secret scan failed");
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("FAIL");
+    expect(JSON.parse(readFileSync(join(fixture.bundle, "result.json"), "utf8"))).toMatchObject({
+      ok: false,
+      qualifies_for_real_gate: false,
+      mechanics_validated: false,
+      observations: { configured_token_and_credential_patterns_absent: false },
+    });
+  });
+
+  it("detects configured tokens split across scan chunks", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const prefix = Buffer.alloc((64 * 1024) - 5, "x");
+    writeFileSync(join(fixture.consumer, "chunked.bin"), Buffer.concat([prefix, Buffer.from(TOKEN)]));
+
+    const rejected = verify(fixture);
+
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("exact in content");
+  });
+
+  it("scans regular-file names without persisting a token-bearing path", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    writeFileSync(join(fixture.consumer, TOKEN), "safe contents\n");
+
+    const result = verify(fixture);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("secret scan failed");
+    const report = readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8");
+    expect(report).toContain("exact in path");
+    expect(report).not.toContain(TOKEN);
+    expect(readFileSync(join(fixture.bundle, "result.json"), "utf8")).not.toContain(TOKEN);
+  });
+
+  it("scans caller-overwritable derived outputs before replacing them", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    writeFileSync(join(fixture.bundle, "hash-manifest-a.json"), TOKEN);
+
+    const rejected = verify(fixture);
+
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toContain("secret scan failed");
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("exact in content");
+    expect(readFileSync(join(fixture.bundle, "result.json"), "utf8")).not.toContain(TOKEN);
+  });
+
+  it("omits caller metadata from the result when the secret scan fails", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const runPath = join(fixture.bundle, "prepared-run.json");
+    const run = JSON.parse(readFileSync(runPath, "utf8"));
+    run.run_id = TOKEN;
+    writeFileSync(runPath, `${JSON.stringify(run)}\n`);
+    const eventsPath = join(fixture.bundle, "events.jsonl");
+    const events = readFileSync(eventsPath, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    for (const event of events) event.run_id = TOKEN;
+    writeFileSync(eventsPath, `${events.map((event) => JSON.stringify(event)).join("\n")}\n`);
+
+    const rejected = verify(fixture);
+
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).not.toContain(TOKEN);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).not.toContain(TOKEN);
+    const result = readFileSync(join(fixture.bundle, "result.json"), "utf8");
+    expect(result).not.toContain(TOKEN);
+    expect(JSON.parse(result)).toMatchObject({
+      mechanics_validated: false,
+      observations: { configured_token_and_credential_patterns_absent: false },
+    });
+  });
+
+  it("detects a form-encoded configured token that URL encoding leaves untouched", () => {
+    const quotedToken = "probe-secret-'quote-123456789";
+    const formEncoded = new URLSearchParams([["t", quotedToken]]).toString().slice(2);
+    expect(formEncoded).toContain("%27");
+    expect(encodeURIComponent(quotedToken)).not.toContain("%27");
+    const fixture = makeFixture();
+    expect(prepare(fixture, quotedToken).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    writeFileSync(join(fixture.consumer, "form-post.log"), `body=t=${formEncoded}\n`);
+
+    const rejected = verify(fixture, [], "{}", quotedToken);
+
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("form-urlencoded in content");
+  });
+
+  it("detects a long JWT that crosses a 64 KiB scan chunk boundary", () => {
+    const fixture = makeFixture();
+    expect(prepare(fixture).status).toBe(0);
+    writeSuccessfulEvidence(fixture);
+    const jwt = `eyJ${"a".repeat(500)}.${"b".repeat(500)}.${"c".repeat(500)}`;
+    const prefix = "x".repeat((64 * 1024) - 401);
+    writeFileSync(join(fixture.consumer, "big.log"), `${prefix} ${jwt}\n`);
+
+    const rejected = verify(fixture);
+
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(fixture.bundle, "secret-scan.txt"), "utf8")).toContain("jwt in content");
+  });
+
+  it("detects a JSON-escaped configured token but permits ordinary email metadata", () => {
+    const escapedToken = "probe-secret-\"quoted\\value-123456789";
+    const escaped = makeFixture();
+    expect(prepare(escaped, escapedToken).status).toBe(0);
+    writeSuccessfulEvidence(escaped);
+    writeFileSync(join(escaped.consumer, "escaped.json"), JSON.stringify({ value: escapedToken }));
+    const rejected = verify(escaped, [], "{}", escapedToken);
+    expect(rejected.status).not.toBe(0);
+    expect(readFileSync(join(escaped.bundle, "secret-scan.txt"), "utf8")).toContain("json-escaped in content");
+
+    const email = makeFixture();
+    expect(prepare(email).status).toBe(0);
+    writeSuccessfulEvidence(email);
+    writeFileSync(join(email.consumer, "package.json"), JSON.stringify({ private: true, author: "person@example.test" }));
+    const accepted = verify(email);
+    expect(accepted.status, accepted.stderr).toBe(0);
+    expect(readFileSync(join(email.bundle, "secret-scan.txt"), "utf8")).toContain("NO_MATCHES");
+  });
+});
