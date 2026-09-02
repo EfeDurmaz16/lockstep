@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info:
+  title: Amadeus Required Inputs
+  version: "1"
+servers:
+  - url: https://example.com
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+paths:
+  /shopping/flight-offers:
+    get:
+      operationId: getFlightOffers
+      parameters:
+        - in: query
+          name: originLocationCode
+          required: true
+          example: SYD
+          schema: { type: string }
+        - in: query
+          name: destinationLocationCode
+          required: true
+          example: BKK
+          schema: { type: string }
+        - in: query
+          name: departureDate
+          required: true
+          example: "2021-02-01"
+          schema: { type: string, format: date }
+        - in: query
+          name: adults
+          required: true
+          schema: { type: integer, default: 1 }
+        - in: header
+          name: X-HTTP-Method-Override
+          required: true
+          schema: { type: string, default: GET }
+      responses:
+        "200":
+          description: offers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+    post:
+      operationId: createFlightOffer
+      parameters:
+        - in: header
+          name: X-HTTP-Method-Override
+          required: true
+          schema: { type: string, default: POST }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source: { type: string }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+  /profiles:
+    get:
+      operationId: listProfiles
+      parameters:
+        - in: cookie
+          name: tenant
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
