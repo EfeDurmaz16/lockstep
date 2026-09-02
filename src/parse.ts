@@ -18,7 +18,7 @@ import type {
   Webhook,
   WebhookSignature,
 } from "./ir.js";
-import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
+import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
@@ -884,6 +884,8 @@ export function parseOpenApi(
       singular: singularize(resName),
       operations: [],
     };
+    const dispatchQuery = constantParams(item.queryParams);
+    const dispatchHeaders = constantParams(item.headerParams);
     resource.operations.push({
       id: asString(item.op.operationId, `${resName}_${item.kind}_${index + 1}`),
       idAuthored: Boolean(asString(item.op.operationId)),
@@ -892,9 +894,21 @@ export function parseOpenApi(
       method: item.method,
       path: item.path,
       pathParams: item.pathParams,
-      queryParams: item.queryParams,
-      headerParams: item.headerParams,
+      // A required param with a one-value enum is how a query-protocol API names
+      // the operation on the wire (AWS keys Action in the query and X-Amz-Target
+      // in a header). It is a constant, not an input: the transport sends it and
+      // the caller never sees it, so it leaves the param lists here.
+      queryParams: item.queryParams.filter((param) => !(param.name in dispatchQuery)),
+      headerParams: item.headerParams.filter((param) => !(param.name in dispatchHeaders)),
       cookieParams: item.cookieParams,
+      ...(Object.keys(dispatchQuery).length || Object.keys(dispatchHeaders).length
+        ? {
+          dispatch: {
+            ...(Object.keys(dispatchQuery).length ? { query: dispatchQuery } : {}),
+            ...(Object.keys(dispatchHeaders).length ? { headers: dispatchHeaders } : {}),
+          },
+        }
+        : {}),
       body: item.body,
       bodyRequired: item.bodyRequired,
       bodyEncoding: item.bodyEncoding,
@@ -915,6 +929,41 @@ export function parseOpenApi(
     });
     grouped.set(resName, resource);
   });
+
+  // Two operations that produce the same request are not addressable: a client
+  // calling either one sends identical bytes, so no generated surface and no
+  // conformance run can tell them apart. The apis.guru conversions of the AWS
+  // query protocol hide the identity in a URL fragment the wire never carries,
+  // and stripping it collapses a whole service onto one method and path. Where a
+  // wire constant separates them the pair is fine; where nothing does, refuse
+  // both rather than ship a client that cannot mean what it says.
+  for (const resource of grouped.values()) {
+    const seen = new Map<string, Operation[]>();
+    for (const op of resource.operations) {
+      const dispatch = dispatchParams(op);
+      const key = [
+        op.method,
+        op.path,
+        JSON.stringify(Object.entries(dispatch.query).sort()),
+        JSON.stringify(Object.entries(dispatch.headers).sort()),
+      ].join(" ");
+      seen.set(key, [...(seen.get(key) ?? []), op]);
+    }
+    const unaddressable = new Set<Operation>();
+    for (const group of seen.values()) {
+      if (group.length < 2) continue;
+      const ids = group.map((op) => op.id).sort();
+      for (const op of group) {
+        unaddressable.add(op);
+        omitted.push({
+          method: op.method,
+          path: op.path,
+          reason: `operation is not addressable: it sends the same request as ${ids.filter((id) => id !== op.id).join(", ")}, and no parameter distinguishes them`,
+        });
+      }
+    }
+    if (unaddressable.size) resource.operations = resource.operations.filter((op) => !unaddressable.has(op));
+  }
 
   // `auth` and `authScheme` are the pre-authority compatibility projection.
   // The declared-schemes-without-security fallback above already picked the

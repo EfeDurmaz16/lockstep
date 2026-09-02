@@ -118,6 +118,10 @@ export interface Operation {
   queryParams: Param[];
   headerParams: Param[];
   cookieParams: Param[];
+  /** Required params whose schema admits exactly one value. They identify the
+   *  operation on the wire, so every surface sends them and no caller passes
+   *  them. They are kept out of the param lists: a constant is not an input. */
+  dispatch?: { query?: Record<string, string>; headers?: Record<string, string> };
   body?: Schema;
   /** Whether the caller must supply a request body. False when no body exists. */
   bodyRequired: boolean;

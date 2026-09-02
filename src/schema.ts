@@ -497,12 +497,20 @@ export function declaredArg(param: {
 export function dispatchParams(op: {
   queryParams: { name: string; required?: boolean; schema: Schema }[];
   headerParams: { name: string; required?: boolean; schema: Schema }[];
+  dispatch?: { query?: Record<string, string>; headers?: Record<string, string> };
 }): { query: Record<string, string>; headers: Record<string, string> } {
-  const pick = (params: { name: string; required?: boolean; schema: Schema }[]) =>
-    Object.fromEntries(
-      params
-        .filter((param) => param.required && (param.schema as Schema & { enum?: unknown[] }).enum?.length === 1)
-        .map((param) => [param.name, String((param.schema as Schema & { enum?: unknown[] }).enum![0])]),
-    );
-  return { query: pick(op.queryParams), headers: pick(op.headerParams) };
+  // Parse lifts the constants out of the param lists, so a current IR answers
+  // from `dispatch`. An IR written before that still carries them as params,
+  // and `check --ir` reads those files, so keep deriving as the fallback.
+  if (op.dispatch) return { query: { ...op.dispatch.query }, headers: { ...op.dispatch.headers } };
+  return { query: constantParams(op.queryParams), headers: constantParams(op.headerParams) };
+}
+
+/** A required param whose schema admits exactly one value carries no caller choice. */
+export function constantParams(params: { name: string; required?: boolean; schema: Schema }[]): Record<string, string> {
+  return Object.fromEntries(
+    params
+      .filter((param) => param.required && (param.schema as Schema & { enum?: unknown[] }).enum?.length === 1)
+      .map((param) => [param.name, String((param.schema as Schema & { enum?: unknown[] }).enum![0])]),
+  );
 }

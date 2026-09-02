@@ -1085,3 +1085,25 @@ name on the `alias`. That is why a britbox model exposes `list_2` with `alias="l
 
 The suffix is unconditional. Skipping it for a name that already ends in `Type` would
 reopen exactly the collision it closes.
+
+## A wire constant is not an input, and two operations may not send the same request (2026-09-02)
+
+The first full corpus run modeled 788 operations across 24 specs that no client can
+tell apart. The apis.guru conversions of the AWS query protocol carry the operation
+identity in a URL fragment, `/#Action=AttachInstances`, and a fragment never reaches
+the wire. Stripping it collapsed a whole service onto one `GET /`: 72 generated
+methods, one shared params type, and a client that sent no `Action` at all. Every one
+of them passed the four claims, because the reference server answered them all.
+
+Each of those operations does declare its identity: a required parameter whose schema
+is a one-value enum, `Action` in the query or `X-Amz-Target` in a header. That is a
+constant, not a caller input, so parse now lifts it out of `queryParams` and
+`headerParams` into `Operation.dispatch`. The caller cannot pass it, cannot forget it,
+and cannot override it: every generated surface spreads the constants last over
+whatever the caller supplied. The reference server already routed on them.
+
+After the constants are applied, two operations that still produce the same method,
+path, and constants are refused. Both are recorded in `omitted` naming the other, and
+neither reaches a kit. A client that cannot say which operation it is calling is worse
+than a missing method, and the four claims cannot prove anything about a request that
+two operations share.

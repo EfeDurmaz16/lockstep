@@ -1477,6 +1477,35 @@ function gqlOptionalBody(op: Operation): boolean {
   return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
 }
 
+/** The wire constants that name an operation, spread over whatever the caller
+ *  passed so a caller can never drop or override them. */
+/** Python mirror of `tsWireArgs`: the constants win over anything the caller passed. */
+function pyWireArgs(op: Operation): { query: string; headers: string } {
+  const dispatch = dispatchParams(op);
+  const literal = (constants: Record<string, string>): string =>
+    `{${Object.entries(constants).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(", ")}}`;
+  const merge = (constants: Record<string, string>, has: boolean, name: string): string => {
+    if (!Object.keys(constants).length) return has ? name : "None";
+    return has ? `{**(${name} or {}), **${literal(constants)}}` : literal(constants);
+  };
+  return {
+    query: merge(dispatch.query, op.queryParams.length > 0, "query"),
+    headers: merge(dispatch.headers, op.headerParams.length > 0, "headers"),
+  };
+}
+
+function tsWireArgs(op: Operation): { query: string; headers: string } {
+  const dispatch = dispatchParams(op);
+  const merge = (constants: Record<string, string>, has: boolean, name: string): string => {
+    if (!Object.keys(constants).length) return has ? name : "undefined";
+    return has ? `{ ...${name}, ...${JSON.stringify(constants)} }` : JSON.stringify(constants);
+  };
+  return {
+    query: merge(dispatch.query, op.queryParams.length > 0, "query"),
+    headers: merge(dispatch.headers, op.headerParams.length > 0, "headers"),
+  };
+}
+
 function tsOpContract(
   op: Operation,
   sanitize: boolean,
@@ -2553,8 +2582,9 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
-      const queryArg = op.queryParams.length ? "query" : "undefined";
-      const headerArg = op.headerParams.length ? "headers" : "undefined";
+      const wire = tsWireArgs(op);
+      const queryArg = wire.query;
+      const headerArg = wire.headers;
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       const paramFields = contract.pathNames.join(", ");
       const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
@@ -2599,8 +2629,9 @@ ${bodyLines}
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const pathExpr = interpolatePath(op.path, contract.pathNameMap, sanitize);
       const bodyArg = op.body ? "body" : "undefined";
-      const queryArg = op.queryParams.length ? "query" : "undefined";
-      const headerArg = op.headerParams.length ? "headers" : "undefined";
+      const wire = tsWireArgs(op);
+      const queryArg = wire.query;
+      const headerArg = wire.headers;
       const cookieArg = op.cookieParams.length ? "cookies" : "undefined";
       return `  async ${streamManagerIds.get(op)!}(${contract.params}): Promise<SSEStream<unknown>> {
     const params = { ${contract.pathNames.join(", ")} } as Record<string, string | number | boolean>;
@@ -4006,14 +4037,15 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
 `
           : "";
         const bodyArg = op.body ? "body" : "None";
-        const queryArg = op.queryParams.length ? "query" : "None";
+        const pyWire = pyWireArgs(op);
+        const queryArg = pyWire.query;
         args.push(
           `max_retries: ${opt("int")} = None`,
           `timeout: ${opt("float")} = None`,
           `idempotency_key: ${opt("str")} = None`,
           ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
         );
-        const extraArgs = `, ${op.headerParams.length ? "headers" : "None"}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
+        const extraArgs = `, ${pyWire.headers}, ${op.cookieParams.length ? "cookies" : "None"}, max_retries, timeout, idempotency_key${op.stream ? ", last_event_id" : ""}`;
         const def = asyncMode ? "async def" : "def";
         const call = asyncMode ? "await self._arequest" : "self._request";
         const pyRet = op.stream ? "list[object]" : pyType(op.success, typeAliases, false, pep604, false, undefined, pyHoist(op, opAlias, "Response"));
