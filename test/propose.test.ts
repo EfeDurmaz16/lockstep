@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ApiIR, Operation, Resource } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
-import { coverageOf, proposeScenarios, proposedYaml } from "../src/propose.js";
+import { coverageOf, proposeScenarios, proposedYaml, scenarioInputGaps } from "../src/propose.js";
 
 function wideApi(count: number): ApiIR {
   const resources: Resource[] = [];
@@ -102,7 +102,325 @@ describe("propose", () => {
     expect(proposed.some((item) => item.reason === "pagination")).toBe(true);
     expect(proposed.some((item) => item.reason === "lifecycle")).toBe(true);
     expect(proposed.some((item) => item.needsHuman.includes("path.id") || item.needsHuman.includes("body"))).toBe(true);
-    expect(proposedYaml(ir)).toContain("TODO_");
+    expect(proposedYaml(ir)).toContain("Needs human: body");
+    expect(proposedYaml(ir)).not.toContain("TODO_");
+    const pagination = proposed.find((item) => item.reason === "pagination");
+    expect(pagination?.needsHuman).toEqual([]);
+    expect(pagination?.steps).toHaveLength(1);
+    expect(pagination?.steps[0]?.walkPages).toBe(3);
+  });
+
+  it("fills Amadeus-style required hints and blocks unresolved cookies", () => {
+    const ir = parseOpenApi(
+      "amadeus-required-inputs",
+      readFileSync(resolve("test/fixtures/amadeus-required-inputs.yaml"), "utf8"),
+    );
+    const proposed = proposeScenarios(ir, 20);
+    const expectedQuery = {
+      originLocationCode: "SYD",
+      destinationLocationCode: "BKK",
+      departureDate: "2021-02-01",
+      adults: 1,
+    };
+    for (const name of ["list-flight-offers", "unauthorized-list"]) {
+      const scenario = proposed.find((item) => item.name === name);
+      expect(scenario?.needsHuman).toEqual([]);
+      expect(scenario?.steps[0]).toMatchObject({
+        query: expectedQuery,
+        headers: { "X-HTTP-Method-Override": "GET" },
+      });
+    }
+    const create = proposed.find((item) => item.name === "create-flight-offer");
+    expect(create?.needsHuman).toEqual(["body"]);
+    expect(create?.steps[0]).toMatchObject({
+      headers: { "X-HTTP-Method-Override": "POST" },
+      body: { source: "source_1" },
+    });
+    const profiles = proposed.find((item) => item.name === "list-profiles");
+    expect(profiles?.needsHuman).toEqual(["cookie.tenant"]);
+    expect(profiles?.steps[0]?.cookies).toEqual({ tenant: "TODO_tenant" });
+    expect(profiles ? scenarioInputGaps(ir, profiles) : []).toContain(
+      "list profiles: missing required cookie.tenant",
+    );
+  });
+
+  it("does not let a later resolved input erase an earlier missing input", () => {
+    const ir = parseOpenApi(
+      "step-local-inputs",
+      `openapi: 3.0.3
+info: { title: Step Local Inputs, version: "1" }
+paths:
+  /objects:
+    post:
+      operationId: createObject
+      parameters:
+        - { in: query, name: tenant, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string } }
+  /objects/{id}:
+    get:
+      operationId: getObject
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+        - { in: query, name: tenant, required: true, schema: { type: string, default: known } }
+      responses: { "200": { description: found } }
+`,
+    );
+    const lifecycle = proposeScenarios(ir, 20).find((item) => item.name === "object-lifecycle");
+    expect(lifecycle?.needsHuman).toEqual(["query.tenant"]);
+    expect(lifecycle?.steps[0]?.query).toEqual({ tenant: "TODO_tenant" });
+    expect(lifecycle?.steps[1]?.query).toEqual({ tenant: "known" });
+    expect(lifecycle ? scenarioInputGaps(ir, lifecycle) : []).toContain(
+      "create object: missing required query.tenant",
+    );
+  });
+
+  it("never marks the pager's own required paging input as a human input", () => {
+    const ir = parseOpenApi(
+      "required-pagination",
+      `openapi: 3.0.3
+info: { title: Required Pagination, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { in: query, name: page, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object } }
+`,
+    );
+    const pagination = proposeScenarios(ir, 20).find((item) => item.reason === "pagination");
+    expect(pagination?.steps.map((step) => step.query)).toEqual([{ page: 1 }, { page: 2 }]);
+    expect(pagination?.needsHuman).toEqual([]);
+    expect(scenarioInputGaps(ir, pagination!)).toEqual([]);
+  });
+
+  it("keeps a body pager walk when a captured cursor has the wrong JSON type", () => {
+    const ir = parseOpenApi(
+      "body-cursor-type",
+      `openapi: 3.0.3
+info: { title: Body Cursor Type, version: "1" }
+paths:
+  /items/list:
+    post:
+      operationId: listItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cursor: { type: string }
+                limit: { type: integer }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object } }
+                  next_cursor: { type: integer }
+`,
+    );
+    const pagination = proposeScenarios(ir, 20).find((item) => item.reason === "pagination");
+    expect(pagination?.needsHuman).toEqual([]);
+    expect(pagination?.steps).toHaveLength(1);
+    expect(pagination?.steps[0]?.walkPages).toBe(3);
+    expect(JSON.stringify(pagination)).not.toContain("$cursor");
+  });
+
+  it("uses only schema-valid declared parameter hints", () => {
+    const ir = parseOpenApi(
+      "declared-parameter-types",
+      `openapi: 3.0.3
+info: { title: Declared Parameter Types, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - in: query
+          name: count
+          required: true
+          example: invalid
+          schema: { type: integer, default: 2 }
+        - in: query
+          name: binding
+          required: true
+          example: "$count"
+          schema: { type: integer }
+        - in: query
+          name: score
+          required: true
+          example: .nan
+          schema: { type: number }
+        - in: header
+          name: X-Enabled
+          required: true
+          example: invalid
+          schema: { type: boolean }
+        - in: cookie
+          name: shard
+          required: true
+          example: 1.5
+          schema: { type: integer }
+      responses: { "200": { description: found } }
+`,
+    );
+    const list = proposeScenarios(ir, 20).find((item) => item.reason === "list");
+    expect(list?.steps[0]).toMatchObject({
+      query: { count: 2, binding: "TODO_binding", score: "TODO_score" },
+      headers: { "X-Enabled": "TODO_X-Enabled" },
+      cookies: { shard: "TODO_shard" },
+    });
+    expect(list?.needsHuman).toEqual([
+      "query.binding",
+      "query.score",
+      "header.X-Enabled",
+      "cookie.shard",
+    ]);
+    expect(list ? scenarioInputGaps(ir, list) : []).toEqual([
+      "list items: missing required query.binding",
+      "list items: missing required query.score",
+      "list items: missing required cookie.shard",
+      "list items: missing required header.X-Enabled",
+    ]);
+  });
+
+  it("does not promote missing or incompatible captures", () => {
+    const api = (idSchema: string) => parseOpenApi(
+      `capture-${idSchema}`,
+      `openapi: 3.0.3
+info: { title: Capture Types, version: "1" }
+paths:
+  /items:
+    post:
+      operationId: createItem
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name]
+                properties:
+                  name: { type: string }
+                  ${idSchema === "missing" ? "" : `id: { type: ${idSchema} }`}
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses: { "200": { description: found } }
+`,
+    );
+    for (const ir of [api("string"), api("missing")]) {
+      const lifecycle = proposeScenarios(ir, 20).find((item) => item.name === "item-lifecycle");
+      expect(lifecycle?.steps[1]?.args).toEqual({ id: "$item_id" });
+      expect(lifecycle?.needsHuman).toContain("path.id");
+      expect(lifecycle ? scenarioInputGaps(ir, lifecycle) : []).toContain(
+        "get created item: invalid required path.id",
+      );
+    }
+
+    const enumMismatch = parseOpenApi(
+      "capture-enum-mismatch",
+      `openapi: 3.0.3
+info: { title: Capture Enum Mismatch, version: "1" }
+paths:
+  /items:
+    post:
+      operationId: createItem
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: { id: { type: string, enum: [foo] } }
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, enum: [bar] } }
+      responses: { "200": { description: found } }
+`,
+    );
+    const lifecycle = proposeScenarios(enumMismatch, 20).find((item) => item.name === "item-lifecycle");
+    expect(lifecycle?.needsHuman).toContain("path.id");
+    expect(lifecycle ? scenarioInputGaps(enumMismatch, lifecycle) : []).toContain(
+      "get created item: invalid required path.id",
+    );
+  });
+
+  it("does not promote optional capture paths", () => {
+    const ir = parseOpenApi(
+      "optional-captures",
+      `openapi: 3.0.3
+info: { title: Optional Captures, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { in: query, name: cursor, schema: { type: string } }
+      responses:
+        "200":
+          description: found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                  next_cursor: { type: string }
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses: { "200": { description: found } }
+`,
+    );
+    const fromList = proposeScenarios(ir, 20).find((item) => item.name === "get-item-from-list");
+    expect(fromList?.needsHuman).toContain("path.id");
+    expect(fromList ? scenarioInputGaps(ir, fromList) : []).toContain(
+      "get item from list: invalid required path.id",
+    );
+    const pagination = proposeScenarios(ir, 20).find((item) => item.reason === "pagination");
+    expect(pagination?.needsHuman).toEqual([]);
+    expect(pagination?.steps).toHaveLength(1);
+    expect(pagination?.steps[0]?.walkPages).toBe(3);
   });
 
   it("does not starve retrieve on a 25-resource API at limit 20", () => {
@@ -136,6 +454,58 @@ describe("propose", () => {
     expect(proposed.filter((item) => item.reason === "list").length).toBeLessThan(proposed.length);
     const coverage = coverageOf(ir, proposed);
     expect(coverage.resourcesCovered).toBeGreaterThanOrEqual(3);
+  });
+
+  it("mints the missing-* id in the shape the path param declares", () => {
+    const ir = parseOpenApi(
+      "integer-id",
+      `openapi: 3.0.3
+info: { title: Integer Id, version: "1" }
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: integer } } }
+        "404": { description: missing }
+`,
+    );
+    const missing = proposeScenarios(ir, 20).find((item) => item.name.startsWith("missing-"));
+    // A UUID string normalizes to NaN for an integer param, so the completion pass
+    // used to replace it with 1, which the reference server has actually seeded.
+    expect(missing?.steps[0]?.args).toEqual({ id: 999999999 });
+    expect(missing?.steps[0]?.expect).toEqual({ status: 404 });
+    expect(scenarioInputGaps(ir, missing!)).toEqual([]);
+  });
+
+  it("marks a path param it cannot synthesize as needing a human", () => {
+    const ir = parseOpenApi(
+      "array-path",
+      `openapi: 3.0.3
+info: { title: Array Path, version: "1" }
+paths:
+  /items/{ids}:
+    get:
+      operationId: getItems
+      parameters:
+        - { in: path, name: ids, required: true, schema: { type: array, items: { type: string } } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string } } }
+`,
+    );
+    const get = proposeScenarios(ir, 20).find((item) => item.steps.some((step) => step.args && "ids" in step.args));
+    expect(get?.steps[0]?.args).toEqual({ ids: "TODO_ids" });
+    expect(get?.needsHuman).toContain("path.ids");
   });
 
   it("does not emit missing-* when the get needs two path params", () => {
@@ -344,6 +714,8 @@ paths:
     const steps = proposeScenarios(ir, 50).flatMap((scenario) => scenario.steps);
     const patched = steps.find((step) => step.operation === (update ? `${update.method.toUpperCase()} ${update.path}` : "") || step.operation === update?.id);
     expect(patched).toBeTruthy();
-    expect(patched?.body).toMatchObject({ email: expect.stringContaining("TODO"), name: expect.stringContaining("TODO") });
+    // The completion pass fills the optional body with input-complete values, so
+    // the pin is that the body is exercised, not that it carries placeholders.
+    expect(patched?.body).toMatchObject({ email: expect.any(String), name: expect.any(String) });
   });
 });

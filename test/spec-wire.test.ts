@@ -32,6 +32,15 @@ async function serve(routes: Record<string, unknown>): Promise<{ url: string; cl
 const spec = readFileSync(resolve("test/fixtures/spec-wire.yaml"), "utf8");
 
 describe("spec vs wire", () => {
+  it("rejects non-finite numbers before JSON transport changes them", () => {
+    expect(specWireFindings({ kind: "number", nullable: false }, Number.NaN)).toEqual([
+      { kind: "type", path: "$", detail: "expected number, observed number" },
+    ]);
+    expect(specWireFindings({ kind: "number", nullable: false }, Number.POSITIVE_INFINITY)).toEqual([
+      { kind: "type", path: "$", detail: "expected number, observed number" },
+    ]);
+  });
+
   it("stays quiet when HTTP matches the spec", async () => {
     const ir = parseOpenApi("spec-wire", spec);
     const server = await serve({

@@ -11,7 +11,7 @@ import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surf
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
-import { coverageOf, proposeScenarios, type ProposedScenario } from "./propose.js";
+import { coverageOf, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { startReferenceServer } from "./serve.js";
 import { executeScenario, type ClientTarget } from "./scenario.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
@@ -66,10 +66,14 @@ function materialize(value: unknown): unknown {
 }
 
 export function runnable(scenarios: ProposedScenario[]): ProposedScenario[] {
+  return locallyRunnable(scenarios)
+    .map((item) => materialize(item) as ProposedScenario);
+}
+
+function locallyRunnable(scenarios: ProposedScenario[]): ProposedScenario[] {
   return scenarios
     .filter((item) => item.reason !== "delete")
-    .filter((item) => item.needsHuman.every((need) => need === "body"))
-    .map((item) => materialize(item) as ProposedScenario);
+    .filter((item) => item.needsHuman.every((need) => need === "body"));
 }
 
 function asOptions(limitOrOptions: number | CheckOptions): CheckOptions {
@@ -195,7 +199,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   writeGenerated(dir, generated);
   const proposed = proposeScenarios(ir, limit);
   const coverage = coverageOf(ir, proposed);
-  const scenarios = runnable(proposed);
+  const scenarios = locallyRunnable(proposed);
+  const readiness = scenarios.map((scenario) => ({ scenario, gaps: scenarioInputGaps(ir, scenario) }));
+  const readyScenarios = runnable(readiness.filter((entry) => entry.gaps.length === 0).map((entry) => entry.scenario));
   const operationCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
   const omittedCount = ir.omitted?.length ?? 0;
   const declaredOperationCount = operationCount + omittedCount;
@@ -228,11 +234,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     },
   ];
 
-  let findings = 0;
-  const causes: string[] = [];
+  let findings = readiness.reduce((total, entry) => total + entry.gaps.length, 0);
+  const causes: string[] = readiness.flatMap((entry) => entry.gaps.map((gap) => `${entry.scenario.name} / harness: ${gap}`));
   const claims: ClaimResult[] = [];
   try {
-    for (const scenario of scenarios) {
+    for (const scenario of readyScenarios) {
       const run = await executeScenario(
         ir,
         scenario,
@@ -433,7 +439,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     operations: ir.source.operationCount,
     resources: ir.resources.length,
     generated: written,
-    scenarios: scenarios.length,
+    scenarios: readyScenarios.length,
     findings,
     ok,
     claims,

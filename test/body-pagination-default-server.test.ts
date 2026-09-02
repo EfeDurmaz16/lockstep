@@ -7,7 +7,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
-import { proposeScenarios } from "../src/propose.js";
+import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
 import { spawnPython } from "../src/python-floor.js";
 import { startReferenceServer } from "../src/serve.js";
 import { strictTypeErrors } from "../src/typecheck.js";
@@ -246,9 +246,11 @@ describe("body pagination and client server defaults", () => {
       expect(single?.pagination).toBeUndefined();
       const proposed = proposeScenarios(ir).find((scenario) => scenario.reason === "pagination");
       expect(proposed?.steps.map((step) => step.body)).toEqual([
-        { filter: "TODO_filter", limit: 2, page: 1 },
-        { filter: "TODO_filter", limit: 2, page: 2 },
+        { filter: "filter_1", limit: 2, page: 1 },
+        { filter: "filter_1", limit: 2, page: 2 },
       ]);
+      expect(proposed?.needsHuman).toEqual(["body"]);
+      expect(proposed ? scenarioInputGaps(ir, proposed) : ["missing proposal"]).toEqual([]);
       expect(proposed?.steps.every((step) => step.query === undefined)).toBe(true);
 
       const files = generateSurfaces(ir).files;
@@ -323,6 +325,15 @@ describe("body pagination and client server defaults", () => {
     });
     try {
       const ir = parseOpenApi("pager-dx.json", pagerDxSpec(server.url));
+      const proposed = proposeScenarios(ir).find((scenario) =>
+        scenario.reason === "pagination" && scenario.steps[0]?.operation === "listStringThings",
+      );
+      expect(proposed?.steps.map((step) => step.body)).toEqual([
+        { filter: "filter_1", limit: "2", page: "1" },
+        { filter: "filter_1", limit: "2", page: "2" },
+      ]);
+      expect(proposed?.needsHuman).toEqual(["body"]);
+      expect(proposed ? scenarioInputGaps(ir, proposed) : ["missing proposal"]).toEqual([]);
       const files = generateSurfaces(ir).files;
       const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-dx-"));
       writeGenerated(dir, files);
