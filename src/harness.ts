@@ -29,6 +29,7 @@ import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactV
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
+import { GraphqlError, readGraphqlResponse } from "./graphql.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
 
@@ -56,6 +57,9 @@ export interface Step {
   headers?: Record<string, string>;
   cookies?: Record<string, string | number | boolean | undefined>;
   expectStatus?: number;
+  /** The scenario deliberately exercises a failure path whose transport status
+   *  may remain successful, as GraphQL authentication failures commonly do. */
+  expectFailure?: boolean;
   walkPages?: number;
 }
 
@@ -113,12 +117,15 @@ export interface Observation {
   status?: number;
   value?: unknown;
   error?: string;
+  /** Application-level failure that a matching HTTP status cannot make successful. */
+  failureKind?: "graphql";
   request?: RequestTrace;
   response?: ResponseTrace;
   label?: string;
   clientId?: string;
   wire?: WireTrace[];
   expectStatus?: number;
+  expectFailure?: boolean;
   schema?: Schema;
   walk?: PageWalk;
   /** The generated pager threw while walking. Recorded, never swallowed: a pager
@@ -417,13 +424,32 @@ export async function runHttp(
     try {
       const response = await fetch(wireRequest);
       const text = await response.text();
-      const sse = op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream");
-      let value = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      // GraphQL query and mutation responses are envelopes even when a server
+      // mislabels their content type. Treating that header as SSE would bypass
+      // the errors verdict and turn a 200 failure into success.
+      const sse = !op.graphql && (op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream"));
+      const responseBody = sse ? parseSseEvents(text) : text ? JSON.parse(text) : {};
+      let value = responseBody;
+      let graphqlError: GraphqlError | undefined;
       // The SDK's contract for a GraphQL op is the payload at data[field]; the
-      // oracle compares like for like and records the envelope on the trace.
-      if (op.graphql && !sse && value && typeof value === "object") {
-        value = (value as { data?: Record<string, unknown> }).data?.[op.graphql.field];
+      // oracle uses the same envelope rule and records the original envelope.
+      // GraphQL errors are application failures whatever HTTP status or partial
+      // data came with them, and they never become retryable status failures.
+      if (op.graphql) {
+        try {
+          value = readGraphqlResponse(responseBody, op.graphql.field);
+        } catch (error) {
+          if (!(error instanceof GraphqlError)) throw error;
+          graphqlError = error;
+          // Partial data keeps the success shape, data[field], so captures and
+          // value comparison read one shape whatever the verdict.
+          const partial = error.data;
+          value = partial && typeof partial === "object" && !Array.isArray(partial)
+            ? (partial as Record<string, unknown>)[op.graphql.field]
+            : undefined;
+        }
       }
+      const ok = response.ok && !graphqlError;
       const walk =
         response.ok && shouldWalk(api, op, step)
           ? await walkPagesFrom(url.toString(), value, {
@@ -439,13 +465,22 @@ export async function runHttp(
         step: step.name,
         stepId: step.id,
         operationId: step.operationId,
-        ok: response.ok,
+        ok,
         status: response.status,
         value,
+        ...(graphqlError ? {
+          // Count only the server's own errors array; a synthetic reader error
+          // (non-object body, missing selected field) reports its message.
+          error: Array.isArray((responseBody as { errors?: unknown } | null)?.errors)
+            ? `GraphQL response contained ${graphqlError.errors.length} error${graphqlError.errors.length === 1 ? "" : "s"}`
+            : `GraphQL ${graphqlError.message}`,
+          failureKind: "graphql" as const,
+        } : {}),
         request,
         ...(dispatchHeaderNames.length ? { dispatchHeaders: dispatchHeaderNames } : {}),
-        response: { status: response.status, headers: headerMap(response.headers), body: value },
+        response: { status: response.status, headers: headerMap(response.headers), body: responseBody },
         expectStatus: step.expectStatus,
+        expectFailure: step.expectFailure,
         schema: op.success,
         walk,
         stream: sse || undefined,
@@ -459,6 +494,7 @@ export async function runHttp(
         ok: false,
         error: error instanceof Error ? error.message : String(error),
         request,
+        expectFailure: step.expectFailure,
       });
     }
   }
@@ -1174,6 +1210,27 @@ export function compare(
         expectedStatus: http.expectStatus,
         observedStatus: http.status,
         label: "harness",
+        class: "harness",
+      });
+      continue;
+    }
+    // A matching client failure proves parity, not a successful GraphQL
+    // operation. Keep unexpected GraphQL errors red even when every generated
+    // surface rejects the same 200 envelope. Deliberate negative scenarios are
+    // marked separately because GraphQL does not map errors onto HTTP statuses.
+    if (http.failureKind === "graphql" && !http.expectFailure) {
+      mismatches.push({
+        step: http.step,
+        stepId: http.stepId,
+        operationId: http.operationId,
+        surface: "http",
+        expected: "a successful oracle operation",
+        observed: http.error ?? http.value ?? http.status,
+        cause: `HTTP oracle failed unexpectedly: ${http.error ?? `HTTP ${http.status ?? "no response"}`}`,
+        severity: "high",
+        expectedStatus: http.expectStatus,
+        observedStatus: http.status,
+        label: "oracle",
         class: "harness",
       });
       continue;
