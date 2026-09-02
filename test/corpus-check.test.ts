@@ -11,6 +11,7 @@ import { corpusCheckEvidence, corpusEvidenceExitCode, type CorpusRunnerEvidence 
 import { formatCorpusLock, type CorpusLockEntry } from "../src/corpus-lock.js";
 import { currentCorpusPolicyLock, formatCorpusPolicyLock } from "../src/corpus-policy.js";
 import { loadCorpusRegistry, sha256Bytes, sha256Canonical } from "../src/corpus-registry.js";
+import { parseCorpusShard, selectCorpusSpecs } from "../src/corpus-shard.js";
 
 const RUNNER: CorpusRunnerEvidence = {
   gitCommit: "a".repeat(40),
@@ -29,6 +30,7 @@ const RUNNER: CorpusRunnerEvidence = {
   pythonRuntime: { floor: "3.9", version: "3.9.18", dependencies: { httpx: "0.28.1" } },
   platform: "darwin",
   arch: "arm64",
+  authority: "ci-clean-install",
 };
 
 const FAKE_CLI = `
@@ -150,7 +152,15 @@ describe("corpus-check", () => {
     expect(byName.get("fail")?.claims[0]?.detail).toBe("finding");
     expect(byName.get("crash")?.error).toContain("boom");
     expect(byName.get("hang")?.error).toContain("killed after 0s");
-    expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(1);
+    const evidence = corpusCheckEvidence(report, RUNNER);
+    expect(corpusEvidenceExitCode(evidence)).toBe(1);
+    expect((evidence.results as { id: string; claims: { title: string; detail: string }[] }[])
+      .find((row) => row.id === "fail")?.claims[0]).toEqual({
+        id: "1",
+        title: "claim 1",
+        ok: false,
+        detail: "finding",
+      });
   });
 
   it("marks an empty selector partial and failing instead of returning vacuous green", async () => {
@@ -265,6 +275,40 @@ describe("corpus-check", () => {
     const evidence = corpusCheckEvidence(report, RUNNER);
     expect(evidence.promotion.verdict).toBe("not-applicable");
     expect(corpusEvidenceExitCode(evidence)).toBe(0);
+  });
+
+  it("selects stable shard members and never promotes shard evidence", async () => {
+    const lab = makeLab();
+    const shard = parseCorpusShard("1/2");
+    const registry = loadCorpusRegistry(lab.manifest, { root: lab.root });
+    const expectedIds = selectCorpusSpecs(registry.specs, shard).map((spec) => spec.id);
+    const report = await checkCorpusManifest(lab.manifest, {
+      root: lab.root,
+      lockPath: "lock.json",
+      policyPath: "policy.json",
+      cliPath: lab.cli,
+      shard,
+      jobs: 4,
+      timeoutMs: 50,
+    });
+    const evidence = corpusCheckEvidence(report, RUNNER);
+    expect(report.scope).toMatchObject({ mode: "shard", shard, selectedIds: expectedIds });
+    expect(evidence.promotion).toEqual({
+      verdict: "not-applicable",
+      reasons: ["sharded corpus run cannot promote without exact aggregation"],
+    });
+  });
+
+  it("rejects ambiguous substring and shard selectors", async () => {
+    const lab = makeLab();
+    await expect(checkCorpusManifest(lab.manifest, {
+      root: lab.root,
+      lockPath: "lock.json",
+      policyPath: "policy.json",
+      cliPath: lab.cli,
+      only: "pass",
+      shard: parseCorpusShard("1/2"),
+    })).rejects.toThrow(/cannot combine --only with --shard/);
   });
 
   it("spawns the child in the corpus root without ambient or env-file credentials", async () => {

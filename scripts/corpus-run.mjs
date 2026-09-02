@@ -7,11 +7,20 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// The promotion formula is the compiler's own, so the launcher cannot drift from it. It is loaded
+// only after the executable is proven fresh, so a stale or tampered dist never runs in this process.
+let corpusPromotion;
+
+export async function loadCompilerPromotion() {
+  ({ corpusPromotion } = await import("../dist/src/corpus-evidence.js"));
+}
+
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const launcherPath = fileURLToPath(import.meta.url);
 const allowed = new Map([
   ["corpus-compile", "lockstep.corpus.compile"],
   ["corpus-check", "lockstep.corpus.check"],
+  ["corpus-aggregate", null],
 ]);
 
 function fail(message) {
@@ -152,18 +161,7 @@ function verdict(value, allowedVerdicts, label) {
   }
 }
 
-function expectedPromotion(evidence, actual) {
-  if (evidence.scope.mode === "partial") return { verdict: "not-applicable", reasons: ["partial corpus selection cannot promote"] };
-  const reasons = [
-    ...(actual.clean ? [] : ["runner worktree is dirty"]),
-    ...("unavailable" in actual.pythonRuntime ? ["Python runtime attribution is unavailable"] : []),
-    ...(evidence.integrity.verdict === "pass" ? [] : ["measurement integrity failed"]),
-    ...(evidence.quality.verdict === "pass" ? [] : ["required corpus quality failed"]),
-  ];
-  return { verdict: reasons.length ? "fail" : "pass", reasons };
-}
-
-export function validateEvidence(stdout, expectedKind, expectedMode, exitCode, actual) {
+export function validateEvidence(stdout, expectedKind, expectedScope, exitCode, actual) {
   let evidence;
   try {
     evidence = JSON.parse(stdout);
@@ -192,21 +190,26 @@ export function validateEvidence(stdout, expectedKind, expectedMode, exitCode, a
   ) {
     throw new Error("evidence build binding disagrees with the external launcher preflight");
   }
-  const runnerFields = ["gitCommit", "clean", "pnpmLockSha256", "nodeVersion", "typescriptVersion", "platform", "arch"];
+  const runnerFields = ["gitCommit", "clean", "pnpmLockSha256", "nodeVersion", "typescriptVersion", "platform", "arch", "authority"];
   if (runnerFields.some((field) => evidence.runner[field] !== actual[field])) {
     throw new Error("evidence runner binding disagrees with the external launcher");
   }
   if (canonicalJson(evidence.runner.pythonRuntime) !== canonicalJson(actual.pythonRuntime)) {
     throw new Error("evidence Python attribution disagrees with the external launcher");
   }
-  if (!object(evidence.scope) || !new Set(["full", "partial"]).has(evidence.scope.mode)) throw new Error("evidence scope mode is invalid");
-  if (evidence.scope.mode !== expectedMode) throw new Error(`evidence scope ${evidence.scope.mode} disagrees with ${expectedMode} invocation`);
-  if (expectedKind === "lockstep.corpus.compile" && evidence.scope.mode !== "full") throw new Error("compile evidence must cover the full corpus");
+  if (!object(expectedScope) || !new Set(["full", "partial", "shard"]).has(expectedScope.mode)) throw new Error("launcher expected scope is invalid");
+  if (!object(evidence.scope) || !new Set(["full", "partial", "shard"]).has(evidence.scope.mode)) throw new Error("evidence scope mode is invalid");
+  if (evidence.scope.mode !== expectedScope.mode) throw new Error(`evidence scope ${evidence.scope.mode} disagrees with ${expectedScope.mode} invocation`);
+  if (canonicalJson(evidence.scope.shard ?? null) !== canonicalJson(expectedScope.shard ?? null)) throw new Error("evidence shard disagrees with the launcher invocation");
+  if (evidence.scope.selector !== expectedScope.selector) throw new Error("evidence selector disagrees with the launcher invocation");
+  if (Boolean(evidence.scope.aggregate) !== Boolean(expectedScope.aggregateRequired)) throw new Error("evidence aggregation scope disagrees with the launcher invocation");
+  if (expectedKind === "lockstep.corpus.compile" && evidence.scope.mode === "partial") throw new Error("compile evidence cannot use substring selection");
   if (!Array.isArray(evidence.results) || !object(evidence.dataset)) throw new Error("evidence result schema is incomplete");
   verdict(evidence.integrity, new Set(["pass", "fail"]), "integrity");
   verdict(evidence.quality, new Set(["pass", "fail"]), "quality");
   verdict(evidence.promotion, new Set(["pass", "fail", "not-applicable"]), "promotion");
-  if (canonicalJson(evidence.promotion) !== canonicalJson(expectedPromotion(evidence, actual))) {
+  if (!corpusPromotion) throw new Error("launcher did not load the compiler promotion formula");
+  if (canonicalJson(evidence.promotion) !== canonicalJson(corpusPromotion(evidence.scope.mode, actual, evidence.integrity, evidence.quality))) {
     throw new Error("evidence promotion disagrees with independently measured prerequisites");
   }
   const shouldPass =
@@ -246,7 +249,7 @@ export function writeOutputAndSetExitCode(stdout, status) {
   process.exitCode = status ?? 1;
 }
 
-function main() {
+async function main() {
   const command = process.argv[2];
   const commandArgs = process.argv.slice(3);
   if (!allowed.has(command)) fail("expected corpus-compile or corpus-check");
@@ -254,6 +257,7 @@ function main() {
   let build;
   try {
     build = verifyFreshBuild();
+    await loadCompilerPromotion();
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
@@ -269,8 +273,35 @@ function main() {
   if (commandArgs.includes("--json")) {
     try {
       const actual = externalRunner(build);
-      const expectedMode = command === "corpus-check" && commandArgs.includes("--only") ? "partial" : "full";
-      const evidence = validateEvidence(child.stdout, allowed.get(command), expectedMode, child.status, actual);
+      const flagValue = (name) => {
+        const index = commandArgs.indexOf(name);
+        return index === -1 ? undefined : commandArgs[index + 1];
+      };
+      const shardRaw = flagValue("--shard");
+      let shard;
+      if (shardRaw !== undefined) {
+        const match = /^(\d+)\/(\d+)$/.exec(shardRaw);
+        const ordinal = Number(match?.[1]);
+        const total = Number(match?.[2]);
+        if (!match || !Number.isSafeInteger(ordinal) || !Number.isSafeInteger(total) || total < 1 || ordinal < 1 || ordinal > total) {
+          throw new Error("launcher rejected invalid --shard syntax");
+        }
+        shard = { algorithm: "sha256-id-v1", index: ordinal - 1, total };
+      }
+      const selector = command === "corpus-check" ? flagValue("--only") : undefined;
+      const expectedScope = shard
+        ? { mode: "shard", shard }
+        : selector !== undefined
+          ? { mode: "partial", selector }
+          : { mode: "full", ...(command === "corpus-aggregate" ? { aggregateRequired: true } : {}) };
+      const aggregateKind = flagValue("--kind");
+      const expectedKind = command === "corpus-aggregate"
+        ? aggregateKind === "compile" || aggregateKind === "check"
+          ? `lockstep.corpus.${aggregateKind}`
+          : undefined
+        : allowed.get(command);
+      if (!expectedKind) throw new Error("launcher expected corpus-aggregate --kind compile or check");
+      const evidence = validateEvidence(child.stdout, expectedKind, expectedScope, child.status, actual);
       child.stdout = `${JSON.stringify(attestEvidence(evidence, actual), null, 2)}\n`;
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
@@ -280,4 +311,4 @@ function main() {
   writeOutputAndSetExitCode(child.stdout, child.status);
 }
 
-if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(launcherPath)) main();
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(launcherPath)) await main();

@@ -49,6 +49,7 @@
     "corpus:policy:freeze": "node dist/src/cli.js corpus-policy-freeze corpus/manifest.json --policy-lock corpus/policy-lock.json",
     "corpus:compile": "node scripts/corpus-run.mjs corpus-compile corpus/manifest.json --lock corpus/fetch-lock.json --policy-lock corpus/policy-lock.json",
     "corpus:check": "node scripts/corpus-run.mjs corpus-check corpus/manifest.json --lock corpus/fetch-lock.json --policy-lock corpus/policy-lock.json",
+    "corpus:aggregate": "node scripts/corpus-run.mjs corpus-aggregate corpus/manifest.json --lock corpus/fetch-lock.json --policy-lock corpus/policy-lock.json",
     "campaign": "node dist/src/cli.js campaign",
     "campaign:sanitize": "node dist/src/cli.js campaign --sanitize",
     "drift": "node dist/src/cli.js drift",

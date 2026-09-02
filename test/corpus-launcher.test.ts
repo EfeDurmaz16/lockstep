@@ -11,11 +11,16 @@ import { loadCorpusRegistry, sha256Bytes, sha256Canonical } from "../src/corpus-
 
 // The tracked JavaScript launcher must stay runnable before TypeScript is trusted.
 // @ts-expect-error The launcher deliberately has no compiled declaration file.
-const { attestEvidence, canonicalJson, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
+const { attestEvidence, canonicalJson, loadCompilerPromotion, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
   attestEvidence: (evidence: Record<string, unknown>, actual: Record<string, unknown>) => Record<string, unknown>;
   canonicalJson: (value: unknown) => string;
-  validateEvidence: (stdout: string, kind: string, mode: "full" | "partial", status: number, actual: Record<string, unknown>) => Record<string, unknown>;
+  loadCompilerPromotion: () => Promise<void>;
+  validateEvidence: (stdout: string, kind: string, scope: { mode: "full" | "partial" | "shard"; selector?: string; shard?: Record<string, unknown>; aggregateRequired?: boolean }, status: number, actual: Record<string, unknown>) => Record<string, unknown>;
 };
+
+// The launcher takes the promotion formula out of dist, so build before loading it.
+execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+await loadCompilerPromotion();
 
 function largeCorpusLab(): { root: string } {
   const root = mkdtempSync(join(tmpdir(), "corpus-large-output-"));
@@ -56,14 +61,17 @@ function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function consistentEvidence(clean = true): { evidence: Record<string, unknown>; actual: Record<string, unknown> } {
+function consistentEvidence(
+  clean = true,
+  authority: "ci-clean-install" | "local-self-attested" = "ci-clean-install",
+): { evidence: Record<string, unknown>; actual: Record<string, unknown> } {
   const buildSha256 = "b".repeat(64);
   const actual = {
     gitCommit: "c".repeat(40), clean, pnpmLockSha256: "d".repeat(64), nodeVersion: "v26.7.0",
     typescriptVersion: "5.9.3", platform: "darwin", arch: "arm64",
     build: { files: 2, sha256: buildSha256 }, entrypoint: "dist/src/cli.js", entrypointSha256: "e".repeat(64),
     pythonRuntime: { floor: "3.9", version: "3.9.18", dependencies: { httpx: "0.28.1" } },
-    launcherSha256: "f".repeat(64), authority: "local-self-attested",
+    launcherSha256: "f".repeat(64), authority,
   };
   const body = {
     format: 1, kind: "lockstep.corpus.compile", dataset: {}, scope: { mode: "full" },
@@ -71,10 +79,14 @@ function consistentEvidence(clean = true): { evidence: Record<string, unknown>; 
       gitCommit: actual.gitCommit, clean: actual.clean, pnpmLockSha256: actual.pnpmLockSha256,
       nodeVersion: actual.nodeVersion, typescriptVersion: actual.typescriptVersion,
       build: { entrypoint: actual.entrypoint, entrypointSha256: actual.entrypointSha256, files: 2, currentSha256: buildSha256, freshSha256: buildSha256, fresh: true },
-      pythonRuntime: actual.pythonRuntime, platform: actual.platform, arch: actual.arch,
+      pythonRuntime: actual.pythonRuntime, platform: actual.platform, arch: actual.arch, authority: actual.authority,
     },
     integrity: { verdict: "pass", reasons: [] }, quality: { verdict: "pass", reasons: [] },
-    promotion: clean ? { verdict: "pass", reasons: [] } : { verdict: "fail", reasons: ["runner worktree is dirty"] },
+    promotion: authority === "local-self-attested"
+      ? { verdict: "fail", reasons: ["runner authority is local-self-attested", ...(clean ? [] : ["runner worktree is dirty"])] }
+      : clean
+        ? { verdict: "pass", reasons: [] }
+        : { verdict: "fail", reasons: ["runner worktree is dirty"] },
     results: [],
   };
   return { evidence: { ...body, runId: sha256(canonicalJson(body)) }, actual };
@@ -146,7 +158,6 @@ describe("corpus evidence launcher", () => {
   });
 
   it("rejects a stale ignored executable before its own attestation code can run", () => {
-    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
     const root = mkdtempSync(join(tmpdir(), "corpus-launcher-stale-"));
     for (const path of ["src", "scripts", "dist", "examples/widget", "examples/harbor"]) {
       cpSync(path, join(root, path), { recursive: true });
@@ -156,6 +167,8 @@ describe("corpus evidence launcher", () => {
     }
     symlinkSync(resolve("node_modules"), join(root, "node_modules"), "dir");
     writeFileSync(join(root, "dist/src/cli.js"), `${readFileSync(join(root, "dist/src/cli.js"), "utf8")}\n// stale\n`);
+    // Unparseable: the launcher must reject the stale build without ever loading a line of it.
+    writeFileSync(join(root, "dist/src/corpus-evidence.js"), `${readFileSync(join(root, "dist/src/corpus-evidence.js"), "utf8")}\nthis is not javascript\n`);
 
     const result = spawnSync(process.execPath, [join(root, "scripts/corpus-run.mjs"), "corpus-compile", "corpus/manifest.json", "--json"], {
       cwd: root,
@@ -169,7 +182,7 @@ describe("corpus evidence launcher", () => {
 
   it("accepts consistent compiler evidence and binds the tracked launcher", () => {
     const { evidence, actual } = consistentEvidence();
-    const checked = validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", "full", 0, actual);
+    const checked = validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", { mode: "full" }, 0, actual);
     const attested = attestEvidence(checked, actual) as { format: number; compilerRunId: string; runner: { launcher: { launcherSha256: string } }; runId: string };
     expect(attested.format).toBe(2);
     expect(attested.compilerRunId).toBe(evidence.runId);
@@ -177,16 +190,71 @@ describe("corpus evidence launcher", () => {
     expect(attested.runId).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("accepts clean shard evidence but refuses to treat it as promotable", () => {
+    const { evidence, actual } = consistentEvidence();
+    const shard = structuredClone(evidence) as {
+      scope: { mode: string; shard?: { algorithm: string; index: number; total: number } };
+      promotion: { verdict: string; reasons: string[] };
+      runId: string;
+    };
+    shard.scope = { mode: "shard", shard: { algorithm: "sha256-id-v1", index: 0, total: 1 } };
+    shard.promotion = {
+      verdict: "not-applicable",
+      reasons: ["sharded corpus run cannot promote without exact aggregation"],
+    };
+    const body = { ...shard };
+    delete (body as { runId?: string }).runId;
+    shard.runId = sha256(canonicalJson(body));
+    const expectedShard = { algorithm: "sha256-id-v1", index: 0, total: 1 };
+    expect(() => validateEvidence(JSON.stringify(shard), "lockstep.corpus.compile", { mode: "shard", shard: expectedShard }, 0, actual)).not.toThrow();
+    expect(() => validateEvidence(JSON.stringify(shard), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/scope shard/);
+    expect(() => validateEvidence(JSON.stringify(shard), "lockstep.corpus.compile", {
+      mode: "shard",
+      shard: { ...expectedShard, index: 1 },
+    }, 0, actual)).toThrow(/shard disagrees/);
+  });
+
+  it("distinguishes direct full evidence from exact shard aggregation", () => {
+    const { evidence, actual } = consistentEvidence();
+    const aggregate = structuredClone(evidence) as {
+      scope: Record<string, unknown>;
+      runId: string;
+    };
+    aggregate.scope.aggregate = {
+      algorithm: "sha256-id-v1",
+      total: 2,
+      sourceRunIds: ["a".repeat(64), "b".repeat(64)],
+    };
+    const body = { ...aggregate };
+    delete (body as { runId?: string }).runId;
+    aggregate.runId = sha256(canonicalJson(body));
+    expect(() => validateEvidence(JSON.stringify(aggregate), "lockstep.corpus.compile", {
+      mode: "full",
+      aggregateRequired: true,
+    }, 0, actual)).not.toThrow();
+    expect(() => validateEvidence(JSON.stringify(aggregate), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/aggregation scope/);
+    expect(() => validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", {
+      mode: "full",
+      aggregateRequired: true,
+    }, 0, actual)).toThrow(/aggregation scope/);
+  });
+
+  it("never promotes locally self-attested full evidence", () => {
+    const { evidence, actual } = consistentEvidence(true, "local-self-attested");
+    expect(() => validateEvidence(JSON.stringify(evidence), "lockstep.corpus.compile", { mode: "full" }, 1, actual)).not.toThrow();
+    expect((evidence.promotion as { verdict: string }).verdict).toBe("fail");
+  });
+
   it("rejects fabricated hashes, entrypoints, and full-promotion prerequisites", () => {
     const { evidence, actual } = consistentEvidence();
-    expect(() => validateEvidence(JSON.stringify({ ...evidence, runId: "a".repeat(64) }), "lockstep.corpus.compile", "full", 0, actual)).toThrow(/runId/);
+    expect(() => validateEvidence(JSON.stringify({ ...evidence, runId: "a".repeat(64) }), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/runId/);
 
     const wrongEntry = structuredClone(evidence) as { runner: { build: { entrypoint: string } }; runId: string };
     wrongEntry.runner.build.entrypoint = "wrong.js";
     const wrongEntryBody = { ...wrongEntry };
     delete (wrongEntryBody as { runId?: string }).runId;
     wrongEntry.runId = sha256(canonicalJson(wrongEntryBody));
-    expect(() => validateEvidence(JSON.stringify(wrongEntry), "lockstep.corpus.compile", "full", 0, actual)).toThrow(/build binding/);
+    expect(() => validateEvidence(JSON.stringify(wrongEntry), "lockstep.corpus.compile", { mode: "full" }, 0, actual)).toThrow(/build binding/);
 
     const dirty = consistentEvidence(false);
     const falsePass = structuredClone(dirty.evidence) as { promotion: { verdict: string; reasons: string[] }; runId: string };
@@ -194,7 +262,7 @@ describe("corpus evidence launcher", () => {
     const falsePassBody = { ...falsePass };
     delete (falsePassBody as { runId?: string }).runId;
     falsePass.runId = sha256(canonicalJson(falsePassBody));
-    expect(() => validateEvidence(JSON.stringify(falsePass), "lockstep.corpus.compile", "full", 0, dirty.actual)).toThrow(/promotion/);
+    expect(() => validateEvidence(JSON.stringify(falsePass), "lockstep.corpus.compile", { mode: "full" }, 0, dirty.actual)).toThrow(/promotion/);
 
     const partial = structuredClone(evidence) as { kind: string; scope: { mode: string }; promotion: { verdict: string; reasons: string[] }; runId: string };
     partial.kind = "lockstep.corpus.check";
@@ -203,6 +271,6 @@ describe("corpus evidence launcher", () => {
     const partialBody = { ...partial };
     delete (partialBody as { runId?: string }).runId;
     partial.runId = sha256(canonicalJson(partialBody));
-    expect(() => validateEvidence(JSON.stringify(partial), "lockstep.corpus.check", "full", 0, actual)).toThrow(/scope partial/);
+    expect(() => validateEvidence(JSON.stringify(partial), "lockstep.corpus.check", { mode: "full" }, 0, actual)).toThrow(/scope partial/);
   });
 });
