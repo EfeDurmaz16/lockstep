@@ -16,6 +16,7 @@ import { canonicalJson, loadCorpusRegistry } from "./corpus-registry.js";
 import { freezeCorpusPolicy } from "./corpus-policy.js";
 import { parseCorpusShard } from "./corpus-shard.js";
 import { aggregateCorpusEvidence, formatCorpusAggregate, type CorpusAggregateKind } from "./corpus-aggregate.js";
+import { formatApisGuruCensus, runApisGuruCensus } from "./apis-guru-census.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
@@ -168,6 +169,7 @@ const BOOLEAN_FLAGS = new Set([
   "--live", "--npm", "--pypi",
   "--initial-release",
   "--update-lock",
+  "--accept-removals",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -744,6 +746,19 @@ async function main(): Promise<void> {
   if (command === "corpus-stats") {
     if (!argv[0]) usage();
     return corpusStats(argv[0]);
+  }
+  if (command === "corpus-apis-guru") {
+    if (!argv[0]) usage();
+    if (argv.includes("--accept-removals") && !argv.includes("--update-lock")) {
+      process.stderr.write("--accept-removals requires --update-lock\n");
+      process.exit(2);
+    }
+    const report = await runApisGuruCensus(argv[0], {
+      updateLock: argv.includes("--update-lock"),
+      acceptRemovals: argv.includes("--accept-removals"),
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatApisGuruCensus(report));
+    return;
   }
   if (command === "corpus-fetch") {
     if (!argv[0]) usage();
