@@ -91,7 +91,7 @@ describe("consumer quickstart safety", () => {
     expect(readme).not.toContain("client.aItems.list(");
   });
 
-  it("omits the quickstart when every non-destructive call needs an undeclared input", () => {
+  it("labels the quickstart unrunnable when every call needs an undeclared input", () => {
     const ir = parseOpenApi(
       "unsafe-only",
       spec("Unsafe Only", {
@@ -105,7 +105,13 @@ describe("consumer quickstart safety", () => {
       }),
     );
     const files = generateSurfaces(ir).files;
-    expect(files["README.md"]).not.toContain("<!-- lockstep:examples:start -->");
+    const readme = files["README.md"] ?? "";
+    // The install instructions are the point of the section, so they stay. The
+    // call ships labeled unrunnable rather than as a quickstart that 4xxes.
+    expect(readme).toContain("pnpm add /path/to/unsafe-only-kit");
+    expect(readme).toContain("### TypeScript (unrunnable)");
+    expect(readme).toContain("### Python (unrunnable)");
+    expect(readme).not.toContain("Expected output from the Lockstep reference server");
     expect(files["mcp.ts"]).toContain("Example: async () => undefined");
   });
 
@@ -162,8 +168,11 @@ describe("consumer quickstart safety", () => {
       }),
     );
     const files = generateSurfaces(ir).files;
-    expect(files["README.md"]).not.toContain("<!-- lockstep:examples:start -->");
-    expect(files["README.md"]).not.toContain("client.messages.create({})");
+    const readme = files["README.md"] ?? "";
+    expect(readme).toContain("### TypeScript (unrunnable)");
+    expect(readme).toContain("client.messages.create({ ... })");
+    expect(readme).not.toContain("client.messages.create({})");
+    expect(readme).not.toContain("Expected output from the Lockstep reference server");
     expect(files["mcp.ts"]).toContain("Example: async () => undefined");
   });
 

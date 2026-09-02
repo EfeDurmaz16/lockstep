@@ -4250,13 +4250,17 @@ interface GeneratedExample {
 function exampleCall(api: ApiIR): GeneratedExample | undefined {
   // The quickstart should show a call the reader can actually run. When the
   // preferred pick cannot (a required filter with no declared value), any other
-  // runnable operation documents better than a placeholder.
+  // runnable operation documents better than a placeholder. When none can, the
+  // first pick still ships as a labeled unrunnable example: dropping it would
+  // take the install instructions out of the README with it.
+  let fallback: GeneratedExample | undefined;
   for (const candidate of rankedExampleCandidates(api)) {
     const example = exampleFor(api, candidate.resource, candidate.op);
     if (!example) continue;
+    fallback ??= example;
     if (example.runnable) return example;
   }
-  return undefined;
+  return fallback;
 }
 
 function exampleFor(api: ApiIR, resource: Resource, op: Operation): GeneratedExample | undefined {
@@ -4340,7 +4344,9 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): GeneratedExa
   ].join(", ");
   const pyArgs = [
     ...op.pathParams.map((param) => pyLiteral(seedArg(api, resource, param))),
-    ...(passBody ? [body ? pyLiteral(body) : "{}"] : []),
+    // An unrunnable example must not fabricate a body the spec does not describe,
+    // so Python carries the same visible placeholder the TypeScript arm shows.
+    ...(passBody ? [body ? pyLiteral(body) : "{ ... }"] : []),
     ...(hasDq ? [`query=${pyLiteral(exampleQuery)}`] : []),
     ...(hasDh ? [`headers=${pyLiteral(exampleHeaders)}`] : []),
     ...(hasDc ? [`cookies=${pyLiteral(exampleCookies)}`] : []),
