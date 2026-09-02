@@ -44,6 +44,8 @@
     "serve:widget": "node dist/examples/widget/server.js",
     "demo:lies": "node dist/src/cli.js demo-lies",
     "corpus:stats": "node dist/src/cli.js corpus-stats corpus/manifest.json",
+    "corpus:apis-guru": "node dist/src/cli.js corpus-apis-guru corpus/apis-guru-census-lock.json --json",
+    "corpus:apis-guru:refresh": "node dist/src/cli.js corpus-apis-guru corpus/apis-guru-census-lock.json --update-lock --json",
     "corpus:fetch": "node dist/src/cli.js corpus-fetch corpus/manifest.json --lock corpus/fetch-lock.json",
     "corpus:refresh": "node dist/src/cli.js corpus-fetch corpus/manifest.json --lock corpus/fetch-lock.json --update-lock",
     "corpus:policy:freeze": "node dist/src/cli.js corpus-policy-freeze corpus/manifest.json --policy-lock corpus/policy-lock.json",

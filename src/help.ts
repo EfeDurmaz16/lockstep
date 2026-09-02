@@ -47,6 +47,7 @@ Lab
   bakeoff
   demo-lies
   corpus-stats <manifest.json>
+  corpus-apis-guru <census-lock.json> [--update-lock] [--accept-removals] [--json]
   corpus-fetch <manifest.json> [--lock file] [--update-lock] [--json]
   corpus-policy-freeze <manifest.json> [--policy-lock file]
   corpus-compile <manifest.json> [--lock file] [--policy-lock file] [--shard I/N] [--json]
