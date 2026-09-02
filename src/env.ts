@@ -27,6 +27,7 @@ export function parseEnvText(text: string): Record<string, string> {
 }
 
 export function loadEnv(cwd = process.cwd()): Record<string, string> {
+  if (process.env.LOCKSTEP_DISABLE_ENV_FILE === "1") return {};
   const loaded: Record<string, string> = {};
   for (const name of [".env", ".env.local"]) {
     const path = resolve(cwd, name);

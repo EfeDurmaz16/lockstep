@@ -6,12 +6,15 @@ import { buyerImpact, type Severity } from "./severity.js";
 import {
   defaultRegistryPath,
   formatSurfaceLag,
+  lagLabel,
   loadRegistry,
   matchingRegistryPackages,
   surfaceLag,
   type SurfaceLag,
 } from "./adapt.js";
 import { redactValue, secretsFrom } from "./redact.js";
+import { omissionLine } from "./adapter.js";
+import { splitWaivedOmissions } from "./overlay.js";
 
 export interface TrustProbe {
   operationId: string;
@@ -75,6 +78,8 @@ export interface TrustReport {
   authClasses: AuthClassAssessment[];
   findings: TrustFinding[];
   surfaceLag: SurfaceLag[];
+  /** Omissions the overlay waived so trust could run at all. */
+  waivedOmissions?: string[];
   verdict: string;
   lines: string[];
 }
@@ -166,9 +171,10 @@ function authClauses(op: Operation): string[] {
 }
 
 function securityRule(ir: ApiIR, op: Operation): string {
-  if (op.security !== undefined) {
-    if (op.security.length === 0) return "public";
-    return op.security
+  const requirements = op.authRequirements ?? ir.authRequirements;
+  if (requirements !== undefined) {
+    if (requirements.length === 0) return "public";
+    return requirements
       .map((requirement) => requirement.schemes.length
         ? [...requirement.schemes]
           .sort((a, b) => a.name.localeCompare(b.name))
@@ -190,20 +196,22 @@ function authClassRule(ir: ApiIR, op: Operation): string {
   return [securityRule(ir, op), ...clauses].join("; ");
 }
 
-function sameAuthTransport(left: NonNullable<ApiIR["authScheme"]>, right: NonNullable<ApiIR["authScheme"]>): boolean {
-  return left.kind === right.kind && left.in === right.in && left.name?.toLowerCase() === right.name?.toLowerCase() && left.scheme === right.scheme;
-}
-
+/**
+ * The probe carries one token. The harness shapes it into the transport named
+ * by the first alternative that requires a scheme, exactly as the generated
+ * client does, so that alternative is the only one the vote can rest on. One
+ * declared scheme is satisfiable; an AND of schemes may want distinct secrets
+ * per scheme, which one token cannot supply, so the class abstains instead of
+ * reading a uniform refusal as evidence about the operation.
+ */
 function canProbeAuthClass(ir: ApiIR, op: Operation): boolean {
-  if (op.security === undefined || op.security.length === 0) return true;
-  const ambient = ir.authScheme;
-  if (!ambient) return false;
-  return op.security.some((requirement) => {
-    if (requirement.schemes.length === 0) return true;
-    if (requirement.schemes.length !== 1) return false;
-    const declared = ir.securitySchemes?.[requirement.schemes[0]!.name];
-    return declared ? sameAuthTransport(declared, ambient) : false;
-  });
+  const requirements = op.authRequirements ?? ir.authRequirements;
+  if (requirements === undefined || requirements.length === 0) return true;
+  const alternative = requirements.find((candidate) => candidate.schemes.length);
+  if (!alternative) return true;
+  if (alternative.schemes.length !== 1) return false;
+  const declared = ir.authSchemes?.[alternative.schemes[0]!.name];
+  return declared !== undefined && declared.kind !== "none";
 }
 
 function authOutcome(probe: TrustProbe): "accepted" | "refused" | undefined {
@@ -373,7 +381,7 @@ function withEvidenceSummary(message: string, report: Pick<TrustReport, "coverag
 
 export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag" | "probed" | "coverage" | "authClasses">): string {
   const blocking = report.findings.filter((item) => item.severity !== "informational");
-  const lag = report.surfaceLag.filter((item) => item.uncovered.length);
+  const lag = report.surfaceLag.filter((item) => item.mapping !== "unavailable" && item.uncovered.length);
   const failed = report.probed.filter((item) => !item.ok);
   if (report.coverage.probed === 0) {
     return withEvidenceSummary("No live GET evidence ran. Do not treat this report as a verified claim.", report);
@@ -411,8 +419,15 @@ export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" 
 
 export async function runTrust(
   ir: ApiIR,
-  options: { baseUrl: string; token?: string; limit?: number; registry?: string },
+  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[] },
 ): Promise<TrustReport> {
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) {
+    throw new Error([
+      "trust refuses an incomplete IR:",
+      ...refused.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const limit = trustLimit(options.limit);
   const candidates = trustGetCandidates(ir);
   const steps = candidates.slice(0, limit);
@@ -456,6 +471,7 @@ export async function runTrust(
     authClasses: authAnalysis.assessments,
     findings,
     surfaceLag: surfaceLags,
+    ...(waived.length ? { waivedOmissions: waived.map(omissionLine) } : {}),
     verdict: "",
     lines: [],
   };
@@ -504,6 +520,13 @@ export function formatTrust(report: TrustReport): string {
     report.verdict,
     "",
   ];
+  if (report.waivedOmissions?.length) {
+    lines.push("Waived omissions, named by overlay waiveOmissions. Trust ran without them");
+    for (const row of report.waivedOmissions) {
+      lines.push(`  waived ${row}`);
+    }
+    lines.push("");
+  }
   if (schemaFindings.length) {
     lines.push("Spec vs wire");
     for (const finding of schemaFindings.slice(0, 12)) {
@@ -520,7 +543,11 @@ export function formatTrust(report: TrustReport): string {
   }
   if (report.surfaceLag.length) {
     for (const lag of report.surfaceLag) {
-      lines.push(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`);
+      lines.push(
+        lag.mapping === "unavailable"
+          ? `published client mapping unavailable (${lagLabel(lag)}): ${lag.reason}`
+          : `published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`,
+      );
     }
     lines.push("");
   }
@@ -548,6 +575,13 @@ export function writeTrustFolder(out: string, report: TrustReport, token?: strin
     `Auth-class findings: ${authFindings.length}`,
     authClassSummary(safe.authClasses),
     "",
+    ...(safe.waivedOmissions?.length
+      ? [
+        "Waived omissions, named by overlay waiveOmissions. Trust ran without them:",
+        ...safe.waivedOmissions.map((row) => `- ${row}`),
+        "",
+      ]
+      : []),
     "This folder is for the integrator. It does not require an account.",
     "Only GET was sent. Tokens are not written here.",
     "",
@@ -594,11 +628,16 @@ function renderTrustHtml(report: TrustReport): string {
     })
     .join("");
   const lags = report.surfaceLag
-    .map((lag) => `<li>${escape(lag.package)} covers ${lag.covered} of ${lag.total}</li>`)
+    .map((lag) =>
+      lag.mapping === "unavailable"
+        ? `<li>${escape(lagLabel(lag))} mapping unavailable: ${escape(lag.reason)}</li>`
+        : `<li>${escape(lagLabel(lag))} covers ${lag.covered} of ${lag.total}</li>`,
+    )
     .join("");
   const probes = report.probed
     .map((row) => `<tr><td>GET</td><td>${escape(row.path)}</td><td>${row.status ?? ""}</td><td>${row.ok ? "ok" : "fail"}</td></tr>`)
     .join("");
+  const waived = (report.waivedOmissions ?? []).map((row) => `<li>${escape(row)}</li>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -620,6 +659,7 @@ function renderTrustHtml(report: TrustReport): string {
     <p>${escape(report.verdict)}</p>
     <p class="muted">${escape(report.baseUrl)} · GET only · tokens are not written</p>
     <p>GET coverage: ${report.coverage.probed} of ${report.coverage.probeable} probeable operations. GET not probed: ${report.coverage.skipped}.</p>
+    ${waived ? `<h2>Waived omissions</h2><p class="muted">Named by overlay waiveOmissions. Trust ran without them.</p><ul>${waived}</ul>` : ""}
     <h2>Probes</h2>
     <table><thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Result</th></tr></thead><tbody>${probes}</tbody></table>
     <h2>Spec vs wire</h2>

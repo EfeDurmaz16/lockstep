@@ -7,6 +7,28 @@ import { diffGenerated } from "../src/regen.js";
 import { formatInspect } from "../src/adapter.js";
 
 describe("regenerate after a spec change", () => {
+  it("reports non-async APIPromise methods without constructor or resource-property noise", () => {
+    const base = (paths: Record<string, unknown>) => JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Symbols", version: "1" },
+      paths,
+    });
+    const before = parseOpenApi("before.json", base({}));
+    const after = parseOpenApi("after.json", base({
+      "/widgets": {
+        get: {
+          operationId: "listWidgets",
+          tags: ["widgets"],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "array", items: { type: "object" } } } } } },
+        },
+      },
+    }));
+    const sdk = diffGenerated(before, after).files.find((file) => file.file === "sdk.ts");
+    expect(sdk?.added).toContain("listWidgets");
+    expect(sdk?.added).not.toContain("constructor");
+    expect(sdk?.added).not.toContain("widgets");
+  });
+
   it("names listShipments as a new generated method", () => {
     const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
@@ -14,8 +36,8 @@ describe("regenerate after a spec change", () => {
     const sdk = report.files.find((file) => file.file === "sdk.ts");
     expect(sdk?.status).toBe("changed");
     expect(sdk?.added).toContain("listShipments");
-    expect(sdk?.added).toContain("paginateShipments");
-    expect(sdk?.added).toContain("listAllShipments");
+    expect(sdk?.added).not.toContain("paginateShipments");
+    expect(sdk?.added).not.toContain("listAllShipments");
   });
 
   it("changes generated TypeScript when a deep response field is renamed", () => {

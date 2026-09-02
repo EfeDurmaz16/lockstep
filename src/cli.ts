@@ -3,21 +3,29 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
-import { formatInspect } from "./adapter.js";
+import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
 import { checkCorpusManifest, formatCorpusCheck } from "./corpus-check.js";
+import { fetchCorpus, formatCorpusFetch } from "./corpus-fetch.js";
+import { corpusCheckEvidence, corpusCompileEvidence, corpusEvidenceExitCode } from "./corpus-evidence.js";
+import { loadCorpusRegistry } from "./corpus-registry.js";
+import { freezeCorpusPolicy } from "./corpus-policy.js";
+import { parseCorpusShard } from "./corpus-shard.js";
+import { aggregateCorpusEvidence, formatCorpusAggregate, type CorpusAggregateKind } from "./corpus-aggregate.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "./polish.js";
 import { applyUpgrade, formatUpgrade } from "./upgrade.js";
 import { writeGenerated } from "./write.js";
 import { formatPublish, runPublish } from "./publish.js";
+import { formatArtifactProof, runArtifactProof } from "./artifact-proof.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "./harness.js";
 import { startWidgetServer } from "../examples/widget/server.js";
 import { formatSummary, runCampaign } from "./campaign.js";
 import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
+import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js";
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
@@ -37,7 +45,7 @@ import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-offici
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
 import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
-import type { SpecOverlay } from "./overlay.js";
+import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
@@ -53,16 +61,13 @@ import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
 import { formatCompareFresh, runCompareFresh, writeCompareFresh } from "./compare-fresh.js";
 import {
-  adaptPublished,
+  adaptDraft,
   defaultRegistryPath,
   formatAdapt,
   guessLanguage,
-  installPublished,
-  introspectNpm,
-  introspectPython,
+  readAdaptSurface,
   refuseRemotePackage,
   upsertRegistry,
-  type ExportTree,
 } from "./adapt.js";
 
 function usage(topic?: string): never {
@@ -88,6 +93,27 @@ function argsAll(name: string, argv: string[]): string[] {
   return out;
 }
 
+function positiveNumberFlag(name: string, raw: string | undefined, integer = false): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0 || (integer && !Number.isInteger(value))) {
+    process.stderr.write(`${name} must be a positive${integer ? " integer" : " number"}\n`);
+    process.exit(2);
+  }
+  return value;
+}
+
+function strictFlagValue(name: string, argv: string[]): string | undefined {
+  const index = argv.indexOf(name);
+  if (index === -1) return undefined;
+  const value = argv[index + 1];
+  if (!value || value.startsWith("-")) {
+    process.stderr.write(`${name} requires a value\n`);
+    process.exit(2);
+  }
+  return value;
+}
+
 const VALUE_FLAGS = new Set([
   "--out",
   "--config",
@@ -108,6 +134,7 @@ const VALUE_FLAGS = new Set([
   "--ctor",
   "--import",
   "--from-dir",
+  "--pkg-version",
   "--sandbox",
   "--accept",
   "--date",
@@ -118,7 +145,12 @@ const VALUE_FLAGS = new Set([
   "--emulate",
   "--jobs",
   "--timeout",
-  "--min-clean",
+  "--lock",
+  "--policy-lock",
+  "--shard",
+  "--kind",
+  "--input-dir",
+  "--previous-manifest",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -129,6 +161,8 @@ const BOOLEAN_FLAGS = new Set([
   "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
   "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
   "--live", "--npm", "--pypi",
+  "--initial-release",
+  "--update-lock",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -167,7 +201,7 @@ function projectOf(argv: string[]): ProjectConfig | undefined {
 }
 
 function missingSpec(): never {
-  process.stderr.write("Need an OpenAPI file, or api.spec in lockstep.yaml.\n\n");
+  process.stderr.write("Need an OpenAPI file or GraphQL SDL, or api.spec in lockstep.yaml.\n\n");
   usage();
 }
 
@@ -176,6 +210,12 @@ function specFrom(argv: string[], project?: ProjectConfig): string {
   if (file) return resolveUserPath(file, process.cwd(), invocationCwd());
   if (project?.spec) return project.spec;
   missingSpec();
+}
+
+/** A generated GraphQL project preserves the API name because SDL has no title.
+ *  An explicit spec path names itself and must not inherit an unrelated cwd project. */
+function graphqlProjectName(argv: string[], project?: ProjectConfig): string | undefined {
+  return positionals(argv)[0] ? undefined : project?.name;
 }
 
 function parseHeaders(argv: string[]): Record<string, string> {
@@ -188,17 +228,30 @@ function parseHeaders(argv: string[]): Record<string, string> {
   return headers;
 }
 
-function loadOpenApi(path: string, overlay?: SpecOverlay, webhookSignature?: WebhookSignature): ApiIR {
+function parseApiSource(
+  path: string,
+  text: string,
+  options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string },
+): ApiIR {
+  return isGraphqlSource(path)
+    ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
+    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+}
+
+function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
   if (!existsSync(path)) {
-    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${path} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
-  const text = readFileSync(path, "utf8");
-  return isGraphqlSource(path) ? parseGraphql(path, text) : parseOpenApi(path, text, overlay, webhookSignature);
+  return parseApiSource(path, readFileSync(path, "utf8"), options);
 }
 
 function loadProjectApi(argv: string[]): ApiIR {
   const project = projectOf(argv);
-  return loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
+  return loadOpenApi(specFrom(argv, project), {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
 }
 
 function userFile(file: string): string {
@@ -241,10 +294,14 @@ async function generate(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = parseApiSource(file, specText, {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const files = generateSurfaces(ir, {
@@ -324,10 +381,14 @@ async function polish(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = parseApiSource(file, specText, {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
   const lockPath = join(out, LOCKFILE_NAME);
   const lockfile = existsSync(lockPath) ? parseLockfile(JSON.parse(readFileSync(lockPath, "utf8"))) : undefined;
   const proposalsPath = arg("--proposals", argv);
@@ -364,10 +425,14 @@ async function upgrade(argv: string[]): Promise<void> {
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   if (!existsSync(file)) {
-    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI path.`);
+    throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
   const specText = readFileSync(file, "utf8");
-  const ir = isGraphqlSource(file) ? parseGraphql(file, specText) : parseOpenApi(file, specText, project?.overlay, project?.webhookSignature);
+  const ir = parseApiSource(file, specText, {
+    overlay: project?.overlay,
+    webhookSignature: project?.webhookSignature,
+    graphqlName: graphqlProjectName(argv, project),
+  });
   const lockPath = join(out, LOCKFILE_NAME);
   if (!existsSync(lockPath)) {
     process.stderr.write("Need lockstep.lock. Run lockstep generate first.\n");
@@ -397,6 +462,12 @@ async function check(argv: string[]): Promise<void> {
   const gen = arg("--gen", argv);
   if (!irPath || !baseUrl || !gen) usage();
   const ir = JSON.parse(readFileSync(resolve(irPath), "utf8")) as ApiIR;
+  if (ir.omitted?.length) {
+    throw new Error([
+      "check --ir refuses an incomplete IR:",
+      ...ir.omitted.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const resource = ir.resources[0];
   const get = resource?.operations.find((op) => op.kind === "get");
   const list = resource?.operations.find((op) => op.kind === "list");
@@ -423,7 +494,9 @@ function stats(file: string, overlay?: SpecOverlay): void {
   const text = readFileSync(resolve(file), "utf8");
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
-    : parseOpenApi(file, text, overlay);
+    : isGraphqlSource(file)
+      ? parseGraphql(file, text)
+      : parseOpenApi(file, text, overlay);
   process.stdout.write(
     JSON.stringify(
       {
@@ -485,10 +558,9 @@ async function demoLies(): Promise<void> {
 }
 
 async function corpusStats(manifestPath: string): Promise<void> {
-  const manifest = JSON.parse(readFileSync(resolve(manifestPath), "utf8")) as {
-    specs: { name: string; file: string }[];
-  };
-  for (const spec of manifest.specs) {
+  const registry = loadCorpusRegistry(manifestPath);
+  process.stdout.write(`dataset ${registry.dataset}: ${registry.unique} unique documents, ${registry.aliasCount} aliases\n`);
+  for (const spec of registry.specs) {
     try {
       process.stdout.write(`# ${spec.name}\n`);
       stats(spec.file);
@@ -537,7 +609,11 @@ async function main(): Promise<void> {
       usage();
     }
     const overlay = project?.overlay;
-    process.stdout.write(formatRegen(diffGenerated(loadOpenApi(resolve(beforePath), overlay), loadOpenApi(resolve(afterPath), overlay))));
+    const parseOptions = { overlay, graphqlName: files.length ? undefined : project?.name };
+    process.stdout.write(formatRegen(diffGenerated(
+      loadOpenApi(resolve(beforePath), parseOptions),
+      loadOpenApi(resolve(afterPath), parseOptions),
+    )));
     return;
   }
   if (command === "inspect") {
@@ -547,7 +623,10 @@ async function main(): Promise<void> {
   if (command === "analyze") {
     const project = projectOf(argv);
     const file = specFrom(argv, project);
-    const ir = loadOpenApi(file, project?.overlay);
+    const ir = loadOpenApi(file, {
+      overlay: project?.overlay,
+      graphqlName: graphqlProjectName(argv, project),
+    });
     const out = arg("--out", argv);
     if (out) writeJson(resolve(out), ir);
     stats(file, project?.overlay);
@@ -562,16 +641,18 @@ async function main(): Promise<void> {
       process.stderr.write("Need two OpenAPI files, or evolve.before and evolve.after in lockstep.yaml.\n\n");
       usage();
     }
-    const before = loadOpenApi(resolve(beforePath), project?.overlay);
-    const after = loadOpenApi(resolve(afterPath), project?.overlay);
+    const parseOptions = { overlay: project?.overlay, graphqlName: files.length ? undefined : project?.name };
+    const before = loadOpenApi(resolve(beforePath), parseOptions);
+    const after = loadOpenApi(resolve(afterPath), parseOptions);
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
+    const waiveOmissions = project?.overlay?.waiveOmissions;
     const report = argv.includes("--observe")
       ? await observeDiff(before, after, scenarios, liveUrl
-        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv) }
-        : {})
-      : diffIr(before, after, scenarios);
+        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions }
+        : { waiveOmissions })
+      : diffIr(before, after, scenarios, { waiveOmissions });
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
     process.exit(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
@@ -579,15 +660,31 @@ async function main(): Promise<void> {
   if (command === "ingest") return ingest(argv);
   if (command === "generate") return generate(argv);
   if (command === "publish") {
-    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, projectOf(argv));
+    const project = projectOf(argv);
+    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, project);
     const wantNpm = argv.includes("--npm");
     const wantPypi = argv.includes("--pypi");
     const report = runPublish(dir, {
       npm: wantNpm || !wantPypi,
       pypi: wantPypi || !wantNpm,
       live: argv.includes("--live"),
+      identity: project?.publish,
+      previousManifestPath: arg("--previous-manifest", argv) ? userFile(arg("--previous-manifest", argv) ?? "") : undefined,
+      initialRelease: argv.includes("--initial-release"),
     });
     process.stdout.write(formatPublish(report));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
+  if (command === "artifact-proof") {
+    const project = projectOf(argv);
+    const dir = positionals(argv)[0] ? userOut(positionals(argv)[0] ?? "") : generateOutOf(argv, project);
+    const report = runArtifactProof(dir, {
+      publish: project?.publish,
+      previousManifestPath: arg("--previous-manifest", argv) ? userFile(arg("--previous-manifest", argv) ?? "") : undefined,
+      initialRelease: argv.includes("--initial-release"),
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatArtifactProof(report));
     if (!report.ok) process.exitCode = 1;
     return;
   }
@@ -599,23 +696,33 @@ async function main(): Promise<void> {
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
-    const files = generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project) }).files;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
+    // The corpus harness reads this verdict off a pipe, so every exit below sets
+    // the status and returns: process.exit() would drop the tail of a verdict
+    // larger than the 64 KiB pipe buffer and read back as a missing verdict.
+    const waiveOmissions = project?.overlay?.waiveOmissions;
+    const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
+    const files = refused
+      ? undefined
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
     if (against || emulate) {
-      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
+      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string) => runOracleCheck(ir, url, opts);
-      const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
+      // A refused IR never contacts the oracle, so do not stand an emulator up for it.
+      const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));
-      process.exit(report.ok ? 0 : 1);
+      process.exitCode = report.ok ? 0 : 1;
+      return;
     }
-    const report = await runLocalCheck(ir, { limit, files });
+    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }
-    process.exit(report.ok ? 0 : 1);
+    process.exitCode = report.ok ? 0 : 1;
+    return;
   }
   if (command === "stats") {
     if (!argv[0]) usage();
@@ -626,23 +733,80 @@ async function main(): Promise<void> {
     if (!argv[0]) usage();
     return corpusStats(argv[0]);
   }
+  if (command === "corpus-fetch") {
+    if (!argv[0]) usage();
+    const report = await fetchCorpus(argv[0], {
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      updateLock: argv.includes("--update-lock"),
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatCorpusFetch(report));
+    process.exitCode = report.ok ? 0 : 1;
+    return;
+  }
+  if (command === "corpus-policy-freeze") {
+    if (!argv[0]) usage();
+    const registry = loadCorpusRegistry(argv[0]);
+    const frozen = freezeCorpusPolicy(registry, strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json");
+    process.stdout.write(`${JSON.stringify(frozen)}\n`);
+    return;
+  }
   if (command === "corpus-compile") {
     if (!argv[0]) usage();
-    process.stdout.write(formatCorpusCompile(compileCorpusManifest(argv[0])));
+    const shardRaw = strictFlagValue("--shard", argv);
+    const report = compileCorpusManifest(argv[0], {
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
+      shard: shardRaw ? parseCorpusShard(shardRaw) : undefined,
+    });
+    const evidence = corpusCompileEvidence(report);
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCompile(report));
+    process.exitCode = corpusEvidenceExitCode(evidence);
     return;
   }
   if (command === "corpus-check") {
     if (!argv[0]) usage();
-    const jobsRaw = arg("--jobs", argv);
-    const timeoutRaw = arg("--timeout", argv);
+    const jobsRaw = strictFlagValue("--jobs", argv);
+    const timeoutRaw = strictFlagValue("--timeout", argv);
+    const timeoutSeconds = positiveNumberFlag("--timeout", timeoutRaw);
+    const only = strictFlagValue("--only", argv);
+    const shardRaw = strictFlagValue("--shard", argv);
+    if (only && shardRaw) {
+      process.stderr.write("corpus-check cannot combine --only with --shard\n");
+      process.exit(2);
+    }
     const report = await checkCorpusManifest(argv[0], {
-      jobs: jobsRaw ? Number(jobsRaw) : undefined,
-      timeoutMs: timeoutRaw ? Number(timeoutRaw) * 1000 : undefined,
-      only: arg("--only", argv),
+      jobs: positiveNumberFlag("--jobs", jobsRaw, true),
+      timeoutMs: timeoutSeconds === undefined ? undefined : timeoutSeconds * 1000,
+      only,
+      shard: shardRaw ? parseCorpusShard(shardRaw) : undefined,
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
     });
-    process.stdout.write(formatCorpusCheck(report));
-    const minClean = arg("--min-clean", argv);
-    process.exit(minClean && report.clean < Number(minClean) ? 1 : 0);
+    const evidence = corpusCheckEvidence(report);
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusCheck(report));
+    process.exitCode = corpusEvidenceExitCode(evidence);
+    return;
+  }
+  if (command === "corpus-aggregate") {
+    if (!argv[0]) usage();
+    const kindRaw = strictFlagValue("--kind", argv);
+    if (kindRaw !== "compile" && kindRaw !== "check") {
+      process.stderr.write("--kind must be compile or check\n");
+      process.exit(2);
+    }
+    const inputDir = strictFlagValue("--input-dir", argv);
+    if (!inputDir) {
+      process.stderr.write("--input-dir requires a value\n");
+      process.exit(2);
+    }
+    const evidence = aggregateCorpusEvidence(argv[0], {
+      kind: kindRaw as CorpusAggregateKind,
+      inputDir,
+      lockPath: strictFlagValue("--lock", argv) ?? "corpus/fetch-lock.json",
+      policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
+    });
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusAggregate(evidence));
+    process.exit(corpusEvidenceExitCode(evidence));
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);
@@ -666,6 +830,11 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatLabSummary(summary));
     return;
+  }
+  if (command === "quality-pass") {
+    const report = runSdkQualityGate(process.cwd());
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatSdkQualityReport(report));
+    process.exit(report.ok ? 0 : 1);
   }
   if (command === "kit-benchmark") {
     const result = await runKitBenchmark();
@@ -841,28 +1010,30 @@ async function main(): Promise<void> {
     const specPath = arg("--spec", argv) ? userFile(arg("--spec", argv)!) : project?.spec;
     if (!specPath) missingSpec();
     const language = guessLanguage(pkg, arg("--language", argv));
-    const ir = loadOpenApi(specPath, project?.overlay);
+    const ir = loadOpenApi(specPath, {
+      overlay: project?.overlay,
+      graphqlName: arg("--spec", argv) ? undefined : project?.name,
+    });
     const className = arg("--class", argv) ?? `${ir.name.replace(/[^A-Za-z0-9]/g, "") || "Published"}Published`;
     const exportsPath = arg("--exports", argv);
     const fromDir = arg("--from-dir", argv);
-    let tree: ExportTree = {};
-    if (exportsPath) {
-      tree = JSON.parse(readFileSync(userFile(exportsPath), "utf8")) as ExportTree;
-    } else if (fromDir) {
-      const loaded = userFile(fromDir);
-      tree = language === "py" ? introspectPython(loaded, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(loaded, pkg);
-    } else {
-      const sandbox = installPublished(pkg, language, arg("--sandbox", argv));
-      tree = language === "py" ? introspectPython(sandbox, arg("--import", argv) ?? pkg.replace(/-/g, "_")) : introspectNpm(sandbox, pkg);
-    }
-    const result = adaptPublished({
+    const surface = readAdaptSurface({
+      pkg,
+      language,
+      exportsFile: exportsPath ? userFile(exportsPath) : undefined,
+      installDir: fromDir ? userFile(fromDir) : undefined,
+      sandbox: arg("--sandbox", argv),
+      importName: arg("--import", argv),
+    });
+    const result = adaptDraft({
       ir,
       pkg,
       language,
       className,
-      tree,
+      surface,
       importName: arg("--import", argv),
       ctor: arg("--ctor", argv),
+      versionFlag: arg("--pkg-version", argv),
     });
     const out = userOut(arg("--out", argv) ?? (language === "py" ? "adapters/python.py" : "adapters/typescript.ts"));
     mkdirSync(dirname(out), { recursive: true });
@@ -870,6 +1041,11 @@ async function main(): Promise<void> {
     const registryFlag = arg("--registry", argv);
     upsertRegistry(registryFlag ? userOut(registryFlag) : defaultRegistryPath(), result.entry);
     process.stdout.write(formatAdapt(pkg, result.mappings, out));
+    if (!result.version) {
+      process.stderr.write(
+        `${pkg}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.\n`,
+      );
+    }
     return;
   }
   if (command === "init") {
@@ -979,7 +1155,12 @@ async function main(): Promise<void> {
     process.exit(result.matched === result.compared ? 0 : 1);
   }
   if (command === "trust") {
-    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const ir = loadOpenApi(specFrom(argv, project), {
+      overlay: project?.overlay,
+      webhookSignature: project?.webhookSignature,
+      graphqlName: graphqlProjectName(argv, project),
+    });
     const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
     const out = resolve(arg("--out", argv) ?? "lockstep-trust");
     const limitRaw = arg("--limit", argv);
@@ -990,6 +1171,7 @@ async function main(): Promise<void> {
       token,
       limit,
       registry: arg("--registry", argv),
+      waiveOmissions: project?.overlay?.waiveOmissions,
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));

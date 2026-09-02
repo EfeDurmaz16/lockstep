@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { operationRef, type ApiIR } from "./ir.js";
+import { operationRef, type ApiIR, type Omission } from "./ir.js";
 import { omissionLine } from "./adapter.js";
-import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls } from "./generate.js";
+import { splitWaivedOmissions } from "./overlay.js";
+import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
 import { compare, runHttp, runPython, runTs } from "./harness.js";
@@ -36,6 +37,8 @@ export interface CheckReport {
   findings: number;
   ok: boolean;
   claims: ClaimResult[];
+  /** Omissions the overlay waived so the claims could run at all. */
+  waived?: string[];
   lines: string[];
 }
 
@@ -43,6 +46,7 @@ export interface CheckOptions {
   limit?: number;
   claims?: boolean;
   files?: Record<string, string>;
+  waiveOmissions?: string[];
 }
 
 function materialize(value: unknown): unknown {
@@ -129,20 +133,73 @@ export function formatCheck(report: CheckReport): string {
   return `${report.lines.join("\n")}\n`;
 }
 
-function formatClaim(claim: ClaimResult): string {
-  return `${claim.ok ? "✓" : "✗"} Claim ${claim.id} ${claim.title}\n  ${claim.detail}`;
+function formatSampledCheck(claim: ClaimResult): string {
+  return `${claim.ok ? "✓" : "✗"} Check ${claim.id} ${claim.title}\n  ${claim.detail}`;
+}
+
+function omittedCheckReport(ir: ApiIR, withClaims: boolean, omitted: Omission[]): CheckReport {
+  const count = omitted.length;
+  const countDetail = `${count} declared operation${count === 1 ? " was" : "s were"} omitted`;
+  const exactDetail = `${countDetail}: ${omitted.map(omissionLine).join("; ")}`;
+  const allClaims: ClaimResult[] = [
+    { id: "1", title: "generated SDKs match HTTP on proposed runnable scenarios", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "2", title: "selected CLI JSON calls match the SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "3", title: "selected direct mcp.ts calls match the SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "4", title: "generated README examples match documented JSON", ok: false, detail: `not run; ${exactDetail}` },
+  ];
+  const claims = withClaims ? allClaims : allClaims.slice(0, 1);
+  const lines = [
+    "LOCKSTEP CHECK",
+    "",
+    "API",
+    `✗ ${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations, ${ir.resources.length} resources`,
+    `  ${countDetail}`,
+    ...omitted.map((row) => `  - ${omissionLine(row)}`),
+    "",
+    "Generation",
+    "✗ not run because the IR is incomplete",
+    "",
+    "Proposal",
+    "✗ not run because the IR is incomplete",
+    "",
+    "Sampled checks",
+    ...claims.flatMap((claim) => formatSampledCheck(claim).split("\n")),
+    "",
+    "Result: FAIL",
+    "",
+    "That is not a published-client audit. Use audit for that.",
+  ];
+  return {
+    name: ir.name,
+    version: ir.version,
+    operations: ir.source.operationCount,
+    resources: ir.resources.length,
+    generated: [],
+    scenarios: 0,
+    findings: 0,
+    ok: false,
+    claims,
+    lines,
+  };
 }
 
 export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOptions = 20): Promise<CheckReport> {
   const options = asOptions(limitOrOptions);
   const limit = options.limit ?? 20;
   const withClaims = options.claims !== false;
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) return omittedCheckReport(ir, withClaims, refused);
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
   writeGenerated(dir, generated);
   const proposed = proposeScenarios(ir, limit);
   const coverage = coverageOf(ir, proposed);
   const scenarios = runnable(proposed);
+  const operationCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
+  const omittedCount = ir.omitted?.length ?? 0;
+  const declaredOperationCount = operationCount + omittedCount;
+  const omittedDetail = `${omittedCount} declared operation${omittedCount === 1 ? " was" : "s were"} omitted`;
   const server = await startReferenceServer(ir);
   const clients: ClientTarget[] = [
     {
@@ -179,7 +236,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const run = await executeScenario(
         ir,
         scenario,
-        { baseUrl: server.url, token: server.token, reset: server.reset },
+        { baseUrl: server.url, token: server.token, reset: server.reset, surfacePlan },
         clients,
       );
       findings += run.report.mismatches.length;
@@ -189,39 +246,44 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     }
     claims.push({
       id: "1",
-      title: "SDK equals HTTP",
-      ok: findings === 0,
+      title: "generated SDKs match HTTP on proposed runnable scenarios",
+      ok: scenarios.length > 0 ? findings === 0 : declaredOperationCount === 0,
       detail: findings
         ? `${findings} findings\n  ${causes.slice(0, 8).join("\n  ")}`
           : scenarios.length
           ? `${scenarios.length} scenarios, TypeScript, Python, and async Python matched HTTP`
-          : "no runnable scenarios",
+          : declaredOperationCount === 0
+            ? "the spec declares no operations"
+            : `0 runnable scenarios from ${proposed.length} proposed; the SDK-vs-HTTP sample was not exercised${omittedCount ? `; ${omittedDetail}` : ""}`,
     });
 
     if (withClaims) {
-      const calls = kitCalls(ir);
+      const calls = kitCalls(ir, surfacePlan);
       const surfaces = ["sdk.ts", "cli.ts", "mcp.ts"];
       const typeErrors = strictTypeErrors(dir, surfaces);
 
       const classicMcp = !(generated["mcp.ts"] ?? "").includes("export async function execute(");
-      const mcpTitle = classicMcp ? "MCP tools equal SDK" : "MCP execute equals SDK";
+      const mcpTitle = classicMcp
+        ? "selected direct mcp.ts tool calls match the SDK"
+        : "selected direct mcp.ts execute calls match the SDK";
       if (!typeErrors) {
         // An unrunnable gate is an unknown, never a pass. See docs/limitations.md.
         const detail = "strict typecheck unavailable: node ambient types did not resolve, so the generated TypeScript was not verified. Install @types/node beside lockstep.";
-        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "2", title: "selected CLI JSON calls match the SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
       } else if (typeErrors.length) {
         const detail = `generated TypeScript does not typecheck: ${formatTypeErrors(typeErrors)}`;
-        claims.push({ id: "2", title: "CLI equals SDK", ok: false, detail });
+        claims.push({ id: "2", title: "selected CLI JSON calls match the SDK", ok: false, detail });
         claims.push({ id: "3", title: mcpTitle, ok: false, detail });
       } else if (!calls.length) {
         // A webhooks-only document declares no operations at all: there is no
         // surface to disagree, which is a vacuous pass (claim 1 already treats
         // zero scenarios this way), not an unknown.
-        const opCount = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
-        const emptyDetail = opCount === 0 ? "the spec declares no operations" : "no comparable call";
-        claims.push({ id: "2", title: "CLI equals SDK", ok: opCount === 0, detail: emptyDetail });
-        claims.push({ id: "3", title: mcpTitle, ok: opCount === 0, detail: emptyDetail });
+        const emptyDetail = declaredOperationCount === 0
+          ? "the spec declares no operations"
+          : `no comparable call${omittedCount ? `; ${omittedDetail}` : ""}`;
+        claims.push({ id: "2", title: "selected CLI JSON calls match the SDK", ok: declaredOperationCount === 0, detail: emptyDetail });
+        claims.push({ id: "3", title: mcpTitle, ok: declaredOperationCount === 0, detail: emptyDetail });
       } else {
         compileJs(dir, surfaces);
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
@@ -279,7 +341,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         }
         claims.push({
           id: "2",
-          title: "CLI equals SDK",
+          title: "selected CLI JSON calls match the SDK",
           ok: cliFails.length === 0,
           detail: cliFails.length
             ? cliFails.join("; ")
@@ -298,9 +360,15 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       // The documented JSON describes the seeded store; the claims above may have
       // grown it (a walked GraphQL connection extends the collection), so reset first.
       await server.reset?.();
-      const totalOps = ir.resources.reduce((total, resource) => total + resource.operations.length, 0);
-      if (totalOps === 0) {
-        claims.push({ id: "4", title: "documented examples run", ok: true, detail: "the spec declares no operations to document" });
+      if (operationCount === 0) {
+        claims.push({
+          id: "4",
+          title: "generated README examples match documented JSON",
+          ok: declaredOperationCount === 0,
+          detail: declaredOperationCount === 0
+            ? "the spec declares no operations to document"
+            : `${omittedDetail}; no generated example exists`,
+        });
       } else {
       const docs: DocsRunReport = await runDocsExamples({
         ir,
@@ -313,7 +381,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       });
       claims.push({
         id: "4",
-        title: "documented examples run",
+        title: "generated README examples match documented JSON",
         ok: docs.ok,
         detail: docs.ok
           ? `${docs.runnable} examples matched documented JSON`
@@ -338,8 +406,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "",
     "API",
     `✓ ${ir.name} ${ir.version}, ${ir.source.operationCount} operations, ${ir.resources.length} resources`,
-    ...(ir.omitted?.length
-      ? [`  ${ir.omitted.length} spec operations omitted`, ...ir.omitted.map((row) => `  - ${omissionLine(row)}`)]
+    ...(waived.length
+      ? [
+        `  ${waived.length} spec operation${waived.length === 1 ? "" : "s"} omitted, waived by overlay waiveOmissions`,
+        ...waived.map((row) => `  - waived ${omissionLine(row)}`),
+      ]
       : []),
     "",
     "Generation",
@@ -348,8 +419,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "Proposal",
     `✓ ${coverage.scenarios} scenarios, ${coverage.resourcesCovered}/${coverage.resourcesTotal} resources`,
     "",
-    "Claims",
-    ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
+    "Sampled checks",
+    ...claims.flatMap((claim) => formatSampledCheck(claim).split("\n")),
     "",
     `Result: ${ok ? "PASS" : "FAIL"}`,
     "",
@@ -366,6 +437,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     findings,
     ok,
     claims,
+    ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
     lines,
   };
 }
@@ -378,8 +450,10 @@ export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string)
   if (!list) return 0;
   const steps = [{ name: "list", operationId: operationRef(ir, list), args: {} }];
   const http = await runHttp(ir, steps, { baseUrl, token });
-  const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl, token });
-  const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, { baseUrl, token });
-  const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, { baseUrl, token });
+  const surfacePlan = surfacePlanFromFiles(ir, files.files);
+  const target = { baseUrl, token, target: "generated-semantic" as const, surfacePlan };
+  const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, target);
+  const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, target);
+  const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, target);
   return compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches.length;
 }

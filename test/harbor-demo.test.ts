@@ -40,6 +40,8 @@ describe("lockstep audit --demo", () => {
     const out = mkdtempSync(join(tmpdir(), "lockstep-demo-"));
     const demo = await runHarborDemo(out);
     const html = readFileSync(join(out, "harbor-demo.html"), "utf8");
+    const executive = readFileSync(join(out, "harbor-before", "EXECUTIVE.md"), "utf8");
+    const surfaceLag = readFileSync(join(out, "harbor-before", "surface-lag.md"), "utf8");
 
     expect(demo.before.findings.length).toBeGreaterThanOrEqual(4);
     expect(demo.after.findings).toHaveLength(0);
@@ -51,6 +53,12 @@ describe("lockstep audit --demo", () => {
     expect(html).toContain("Not a customer");
     expect(html).not.toContain(demo.url);
     expect(html).not.toMatch(/harbor_test_[A-Za-z0-9_-]+/);
+    expect(executive).not.toMatch(/polar/i);
+    expect(surfaceLag).not.toMatch(/polar/i);
+    // Harbor ships vendored clients. They are named as unattributable, not dropped from the report.
+    expect(surfaceLag).toContain("published client mapping unavailable");
+    expect(surfaceLag).toContain("audit client is a local artifact with no registry-attributable package");
+    expect(surfaceLag).not.toMatch(/published client covers/);
     expect(formatHelp("audit")).toContain("audit --demo");
   }, 90_000);
 });

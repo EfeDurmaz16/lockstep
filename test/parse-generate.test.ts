@@ -54,7 +54,7 @@ describe("parse widget OpenAPI", () => {
     expect(get.success.required).toEqual(["id", "name"]);
     expect(get.errorStatuses).toContain(404);
     const files = generateSurfaces(multifile).files;
-    expect(files["sdk.ts"]).toContain("async getWidget");
+    expect(files["sdk.ts"]).toContain("getWidget(");
     expect(files["sdk.ts"]).not.toMatch(/widget\.yaml/);
   });
 
@@ -87,9 +87,8 @@ describe("generate", () => {
   it("emits sdk, cli, mcp, docs, and a skill", () => {
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("listUsers");
-    expect(files["sdk.ts"]).toContain("async *paginateUsers");
-    expect(files["sdk.ts"]).toContain("async listAllUsers");
-    expect(files["sdk.ts"]).toContain("collected into one array");
+    expect(files["sdk.ts"]).not.toContain("async *paginateUsers");
+    expect(files["sdk.ts"]).not.toContain("async listAllUsers");
     expect(files["sdk.ts"]).toContain("maxRetries");
     expect(files["sdk.ts"]).toContain("retry-after");
     expect(files["sdk.ts"]).toContain("class ApiError");
@@ -107,8 +106,8 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("def _path_seg");
     expect(files["sdk.py"]).toContain("_urlquote(str(value), safe=\"-_.!~*'()\")");
     expect(files["sdk.py"]).toContain("def getUser");
-    expect(files["sdk.py"]).toContain("def paginate_users");
-    expect(files["sdk.py"]).toContain("def list_all_users");
+    expect(files["sdk.py"]).not.toContain("def paginate_users");
+    expect(files["sdk.py"]).not.toContain("def list_all_users");
     expect(files["sdk.py"]).toContain("class ApiError");
     expect(files["sdk.py"]).toContain("last_request");
     expect(files["sdk.go"]).toContain("func (c *WidgetClient)");
@@ -127,7 +126,7 @@ describe("generate", () => {
     expect(files["README.md"]).toContain("import { WidgetClient }");
     expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
     expect(files["README.md"]).toContain("new WidgetClient");
-    expect(files["README.md"]).toContain('client.users.get("user_1")');
+    expect(files["README.md"]).toContain("client.users.list()");
     expect(files["README.md"]).toContain("```json");
     expect(files["README.md"]).toContain("// unrunnable");
     expect(files["README.md"]).not.toContain("—");
@@ -136,11 +135,11 @@ describe("generate", () => {
   it("types generated TypeScript request and resource namespaces", () => {
     const files = generateSurfaces(ir).files;
     const ts = files["sdk.ts"] ?? "";
-    expect(ts).toContain("private async request<T>");
+    expect(ts).toContain("private request<T>");
     expect(ts).toContain("Promise<T>");
     expect(ts).not.toContain("Promise<any>");
     expect(ts).toContain("users: {");
-    expect(ts).toContain("AsyncGenerator<User>");
+    expect(ts).not.toContain("AsyncGenerator<User>");
     expect(ts).toContain("id: string");
     expect(ts).not.toContain('"id": string');
     const harbor = generateSurfaces(parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"))).files["sdk.ts"] ?? "";
@@ -155,14 +154,14 @@ describe("generate", () => {
     expect(files["sdk.py"]).toContain("def customers_list");
     expect(files["sdk.py"]).toContain("list=self.customers_list");
     expect(files["sdk.py"]).not.toContain("organizations:list");
-    expect(files["sdk.ts"]).toContain("async customers_list");
+    expect(files["sdk.ts"]).toContain("customers_list(");
     expect(files["sdk.ts"]).toContain(".prototype.health_2.bind(this)");
-    expect(files["sdk.ts"]).not.toMatch(/async customers:list/);
+    expect(files["sdk.ts"]).not.toMatch(/customers:list\(/);
     const raw = generateSurfaces(polar, { sanitizeIds: false }).files;
     expect(raw["sdk.py"]).toContain("def customers:list");
   });
 
-  it("snakes Pascal list operation ids in generated Python", () => {
+  it("does not invent pagination for Pascal list operation ids", () => {
     const ir = parseOpenApi(
       "clerkish",
       `openapi: 3.0.0
@@ -179,13 +178,14 @@ paths:
               schema: { type: array, items: { type: object } }
 `,
     );
-    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py).toContain("def paginate_get_billing_price_list");
-    expect(py).toContain("def list_all_get_billing_price_list");
+    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    expect(py).toContain("def GetBillingPriceList");
+    expect(py).not.toContain("def paginate_get_billing_price_list");
+    expect(py).not.toContain("def list_all_get_billing_price_list");
     expect(py).not.toContain("def list_all_GetBillingPriceList");
   });
 
-  it("does not invent cursor or limit on a filtered list without pagination", () => {
+  it("does not invent a pager for a filtered object response", () => {
     const price = parseOpenApi(
       "coingecko-like",
       `openapi: 3.0.0
@@ -208,12 +208,14 @@ paths:
     const ts = generateSurfaces(price).files["sdk.ts"] ?? "";
     const py = generateSurfaces(price).files["sdk.py"] ?? "";
     expect(price.resources[0]?.operations[0]?.pagination).toBeUndefined();
-    expect(ts).toContain("async *paginateSimple_price");
-    expect(ts).toContain("async listAllSimple_price");
-    expect(ts).not.toMatch(/paginateSimple_price[\s\S]*"cursor"/);
-    expect(py).toContain("def paginate_simple_price");
-    expect(py).toContain("def list_all_simple_price");
-    expect(py).not.toMatch(/def paginate_simple_price[\s\S]*"cursor"/);
+    expect(ts).not.toContain("paginateSimple_price");
+    expect(ts).not.toContain("listAllSimple_price");
+    expect(py).not.toContain("paginate_simple_price");
+    expect(py).not.toContain("list_all_simple_price");
+    const generated = generateSurfaces(price).files;
+    const agents = generated["AGENTS.md"] ?? "";
+    expect(agents).not.toContain("## Pagination");
+    expect(generated["mcp.ts"]).not.toContain("Compose calls, paginate");
   });
 
   it("reads a nested next_cursor in generated pagination helpers", () => {
@@ -333,8 +335,8 @@ paths:
     const files = generateSurfaces(ir).files;
     expect(files["sdk.ts"]).toContain("export interface User");
     expect(files["sdk.ts"]).toContain("export interface NewUser");
-    expect(files["sdk.ts"]).toContain("async getUser(id: string, opts?: RequestOptions): Promise<User>");
-    expect(files["sdk.ts"]).toContain("async createUser(body: NewUser, opts?: RequestOptions): Promise<User>");
+    expect(files["sdk.ts"]).toContain("getUser(id: string, opts?: RequestOptions): APIPromise<User>");
+    expect(files["sdk.ts"]).toContain("createUser(body: NewUser, opts?: RequestOptions): APIPromise<User>");
     expect(files["sdk.ts"]).toContain("Promise<Array<User>>");
     expect(files["sdk.py"]).toContain("class User(TypedDict)");
     expect(files["sdk.py"]).toContain("class NewUser(TypedDict)");
@@ -373,7 +375,7 @@ paths:
     const ts = generateSurfaces(tree).files["sdk.ts"] ?? "";
     expect(ts).toContain("export interface Node");
     expect(ts).toContain("child?: Node");
-    expect(ts).toContain("async getNode(id: string, opts?: RequestOptions): Promise<Node>");
+    expect(ts).toContain("getNode(id: string, opts?: RequestOptions): APIPromise<Node>");
     const py = generateSurfaces(tree).files["sdk.py"] ?? "";
     expect(py).toContain("class Node(TypedDict)");
     expect(py).toMatch(/child: NotRequired\[Node\]/);
@@ -392,9 +394,12 @@ paths:
     const files = generateSurfaces(harbor).files;
     expect(files["sdk.py"]).toContain('Literal["draft", "paid", "shipped", "cancelled"]');
     expect(files["cli.ts"]).toContain("health get --json");
-    expect(files["sdk.ts"]).toContain("ordersItems:");
-    expect(files["mcp.ts"]).toContain('"resource": "ordersItems"');
-    expect(files["mcp.ts"]).toContain('"verb": "list"');
+    expect(files["sdk.ts"]).toContain("readonly listItems");
+    expect(files["sdk.ts"]).toContain("readonly addItem");
+    expect(files["sdk.ts"]).not.toContain("ordersItems:");
+    expect(files["mcp.ts"]).toContain('"resource": "orders"');
+    expect(files["mcp.ts"]).toContain('"verb": "listItems"');
+    expect(files["mcp.ts"]).toContain('"verb": "addItem"');
     expect(files["cli.ts"]).toContain('verb === "get"');
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
@@ -421,7 +426,7 @@ paths:
     expect(op?.pathParams.map((p) => p.name)).toEqual(["project_gid"]);
     expect(op?.queryParams.map((p) => p.name)).toEqual(["limit"]);
     const py = generateSurfaces(dup).files["sdk.py"] ?? "";
-    expect(py).toMatch(/def getProjectStatusesForProject\(self, project_gid: str, query: (Optional\[dict\[str, object\]\]|dict\[str, object\] \| None) = None, max_retries: (Optional\[int\]|int \| None) = None/);
+    expect(py).toMatch(/def getProjectStatusesForProject\(self, project_gid: str, query: (Optional\[ProjectsListStatusesParams\]|ProjectsListStatusesParams \| None) = None, max_retries: (Optional\[int\]|int \| None) = None/);
     expect(py).not.toContain("project_gid: str, project_gid: str");
   });
 
@@ -476,8 +481,10 @@ paths:
     );
     const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
     expect(py).toContain('self._token = os.environ.get("LOCKSTEP_TOKEN")');
-    expect(py).toContain('if self._token:');
-    expect(py).toContain("self.token = SimpleNamespace(");
+    expect(py).toContain('_LEGACY_AUTH_SCHEME = "token"');
+    expect(py).toContain('"name": "access_token"');
+    expect(py).toContain("self.token: TokenResource = TokenResource(self)");
+    expect(py).not.toContain("SimpleNamespace");
     expect(py).not.toContain("if self.token:");
   });
 
@@ -520,7 +527,7 @@ paths:
     const files = generateSurfaces(escaped).files;
     const sdk = files["sdk.ts"] ?? "";
     expect(strictSdkErrors(sdk)).toEqual([]);
-    expect(sdk).toContain("async getX(opts?: RequestOptions): Promise<Record<string, unknown>>");
+    expect(sdk).toContain("getX(opts?: RequestOptions): APIPromise<Record<string, unknown>>");
     expect(files["sdk.py"]).toContain("idempotency_key: Optional[str] = None) -> dict[str, object]:");
   });
 
@@ -530,9 +537,9 @@ paths:
     expect(ir.auth).toBe("apiKey");
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-API-Key" });
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain('headers["x-api-key"]');
+    expect(files["sdk.ts"]).toContain('"name":"X-API-Key"');
     expect(files["sdk.ts"]).not.toContain("Bearer ${this.options.token}");
-    expect(files["sdk.py"]).toContain('headers["x-api-key"]');
+    expect(files["sdk.py"]).toContain('"name": "X-API-Key"');
     expect(files["sdk.py"]).not.toContain('headers["authorization"] = f"Bearer');
     expect(files["README.md"]).toContain("apiKey in header X-API-Key");
   });
@@ -558,8 +565,8 @@ paths:
 `,
     );
     const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py).toContain('headers["user-agent"] = self._token');
-    expect(py).not.toContain('headers["User-Agent"] = self._token');
+    expect(py).toContain('"name": "User-Agent"');
+    expect(py).toContain('auth_requirements=[{"schemes":[{"name":"UserAgent","scopes":[]}]}]');
   });
 
   it("promotes undeclared {param} segments into path params", () => {
@@ -605,13 +612,16 @@ describe("AGENTS.md surface map fidelity", () => {
   it("mirrors real pager signatures instead of a fixed (query?)", () => {
     const ir = parseOpenApi("harbor", harborText);
     const agents = generateSurfaces(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    expect(agents).toMatch(/- customers:.*paginate\(\) \[async iterator\]/);
-    expect(agents).toMatch(/- orders:.*paginate\(query\?\) \[async iterator\]/);
+    // Harbor's PATCH omits requestBody.required, which OpenAPI defaults to optional,
+    // so the surface map advertises the body slot as optional.
+    expect(agents).toMatch(/- customers: list\(\), create\(body\), get\(id\), update\(id, body\?\)/);
+    expect(agents).not.toMatch(/- customers:.*paginate/);
+    expect(agents).toMatch(/- orders:.*paginate\(query\?, opts\?\) \[async iterator\]/);
     const required = JSON.stringify({
       openapi: "3.0.3", info: { title: "R", version: "1" }, servers: [{ url: "https://r.example" }],
       paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "start", in: "query", required: true, schema: { type: "string" } }, { name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
     });
     const req = generateSurfaces(parseOpenApi("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    expect(req).toMatch(/paginate\w*\(query\) \[async iterator\]/);
+    expect(req).toMatch(/paginate\w*\(query, opts\?\) \[async iterator\]/);
   });
 });

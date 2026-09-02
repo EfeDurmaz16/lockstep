@@ -14,12 +14,19 @@ export interface RegenReport {
   files: FileDelta[];
 }
 
-const NAME = /(?:async\s+\*?|def\s+|func\s+\([^)]*\)\s+)([A-Za-z_][A-Za-z0-9_]*)/g;
+const NAMES = [
+  /^\s*async\s+\*?\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
+  /^\s*(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
+  /^\s*func\s+\([^)]*\)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
+  /^\s*([A-Za-z_][A-Za-z0-9_]*)\([^;\n]*\):\s*APIPromise<[^\n]+>\s*\{/gm,
+] as const;
 
 function symbols(source: string): Set<string> {
   const out = new Set<string>();
-  for (const match of source.matchAll(NAME)) {
-    if (match[1]) out.add(match[1]);
+  for (const pattern of NAMES) {
+    for (const match of source.matchAll(pattern)) {
+      if (match[1]) out.add(match[1]);
+    }
   }
   return out;
 }

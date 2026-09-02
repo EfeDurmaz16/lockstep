@@ -1,0 +1,47 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Auth Authority", "version": "1.0.0" },
+  "servers": [{ "url": "https://auth.example.test" }],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "BasicAuth": { "type": "http", "scheme": "basic" },
+      "HeaderKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" },
+      "QueryKey": { "type": "apiKey", "in": "query", "name": "api_key" },
+      "CookieKey": { "type": "apiKey", "in": "cookie", "name": "session" }
+    }
+  },
+  "security": [
+    { "BearerAuth": [] },
+    { "CookieKey": [], "HeaderKey": [] }
+  ],
+  "paths": {
+    "/inherited": {
+      "get": {
+        "operationId": "getInherited",
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
+    "/public": {
+      "get": {
+        "operationId": "getPublic",
+        "security": [],
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
+    "/query": {
+      "get": {
+        "operationId": "getQuery",
+        "security": [{ "QueryKey": [] }],
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
+    "/optional": {
+      "get": {
+        "operationId": "getOptional",
+        "security": [{}, { "BasicAuth": [] }],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  }
+}

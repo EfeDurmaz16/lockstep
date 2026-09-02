@@ -45,8 +45,9 @@ describe("customer-run findings stay fixed", () => {
   it("infers a key-shaped header parameter as the auth when no scheme is declared", () => {
     const ir = parseOpenApi("e", HEADER_KEY);
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "xi-api-key" });
+    expect(ir.authRequirements).toEqual([{ schemes: [{ name: "__lockstep_inferred_header", scopes: [] }] }]);
     const sdk = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(sdk).toContain('headers["xi-api-key"] = this.options.token');
+    expect(sdk).toContain('"__lockstep_inferred_header":{"kind":"apiKey","in":"header","name":"xi-api-key"}');
   });
 });
 

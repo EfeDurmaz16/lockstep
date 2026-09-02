@@ -83,28 +83,31 @@ describe("generated Python client behavior", () => {
     expect(generateSurfaces(ir).files["pyproject.toml"]).toContain("httpx");
   });
 
-  it("does not take LOCKSTEP_TOKEN when the caller passed an empty token (N01)", async () => {
+  it("treats an explicit empty token as missing auth and fails before network (N01)", async () => {
     const dir = writeHarborPy();
     const seen: string[] = [];
     const token = "harbor_test_should_not_leak_xxxxxxxx";
     const server = await listen((req, res) => {
       seen.push(String(req.headers.authorization ?? ""));
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A" }));
+      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A", created_at: "t", phone: null }));
     });
     try {
       const result = await runPy(
         dir,
         `
 client = Client(${JSON.stringify(server.url)}, "")
-client.customers.get("c1")
-print(json.dumps({"auth": (client.last_request or {}).get("headers", {}).get("authorization")}))
+try:
+    client.customers.get("c1")
+    raise SystemExit("expected missing auth")
+except sdk.AuthProviderError as error:
+    print(json.dumps({"type": error.type, "cause": error.__cause__ is not None}))
 `,
         { LOCKSTEP_TOKEN: token },
       );
       expect(result.stderr).not.toContain(token);
-      expect(JSON.parse(result.stdout)).toEqual({ auth: null });
-      expect(seen).toEqual([""]);
+      expect(JSON.parse(result.stdout)).toEqual({ type: "auth_provider_error", cause: false });
+      expect(seen).toEqual([]);
     } finally {
       await server.close();
     }
@@ -248,11 +251,11 @@ print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": ro
       const result = await runPy(dir, `
 client = Client(${JSON.stringify(server.url)}, "t")
 try:
-    client.customers.create({"email": "a@b.c", "name": "A"})
+    client.customers.create(email="a@b.c", name="A")
     raise SystemExit("keyless POST must not be replayed")
 except sdk.RateLimitError:
     pass
-client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
 print(json.dumps({"ok": True}))
 `);
       expect(result.stderr, result.stderr).toBe("");
@@ -267,7 +270,7 @@ print(json.dumps({"ok": True}))
     const server = await listen(() => undefined);
     try {
       const result = await runPy(dir, `
-client = Client(${JSON.stringify(server.url)}, "t", timeout=0.08)
+client = Client(${JSON.stringify(server.url)}, "t", timeout=0.08, max_retries=0)
 started = time.time()
 try:
     client.customers.get("c1")
@@ -461,11 +464,11 @@ AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)}, "t")
     try:
-        await client.customers.create({"email": "a@b.c", "name": "A"})
+        await client.customers.create(email="a@b.c", name="A")
         raise SystemExit("keyless POST must not be replayed")
     except sdk.RateLimitError:
         pass
-    await client.customers.create({"email": "b@c.d", "name": "B"}, idempotency_key="evt-9")
+    await client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
     print(json.dumps({"ok": True}))
 asyncio.run(_main())
 `,
@@ -487,7 +490,7 @@ asyncio.run(_main())
 import asyncio
 AsyncClient = sdk.Async${className}
 async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, "t", timeout=0.08)
+    client = AsyncClient(${JSON.stringify(server.url)}, "t", timeout=0.08, max_retries=0)
     started = time.time()
     try:
         await client.customers.get("c1")
@@ -513,14 +516,15 @@ async def _main():
     try:
         await asyncio.wait_for(client.customers.get("c1"), 0.08)
         raise SystemExit("expected cancel")
-    except (asyncio.TimeoutError, asyncio.CancelledError):
-        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "cancelled": True}))
+    except sdk.RequestAbortedError as error:
+        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "cancelled": error.aborted, "type": error.type}))
 asyncio.run(_main())
 `,
       );
       expect(cancelled.stderr, cancelled.stderr).toBe("");
-      const cancelBody = JSON.parse(cancelled.stdout) as { elapsed_ms: number; cancelled: boolean };
+      const cancelBody = JSON.parse(cancelled.stdout) as { elapsed_ms: number; cancelled: boolean; type: string };
       expect(cancelBody.cancelled).toBe(true);
+      expect(cancelBody.type).toBe("request_aborted");
       expect(cancelBody.elapsed_ms).toBeGreaterThanOrEqual(80);
       expect(cancelBody.elapsed_ms).toBeLessThan(2000);
     } finally {

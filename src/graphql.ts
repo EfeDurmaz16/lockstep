@@ -811,6 +811,7 @@ export function parseGraphql(source: string, text: string, options?: GraphqlOpti
       const resource = grouped.get(resourceInfo.name) ?? { ...resourceInfo, operations: [] };
       const id = ids.has(field.name) ? `${root}_${field.name}` : field.name;
       ids.add(id);
+      const body = argumentBody(selector, field);
       const operation: Operation = {
         id,
         idAuthored: true,
@@ -822,7 +823,11 @@ export function parseGraphql(source: string, text: string, options?: GraphqlOpti
         queryParams: [],
         headerParams: [],
         cookieParams: [],
-        body: argumentBody(selector, field),
+        body,
+        // GraphQL has no separate request-body required bit. Reuse the parser's
+        // existing variable semantics: at least one non-null argument without a
+        // default makes the variables object required; all-optional variables do not.
+        bodyRequired: Boolean(body && body.kind === "object" && body.required.length > 0),
         success: shape.schema,
         successStatus: 200,
         destructive: kind === "delete",

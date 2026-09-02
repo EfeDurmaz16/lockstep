@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -36,6 +36,14 @@ scenarios:
         expect: { status: 404 }
 `);
     expect(doc.scenarios[0]?.steps[0]?.expect?.status).toBe(404);
+  });
+
+  it("refuses stable ids that are not unique nonempty strings", () => {
+    expect(() => parseScenarioDoc("scenarios:\n  - id: 1\n    name: numeric\n    steps: []\n"))
+      .toThrow(/id must be a nonempty string/);
+    expect(() => parseScenarioDoc(
+      "scenarios:\n  - name: repeat\n    steps:\n      - id: same\n        operation: getCustomer\n      - id: same\n        operation: getCustomer\n",
+    )).toThrow(/duplicate step id same/);
   });
 
   it("reads a list item field when the capture path assumed a bare array", () => {
@@ -146,4 +154,102 @@ paths:
       await server.close();
     }
   }, 20_000);
+
+  it("refuses a published Python client without dependency provenance", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const server = await startReferenceServer(ir);
+    try {
+      const run = await executeScenario(
+        ir,
+        {
+          name: "published Python provenance",
+          steps: [{ name: "get customer", operation: "getCustomer", args: { id: "cus_1" } }],
+        },
+        { baseUrl: server.url, token: server.token },
+        [
+          {
+            id: "unattributed-python",
+            label: "unattributed Python",
+            language: "py",
+            path: "/must/not/execute.py",
+            className: "PublishedClient",
+            kind: "published",
+          },
+          {
+            id: "npm-python",
+            label: "npm Python",
+            language: "py",
+            path: "/must/not/execute.py",
+            className: "PublishedClient",
+            kind: "published",
+            provenance: {
+              ecosystem: "npm",
+              lockfile: "/must/not/read.lock",
+              artifact: "/must/not/read",
+              metadata: "/must/not/read/package.json",
+              integrity: "test-only",
+            },
+          },
+        ],
+      );
+      const observed = run.report.observations.find((item) => item.clientId === "unattributed-python");
+      expect(observed).toMatchObject({
+        ok: false,
+        error: "published Python client unattributed-python did not execute: explicit dependency provenance required",
+      });
+      expect(run.report.observations.find((item) => item.clientId === "npm-python")).toMatchObject({
+        ok: false,
+        error: "published Python client npm-python did not execute: explicit dependency provenance required",
+      });
+      expect(run.report.ok).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("loads local published Python modules from the attributed artifact root", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const artifact = mkdtempSync(join(tmpdir(), "lockstep-local-python-"));
+    const adapters = join(artifact, "adapters");
+    const sdk = join(artifact, "sdk");
+    mkdirSync(adapters);
+    mkdirSync(sdk);
+    writeFileSync(join(sdk, "__init__.py"), 'VALUE = {"id": "cus_1", "email": "ada@example.com", "name": "Ada"}\n');
+    const adapter = join(adapters, "python.py");
+    writeFileSync(adapter, `
+from sdk import VALUE
+
+class PublishedClient:
+    def __init__(self, base_url, token=None):
+        pass
+    def getCustomer(self, id):
+        return VALUE
+`);
+    const server = await startReferenceServer(ir);
+    try {
+      const run = await executeScenario(
+        ir,
+        {
+          name: "local Python artifact",
+          steps: [{ name: "get customer", operation: "getCustomer", args: { id: "cus_1" } }],
+        },
+        { baseUrl: server.url, token: server.token },
+        [{
+          id: "local-python",
+          label: "local Python",
+          language: "py",
+          path: adapter,
+          className: "PublishedClient",
+          kind: "published",
+          provenance: { ecosystem: "local", artifact },
+        }],
+      );
+      expect(run.report.observations.find((item) => item.clientId === "local-python")).toMatchObject({
+        ok: true,
+        value: { id: "<string>" },
+      });
+    } finally {
+      await server.close();
+    }
+  });
 });

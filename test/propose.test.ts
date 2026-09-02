@@ -19,6 +19,7 @@ function wideApi(count: number): ApiIR {
       queryParams: [{ name: "page", schema: { kind: "integer", nullable: false }, required: false }],
       headerParams: [],
       cookieParams: [],
+      bodyRequired: false,
       success: {
         kind: "object",
         properties: {
@@ -45,6 +46,7 @@ function wideApi(count: number): ApiIR {
       headerParams: [],
       cookieParams: [],
       body: { kind: "object", properties: { name: { kind: "string", nullable: false } }, required: ["name"], additional: false, nullable: false },
+      bodyRequired: true,
       success: { kind: "object", properties: { id: { kind: "string", nullable: false } }, required: ["id"], additional: false, nullable: false },
       successStatus: 201,
       destructive: false,
@@ -61,6 +63,7 @@ function wideApi(count: number): ApiIR {
       queryParams: [],
       headerParams: [],
       cookieParams: [],
+      bodyRequired: false,
       success: { kind: "object", properties: { id: { kind: "string", nullable: false } }, required: ["id"], additional: false, nullable: false },
       successStatus: 200,
       destructive: false,
@@ -320,10 +323,27 @@ paths:
       responses: { "200": { description: ok } }
 `,
     );
-    const step = proposeScenarios(ir, 20)
-      .flatMap((scenario) => scenario.steps)
-      .find((item) => item.operation === "GetItemsSearch");
-    expect(step).toBeTruthy();
-    expect(step?.body).toBeUndefined();
+    expect(ir.resources.flatMap((resource) => resource.operations)).toHaveLength(0);
+    expect(ir.omitted).toContainEqual({
+      method: "get",
+      path: "/items/search",
+      reason: "GET request body is not supported by generated transports",
+    });
+    expect(proposeScenarios(ir, 20)).toEqual([]);
+  });
+
+  it("synthesizes a body for an optional request body", () => {
+    // bodyRequired answers "must the caller supply a body", not "should we
+    // send one": the harbor PATCH regression stays visible only when the
+    // proposed scenario actually exercises the optional body.
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const update = ir.resources
+      .flatMap((resource) => resource.operations)
+      .find((op) => op.method === "patch" && op.path === "/v1/customers/{id}");
+    expect(update?.bodyRequired).toBe(false);
+    const steps = proposeScenarios(ir, 50).flatMap((scenario) => scenario.steps);
+    const patched = steps.find((step) => step.operation === (update ? `${update.method.toUpperCase()} ${update.path}` : "") || step.operation === update?.id);
+    expect(patched).toBeTruthy();
+    expect(patched?.body).toMatchObject({ email: expect.stringContaining("TODO"), name: expect.stringContaining("TODO") });
   });
 });

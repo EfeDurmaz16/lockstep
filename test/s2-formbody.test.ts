@@ -85,7 +85,7 @@ function strictErrors(source: string): number {
 
 async function captureBody(
   spec: string,
-  call: (client: Record<string, { create?: unknown }>) => Promise<void>,
+  call: (client: Record<string, { create?: unknown }>) => Promise<unknown>,
 ): Promise<{ body: string; contentType: string }> {
   const ir = parseOpenApi("cap.json", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-s2-run-"));

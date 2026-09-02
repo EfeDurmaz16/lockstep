@@ -4,6 +4,7 @@ import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS, bodyEncodingForContentType } from "./ir.js";
 import type {
   ApiIR,
+  AuthRequirement,
   AuthScheme,
   BodyEncoding,
   Discriminator,
@@ -14,11 +15,10 @@ import type {
   Pagination,
   Resource,
   Schema,
-  SecurityRequirement,
   Webhook,
   WebhookSignature,
 } from "./ir.js";
-import { listCursorPath, listItemsPath, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
+import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
@@ -331,18 +331,53 @@ function pickVersionedJson(content: Record<string, unknown>): string | undefined
   return keys.slice().sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
 }
 
+const PREFERRED_SUCCESS_CODES = ["200", "201", "204"] as const;
+
+function successResponseRange(responses: unknown): string | undefined {
+  if (!isRecord(responses)) return undefined;
+  return Object.keys(responses).find((code) => /^2xx$/i.test(code));
+}
+
+/**
+ * 206 is only legal in answer to a `Range` request and must carry `Content-Range`
+ * or a `multipart/byteranges` body. Nothing in the pipeline sends `Range` or
+ * synthesizes a range, so selecting it would make the reference server answer a
+ * plain GET with an invalid partial response. It stays unmodeled until it is.
+ */
+const UNMODELED_SUCCESS_CODES = new Set(["206"]);
+
+/** 204 and 205 carry no body on the wire, so no schema is read from them. */
+function isBodylessStatus(status: number): boolean {
+  return status === 204 || status === 205;
+}
+
+function successResponseCodes(responses: Record<string, unknown>): string[] {
+  const preferred = PREFERRED_SUCCESS_CODES.filter((code) => isRecord(responses[code]));
+  const preferredSet = new Set<string>(PREFERRED_SUCCESS_CODES);
+  const remaining = Object.keys(responses)
+    .filter((code) => {
+      if (preferredSet.has(code) || UNMODELED_SUCCESS_CODES.has(code) || !isRecord(responses[code])) return false;
+      const status = Number(code);
+      return /^\d{3}$/.test(code) && Number.isInteger(status) && status >= 200 && status <= 299;
+    })
+    .sort((a, b) => Number(a) - Number(b));
+  return [...preferred, ...remaining];
+}
+
 function successFromResponses(
   doc: Json,
   responses: unknown,
 ): { schema: Schema; status: number; description?: string; mediaType?: string } {
   if (!isRecord(responses)) return { schema: { kind: "any" }, status: 200 };
-  const preferred = ["200", "201", "204", "default"];
+  const successCodes = successResponseCodes(responses);
+  const preferred = successCodes.length > 0 ? successCodes : ["default"];
+  let bodylessFallback: { schema: Schema; status: number; description?: string } | undefined;
   for (const code of preferred) {
     const entry = responses[code];
     if (!isRecord(entry)) continue;
     const status = code === "default" ? 200 : Number(code);
     const description = asString(entry.description) || undefined;
-    if (status === 204) {
+    if (isBodylessStatus(status)) {
       return {
         schema: { kind: "object", properties: {}, required: [], additional: false, nullable: false },
         status,
@@ -378,8 +413,9 @@ function successFromResponses(
     if (entry.schema) {
       return { schema: schemaFromOpenApi(doc, entry.schema), status, description };
     }
+    bodylessFallback ??= { schema: { kind: "any" }, status, description };
   }
-  return { schema: { kind: "any" }, status: 200 };
+  return bodylessFallback ?? { schema: { kind: "any" }, status: 200 };
 }
 
 function responsesHaveSse(responses: unknown): boolean {
@@ -399,7 +435,7 @@ const ERROR_CODE = /^(default|[45](?:\d\d|XX))$/i;
  */
 function errorBodiesFrom(doc: Json, responses: unknown): Record<string, Schema> | undefined {
   if (!isRecord(responses)) return undefined;
-  const hasSuccess = ["200", "201", "204"].some((code) => isRecord(responses[code]));
+  const hasSuccess = successResponseCodes(responses).length > 0;
   const out: Record<string, Schema> = {};
   for (const code of Object.keys(responses).sort()) {
     if (!ERROR_CODE.test(code)) continue;
@@ -423,137 +459,92 @@ function errorStatusesFrom(responses: unknown): number[] {
     .sort((a, b) => a - b);
 }
 
-function securityRequirementsFrom(value: unknown): SecurityRequirement[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const requirements = value
-    .filter(isRecord)
-    .map((requirement) => ({
-      schemes: Object.entries(requirement)
-        .map(([name, scopes]) => ({
-          name,
-          scopes: Array.isArray(scopes)
-            ? scopes.filter((scope): scope is string => typeof scope === "string").sort()
-            : [],
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    }));
-  return requirements.sort((a, b) => JSON.stringify(a.schemes).localeCompare(JSON.stringify(b.schemes)));
-}
-
-function authSchemeFromDefinition(scheme: unknown): AuthScheme | undefined {
-  if (!isRecord(scheme)) return undefined;
-  if (scheme.type === "http" && scheme.scheme === "bearer") {
+function authSchemeFromDeclaration(raw: unknown): AuthScheme {
+  const scheme = isRecord(raw) ? raw : {};
+  const type = asString(scheme.type).toLowerCase();
+  const httpScheme = asString(scheme.scheme).toLowerCase();
+  if ((type === "http" && httpScheme === "bearer") || type === "oauth2" || type === "openidconnect") {
     return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
   }
-  if (scheme.type === "http" && scheme.scheme === "basic") {
+  if ((type === "http" && httpScheme === "basic") || type === "basic") {
     return { kind: "basic", in: "header", name: "Authorization", scheme: "basic" };
   }
-  if (scheme.type === "apiKey") {
+  if (type === "apikey") {
     const loc = scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header";
     return { kind: "apiKey", in: loc, name: asString(scheme.name) || (loc === "header" ? "X-API-Key" : "api_key") };
   }
-  if (scheme.type === "oauth2") {
-    return { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
-  }
-  return undefined;
+  return { kind: "none", ...(type || httpScheme ? { scheme: httpScheme || type } : {}) };
 }
 
-function declaredSecuritySchemes(doc: Json): Record<string, AuthScheme> {
+/** The declared registry. Sorting makes JSON snapshots independent of YAML key order. */
+function authSchemesFromDoc(doc: Json): Record<string, AuthScheme> {
   const fromComponents = isRecord(doc.components) && isRecord(doc.components.securitySchemes)
     ? doc.components.securitySchemes
     : {};
   const fromSwagger = isRecord(doc.securityDefinitions) ? doc.securityDefinitions : {};
+  const declared = { ...fromSwagger, ...fromComponents };
   const out: Record<string, AuthScheme> = {};
-  for (const [name, definition] of Object.entries({ ...fromSwagger, ...fromComponents })) {
-    const parsed = authSchemeFromDefinition(definition);
-    if (parsed) out[name] = parsed;
+  for (const name of Object.keys(declared).sort()) {
+    out[name] = authSchemeFromDeclaration(deref(doc, declared[name]));
   }
   return out;
 }
 
-function authSchemeFromRequirement(value: unknown, declared: Record<string, AuthScheme>): AuthScheme | undefined {
-  if (!Array.isArray(value)) return undefined;
-  for (const requirement of value) {
-    if (!isRecord(requirement)) continue;
-    const names = Object.keys(requirement);
-    if (names.length !== 1) continue;
-    const scheme = declared[names[0]!];
-    if (scheme) return scheme;
-  }
-  return undefined;
+/**
+ * OpenAPI security is OR across array entries and AND across keys in an entry.
+ * `undefined` means the level did not declare security, while `[]` is an
+ * explicit no-auth override. Scope and key order are normalized because they
+ * are sets in the OpenAPI model.
+ */
+function authRequirementsFrom(
+  raw: unknown,
+  schemes: Record<string, AuthScheme>,
+  context: string,
+): AuthRequirement[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw new Error(`${context}: security must be an array`);
+  return raw.map((alternative, index) => {
+    if (!isRecord(alternative)) throw new Error(`${context}: security alternative ${index + 1} must be an object`);
+    return {
+      schemes: Object.keys(alternative)
+        .sort()
+        .map((name) => {
+          const scheme = schemes[name];
+          if (!scheme) throw new Error(`${context}: security requirement references unknown scheme ${name}`);
+          if (scheme.kind === "none") {
+            throw new Error(`${context}: security scheme ${name} is not supported (${scheme.scheme ?? "unknown type"})`);
+          }
+          const rawScopes = alternative[name];
+          if (!Array.isArray(rawScopes)) {
+            throw new Error(`${context}: security requirement ${name} must list scopes as an array`);
+          }
+          if (rawScopes.some((scope) => typeof scope !== "string")) {
+            throw new Error(`${context}: security requirement ${name} scopes must be strings`);
+          }
+          return {
+            name,
+            scopes: [...new Set(rawScopes as string[])].sort(),
+          };
+        }),
+    };
+  }).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
 }
 
-function authSchemeFromOperations(
-  doc: Json,
-  declared: Record<string, AuthScheme>,
-): { seen: boolean; scheme?: AuthScheme } {
-  if (!isRecord(doc.paths)) return { seen: false };
-  const byTransport = new Map<string, { count: number; order: number; scheme: AuthScheme }>();
-  let seen = false;
-  let securedOperations = 0;
-  let nextOrder = 0;
-  for (const pathItem of Object.values(doc.paths)) {
-    if (!isRecord(pathItem)) continue;
-    for (const method of HTTP_METHODS) {
-      const operation = pathItem[method];
-      if (!isRecord(operation) || !Array.isArray(operation.security)) continue;
-      seen = true;
-      const operationTransports = new Map<string, AuthScheme>();
-      for (const requirement of operation.security) {
-        if (!isRecord(requirement)) continue;
-        const names = Object.keys(requirement);
-        if (names.length !== 1) continue;
-        const scheme = declared[names[0]!];
-        if (!scheme) continue;
-        const key = JSON.stringify([scheme.kind, scheme.in, scheme.name?.toLowerCase(), scheme.scheme]);
-        operationTransports.set(key, scheme);
-      }
-      if (operationTransports.size) securedOperations += 1;
-      for (const [key, scheme] of operationTransports) {
-        const current = byTransport.get(key);
-        byTransport.set(key, {
-          count: (current?.count ?? 0) + 1,
-          order: current?.order ?? nextOrder++,
-          scheme,
-        });
-      }
+function compatibilityAuth(
+  requirements: AuthRequirement[],
+  schemes: Record<string, AuthScheme>,
+): AuthScheme {
+  // An anonymous alternative means callers may choose no auth. The legacy
+  // single-scheme projection must therefore remain unauthenticated.
+  if (!requirements.length || requirements.some((alternative) => alternative.schemes.length === 0)) {
+    return { kind: "none" };
+  }
+  for (const alternative of requirements) {
+    for (const required of alternative.schemes) {
+      const scheme = schemes[required.name];
+      if (scheme && scheme.kind !== "none") return scheme;
     }
   }
-  const basicLast = (scheme: AuthScheme) => (scheme.kind === "basic" ? 1 : 0);
-  const ranked = [...byTransport.values()].sort(
-    (a, b) => b.count - a.count || basicLast(a.scheme) - basicLast(b.scheme) || a.order - b.order,
-  );
-  if (!ranked.length) return { seen };
-  const tied = ranked[1] && ranked[0]!.count === ranked[1].count;
-  // If tied transports are named by every secured operation, they are valid OR
-  // alternatives everywhere and any one can satisfy the whole set. An apiKey or
-  // bearer alternative wins over basic because LOCKSTEP_TOKEN is one opaque
-  // value, not a user:password pair; authored order breaks the remaining tie.
-  // A split tie has no safe ambient choice.
-  if (tied && ranked[0]!.count !== securedOperations) return { seen };
-  return { seen, scheme: ranked[0]!.scheme };
-}
-
-function detectAuth(doc: Json, declared = declaredSecuritySchemes(doc)): AuthScheme {
-  const required = authSchemeFromRequirement(doc.security, declared);
-  if (required) return required;
-  const rootSecurity = Array.isArray(doc.security) ? doc.security : undefined;
-  // `security: []` and `security: [{}]` are the valid anonymous forms: public
-  // by default, so a secured operation override still elects the ambient
-  // transport. Any other root requirement says the API is secured even when it
-  // cannot be satisfied by one declared scheme alone (an AND of schemes, or a
-  // name that matches no declaration), so it falls through to the declared
-  // schemes instead of compiling the API as public.
-  const publicRoot = rootSecurity?.every((requirement) => isRecord(requirement) && Object.keys(requirement).length === 0) ?? false;
-  if (rootSecurity === undefined || publicRoot) {
-    const operationRequired = authSchemeFromOperations(doc, declared);
-    if (operationRequired.scheme) return operationRequired.scheme;
-    if (operationRequired.seen || publicRoot) return { kind: "none" };
-  }
-  const first = Object.values(declared)[0];
-  if (first) return first;
-  const inferred = inferHeaderKeyAuth(doc);
-  if (inferred) return inferred;
   return { kind: "none" };
 }
 
@@ -675,9 +666,38 @@ export function parseOpenApi(
   if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks)) {
     throw new Error(`${source} is not an OpenAPI document: no openapi or swagger version and no paths.`);
   }
+  if (doc.paths !== undefined && !isRecord(doc.paths)) {
+    throw new Error(`${source} is not an OpenAPI document: paths must be an object.`);
+  }
   const info = isRecord(doc.info) ? doc.info : {};
   const paths = isRecord(doc.paths) ? doc.paths : {};
   const firstServer = baseUrlFromDoc(doc);
+  const authSchemes = authSchemesFromDoc(doc);
+  const declaredGlobalAuth = authRequirementsFrom(doc.security, authSchemes, "OpenAPI root");
+  // Without root security, an operation that omits `security` is public under
+  // OpenAPI semantics. When a sibling operation declares its own security the
+  // spec is authoring auth per operation, so the omitting operations inherit an
+  // explicit empty requirement list instead of the ambient scheme their secured
+  // siblings elected, and trust does not group public operations into it.
+  const operationSecurityDeclared = Object.values(paths).some((item) =>
+    isRecord(item) && HTTP_METHODS.some((method) => isRecord(item[method]) && Array.isArray((item[method] as Json).security)));
+  let globalAuthRequirements = declaredGlobalAuth ?? [];
+  if (declaredGlobalAuth === undefined) {
+    if (!Object.keys(authSchemes).length) {
+      const inferred = inferHeaderKeyAuth(doc);
+      if (inferred) {
+        const inferredName = "__lockstep_inferred_header";
+        authSchemes[inferredName] = inferred;
+        globalAuthRequirements = [{ schemes: [{ name: inferredName, scopes: [] }] }];
+      }
+    } else {
+      // Declared schemes with no security block still mean the API authenticates.
+      // Keep the first declared usable scheme; [] would read as explicit no-auth
+      // and compile every surface to anonymous calls.
+      const fallback = Object.keys(authSchemes).find((name) => authSchemes[name]!.kind !== "none");
+      if (fallback) globalAuthRequirements = [{ schemes: [{ name: fallback, scopes: [] }] }];
+    }
+  }
 
   const schemas: Record<string, Schema> = {};
   const components = isRecord(doc.components) ? doc.components : {};
@@ -703,6 +723,7 @@ export function parseOpenApi(
     headerParams: Operation["headerParams"];
     cookieParams: Operation["cookieParams"];
     body?: Schema;
+    bodyRequired: boolean;
     bodyEncoding?: BodyEncoding;
     success: Schema;
     successStatus: number;
@@ -711,6 +732,7 @@ export function parseOpenApi(
     errorStatuses: number[];
     errorBodies?: Record<string, Schema>;
     stream: boolean;
+    authRequirements: AuthRequirement[];
   }> = [];
 
   const omitted: Omission[] = [];
@@ -724,6 +746,9 @@ export function parseOpenApi(
     for (const [method, raw] of Object.entries(item)) {
       if (!PATH_ITEM_METHODS.includes(method)) continue;
       if (!isRecord(raw)) omitted.push({ method, path, reason: "operation is not an object" });
+      else if (method === "head" && (raw.requestBody !== undefined || collectParams(doc, item, raw).some((param) => asString(param.in) === "body"))) {
+        omitted.push({ method, path, reason: "HEAD request body is not supported by generated transports" });
+      }
       else if (!(HTTP_METHODS as string[]).includes(method)) omitted.push({ method, path, reason: "method not supported" });
     }
     // apis.guru AWS specs key colliding ops as /#Action=Name or /path#param. A
@@ -733,12 +758,24 @@ export function parseOpenApi(
     for (const method of HTTP_METHODS) {
       const op = item[method];
       if (!isRecord(op)) continue;
+      const unsupportedSuccessRange = successResponseRange(op.responses);
+      if (unsupportedSuccessRange) {
+        omitted.push({
+          method,
+          path,
+          reason: `success response range ${unsupportedSuccessRange} is not supported; exact success status required`,
+        });
+        continue;
+      }
       const kind = inferKind(method, path);
+      const authRequirements = authRequirementsFrom(op.security, authSchemes, `${method.toUpperCase()} ${path}`)
+        ?? (declaredGlobalAuth === undefined && operationSecurityDeclared ? [] : globalAuthRequirements);
       const pathParams = [];
       const queryParams = [];
       const headerParams = [];
       const cookieParams = [];
       let body: Schema | undefined;
+      let bodyRequired = false;
       for (const param of collectParams(doc, item, op)) {
         const loc = asString(param.in);
         const name = asString(param.name);
@@ -762,7 +799,10 @@ export function parseOpenApi(
         // Content-Type has no boundary to declare).
         if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
-        if (loc === "body") body = schema;
+        if (loc === "body") {
+          body = schema;
+          bodyRequired = param.required === true;
+        }
       }
       for (const match of wirePath.matchAll(/\{([^}]+)\}/g)) {
         const name = match[1];
@@ -771,6 +811,7 @@ export function parseOpenApi(
       }
       const requestBody = deref(doc, op.requestBody);
       const contentMap = isRecord(requestBody) && isRecord(requestBody.content) ? requestBody.content : undefined;
+      if (contentMap && isRecord(requestBody)) bodyRequired = requestBody.required === true;
       let bodyEncoding: BodyEncoding | undefined;
       if (!body && contentMap) {
         const entries = Object.entries(contentMap);
@@ -791,7 +832,16 @@ export function parseOpenApi(
           }
         }
       }
+      if (body && method === "get") {
+        omitted.push({
+          method,
+          path,
+          reason: "GET request body is not supported by generated transports",
+        });
+        continue;
+      }
       const success = successFromResponses(doc, op.responses);
+      if (!body) bodyRequired = false;
       pending.push({
         path: wirePath,
         namingPath: path,
@@ -804,6 +854,7 @@ export function parseOpenApi(
         headerParams,
         cookieParams,
         body,
+        bodyRequired,
         bodyEncoding,
         success: success.schema,
         successStatus: success.status,
@@ -812,16 +863,12 @@ export function parseOpenApi(
         errorStatuses: errorStatusesFrom(op.responses),
         errorBodies: errorBodiesFrom(doc, op.responses),
         stream: responsesHaveSse(op.responses),
+        authRequirements,
       });
     }
   }
 
   const shares = tagShares(pending);
-  // Without root security, an operation that omits `security` is public under
-  // OpenAPI semantics. Record that as an explicit empty requirement list when a
-  // sibling operation declares its own security, so trust does not group public
-  // operations into the ambient scheme those secured siblings elected.
-  const operationSecurityDeclared = pending.some((item) => Array.isArray(item.op.security));
   const grouped = new Map<string, Resource>();
   pending.forEach((item, index) => {
     const tag = firstUsableTag(item.tags);
@@ -849,6 +896,7 @@ export function parseOpenApi(
       headerParams: item.headerParams,
       cookieParams: item.cookieParams,
       body: item.body,
+      bodyRequired: item.bodyRequired,
       bodyEncoding: item.bodyEncoding,
       success: item.success,
       successStatus: item.successStatus,
@@ -858,18 +906,20 @@ export function parseOpenApi(
         item.method === "get" || item.method === "put" || item.method === "delete" || item.method === "query",
       summary: asString(item.op.summary) || undefined,
       description: asString(item.op.description) || undefined,
-      security: securityRequirementsFrom(item.op.security ?? doc.security ?? (operationSecurityDeclared ? [] : undefined)),
       successDescription: item.successDescription,
       deprecated: item.op.deprecated === true,
       errorStatuses: item.errorStatuses,
       errorBodies: item.errorBodies,
       stream: item.stream || undefined,
+      authRequirements: item.authRequirements,
     });
     grouped.set(resName, resource);
   });
 
-  const securitySchemes = declaredSecuritySchemes(doc);
-  const authScheme = detectAuth(doc, securitySchemes);
+  // `auth` and `authScheme` are the pre-authority compatibility projection.
+  // The declared-schemes-without-security fallback above already picked the
+  // first usable scheme, so the projection reads straight off the requirements.
+  const authScheme = compatibilityAuth(globalAuthRequirements, authSchemes);
   const webhooks = webhooksFromDoc(doc);
   const ir: ApiIR = {
     name: asString(info.title, "API"),
@@ -878,7 +928,8 @@ export function parseOpenApi(
     description: asString(info.description) || undefined,
     auth: authScheme.kind,
     authScheme,
-    ...(Object.keys(securitySchemes).length ? { securitySchemes } : {}),
+    ...(Object.keys(authSchemes).length ? { authSchemes } : {}),
+    authRequirements: globalAuthRequirements,
     resources: sortResources([...grouped.values()]),
     ...(webhooks.length || webhookSignature
       ? { webhooks: { events: webhooks, ...(webhookSignature ? { signature: webhookSignature } : {}) } }
@@ -1001,25 +1052,42 @@ function attachPagination(ir: ApiIR): void {
 }
 
 function paginationFrom(op: Operation, schemas: Record<string, Schema>): Pagination | undefined {
-  const cursor = op.queryParams.find((param) => CURSOR_QUERY.has(param.name));
-  const page = op.queryParams.find((param) => PAGE_QUERY.has(param.name));
-  const offset = op.queryParams.find((param) => OFFSET_QUERY.has(param.name));
-  const limit = op.queryParams.find((param) => LIMIT_QUERY.has(param.name));
+  const body = op.bodyEncoding === undefined || op.bodyEncoding === "json"
+    ? asObject(op.body ?? { kind: "any" }, schemas)
+    : undefined;
+  const bodyParams = body
+    ? Object.entries(body.properties).map(([name, schema]) => ({ name, schema }))
+    : [];
+  const source = op.queryParams.some((param) =>
+    CURSOR_QUERY.has(param.name)
+    || PAGE_QUERY.has(param.name)
+    || OFFSET_QUERY.has(param.name)
+    || TIME_CURSOR_QUERY.includes(param.name))
+    ? op.queryParams
+    : bodyParams;
+  const location: Pagination["location"] = source === op.queryParams ? "query" : "body";
+  const cursor = source.find((param) => CURSOR_QUERY.has(param.name));
+  const page = source.find((param) => PAGE_QUERY.has(param.name));
+  const offset = source.find((param) => OFFSET_QUERY.has(param.name));
+  const limit = source.find((param) => LIMIT_QUERY.has(param.name));
   // A timestamp continuation only counts when nothing more explicit is declared.
   const timeCursor = cursor || page || offset
     ? undefined
-    : TIME_CURSOR_QUERY.map((name) => op.queryParams.find((param) => param.name === name)).find(Boolean);
+    : TIME_CURSOR_QUERY.map((name) => source.find((param) => param.name === name)).find(Boolean);
   const continuation = cursor ?? timeCursor;
   // No continuation, page, or offset param means there is no declared way to reach page 2.
-  // A limit alone paginates nothing, so emit a single-fetch walker rather than inventing a
-  // `cursor` query key the spec never declared (which loops forever against a real server).
+  // A limit alone paginates nothing. Do not emit a pager or invent a `cursor` key the
+  // spec never declared (which loops forever against a real server).
   if (!continuation && !page && !offset) return undefined;
   const style = continuation ? "cursor" : page ? "page" : "offset";
+  const terminal = style === "page" ? listPageTerminalPaths(op.success, schemas) : undefined;
   return {
     style,
     param: (continuation ?? page ?? offset)!.name,
+    ...(location === "body" ? { location } : {}),
     limitParam: limit?.name,
     itemsPath: listItemsPath(op.success, schemas, { paginated: true }),
     cursorPath: listCursorPath(op.success, schemas),
+    ...terminal,
   };
 }

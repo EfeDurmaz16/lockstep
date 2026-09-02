@@ -6,14 +6,14 @@ Integrators ask whether the spec and a published SDK are safe to trust.
 lockstep.yaml is the project file. After lockstep init, most commands can omit the spec path.
 
 Provider loop
-  inspect [openapi]                         read the model
-  generate [openapi] [--out dir]            kit: SDKs, CLI, MCP, docs, CI, project file
-  publish [dir] [--npm|--pypi] [--live]     upload the kit; dry run unless --live
-  polish [openapi] [--out dir] [--review]   prose-only docs into lockstep.lock
-  upgrade [openapi] [--out dir] [--accept key]  apply a frozen naming bump
-  check [openapi]                           four claims vs local HTTP
-  propose [openapi] [--out scenarios.yaml]  high-signal scenarios
-  serve [openapi] [--port N]                reference server from the model
+  inspect [spec]                            read the model
+  generate [spec] [--out dir]               kit: SDKs, CLI, mcp.ts, docs, CI, project file
+  publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
+  polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
+  upgrade [spec] [--out dir] [--accept key] apply a frozen naming bump
+  check [spec]                              sampled temporary-surface checks vs local HTTP
+  propose [spec] [--out scenarios.yaml]     high-signal scenarios
+  serve [spec] [--port N]                   reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
@@ -21,10 +21,10 @@ Provider loop
   run <openapi-or-url>                      generate into lockstep-out
 
 Integrator
-  trust [openapi] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
+  trust [spec] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
 
 Also
-  analyze [openapi] [--out ir.json]
+  analyze [spec] [--out ir.json]
   init [--out lockstep.yaml] [--force]
   demo-harbor
   demo-evolve
@@ -40,13 +40,17 @@ Lab
   stats <openapi-or-ir>
   campaign [--sanitize] [--limit N]
   generation-lab [--limit N] [--only id] [--skip-runtime] [--claims-max-ops N]
+  quality-pass [--json]
   drift
   live
   bakeoff
   demo-lies
   corpus-stats <manifest.json>
-  corpus-compile <manifest.json>
-  corpus-check <manifest.json> [--jobs N] [--timeout SECONDS] [--only SUBSTR] [--min-clean N]
+  corpus-fetch <manifest.json> [--lock file] [--update-lock] [--json]
+  corpus-policy-freeze <manifest.json> [--policy-lock file]
+  corpus-compile <manifest.json> [--lock file] [--policy-lock file] [--shard I/N] [--json]
+  corpus-check <manifest.json> [--lock file] [--policy-lock file] [--jobs N] [--timeout SECONDS] [--only SUBSTR|--shard I/N] [--json]
+  corpus-aggregate <manifest.json> --kind compile|check --input-dir dir [--lock file] [--policy-lock file] [--json]
   polar-read [--matrix] [--limit N] [--json]
   polar-compare [--limit N] [--json] [--python]
   types <file.d.ts|.pyi> --type Name --url <http-url>
@@ -63,28 +67,32 @@ Lab
   compare-b [--out dir] [--no-generator] [--spec id] [--opponent id] [--k10]
   compare-mech [--out dir] [--opponent id] [--no-generator] [--no-install]
   compare-fresh [--out dir]
+  artifact-proof [dir] [--previous-manifest file|--initial-release] [--json]
 `;
 
 const COMMANDS: Record<string, string> = {
-  inspect: `lockstep inspect [openapi]
+  inspect: `lockstep inspect [spec]
 
-Print resources, operations, and auth from the OpenAPI file.
+Print resources, operations, and auth from an OpenAPI file or GraphQL SDL.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [openapi] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [spec] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
 
-Write the kit folder: TypeScript, Python, Go, CLI, MCP, docs, skills,
-ci/lockstep.yml, package.json, py.typed, and when the spec is passed,
-openapi.yaml plus lockstep.yaml.
+Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
+docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
+is passed, lockstep.yaml plus the selected input text as a
+source copy at openapi.yaml or schema.graphql, with a final newline added
+when needed.
 Sanitize operation ids by default.
-MCP is code mode by default: search plus execute. --mcp classic (or
-generate.mcp: classic in lockstep.yaml) emits one tool per operation and
-refuses a spec with more than 15 operations.
+Code mode exposes two tool definitions, search and execute, over the full
+catalog. --mcp classic (or generate.mcp: classic in lockstep.yaml) exposes
+one tool definition and dispatch branch per modeled operation through shared
+callTool, and refuses a spec with more than 15 modeled operations.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
-A stranger can run lockstep generate again from that folder.
+A generated kit can run lockstep generate again from that folder.
 `,
-  polish: `lockstep polish [openapi] [--out dir] [--review] [--proposals file]
+  polish: `lockstep polish [spec] [--out dir] [--review] [--proposals file]
 
 Propose prose-only doc comments from the IR and write them to
 lockstep.lock. Generate then reads the lockfile. Same spec plus same
@@ -100,7 +108,7 @@ Auto-accept is the default. --review prints the rejection report.
 Re-running an unchanged spec is a no-op.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
-  upgrade: `lockstep upgrade [openapi] [--out dir] [--accept key] [--accept-all]
+  upgrade: `lockstep upgrade [spec] [--out dir] [--accept key] [--accept-all]
 
 Show which frozen lockfile units the current naming policy would
 change. A unit whose source hash is unchanged stays frozen until it
@@ -111,34 +119,40 @@ Writes lockstep.lock and regenerates only when at least one unit is
 accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
-  check: `lockstep check [openapi] [--limit N]
-lockstep check [openapi] --against <url> [--token T] [--header 'K: V']
-lockstep check [openapi] --emulate <service>
+  check: `lockstep check [spec] [--limit N]
+lockstep check [spec] --against <url> [--token T] [--header 'K: V']
+lockstep check [spec] --emulate <service>
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
-First form generates surfaces, starts a reference server, and proves
-the four claims: SDK equals HTTP, CLI --json equals the SDK, MCP
-execute equals the SDK, and documented examples match that JSON.
+First form regenerates fresh temporary surfaces from the resolved spec,
+starts a spec-derived reference server,
+and runs four sampled checks: generated SDKs equal HTTP for proposed
+runnable scenarios, selected CLI --json calls equal the SDK, selected
+direct mcp.ts dispatch calls equal the SDK, and the generated README
+examples block runs. It does not read generate.out or its lockfile.
 
---against proves claim one against an independent HTTP oracle instead
-of the spec-derived reference server, so a shared spec blind spot cannot
-score green. Operations the oracle does not implement (404 or 501) are
-recorded as emulator gaps and never fail the run. Client, generated
-server, and oracle vote; the oracle wins ties. GET operations only.
+--against probes every parameter-free GET. No candidates is inconclusive
+without contacting the oracle. All candidates returning no HTTP status means
+the oracle is unreachable. After any response proves reachability, 404, 501,
+and individual transport errors are gaps. Generated TypeScript, sync Python,
+and async Python vote on covered GETs, including seeded GET-by-id calls. The
+generated reference server votes only on comparable parameter-free GETs and
+can abstain for auth or different data populations. Reachable zero coverage
+is inconclusive. The oracle wins ties.
 --emulate stands one up with the optional emulate peer, or points you
 back at --against when it is not installed.
 
-Names which claim failed. Exit 1 on a real break.
+Names which sampled check failed. Exit 1 on a failed or inconclusive check.
 That is not a published-client audit. Use audit for that.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  propose: `lockstep propose [openapi] [--out scenarios.yaml] [--limit N]
+  propose: `lockstep propose [spec] [--out scenarios.yaml] [--limit N]
 
 Pick scenarios that cover auth, lifecycle, pagination, and schema diversity.
 Replace TODO_* values before running them on a shared sandbox.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  serve: `lockstep serve [openapi] [--port N]
+  serve: `lockstep serve [spec] [--port N]
 
 Host a reference API from the model. Token is printed as LOCKSTEP_TOKEN.
 Uses api.spec in lockstep.yaml when the path is omitted.
@@ -158,7 +172,7 @@ Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omi
 Show which generated files and symbols change.
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  trust: `lockstep trust [openapi] [--base-url url] [--out dir] [--limit N] [--registry file]
+  trust: `lockstep trust [spec] [--base-url url] [--out dir] [--limit N] [--registry file]
 
 Integrator report. GET only against the live base URL (or the spec server).
 Writes a folder with VERDICT.md, spec-vs-wire findings, auth-class drift, and
@@ -185,7 +199,12 @@ Harbor is not a customer. The HTML numbers are that run's finding counts.
 Install the package in a throwaway sandbox, map exports to IR operations
 by path and verb, and write a draft adapter for review. Remote URLs are
 refused. The project tree is not installed into. Mappings append to
-experiments/adapt/registry.json unless --registry is set.
+experiments/adapt/registry.json unless --registry is set, keyed by language,
+package, and version so two builds of one name never overwrite each other. The
+installed version is recorded with the mapping; audit reports a mapping whose
+version does not match the audited client as unavailable. --pkg-version records
+an exact version only when the install cannot be read, as with --exports; a
+readable install always wins over the flag.
 Uses api.spec in lockstep.yaml when --spec is omitted.
 `,
   run: `lockstep run <openapi-or-url>
@@ -193,7 +212,7 @@ Uses api.spec in lockstep.yaml when --spec is omitted.
 Fetch or read a spec and write the kit folder to lockstep-out.
 Same surfaces as lockstep generate, including CI and lockstep.yaml.
 `,
-  analyze: `lockstep analyze [openapi] [--out ir.json]
+  analyze: `lockstep analyze [spec] [--out ir.json]
 
 Print operation, resource, schema, and auth counts.
 Uses api.spec in lockstep.yaml when the path is omitted.
@@ -242,7 +261,7 @@ Writes experiments/docs/REPORT.md. Lab command.
   "kit-benchmark": `lockstep kit-benchmark
 
 Score generated kits from the Stripe, Polar, Cloudflare, Square, and
-Adyen public specs against the installed packages. Runs the four claims
+Adyen public specs against the installed packages. Runs the sampled checks
 on a 16-operation slice. Writes experiments/benchmark/REPORT.md.
 Lab command.
 `,
@@ -295,6 +314,13 @@ Prints per-surface and total scores plus failing rule ids.
 --baseline generates the local scoring set, scores the five exemplar
 packages if present under experiments/dx-score/vendor, and writes
 experiments/dx-score/REPORT.md. Lab command.
+`,
+  "quality-pass": `lockstep quality-pass [--json]
+
+Regenerate every registered kit twice, compare byte identity with the
+reviewed golden corpus, inspect the sold TypeScript and Python public
+surfaces, and replay artifact proofs bound to the exact output hashes.
+This internal production gate never invokes a model or edits a kit.
 `,
 };
 

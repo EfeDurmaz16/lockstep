@@ -5,6 +5,8 @@ import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
 
+const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
+
 export interface ScenarioStep {
   id?: string;
   name?: string;
@@ -12,6 +14,8 @@ export interface ScenarioStep {
   args?: Record<string, unknown>;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  headers?: Record<string, string>;
+  cookies?: Record<string, string | number | boolean | undefined>;
   capture?: Record<string, string>;
   auth?: boolean;
   expect?: { status?: number };
@@ -19,6 +23,7 @@ export interface ScenarioStep {
 }
 
 export interface Scenario {
+  id?: string;
   name: string;
   description?: string;
   auth?: boolean;
@@ -43,9 +48,20 @@ export interface ClientTarget {
   version?: string;
   released?: string;
   callStyle?: "lockstep" | "kwargs";
+  pythonRuntime?: string;
+  provenance?:
+    | { ecosystem: "local"; artifact: string }
+    | {
+        ecosystem: "npm" | "pypi";
+        lockfile: string;
+        artifact: string;
+        metadata: string;
+        integrity: string;
+      };
 }
 
 export interface ScenarioRun {
+  scenarioId?: string;
   scenario: string;
   steps: Step[];
   report: ConformanceReport;
@@ -54,6 +70,29 @@ export interface ScenarioRun {
 export function parseScenarioDoc(text: string): ScenarioDoc {
   const raw = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as ScenarioDoc;
   if (!raw || !Array.isArray(raw.scenarios)) throw new Error("scenario file needs a scenarios array");
+  const scenarioIds = new Set<string>();
+  for (const scenario of raw.scenarios) {
+    if (!scenario || typeof scenario.name !== "string" || !scenario.name.trim()) {
+      throw new Error("every scenario needs a nonempty name string");
+    }
+    if (!Array.isArray(scenario.steps)) throw new Error(`scenario ${scenario.name} needs a steps array`);
+    if (scenario.id !== undefined) {
+      if (typeof scenario.id !== "string" || !scenario.id.trim()) {
+        throw new Error(`scenario ${scenario.name} id must be a nonempty string`);
+      }
+      if (scenarioIds.has(scenario.id)) throw new Error(`duplicate scenario id ${scenario.id}`);
+      scenarioIds.add(scenario.id);
+    }
+    const stepIds = new Set<string>();
+    for (const step of scenario.steps) {
+      if (!step || step.id === undefined) continue;
+      if (typeof step.id !== "string" || !step.id.trim()) {
+        throw new Error(`scenario ${scenario.name} step id must be a nonempty string`);
+      }
+      if (stepIds.has(step.id)) throw new Error(`duplicate step id ${step.id} in scenario ${scenario.name}`);
+      stepIds.add(step.id);
+    }
+  }
   return raw;
 }
 
@@ -118,11 +157,14 @@ export function substitute<T>(value: T, bindings: Record<string, unknown>): T {
 
 export function resolveSteps(scenario: Scenario, bindings: Record<string, unknown>): Step[] {
   return scenario.steps.map((step, index) => ({
+    id: step.id,
     name: step.name ?? step.id ?? `${scenario.name}:${index + 1}`,
     operationId: step.operation,
     args: substitute(step.args ?? {}, bindings),
     body: step.body === undefined ? undefined : substitute(step.body, bindings),
     query: step.query === undefined ? undefined : substitute(step.query, bindings),
+    headers: step.headers === undefined ? undefined : substitute(step.headers, bindings),
+    cookies: step.cookies === undefined ? undefined : substitute(step.cookies, bindings),
     expectStatus: step.expect?.status,
     walkPages: step.walkPages,
   }));
@@ -161,7 +203,7 @@ export async function executeScenario(
 
   await options.reset?.();
   for (const step of scenario.steps) {
-    const token = step.auth === false || scenario.auth === false ? undefined : options.token;
+    const token = step.auth === false || scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const concrete = resolveSteps({ ...scenario, steps: [step] }, bindings)[0];
     if (!concrete) continue;
     applyDispatchDefaults(ir, concrete);
@@ -180,22 +222,47 @@ export async function executeScenario(
   const others: Observation[] = [];
   for (const client of clients) {
     await options.reset?.();
+    // A generated SDK intentionally rejects missing required auth before touching the
+    // network. Unauthorized conformance scenarios instead send the same deterministic
+    // invalid credential from every surface, so they still compare the oracle's 401 wire
+    // behavior. Ordinary SDK calls keep the zero-network fail-fast contract.
+    const clientToken = scenario.auth === false ? UNAUTHORIZED_PROBE_CREDENTIAL : options.token;
     const runOpts = {
       ...options,
-      token: scenario.auth === false ? undefined : options.token,
+      token: clientToken,
       callStyle: client.callStyle,
+      pythonRuntime: client.pythonRuntime,
+      pythonPath: client.language === "py"
+        ? client.provenance?.ecosystem === "pypi"
+          ? client.provenance.artifact
+          : client.provenance?.ecosystem === "local"
+            ? client.provenance.artifact
+            : undefined
+        : undefined,
+      pythonIsolated: client.kind === "published",
+      target: client.kind === "generated" ? "generated-semantic" as const : "adapter" as const,
     };
+    const hasPythonProvenance = client.provenance?.ecosystem === "local" || client.provenance?.ecosystem === "pypi";
     const observed = client.language === "ts"
       ? await runTs(client.path, client.className, ir, resolved, runOpts)
-      : await runPython(client.path, client.className, ir, resolved, runOpts);
+      : client.kind === "published" && !hasPythonProvenance
+        ? resolved.map((step) => ({
+            surface: "py" as const,
+            step: step.name,
+            stepId: step.id,
+            operationId: step.operationId,
+            ok: false,
+            error: `published Python client ${client.id} did not execute: explicit dependency provenance required`,
+          }))
+        : await runPython(client.path, client.className, ir, resolved, runOpts);
     for (const row of observed) {
       others.push({ ...row, label: client.label, clientId: client.id });
     }
   }
   return {
+    scenarioId: scenario.id,
     scenario: scenario.name,
     steps: resolved,
     report: compare(http, others, ir.schemas, scenario.ignore ?? []),
   };
 }
-

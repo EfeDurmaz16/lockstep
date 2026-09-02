@@ -18,7 +18,10 @@ describe("check robustness", () => {
     const ir = parseOpenApi("r", SPEC);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     const sdk = files["sdk.ts"] ?? "";
-    const poisoned = sdk.replace(/async listThings\(([^)]*)\): Promise<([^{]+)\{/, (m) => `${m} throw new Error("boom");`);
+    const poisoned = sdk.replace(
+      /(  listThings\([^)]*\): APIPromise<[^\n]+> \{)/,
+      '$1\n    throw new Error("boom");',
+    );
     expect(poisoned).not.toBe(sdk);
     const report = await runLocalCheck(ir, { limit: 5, files: { ...files, "sdk.ts": poisoned } });
     expect(report.ok).toBe(false);

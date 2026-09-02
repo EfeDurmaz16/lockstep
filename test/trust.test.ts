@@ -98,6 +98,59 @@ function openRouterAuthIr() {
 }
 
 describe("lockstep trust", () => {
+  it("refuses an incomplete IR before contacting live HTTP, unless the overlay waives it", async () => {
+    const ir = parseOpenApi(
+      "incomplete-trust",
+      `openapi: 3.1.0
+info: { title: Incomplete Trust, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200": { description: widgets }
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX": { description: jobs }
+`,
+    );
+    let contacts = 0;
+    const server = createServer((_req, res) => {
+      contacts += 1;
+      res.setHeader("content-type", "application/json");
+      res.end("[]");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no listen port");
+    try {
+      await expect(runTrust(ir, { baseUrl: `http://127.0.0.1:${address.port}` })).rejects.toThrow([
+        "trust refuses an incomplete IR:",
+        "- GET /jobs - success response range 2XX is not supported; exact success status required",
+      ].join("\n"));
+      expect(contacts).toBe(0);
+
+      const waived = await runTrust(ir, {
+        baseUrl: `http://127.0.0.1:${address.port}`,
+        waiveOmissions: ["GET /jobs"],
+      });
+      expect(contacts).toBeGreaterThan(0);
+      expect(waived.waivedOmissions).toEqual([
+        "GET /jobs - success response range 2XX is not supported; exact success status required",
+      ]);
+      expect(formatTrust(waived)).toContain("waived GET /jobs");
+      const out = mkdtempSync(join(tmpdir(), "lockstep-trust-waived-"));
+      writeTrustFolder(out, waived);
+      for (const file of ["VERDICT.md", "README.md", "report.html"]) {
+        expect(readFileSync(join(out, file), "utf8")).toContain("GET /jobs - success response range 2XX");
+      }
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+
   it("sends an operation-level query API key when the root is explicitly public", async () => {
     const token = "query_transport_test_key";
     const seen: string[] = [];
@@ -143,7 +196,8 @@ paths:
         registry: resolve("test/fixtures/no-openrouter-registry.json"),
       });
 
-      expect(ir.authScheme).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
+      expect(ir.authSchemes?.QueryKey).toEqual({ kind: "apiKey", in: "query", name: "api_key" });
+      expect(operationsOf(ir)[0]?.authRequirements).toEqual([{ schemes: [{ name: "QueryKey", scopes: [] }] }]);
       expect(seen).toEqual([token]);
       expect(report.probed).toEqual([
         { operationId: "listWidgets", method: "GET", path: "/widgets", status: 200, ok: true },
@@ -320,10 +374,10 @@ components:
     QueryKey: { type: apiKey, in: query, name: api_key }
 security: [{ HeaderKey: [] }]
 paths:
-  /one: { get: { operationId: one, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
-  /two: { get: { operationId: two, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
-  /three: { get: { operationId: three, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
-  /four: { get: { operationId: four, security: [{ QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /one: { get: { operationId: one, security: [{ HeaderKey: [], QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /two: { get: { operationId: two, security: [{ HeaderKey: [], QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /three: { get: { operationId: three, security: [{ HeaderKey: [], QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
+  /four: { get: { operationId: four, security: [{ HeaderKey: [], QueryKey: [] }], description: "Management key required.", responses: { "200": { description: ok } } } }
 `,
     );
     const probes = operationsOf(ir).map((op, index) => ({
@@ -720,7 +774,7 @@ paths:
   });
 
   it("shows trust in default help", () => {
-    expect(formatHelp()).toContain("trust [openapi]");
+    expect(formatHelp()).toContain("trust [spec]");
     expect(formatHelp()).toContain("--registry");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("trust")).toContain("--registry");

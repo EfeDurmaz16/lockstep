@@ -1,10 +1,12 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asyncClientClassName, clientClassName, generateSurfaces } from "./generate.js";
+import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFromFiles } from "./generate.js";
+import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
 import { redactString } from "./redact.js";
+import { splitWaivedOmissions } from "./overlay.js";
 import { getPath } from "./scenario.js";
 import { listItemsPath, volatileFieldNames } from "./schema.js";
 import { VOLATILE_KEY } from "./normalize.js";
@@ -16,6 +18,7 @@ export interface OracleCheckOptions {
   files?: Record<string, string>;
   token?: string;
   headers?: Record<string, string>;
+  waiveOmissions?: string[];
 }
 
 export interface OracleGap {
@@ -48,9 +51,11 @@ export interface OracleCheckReport {
   specFindings: string[];
   findings: number;
   ok: boolean;
-  /** True when the oracle answered but shares no covered operation with the spec: nothing verified. */
+  /** True when no operation was covered: nothing was verified. */
   inconclusive: boolean;
   claims: OracleClaim[];
+  /** Omissions the overlay waived so the vote could run at all. */
+  waived?: string[];
   lines: string[];
 }
 
@@ -145,14 +150,16 @@ function itemCount(value: unknown, op: Operation, ir: ApiIR): number | undefined
 
 const NOTHING_VERIFIED =
   "the oracle is reachable but shares no covered operation with the spec, so nothing was verified";
+const NO_DISCOVERY_CANDIDATE =
+  "the spec has no discoverable param-free GET, so the oracle was not contacted and nothing was verified";
 
 function firstFor(mismatches: Mismatch[], step: string): Mismatch | undefined {
   return mismatches.find((row) => row.step === step);
 }
 
 /**
- * Prove the four claims against an independent HTTP oracle instead of the generated
- * reference server we build from the same spec that generated the client.
+ * Compare generated TypeScript, sync Python, and async Python clients with an
+ * independent HTTP oracle on covered GET operations.
  *
  * Phase 1 discovers coverage by probing the oracle directly from the IR: every param-free
  * GET, plus a GET-by-id once a covered collection on the same resource hands back a real id
@@ -176,10 +183,50 @@ export async function runOracleCheck(
   oracleUrl: string,
   options: OracleCheckOptions = {},
 ): Promise<OracleCheckReport> {
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) {
+    const detail = `not run; ${refused.length} declared operation${refused.length === 1 ? " was" : "s were"} omitted: ${refused.map(omissionLine).join("; ")}`;
+    const claims: OracleClaim[] = [
+      { title: "generated SDKs match the independent oracle on covered GETs", ok: false, detail },
+      { title: "generated reference-server reads match the independent oracle where comparable", ok: false, detail },
+    ];
+    const lines = [
+      "LOCKSTEP CHECK --against",
+      "",
+      "API",
+      `${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations`,
+      `Oracle not contacted: ${oracleUrl}`,
+      ...refused.map((row) => `  - ${omissionLine(row)}`),
+      "",
+      "Sampled checks",
+      ...claims.flatMap((claim) => `✗ ${claim.title}\n  ${claim.detail}`.split("\n")),
+      "",
+      "Result: INCONCLUSIVE",
+      "the IR is incomplete, so no oracle vote ran",
+      "",
+      "That is not a published-client audit. Use audit for that.",
+    ];
+    return {
+      name: ir.name,
+      version: ir.version,
+      oracleUrl,
+      operations: ir.source.operationCount,
+      covered: 0,
+      gaps: [],
+      votes: [],
+      specFindings: [],
+      findings: 0,
+      ok: false,
+      inconclusive: true,
+      claims,
+      lines,
+    };
+  }
   const token = options.token;
   const headers = options.headers;
   const redactList = token ? [token] : [];
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-oracle-"));
   writeGenerated(dir, generated);
 
@@ -248,11 +295,12 @@ export async function runOracleCheck(
   try {
     if (coveredSteps.length) {
       const clientObs: Observation[] = [];
-      const tsObs = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
+      const generatedTarget = { baseUrl: oracleUrl, token, headers, target: "generated-semantic" as const, surfacePlan };
+      const tsObs = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, coveredSteps, generatedTarget);
       clientObs.push(...tsObs.map((row) => ({ ...row, label: "generated TypeScript", clientId: "generated-ts" })));
-      const pyObs = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
+      const pyObs = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, coveredSteps, generatedTarget);
       clientObs.push(...pyObs.map((row) => ({ ...row, label: "generated Python", clientId: "generated-py" })));
-      const pyAsyncObs = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, { baseUrl: oracleUrl, token, headers });
+      const pyAsyncObs = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, coveredSteps, generatedTarget);
       clientObs.push(...pyAsyncObs.map((row) => ({ ...row, label: "generated Python async", clientId: "generated-py-async" })));
 
       // Client vs oracle: both hit the oracle, so a faithful SDK matches it exactly.
@@ -314,8 +362,9 @@ export async function runOracleCheck(
     await server.close();
   }
 
-  const inconclusive = reached && covered.length === 0;
-  // Claims read from the deduplicated votes, not the raw mismatch lists: a divergence the
+  const inconclusive = covered.length === 0;
+  const inconclusiveReason = collections.length === 0 ? NO_DISCOVERY_CANDIDATE : NOTHING_VERIFIED;
+  // Checks read from the deduplicated votes, not the raw mismatch lists: a divergence the
   // client already owns (attributed client-first) is not also charged to the reference server.
   const clientCauses = votes.filter((v) => v.attribution === "client");
   const refCauses = votes.filter((v) => v.attribution === "reference-server");
@@ -327,19 +376,19 @@ export async function runOracleCheck(
 
   const claims: OracleClaim[] = [
     {
-      title: "SDK equals the independent oracle",
+      title: "generated SDKs match the independent oracle on covered GETs",
       ok: clientOk,
       detail: inconclusive
-        ? NOTHING_VERIFIED
+        ? inconclusiveReason
         : clientOk
           ? `${covered.length} covered operation${covered.length === 1 ? "" : "s"}, TypeScript, Python, and async Python matched the oracle`
           : clientCauses.map((v) => `${v.operationId}: ${v.cause}`).join("; "),
     },
     {
-      title: "generated reference server equals the independent oracle",
+      title: "generated reference-server reads match the independent oracle where comparable",
       ok: refOk,
       detail: inconclusive
-        ? NOTHING_VERIFIED
+        ? inconclusiveReason
         : refOk
           ? refCompared
             ? `${refCompared} reference read${refCompared === 1 ? "" : "s"} agreed with the oracle${abstained ? `, ${abstained} abstained on data population` : ""}`
@@ -351,7 +400,7 @@ export async function runOracleCheck(
   ];
 
   const coverageLine = inconclusive
-    ? `0 covered (${NOTHING_VERIFIED}), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"}`
+    ? `0 covered (${inconclusiveReason}), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"}`
     : `${covered.length} covered (${collectionCount} collection, ${seededCount} seeded by id), ${gaps.length} emulator gap${gaps.length === 1 ? "" : "s"} (out of the vote, never red)`;
 
   const lines = [
@@ -360,6 +409,12 @@ export async function runOracleCheck(
     "API",
     `${ir.name} ${ir.version}, ${ir.source.operationCount} operations`,
     `Oracle: ${oracleUrl}`,
+    ...(waived.length
+      ? [
+        `${waived.length} omission${waived.length === 1 ? "" : "s"} waived by overlay waiveOmissions. The vote ran without them`,
+        ...waived.map((row) => `  - waived ${omissionLine(row)}`),
+      ]
+      : []),
     "",
     "Phase 1: coverage",
     coverageLine,
@@ -371,7 +426,7 @@ export async function runOracleCheck(
     ...(specFindings.length ? ["", "Spec vs oracle (informational)", ...specFindings.slice(0, 20).map((row) => `  - ${row}`)] : []),
     "",
     `Result: ${inconclusive ? "INCONCLUSIVE" : ok ? "PASS" : "FAIL"}`,
-    ...(inconclusive ? [NOTHING_VERIFIED] : []),
+    ...(inconclusive ? [inconclusiveReason] : []),
     "",
     "That is not a published-client audit. Use audit for that.",
   ];
@@ -389,6 +444,7 @@ export async function runOracleCheck(
     ok,
     inconclusive,
     claims,
+    ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
     lines,
   };
 }

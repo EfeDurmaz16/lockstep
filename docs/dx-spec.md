@@ -523,7 +523,7 @@ Published criticism that earned a rule a place: Stripe pins `Stripe-Version` to 
 **Why.** Without the marker, mypy treats the install as untyped ([PEP 561](https://peps.python.org/pep-0561/)).
 **Exemplar.** OpenAI and Anthropic wheels include `py.typed`. Polar preview documents typed clients.
 **Kind.** standard
-**Check.** auto: `py.typed` exists next to the client module. N/A if Python is not shipped.
+**Check.** auto: `py.typed` exists inside the import package. N/A if Python is not shipped.
 
 ### PKG-06 Construct in one import
 

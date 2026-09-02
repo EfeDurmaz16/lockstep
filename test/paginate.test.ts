@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { compare, runHttp, runTs, type Observation, type Step } from "../src/harness.js";
-import { compareWalks, cursorFromPage, duplicateIds, itemsFromPage, walkGetPages, walkLastIdAfter } from "../src/paginate.js";
+import { compare, runHttp, runPython, runTs, type Observation, type Step } from "../src/harness.js";
+import { compareWalks, cursorFromPage, duplicateIds, itemsFromPage, walkGetPages, walkLastIdAfter, walkPagesFrom } from "../src/paginate.js";
 import { carriesIdentity, listItemsPath } from "../src/schema.js";
 import type { Schema } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
@@ -102,7 +102,7 @@ function runGeneratedPython(
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 client = sdk.${className}(${JSON.stringify(baseUrl)})
-print(json.dumps(list(client.things.paginate({"limit": 1}))))
+print(json.dumps(list(client.things.paginate(query={"limit": 1}))))
 `);
   return new Promise((resolvePromise, reject) => {
     const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
@@ -379,7 +379,11 @@ describe("paginator query shape", () => {
       expect(await collect(client.paginateCamelThings())).toEqual(["/camel-things:1", "/camel-things:2"]);
       expect(await collect(client.paginateSnakeThings())).toEqual(["/snake-things:1", "/snake-things:2"]);
       expect(await collect(client.paginateStuckThings())).toEqual(["/stuck-things:1"]);
-      expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual(expectedCalls);
+      expect(await collect(client.paginateCamelThings({ page: 2 }))).toEqual(["/camel-things:2"]);
+      expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual([
+        ...expectedCalls,
+        "/camel-things?page=2",
+      ]);
 
       calls.length = 0;
       const className = clientClassName(ir);
@@ -393,6 +397,7 @@ def sync_rows():
         [row["id"] for row in client.paginate_camel_things()],
         [row["id"] for row in client.paginate_snake_things()],
         [row["id"] for row in client.paginate_stuck_things()],
+        [row["id"] for row in client.paginate_camel_things({"page": 2})],
     ]
 
 async def async_rows():
@@ -401,6 +406,7 @@ async def async_rows():
         [row["id"] async for row in client.paginate_camel_things()],
         [row["id"] async for row in client.paginate_snake_things()],
         [row["id"] async for row in client.paginate_stuck_things()],
+        [row["id"] async for row in client.paginate_camel_things({"page": 2})],
     ]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
@@ -412,16 +418,244 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
           ["/camel-things:1", "/camel-things:2"],
           ["/snake-things:1", "/snake-things:2"],
           ["/stuck-things:1"],
+          ["/camel-things:2"],
         ],
         async: [
           ["/camel-things:1", "/camel-things:2"],
           ["/snake-things:1", "/snake-things:2"],
           ["/stuck-things:1"],
+          ["/camel-things:2"],
         ],
       });
       expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual([
         ...expectedCalls,
+        "/camel-things?page=2",
         ...expectedCalls,
+        "/camel-things?page=2",
+      ]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("cursor zero and repeated cursor termination", () => {
+  it("refuses pagination redirects before credentials can reach another origin", async () => {
+    let foreignCalls = 0;
+    const foreign = await serve((_url, res) => {
+      foreignCalls += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "leaked" }], next: null }));
+    });
+    const origin = await serve((url, res) => {
+      if (url.searchParams.get("cursor") === "next") {
+        res.writeHead(302, { location: `${foreign.url}/things` });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "first" }], next_cursor: "next" }));
+    });
+    try {
+      const walk = await walkGetPages(`${origin.url}/things`, {
+        maxPages: 3,
+        itemsPath: "$.data",
+        pagination: { style: "cursor", param: "cursor", itemsPath: "$.data", cursorPath: "$.next_cursor" },
+        headers: {
+          authorization: "Bearer redirect-secret",
+          cookie: "session=redirect-cookie",
+          "x-api-key": "redirect-api-key",
+        },
+      });
+      expect(walk.ids).toEqual(["first"]);
+      expect(walk.pages).toBe(1);
+      expect(foreignCalls).toBe(0);
+    } finally {
+      await origin.close();
+      await foreign.close();
+    }
+  });
+
+  it("does not forward pagination headers to a cross-origin continuation", async () => {
+    let foreignCalls = 0;
+    const foreign = await serve((_url, res) => {
+      foreignCalls += 1;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "leaked" }], next: null }));
+    });
+    const origin = await serve((_url, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "first" }], next: `${foreign.url}/things` }));
+    });
+    try {
+      const walk = await walkGetPages(`${origin.url}/things`, {
+        maxPages: 3,
+        itemsPath: "$.data",
+        headers: { authorization: "Bearer must-not-leave-origin" },
+      });
+      expect(walk).toEqual({
+        ids: ["first"],
+        pages: 1,
+        items: ["5927e236febd2ea70b7e775ab1aed80761ba2c03e9113e027bfcef5bd1a5215b"],
+      });
+      expect(foreignCalls).toBe(0);
+    } finally {
+      await origin.close();
+      await foreign.close();
+    }
+  });
+
+  it("stops a multi-node cursor cycle before fetching the first cursor twice", async () => {
+    const calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.searchParams.get("cursor") ?? "");
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "b" }], next_cursor: "A" }));
+    });
+    try {
+      const pagination = { style: "cursor" as const, param: "cursor", itemsPath: "$.data", cursorPath: "$.next_cursor" };
+      const walk = await walkPagesFrom(
+        `${server.url}/things?cursor=A`,
+        { data: [{ id: "a" }], next_cursor: "B" },
+        { maxPages: 5, itemsPath: "$.data", pagination },
+      );
+      expect(walk).toEqual({
+        ids: ["a", "b"],
+        pages: 2,
+        items: [
+          "8489a5deb454a360345c7868bca8672de92b446caf3d3b014af6a56e3d549d30",
+          "84a91dee31459ddf46933a42288dfd0ff0fb2a3aae2cc0e6ef84135c8cdd5f71",
+        ],
+      });
+      expect(calls).toEqual(["B"]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("keeps numeric zero, stops repeats, and shares continuation semantics with the harness", async () => {
+    const ir = parseOpenApi("zero-cursor.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Zero cursor", version: "1.0.0" },
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { in: "query", name: "cursor", schema: { type: "integer" } },
+              { in: "query", name: "limit", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        data: {
+                          type: "array",
+                          items: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+                        },
+                        next_cursor: { type: "integer", nullable: true },
+                      },
+                      required: ["data", "next_cursor"],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const op = ir.resources.flatMap((resource) => resource.operations).find((candidate) => candidate.id === "listThings");
+    if (!op?.pagination) throw new Error("listThings pagination missing");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-zero-cursor-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+    const calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.pathname + url.search);
+      const second = url.searchParams.get("cursor") === "0";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: second ? "second" : "first" }], next_cursor: 0 }));
+    });
+    try {
+      const walked = await walkGetPages(`${server.url}/things?limit=1`, {
+        maxPages: 5,
+        itemsPath: op.pagination.itemsPath,
+        pagination: op.pagination,
+      });
+      expect(walked).toEqual({
+        ids: ["first", "second"],
+        pages: 2,
+        items: [
+          "5927e236febd2ea70b7e775ab1aed80761ba2c03e9113e027bfcef5bd1a5215b",
+          "5893766bdb22a8b15088f09e8c160f80ea5d63d8163cf6293352bfa41913da5f",
+        ],
+      });
+      expect(calls).toEqual(["/things?limit=1", "/things?limit=1&cursor=0"]);
+
+      calls.length = 0;
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
+        string,
+        new (options: { baseUrl: string }) => {
+          things: { paginate: (query?: { cursor?: number; limit?: number }) => AsyncIterable<{ id: string }> };
+        }
+      >;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const collect = async (rows: AsyncIterable<{ id: string }>) => {
+        const ids: string[] = [];
+        for await (const row of rows) ids.push(row.id);
+        return ids;
+      };
+      expect(await collect(new Client({ baseUrl: server.url }).things.paginate({ limit: 1 }))).toEqual(["first", "second"]);
+
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def sync_rows():
+    return [row["id"] for row in sdk.${className}(${JSON.stringify(server.url)}).things.paginate(query={"limit": 1})]
+
+async def async_rows():
+    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    return [row["id"] async for row in client.things.paginate(query={"limit": 1})]
+
+print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual({ sync: ["first", "second"], async: ["first", "second"] });
+
+      calls.length = 0;
+      const shortWalk = await walkGetPages(`${server.url}/things?limit=2`, {
+        maxPages: 5,
+        itemsPath: op.pagination.itemsPath,
+        pagination: op.pagination,
+      });
+      expect(shortWalk).toEqual({
+        ids: ["first", "second"],
+        pages: 2,
+        items: [
+          "5927e236febd2ea70b7e775ab1aed80761ba2c03e9113e027bfcef5bd1a5215b",
+          "5893766bdb22a8b15088f09e8c160f80ea5d63d8163cf6293352bfa41913da5f",
+        ],
+      });
+      expect(await collect(new Client({ baseUrl: server.url }).things.paginate({ limit: 2 }))).toEqual(["first", "second"]);
+      const shortPython = await runPythonProbe(dir, `import json, sdk
+client = sdk.${className}(${JSON.stringify(server.url)})
+print(json.dumps([row["id"] for row in client.things.paginate(query={"limit": 2})]))
+`);
+      expect(shortPython.status, shortPython.stderr).toBe(0);
+      expect(JSON.parse(shortPython.stdout)).toEqual(["first", "second"]);
+      expect(calls).toEqual([
+        "/things?limit=2",
+        "/things?limit=2&cursor=0",
+        "/things?limit=2",
+        "/things?limit=2&cursor=0",
+        "/things?limit=2",
+        "/things?limit=2&cursor=0",
       ]);
     } finally {
       await server.close();
@@ -1029,6 +1263,355 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
         sync: harnessIds,
         async: harnessIds,
       });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("continuation URL authority", () => {
+  it("preserves a relative link's complete query across HTTP, TypeScript, and Python with a base path", async () => {
+    const ir = parseOpenApi("linked-cursor.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Linked Cursor", version: "1.0.0" },
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { name: "cursor", in: "query", schema: { type: "string" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+              { name: "snapshot", in: "query", schema: { type: "string" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["data"],
+                      properties: {
+                        data: { type: "array", items: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
+                        next: { type: "string", nullable: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-linked-cursor-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+    const calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.pathname + url.search);
+      const second = url.searchParams.get("cursor") === "B";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(second
+        ? { data: [{ id: "second" }], next: null }
+        : { data: [{ id: "first" }], next: "things?cursor=B&snapshot=xyz&limit=1" }));
+    });
+    try {
+      const baseUrl = `${server.url}/v1`;
+      const steps: Step[] = [{ name: "walk linked cursor", operationId: "listThings", args: {}, query: { limit: 2 }, walkPages: 3 }];
+      const http = await runHttp(ir, steps, { baseUrl });
+      const tsRows = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl });
+      const pyRows = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, { baseUrl });
+      expect(compare(http, [...tsRows, ...pyRows], ir.schemas).ok).toBe(true);
+      const continuations = calls.filter((call) => call.includes("cursor=B"));
+      expect(continuations.length).toBeGreaterThanOrEqual(3);
+      expect(continuations.every((call) => call.startsWith("/v1/things?") && call.includes("snapshot=xyz") && call.includes("limit=1"))).toBe(true);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("generated pager progress", () => {
+  it("fails closed when cursor, page, and offset servers replay a full page", async () => {
+    const ir = parseOpenApi("replayed-pages.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Replay", version: "1.0.0" },
+      paths: {
+        "/cursors": {
+          get: {
+            operationId: "listCursors",
+            parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["items", "next_cursor"],
+                      properties: {
+                        items: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                        next_cursor: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "/offsets": {
+          get: {
+            operationId: "listOffsets",
+            parameters: [
+              { name: "offset", in: "query", schema: { type: "integer" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["items"],
+                      properties: {
+                        items: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "/pages": {
+          get: {
+            operationId: "listPages",
+            parameters: [{ name: "page", in: "query", schema: { type: "integer" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["items"],
+                      properties: {
+                        items: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-replayed-pages-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    let calls: Record<string, number> = {};
+    const server = await serve((url, res) => {
+      calls[url.pathname] = (calls[url.pathname] ?? 0) + 1;
+      // Keep the pre-fix regression bounded. A safe pager fails on request two;
+      // the old pager reaches this server-side fuse and throws the unrelated 500.
+      if (calls[url.pathname]! > 4) {
+        res.writeHead(500, { "content-type": "application/json" });
+        res.end('{"error":"server-side pagination fuse"}');
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        items: [{ id: "replayed" }],
+        ...(url.pathname === "/cursors" ? { next_cursor: String(calls[url.pathname]) } : {}),
+      }));
+    });
+
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
+        cursors: { listAll: (query?: { cursor?: string }) => Promise<Array<{ id: string }>> };
+        offsets: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
+        pages: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+      }>;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const client = new Client({ baseUrl: server.url });
+      await expect(client.cursors.listAll()).rejects.toThrow("pagination made no progress: repeated page");
+      await expect(client.pages.listAll()).rejects.toThrow("pagination made no progress: repeated page");
+      await expect(client.offsets.listAll({ limit: 1 })).rejects.toThrow("pagination made no progress: repeated page");
+      expect(calls).toEqual({ "/cursors": 2, "/pages": 2, "/offsets": 2 });
+
+      calls = {};
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def capture(call):
+    try:
+        call()
+        return "no error"
+    except RuntimeError as error:
+        return str(error)
+
+async def capture_async(rows):
+    try:
+        return [row async for row in rows]
+    except RuntimeError as error:
+        return str(error)
+
+sync_client = sdk.${className}(${JSON.stringify(server.url)})
+async_client = sdk.Async${className}(${JSON.stringify(server.url)})
+print(json.dumps({
+    "sync_cursor": capture(lambda: sync_client.list_all_cursors()),
+    "sync_page": capture(lambda: sync_client.list_all_pages()),
+    "sync_offset": capture(lambda: sync_client.list_all_offsets({"limit": 1})),
+    "async_cursor": asyncio.run(capture_async(async_client.paginate_cursors())),
+    "async_page": asyncio.run(capture_async(async_client.paginate_pages())),
+    "async_offset": asyncio.run(capture_async(async_client.paginate_offsets({"limit": 1}))),
+}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync_cursor: "pagination made no progress: repeated page",
+        sync_page: "pagination made no progress: repeated page",
+        sync_offset: "pagination made no progress: repeated page",
+        async_cursor: "pagination made no progress: repeated page",
+        async_page: "pagination made no progress: repeated page",
+        async_offset: "pagination made no progress: repeated page",
+      });
+      expect(calls).toEqual({ "/cursors": 4, "/pages": 4, "/offsets": 4 });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("terminal empty page", () => {
+  it("ends the walk when the last page is empty but still links a next page", async () => {
+    const listResponse = (rows: string) => ({
+      "200": {
+        description: "ok",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: [rows],
+              properties: {
+                [rows]: {
+                  type: "array",
+                  items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                },
+                next: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    });
+    const ir = parseOpenApi("terminal-empty-page.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Terminal", version: "1.0.0" },
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { name: "offset", in: "query", schema: { type: "integer" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+            ],
+            responses: listResponse("data"),
+          },
+        },
+        "/notes": {
+          get: {
+            operationId: "listNotes",
+            parameters: [{ name: "page", in: "query", schema: { type: "integer" } }],
+            responses: listResponse("items"),
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-terminal-empty-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    let calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.pathname + url.search);
+      res.writeHead(200, { "content-type": "application/json" });
+      if (url.pathname === "/things") {
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const rows = offset < 4 ? [{ id: `t${offset}` }, { id: `t${offset + 1}` }] : [];
+        // The empty page past the end still advertises a next page, the way an
+        // offset API that computes the link arithmetically does.
+        res.end(JSON.stringify({ data: rows, next: `${server.url}/things?offset=${offset + 2}&limit=2` }));
+        return;
+      }
+      const page = Number(url.searchParams.get("page") ?? 1);
+      res.end(JSON.stringify({ items: page < 3 ? [{ id: `n${page}` }] : [], next: `${server.url}/notes?page=${page + 1}` }));
+    });
+
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
+        things: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
+        notes: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+      }>;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const client = new Client({ baseUrl: server.url });
+      expect(await client.things.listAll({ limit: 2 })).toEqual([
+        { id: "t0" }, { id: "t1" }, { id: "t2" }, { id: "t3" },
+      ]);
+      expect(await client.notes.listAll()).toEqual([{ id: "n1" }, { id: "n2" }]);
+      // One request per page plus the empty terminator, and nothing after it.
+      expect(calls).toEqual([
+        // The caller's own query leads on the first request; the pager owns the rest.
+        "/things?limit=2&offset=0",
+        "/things?offset=2&limit=2",
+        "/things?offset=4&limit=2",
+        "/notes?page=1",
+        "/notes?page=2",
+        "/notes?page=3",
+      ]);
+
+      calls = [];
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+sync_client = sdk.${className}(${JSON.stringify("SERVER_URL")})
+async_client = sdk.Async${className}(${JSON.stringify("SERVER_URL")})
+
+async def collect(rows):
+    return [row async for row in rows]
+
+print(json.dumps({
+    "sync_things": sync_client.list_all_things({"limit": 2}),
+    "sync_notes": sync_client.list_all_notes(),
+    "async_things": asyncio.run(collect(async_client.paginate_things({"limit": 2}))),
+    "async_notes": asyncio.run(collect(async_client.paginate_notes())),
+}))
+`.split("SERVER_URL").join(server.url));
+      expect(python.status, python.stderr).toBe(0);
+      const rows = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => ({ id: `${prefix}${index}` }));
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync_things: rows("t", 4),
+        sync_notes: [{ id: "n1" }, { id: "n2" }],
+        async_things: rows("t", 4),
+        async_notes: [{ id: "n1" }, { id: "n2" }],
+      });
+      expect(calls.length).toBe(12);
     } finally {
       await server.close();
     }

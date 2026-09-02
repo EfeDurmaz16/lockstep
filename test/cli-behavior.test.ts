@@ -56,6 +56,20 @@ function runCli(dir: string, args: string[], env: NodeJS.ProcessEnv = {}): Promi
 }
 
 describe("generated CLI behavior", () => {
+  it("groups root and resource help by semantic namespace without duplicate verbs", async () => {
+    const dir = writeHarborCli();
+    const root = await runCli(dir, ["--help"]);
+    expect(root.status).toBe(0);
+    const orderLines = root.stdout.split("\n").filter((line) => /^\s*orders\s{2,}/.test(line));
+    expect(orderLines).toHaveLength(1);
+    const verbs = (orderLines[0] ?? "").trim().split(/\s{2,}/)[1]?.split(", ") ?? [];
+    expect(new Set(verbs).size).toBe(verbs.length);
+    const resource = await runCli(dir, ["orders", "--help"]);
+    expect(resource.status).toBe(0);
+    const commands = resource.stdout.split("\n").filter((line) => /^  \w/.test(line) && !line.trimStart().startsWith("orders "));
+    expect(new Set(commands).size).toBe(commands.length);
+  });
+
   it("emits a real completion script per shell (CLI-05)", async () => {
     const dir = writeHarborCli();
     const bash = await runCli(dir, ["completion", "bash"]);

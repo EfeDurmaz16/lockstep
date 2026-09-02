@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,7 +25,15 @@ describe("local check", () => {
       expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
       expect(report.findings).toBe(0);
       expect(report.claims.map((row) => `${row.id}:${row.ok}`)).toEqual(["1:true", "2:true", "3:true", "4:true"]);
-      expect(formatCheck(report)).not.toContain("harbor_test_should_not_leak");
+      const output = formatCheck(report);
+      expect(output).toContain("Sampled checks");
+      expect(output).toContain("Check 1 generated SDKs match HTTP on proposed runnable scenarios");
+      expect(output).toContain("Check 2 selected CLI JSON calls match the SDK");
+      expect(output).toContain("Check 3 selected direct mcp.ts execute calls match the SDK");
+      expect(output).toContain("Check 4 generated README examples match documented JSON");
+      expect(output).not.toContain("\nClaims\n");
+      expect(output).not.toContain("Claim 1 SDK equals HTTP");
+      expect(output).not.toContain("harbor_test_should_not_leak");
     } finally {
       if (previous === undefined) delete process.env.LOCKSTEP_TOKEN;
       else process.env.LOCKSTEP_TOKEN = previous;
@@ -50,6 +58,168 @@ describe("local check", () => {
     expect(report.ok).toBe(true);
     expect(report.findings).toBe(0);
   });
+
+  it("matches HTTP on a 205 success, which carries no body on the wire", async () => {
+    const ir = parseOpenApi(
+      "reset-content",
+      `openapi: 3.1.0
+info: { title: Reset Content, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "205": { description: reset }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+
+    expect(ir.resources[0]?.operations[0]?.successStatus).toBe(205);
+    expect(report.scenarios).toBe(1);
+    expect(report.findings).toBe(0);
+    expect(report.ok, report.claims.map((row) => row.detail).join("; ")).toBe(true);
+  }, 40_000);
+
+  it("fails claim 1 when proposed scenarios cannot safely run", async () => {
+    const ir = parseOpenApi(
+      "delete-only",
+      `openapi: 3.0.3
+info: { title: Delete Only, version: "1" }
+paths:
+  /widgets/{widget_id}:
+    delete:
+      operationId: deleteWidget
+      parameters:
+        - { in: path, name: widget_id, required: true, schema: { type: string } }
+      responses:
+        "204": { description: deleted }
+`,
+    );
+    const report = await runLocalCheck(ir, { limit: 4, claims: false });
+    const claim1 = report.claims.find((claim) => claim.id === "1");
+
+    expect(report.scenarios).toBe(0);
+    expect(report.ok).toBe(false);
+    expect(claim1).toEqual({
+      id: "1",
+      title: "generated SDKs match HTTP on proposed runnable scenarios",
+      ok: false,
+      detail: "0 runnable scenarios from 1 proposed; the SDK-vs-HTTP sample was not exercised",
+    });
+  });
+
+  it("fails every claim when all declared operations were omitted", async () => {
+    const ir = parseOpenApi(
+      "omitted-only",
+      `openapi: 3.0.3
+info: { title: Omitted Only, version: "1" }
+paths:
+  /uploads:
+    post:
+      operationId: uploadRaw
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "202": { description: accepted }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4 });
+
+    expect(ir.omitted).toHaveLength(1);
+    expect(report.ok).toBe(false);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(report.claims.map((claim) => claim.detail).join("\n")).toContain("1 declared operation was omitted");
+  });
+
+  it("fails every claim when a modeled operation would hide an omitted 2XX range", async () => {
+    const ir = parseOpenApi(
+      "partial-2xx-range",
+      `openapi: 3.1.0
+info: { title: Partial Range, version: "1" }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        "200":
+          description: widgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id: { type: string }
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`,
+    );
+
+    const before = readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-check-")).sort();
+    const report = await runLocalCheck(ir, { limit: 4 });
+    const after = readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-check-")).sort();
+    const text = formatCheck(report);
+
+    expect(after).toEqual(before);
+    expect(report.scenarios).toBe(0);
+    expect(report.generated).toEqual([]);
+    expect(report.findings).toBe(0);
+    expect(report.ok).toBe(false);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(text).toContain("POST /jobs - success response range 2XX is not supported; exact success status required");
+    expect(text).toContain("not run because the IR is incomplete");
+    expect(text).toContain("Sampled checks");
+    expect(text).toContain("Check 1 generated SDKs match HTTP on proposed runnable scenarios");
+    expect(text).not.toContain("\nClaims\n");
+    expect(text).not.toContain("Claim 1 SDK equals HTTP");
+    expect(text).toContain("Result: FAIL");
+  });
+
+  it("runs the claims when the overlay waives the omission and names it as waived", async () => {
+    const ir = parseOpenApi(
+      "waived-2xx-range",
+      `openapi: 3.1.0
+info: { title: Partial Range, version: "1" }
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`,
+    );
+
+    const report = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["POST /jobs"] });
+    const text = formatCheck(report);
+
+    // The claims ran and judged the surfaces; the refusal report would say "not run".
+    expect(report.generated.length).toBeGreaterThan(0);
+    expect(report.claims).toHaveLength(4);
+    expect(report.claims.every((claim) => !claim.detail.startsWith("not run"))).toBe(true);
+    expect(report.waived).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+    expect(text).not.toContain("not run because the IR is incomplete");
+    expect(text).toContain("1 spec operation omitted, waived by overlay waiveOmissions");
+    expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
+
+    // An omission the overlay does not name still refuses the run.
+    const partial = await runLocalCheck(ir, { limit: 4, waiveOmissions: ["GET /nowhere"] });
+    expect(partial.ok).toBe(false);
+    expect(partial.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(formatCheck(partial)).toContain("not run because the IR is incomplete");
+  }, 120_000);
 
   it("checks nested lifecycles when operation ids collide", async () => {
     const ir = parseOpenApi(
@@ -193,7 +363,10 @@ paths:
   it("names claim 4 when a documented example is a lie", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");
     const files = generateSurfaces(ir).files;
-    files["README.md"] = (files["README.md"] ?? "").replace(/customer_1/g, "customer_missing");
+    files["README.md"] = (files["README.md"] ?? "").replace(
+      /customers\.list\(\)/g,
+      'customers.get("customer_missing")',
+    );
     const report = await runLocalCheck(ir, { limit: 4, files });
     expect(report.ok).toBe(false);
     const docs = report.claims.find((row) => row.id === "4");
@@ -237,8 +410,8 @@ paths:
     const sdk = files["sdk.ts"] ?? "";
     const lie = `        const rows = okData as { results?: Record<string, unknown>[] };
         if (Array.isArray(rows.results)) rows.results = rows.results.map(({ label, ...rest }) => rest);
-        return rows as T;`;
-    files["sdk.ts"] = sdk.replace("        return okData as T;", lie);
+        return finish(rows as T);`;
+    files["sdk.ts"] = sdk.replace("        return finish(okData as T);", lie);
     expect(files["sdk.ts"]).not.toBe(sdk);
     const report = await runLocalCheck(ir, { limit: 4, files });
     const claim1 = report.claims.find((row) => row.id === "1");
@@ -381,7 +554,7 @@ paths:
   it("emits a customer-kit CI workflow", () => {
     const yml = renderCi();
     expect(yml).toContain("lockstep check");
-    expect(yml).toContain("Install the Lockstep CLI, then this workflow proves the four claims.");
+    expect(yml).toContain("Install the Lockstep CLI, then run the sampled temporary-surface checks.");
     expect(yml).not.toContain("pnpm lockstep");
     expect(yml).not.toContain("pnpm build");
     expect(readFileSync(resolve("experiments/ci/lockstep.yml"), "utf8")).toBe(yml);

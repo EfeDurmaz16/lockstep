@@ -6,34 +6,165 @@ on:
   workflow_dispatch:
 
 jobs:
-  conformance:
+  materialize:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26.7.0
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.9"
-      - run: uv python install 3.9 3.13
+          python-version: "3.9.18"
+      - run: uv python install 3.9.18
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: test "$(corepack --version)" = "0.34.6"
       - run: corepack enable
-      - run: pnpm install
+      - run: test "$(pnpm --version)" = "11.9.0"
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: actions/cache@v4
         with:
-          path: corpus/raw
-          key: corpus-raw-${{ hashFiles('corpus/manifest.json') }}
-      - run: pnpm corpus:fetch
-      - name: strict-compile every corpus spec (L1)
-        run: pnpm corpus:compile > compile.txt && cat compile.txt
-      - name: four-claims check every corpus spec (L2)
-        run: pnpm corpus:check --jobs 4 --timeout 300 --min-clean $(node -p "require('./corpus/baseline.json').checkClean") > check.txt; status=$?; cat check.txt; exit $status
+          path: corpus/objects
+          key: corpus-objects-${{ hashFiles('corpus/manifest.json', 'corpus/fetch-lock.json', 'corpus/policy-lock.json') }}
+      - name: materialize frozen corpus
+        run: mkdir -p "$RUNNER_TEMP/materialize"; report="$RUNNER_TEMP/materialize/fetch.json"; status=0; pnpm corpus:fetch --json > "$report" || status=$?; cat "$report"; exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: corpus-report
-          path: |
-            compile.txt
-            check.txt
+          name: corpus-fetch
+          path: ${{ runner.temp }}/materialize
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: corpus-objects
+          path: corpus/objects
+
+  shard:
+    needs: materialize
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.7.0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.9.18"
+      - run: uv python install 3.9.18
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: test "$(corepack --version)" = "0.34.6"
+      - run: corepack enable
+      - run: test "$(pnpm --version)" = "11.9.0"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/download-artifact@v4
+        with:
+          name: corpus-objects
+          path: corpus/objects
+      - name: strict-compile corpus shard (L1)
+        id: compile
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/shards/compile"
+          report="$RUNNER_TEMP/shards/compile/${{ matrix.shard }}.json"
+          set +e
+          pnpm corpus:compile --shard "${{ matrix.shard }}/8" --json > "$report"
+          status=$?
+          set -e
+          if test -s "$report"; then cat "$report"; else mv "$report" "$report.empty"; fi
+          exit "$status"
+      - name: four-claims corpus shard (L2)
+        id: check
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/shards/check"
+          report="$RUNNER_TEMP/shards/check/${{ matrix.shard }}.json"
+          set +e
+          pnpm corpus:check --shard "${{ matrix.shard }}/8" --jobs 4 --timeout 300 --json > "$report"
+          status=$?
+          set -e
+          if test -s "$report"; then cat "$report"; else mv "$report" "$report.empty"; fi
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-compile-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shards/compile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-check-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shards/check
+      - name: preserve red shard status
+        if: always() && (steps.compile.outcome != 'success' || steps.check.outcome != 'success')
+        run: exit 1
+
+  aggregate:
+    if: always()
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.7.0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.9.18"
+      - run: uv python install 3.9.18
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: test "$(corepack --version)" = "0.34.6"
+      - run: corepack enable
+      - run: test "$(pnpm --version)" = "11.9.0"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: corpus-compile-*
+          path: ${{ runner.temp }}/shards/compile
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: corpus-check-*
+          path: ${{ runner.temp }}/shards/check
+          merge-multiple: true
+      - name: aggregate exact compile union
+        id: compile
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/aggregate"
+          report="$RUNNER_TEMP/aggregate/compile.json"
+          set +e
+          pnpm corpus:aggregate --kind compile --input-dir "$RUNNER_TEMP/shards/compile" --json > "$report"
+          status=$?
+          set -e
+          if test -s "$report"; then cat "$report"; else mv "$report" "$report.empty"; fi
+          exit "$status"
+      - name: aggregate exact check union
+        id: check
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/aggregate"
+          report="$RUNNER_TEMP/aggregate/check.json"
+          set +e
+          pnpm corpus:aggregate --kind check --input-dir "$RUNNER_TEMP/shards/check" --json > "$report"
+          status=$?
+          set -e
+          if test -s "$report"; then cat "$report"; else mv "$report" "$report.empty"; fi
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-aggregate
+          path: ${{ runner.temp }}/aggregate
+      - name: preserve red aggregate status
+        if: always() && (steps.compile.outcome != 'success' || steps.check.outcome != 'success')
+        run: exit 1

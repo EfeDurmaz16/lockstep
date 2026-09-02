@@ -221,7 +221,7 @@ describe("generated TypeScript client behavior", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("need a TCP port");
     try {
-      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t", timeout: 80 });
+      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t", timeout: 80, maxRetries: 0 });
       const started = Date.now();
       await expect(client.customers.get("c1")).rejects.toBeInstanceOf(TimeoutError);
       const elapsed = Date.now() - started;

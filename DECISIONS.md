@@ -950,14 +950,17 @@ declare 401 and 403. A non-management inference key received twelve refusals and
 one schema-valid 200 from `/credits` whose billing totals were zero. Per-response
 schema comparison accepted the body and reported no finding.
 
-`Operation.security` now preserves `operation.security ?? root.security` in the
-IR. Each OpenAPI Security Requirement Object keeps its named schemes and scopes;
+Trust reads the auth obligation off `Operation.authRequirements`, the resolved
+`operation.security ?? root.security`, against the `ApiIR.authSchemes` registry.
+Each OpenAPI Security Requirement Object keeps its named schemes and scopes;
 schemes inside one object are AND, objects in the array are OR, and an explicit
 empty array means public. An empty requirement object is the anonymous
 alternative and also means public. When the root declares no security and a
 sibling operation declares its own, an operation that omits `security` is
-public under OpenAPI semantics and is recorded as an explicit empty list, so it
-never inherits the ambient scheme its secured siblings elected. Trust adds the authored auth obligation from the
+public under OpenAPI semantics and inherits an explicit empty list, so it never
+inherits the scheme its secured siblings elected: the declared-schemes fallback
+that keeps a security-less spec authenticated applies only when no operation
+declares security either. Trust adds the authored auth obligation from the
 operation description. Markdown links are reduced to their visible label, then
 sentences are retained only when they use explicit credential requirement
 grammar such as `management key required`, `requires an API key`, `must
@@ -977,25 +980,18 @@ There is no vendor or path list and no model in the decision. Resource phrases
 such as token counts, active roles, API keys with usage, or permission labels do
 not qualify as credential requirements.
 
-Trust carries one ambient token transport. A security requirement votes only if
-one of its OR alternatives is public or contains one declared scheme whose wire
-transport matches that token. An AND of schemes or an alternative that needs a
-different header, query key, or cookie abstains. A uniform 401 produced by the
+Trust carries one token. The harness shapes it into the transport named by the
+operation's own requirement, the first OR alternative that requires a scheme,
+exactly as the generated client does, so that alternative is the only one the
+vote can rest on. A requirement votes when it is public or when that
+alternative names one declared scheme. An AND of schemes abstains: distinct
+secrets per scheme are not one opaque token, and a uniform 401 produced by the
 wrong credential shape is not evidence about the operation's auth class.
-The ambient transport follows root security when present; a root that only
-allows anonymous access counts as absent for this choice, so a secured
-operation override still elects the transport. A root requirement that one
-declared scheme cannot satisfy alone, an AND of schemes or a name that matches
-no declaration, still says the API is secured: it falls back to the first
-declared scheme instead of compiling the API as public. Without root security,
-it follows the uniquely most common transport named by operation-level security;
-a split tie abstains instead of falling back to component declaration order. If
-every secured operation offers the same tied transports as OR alternatives, any
-of them satisfies the whole set: an apiKey or bearer alternative wins over
-basic, because the ambient token is one opaque value rather than a
-user:password pair, and authored order breaks the remaining tie.
-Schemes inside an AND requirement are never ambient candidates by themselves;
-a singleton OR alternative wins over an unsatisfiable multi-scheme alternative.
+A root requirement that one declared scheme cannot satisfy alone, an AND of
+schemes, still says the API is secured; the compatibility projection
+`ApiIR.authScheme` reads the first usable scheme out of it rather than
+compiling the API as public. A root requirement naming a scheme the spec never
+declared is refused at parse instead of compiling as public.
 
 The live vote has two outcomes: any 2xx is accepted; 401 and 403 are auth
 refusals. 402, 404, 429, network failures, and 5xx do not vote because payment,
@@ -1012,8 +1008,8 @@ anchored to its declaration, a 2xx conforms whatever its peers did, and every
 
 Every class is recorded as uniform, drift, ambiguous, insufficient, or
 unsupported. Ambiguous means both outcomes have more than one operation;
-insufficient means fewer than four operations voted; unsupported means the
-ambient token transport cannot satisfy the declared security requirement. These
+insufficient means fewer than four operations voted; unsupported means one
+token cannot satisfy the declared security requirement. These
 states remain visible in the verdict, Markdown, JSON, HTML, and console output.
 No-finding is therefore not presented as uniform evidence when the vote was
 split, too small, or made with an incompatible credential transport.
@@ -1034,3 +1030,30 @@ GET with no path variable and no required query, header, or cookie input. Trust
 does not invent an identifier and count that guess as coverage. A required
 api-key parameter is already supplied when it is the inferred ambient token
 transport, so it does not remove an otherwise runnable GET from coverage.
+
+## Kits ship compiled dist artifacts (2026-09-01). This reverses "Source-only TypeScript kits (2026-08-23)"
+
+The source-only contract pointed `package.json` `exports` at `./sdk.ts` and leaned on Node 22+
+strip-types in the consumer. It could not be published: npm consumers on CommonJS, bundlers, and
+editors resolving `types` all need real `.js` and `.d.ts`, and a registry package whose entry is a
+`.ts` file fails the four claims the moment someone outside a strip-types runtime imports it.
+Generation now compiles `sdk.ts`, `cli.ts`, `mcp.ts`, and `webhooks.ts` in memory with the pinned
+TypeScript and emits `dist/*.mjs`, `dist/*.cjs`, `dist/*.d.mts`, and `dist/*.d.cts`. The `exports`
+map points `import` and `require` at those files, `bin/<name>.mjs` imports `dist/cli.mjs`, and the
+npm `files` allowlist packs `dist` and `bin` but never `sdk.ts`. `sdk.ts` stays in the kit as the
+readable, owned source and the input to `lockstep check`; it is the source of `dist`, not the
+public entry. PKG-01 now scores the compiled contract: the root export resolves to `./dist/sdk.mjs`
+and `./dist/sdk.cjs`, and a source-only export is a fail. The compile is deterministic, so the
+artifact manifest hashes `dist` like every other generated file.
+
+## Python import name is the distribution slug (2026-09-01). This reverses "Python import name is sdk (2026-08-23)"
+
+`import sdk` was a fixed name so the import stayed stable across title changes. On PyPI that name is
+unusable: every Lockstep-built wheel would claim the same top-level module, two kits could not be
+installed side by side, and `sdk` collides with unrelated packages. The wheel now packages
+`src/<import>/__init__.py` plus `py.typed`, where `<import>` is `publish.pypi.import` when set and
+otherwise the distribution slug made safe for Python (lowercased, `_` for separators, keyword and
+leading-digit guards). `pyproject.toml` builds with hatchling from that package root. README,
+quickstarts, and smoke tests say `from <import> import ...`. `sdk.py` stays at the kit root as the
+readable source and the input to `lockstep check`; the packaged module is a byte-equal copy. Import
+stability is now a `publish.pypi.import` choice recorded in `lockstep.yaml`, not a compiler constant.

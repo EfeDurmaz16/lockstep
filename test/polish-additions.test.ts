@@ -101,7 +101,7 @@ describe("W2 additions", () => {
     expect(kinds).toEqual(["create", "get", "delete", "list"]);
     const off = generateSurfaces(ir).files["sdk.ts"] ?? "";
     const on = generateSurfaces(ir, { style: { conventionalOrder: true } }).files["sdk.ts"] ?? "";
-    const names = (src: string) => [...src.matchAll(/async (listPets|createPet|getPet|deletePet)\(/g)].map((row) => row[1]);
+    const names = (src: string) => [...src.matchAll(/^  (listPets|createPet|getPet|deletePet)\(/gm)].map((row) => row[1]);
     expect(names(off)[0]).toBe("listPets");
     expect(names(on)[0]).toBe("createPet");
   });

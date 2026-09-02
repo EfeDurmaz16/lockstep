@@ -1,6 +1,6 @@
 import type { ApiIR, Omission, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
-import { nameOperation } from "./semantic-name.js";
+import { nameSurfaceOperation } from "./semantic-name.js";
 
 export type CallStyle = "lockstep" | "kwargs";
 
@@ -39,8 +39,8 @@ function camelTail(id: string): string {
 }
 
 export function routesFromIr(api: ApiIR): AdapterRoute[] {
-  const usedTs = new Set(api.resources.flatMap((resource) => resource.operations.map((op) => jsIdent(nameOperation(op).resource))));
-  const usedPy = new Set(api.resources.flatMap((resource) => resource.operations.map((op) => pyIdent(nameOperation(op).resource))));
+  const usedTs = new Set(api.resources.flatMap((resource) => resource.operations.map((op) => jsIdent(nameSurfaceOperation(op).resource))));
+  const usedPy = new Set(api.resources.flatMap((resource) => resource.operations.map((op) => pyIdent(nameSurfaceOperation(op).resource))));
   const unique = (base: string, used: Set<string>): string => {
     let name = base || "op";
     let suffix = 2;
@@ -57,7 +57,7 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
       const legacyMethod = uniqueKind(resource, op);
       // A GraphQL op's route is always POST /graphql; the SDL front end already
       // named the resource, and the field is the method (mirrors surfaceNs).
-      const named = op.graphql ? { resource: resource.name, method: jsIdent(op.graphql.field) } : nameOperation(op);
+      const named = op.graphql ? { resource: resource.name, method: jsIdent(op.graphql.field) } : nameSurfaceOperation(op);
       const method = named.method;
       const tail = camelTail(op.id);
       const alts = [
@@ -141,6 +141,13 @@ export function kwargsInput(call: AdapterCall): Record<string, unknown> {
   const input: Record<string, unknown> = { ...(call.args ?? {}) };
   if (call.query) {
     for (const [key, value] of Object.entries(call.query)) {
+      if (value !== undefined) input[key] = value;
+    }
+  }
+  // Declared cookie parameters travel like query inputs in a kwargs client;
+  // dropping them would send a different request than the HTTP baseline.
+  if (call.cookies) {
+    for (const [key, value] of Object.entries(call.cookies)) {
       if (value !== undefined) input[key] = value;
     }
   }

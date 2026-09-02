@@ -1,0 +1,101 @@
+openapi: 3.0.3
+info:
+  title: Supermemory Container Tags Probe
+  version: "1"
+paths:
+  /v3/container-tags/list:
+    get:
+      operationId: getV3ContainerTagsList
+      summary: List all container tags
+      tags: [Container Tags]
+      responses:
+        "200":
+          description: Container tags
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+  /v3/container-tags/{containerTag}:
+    get:
+      operationId: getV3ContainerTagsByContainerTag
+      summary: Get container tag settings
+      tags: [Container Tags]
+      parameters:
+        - name: containerTag
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Container tag settings
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    patch:
+      operationId: patchV3ContainerTagsByContainerTag
+      summary: Update container tag settings
+      tags: [Container Tags]
+      parameters:
+        - name: containerTag
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    delete:
+      operationId: deleteV3ContainerTagsByContainerTag
+      summary: Delete container tag
+      tags: [Container Tags]
+      parameters:
+        - name: containerTag
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Deleted container tag
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /v3/container-tags/merge:
+    post:
+      operationId: postV3ContainerTagsMerge
+      summary: Merge container tags
+      tags: [Container Tags]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Merge accepted
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /v3/container-tags/merge/{mergeId}:
+    get:
+      operationId: getV3ContainerTagsMergeByMergeId
+      summary: Get container tag merge status
+      tags: [Container Tags]
+      parameters:
+        - name: mergeId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Merge status
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }

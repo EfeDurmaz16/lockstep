@@ -6,8 +6,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { spawnSync } from "node:child_process";
 import ts from "typescript";
+import { spawnSyncPython } from "../src/python-floor.js";
 
 // Linear class: GraphQL SDL cannot declare auth, the kit defaults to Bearer,
 // and Linear rejects "Bearer lin_api_..." outright. The escape is generic, not
@@ -15,6 +15,8 @@ import ts from "typescript";
 // constructor headers override any default header.
 const SPEC = JSON.stringify({
   openapi: "3.0.3", info: { title: "H", version: "1.0.0" }, servers: [{ url: "https://h.example" }],
+  components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+  security: [{ bearer: [] }],
   paths: { "/me": { get: { operationId: "getMe", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } } } } },
 });
 
@@ -28,10 +30,12 @@ function compileKit(dir: string): void {
 async function sentAuth(Client: new (opts: object) => { me: { list: () => Promise<unknown> } }, opts: object): Promise<Record<string, string>> {
   let captured: Record<string, string> = {};
   const original = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    captured = Object.fromEntries(new Headers(init?.headers).entries());
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    captured = Object.fromEntries(request.headers.entries());
     return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
-  }) as typeof fetch;
+  };
+  globalThis.fetch = fakeFetch;
   try {
     await new Client({ baseUrl: "http://stub", ...opts }).me.list();
   } finally {
@@ -59,39 +63,25 @@ describe("auth header control", () => {
     const dir = mkdtempSync(join(tmpdir(), "authpy-"));
     writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
     const probe = `
-import json, sys, urllib.request
+import httpx, json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 
 seen = []
 
-class FakeHeaders(dict):
-    def get(self, key, default=None):
-        return {"Content-Type": "application/json"}.get(key, default)
-    def items(self):
-        return [("Content-Type", "application/json")]
+def send(request):
+    seen.append(request.headers.get("authorization"))
+    return httpx.Response(200, json={}, request=request)
 
-class FakeResp:
-    status = 200
-    headers = FakeHeaders()
-    def read(self):
-        return b"{}"
-    def __enter__(self):
-        return self
-    def __exit__(self, *args):
-        return False
-
-def fake_urlopen(request, timeout=None):
-    seen.append(dict(request.headers))
-    return FakeResp()
-
-urllib.request.urlopen = fake_urlopen
-sdk.HClient("http://stub", token="plain_key").me.list()
-sdk.HClient("http://stub", token="Basic xyz").me.list()
-sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}).me.list()
-print(json.dumps([h.get("Authorization") for h in seen]))
+transport = httpx.Client(transport=httpx.MockTransport(send))
+sdk.HClient("http://stub", token="plain_key", http_client=transport).me.list()
+sdk.HClient("http://stub", token="Basic xyz", http_client=transport).me.list()
+sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}, http_client=transport).me.list()
+transport.close()
+print(json.dumps(seen))
 `;
-    const run = spawnSync("python3", ["-c", probe], { encoding: "utf8" });
-    expect(JSON.parse(run.stdout.trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
+    const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
+    expect(run.status, String(run.stderr)).toBe(0);
+    expect(JSON.parse(String(run.stdout).trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
   }, 60000);
 });

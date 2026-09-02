@@ -85,9 +85,14 @@ export type PaginationStyle = "cursor" | "page" | "offset";
 export interface Pagination {
   style: PaginationStyle;
   param: string;
+  /** Where the declared continuation parameter is carried. Absent means query for older IR. */
+  location?: "query" | "body";
   limitParam?: string;
   itemsPath?: string;
   cursorPath?: string;
+  /** Exact response paths for a declared page-number terminal condition. Both are required. */
+  currentPagePath?: string;
+  totalPagesPath?: string;
 }
 
 /**
@@ -99,17 +104,6 @@ export interface Pagination {
 export interface GraphqlTransport {
   document: string;
   field: string;
-}
-
-/** One named scheme inside an OpenAPI Security Requirement Object. */
-export interface SecuritySchemeRequirement {
-  name: string;
-  scopes: string[];
-}
-
-/** Schemes inside one requirement are ANDed; multiple requirements are alternatives (OR). */
-export interface SecurityRequirement {
-  schemes: SecuritySchemeRequirement[];
 }
 
 export interface Operation {
@@ -125,6 +119,8 @@ export interface Operation {
   headerParams: Param[];
   cookieParams: Param[];
   body?: Schema;
+  /** Whether the caller must supply a request body. False when no body exists. */
+  bodyRequired: boolean;
   /** Wire serialization for `body`. Absent means `json`. Read by every emitter and the reference server. */
   bodyEncoding?: BodyEncoding;
   success: Schema;
@@ -139,8 +135,6 @@ export interface Operation {
   idempotent: boolean;
   summary?: string;
   description?: string;
-  /** Resolved OpenAPI security: the operation override, or the inherited root requirement. Empty means public. */
-  security?: SecurityRequirement[];
   successDescription?: string;
   deprecated?: boolean;
   errorStatuses: number[];
@@ -153,6 +147,12 @@ export interface Operation {
   pagination?: Pagination;
   stream?: boolean;
   graphql?: GraphqlTransport;
+  /**
+   * Effective security alternatives after applying OpenAPI operation override
+   * or global inheritance. The outer array is OR; schemes inside one
+   * alternative are AND. An empty array means this operation requires no auth.
+   */
+  authRequirements?: AuthRequirement[];
 }
 
 export interface Resource {
@@ -256,6 +256,23 @@ export interface AuthScheme {
   scheme?: string;
 }
 
+/** One named security scheme inside an OpenAPI Security Requirement Object. */
+export interface AuthRequirementScheme {
+  /** The key in components.securitySchemes or Swagger securityDefinitions. */
+  name: string;
+  /** OAuth/OpenID scopes. Empty for apiKey, bearer, and basic schemes. */
+  scopes: string[];
+}
+
+/**
+ * One OpenAPI Security Requirement Object. Entries in `schemes` are ANDed.
+ * Multiple `AuthRequirement` values are ORed. An empty `schemes` array is the
+ * OpenAPI anonymous alternative (`{}`).
+ */
+export interface AuthRequirement {
+  schemes: AuthRequirementScheme[];
+}
+
 /** A path item entry the compiler refused. Parse records it so no operation is dropped in silence. */
 export interface Omission {
   path: string;
@@ -270,8 +287,10 @@ export interface ApiIR {
   description?: string;
   auth: AuthKind;
   authScheme?: AuthScheme;
-  /** Named OpenAPI security schemes retained so operation requirements can be matched to the token transport. */
-  securitySchemes?: Record<string, AuthScheme>;
+  /** Declared security schemes, keyed by their authored OpenAPI name. Operation requirements name these, so a probe can match a requirement to its token transport. */
+  authSchemes?: Record<string, AuthScheme>;
+  /** Global OpenAPI security alternatives. An empty array means no global auth requirement. */
+  authRequirements?: AuthRequirement[];
   resources: Resource[];
   /** Inbound deliveries. Absent when the spec declares none. */
   webhooks?: WebhookIR;

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -75,14 +75,32 @@ describe("R2 rival B-model declaration", () => {
     expect(createRead?.theirs).toEqual(["customers.create", "customers.get"]);
     expect(prepared.theirsLines).toBeGreaterThan(40);
     expect(existsSync(join(tmp, "packs/client-a.ts"))).toBe(true);
+  });
+
+  it("extracts a nested Fern resource from a hermetic package", () => {
     const fern = RIVAL_B_PAIRS.find((row) => row.id === "elevenlabs");
-    if (fern && existsSync("/tmp/lockstep-compare-elevenlabs/node_modules/@elevenlabs/elevenlabs-js")) {
-      const hit = excerptVendorResource(root, fern, "agent-testing", "agent-testing", [
-        "/v1/convai/agent-testing",
+    expect(fern).toBeTruthy();
+    const sandbox = mkdtempSync(join(tmpdir(), "lockstep-rival-b-fern-"));
+    const fernRoot = join(sandbox, "node_modules", "@elevenlabs", "elevenlabs-js");
+    const fernClient = join(fernRoot, "api", "resources", "conversationalAi", "resources", "tests", "client");
+    mkdirSync(fernClient, { recursive: true });
+    writeFileSync(
+      join(fernClient, "Client.d.ts"),
+      [
+        "export declare class TestsClient {",
+        "  /** GET /v1/convai/agent-testing */",
+        "  list(): Promise<unknown>;",
+        "  create(): Promise<unknown>;",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const hit = excerptVendorResource(process.cwd(), { ...fern!, vendorRoot: sandbox }, "agent-testing", "agent-testing", [
+      "/v1/convai/agent-testing",
         "v1/convai/agent-testing",
       ]);
-      expect(hit.text).toMatch(/class TestsClient|tests\.(get|list|create)/);
-    }
+    expect(hit.text).toMatch(/class TestsClient/);
+    expect(hit.text).toMatch(/list\(\): Promise<unknown>/);
   });
 
   it("records MU2 after the declared run", () => {

@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@whop/sdk": "0.0.42"
+    "@whop/sdk": "1.0.14"
   }
 }

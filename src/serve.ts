@@ -29,24 +29,32 @@ function cookieValue(header: string | undefined, name: string): string | undefin
   return undefined;
 }
 
-function authorized(req: IncomingMessage, url: URL, ir: ApiIR, token: string): boolean {
-  const auth: AuthScheme = ir.authScheme ?? { kind: ir.auth };
-  if (auth.kind === "none") return true;
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return url.searchParams.get(auth.name) === token;
+function authSchemesForOperation(ir: ApiIR, op: Operation): AuthScheme[][] {
+  const requirements = op.authRequirements ?? ir.authRequirements;
+  if (requirements !== undefined) {
+    if (!requirements.length) return [];
+    return requirements.map((alternative) => alternative.schemes.flatMap((required) => {
+      const scheme = ir.authSchemes?.[required.name];
+      return scheme ? [scheme] : [];
+    }));
   }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return cookieValue(req.headers.cookie, auth.name) === token;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    const value = req.headers[auth.name.toLowerCase()];
-    return value === token;
-  }
-  if (auth.kind === "basic") {
-    const raw = token.includes(":") ? token : `${token}:`;
-    return (req.headers.authorization ?? "") === `Basic ${Buffer.from(raw).toString("base64")}`;
-  }
-  return (req.headers.authorization ?? "") === `Bearer ${token}`;
+  const legacy: AuthScheme = ir.authScheme ?? { kind: ir.auth };
+  return legacy.kind === "none" ? [] : [[legacy]];
+}
+
+function authorized(req: IncomingMessage, url: URL, ir: ApiIR, op: Operation, token: string): boolean {
+  const alternatives = authSchemesForOperation(ir, op);
+  if (!alternatives.length || alternatives.some((alternative) => !alternative.length)) return true;
+  return alternatives.some((alternative) => alternative.every((auth) => {
+    if (auth.kind === "apiKey" && auth.in === "query" && auth.name) return url.searchParams.get(auth.name) === token;
+    if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) return cookieValue(req.headers.cookie, auth.name) === token;
+    if (auth.kind === "apiKey" && auth.name) return req.headers[auth.name.toLowerCase()] === token;
+    if (auth.kind === "basic") {
+      const raw = token.includes(":") ? token : `${token}:`;
+      return (req.headers.authorization ?? "") === `Basic ${Buffer.from(raw).toString("base64")}`;
+    }
+    return auth.kind === "bearer" && (req.headers.authorization ?? "") === (token.includes(" ") ? token : `Bearer ${token}`);
+  }));
 }
 
 export interface ServeHandle {
@@ -570,6 +578,17 @@ export function applyListFilter(
  *  retyped. One predicate for the server, the prediction, and the surfaces. */
 export function encodedBodySurvives(op: Operation, schemas: Record<string, Schema>): boolean {
   if (op.bodyEncoding !== "form" && op.bodyEncoding !== "multipart") return true;
+  const hasBinary = (schema: Schema, seen = new Set<Schema>()): boolean => {
+    const resolved = resolveSchema(schema, schemas);
+    if (seen.has(resolved)) return false;
+    seen.add(resolved);
+    if (resolved.kind === "string") return resolved.format === "binary";
+    if (resolved.kind === "array") return resolved.items ? hasBinary(resolved.items, seen) : false;
+    if (resolved.kind === "object") return Object.values(resolved.properties).some((child) => hasBinary(child, new Set(seen)));
+    if (resolved.kind === "union") return resolved.variants.some((child) => hasBinary(child, new Set(seen)));
+    return false;
+  };
+  if (op.body && hasBinary(op.body)) return false;
   return Object.values(exampleBody(op, schemas)).every((value) => typeof value === "string" && !/[\r\n]/.test(value));
 }
 
@@ -601,11 +620,50 @@ export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, q
     // them through the same filter the live server applies.
     const entries = Object.entries(query ?? {}).map(([key, value]) => [key, String(value)] as [string, string]);
     const rows = applyListFilter(seeded, entries, (key) => key === op.pagination?.param || key === op.pagination?.limitParam);
+    // The live handler pages the filtered rows. A documented call that carries a
+    // required limit or page key must shrink the prediction the same way, or
+    // generate alone writes a README the reference server contradicts.
+    const page = referencePage(op, rows, query);
     // The documented JSON must match what the live reference server serves; a
     // GraphQL list is a connection page, built by the same wrapper serve uses.
-    return op.graphql ? wrapConnection(op, rows, null, ir.schemas) : wrapList(op, rows, null, ir.schemas);
+    return op.graphql
+      ? wrapConnection(op, page.rows, page.next, ir.schemas)
+      : wrapList(op, page.rows, page.next, ir.schemas, { currentPage: page.currentPage, limit: page.limit, totalItems: rows.length });
   }
   return undefined;
+}
+
+/** The page the list handlers serve, in one place so the documented prediction
+ *  and the served rows cannot drift. GraphQL keys off `first`/`after`, REST off
+ *  the declared pagination params; both default the page size to 10. */
+export function referencePage(
+  op: Operation,
+  rows: Record<string, unknown>[],
+  query?: Record<string, unknown>,
+): { rows: Record<string, unknown>[]; next: string | null; currentPage: number; limit: number } {
+  if (op.graphql) {
+    const limitRaw = Number(query?.[op.pagination?.limitParam ?? "first"] ?? 10);
+    const size = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
+    const start = Math.max(0, Number(query?.[op.pagination?.param ?? "after"] ?? 0) || 0);
+    return {
+      rows: rows.slice(start, start + size),
+      next: start + size < rows.length ? String(start + size) : null,
+      currentPage: Math.floor(start / size) + 1,
+      limit: size,
+    };
+  }
+  const limit = Number(query?.[op.pagination?.limitParam ?? "limit"] ?? 10);
+  const size = Number.isFinite(limit) && limit > 0 ? limit : 10;
+  const style = op.pagination?.style ?? "cursor";
+  const rawPage = Number(query?.[op.pagination?.param ?? "page"] ?? (style === "page" ? 1 : 0));
+  const start = style === "page" ? Math.max(0, (rawPage - 1) * size) : Math.max(0, rawPage);
+  const hasMore = start + size < rows.length;
+  return {
+    rows: rows.slice(start, start + size),
+    next: hasMore ? String(style === "page" ? rawPage + 1 : start + size) : null,
+    currentPage: style === "page" ? rawPage : Math.floor(start / size) + 1,
+    limit: size,
+  };
 }
 
 function cursorValue(
@@ -636,6 +694,7 @@ function wrapList(
   rows: Record<string, unknown>[],
   next: string | null,
   schemas: Record<string, Schema>,
+  paginationMeta?: { currentPage: number; limit: number; totalItems: number },
 ): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
   // A param-free GET whose success schema is the record itself reads as a list to the
@@ -694,6 +753,16 @@ function wrapList(
     }
     if (paginationShape?.properties.total_count) page.pagination.total_count = rows.length;
     if (paginationShape?.properties.max_page) page.pagination.max_page = next ? 2 : 1;
+    if (paginationMeta) {
+      if (paginationShape?.properties.currentPage) page.pagination.currentPage = paginationMeta.currentPage;
+      if (paginationShape?.properties.current_page) page.pagination.current_page = paginationMeta.currentPage;
+      if (paginationShape?.properties.limit) page.pagination.limit = paginationMeta.limit;
+      if (paginationShape?.properties.totalItems) page.pagination.totalItems = paginationMeta.totalItems;
+      if (paginationShape?.properties.total_items) page.pagination.total_items = paginationMeta.totalItems;
+      const totalPages = Math.ceil(paginationMeta.totalItems / paginationMeta.limit);
+      if (paginationShape?.properties.totalPages) page.pagination.totalPages = totalPages;
+      if (paginationShape?.properties.total_pages) page.pagination.total_pages = totalPages;
+    }
   }
   return page;
 }
@@ -869,9 +938,6 @@ export async function startReferenceServer(
     if ((req.method ?? "GET").toUpperCase() !== "POST" || url.pathname !== graphqlPath) {
       return send(404, { errors: [{ message: `no GraphQL endpoint at ${url.pathname}` }] });
     }
-    if (ir.auth !== "none" && !authorized(req, url, ir, token)) {
-      return send(401, { errors: [{ message: "unauthorized" }] });
-    }
     const raw = (await readBody(req)) || "{}";
     let parsed: unknown;
     try {
@@ -886,6 +952,9 @@ export async function startReferenceServer(
     const found = field ? graphql.get(field) : undefined;
     if (!found) {
       return send(200, { errors: [{ message: `Cannot query field "${field ?? ""}" on type "Query".` }] });
+    }
+    if (!authorized(req, url, ir, found.op, token)) {
+      return send(401, { errors: [{ message: "unauthorized" }] });
     }
     const { resource, op } = found;
     const variables = isRecord(parsed.variables) ? parsed.variables : {};
@@ -911,12 +980,8 @@ export async function startReferenceServer(
       let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
       const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
       rows = applyListFilter(rows, Object.entries(scalarVariables(variables)), (key) => skip.has(key));
-      const limitRaw = Number(variables[op.pagination?.limitParam ?? "first"] ?? 10);
-      const pageSize = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
-      const start = Math.max(0, Number(variables[op.pagination?.param ?? "after"] ?? 0) || 0);
-      const slice = rows.slice(start, start + pageSize);
-      const hasMore = start + pageSize < rows.length;
-      return ok(wrapConnection(op, slice, hasMore ? String(start + pageSize) : null, ir.schemas));
+      const page = referencePage(op, rows, variables);
+      return ok(wrapConnection(op, page.rows, page.next, ir.schemas));
     }
 
     if (op.kind === "get") {
@@ -980,7 +1045,10 @@ export async function startReferenceServer(
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const send = (status: number, body?: unknown) => {
       res.statusCode = status;
-      if (body === undefined) {
+      // 204 and 205 are null-body statuses: fetch hands the caller a null body,
+      // so a JSON payload sent with one would only make the client throw. Guard
+      // it here, where every success path already routes through.
+      if (body === undefined || status === 204 || status === 205) {
         res.end();
         return;
       }
@@ -994,7 +1062,7 @@ export async function startReferenceServer(
       if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
-      if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
+      if (!probe && !authorized(req, url, ir, op, token)) {
         return send(401, { error: "unauthorized" });
       }
       if (
@@ -1045,19 +1113,29 @@ export async function startReferenceServer(
       }
 
       if (op.kind === "list") {
+        const authQueryNames = new Set(authSchemesForOperation(ir, op)
+          .flat()
+          .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
+          .map((scheme) => scheme.name!));
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-        rows = applyListFilter(rows, url.searchParams.entries(), (key) =>
+        const body = op.pagination?.location === "body"
+          ? parseBody(req, (await readBody(req)) || "{}")
+          : undefined;
+        const invalid = body === undefined ? undefined : bodyError(body, op.body, ir.schemas, true);
+        if (invalid) return send(firstError(op, 422), { error: "invalid", field: invalid });
+        const bodyRecord = isRecord(body) ? body : {};
+        const entries: Iterable<[string, string]> = op.pagination?.location === "body"
+          ? Object.entries(bodyRecord).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])
+          : url.searchParams.entries();
+        rows = applyListFilter(rows, entries, (key) =>
           key === op.pagination?.param || key === op.pagination?.limitParam ||
-          (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name));
-        const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);
-        const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 10;
-        const style = op.pagination?.style ?? "cursor";
-        const rawPage = Number(url.searchParams.get(op.pagination?.param ?? "page") ?? (style === "page" ? 1 : 0));
-        const start = style === "page" ? Math.max(0, (rawPage - 1) * pageSize) : Math.max(0, rawPage);
-        const slice = rows.slice(start, start + pageSize);
-        const hasMore = start + pageSize < rows.length;
-        const next = hasMore ? String(style === "page" ? rawPage + 1 : start + pageSize) : null;
-        return send(op.successStatus || 200, wrapList(op, slice, next, ir.schemas));
+          authQueryNames.has(key));
+        // searchParams.get takes the first of a repeated key; fromEntries takes the last.
+        const query = op.pagination?.location === "body"
+          ? bodyRecord
+          : Object.fromEntries([...url.searchParams.keys()].map((key) => [key, url.searchParams.get(key)]));
+        const page = referencePage(op, rows, query);
+        return send(op.successStatus || 200, wrapList(op, page.rows, page.next, ir.schemas, { currentPage: page.currentPage, limit: page.limit, totalItems: rows.length }));
       }
 
       if (op.kind === "create") {
