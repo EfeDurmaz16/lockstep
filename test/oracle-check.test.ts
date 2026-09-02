@@ -526,11 +526,45 @@ describe("oracle conformance mode", () => {
     expect(report.ok).toBe(false);
     expect(report.inconclusive).toBe(true);
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
-    expect(report.lines.join("\n")).toContain("Oracle not contacted");
-    expect(report.lines.join("\n")).toContain(
+    const output = report.lines.join("\n");
+    expect(output).toContain("Oracle not contacted");
+    expect(output).toContain("Sampled checks");
+    expect(output).toContain("generated SDKs match the independent oracle on covered GETs");
+    expect(output).not.toContain("\nClaims\n");
+    expect(output).not.toContain("SDK equals the independent oracle");
+    expect(output).toContain(
       "POST /jobs - success response range 2XX is not supported; exact success status required",
     );
   });
+
+  it("contacts the oracle when the overlay waives the omission and names it as waived", async () => {
+    const ir = parseOpenApi("parts-with-waived-range", `${SPEC}
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`);
+    let requests = 0;
+    // Every probe gaps out (404), so the discovery contacts the oracle without
+    // standing client executions up; the waiver gate is what is under test.
+    const oracleUrl = await listen(() => {
+      requests += 1;
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8, waiveOmissions: ["POST /jobs"] });
+    const text = report.lines.join("\n");
+
+    expect(requests).toBeGreaterThan(0);
+    expect(report.gaps.length).toBeGreaterThan(0);
+    expect(report.waived).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+    expect(text).not.toContain("Oracle not contacted");
+    expect(text).toContain("1 omission waived by overlay waiveOmissions");
+    expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
+  }, 40_000);
 
   it("broadens coverage to a GET-by-id by seeding an id from a covered collection", async () => {
     const ir = parseOpenApi("things", SEED_SPEC);
@@ -556,6 +590,10 @@ describe("oracle conformance mode", () => {
     expect(byId?.ok).toBe(true);
     const list = report.votes.find((vote) => vote.operationId.includes("listThings"));
     expect(list?.ok).toBe(true);
+    const output = report.lines.join("\n");
+    expect(output).toContain("generated SDKs match the independent oracle on covered GETs");
+    expect(output).toContain("generated reference-server reads match the independent oracle where comparable");
+    expect(output).not.toContain("SDK equals the independent oracle");
   }, 40_000);
 
   it("points --emulate at --against when the emulate peer is not installed", async () => {

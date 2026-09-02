@@ -264,7 +264,7 @@ describe("body pagination and client server defaults", () => {
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new (options?: { baseUrl?: string }) => {
         things: { paginate(body: { filter: string; page?: number; limit?: number }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
       }>;
-      const Client = mod[clientClassName(ir)];
+      const Client = mod[clientClassName(ir)]!;
       const input = { filter: "keep", limit: 2 };
       const tsRows: string[] = [];
       for await (const row of new Client().things.paginate(input, { timeout: 1_000 })) tsRows.push(row.id);
@@ -343,7 +343,7 @@ describe("body pagination and client server defaults", () => {
         stringThings: { paginate(body: { filter: string; page?: string; limit?: string }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
         controlled: { paginate(query: { scope: string; page?: number; limit?: number }, opts?: { maxRetries?: number; timeout?: number; signal?: AbortSignal }): AsyncIterable<{ id: string }> };
       }>;
-      const Client = mod[clientClassName(ir)];
+      const Client = mod[clientClassName(ir)]!;
       const client = new Client();
       const bodyRows: string[] = [];
       for await (const row of client.stringThings.paginate({ filter: "kept", limit: "2" }, { timeout: 10_000 })) bodyRows.push(row.id);
@@ -398,7 +398,7 @@ describe("body pagination and client server defaults", () => {
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new (options?: { baseUrl?: string }) => {
         raw: { getDefault(): Promise<{ origin: string }> };
       }>;
-      const Client = mod[clientClassName(ir)];
+      const Client = mod[clientClassName(ir)]!;
       delete process.env.LOCKSTEP_BASE_URL;
       expect((await new Client().raw.getDefault()).origin).toBe("spec");
       process.env.LOCKSTEP_BASE_URL = envServer.url;

@@ -82,23 +82,23 @@ describe("generated Python transport", () => {
     });
     const { dir, className } = writeKit("inventory.json", source);
     const generated = readFileSync(join(dir, "sdk.py"), "utf8");
-    expect(generated).toMatch(/def list\([^)]*\) -> list\[[A-Za-z]+ResponseModel\]:/);
+    expect(generated).toMatch(/def list\([^)]*\) -> [^:]*list\[[A-Za-z]+ResponseModel\][^:]*:/);
     expect(generated).toMatch(/def listWidgets\([^)]*\) -> ApiResponse\[list\[/);
     const server = await listen((_request, response) => {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify([{ id: "w1", count: "7" }]));
+      response.end(JSON.stringify([{ id: "w1", count: 7 }]));
     });
     try {
       const result = await runPython(dir, `
 import asyncio
 import sdk
 
-client = sdk.${className}(${JSON.stringify(server.url)})
+client = sdk.${className}(${JSON.stringify(server.url)}, validate=True)
 sync_items = client.widgets.list()
 raw = client.with_raw_response.widgets.list()
 
 async def run_async():
-    async with sdk.Async${className}(${JSON.stringify(server.url)}) as client:
+    async with sdk.Async${className}(${JSON.stringify(server.url)}, validate=True) as client:
         values = await client.widgets.list()
         return {"type": type(values[0]).__name__, "count": values[0].count}
 
@@ -122,7 +122,7 @@ print(json.dumps({
         sync: { type: "WidgetsListResponseModel", count: 7 },
         raw: { type: "WidgetsListResponseModel", count: 7 },
         async: { type: "WidgetsListResponseModel", count: 7 },
-        strict_error: "ValidationError",
+        strict_error: null,
       });
     } finally {
       await server.close();
@@ -169,13 +169,13 @@ async def run_async():
     raw = await client.with_raw_response.customers.get("c1")
     await client.aclose()
     await client.aclose()
-    result = {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data.id, "close_calls": transport.close_calls}
+    result = {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data["id"], "close_calls": transport.close_calls}
     await transport.aclose()
     return result
 
 async_result = asyncio.run(run_async())
 print(json.dumps({
-    "sync": {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data.id, "close_calls": sync_transport.close_calls},
+    "sync": {"status": raw.response.status_code, "request_id": raw.request_id, "id": raw.data["id"], "close_calls": sync_transport.close_calls},
     "async": async_result,
 }))
 sync_transport.close()
@@ -253,7 +253,25 @@ async def run_async():
         await client.raw.getInherited()
 
 asyncio.run(run_async())
-print(json.dumps({"missing": missing_type, "provider_cause": provider_cause, "sync_tokens": sync_tokens, "async_tokens": async_tokens}))
+
+optional_anon = sdk.${className}(${JSON.stringify(server.url)})
+optional_anon.raw.getOptional()
+optional_token = sdk.${className}(${JSON.stringify(server.url)}, token="user:pw")
+optional_token.raw.getOptional()
+token_query = sdk.${className}(${JSON.stringify(server.url)}, token="legacy-key")
+token_query.raw.getQuery()
+
+async def run_async_optional():
+    async with sdk.Async${className}(${JSON.stringify(server.url)}) as anon:
+        await anon.raw.getOptional()
+
+asyncio.run(run_async_optional())
+origin_checks = {
+    "default_port": sdk._origin("http://API.example.com:80/a") == sdk._origin("http://api.example.com/b"),
+    "scheme_split": sdk._origin("https://api.example.com/a") != sdk._origin("http://api.example.com/a"),
+    "host_split": sdk._origin("http://api.example.com/a") != sdk._origin("http://evil.example.com/a"),
+}
+print(json.dumps({"missing": missing_type, "provider_cause": provider_cause, "sync_tokens": sync_tokens, "async_tokens": async_tokens, "origin": origin_checks}))
 `);
       expect(result.stderr, result.stderr).toBe("");
       expect(result.code).toBe(0);
@@ -262,7 +280,15 @@ print(json.dumps({"missing": missing_type, "provider_cause": provider_cause, "sy
         provider_cause: "RuntimeError",
         sync_tokens: ["sync-1", "sync-2"],
         async_tokens: ["async-1", "async-2"],
+        origin: { default_port: true, scheme_split: true, host_split: true },
       });
+      const optional = seen.filter((entry) => entry.url.startsWith("/optional"));
+      expect(optional.map((entry) => entry.authorization)).toEqual([
+        undefined,
+        `Basic ${Buffer.from("user:pw").toString("base64")}`,
+        undefined,
+      ]);
+      expect(seen.some((entry) => entry.url.includes("api_key=legacy-key"))).toBe(true);
       expect(seen.map((entry) => entry.authorization).filter(Boolean)).toContain("Bearer sync-1");
       expect(seen.map((entry) => entry.authorization).filter(Boolean)).toContain("Bearer sync-2");
       expect(seen.some((entry) => entry.url.includes("api_key=query-secret"))).toBe(true);
@@ -504,6 +530,59 @@ except sdk.GraphqlError as error:
           errors: [{ message: "partial failure" }],
         });
       }
+      // The trace records THIS response, even when it is the first call: a stale or
+      // missing lastResponse would attribute the errors to the wrong request.
+      expect((client as { lastResponse?: object }).lastResponse).toMatchObject({
+        status: 400,
+        requestId: "gql-1",
+        graphqlErrors: [{ message: "partial failure" }],
+      });
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+
+  it.each([
+    { name: "missing selected data", status: 200, body: { data: {} } },
+    { name: "an empty 204 response", status: 204, body: undefined },
+  ])("raises GraphqlError for $name in sync and async clients", async ({ status, body }) => {
+    const schemaPath = resolve("examples/linear/schema.graphql");
+    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-python-graphql-missing-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const className = clientClassName(ir);
+    const server = await listen((_request, response) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+    try {
+      const result = await runPython(dir, `
+import asyncio
+import sdk
+
+client = sdk.${className}(${JSON.stringify(server.url)}, "token", max_retries=0)
+try:
+    client.raw.issuePriorityValues()
+    sync_error = None
+except Exception as error:
+    sync_error = {"type": type(error).__name__, "status": getattr(error, "status", None)}
+
+async def run_async():
+    async with sdk.Async${className}(${JSON.stringify(server.url)}, "token", max_retries=0) as client:
+        try:
+            await client.raw.issuePriorityValues()
+            return None
+        except Exception as error:
+            return {"type": type(error).__name__, "status": getattr(error, "status", None)}
+
+print(json.dumps({"sync": sync_error, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        sync: { type: "GraphqlError", status },
+        async: { type: "GraphqlError", status },
+      });
     } finally {
       await server.close();
     }

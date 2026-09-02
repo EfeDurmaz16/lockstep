@@ -1,13 +1,16 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  adaptDraft,
   adaptPublished,
   adaptPythonCommand,
   defaultRegistryPath,
   flattenExportTree,
   installPublished,
+  installedPackageVersion,
   introspectNpm,
   loadRegistry,
   mapOpsToExports,
@@ -19,7 +22,10 @@ import {
   officialPolarRoutes,
   polarRouteFromOperationId,
   polarRoutesFromIds,
+  readAdaptSurface,
   refuseRemotePackage,
+  registryKey,
+  type AdaptSurface,
   surfaceLag,
   upsertRegistry,
 } from "../src/adapt.js";
@@ -130,9 +136,11 @@ describe("adapt draft", () => {
     });
     upsertRegistry(path, result.entry);
     const registry = loadRegistry(path);
-    expect(registry.version).toBe(1);
-    expect(registry.packages.jikanpy?.mappings[0]?.target).toBe("Jikan.anime");
-    expect(loadRegistry(defaultRegistryPath()).packages["@polar-sh/sdk"]?.mappings.length).toBeGreaterThan(30);
+    expect(registry.version).toBe(2);
+    expect(registry.packages["py:jikanpy@unversioned"]?.mappings[0]?.target).toBe("Jikan.anime");
+    expect(
+      loadRegistry(defaultRegistryPath()).packages["ts:@polar-sh/sdk@1.0.0-alpha.17"]?.mappings.length,
+    ).toBeGreaterThan(30);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -236,6 +244,16 @@ describe("adapt draft", () => {
       "methods.d.ts",
     );
     expect(paths).toEqual(expect.arrayContaining(["chat.postMessage", "chat.delete", "users.info", "users.list"]));
+  });
+
+  it("does not borrow a registry package that only shares a path with this spec", () => {
+    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const registry = loadRegistry(defaultRegistryPath());
+    expect(matchingRegistryPackages(harbor, registry)).toEqual([]);
+    const polar = registry.packages["ts:@polar-sh/sdk@1.0.0-alpha.17"];
+    if (!polar) throw new Error("polar registry missing");
+    // Harbor and Polar both publish GET /v1/customers. Sharing a path is not coverage.
+    expect(surfaceLag(harbor, polar.mappings, polar.package).covered).toBe(0);
   });
 
   it("scores Polar slice coverage from the adapt registry", () => {
@@ -354,5 +372,196 @@ describe("adapt draft", () => {
     expect(surfaceLagFromMappings("@solana/pay-kit", mappings)).toEqual(
       expect.objectContaining({ covered: 0, total: 5 }),
     );
+  });
+});
+
+describe("adapt records the installed version", () => {
+  it("reads an npm sandbox, a python sandbox, and refuses a mismatched manifest", () => {
+    const npmSandbox = mkdtempSync(join(tmpdir(), "lockstep-npm-version-"));
+    mkdirSync(join(npmSandbox, "node_modules", "@polar-sh", "sdk"), { recursive: true });
+    writeFileSync(
+      join(npmSandbox, "node_modules", "@polar-sh", "sdk", "package.json"),
+      JSON.stringify({ name: "@polar-sh/sdk", version: "1.0.0-alpha.17" }),
+    );
+    expect(installedPackageVersion(npmSandbox, "@polar-sh/sdk", "ts")).toBe("1.0.0-alpha.17");
+
+    mkdirSync(join(npmSandbox, "node_modules", "impostor"), { recursive: true });
+    writeFileSync(
+      join(npmSandbox, "node_modules", "impostor", "package.json"),
+      JSON.stringify({ name: "other-sdk", version: "9.9.9" }),
+    );
+    expect(installedPackageVersion(npmSandbox, "impostor", "ts")).toBeUndefined();
+
+    const pySandbox = mkdtempSync(join(tmpdir(), "lockstep-py-version-"));
+    mkdirSync(join(pySandbox, "polar_sdk-1.0.0a17.dist-info"), { recursive: true });
+    expect(installedPackageVersion(pySandbox, "polar-sdk", "py")).toBe("1.0.0a17");
+    expect(installedPackageVersion(pySandbox, "jikanpy", "py")).toBeUndefined();
+  });
+
+  it("carries the version onto the registry entry so audit can bind it", () => {
+    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const entry = adaptPublished({
+      ir,
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      tree: JIKAN_TREE,
+      importName: "jikanpy",
+      ctor: "Jikan",
+      version: "4.3.2",
+    }).entry;
+    expect(entry.version).toBe("4.3.2");
+    const registryPath = join(mkdtempSync(join(tmpdir(), "lockstep-version-registry-")), "registry.json");
+    expect(upsertRegistry(registryPath, entry).packages["py:jikanpy@4.3.2"]?.version).toBe("4.3.2");
+  });
+
+  it("stamps the entry the adapt command writes with the installed version", () => {
+    const sandbox = mkdtempSync(join(tmpdir(), "lockstep-adapt-wiring-"));
+    mkdirSync(join(sandbox, "jikanpy-9.9.9.dist-info"), { recursive: true });
+    const draft = adaptDraft({
+      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      surface: { tree: JIKAN_TREE, installRoot: sandbox },
+      importName: "jikanpy",
+      ctor: "Jikan",
+      // The install is readable, so the flag must not restamp it.
+      versionFlag: "0.0.0",
+    });
+    expect(draft.version).toBe("9.9.9");
+    expect(draft.entry.version).toBe("9.9.9");
+    const path = join(mkdtempSync(join(tmpdir(), "lockstep-adapt-wiring-registry-")), "registry.json");
+    expect(upsertRegistry(path, draft.entry).packages["py:jikanpy@9.9.9"]?.version).toBe("9.9.9");
+
+    // No install to read: the flag fills the gap instead of leaving the mapping unversioned.
+    const flagOnly = adaptDraft({
+      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      surface: { tree: JIKAN_TREE },
+      importName: "jikanpy",
+      ctor: "Jikan",
+      versionFlag: "4.3.2",
+    });
+    expect(flagOnly.entry.version).toBe("4.3.2");
+    expect(adaptDraft({
+      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      pkg: "jikanpy",
+      language: "py",
+      className: "JikanPublished",
+      surface: { tree: JIKAN_TREE },
+      importName: "jikanpy",
+      ctor: "Jikan",
+    }).version).toBeUndefined();
+    rmSync(sandbox, { recursive: true, force: true });
+  });
+
+  // The adapt command reads its exports through readAdaptSurface and stamps the version off
+  // the surface it got back, so this drives the same two objects the CLI wires together.
+  it("stamps a real sandbox install and leaves an exports file to the flag", () => {
+    const exportsFile = join(mkdtempSync(join(tmpdir(), "lockstep-adapt-exports-")), "exports.json");
+    writeFileSync(exportsFile, JSON.stringify({ widgets: { get: "fn", list: "fn" } }));
+    const fromFile = readAdaptSurface({ pkg: "toy-sdk", language: "ts", exportsFile });
+    expect(fromFile.installRoot).toBeUndefined();
+
+    const sandbox = installPublished(resolve("test/fixtures/adapt/toy-sdk"), "ts");
+    const fromInstall = readAdaptSurface({ pkg: "toy-sdk", language: "ts", installDir: sandbox });
+    expect(fromInstall.installRoot).toBe(sandbox);
+    expect(Object.keys(fromInstall.tree)).toContain("widgets");
+
+    const ir = parseOpenApi("toy", TOY_SPEC);
+    const draft = (surface: AdaptSurface, versionFlag?: string) =>
+      adaptDraft({ ir, pkg: "toy-sdk", language: "ts", className: "ToyPublished", surface, versionFlag });
+    // Read off the install, and the flag cannot restamp it.
+    expect(draft(fromInstall).entry.version).toBe("1.0.0");
+    expect(draft(fromInstall, "9.9.9").entry.version).toBe("1.0.0");
+    // No install behind an exports file, so the mapping stays unversioned until the flag fills it.
+    expect(draft(fromFile).entry.version).toBeUndefined();
+    expect(draft(fromFile, "1.0.0").entry.version).toBe("1.0.0");
+    rmSync(sandbox, { recursive: true, force: true });
+  }, 60_000);
+
+  it("keeps two builds of one package name apart instead of merging them", () => {
+    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const draft = (language: "ts" | "py", version: string) =>
+      adaptPublished({
+        ir,
+        pkg: "twin-sdk",
+        language,
+        className: "TwinPublished",
+        tree: JIKAN_TREE,
+        importName: "jikanpy",
+        ctor: "Jikan",
+        version,
+      }).entry;
+    const path = join(mkdtempSync(join(tmpdir(), "lockstep-twin-registry-")), "registry.json");
+    upsertRegistry(path, draft("py", "1.0.0"));
+    const registry = upsertRegistry(path, draft("ts", "2.0.0"));
+    expect(Object.keys(registry.packages).sort()).toEqual(["py:twin-sdk@1.0.0", "ts:twin-sdk@2.0.0"]);
+    expect(registry.packages[registryKey({ package: "twin-sdk", language: "py", version: "1.0.0" })]?.language)
+      .toBe("py");
+  });
+
+  // The adapt flags are only wired together inside src/cli.ts, so drive the real command.
+  // A flag missing from VALUE_FLAGS exits 2, and a flag that never reaches adaptDraft leaves
+  // the mapping unversioned, which audit then reports as unavailable.
+  it("records --pkg-version through the real adapt command", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-adapt-cli-"));
+    copyFileSync(resolve("examples/jikan/openapi.yaml"), join(dir, "openapi.yaml"));
+    copyFileSync(resolve("test/fixtures/adapt/jikan-exports.json"), join(dir, "exports.json"));
+    // Build first: the command under test is the compiled cli, and a stale dist would
+    // grade a version of the wiring that is no longer in src.
+    const build = spawnSync(
+      process.execPath,
+      [resolve("node_modules/typescript/bin/tsc"), "-p", "tsconfig.build.json"],
+      { cwd: resolve("."), encoding: "utf8" },
+    );
+    if (build.status !== 0) throw new Error(`tsc failed: ${build.stdout}${build.stderr}`);
+    const run = spawnSync(
+      process.execPath,
+      [
+        resolve("dist/src/cli.js"),
+        "adapt",
+        "jikanpy",
+        "--spec",
+        "openapi.yaml",
+        "--exports",
+        "exports.json",
+        "--language",
+        "py",
+        "--import",
+        "jikanpy",
+        "--ctor",
+        "Jikan",
+        "--pkg-version",
+        "4.3.2",
+        "--out",
+        "adapters/python.py",
+        "--registry",
+        "registry.json",
+      ],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, INIT_CWD: dir } },
+    );
+    expect(run.stderr).not.toMatch(/unknown flag/);
+    expect(run.status).toBe(0);
+    expect(loadRegistry(join(dir, "registry.json")).packages["py:jikanpy@4.3.2"]?.version).toBe("4.3.2");
+    // The version was recorded, so the command must not also print the advice for recording it.
+    expect(run.stderr).not.toMatch(/--pkg-version <exact>/);
+    rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
+
+  it("re-keys a registry written under the old package-name key", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "lockstep-legacy-registry-")), "registry.json");
+    writeFileSync(
+      path,
+      `${JSON.stringify({
+        version: 1,
+        updated: "2026-08-30",
+        packages: { jikanpy: { package: "jikanpy", language: "py", version: "4.3.2", mappings: [] } },
+      })}\n`,
+    );
+    expect(Object.keys(loadRegistry(path).packages)).toEqual(["py:jikanpy@4.3.2"]);
   });
 });

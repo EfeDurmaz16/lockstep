@@ -940,3 +940,30 @@ steer them back. The name wins: `listAll` now awaits to every row as one array
 (buffered; `paginate` streams), in both languages, and is no longer deprecated.
 This is a return-type break for anyone iterating the old alias with
 `for await`; the failure is loud (a Promise is not iterable), never silent.
+
+## Kits ship compiled dist artifacts (2026-09-01). This reverses "Source-only TypeScript kits (2026-08-23)"
+
+The source-only contract pointed `package.json` `exports` at `./sdk.ts` and leaned on Node 22+
+strip-types in the consumer. It could not be published: npm consumers on CommonJS, bundlers, and
+editors resolving `types` all need real `.js` and `.d.ts`, and a registry package whose entry is a
+`.ts` file fails the four claims the moment someone outside a strip-types runtime imports it.
+Generation now compiles `sdk.ts`, `cli.ts`, `mcp.ts`, and `webhooks.ts` in memory with the pinned
+TypeScript and emits `dist/*.mjs`, `dist/*.cjs`, `dist/*.d.mts`, and `dist/*.d.cts`. The `exports`
+map points `import` and `require` at those files, `bin/<name>.mjs` imports `dist/cli.mjs`, and the
+npm `files` allowlist packs `dist` and `bin` but never `sdk.ts`. `sdk.ts` stays in the kit as the
+readable, owned source and the input to `lockstep check`; it is the source of `dist`, not the
+public entry. PKG-01 now scores the compiled contract: the root export resolves to `./dist/sdk.mjs`
+and `./dist/sdk.cjs`, and a source-only export is a fail. The compile is deterministic, so the
+artifact manifest hashes `dist` like every other generated file.
+
+## Python import name is the distribution slug (2026-09-01). This reverses "Python import name is sdk (2026-08-23)"
+
+`import sdk` was a fixed name so the import stayed stable across title changes. On PyPI that name is
+unusable: every Lockstep-built wheel would claim the same top-level module, two kits could not be
+installed side by side, and `sdk` collides with unrelated packages. The wheel now packages
+`src/<import>/__init__.py` plus `py.typed`, where `<import>` is `publish.pypi.import` when set and
+otherwise the distribution slug made safe for Python (lowercased, `_` for separators, keyword and
+leading-digit guards). `pyproject.toml` builds with hatchling from that package root. README,
+quickstarts, and smoke tests say `from <import> import ...`. `sdk.py` stays at the kit root as the
+readable source and the input to `lockstep check`; the packaged module is a byte-equal copy. Import
+stability is now a `publish.pypi.import` choice recorded in `lockstep.yaml`, not a compiler constant.

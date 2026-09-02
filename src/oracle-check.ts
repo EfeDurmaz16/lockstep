@@ -6,6 +6,7 @@ import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
 import { redactString } from "./redact.js";
+import { splitWaivedOmissions } from "./overlay.js";
 import { getPath } from "./scenario.js";
 import { listItemsPath, unionArraySchema, volatileFieldNames } from "./schema.js";
 import { VOLATILE_KEY } from "./normalize.js";
@@ -17,6 +18,7 @@ export interface OracleCheckOptions {
   files?: Record<string, string>;
   token?: string;
   headers?: Record<string, string>;
+  waiveOmissions?: string[];
 }
 
 export interface OracleGap {
@@ -58,6 +60,8 @@ export interface OracleCheckReport {
   /** True when no operation was covered or the operation limit left eligible reads unprobed. */
   inconclusive: boolean;
   claims: OracleClaim[];
+  /** Omissions the overlay waived so the vote could run at all. */
+  waived?: string[];
   lines: string[];
 }
 
@@ -209,11 +213,12 @@ export async function runOracleCheck(
 ): Promise<OracleCheckReport> {
   const limit = options.limit ?? 20;
   if (!Number.isInteger(limit) || limit <= 0) throw new Error("oracle check limit must be a positive integer");
-  if (ir.omitted?.length) {
-    const detail = `not run; ${ir.omitted.length} declared operation${ir.omitted.length === 1 ? " was" : "s were"} omitted: ${ir.omitted.map(omissionLine).join("; ")}`;
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) {
+    const detail = `not run; ${refused.length} declared operation${refused.length === 1 ? " was" : "s were"} omitted: ${refused.map(omissionLine).join("; ")}`;
     const claims: OracleClaim[] = [
-      { title: "SDK equals the independent oracle", ok: false, detail },
-      { title: "generated reference server equals the independent oracle", ok: false, detail },
+      { title: "generated SDKs match the independent oracle on covered GETs", ok: false, detail },
+      { title: "generated reference-server reads match the independent oracle where comparable", ok: false, detail },
     ];
     const lines = [
       "LOCKSTEP CHECK --against",
@@ -221,9 +226,9 @@ export async function runOracleCheck(
       "API",
       `${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations`,
       `Oracle not contacted: ${oracleUrl}`,
-      ...ir.omitted.map((row) => `  - ${omissionLine(row)}`),
+      ...refused.map((row) => `  - ${omissionLine(row)}`),
       "",
-      "Claims",
+      "Sampled checks",
       ...claims.flatMap((claim) => `✗ ${claim.title}\n  ${claim.detail}`.split("\n")),
       "",
       "Result: INCONCLUSIVE",
@@ -443,12 +448,12 @@ export async function runOracleCheck(
 
   const claims: OracleClaim[] = [
     {
-      title: "SDK equals the independent oracle",
+      title: "generated SDKs match the independent oracle on covered GETs",
       ok: clientOk,
       detail: clientDetail,
     },
     {
-      title: "generated reference server equals the independent oracle",
+      title: "generated reference-server reads match the independent oracle where comparable",
       ok: refOk,
       detail: refDetail,
     },
@@ -465,6 +470,12 @@ export async function runOracleCheck(
     "API",
     `${ir.name} ${ir.version}, ${ir.source.operationCount} operations`,
     `Oracle: ${oracleUrl}`,
+    ...(waived.length
+      ? [
+        `${waived.length} omission${waived.length === 1 ? "" : "s"} waived by overlay waiveOmissions. The vote ran without them`,
+        ...waived.map((row) => `  - waived ${omissionLine(row)}`),
+      ]
+      : []),
     "",
     "Phase 1: coverage",
     coverageLine,
@@ -500,6 +511,7 @@ export async function runOracleCheck(
     ok,
     inconclusive,
     claims,
+    ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
     lines,
   };
 }

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -73,14 +74,38 @@ export interface CorpusCheckOptions {
   policyPath?: string;
 }
 
-export function credentialFreeCorpusEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export interface CorpusChildIsolation {
+  home: string;
+  temp: string;
+  cache: string;
+}
+
+const SAFE_CORPUS_ENV = ["PATH", "SystemRoot", "WINDIR", "PATHEXT", "LANG", "LC_ALL", "LC_CTYPE"] as const;
+
+export function credentialFreeCorpusEnv(
+  source: NodeJS.ProcessEnv = process.env,
+  isolation?: CorpusChildIsolation,
+): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(source)) {
-    if (key.startsWith("LOCKSTEP_") || /(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|AUTHORIZATION|CREDENTIAL|COOKIE|SESSION)/i.test(key)) continue;
-    env[key] = value;
+  for (const key of SAFE_CORPUS_ENV) {
+    if (source[key] !== undefined) env[key] = source[key];
+  }
+  if (isolation) {
+    env.HOME = isolation.home;
+    env.USERPROFILE = isolation.home;
+    env.TMPDIR = isolation.temp;
+    env.TMP = isolation.temp;
+    env.TEMP = isolation.temp;
+    env.XDG_CACHE_HOME = isolation.cache;
+    env.npm_config_cache = isolation.cache;
+    env.UV_CACHE_DIR = isolation.cache;
+    env.PYTHONPYCACHEPREFIX = isolation.cache;
   }
   env.CI = "true";
   env.LOCKSTEP_DISABLE_ENV_FILE = "1";
+  env.PYTHONDONTWRITEBYTECODE = "1";
+  env.PYTHONNOUSERSITE = "1";
+  env.PYTHONPATH = "";
   return env;
 }
 
@@ -136,33 +161,66 @@ export function parseCorpusCheckVerdict(out: string, code: number | null): {
 
 /** Each spec runs `lockstep check --json` in its own child process: a
  *  pathological spec can crash, hang, or leak without taking the sweep down. */
-function checkOne(name: string, file: string, cliPath: string, timeoutMs: number, cwd: string): Promise<CorpusCheckObservation> {
+function checkOne(
+  name: string,
+  file: string,
+  cliPath: string,
+  timeoutMs: number,
+  cwd: string,
+  isolationRoot: string,
+): Promise<CorpusCheckObservation> {
   return new Promise((done) => {
     const started = Date.now();
+    const childRoot = mkdtempSync(join(isolationRoot, "child-"));
+    // Home and cache are per run, not per child: a per-child home hides the uv
+    // managed Python install from every child and pays for a fresh interpreter
+    // download on each of them. Both live under the run root, so neither can see
+    // the operator's real dotfiles or credentials.
+    const isolation: CorpusChildIsolation = {
+      home: join(isolationRoot, "home"),
+      temp: join(childRoot, "tmp"),
+      cache: join(isolationRoot, "cache"),
+    };
+    for (const directory of Object.values(isolation)) mkdirSync(directory, { recursive: true });
     const child = spawn(process.execPath, [cliPath, "check", file, "--json"], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: credentialFreeCorpusEnv(),
+      env: credentialFreeCorpusEnv(process.env, isolation),
       cwd,
     });
     let out = "";
     let err = "";
-    child.stdout.on("data", (chunk: Buffer) => { out += chunk.toString(); });
-    child.stderr.on("data", (chunk: Buffer) => { err += chunk.toString(); });
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (result: CorpusCheckObservation): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      rmSync(childRoot, { recursive: true, force: true });
+      done(result);
+    };
+    // Decode across chunk boundaries: a per-chunk toString() splits a multi-byte
+    // character into two replacement characters and corrupts the recorded verdict.
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => { out += chunk; });
+    child.stderr.on("data", (chunk: string) => { err += chunk; });
+    timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.on("error", (error) => {
+      finish({ name, ok: false, claims: [], durationMs: Date.now() - started, error: error.message });
+    });
     child.on("close", (code, signal) => {
-      clearTimeout(timer);
       const durationMs = Date.now() - started;
       if (signal) {
-        done({ name, ok: false, claims: [], durationMs, error: `killed after ${Math.round(timeoutMs / 1000)}s` });
+        finish({ name, ok: false, claims: [], durationMs, error: `killed after ${Math.round(timeoutMs / 1000)}s` });
         return;
       }
       if (!out.trim()) {
         const tail = (err || out).trim().split("\n").slice(-3).join(" ");
-        done({ name, ok: false, claims: [], durationMs, error: tail || `exited ${code} with no verdict` });
+        finish({ name, ok: false, claims: [], durationMs, error: tail || `exited ${code} with no verdict` });
         return;
       }
       const parsed = parseCorpusCheckVerdict(out.trim(), code);
-      done({ name, ...parsed, durationMs });
+      finish({ name, ...parsed, durationMs });
     });
   });
 }
@@ -193,6 +251,8 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
   });
   const results: CorpusCheckResult[] = [];
   let next = 0;
+  const isolationRoot = mkdtempSync(join(tmpdir(), "lockstep-corpus-run-"));
+  for (const shared of ["cache", "home"]) mkdirSync(join(isolationRoot, shared), { recursive: true });
   const worker = async () => {
     for (;;) {
       const spec = runnable[next];
@@ -210,7 +270,7 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
         changed.push({ id: spec.id, expected: expectedEntry.rawSha256, actual: inputSha256 });
         continue;
       }
-      const result = await checkOne(spec.name, file, cliPath, timeoutMs, registry.root);
+      const result = await checkOne(spec.name, file, cliPath, timeoutMs, registry.root, isolationRoot);
       let afterSha256: string | undefined;
       let afterError: string | undefined;
       try {
@@ -239,7 +299,11 @@ export async function checkCorpusManifest(manifestPath: string, options: CorpusC
       process.stderr.write(`${stableResult.ok ? "ok  " : "FAIL"} ${spec.name} (${Math.round(stableResult.durationMs / 1000)}s)\n`);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(jobs, runnable.length) }, worker));
+  try {
+    await Promise.all(Array.from({ length: Math.min(jobs, runnable.length) }, worker));
+  } finally {
+    rmSync(isolationRoot, { recursive: true, force: true });
+  }
   const order = new Map(queue.map((spec, index) => [spec.id, index]));
   results.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   const clean = results.filter((row) => row.ok).length;
