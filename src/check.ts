@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { operationRef, type ApiIR } from "./ir.js";
+import { operationRef, type ApiIR, type Omission } from "./ir.js";
 import { omissionLine } from "./adapter.js";
+import { splitWaivedOmissions } from "./overlay.js";
 import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls } from "./generate.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -36,6 +37,8 @@ export interface CheckReport {
   findings: number;
   ok: boolean;
   claims: ClaimResult[];
+  /** Omissions the overlay waived so the claims could run at all. */
+  waived?: string[];
   lines: string[];
 }
 
@@ -43,6 +46,7 @@ export interface CheckOptions {
   limit?: number;
   claims?: boolean;
   files?: Record<string, string>;
+  waiveOmissions?: string[];
 }
 
 function materialize(value: unknown): unknown {
@@ -133,10 +137,58 @@ function formatClaim(claim: ClaimResult): string {
   return `${claim.ok ? "✓" : "✗"} Claim ${claim.id} ${claim.title}\n  ${claim.detail}`;
 }
 
+function omittedCheckReport(ir: ApiIR, withClaims: boolean, omitted: Omission[]): CheckReport {
+  const count = omitted.length;
+  const countDetail = `${count} declared operation${count === 1 ? " was" : "s were"} omitted`;
+  const exactDetail = `${countDetail}: ${omitted.map(omissionLine).join("; ")}`;
+  const allClaims: ClaimResult[] = [
+    { id: "1", title: "SDK equals HTTP", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "2", title: "CLI equals SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "3", title: "direct mcp.ts equals SDK", ok: false, detail: `not run; ${exactDetail}` },
+    { id: "4", title: "documented examples run", ok: false, detail: `not run; ${exactDetail}` },
+  ];
+  const claims = withClaims ? allClaims : allClaims.slice(0, 1);
+  const lines = [
+    "LOCKSTEP CHECK",
+    "",
+    "API",
+    `✗ ${ir.name} ${ir.version}, ${ir.source.operationCount} modeled operations, ${ir.resources.length} resources`,
+    `  ${countDetail}`,
+    ...omitted.map((row) => `  - ${omissionLine(row)}`),
+    "",
+    "Generation",
+    "✗ not run because the IR is incomplete",
+    "",
+    "Proposal",
+    "✗ not run because the IR is incomplete",
+    "",
+    "Claims",
+    ...claims.flatMap((claim) => formatClaim(claim).split("\n")),
+    "",
+    "Result: FAIL",
+    "",
+    "That is not a published-client audit. Use audit for that.",
+  ];
+  return {
+    name: ir.name,
+    version: ir.version,
+    operations: ir.source.operationCount,
+    resources: ir.resources.length,
+    generated: [],
+    scenarios: 0,
+    findings: 0,
+    ok: false,
+    claims,
+    lines,
+  };
+}
+
 export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOptions = 20): Promise<CheckReport> {
   const options = asOptions(limitOrOptions);
   const limit = options.limit ?? 20;
   const withClaims = options.claims !== false;
+  const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
+  if (refused.length) return omittedCheckReport(ir, withClaims, refused);
   const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
   writeGenerated(dir, generated);
@@ -351,8 +403,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     "",
     "API",
     `✓ ${ir.name} ${ir.version}, ${ir.source.operationCount} operations, ${ir.resources.length} resources`,
-    ...(ir.omitted?.length
-      ? [`  ${ir.omitted.length} spec operations omitted`, ...ir.omitted.map((row) => `  - ${omissionLine(row)}`)]
+    ...(waived.length
+      ? [
+        `  ${waived.length} spec operation${waived.length === 1 ? "" : "s"} omitted, waived by overlay waiveOmissions`,
+        ...waived.map((row) => `  - waived ${omissionLine(row)}`),
+      ]
       : []),
     "",
     "Generation",
@@ -379,6 +434,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
     findings,
     ok,
     claims,
+    ...(waived.length ? { waived: waived.map(omissionLine) } : {}),
     lines,
   };
 }

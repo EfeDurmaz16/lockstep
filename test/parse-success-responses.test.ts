@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { formatInspect } from "../src/adapter.js";
+import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 
-function operationFor(responses: Record<string, unknown>) {
-  const ir = parseOpenApi("success-responses.json", JSON.stringify({
+function irForResponses(responses: Record<string, unknown>) {
+  return parseOpenApi("success-responses.json", JSON.stringify({
     openapi: "3.1.0",
     info: { title: "Success responses", version: "1.0.0" },
     paths: {
@@ -14,7 +16,10 @@ function operationFor(responses: Record<string, unknown>) {
       },
     },
   }));
-  const operation = ir.resources[0]?.operations[0];
+}
+
+function operationFor(responses: Record<string, unknown>) {
+  const operation = irForResponses(responses).resources[0]?.operations[0];
   if (!operation) throw new Error("operation missing");
   return operation;
 }
@@ -82,6 +87,20 @@ describe("OpenAPI success responses", () => {
 
     expect(operation.successStatus).toBe(202);
     expect(operation.success).toEqual({ kind: "any" });
+  });
+
+  it("fails closed on a 2XX response range instead of treating default as success", () => {
+    const reason = "success response range 2XX is not supported; exact success status required";
+    for (const responses of [
+      { "2XX": jsonObject("job_id"), default: jsonObject("error") },
+      { "200": jsonObject("exact"), "2XX": jsonObject("range") },
+    ]) {
+      const ir = irForResponses(responses);
+      expect(ir.resources.flatMap((resource) => resource.operations)).toEqual([]);
+      expect(ir.omitted).toEqual([{ method: "post", path: "/jobs", reason }]);
+      expect(formatInspect(ir)).toContain(`POST /jobs - ${reason}`);
+      expect(generateSurfaces(ir).files["README.md"]).toContain(`POST /jobs - ${reason}`);
+    }
   });
 
   it("prefers a later response with a schema over an earlier bodyless success", () => {

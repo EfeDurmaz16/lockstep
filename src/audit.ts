@@ -16,8 +16,9 @@ import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } fr
 import ts from "typescript";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { ApiIR } from "./ir.js";
+import { omissionLine } from "./adapter.js";
 import { parseOpenApi } from "./parse.js";
-import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
+import { overlayFromUnknown, splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
 import { parsePythonFloor, pythonImportArgs, spawnPython } from "./python-floor.js";
@@ -124,6 +125,8 @@ export interface AuditResult {
   finishedAt?: number;
   timeToFirstFindingMs?: number;
   surfaceLag?: SurfaceLag[];
+  /** Omissions the overlay waived so the audit could run at all. */
+  waivedOmissions?: string[];
 }
 
 export interface AuditRunOptions {
@@ -386,6 +389,15 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   let token = options?.token ?? config.token;
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
+  const specText = readFileSync(config.spec, "utf8");
+  const ir = parseOpenApi(config.spec, specText, config.overlay);
+  const omissions = splitWaivedOmissions(ir.omitted, config.overlay?.waiveOmissions);
+  if (omissions.refused.length) {
+    throw new Error([
+      "audit refuses a spec with omitted operations:",
+      ...omissions.refused.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const tokenEnvConfigured = config.tokenEnvConfigured ?? (config.tokenEnv !== undefined);
   if (config.mode === "live" && tokenEnvConfigured && !token && scenariosNeedToken(config.scenarios)) {
     throw new Error(`live audit configuration needs a token from ${config.tokenEnv ?? "LOCKSTEP_TOKEN"}`);
@@ -407,8 +419,6 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
       }
     }
   }
-  const specText = readFileSync(config.spec, "utf8");
-  const ir = parseOpenApi(config.spec, specText, config.overlay);
   const generated = generateSurfaces(ir, { sanitizeIds: true });
   const includeGenerated = options?.out ? config.includeGenerated === true : false;
   const genDir = options?.out && includeGenerated
@@ -486,6 +496,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
     finishedAt,
     timeToFirstFindingMs,
     surfaceLag: surfaceLags,
+    ...(omissions.waived.length ? { waivedOmissions: omissions.waived.map(omissionLine) } : {}),
   };
   if (options?.out) {
     writeAuditFolder(
@@ -836,6 +847,7 @@ function toJson(result: AuditResult): unknown {
       result.startedAt !== undefined && result.finishedAt !== undefined
         ? result.finishedAt - result.startedAt
         : undefined,
+    waivedOmissions: result.waivedOmissions,
   };
 }
 
@@ -1151,6 +1163,16 @@ function renderInventory(result: AuditResult, specText: string): string {
     `| Spec sha256 | ${sha256(specText)} |`,
     `| Spec bytes | ${specText.length} |`,
     "",
+    ...(result.waivedOmissions?.length
+      ? [
+        "## Waived omissions",
+        "",
+        "Named by overlay waiveOmissions. The audit ran without them.",
+        "",
+        ...result.waivedOmissions.map((row) => `- ${row}`),
+        "",
+      ]
+      : []),
     "## Resources",
     "",
     ...result.ir.resources.flatMap((resource) => [

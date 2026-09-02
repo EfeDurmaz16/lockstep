@@ -211,6 +211,49 @@ describe("audit output hygiene", () => {
     expect(readFileSync(join(out, "keep.txt"), "utf8")).toBe("keep\n");
   });
 
+  it("refuses omitted operations before generating or executing audit artifacts", async () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-omitted-"));
+    const specPath = join(root, "openapi.yaml");
+    writeFileSync(
+      specPath,
+      [
+        "openapi: 3.1.0",
+        "info: { title: Range, version: '1' }",
+        "paths:",
+        "  /jobs:",
+        "    post:",
+        "      operationId: createJob",
+        "      responses:",
+        "        '2XX': { description: accepted }",
+        "",
+      ].join("\n"),
+    );
+    const pythonPrefix = `lockstep-audit-python-${process.pid}-`;
+    const generatedPrefix = `lockstep-audit-generated-${process.pid}-`;
+    const before = readdirSync(tmpdir())
+      .filter((name) => name.startsWith(pythonPrefix) || name.startsWith(generatedPrefix))
+      .sort();
+
+    await expect(runAudit({ name: "Range", mode: "static", spec: specPath })).rejects.toThrow(
+      /POST \/jobs - success response range 2XX is not supported; exact success status required/,
+    );
+
+    const after = readdirSync(tmpdir())
+      .filter((name) => name.startsWith(pythonPrefix) || name.startsWith(generatedPrefix))
+      .sort();
+    expect(after).toEqual(before);
+
+    const waived = await runAudit({
+      name: "Range",
+      mode: "static",
+      spec: specPath,
+      overlay: { waiveOmissions: ["POST /jobs"] },
+    });
+    expect(waived.waivedOmissions).toEqual([
+      "POST /jobs - success response range 2XX is not supported; exact success status required",
+    ]);
+  }, 120_000);
+
   it("uses the run clock instead of a hard-coded audit date", async () => {
     const root = mkdtempSync(join(tmpdir(), "lockstep-audit-date-"));
     const specPath = join(root, "openapi.yaml");

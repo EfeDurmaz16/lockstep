@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { parseOpenApi } from "./parse.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
-import { formatInspect } from "./adapter.js";
+import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
@@ -37,7 +37,7 @@ import { comparePolarOfficial, formatPolarOfficialCompare } from "./polar-offici
 import { comparePolarPython, formatPolarPythonCompare } from "./polar-python.js";
 import { formatHelp } from "./help.js";
 import { findProject, invocationCwd, isCompilerTree, packageRoot, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "./project.js";
-import type { SpecOverlay } from "./overlay.js";
+import { splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { formatInit, initProject } from "./init.js";
 import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
@@ -395,6 +395,12 @@ async function check(argv: string[]): Promise<void> {
   const gen = arg("--gen", argv);
   if (!irPath || !baseUrl || !gen) usage();
   const ir = JSON.parse(readFileSync(resolve(irPath), "utf8")) as ApiIR;
+  if (ir.omitted?.length) {
+    throw new Error([
+      "check --ir refuses an incomplete IR:",
+      ...ir.omitted.map((row) => `- ${omissionLine(row)}`),
+    ].join("\n"));
+  }
   const resource = ir.resources[0];
   const get = resource?.operations.find((op) => op.kind === "get");
   const list = resource?.operations.find((op) => op.kind === "list");
@@ -567,11 +573,12 @@ async function main(): Promise<void> {
     const scenarioPath = arg("--scenarios", argv) ?? project?.evolve?.scenarios ?? project?.scenarios;
     const scenarios = scenarioPath ? loadScenarios(resolve(scenarioPath)).scenarios : [];
     const liveUrl = arg("--base-url", argv);
+    const waiveOmissions = project?.overlay?.waiveOmissions;
     const report = argv.includes("--observe")
       ? await observeDiff(before, after, scenarios, liveUrl
-        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv) }
-        : {})
-      : diffIr(before, after, scenarios);
+        ? { baseUrl: liveUrl, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions }
+        : { waiveOmissions })
+      : diffIr(before, after, scenarios, { waiveOmissions });
     if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else process.stdout.write(formatImpact(report));
     process.exit(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
@@ -599,24 +606,24 @@ async function main(): Promise<void> {
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
     const limit = limitRaw ? Number(limitRaw) : 20;
-    const files = generateSurfaces(ir, {
-      sanitizeIds: true,
-      naming: project?.naming,
-      mcpMode: mcpModeOf(argv, project),
-      pythonFloor: project?.pythonFloor,
-    }).files;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
+    const waiveOmissions = project?.overlay?.waiveOmissions;
+    const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
+    const files = refused
+      ? undefined
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
     if (against || emulate) {
-      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv) };
+      const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string) => runOracleCheck(ir, url, opts);
-      const report = emulate ? await withEmulator(emulate, run) : await run(against as string);
+      // A refused IR never contacts the oracle, so do not stand an emulator up for it.
+      const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));
       process.exit(report.ok ? 0 : 1);
     }
-    const report = await runLocalCheck(ir, { limit, files });
+    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }
@@ -988,7 +995,8 @@ async function main(): Promise<void> {
     process.exit(result.matched === result.compared ? 0 : 1);
   }
   if (command === "trust") {
-    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const ir = loadOpenApi(specFrom(argv, project), project?.overlay, project?.webhookSignature);
     const baseUrl = arg("--base-url", argv) ?? ir.baseUrl;
     const out = resolve(arg("--out", argv) ?? "lockstep-trust");
     const limitRaw = arg("--limit", argv);
@@ -998,6 +1006,7 @@ async function main(): Promise<void> {
       token,
       limit: limitRaw && Number.isFinite(Number(limitRaw)) ? Number(limitRaw) : undefined,
       registry: arg("--registry", argv),
+      waiveOmissions: project?.overlay?.waiveOmissions,
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));
