@@ -28,7 +28,7 @@ Rename vs delete+add is two events. We do not guess renames.
 
 ## Surfaces named
 
-sdk.ts, sdk.py, sdk.go, CLI `resource verb`, MCP dispatch entry, docs path, skill pack, scenarios that call the operation.
+sdk.ts, sdk.py, sdk.go, CLI `resource verb`, the code-mode `mcp.ts` catalog entry or classic tool definition, docs path, skill pack, scenarios that call the operation.
 
 ## Harbor measurement
 

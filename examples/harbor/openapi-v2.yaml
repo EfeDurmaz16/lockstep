@@ -28,12 +28,6 @@ components:
         email: { type: string, format: email }
         name: { type: string }
         phone: { type: string, nullable: true }
-    UpdateCustomer:
-      type: object
-      properties:
-        email: { type: string, format: email }
-        name: { type: string }
-        phone: { type: string, nullable: true }
     Order:
       type: object
       required: [id, customer_id, status, total, created_at]
@@ -182,7 +176,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpdateCustomer"
+              $ref: "#/components/schemas/NewCustomer"
       responses:
         "200":
           description: ok

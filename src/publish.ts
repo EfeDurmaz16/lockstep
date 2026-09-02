@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { formatArtifactProof, runArtifactProof, type ArtifactProofReport } from "./artifact-proof.js";
+import { basename, join } from "node:path";
+import { formatArtifactProof, runArtifactProof, type ArtifactCommandRunner, type ArtifactProofReport } from "./artifact-proof.js";
+import { declaredPythonPackages } from "./package-artifacts.js";
 import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
 import { strictTypeErrors } from "./typecheck.js";
 
@@ -12,6 +14,8 @@ export interface PublishOptions {
   identity?: PublishConfig;
   previousManifestPath?: string;
   initialRelease?: boolean;
+  /** Test seam for the artifact proof's subprocesses. */
+  proofRunner?: ArtifactCommandRunner;
 }
 
 export interface PublishTarget {
@@ -57,6 +61,19 @@ export function provedPublishCommand(
   ];
 }
 
+export interface WheelInspectorRuntime {
+  command: string;
+  args: string[];
+}
+
+export type PublishCommandRunner = (command: string[], cwd: string) => { ok: boolean; detail: string };
+
+/** The package root pyproject.toml declares for the wheel (src/<import>), or
+ *  undefined when the metadata packages nothing. */
+function declaredPackageRoot(pyproject: string): string | undefined {
+  return declaredPythonPackages(pyproject).packages[0];
+}
+
 /** Publishing is irreversible, so the gate fails closed: a kit that does not
  *  strict-compile, carries a stale failure report, or still wears the
  *  placeholder version never reaches a registry. */
@@ -66,6 +83,19 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
   }
   if (problems.length) return problems;
+  const pyproject = readFileSync(join(dir, "pyproject.toml"), "utf8");
+  const packageRoot = declaredPackageRoot(pyproject);
+  if (!packageRoot) {
+    problems.push("pyproject.toml does not package a Python import package: regenerate before publishing");
+    return problems;
+  }
+  for (const file of [`${packageRoot}/__init__.py`, `${packageRoot}/py.typed`]) {
+    if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
+  }
+  if (problems.length) return problems;
+  if (readFileSync(join(dir, "sdk.py"), "utf8") !== readFileSync(join(dir, packageRoot, "__init__.py"), "utf8")) {
+    problems.push(`sdk.py and ${packageRoot}/__init__.py differ: regenerate before publishing`);
+  }
   if (existsSync(join(dir, "COMPILE.md"))) {
     problems.push("COMPILE.md is present: the last generate did not strict-compile");
   }
@@ -80,7 +110,7 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
   if (!pkg.version || pkg.version === "0.0.0") {
     problems.push("package.json version is 0.0.0: set publish.version in lockstep.yaml or regenerate from a semver spec");
   }
-  const pyVersion = /version = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1];
+  const pyVersion = /version = "([^"]+)"/.exec(pyproject)?.[1];
   if (pyVersion === "0.0.0") problems.push("pyproject.toml version is 0.0.0: regenerate the kit");
   if (pyVersion && pkg.version && pyVersion !== pkg.version) {
     problems.push(`package.json says ${pkg.version} but pyproject.toml says ${pyVersion}: regenerate the kit`);
@@ -95,10 +125,59 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
     problems.push(`package.json name ${pkg.name ?? "is missing"} but publish.npm.name says ${identity.npm.name}: regenerate the kit`);
   }
   if (identity?.pypi?.distribution) {
-    const pyName = /name = "([^"]+)"/.exec(readFileSync(join(dir, "pyproject.toml"), "utf8"))?.[1];
+    const pyName = /name = "([^"]+)"/.exec(pyproject)?.[1];
     if (pyName !== identity.pypi.distribution) {
       problems.push(`pyproject.toml name ${pyName ?? "is missing"} but publish.pypi.distribution says ${identity.pypi.distribution}: regenerate the kit`);
     }
+  }
+  return problems;
+}
+
+/** Inspect the artifact that twine will receive, not only the source tree that
+ * produced it. The client bytes and PEP 561 marker must survive the build. */
+export function verifyPythonWheel(
+  dir: string,
+  wheelPath: string,
+  runtime: WheelInspectorRuntime = { command: "python3", args: [] },
+): string[] {
+  const packageRoot = existsSync(join(dir, "pyproject.toml"))
+    ? declaredPackageRoot(readFileSync(join(dir, "pyproject.toml"), "utf8"))
+    : undefined;
+  if (!packageRoot) return ["pyproject.toml does not package a Python import package"];
+  // Hatchling installs src/<import> as <import>: the parent directory stays behind.
+  const importName = basename(packageRoot);
+  const script = [
+    "import hashlib, json, sys, zipfile",
+    "with zipfile.ZipFile(sys.argv[1]) as wheel:",
+    "    names = wheel.namelist()",
+    "    sdk = wheel.read(sys.argv[2]) if sys.argv[2] in names else b''",
+    "print(json.dumps({'names': names, 'sdk_sha256': hashlib.sha256(sdk).hexdigest()}))",
+  ].join("\n");
+  const result = spawnSync(runtime.command, [...runtime.args, "-c", script, wheelPath, `${importName}/__init__.py`], { encoding: "utf8" });
+  if (result.status !== 0) {
+    const output = `${result.stderr ?? ""}${result.stdout ?? ""}`.trim();
+    return [
+      `could not inspect ${wheelPath}: ${output || result.error?.message || `${runtime.command} exited ${result.status}`}`,
+    ];
+  }
+  let data: { names?: unknown; sdk_sha256?: unknown };
+  try {
+    data = JSON.parse(result.stdout) as typeof data;
+  } catch {
+    return [`could not inspect ${wheelPath}: unreadable wheel inventory`];
+  }
+  const names = Array.isArray(data.names) ? data.names.filter((name): name is string => typeof name === "string") : [];
+  const problems: string[] = [];
+  for (const required of [`${importName}/__init__.py`, `${importName}/py.typed`]) {
+    if (!names.includes(required)) problems.push(`${wheelPath} is missing ${required}`);
+  }
+  if (names.includes("sdk.py")) problems.push(`${wheelPath} still contains the obsolete top-level sdk.py module`);
+  if (existsSync(join(dir, "webhooks.py")) && !names.includes(`${importName}/webhooks.py`)) {
+    problems.push(`${wheelPath} is missing ${importName}/webhooks.py`);
+  }
+  const sourceHash = createHash("sha256").update(readFileSync(join(dir, "sdk.py"))).digest("hex");
+  if (data.sdk_sha256 !== sourceHash) {
+    problems.push(`${wheelPath} does not contain the verified sdk.py bytes`);
   }
   return problems;
 }
@@ -119,8 +198,15 @@ function runStep(command: string[], cwd: string): { ok: boolean; detail: string 
 }
 
 /** Prove immutable registry artifacts, then target those exact bytes. Dry-run
- * uses npm publish --dry-run and twine check; live mode uploads the same paths. */
-export function runPublish(dir: string, options: PublishOptions): PublishReport {
+ * uses npm publish --dry-run and twine check; live mode uploads the same paths.
+ * Auth is whatever the user's own npm and twine already hold; lockstep never
+ * sees it. A registry failure stops the later registries so a half-published
+ * release is visible instead of silently widened. */
+export function runPublish(
+  dir: string,
+  options: PublishOptions,
+  run: PublishCommandRunner = runStep,
+): PublishReport {
   const problems = [
     ...publishGate(dir, options.identity),
     ...(options.live ? requireLivePublishIdentity(options.identity, options) : []),
@@ -164,6 +250,7 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
     publish: options.identity,
     previousManifestPath: options.previousManifestPath,
     initialRelease: options.initialRelease,
+    ...(options.proofRunner ? { runner: options.proofRunner } : {}),
   });
   lines.push(formatArtifactProof(proof).trimEnd());
   if (!proof.ok) return { ok: false, live: options.live, targets, lines, proof };
@@ -172,14 +259,23 @@ export function runPublish(dir: string, options: PublishOptions): PublishReport 
     return { ok: false, live: options.live, targets, lines, proof };
   }
   const releaseDir = join(dir, "release");
+  let failed = false;
   for (const target of targets) {
     target.command = provedPublishCommand(target.registry, releaseDir, proof.artifacts, options);
-    const result = runStep(target.command, dir);
+    if (failed) {
+      target.detail = "skipped after an earlier registry failure";
+      lines.push(`SKIPPED  ${target.registry} ${target.name}@${target.version}  (${target.detail})`);
+      continue;
+    }
+    const result = run(target.command, dir);
     target.ran = true;
     target.ok = result.ok;
     target.detail = result.detail;
     lines.push(`${target.ok ? "ok" : "FAILED"}  ${target.registry} ${target.name}@${target.version}  (${target.command.join(" ")})`);
-    if (!target.ok) lines.push(`  ${target.detail}`);
+    if (!target.ok) {
+      lines.push(`  ${target.detail}`);
+      failed = true;
+    }
   }
   const ok = targets.every((target) => target.ok);
   if (ok && !options.live) lines.push("dry run complete. Re-run with --live to upload.");

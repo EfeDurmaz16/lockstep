@@ -171,7 +171,8 @@ print(json.dumps(WIRE))
       const headers = Object.fromEntries(
         Object.entries(traces[0]?.requestHeaders ?? {}).map(([key, value]) => [key.toLowerCase(), value]),
       );
-      expect(headers.authorization).toBe("<credential:mismatch>");
+      // A tag, not one shared constant: equal secrets compare equal, different ones do not.
+      expect(headers.authorization).toMatch(/^<credential:[a-f0-9]{64}>$/);
       expect(run.stdout).not.toContain("Bearer secret");
     } finally {
       await site.close();
@@ -199,7 +200,7 @@ print(json.dumps(WIRE))
     const run = await runPython(script);
     expect(run.status, run.stderr).toBe(0);
     const traces = JSON.parse(run.stdout.trim()) as Array<Record<string, unknown>>;
-    expect(traces[0]?.url).toContain("access_token=%3Ccredential%3Amismatch%3E");
+    expect(traces[0]?.url).toMatch(/access_token=%3Ccredential%3A[a-f0-9]{64}%3E/);
     expect(traces[0]?.requestBody).toMatchObject({
       tag: ["a", "b"],
       file: {

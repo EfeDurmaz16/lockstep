@@ -76,15 +76,15 @@ scenarios: ./scenarios/proposed.yaml
 
 | Key | Role | Default |
 | --- | --- | --- |
-| `name` | Audit title | unset |
+| `name` | Project title. Also names GraphQL IR because SDL has no title field | unset |
 | `company` | Buyer or reference label | unset |
 | `mode` | `static`, `replay`, or `live` | `live` in the init template |
-| `api.spec` | OpenAPI file for inspect, generate, check, propose, serve | required for those commands |
+| `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A positional input overrides it | required for those commands |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
 | `api.tokenEnv` | Environment variable that holds the token | `LOCKSTEP_TOKEN` |
-| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date` | unset |
+| `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
-| `generate.mcp` | MCP surface: `code` is `search` plus `execute`, `classic` is one tool per operation and is refused above 15 operations | `code` |
+| `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
@@ -108,15 +108,16 @@ scenarios: ./scenarios/proposed.yaml
 | `evolve.before` / `evolve.after` | Spec pair for `diff` and `regenerate` | unset |
 | `evolve.scenarios` | Path params for live observe | unset |
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
-| `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor | `3.9` |
-| `clients[].provenance` | Exact adapter artifact. Published Python execution requires `local` or locked `pypi` provenance and runs without ambient packages | required for published Python |
+| `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor. The emitted regression workflow installs the locked environment for that minor, so `regressionCi.pythonVersion` must be a patch of it | `3.9` |
+| `clients[].provenance` | Exact adapter artifact. For `pypi`, `artifact` is the complete installed import root and `lockfile` must pin and hash every distribution in it. Published Python runs without ambient packages | required for published Python |
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
-| `redactExtraKeys` | Extra secret key names to redact on write | unset |
+| `redactExtraKeys` | List of extra payload field names to blank on write. A list of strings; a scalar is refused. Names your API's fields, not Lockstep's report structure, and naming a stable-identity field such as `id`, `step`, or `class` is refused before the audit runs | unset |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
 | `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched. A rewritten path that leaves the spec directory is refused | unset |
+| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `check`, `check --against`, `audit`, and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
 | `scenarios` | Audit scenario file or directory | unset |
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST. `lockstep trust --registry` selects the adapter registry file. Without it, trust reads `experiments/adapt/registry.json`.
