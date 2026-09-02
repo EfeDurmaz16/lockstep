@@ -78,6 +78,38 @@ describe("reserved-name collisions", () => {
     expect(sdk).toMatch(/this\.request_2\s*=/);
   });
 
+  it("renames Python resources that collide with client lifecycle and raw-response members", () => {
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Shadow", version: "1" },
+      servers: [{ url: "https://s.example" }],
+      paths: {
+        "/with_raw_response": {
+          get: {
+            operationId: "listWithRawResponse",
+            tags: ["with_raw_response"],
+            responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } },
+          },
+        },
+        "/close": {
+          get: {
+            operationId: "listClose",
+            tags: ["close"],
+            responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } },
+          },
+        },
+      },
+    });
+    const dir = generate("py-members", spec);
+    const py = readFileSync(join(dir, "sdk.py"), "utf8");
+    // The colliding resources stay reachable under deterministic renames.
+    expect(py).toMatch(/self\.with_raw_response_2 = /);
+    expect(py).toMatch(/self\.close_2 = /);
+    // The client's own members survive: raw-response projection and lifecycle close.
+    expect(py).toMatch(/self\.with_raw_response = _WithRawResponse\(self\)/);
+    expect(py).toMatch(/\n    def close\(self\) -> None:/);
+  });
+
   it("renames a vendor schema named `ConflictError` so it never collides with the error taxonomy", () => {
     const dir = generate("conflict-error", CONFLICT_ERROR_SCHEMA);
     assertClean(dir);

@@ -29,24 +29,32 @@ function cookieValue(header: string | undefined, name: string): string | undefin
   return undefined;
 }
 
-function authorized(req: IncomingMessage, url: URL, ir: ApiIR, token: string): boolean {
-  const auth: AuthScheme = ir.authScheme ?? { kind: ir.auth };
-  if (auth.kind === "none") return true;
-  if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
-    return url.searchParams.get(auth.name) === token;
+function authSchemesForOperation(ir: ApiIR, op: Operation): AuthScheme[][] {
+  const requirements = op.authRequirements ?? ir.authRequirements;
+  if (requirements !== undefined) {
+    if (!requirements.length) return [];
+    return requirements.map((alternative) => alternative.schemes.flatMap((required) => {
+      const scheme = ir.authSchemes?.[required.name];
+      return scheme ? [scheme] : [];
+    }));
   }
-  if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-    return cookieValue(req.headers.cookie, auth.name) === token;
-  }
-  if (auth.kind === "apiKey" && auth.name) {
-    const value = req.headers[auth.name.toLowerCase()];
-    return value === token;
-  }
-  if (auth.kind === "basic") {
-    const raw = token.includes(":") ? token : `${token}:`;
-    return (req.headers.authorization ?? "") === `Basic ${Buffer.from(raw).toString("base64")}`;
-  }
-  return (req.headers.authorization ?? "") === `Bearer ${token}`;
+  const legacy: AuthScheme = ir.authScheme ?? { kind: ir.auth };
+  return legacy.kind === "none" ? [] : [[legacy]];
+}
+
+function authorized(req: IncomingMessage, url: URL, ir: ApiIR, op: Operation, token: string): boolean {
+  const alternatives = authSchemesForOperation(ir, op);
+  if (!alternatives.length || alternatives.some((alternative) => !alternative.length)) return true;
+  return alternatives.some((alternative) => alternative.every((auth) => {
+    if (auth.kind === "apiKey" && auth.in === "query" && auth.name) return url.searchParams.get(auth.name) === token;
+    if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) return cookieValue(req.headers.cookie, auth.name) === token;
+    if (auth.kind === "apiKey" && auth.name) return req.headers[auth.name.toLowerCase()] === token;
+    if (auth.kind === "basic") {
+      const raw = token.includes(":") ? token : `${token}:`;
+      return (req.headers.authorization ?? "") === `Basic ${Buffer.from(raw).toString("base64")}`;
+    }
+    return auth.kind === "bearer" && (req.headers.authorization ?? "") === (token.includes(" ") ? token : `Bearer ${token}`);
+  }));
 }
 
 export interface ServeHandle {
@@ -907,9 +915,6 @@ export async function startReferenceServer(
     if ((req.method ?? "GET").toUpperCase() !== "POST" || url.pathname !== graphqlPath) {
       return send(404, { errors: [{ message: `no GraphQL endpoint at ${url.pathname}` }] });
     }
-    if (ir.auth !== "none" && !authorized(req, url, ir, token)) {
-      return send(401, { errors: [{ message: "unauthorized" }] });
-    }
     const raw = (await readBody(req)) || "{}";
     let parsed: unknown;
     try {
@@ -924,6 +929,9 @@ export async function startReferenceServer(
     const found = field ? graphql.get(field) : undefined;
     if (!found) {
       return send(200, { errors: [{ message: `Cannot query field "${field ?? ""}" on type "Query".` }] });
+    }
+    if (!authorized(req, url, ir, found.op, token)) {
+      return send(401, { errors: [{ message: "unauthorized" }] });
     }
     const { resource, op } = found;
     const variables = isRecord(parsed.variables) ? parsed.variables : {};
@@ -1031,7 +1039,7 @@ export async function startReferenceServer(
       if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
-      if (ir.auth !== "none" && !probe && !authorized(req, url, ir, token)) {
+      if (!probe && !authorized(req, url, ir, op, token)) {
         return send(401, { error: "unauthorized" });
       }
       if (
@@ -1082,10 +1090,14 @@ export async function startReferenceServer(
       }
 
       if (op.kind === "list") {
+        const authQueryNames = new Set(authSchemesForOperation(ir, op)
+          .flat()
+          .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
+          .map((scheme) => scheme.name!));
         let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
         rows = applyListFilter(rows, url.searchParams.entries(), (key) =>
           key === op.pagination?.param || key === op.pagination?.limitParam ||
-          (ir.authScheme?.kind === "apiKey" && ir.authScheme.in === "query" && key === ir.authScheme.name));
+          authQueryNames.has(key));
         // searchParams.get takes the first of a repeated key; fromEntries takes the last.
         const query = Object.fromEntries([...url.searchParams.keys()].map((key) => [key, url.searchParams.get(key)]));
         const page = referencePage(op, rows, query);

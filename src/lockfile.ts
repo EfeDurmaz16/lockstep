@@ -210,6 +210,10 @@ export function operationSourceHash(op: Operation): string {
     // operations keep their pre-bodyRequired hash, so existing lock units
     // (pinned names, aliases, polished docs) survive the upgrade.
     ...(op.body && !op.bodyRequired ? { bodyOptional: true } : {}),
+    // Auth is part of an operation's source contract. In particular, an
+    // inherited requirement, an operation override, and explicit `security: []`
+    // must not reuse one another's frozen docs or naming unit.
+    authRequirements: op.authRequirements,
     successStatus: op.successStatus,
     description: op.description ?? "",
     successDescription: op.successDescription ?? "",

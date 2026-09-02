@@ -15,6 +15,8 @@ import { spawnSyncPython } from "../src/python-floor.js";
 // constructor headers override any default header.
 const SPEC = JSON.stringify({
   openapi: "3.0.3", info: { title: "H", version: "1.0.0" }, servers: [{ url: "https://h.example" }],
+  components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+  security: [{ bearer: [] }],
   paths: { "/me": { get: { operationId: "getMe", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } } } } },
 });
 
@@ -28,8 +30,9 @@ function compileKit(dir: string): void {
 async function sentAuth(Client: new (opts: object) => { me: { list: () => Promise<unknown> } }, opts: object): Promise<Record<string, string>> {
   let captured: Record<string, string> = {};
   const original = globalThis.fetch;
-  const fakeFetch: typeof fetch = async (_input, init) => {
-    captured = Object.fromEntries(new Headers(init?.headers).entries());
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    captured = Object.fromEntries(request.headers.entries());
     return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
   };
   globalThis.fetch = fakeFetch;
@@ -60,37 +63,22 @@ describe("auth header control", () => {
     const dir = mkdtempSync(join(tmpdir(), "authpy-"));
     writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
     const probe = `
-import json, sys, urllib.request
+import httpx, json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 
 seen = []
 
-class FakeHeaders(dict):
-    def get(self, key, default=None):
-        return {"Content-Type": "application/json"}.get(key, default)
-    def items(self):
-        return [("Content-Type", "application/json")]
+def send(request):
+    seen.append(request.headers.get("authorization"))
+    return httpx.Response(200, json={}, request=request)
 
-class FakeResp:
-    status = 200
-    headers = FakeHeaders()
-    def read(self):
-        return b"{}"
-    def __enter__(self):
-        return self
-    def __exit__(self, *args):
-        return False
-
-def fake_urlopen(request, timeout=None):
-    seen.append(dict(request.headers))
-    return FakeResp()
-
-urllib.request.urlopen = fake_urlopen
-sdk.HClient("http://stub", token="plain_key").me.list()
-sdk.HClient("http://stub", token="Basic xyz").me.list()
-sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}).me.list()
-print(json.dumps([h.get("Authorization") for h in seen]))
+transport = httpx.Client(transport=httpx.MockTransport(send))
+sdk.HClient("http://stub", token="plain_key", http_client=transport).me.list()
+sdk.HClient("http://stub", token="Basic xyz", http_client=transport).me.list()
+sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}, http_client=transport).me.list()
+transport.close()
+print(json.dumps(seen))
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);

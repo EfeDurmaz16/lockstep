@@ -76,6 +76,207 @@ function runPythonScript(source: string): Promise<{ code: number | null; stdout:
 }
 
 describe("generated SSE clients", () => {
+  it("rejects a declared SSE operation when the server returns JSON in TypeScript and Python", async () => {
+    const dir = writeKit();
+    const python = readFileSync(join(dir, "sdk.py"), "utf8");
+    expect(python).toContain("AuthCredential = Union[BearerAuth, ApiKeyAuth, BasicAuth]");
+    expect(python).toContain("class RetryContext(TypedDict, total=False):");
+    expect(python).toContain("class ApiResponse(tuple, Generic[_ResponseT]):");
+    expect(python).toMatch(/def stream\(self, \*, max_retries: Optional\[int\].*\) -> _SseStream:/);
+    expect(python).toMatch(/def iterate\(self, \*, max_retries: Optional\[int\].*\) -> Iterator\[object\]:/);
+    expect(python).toMatch(/def stream\(self, \*, max_retries: Optional\[int\].*\) -> _AsyncSseStream:/);
+    expect(python).toMatch(/def iterate\(self, \*, max_retries: Optional\[int\].*\) -> AsyncIterator\[object\]:/);
+    expect(python).not.toMatch(/def (?:stream|iterate)\(self, \*args/);
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "wrong-protocol" });
+      response.end(JSON.stringify({ ok: true }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no port");
+    const url = `http://127.0.0.1:${address.port}`;
+    try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: url });
+      await expect(client.ticksStream.stream()).rejects.toBeInstanceOf(mod.ResponseDecodeError);
+      await expect(client.raw.streamTicks()).rejects.toBeInstanceOf(mod.ResponseDecodeError);
+
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient, ResponseDecodeError
+
+client = TickerClient(base_url=${JSON.stringify(url)})
+try:
+    with client.ticks_stream.stream():
+        pass
+    sync = None
+except ResponseDecodeError as error:
+    sync = {"type": error.type, "status": error.status}
+try:
+    client.raw.streamTicks()
+    sync_raw = None
+except ResponseDecodeError as error:
+    sync_raw = {"type": error.type, "status": error.status}
+
+async def run_async():
+    client = AsyncTickerClient(base_url=${JSON.stringify(url)})
+    try:
+        async with client.ticks_stream.stream():
+            pass
+    except ResponseDecodeError as error:
+        semantic = {"type": error.type, "status": error.status}
+    try:
+        await client.raw.streamTicks()
+        raw = None
+    except ResponseDecodeError as error:
+        raw = {"type": error.type, "status": error.status}
+    await client.aclose()
+    return {"semantic": semantic, "raw": raw}
+
+print(json.dumps({"sync": sync, "sync_raw": sync_raw, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({
+        sync: { type: "response_decode_error", status: 200 },
+        sync_raw: { type: "response_decode_error", status: 200 },
+        async: {
+          semantic: { type: "response_decode_error", status: 200 },
+          raw: { type: "response_decode_error", status: 200 },
+        },
+      });
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  }, 30_000);
+
+  it("keeps buffered raw SSE compatibility for valid event-stream responses", async () => {
+    const dir = writeKit();
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.end("id: valid\ndata: {\"seq\":1}\n\n");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no port");
+    const url = `http://127.0.0.1:${address.port}`;
+    try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: url });
+      await expect(client.raw.streamTicks()).resolves.toEqual([{ seq: 1 }]);
+
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+sync = TickerClient(base_url=${JSON.stringify(url)}).raw.streamTicks()
+async def run_async():
+    client = AsyncTickerClient(base_url=${JSON.stringify(url)})
+    value = await client.raw.streamTicks()
+    await client.aclose()
+    return value
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({ sync: [{ seq: 1 }], async: [{ seq: 1 }] });
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  }, 30_000);
+
+  it("keeps Python resume cursors on each concurrent stream object", async () => {
+    const dir = writeKit();
+    let sequence = 0;
+    const server = createServer((_request, response) => {
+      const id = String.fromCharCode("a".charCodeAt(0) + sequence++);
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.end(`id: ${id}\ndata: {"id":"${id}"}\n\n`);
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no port");
+    const url = `http://127.0.0.1:${address.port}`;
+    try {
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient
+
+client = TickerClient(base_url=${JSON.stringify(url)})
+first = client.ticks_stream.stream()
+second = client.ticks_stream.stream()
+with first, second:
+    next(first)
+    next(second)
+sync = [first.last_event_id, second.last_event_id]
+
+async def run_async():
+    client = AsyncTickerClient(base_url=${JSON.stringify(url)})
+    first = client.ticks_stream.stream()
+    second = client.ticks_stream.stream()
+    async with first, second:
+        await first.__anext__()
+        await second.__anext__()
+    await client.aclose()
+    return [first.last_event_id, second.last_event_id]
+
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({ sync: ["a", "b"], async: ["c", "d"] });
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  }, 30_000);
+
+  it("maps stalled iterator reads to SDK timeout errors and closes the stream", async () => {
+    const dir = writeKit();
+    const held: ServerResponse[] = [];
+    const server = createServer((_request, response) => {
+      held.push(response);
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.flushHeaders();
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no port");
+    const url = `http://127.0.0.1:${address.port}`;
+    try {
+      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: url, timeout: 40 });
+      const stream = await client.ticksStream.stream();
+      await expect(stream.next()).rejects.toBeInstanceOf(mod.TimeoutError);
+
+      const result = await runPythonScript(`
+import asyncio, json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+from sdk import TickerClient, AsyncTickerClient, TimeoutError
+
+try:
+    with TickerClient(base_url=${JSON.stringify(url)}, timeout=0.04).ticks_stream.stream() as stream:
+        next(stream)
+    sync = None
+except TimeoutError as error:
+    sync = error.type
+
+async def run_async():
+    try:
+        async with AsyncTickerClient(base_url=${JSON.stringify(url)}, timeout=0.04).ticks_stream.stream() as stream:
+            await stream.__anext__()
+    except TimeoutError as error:
+        return error.type
+
+print(json.dumps({"sync": sync, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({ sync: "timeout", async: "timeout" });
+    } finally {
+      for (const response of held) response.destroy();
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  }, 30_000);
+
   it("yields a TypeScript event before the stream closes", async () => {
     const dir = writeKit();
     const server = await holdOpen();
@@ -214,6 +415,7 @@ describe("SSE operations that carry a request body", () => {
       const client = new mod[clientClassName(postIr)]({ baseUrl: server.url });
       for await (const event of client.ticksStream.iterate({ prompt: "hi" })) {
         expect(JSON.parse((event as { body: string }).body)).toEqual({ prompt: "hi" });
+        expect((event as { accept: string }).accept).toBe("text/event-stream");
         break;
       }
     } finally {

@@ -156,3 +156,214 @@ describe("generated MCP code-mode sandbox", () => {
     }
   }, 20_000);
 });
+
+describe("generated MCP operation auth bridge", () => {
+  it("matches direct SDK auth for operation overrides and AND requirements", async () => {
+    const document = JSON.parse(readFileSync(resolve("test/fixtures/auth-authority.openapi.json"), "utf8")) as {
+      paths: Record<string, unknown>;
+    };
+    document.paths["/and"] = {
+      get: {
+        operationId: "getAnd",
+        security: [{ CookieKey: [], HeaderKey: [] }],
+        responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } },
+      },
+    };
+    const authIr = parseOpenApi("auth-authority.openapi.json", JSON.stringify(document));
+    const authDir = mkdtempSync(join(tmpdir(), "lockstep-mcp-auth-"));
+    writeGenerated(authDir, generateSurfaces(authIr).files);
+    for (const name of ["sdk.ts", "mcp.ts"] as const) {
+      const js = ts.transpileModule(readFileSync(join(authDir, name), "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+        fileName: name,
+      }).outputText;
+      writeFileSync(join(authDir, name.replace(".ts", ".js")), js);
+    }
+
+    const seen: Array<{ path: string; authorization?: string; header?: string; cookie?: string }> = [];
+    const api = createServer((req, res) => {
+      seen.push({
+        path: req.url ?? "",
+        authorization: req.headers.authorization,
+        header: req.headers["x-api-key"] as string | undefined,
+        cookie: req.headers.cookie,
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
+    const url = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    const previous = {
+      base: process.env.LOCKSTEP_BASE_URL,
+      query: process.env.LOCKSTEP_AUTH_QUERYKEY,
+      header: process.env.LOCKSTEP_AUTH_HEADERKEY,
+      cookie: process.env.LOCKSTEP_AUTH_COOKIEKEY,
+      legacy: process.env.LOCKSTEP_TOKEN,
+    };
+    process.env.LOCKSTEP_BASE_URL = url;
+    process.env.LOCKSTEP_AUTH_QUERYKEY = "query-secret";
+    process.env.LOCKSTEP_AUTH_HEADERKEY = "header-secret";
+    process.env.LOCKSTEP_AUTH_COOKIEKEY = "cookie-secret";
+    delete process.env.LOCKSTEP_TOKEN;
+    try {
+      const sdk = await import(pathToFileURL(join(authDir, "sdk.js")).href);
+      const Client = sdk[clientClassName(authIr)] as new (options: object) => Record<string, Record<string, () => Promise<unknown>>>;
+      const direct = new Client({
+        baseUrl: url,
+        auth: {
+          QueryKey: { kind: "apiKey", value: "query-secret" },
+          HeaderKey: { kind: "apiKey", value: "header-secret" },
+          CookieKey: { kind: "apiKey", value: "cookie-secret" },
+        },
+      });
+      const mcp = await import(pathToFileURL(join(authDir, "mcp.js")).href) as {
+        catalog: Array<{ resource: string; verb: string; operationId: string }>;
+        execute(code: string): Promise<unknown>;
+      };
+      for (const operationId of ["getQuery", "getAnd"]) {
+        const row = mcp.catalog.find((entry) => entry.operationId === operationId);
+        if (!row) throw new Error(`missing MCP catalog row ${operationId}`);
+        const directValue = await direct[row.resource]![row.verb]!();
+        const mcpValue = await mcp.execute(`async () => client[${JSON.stringify(row.resource)}][${JSON.stringify(row.verb)}]()`);
+        expect(mcpValue).toEqual(directValue);
+      }
+      expect(seen).toEqual([
+        { path: "/query?api_key=query-secret", authorization: undefined, header: undefined, cookie: undefined },
+        { path: "/query?api_key=query-secret", authorization: undefined, header: undefined, cookie: undefined },
+        { path: "/and", authorization: undefined, header: "header-secret", cookie: "session=cookie-secret" },
+        { path: "/and", authorization: undefined, header: "header-secret", cookie: "session=cookie-secret" },
+      ]);
+
+      delete process.env.LOCKSTEP_AUTH_QUERYKEY;
+      delete process.env.LOCKSTEP_AUTH_HEADERKEY;
+      delete process.env.LOCKSTEP_AUTH_COOKIEKEY;
+      process.env.LOCKSTEP_TOKEN = "legacy-only";
+      const legacyDirect = new Client({ baseUrl: url, token: "legacy-only" });
+      const AuthProviderError = sdk.AuthProviderError as abstract new (...args: never[]) => Error;
+
+      // The compatibility token maps onto a single-scheme operation override on both surfaces.
+      const queryRow = mcp.catalog.find((entry) => entry.operationId === "getQuery");
+      if (!queryRow) throw new Error("missing MCP catalog row getQuery");
+      const directQuery = await legacyDirect[queryRow.resource]![queryRow.verb]!();
+      const mcpQuery = await mcp.execute(`async () => client[${JSON.stringify(queryRow.resource)}][${JSON.stringify(queryRow.verb)}]()`);
+      expect(mcpQuery).toEqual(directQuery);
+      expect(seen.slice(-2)).toEqual([
+        { path: "/query?api_key=legacy-only", authorization: undefined, header: undefined, cookie: undefined },
+        { path: "/query?api_key=legacy-only", authorization: undefined, header: undefined, cookie: undefined },
+      ]);
+
+      // An AND requirement of distinct schemes still fails closed with only the legacy token.
+      const andRow = mcp.catalog.find((entry) => entry.operationId === "getAnd");
+      if (!andRow) throw new Error("missing MCP catalog row getAnd");
+      await expect(legacyDirect[andRow.resource]![andRow.verb]!()).rejects.toBeInstanceOf(AuthProviderError);
+      await expect(mcp.execute(`async () => client[${JSON.stringify(andRow.resource)}][${JSON.stringify(andRow.verb)}]()`)).rejects.toThrow(/authentication required/);
+      expect(seen).toHaveLength(6);
+
+      const inherited = mcp.catalog.find((entry) => entry.operationId === "getInherited");
+      if (!inherited) throw new Error("missing MCP catalog row getInherited");
+      const directInherited = await legacyDirect[inherited.resource]![inherited.verb]!();
+      const mcpInherited = await mcp.execute(`async () => client[${JSON.stringify(inherited.resource)}][${JSON.stringify(inherited.verb)}]()`);
+      expect(mcpInherited).toEqual(directInherited);
+      expect(seen.slice(-2)).toEqual([
+        { path: "/inherited", authorization: "Bearer legacy-only", header: undefined, cookie: undefined },
+        { path: "/inherited", authorization: "Bearer legacy-only", header: undefined, cookie: undefined },
+      ]);
+    } finally {
+      const restore = (name: string, value: string | undefined) => value === undefined ? delete process.env[name] : void (process.env[name] = value);
+      restore("LOCKSTEP_BASE_URL", previous.base);
+      restore("LOCKSTEP_AUTH_QUERYKEY", previous.query);
+      restore("LOCKSTEP_AUTH_HEADERKEY", previous.header);
+      restore("LOCKSTEP_AUTH_COOKIEKEY", previous.cookie);
+      restore("LOCKSTEP_TOKEN", previous.legacy);
+      await new Promise<void>((done) => api.close(() => done()));
+    }
+  }, 30_000);
+});
+
+describe("generated MCP worker fetch bridge", () => {
+  it("forwards binary multipart bytes unchanged, agreeing with the direct SDK", async () => {
+    const spec = JSON.stringify({
+      openapi: "3.0.0",
+      info: { title: "Binary Bridge", version: "1" },
+      paths: {
+        "/files": {
+          post: {
+            operationId: "createFile",
+            requestBody: {
+              required: true,
+              content: {
+                "multipart/form-data": {
+                  schema: {
+                    type: "object",
+                    required: ["upload"],
+                    properties: {
+                      upload: { type: "string", format: "binary" },
+                      purpose: { type: "string" },
+                    },
+                  },
+                },
+              },
+            },
+            responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } },
+          },
+        },
+      },
+    });
+    const binaryIr = parseOpenApi("binary-bridge.json", spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-mcp-binary-"));
+    writeGenerated(dir, generateSurfaces(binaryIr).files);
+    for (const name of ["sdk.ts", "mcp.ts"] as const) {
+      const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+        fileName: name,
+      }).outputText;
+      writeFileSync(join(dir, name.replace(".ts", ".js")), js);
+    }
+
+    const bodies: Buffer[] = [];
+    const contentTypes: string[] = [];
+    const api = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      req.on("end", () => {
+        bodies.push(Buffer.concat(chunks));
+        contentTypes.push(String(req.headers["content-type"] ?? ""));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end("{}");
+      });
+    });
+    await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
+    const url = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    const previousBase = process.env.LOCKSTEP_BASE_URL;
+    process.env.LOCKSTEP_BASE_URL = url;
+    try {
+      // Bytes that are invalid UTF-8: a text round-trip replaces them and the diff shows.
+      const payload = [0, 255, 1, 254, 128, 7];
+      const sdk = await import(pathToFileURL(join(dir, "sdk.js")).href);
+      const Upload = sdk.Upload as new (data: Uint8Array, filename: string, contentType?: string) => unknown;
+      const Client = sdk[clientClassName(binaryIr)] as new (o: object) => { files: { create: (body: object) => Promise<unknown> } };
+      const direct = new Client({ baseUrl: url });
+      await direct.files.create({ upload: new Upload(new Uint8Array(payload), "raw.bin", "application/octet-stream"), purpose: "archive" });
+
+      const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as { execute: (code: string) => Promise<unknown> };
+      await mcp.execute(`async () => {
+        const host = client.constructor.constructor("return globalThis")();
+        const blob = new host.Blob([new host.Uint8Array(${JSON.stringify(payload)})], { type: "application/octet-stream" });
+        blob.name = "raw.bin";
+        return client.files.create({ upload: blob, purpose: "archive" });
+      }`);
+
+      expect(bodies).toHaveLength(2);
+      for (const [index, body] of bodies.entries()) {
+        expect(body.includes(Buffer.from(payload)), `request ${index} lost its bytes`).toBe(true);
+        expect(body.toString("latin1")).toContain('filename="raw.bin"');
+        expect(body.toString("latin1")).toContain("archive");
+        expect(contentTypes[index]).toMatch(/^multipart\/form-data; boundary=/);
+      }
+    } finally {
+      if (previousBase === undefined) delete process.env.LOCKSTEP_BASE_URL;
+      else process.env.LOCKSTEP_BASE_URL = previousBase;
+      await new Promise<void>((done) => api.close(() => done()));
+    }
+  }, 20_000);
+});

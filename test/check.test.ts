@@ -410,8 +410,8 @@ paths:
     const sdk = files["sdk.ts"] ?? "";
     const lie = `        const rows = okData as { results?: Record<string, unknown>[] };
         if (Array.isArray(rows.results)) rows.results = rows.results.map(({ label, ...rest }) => rest);
-        return rows as T;`;
-    files["sdk.ts"] = sdk.replace("        return okData as T;", lie);
+        return finish(rows as T);`;
+    files["sdk.ts"] = sdk.replace("        return finish(okData as T);", lie);
     expect(files["sdk.ts"]).not.toBe(sdk);
     const report = await runLocalCheck(ir, { limit: 4, files });
     const claim1 = report.claims.find((row) => row.id === "1");

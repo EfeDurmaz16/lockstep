@@ -59,59 +59,39 @@ describe("opt-in response validation", () => {
     const dir = mkdtempSync(join(tmpdir(), "valpy-"));
     writeGenerated(dir, files);
     const probe = `
-import json, sys, urllib.request
+import httpx, json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 
-class FakeResp:
-    status = 200
-    headers = None
-    def __init__(self, body):
-        self._body = body
-    def read(self):
-        return json.dumps(self._body).encode()
-    def __enter__(self):
-        return self
-    def __exit__(self, *args):
-        return False
-
-class FakeHeaders(dict):
-    def get(self, key, default=None):
-        return {"Content-Type": "application/json"}.get(key, default)
-    def items(self):
-        return [("Content-Type", "application/json")]
+def respond(request):
+    return httpx.Response(200, json=BODY, request=request)
 
 BODY = {"id": "thing_1", "count": "three"}
-def fake_urlopen(request, timeout=None):
-    resp = FakeResp(BODY)
-    resp.headers = FakeHeaders()
-    return resp
-
-urllib.request.urlopen = fake_urlopen
-loose = sdk.VClient("http://stub")
-assert loose.things.get("thing_1")["count"] == "three"
-assert loose.raw.getThing("thing_1")["count"] == "three"
-strict = sdk.VClient("http://stub", validate=True)
-try:
-    strict.things.get("thing_1")
-    print("NO_RAISE")
-except sdk.ValidationError as error:
-    print("RAISED", error.path)
-pydantic_strict = sdk.VClient("http://stub", strict_response_validation=True)
-try:
-    pydantic_strict.things.get("thing_1")
-    print("STRICT_NO_RAISE")
-except sdk.ValidationError:
-    print("STRICT_RAISED_KIT_TYPE")
-# A coercible lie: the default surface hands back "3" untouched like TypeScript,
-# and validate=True rejects it instead of quietly turning it into 3.
-BODY = {"id": "thing_1", "count": "3"}
-print("LOOSE", json.dumps(loose.things.get("thing_1")["count"]))
-try:
-    strict.things.get("thing_1")
-    print("COERCED")
-except sdk.ValidationError as error:
-    print("RAISED", error.path)
+with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+    loose = sdk.VClient("http://stub", http_client=http)
+    assert loose.things.get("thing_1")["count"] == "three"
+    assert loose.raw.getThing("thing_1")["count"] == "three"
+    strict = sdk.VClient("http://stub", validate=True, http_client=http)
+    try:
+        strict.things.get("thing_1")
+        print("NO_RAISE")
+    except sdk.ValidationError as error:
+        print("RAISED", error.path)
+    pydantic_strict = sdk.VClient("http://stub", strict_response_validation=True, http_client=http)
+    try:
+        pydantic_strict.things.get("thing_1")
+        print("STRICT_NO_RAISE")
+    except sdk.ValidationError:
+        print("STRICT_RAISED_KIT_TYPE")
+    # A coercible lie: the default surface hands back "3" untouched like TypeScript,
+    # and validate=True rejects it instead of quietly turning it into 3.
+    BODY = {"id": "thing_1", "count": "3"}
+    print("LOOSE", json.dumps(loose.things.get("thing_1")["count"]))
+    try:
+        strict.things.get("thing_1")
+        print("COERCED")
+    except sdk.ValidationError as error:
+        print("RAISED", error.path)
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);

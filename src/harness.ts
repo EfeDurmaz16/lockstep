@@ -13,6 +13,7 @@ import {
   operationRouteRef,
   operationsOf,
   type ApiIR,
+  type AuthScheme,
   type Operation,
   type Schema,
 } from "./ir.js";
@@ -61,6 +62,9 @@ export interface Step {
 export interface RunOptions {
   baseUrl: string;
   token?: string;
+  /** Credential per declared security scheme name, for operations whose requirement
+   *  ANDs schemes with distinct secrets. `token` remains the single-scheme fallback. */
+  credentials?: Record<string, string>;
   headers?: Record<string, string>;
   callStyle?: CallStyle;
   pythonRuntime?: string;
@@ -284,25 +288,59 @@ function encodeRequestBody(body: unknown, bodyEncoding?: string): string | FormD
   return JSON.stringify(body);
 }
 
-function authHeaders(api: ApiIR, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
+function authSchemesForOperation(api: ApiIR, op: Operation): Array<{ name?: string; scheme: AuthScheme }> {
+  const requirements = op.authRequirements ?? api.authRequirements;
+  if (requirements !== undefined) {
+    // The generated SDK authenticates an optional-auth operation when a credential is
+    // configured, so the HTTP baseline sends the first authenticated alternative too.
+    const alternative = requirements.find((candidate) => candidate.schemes.length);
+    if (!alternative) return [];
+    return alternative.schemes.flatMap((required) => {
+      const scheme = api.authSchemes?.[required.name];
+      return scheme ? [{ name: required.name, scheme }] : [];
+    });
+  }
+  const legacy = api.authScheme ?? { kind: api.auth };
+  return legacy.kind === "none" ? [] : [{ scheme: legacy }];
+}
+
+/** Named credentials shaped for the generated client's auth map. String secrets become
+ *  typed credentials by their declared scheme kind, mirroring the token compatibility rules. */
+function namedAuthConfig(api: ApiIR, options: RunOptions): Record<string, unknown> | undefined {
+  const entries = Object.entries(options.credentials ?? {}).flatMap(([name, value]): Array<[string, unknown]> => {
+    const scheme = api.authSchemes?.[name];
+    if (!scheme || scheme.kind === "none") return [];
+    if (scheme.kind === "basic") {
+      const cut = value.indexOf(":");
+      return [[name, { kind: "basic", username: cut < 0 ? value : value.slice(0, cut), password: cut < 0 ? "" : value.slice(cut + 1) }]];
+    }
+    if (scheme.kind === "apiKey") return [[name, { kind: "apiKey", value }]];
+    return [[name, { kind: "bearer", token: value }]];
+  });
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+function authHeaders(api: ApiIR, op: Operation, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
     "user-agent": "lockstep/0.1",
   };
-  const token = options.token;
-  const auth = api.authScheme ?? { kind: api.auth };
-  if (token) {
+  for (const { name, scheme: auth } of authSchemesForOperation(api, op)) {
+    // An AND requirement may carry distinct secrets per scheme; the single token
+    // stays the fallback so one-credential APIs keep their one knob.
+    const token = (name ? options.credentials?.[name] : undefined) ?? options.token;
+    if (!token) continue;
     if (auth.kind === "apiKey" && auth.in === "query" && auth.name) {
       url.searchParams.set(auth.name, token);
     } else if (auth.kind === "apiKey" && auth.in === "cookie" && auth.name) {
-      headers.cookie = `${auth.name}=${token}`;
+      headers.cookie = [headers.cookie, `${auth.name}=${token}`].filter(Boolean).join("; ");
     } else if (auth.kind === "apiKey" && auth.name) {
       headers[auth.name.toLowerCase()] = token;
     } else if (auth.kind === "basic") {
       const raw = token.includes(":") ? token : `${token}:`;
       headers.authorization = `Basic ${Buffer.from(raw).toString("base64")}`;
-    } else {
-      headers.authorization = `Bearer ${token}`;
+    } else if (auth.kind === "bearer") {
+      headers.authorization = token.includes(" ") ? token : `Bearer ${token}`;
     }
   }
   // A caller header outranks the token here because it outranks it in the generated
@@ -343,7 +381,7 @@ export async function runHttp(
     const gqlQueryVars = Object.fromEntries(Object.entries(step.query ?? {}).filter(([, value]) => value !== undefined));
     const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
     const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
-    const headers = authHeaders(api, options, wireBody !== undefined, url, op.bodyEncoding);
+    const headers = authHeaders(api, op, options, wireBody !== undefined, url, op.bodyEncoding);
     for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
     if (op.cookieParams.length) {
       const cookies = Object.entries(step.cookies ?? {})
@@ -375,7 +413,7 @@ export async function runHttp(
           )
         : undefined,
       body: canonicalBody,
-    }, options.token, op.path);
+    }, requestSecrets(options), op.path);
     try {
       const response = await fetch(wireRequest);
       const text = await response.text();
@@ -464,7 +502,7 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
   }
   // A query apiKey scheme writes the key into url.searchParams, so the headers are built
   // before the URL is read; the other order snapshots a URL no surface ever sends.
-  const headers = authHeaders(api, options, step.body !== undefined, url, op.bodyEncoding);
+  const headers = authHeaders(api, op, options, step.body !== undefined, url, op.bodyEncoding);
   for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
   if (op.bodyEncoding === "multipart") {
     for (const key of Object.keys(headers)) {
@@ -476,13 +514,18 @@ function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTra
     url: url.toString(),
     headers,
     body: step.body,
-  }, options.token, op.path);
+  }, requestSecrets(options), op.path);
 }
 
-function redactRequestTrace(request: RequestTrace, token?: string, pathTemplate?: string): RequestTrace {
+/** Every secret the run may put on the wire: the compatibility token plus named credentials. */
+function requestSecrets(options: RunOptions): string[] {
+  return [options.token, ...Object.values(options.credentials ?? {})].filter((value): value is string => Boolean(value));
+}
+
+function redactRequestTrace(request: RequestTrace, token?: string | string[], pathTemplate?: string): RequestTrace {
   // One redactor for the recorded wire and for the request trace. A second copy is a
   // second answer to "is this a credential", and the weaker copy is the one that leaks.
-  const secrets = token ? [token] : [];
+  const secrets = Array.isArray(token) ? token : token ? [token] : [];
   return {
     ...request,
     url: redactUrl(request.url, secrets, WIRE_COMPARISON_KEY, pathTemplate),
@@ -498,7 +541,7 @@ function resolveClientClass(
   mod: Record<string, unknown>,
   className: string,
   sdkPath: string,
-): new (options: { baseUrl: string; token?: string; headers?: Record<string, string> }) => Record<string, unknown> {
+): new (options: { baseUrl: string; token?: string; auth?: Record<string, unknown>; headers?: Record<string, string> }) => Record<string, unknown> {
   const named = mod[className];
   if (typeof named === "function") return named as never;
   const classes = Object.entries(mod).filter(
@@ -528,7 +571,7 @@ export async function runTs(
     loadable.cleanup();
   }
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
-  const client = new Client({ baseUrl: options.baseUrl, token: options.token, headers: options.headers });
+  const client = new Client({ baseUrl: options.baseUrl, token: options.token, auth: namedAuthConfig(api, options), headers: options.headers });
   const surfacePlan = options.surfacePlan ?? buildSurfacePlan(api);
   const out: Observation[] = [];
   for (const step of steps) {
@@ -552,7 +595,7 @@ export async function runTs(
             );
         if (!op.stream) validateValue(op.success, returned, step.name);
         return returned;
-      }, { secrets: options.token ? [options.token] : [], comparisonKey: WIRE_COMPARISON_KEY, pathTemplate: op.path });
+      }, { secrets: requestSecrets(options), comparisonKey: WIRE_COMPARISON_KEY, pathTemplate: op.path });
       const recorded = client.lastRequest as RequestTrace | undefined;
       const wire = traces[0];
       let walk: PageWalk | undefined;
