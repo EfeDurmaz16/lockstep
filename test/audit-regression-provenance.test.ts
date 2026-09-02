@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -312,7 +312,7 @@ describe("audit regression provenance", () => {
     expect(() => captureRegressionInputs(fx.config)).toThrow(/dynamic Python loading|code-loading Python module/);
   });
 
-  it("redacts configured header values even when their names are not secret-shaped", () => {
+  it("redacts configured headers even when their names are not secret-shaped", () => {
     const fx = fixture();
     const value = "opaque-customer-key-123";
     writeFileSync(fx.configPath, `${readFileSync(fx.configPath, "utf8")}headers:\n  x-customer-key: ${value}\n`);
@@ -321,10 +321,59 @@ describe("audit regression provenance", () => {
     const before = captureRegressionInputs(fx.config);
     const out = join(fx.root, "audit");
     writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, before);
-    expect(readFileSync(join(out, "report.json"), "utf8")).not.toContain(value);
+    const reportText = readFileSync(join(out, "report.json"), "utf8");
+    expect(reportText).not.toContain(value);
+    expect(JSON.parse(reportText)).toMatchObject({
+      mode: "live",
+      findings: [{ id: "F01", class: "client", clientId: "published-ts", scenarioId: "read-widget" }],
+    });
     const trace = readdirSync(join(out, "traces"))[0];
     expect(trace).toBeDefined();
-    expect(readFileSync(join(out, "traces", trace!), "utf8")).not.toContain(value);
+    const traceText = readFileSync(join(out, "traces", trace!), "utf8");
+    expect(traceText).not.toContain(value);
+    expect(JSON.parse(traceText)).toMatchObject({
+      scenarioId: "read-widget",
+      steps: [{ id: "get-widget", operationId: "getWidget" }],
+      report: {
+        oracle: "http",
+        observations: [
+          { surface: "http", stepId: "get-widget", operationId: "getWidget" },
+          { surface: "ts", clientId: "published-ts", stepId: "get-widget", operationId: "getWidget" },
+        ],
+      },
+    });
+    expect(JSON.parse(readFileSync(join(out, "regression-candidates.json"), "utf8"))).toMatchObject({
+      schemaVersion: 1,
+      status: "blocked",
+      assertion: "matches-live-http",
+      cases: [],
+    });
+  });
+
+  it.each(["read-widget", "client"])(
+    "keeps stable identities when a header value equals the control-plane string %s",
+    (value) => {
+      const fx = fixture();
+      writeFileSync(fx.configPath, `${readFileSync(fx.configPath, "utf8")}headers:\n  x-customer-context: ${value}\n`);
+      fx.config.headers = { "x-customer-context": value };
+      const before = captureRegressionInputs(fx.config);
+      const out = join(fx.root, "audit");
+
+      writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, before);
+      expect(JSON.parse(readFileSync(join(out, "report.json"), "utf8"))).toMatchObject({
+        findings: [{ id: "F01", class: "client", clientId: "published-ts", scenarioId: "read-widget" }],
+      });
+      expect(existsSync(join(out, "traces", "read-widget-162c0be6.json"))).toBe(true);
+    },
+  );
+
+  it("fails closed when the token itself is a control-plane identity", () => {
+    const fx = fixture();
+    const out = join(fx.root, "audit");
+
+    expect(() => writeAuditFolder(out, fx.result, SPEC, {}, fx.config, "read-widget"))
+      .toThrow(/redaction overlaps control-plane .*scenarioId/);
+    expect(existsSync(out)).toBe(false);
   });
 
   it("fails closed on missing stable IDs, wire evidence, provenance, and inline credentials", () => {
@@ -464,7 +513,7 @@ describe("audit regression provenance", () => {
     writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, undefined, snapshotError);
     expect(readdirSync(join(out, "traces")).filter((name) => name.endsWith(".json"))).toHaveLength(2);
     const blocked = JSON.parse(readFileSync(join(out, "regression-candidates.json"), "utf8")) as { status: string; reason: string };
-    expect(blocked).toMatchObject({ status: "blocked", reason: expect.stringMatching(/duplicate regression scenario id/) });
+    expect(blocked).toMatchObject({ status: "blocked", reason: expect.stringMatching(/^duplicate scenario id read-widget$/) });
   });
 
   it("matches observations by stable step identity when display names repeat", () => {
@@ -663,6 +712,150 @@ describe("audit regression provenance", () => {
     expect(blocked).toContain("configuration-required");
     expect(blocked).toContain("exit 1");
     expect(blocked).not.toContain("lockstep audit");
+  });
+
+  it("installs the locked Python environment before the regression audit runs", () => {
+    const fx = fixture();
+    const artifact = join(fx.root, "python-env");
+    const lockfile = join(fx.root, "requirements.lock");
+    mkdirSync(artifact, { recursive: true });
+    writeFileSync(lockfile, `example-sdk==1.2.3 --hash=sha256:${"a".repeat(64)}\n`);
+    fx.config.clients!.push({
+      id: "published-py",
+      label: "Published Python 1.2.3",
+      language: "py",
+      path: fx.adapterPath,
+      className: "PublishedClient",
+      kind: "published",
+      version: "1.2.3",
+      pythonRuntime: "3.10",
+      provenance: {
+        ecosystem: "pypi",
+        lockfile,
+        artifact,
+        metadata: join(artifact, "example_sdk-1.2.3.dist-info", "METADATA"),
+        integrity: `sha256:${"a".repeat(64)}`,
+      },
+    });
+    fx.config.regressionCi!.pythonVersion = "3.10.14";
+
+    const workflow = renderAuditRegressionCi(fx.config);
+    expect(workflow).toContain("astral-sh/setup-uv@v6");
+    expect(workflow).toContain('python-version: "3.10.14"');
+    expect(workflow).toContain('rm -rf "python-env"');
+    expect(workflow).toContain(
+      'uv pip install --python "3.10.14" --target "python-env" --require-hashes -r "requirements.lock"',
+    );
+    expect(workflow).not.toContain(fx.root);
+
+    const parsed = parseYaml(workflow) as {
+      jobs: { "live-http": { steps: Array<{ name?: string; run?: string }> } };
+    };
+    const steps = parsed.jobs["live-http"].steps;
+    const install = steps.findIndex((step) => step.run?.includes("uv pip install"));
+    const audit = steps.findIndex((step) => step.run?.includes("audit --config"));
+    expect(steps[install]?.name).toBe("Install the locked Python environment for published-py");
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(install).toBeLessThan(audit);
+
+    fx.config.regressionCi!.pythonVersion = "3.11.9";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/pythonRuntime 3\.10/);
+
+    // An omitted pythonRuntime still executes on the floor, so the workflow may not install
+    // wheels for a different interpreter than the audit runs them on.
+    delete fx.config.clients!.at(-1)!.pythonRuntime;
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/pythonRuntime 3\.9/);
+    fx.config.regressionCi!.pythonVersion = "3.9.18";
+    expect(renderAuditRegressionCi(fx.config)).toContain('uv pip install --python "3.9.18"');
+  });
+
+  it("provisions the package manager the frozen install needs", () => {
+    const fx = fixture();
+    expect(renderAuditRegressionCi(fx.config)).not.toContain("corepack enable");
+    fx.config.regressionCi!.installCommand = "pnpm install --frozen-lockfile";
+    const workflow = renderAuditRegressionCi(fx.config);
+    expect(workflow.indexOf("corepack enable")).toBeLessThan(workflow.indexOf("pnpm install --frozen-lockfile"));
+    fx.config.regressionCi!.installCommand = "bun install --frozen-lockfile";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/supported frozen install/);
+  });
+
+  it("rejects workflow environment names that shadow each other or the config path", () => {
+    const fx = fixture();
+    fx.config.regressionCi!.baseUrlEnv = "LOCKSTEP_TOKEN";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/must differ from the audit tokenEnv/);
+    fx.config.regressionCi!.baseUrlEnv = "LOCKSTEP_CONFIG";
+    expect(() => renderAuditRegressionCi(fx.config)).toThrow(/shadow LOCKSTEP_CONFIG/);
+  });
+
+  it("keeps the core audit bundle when regression CI inputs are malformed", () => {
+    const fx = fixture();
+    fx.config.regressionCi!.installCommand = "npm install";
+    const out = join(fx.root, "audit");
+    writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, captureRegressionInputs(fx.config));
+    expect(existsSync(join(out, "report.json"))).toBe(true);
+    const workflow = readFileSync(join(out, "ci", "lockstep.yml"), "utf8");
+    expect(workflow).toContain("configuration-required");
+    expect(workflow).toContain("supported frozen install");
+    expect(workflow).not.toContain("lockstep audit");
+  });
+
+  it("renders each finding from its own run when display names and causes repeat", () => {
+    const fx = fixture();
+    const secondRun = structuredClone(fx.result.runs[0]!);
+    secondRun.scenarioId = "read-widget-again";
+    secondRun.scenario = "read widget again";
+    for (const observation of secondRun.report.observations) {
+      if (observation.request) observation.request.url = "https://sandbox.example.test/widgets/wid_2";
+    }
+    const secondFinding = structuredClone(fx.result.findings[0]!);
+    secondFinding.id = "F02";
+    secondFinding.scenarioId = "read-widget-again";
+    secondFinding.scenario = "read widget again";
+    fx.result.runs.push(secondRun);
+    fx.result.findings.push(secondFinding);
+    const out = join(fx.root, "audit");
+    writeAuditFolder(out, fx.result, SPEC, {}, fx.config, undefined, undefined, "blocked for this test");
+    expect(readFileSync(join(out, "findings", "f01.md"), "utf8")).toContain("/widgets/wid_1");
+    expect(readFileSync(join(out, "findings", "f02.md"), "utf8")).toContain("/widgets/wid_2");
+  });
+
+  it("redacts configured headers by name and leaves stable identities intact", () => {
+    const fx = fixture();
+    fx.config.headers = { accept: "application/json", "x-api-version": "1" };
+    const http = fx.result.runs[0]!.report.observations[0]!;
+    http.request!.headers = { accept: "application/json", "x-api-version": "1" };
+    http.response!.headers = { "content-type": "application/json" };
+    const out = join(fx.root, "audit");
+    const before = captureRegressionInputs(fx.config);
+    writeAuditFolder(out, fx.result, SPEC, {}, fx.config, "exact-test-token", before);
+
+    const tracePath = join(out, "traces", "read-widget-162c0be6.json");
+    expect(existsSync(tracePath)).toBe(true);
+    const trace = JSON.parse(readFileSync(tracePath, "utf8")) as ScenarioRun;
+    const observed = trace.report.observations[0]!;
+    expect(observed.request!.headers).toEqual({ accept: "[REDACTED]", "x-api-version": "[REDACTED]" });
+    expect(observed.response!.headers).toEqual({ "content-type": "application/json" });
+    expect(trace.scenarioId).toBe("read-widget");
+    expect(observed.stepId).toBe("get-widget");
+
+    const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as {
+      findings: Array<{ id: string; scenarioId: string; stepId: string; expected: { id: string } }>;
+    };
+    expect(report.findings[0]).toMatchObject({
+      id: "F01",
+      scenarioId: "read-widget",
+      stepId: "get-widget",
+      expected: { id: "wid_1" },
+    });
+    expect(existsSync(join(out, "findings", "f01.md"))).toBe(true);
+    expect(readFileSync(join(out, "findings", "f01.md"), "utf8")).toContain("/widgets/wid_1");
+  });
+
+  it("rejects redaction keys that name control-plane fields before any HTTP", async () => {
+    const fx = fixture();
+    await expect(
+      runAudit({ ...fx.config, redactExtraKeys: ["step"] }),
+    ).rejects.toThrow(/redaction key step names a control-plane field/);
   });
 
   it("fails live audit before execution when the independent base URL is missing", async () => {

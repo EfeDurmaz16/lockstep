@@ -48,7 +48,7 @@ describe("lockstep trust", () => {
   });
 
   it("shows trust in default help", () => {
-    expect(formatHelp()).toContain("trust [openapi]");
+    expect(formatHelp()).toContain("trust [spec]");
     expect(formatHelp()).toContain("--registry");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("trust")).toContain("--registry");

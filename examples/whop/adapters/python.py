@@ -1,6 +1,7 @@
 # Thin adapter over the published whop-sdk package.
 # Fern 1.0.14 reads no environment variables. Lockstep passes auth explicitly.
-# The package and HTTP oracle use the same Api-Version-Date pin.
+# whop-sdk 1.0.14 already compiles in this exact Api-Version-Date. The pin keeps HTTP
+# and both clients on one date when a later package moves that default.
 
 from __future__ import annotations
 

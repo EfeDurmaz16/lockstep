@@ -17,6 +17,13 @@ import {
 } from "../src/audit.js";
 import { parseOpenApi } from "../src/parse.js";
 
+function traceFile(out: string, scenario: string): string {
+  const name = readdirSync(join(out, "traces")).find((entry) => entry === `${scenario}.json` || entry.startsWith(`${scenario}-`));
+  if (!name) throw new Error(`no trace for ${scenario} in ${join(out, "traces")}`);
+  return join(out, "traces", name);
+}
+
+
 const SPEC = [
   "openapi: 3.0.3",
   "info: { title: Output Hygiene, version: '1' }",
@@ -119,6 +126,48 @@ describe("audit output hygiene", () => {
     );
 
     expect(() => loadAuditConfig(configPath)).toThrow(/shell-safe environment variable name/);
+  });
+
+  it("rejects scalar redaction key configuration instead of silently disabling it", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-redact-config-"));
+    const specPath = join(root, "openapi.yaml");
+    const configPath = join(root, "lockstep.yaml");
+    writeFileSync(specPath, SPEC);
+    writeFileSync(
+      configPath,
+      [
+        "name: Output Hygiene",
+        "mode: static",
+        "spec: ./openapi.yaml",
+        "redactExtraKeys: email",
+        "",
+      ].join("\n"),
+    );
+
+    expect(() => loadAuditConfig(configPath)).toThrow(/redactExtraKeys must be an array of non-empty strings/);
+  });
+
+  it("does not infer output ownership from legacy-looking filenames", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-legacy-lookalike-"));
+    const specPath = join(root, "openapi.yaml");
+    const out = join(root, "unowned-report");
+    const files = ["report.json", "README.md", "EXECUTIVE.md", "FINDINGS.md", "matrix.md", "keep-user-data.txt"];
+    writeFileSync(specPath, SPEC);
+    mkdirSync(out);
+    for (const name of files) writeFileSync(join(out, name), `unrelated ${name}\n`);
+
+    expect(() =>
+      writeAuditFolder(
+        out,
+        resultOf(specPath),
+        SPEC,
+        {},
+        { name: "Output Hygiene", mode: "static", spec: specPath },
+      )
+    ).toThrow(/no Lockstep ownership marker/);
+    for (const name of files) {
+      expect(readFileSync(join(out, name), "utf8")).toBe(`unrelated ${name}\n`);
+    }
   });
 
   it("keeps the previous bundle and removes staging when a rewrite fails", () => {
@@ -237,5 +286,94 @@ describe("audit output hygiene", () => {
       expect(text, path).not.toContain("acct_private");
       expect(text, path).toContain("[REDACTED]");
     }
+  });
+
+  it("redacts a configured key that names a payload boundary", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-payload-boundary-"));
+    const specPath = join(root, "openapi.yaml");
+    const out = join(root, "out");
+    writeFileSync(specPath, SPEC);
+    const result = resultOf(specPath);
+    result.runs.push({
+      scenario: "boundary",
+      steps: [
+        {
+          operation: "getThing",
+          body: { inner: "STEP_BODY_SECRET" },
+          args: { inner: "ARGS_SECRET" },
+          query: { inner: "STEP_QUERY_SECRET" },
+          headers: { inner: "STEP_HEADER_SECRET" },
+        },
+      ] as never,
+      report: {
+        ok: true,
+        oracle: "http",
+        observations: [
+          {
+            surface: "http",
+            step: "boundary",
+            ok: true,
+            value: { inner: "OBS_VALUE_SECRET" },
+            request: { method: "GET", url: "http://example.test/", headers: {}, body: { inner: "REQ_BODY_SECRET" } },
+            response: { status: 200, headers: {}, body: { inner: "RESP_BODY_SECRET" } },
+          },
+        ],
+        mismatches: [],
+      },
+    } as never);
+
+    writeAuditFolder(out, result, SPEC, {}, {
+      name: "Output Hygiene",
+      mode: "static",
+      spec: specPath,
+      redactExtraKeys: ["body", "args", "query", "headers", "value"],
+    });
+
+    const trace = readFileSync(traceFile(out, "boundary"), "utf8");
+    for (const secret of [
+      "STEP_BODY_SECRET",
+      "ARGS_SECRET",
+      "STEP_QUERY_SECRET",
+      "STEP_HEADER_SECRET",
+      "OBS_VALUE_SECRET",
+      "REQ_BODY_SECRET",
+      "RESP_BODY_SECRET",
+    ]) {
+      expect(trace, secret).not.toContain(secret);
+    }
+    expect(JSON.parse(trace).report.observations).toHaveLength(1);
+  });
+
+  it("redacts a configured key that collides with an audit envelope field", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-audit-envelope-collision-"));
+    const specPath = join(root, "openapi.yaml");
+    const out = join(root, "out");
+    writeFileSync(specPath, SPEC);
+    const result = resultOf(specPath);
+    result.runs.push({
+      scenario: "read account",
+      steps: [],
+      report: {
+        ok: true,
+        oracle: "http",
+        observations: [
+          { surface: "http", step: "read account", ok: true, value: { report: "acct_private" } },
+        ],
+        mismatches: [],
+      },
+    });
+
+    writeAuditFolder(out, result, SPEC, {}, {
+      name: "Output Hygiene",
+      mode: "static",
+      spec: specPath,
+      redactExtraKeys: ["report"],
+    });
+
+    const trace = readFileSync(traceFile(out, "read-account"), "utf8");
+    expect(trace).not.toContain("acct_private");
+    expect(trace).toContain("[REDACTED]");
+    expect(JSON.parse(trace).report.observations).toHaveLength(1);
+    expect(readFileSync(join(out, "EXECUTIVE.md"), "utf8")).toContain("Scenarios: 1");
   });
 });
