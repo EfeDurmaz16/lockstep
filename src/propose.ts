@@ -60,15 +60,33 @@ function lifecycleUpdate(operations: Operation[], get: Operation | undefined): O
   return (get ? updates.find((update) => update.path === get.path) : undefined) ?? updates[0];
 }
 
-function pathArg(param: { name: string; schema: Schema; example?: unknown; default?: unknown }): unknown {
-  const scalar = param.schema.kind === "union"
-    ? param.schema.variants.find((variant) =>
-        variant.kind === "string" || variant.kind === "integer" || variant.kind === "number" || variant.kind === "boolean",
-      )
-    : param.schema;
-  if (scalar?.kind === "integer" || scalar?.kind === "number") return 1;
-  if (scalar?.kind === "boolean") return true;
-  return `${param.name}_1`;
+/** A synthetic path argument the schema actually accepts, or undefined when no
+ * guess fits. Returning undefined is the point: the completion pass then writes a
+ * TODO marker and flags the param as needing a human, instead of handing
+ * scenarioInputGaps a value it will reject as invalid. */
+function pathArg(
+  param: Operation["pathParams"][number],
+  schemas: Record<string, Schema>,
+): string | number | boolean | undefined {
+  for (const guess of [`${param.name}_1`, 1, true]) {
+    const normalized = normalizedParamValue(param.schema, guess, schemas);
+    if (normalized !== undefined) return normalized;
+  }
+  return undefined;
+}
+
+/** An id the reference server cannot have seeded, in whichever shape the path
+ * param declares. Undefined when the schema admits no such value (an enum of
+ * real ids, a boolean), in which case there is no honest 404 to propose. */
+function missingIdArg(
+  param: Operation["pathParams"][number],
+  schemas: Record<string, Schema>,
+): string | number | boolean | undefined {
+  for (const guess of ["00000000-0000-4000-8000-000000000000", "lockstep-missing-id", 999999999]) {
+    const normalized = normalizedParamValue(param.schema, guess, schemas);
+    if (normalized !== undefined) return normalized;
+  }
+  return undefined;
 }
 
 function isTodoArg(value: unknown): boolean {
@@ -77,10 +95,6 @@ function isTodoArg(value: unknown): boolean {
 
 function inputRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function todoValue(path: string): string {
-  return `TODO_${path.split(".").at(-1) ?? "value"}`;
 }
 
 function schemaNullable(schema: Schema, schemas: Record<string, Schema>): boolean {
@@ -299,7 +313,9 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
         args[param.name] = raw;
         generatedNeeds.add(`path.${param.name}`);
       } else {
-        args[param.name] = normalizedDeclaredParam(param, ir.schemas) ?? pathArg(param);
+        args[param.name] = normalizedDeclaredParam(param, ir.schemas)
+          ?? pathArg(param, ir.schemas)
+          ?? `TODO_${param.name}`;
         if (isTodoArg(args[param.name])) generatedNeeds.add(`path.${param.name}`);
       }
     }
@@ -333,7 +349,7 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
           values[key] = location === "header" ? String(normalizedDeclared) : normalizedDeclared;
           continue;
         }
-        values[key] = existing ?? todoValue(marker);
+        values[key] = existing ?? `TODO_${param.name}`;
         generatedNeeds.add(marker);
       }
       return Object.keys(values).length ? values : undefined;
@@ -343,7 +359,9 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
     next.headers = completeParams(op.headerParams, "header", step.headers) as ScenarioStep["headers"];
     next.cookies = completeParams(op.cookieParams, "cookie", step.cookies) as ScenarioStep["cookies"];
 
-    if (op.body && (op.bodyRequired || step.body !== undefined)) {
+    // bodyRequired answers "must the caller supply a body", not "should we send
+    // one": a synthesized scenario exercises the body whenever the op models one.
+    if (op.body) {
       const completed = completeBody(op.body, step.body, ir.schemas);
       next.body = completed.value;
       for (const need of completed.needs) generatedNeeds.add(need);
@@ -641,8 +659,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       }
     }
 
-    if (get && get.errorStatuses.includes(404) && get.pathParams.length === 1) {
-      const idField = get.pathParams[0]?.name ?? "id";
+    const missingIdParam = get && get.errorStatuses.includes(404) && get.pathParams.length === 1
+      ? get.pathParams[0]
+      : undefined;
+    // The sentinel has to typecheck against the param schema, or the completion pass
+    // normalizes it away and the 404 gate silently addresses a record that exists.
+    const missingId = missingIdParam ? missingIdArg(missingIdParam, ir.schemas) : undefined;
+    if (get && missingIdParam && missingId !== undefined) {
       out.push(candidate({
         name: `missing-${resource.singular}`,
         rank: 24,
@@ -653,7 +676,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           {
             operation: operationRef(ir, get),
             name: `missing ${resource.singular}`,
-            args: { [idField]: "00000000-0000-4000-8000-000000000000" },
+            args: { [missingIdParam.name]: missingId },
             expect: { status: 404 },
           },
         ],
@@ -794,13 +817,10 @@ function paginationScenario(
   core: number,
   operation: string,
 ): ProposedScenario {
+  // The pager supplies its own page/cursor/limit values, so a required paging query
+  // param is never a human input. Whatever else the list operation requires is still
+  // flagged by the completion pass, so needsHuman stays empty here.
   const paging = list.pagination!;
-  const syntheticNeeds = paging.location === "body"
-    ? []
-    : list.queryParams
-        .filter((param) => param.required)
-        .filter((param) => param.name === paging.param || param.name === paging.limitParam)
-        .map((param) => `query.${param.name}`);
   // Never invent an undeclared `limit` query parameter. The raw compatibility
   // client used to forward it, while the semantic SDK correctly exposes only
   // modeled inputs, which made generated-vs-HTTP checks disagree by construction.
@@ -815,7 +835,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: syntheticNeeds,
+      needsHuman: [],
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -840,7 +860,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: syntheticNeeds,
+      needsHuman: [],
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -886,7 +906,7 @@ function paginationScenario(
     return candidate({
       name: `list-${resource.name}-page-2`,
       rank: 21 - core,
-      needsHuman: syntheticNeeds,
+      needsHuman: [],
       reason: "pagination",
       ignore: ["id", "created_at"],
       atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],
@@ -903,7 +923,7 @@ function paginationScenario(
   return candidate({
     name: `list-${resource.name}-page-2`,
     rank: 21 - core,
-    needsHuman: syntheticNeeds,
+    needsHuman: [],
     reason: "pagination",
     ignore: ["id", "created_at"],
     atoms: [`resource:${resource.name}`, "feature:pagination", "kind:list", `pagination:${paging.style}`],

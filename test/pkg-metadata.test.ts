@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,12 +11,20 @@ import { pythonArgv } from "../src/python-floor.js";
 import { canonicalIrSha256 } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
+import { verifyPythonWheel } from "../src/publish.js";
 
 const harborPath = resolve("examples/harbor/openapi.yaml");
 
 function harborFiles() {
   const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
   return { ir, files: generateSurfaces(ir).files };
+}
+
+/** The import package the kit ships under src/, read from the emitted layout. */
+function pythonImportOf(files: Record<string, string>): string {
+  const init = Object.keys(files).find((name) => /^src\/[^/]+\/__init__\.py$/.test(name));
+  if (!init) throw new Error("kit has no src/<import>/__init__.py");
+  return init.split("/")[1] ?? "";
 }
 
 function packAndInstall(files: Record<string, string>): { consumer: string; packageName: string; packed: string[] } {
@@ -37,7 +45,7 @@ function packAndInstall(files: Record<string, string>): { consumer: string; pack
   return { consumer, packageName: pkg.name, packed: (result[0]?.files ?? []).map((row) => row.path).sort() };
 }
 
-function runOwnedQuickstart(files: Record<string, string>): ReturnType<typeof spawnSync> {
+function runOwnedQuickstart(files: Record<string, string>): SpawnSyncReturns<string> {
   const root = mkdtempSync(join(tmpdir(), "lockstep-owned-quickstart-"));
   writeGenerated(root, files);
   return spawnSync(process.execPath, [join(root, "quickstart.mjs"), "--check"], {
@@ -71,6 +79,8 @@ describe("artifact delivery metadata", () => {
     expect(pkg.files).not.toContain("sdk.py");
     expect(pkg.sideEffects).toBe(false);
     expect(pkg.engines?.node).toBe(">=22");
+    expect(pkg.files).toContain("dist");
+    expect(pkg.files).not.toContain("sdk");
     expect(pkg.devDependencies).toEqual({ "@types/node": "24.13.3", pyright: "1.1.411", typescript: ts.version });
     expect(files["dist/sdk.mjs"]).toContain("export class");
     expect(files["dist/sdk.cjs"]).toContain("exports.");
@@ -80,11 +90,28 @@ describe("artifact delivery metadata", () => {
     expect(Object.entries(files).find(([name]) => name.startsWith("bin/"))?.[1]).toMatch(/^#!\/usr\/bin\/env node/);
     expect(files["pyproject.toml"]).toContain('requires = ["hatchling==1.27.0"]');
     expect(files["pyproject.toml"]).toContain('build-backend = "hatchling.build"');
-    const pythonInit = Object.keys(files).find((name) => /^src\/[^/]+\/__init__\.py$/.test(name));
-    expect(pythonInit).toBeTruthy();
-    expect(files[pythonInit?.replace(/__init__\.py$/, "py.typed") ?? ""]).toBe("");
-    expect(files["README.md"]).toContain(`from ${(pythonInit ?? "").split("/")[1]} import`);
+    const pythonImport = pythonImportOf(files);
+    expect(files["py.typed"]).toBeUndefined();
+    expect(files["sdk/__init__.py"]).toBeUndefined();
+    expect(files[`src/${pythonImport}/__init__.py`]).toBe(files["sdk.py"]);
+    expect(files[`src/${pythonImport}/py.typed`]).toBe("");
+    expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
+    expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
+    expect(files["README.md"]).toContain(`from ${pythonImport} import`);
+    expect(files["README.md"]).not.toContain("from sdk import");
+    expect(files["README.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
+    expect(files["README.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).not.toMatch(/\btsx\b/i);
+    expect(files["cli.ts"]).toContain('from "./sdk.ts"');
+    // The contract is that every surface reaches the SDK by a relative path inside this
+    // folder, not that it uses a static import. Code mode loads the SDK inside its worker,
+    // so it names the same path as a URL.
+    expect(files["mcp.ts"]).toContain('"./sdk.ts"');
+    expect(files["cli.ts"]).not.toContain('from "./sdk.js"');
+    expect(files["mcp.ts"]).not.toContain('from "./sdk.js"');
+    expect(files["README.md"]).not.toContain('from "./sdk.js"');
     expect(files["quickstart.mjs"]).toContain(`from ${JSON.stringify(pkg.name)}`);
     expect(files["quickstart.py"]).toContain("with ");
     expect(files["quickstart_async.py"]).toContain("async with ");
@@ -94,6 +121,44 @@ describe("artifact delivery metadata", () => {
     expect(files["README.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
   });
 
+  it("builds a wheel whose typed sdk package is the verified source", () => {
+    const { files } = harborFiles();
+    const pythonImport = pythonImportOf(files);
+    const root = mkdtempSync(join(tmpdir(), "lockstep-wheel-"));
+    const dist = join(root, "dist");
+    writeGenerated(root, files);
+    const build = spawnSync("uv", ["build", "--wheel", "--clear", "--python", "3.9", "--out-dir", dist, root], {
+      encoding: "utf8",
+    });
+    expect(build.status, build.stderr).toBe(0);
+    const wheels = readdirSync(dist).filter((name) => name.endsWith(".whl"));
+    expect(wheels).toHaveLength(1);
+    const wheel = join(dist, wheels[0] ?? "");
+    expect(verifyPythonWheel(root, wheel)).toEqual([]);
+    expect(verifyPythonWheel(root, wheel, { command: "/definitely/missing/python", args: [] })).toEqual([
+      expect.stringMatching(/could not inspect .*ENOENT/),
+    ]);
+    const imported = spawnSync(
+      "uv",
+      [
+        "run",
+        "--isolated",
+        "--no-project",
+        "--python",
+        "3.9",
+        "--with",
+        wheel,
+        "python",
+        "-I",
+        "-c",
+        `import importlib.resources, ${pythonImport}; print(importlib.resources.files(${JSON.stringify(pythonImport)}).joinpath('py.typed').is_file(), ${pythonImport}.__file__)`,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(imported.status, imported.stderr).toBe(0);
+    expect(imported.stdout).toMatch(new RegExp(`^True .*${pythonImport}/__init__\\.py`, "m"));
+  }, 60_000);
+
   it("passes PKG-01 through PKG-08 on a generated Harbor kit", () => {
     const { files } = harborFiles();
     const root = mkdtempSync(join(tmpdir(), "lockstep-pkg-"));
@@ -102,6 +167,19 @@ describe("artifact delivery metadata", () => {
     expect(pkg.map((row) => row.id).sort()).toEqual(["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-05", "PKG-06", "PKG-07", "PKG-08"]);
     expect(pkg.filter((row) => row.status !== "pass").map((row) => `${row.id} ${row.status} ${row.detail}`)).toEqual([]);
     expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("dual ESM and CJS compiled exports");
+  });
+
+  it("scores PKG-05 only from the py.typed inside the declared import package", () => {
+    const { files } = harborFiles();
+    const pythonImport = pythonImportOf(files);
+    const root = mkdtempSync(join(tmpdir(), "lockstep-pkg-pytyped-"));
+    writeGenerated(root, files);
+    expect(scoreDirectory(root, { house: true }).results.find((row) => row.id === "PKG-05")).toMatchObject({ status: "pass", detail: `src/${pythonImport}/py.typed` });
+    const stray = mkdtempSync(join(tmpdir(), "lockstep-pkg-stray-"));
+    delete files[`src/${pythonImport}/py.typed`];
+    files["py.typed"] = "";
+    writeGenerated(stray, files);
+    expect(scoreDirectory(stray, { house: true }).results.find((row) => row.id === "PKG-05")).toMatchObject({ status: "fail" });
   });
 
   it("rejects a source-only root export", () => {
@@ -151,7 +229,7 @@ describe("artifact delivery metadata", () => {
     const result = spawnSync(python.command, [...python.args, "-c", `from harbor_one import ${clientClassName(a)}\nfrom harbor_two import ${clientClassName(b)}\nprint(${clientClassName(a)}.__name__ + ":" + ${clientClassName(b)}.__name__)`], {
       cwd: join(root, "consumer"), encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache", PYTHONPATH: join(root, "src") },
     });
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, String(result.stderr)).toBe(0);
     expect(result.stdout.trim()).toBe(`${clientClassName(a)}:${clientClassName(b)}`);
   });
 
@@ -172,7 +250,7 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.py"]).toContain('"Basic": BasicAuth("lockstep-check")');
     expect(files["quickstart.py"]).toContain('"Key": ApiKeyAuth("lockstep-check")');
     const result = runOwnedQuickstart(files);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, String(result.stderr)).toBe(0);
   });
 
   it("uses a fixed non-secret token for legacy IR quickstart checks", () => {
@@ -187,6 +265,6 @@ describe("artifact delivery metadata", () => {
     expect(files["quickstart.mjs"]).toContain('"lockstep-check"');
     expect(files["quickstart.py"]).toContain('"lockstep-check"');
     const result = runOwnedQuickstart(files);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, String(result.stderr)).toBe(0);
   });
 });

@@ -43,6 +43,25 @@ function simpleSpec(responseSchema: object, mediaType = "application/json"): str
   });
 }
 
+function multipleStreamsSpec(): string {
+  const response = {
+    "200": {
+      description: "events",
+      content: { "text/event-stream": { schema: { type: "string" } } },
+    },
+  };
+  return JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Multiple Streams", version: "1" },
+    paths: {
+      "/widgets/events": {
+        get: { operationId: "listWidgetEvents", responses: response },
+        post: { operationId: "createWidgetEventStream", responses: response },
+      },
+    },
+  });
+}
+
 function ergonomicSpec(): string {
   const response = {
     "200": {
@@ -346,6 +365,20 @@ describe("public SDK quality surface", () => {
     });
   });
 
+  it("refuses a manifest that silently omits planned operations", () => {
+    const { api, files } = harbor();
+    const plan = buildSurfacePlan(api);
+    const manifest = inspectTypeScriptPublicSurface(api, files, plan);
+    expect(comparePublicSurfaceManifest(api, manifest, plan)).toEqual({ ok: true, mismatches: [] });
+
+    const truncated = { ...manifest, operations: manifest.operations.slice(1) };
+    expect(comparePublicSurfaceManifest(api, truncated, plan).mismatches).toContainEqual(expect.objectContaining({
+      code: "manifest.operation-count",
+      expected: manifest.operations.length,
+      actual: manifest.operations.length - 1,
+    }));
+  });
+
   it("reads Python annotations with ast and rejects sync-async drift from the branded artifact", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
@@ -632,7 +665,7 @@ describe("public SDK quality surface", () => {
     const pyChanged = block.replace(
       `def ${target.semantic.py.method}(self, id: str, *,`,
       `def ${target.semantic.py.method}(self, id: int, *,`,
-    ).replace(" -> CustomersGetResponseModel:", " -> bool:");
+    ).replace(" -> Union[Customer, CustomersGetResponseModel]:", " -> bool:");
     expect(pyChanged).not.toBe(block);
     const pyManifest = inspectPythonPublicSurface(api, {
       ...files,
@@ -669,7 +702,7 @@ describe("public SDK quality surface", () => {
     const pyWidened = block.replace(
       `def ${target.semantic.py.method}(self, id: str, *,`,
       `def ${target.semantic.py.method}(self, id: Union[str, int], *,`,
-    ).replace(" -> CustomersGetResponseModel:", " -> Union[CustomersGetResponseModel, int]:");
+    ).replace(" -> Union[Customer, CustomersGetResponseModel]:", " -> Union[Customer, CustomersGetResponseModel, int]:");
     expect(pyWidened).not.toBe(block);
     const pyManifest = inspectPythonPublicSurface(api, {
       ...files,
@@ -698,7 +731,7 @@ describe("public SDK quality surface", () => {
       `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`,
     ].find((candidate) => source.includes(candidate));
     expect(assignment).toBeTruthy();
-    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment, "") }, plan);
+    const unwired = inspectPythonPublicSurface(api, { ...files, [artifact]: source.replace(assignment!, "") }, plan);
     const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
 
@@ -802,6 +835,37 @@ describe("public SDK quality surface", () => {
       expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
         language: "python",
         operationRef: "listWidgets",
+        code: "stream",
+      }));
+    }
+  });
+
+  it("expects per-operation Python stream helpers when a resource carries multiple streams", () => {
+    const api = parseOpenApi("multiple-streams.json", multipleStreamsSpec());
+    const files = generateSurfaces(api).files;
+    const manifest = inspectPythonPublicSurface(api, files);
+    const mismatches = comparePublicSurfaceManifest(api, manifest).mismatches;
+
+    expect(manifest.operations).toHaveLength(2);
+    expect(inspectTypeScriptPublicSurface(api, files).operations.map((operation) => operation.capabilities.stream.coordinates))
+      .toEqual([
+        ["client.widgetsEvents.createStream", "client.widgetsEvents.createIterate"],
+        ["client.widgetsEvents.listStream", "client.widgetsEvents.listIterate"],
+      ]);
+    for (const operation of manifest.operations) {
+      const method = operation.operationRef === "listWidgetEvents" ? "list" : "create";
+      expect(operation.capabilities.stream).toEqual({
+        present: false,
+        coordinates: [
+          `client.widgets_events.${method}_stream`,
+          `client.widgets_events.${method}_iterate`,
+          `asyncClient.widgets_events.${method}_stream`,
+          `asyncClient.widgets_events.${method}_iterate`,
+        ],
+      });
+      expect(mismatches).toContainEqual(expect.objectContaining({
+        language: "python",
+        operationRef: operation.operationRef,
         code: "stream",
       }));
     }

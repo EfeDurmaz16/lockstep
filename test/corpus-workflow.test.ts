@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("corpus workflow authority", () => {
@@ -30,5 +33,51 @@ describe("corpus workflow authority", () => {
     expect(workflow).not.toContain("--min-clean");
     expect(workflow).not.toContain("baseline.json");
     expect(workflow).toContain("if: always()");
+  });
+
+  it("still prints the evidence report when the corpus step fails under the Actions default shell", () => {
+    const workflow = readFileSync(".github/workflows/corpus.yml", "utf8");
+    // Collect every `run:` body (one-line or block scalar) that invokes a corpus
+    // script and redirects its JSON report: fetch, the two shard steps, and the
+    // two aggregate steps.
+    const lines = workflow.split("\n");
+    const bodies: string[] = [];
+    const indentOf = (line: string) => line.length - line.trimStart().length;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i] ?? "";
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("run: ")) continue;
+      const indent = indentOf(line);
+      if (trimmed === "run: |") {
+        const block: string[] = [];
+        for (let next = lines[i + 1]; next !== undefined && (next.trim() === "" || indentOf(next) > indent); next = lines[i + 1]) {
+          i += 1;
+          block.push(next.trim());
+        }
+        bodies.push(block.join("\n"));
+      } else {
+        bodies.push(trimmed.slice("run: ".length));
+      }
+    }
+    const steps = bodies
+      .filter((body) => body.includes("pnpm corpus:"))
+      .map((body) => body.replaceAll("${{ matrix.shard }}", "1"));
+    expect(steps).toHaveLength(5);
+
+    const bin = mkdtempSync(join(tmpdir(), "corpus-workflow-"));
+    const stub = join(bin, "pnpm");
+    writeFileSync(stub, '#!/bin/sh\necho "EVIDENCE FOR $*"\nexit 1\n');
+    chmodSync(stub, 0o755);
+
+    for (const step of steps) {
+      // The Actions default shell is `bash -e {0}`, which aborts the step at the
+      // first failing command unless the failure is caught.
+      const result = spawnSync("bash", ["-e", "-c", step], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}`, RUNNER_TEMP: bin },
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("EVIDENCE FOR");
+    }
   });
 });

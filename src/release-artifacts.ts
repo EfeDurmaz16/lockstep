@@ -26,7 +26,7 @@ function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   return `{${Object.entries(value as Record<string, unknown>)
     .filter(([, item]) => item !== undefined)
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
     .join(",")}}`;
 }
@@ -43,11 +43,17 @@ function sdistDistribution(value: string): string {
   return value.replace(/[-_.]+/g, "_");
 }
 
+const PORTABLE_PACKAGE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(alpha|beta|pre|preview|rc)\.(0|[1-9]\d*))?$/;
+
+export function isPortablePackageVersion(version: string): boolean {
+  return PORTABLE_PACKAGE_VERSION.test(version);
+}
+
 /** Hatch/packaging normalizes common SemVer prereleases in archive paths.
  * Unknown prerelease labels and build metadata are rejected because guessing
  * their PEP 440 form would make an exact archive manifest untrustworthy. */
 export function pythonArchiveVersion(version: string): string {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|pre|preview|rc)\.(\d+))?$/.exec(version);
+  const match = PORTABLE_PACKAGE_VERSION.exec(version);
   if (!match) throw new Error(`version ${version} has no supported deterministic Python archive form`);
   const base = `${match[1]}.${match[2]}.${match[3]}`;
   if (!match[4]) return base;
@@ -110,6 +116,17 @@ export function renderChangelog(api: ApiIR, version: string): string {
   return `# Changelog\n\n## [${version}]\n\n- Generated ${api.name} SDK release.\n- ${operations} operations across ${api.resources.length} resources.\n`;
 }
 
+/** Digest of every generated file except the two manifests. The IR hash binds
+ * the model; this binds the bytes, so a polish or overlay change cannot ship
+ * under a version whose bytes were already published. */
+export function generatedFilesSha256(files: Record<string, string>): string {
+  const hash = createHash("sha256");
+  for (const path of Object.keys(files).filter((path) => path !== "artifact-manifest.json" && path !== "release-manifest.json").sort()) {
+    hash.update(path).update("\0").update(sha256(files[path] ?? "")).update("\n");
+  }
+  return hash.digest("hex");
+}
+
 /** Build the exact package member contract before either archive exists. Paths
  * are derived only from the IR-derived file map and package identity. */
 export function renderReleaseManifest(
@@ -122,6 +139,7 @@ export function renderReleaseManifest(
     format: 1,
     version,
     irSha256: canonicalIrSha256(api),
+    generatedSha256: generatedFilesSha256(files),
     npm: { name: names.npm, bin: names.npmBin, files: npmFiles(files) },
     python: {
       distribution: names.pythonDistribution,
