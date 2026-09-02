@@ -130,6 +130,94 @@ paths:
                   name: { type: string }
 `;
 
+const SINGULAR_SPEC = `openapi: 3.1.0
+info: { title: Current User, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /user:
+    get:
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+`;
+
+// The response shape declares a collection, but does not require its envelope field.
+// An oracle that returns a differently named field must still be compared as a collection.
+const OPTIONAL_COLLECTION_SPEC = `openapi: 3.1.0
+info: { title: Optional Collection, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+`;
+
+function manyGetSpec(count: number): string {
+  const paths = Object.fromEntries(
+    Array.from({ length: count }, (_, index) => {
+      const number = index + 1;
+      return [
+        `/reads/${number}`,
+        {
+          get: {
+            operationId: `getRead${number}`,
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["id", "name"],
+                      properties: {
+                        id: { type: "string" },
+                        name: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ];
+    }),
+  );
+  return JSON.stringify({
+    openapi: "3.1.0",
+    info: { title: "Many Reads", version: "1" },
+    servers: [{ url: "http://127.0.0.1" }],
+    paths,
+  });
+}
+
 const servers: Server[] = [];
 
 afterEach(async () => {
@@ -220,6 +308,167 @@ describe("oracle conformance mode", () => {
     expect(report.votes.every((vote) => vote.ok)).toBe(true);
     expect(report.votes.some((vote) => vote.operationId.includes("listWidgets"))).toBe(true);
   }, 40_000);
+
+  it("does not count an authentication failure as covered", async () => {
+    const ir = parseOpenApi("current-user", SINGULAR_SPEC);
+    const oracleUrl = await listen(() => ({ status: 401, body: { error: "unauthorized" } }));
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    expect(report.covered).toBe(0);
+    expect(report.gaps).toEqual([expect.objectContaining({ status: 401, reason: "HTTP 401" })]);
+    expect(report.votes).toEqual([]);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+  });
+
+  it("does not claim reference equality for a singular param-free GET", async () => {
+    const ir = parseOpenApi("current-user", SINGULAR_SPEC);
+    const oracleUrl = await listen((path) => path === "/user"
+      ? { status: 200, body: { id: "upstream-user", name: "Upstream" } }
+      : { status: 404 });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    expect(report.covered).toBe(1);
+    expect(report.claims[0]?.ok).toBe(true);
+    expect(report.claims[1]?.ok).toBe(false);
+    expect(report.ok).toBe(false);
+    expect(report.votes).toEqual([expect.objectContaining({ ok: true })]);
+    expect(report.claims[1]?.detail).toContain("no comparable generated-reference read");
+    // Nothing disagreed, so this is unproven rather than broken, and the reason is printed.
+    expect(report.findings).toBe(0);
+    expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
+    expect(report.lines.join("\n")).toContain("equality was not proven");
+    expect(report.lines.join("\n")).toContain("0 collection, 1 singular, 0 seeded by id");
+  }, 40_000);
+
+  it("uses the authored collection shape when the oracle renames the envelope", async () => {
+    const ir = parseOpenApi("optional-collection", OPTIONAL_COLLECTION_SPEC);
+    const oracleUrl = await listen((path) => path === "/things"
+      ? { status: 200, body: { data: [{ id: "upstream-1", name: "Upstream" }] } }
+      : { status: 404 });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    expect(report.covered).toBe(1);
+    expect(report.inconclusive).toBe(false);
+    expect(report.claims[0]?.ok).toBe(true);
+    expect(report.claims[1]?.ok).toBe(false);
+    expect(report.ok).toBe(false);
+    expect(report.votes).toEqual([
+      expect.objectContaining({ ok: false, attribution: "reference-server" }),
+    ]);
+    expect(report.findings).toBe(1);
+    expect(report.lines.join("\n")).toContain("Result: FAIL");
+    expect(report.lines.join("\n")).toContain("1 collection, 0 singular, 0 seeded by id");
+  }, 40_000);
+
+  it("fails the reference claim when every declared collection comparison abstains", async () => {
+    const ir = parseOpenApi("optional-collection", OPTIONAL_COLLECTION_SPEC);
+    const oracleUrl = await listen((path) => path === "/things"
+      ? { status: 200, body: { items: [] } }
+      : { status: 404 });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
+
+    expect(report.covered).toBe(1);
+    expect(report.inconclusive).toBe(false);
+    expect(report.claims[0]?.ok).toBe(true);
+    expect(report.claims[1]).toEqual(expect.objectContaining({ ok: false }));
+    expect(report.claims[1]?.detail).toContain("no reference comparison");
+    expect(report.ok).toBe(false);
+    expect(report.findings).toBe(0);
+    expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
+  }, 40_000);
+
+  it("caps discovery and voting at the requested operation limit", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    const { widgets, gadgets } = await captureReference();
+    const requests: string[] = [];
+    const oracleUrl = await listen((path) => {
+      requests.push(path);
+      if (path === "/widgets") return { status: 200, body: widgets };
+      if (path === "/gadgets") return { status: 200, body: gadgets };
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 1 });
+
+    expect(report.covered).toBe(1);
+    expect(report.votes).toHaveLength(1);
+    expect(report.unprobed).toEqual([
+      expect.objectContaining({ reason: "limit" }),
+    ]);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    const probed = new Set(requests.filter((path) => path === "/widgets" || path === "/gadgets"));
+    expect(probed.size).toBe(1);
+  }, 40_000);
+
+  it("shares the operation limit with seeded by-id discovery", async () => {
+    const ir = parseOpenApi("things", SEED_SPEC);
+    const thing = { id: "t1", name: "widget" };
+    const requests: string[] = [];
+    const oracleUrl = await listen((path) => {
+      requests.push(path);
+      if (path === "/things") return { status: 200, body: { items: [thing] } };
+      if (path === "/things/t1") return { status: 200, body: thing };
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 1 });
+
+    expect(report.covered).toBe(1);
+    expect(report.votes).toHaveLength(1);
+    expect(report.unprobed).toEqual([
+      expect.objectContaining({ operationId: expect.stringContaining("getThing"), reason: "limit" }),
+    ]);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+    expect(report.votes.some((vote) => vote.operationId.includes("getThing"))).toBe(false);
+    expect(requests).toContain("/things");
+    expect(requests).not.toContain("/things/t1");
+  }, 40_000);
+
+  it("accounts for every eligible GET omitted by the operation limit", async () => {
+    const ir = parseOpenApi("many-reads", manyGetSpec(25));
+    const requests: string[] = [];
+    const oracleUrl = await listen((path) => {
+      requests.push(path);
+      const match = /^\/reads\/(\d+)$/.exec(path);
+      return match
+        ? { status: 200, body: { id: `read-${match[1]}`, name: `Read ${match[1]}` } }
+        : { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 20 });
+
+    const probed = new Set(requests.filter((path) => path.startsWith("/reads/")));
+    expect(probed.size).toBe(20);
+    expect(report.covered).toBe(20);
+    expect(report.gaps).toHaveLength(0);
+    expect(report.unprobed).toHaveLength(5);
+    expect(report.unprobed.map((row) => row.operationId)).toEqual([
+      expect.stringContaining("getRead21"),
+      expect.stringContaining("getRead22"),
+      expect.stringContaining("getRead23"),
+      expect.stringContaining("getRead24"),
+      expect.stringContaining("getRead25"),
+    ]);
+    expect(report.inconclusive).toBe(true);
+    expect(report.ok).toBe(false);
+    expect(report.claims.every((claim) => !claim.ok)).toBe(true);
+    expect(report.lines.join("\n")).toContain("5 unprobed by limit");
+    expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
+  }, 60_000);
+
+  it("rejects an invalid operation limit before contacting the oracle", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    await expect(runOracleCheck(ir, "http://127.0.0.1:1", { limit: 0 })).rejects.toThrow(/positive integer/);
+    await expect(runOracleCheck(ir, "http://127.0.0.1:1", { limit: Number.NaN })).rejects.toThrow(/positive integer/);
+  });
 
   it("fails loudly when the oracle is unreachable rather than passing green", async () => {
     const ir = parseOpenApi("parts", SPEC);
@@ -329,10 +578,14 @@ describe("oracle conformance mode", () => {
 
     const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
 
-    // Both the collection and the seeded by-id read are covered and the run is green.
+    // Both reads are covered and the clients agree. The independent data stores have
+    // different collection populations, so the reference equality claim stays unproven.
     expect(report.covered).toBe(2);
     expect(report.gaps).toHaveLength(0);
-    expect(report.ok).toBe(true);
+    expect(report.claims[0]?.ok).toBe(true);
+    expect(report.claims[1]?.ok).toBe(false);
+    expect(report.claims[1]?.detail).toContain("no reference comparison");
+    expect(report.ok).toBe(false);
     const byId = report.votes.find((vote) => vote.operationId.includes("getThing"));
     expect(byId?.ok).toBe(true);
     const list = report.votes.find((vote) => vote.operationId.includes("listThings"));

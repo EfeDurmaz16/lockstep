@@ -121,8 +121,8 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [spec] [--limit N]
-lockstep check [spec] --against <url> [--token T] [--header 'K: V']
-lockstep check [spec] --emulate <service>
+lockstep check [spec] --against <url> [--limit N] [--token T] [--header 'K: V']
+lockstep check [spec] --emulate <service> [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
 First form regenerates fresh temporary surfaces from the resolved spec,
@@ -132,14 +132,22 @@ runnable scenarios, selected CLI --json calls equal the SDK, selected
 direct mcp.ts dispatch calls equal the SDK, and the generated README
 examples block runs. It does not read generate.out or its lockfile.
 
---against probes every parameter-free GET. No candidates is inconclusive
+--against probes every parameter-free GET and seeded GET-by-id calls, then
+compares generated TypeScript, sync Python, and async Python with an
+independent HTTP oracle on covered GETs. No candidates is inconclusive
 without contacting the oracle. All candidates returning no HTTP status means
-the oracle is unreachable. After any response proves reachability, 404, 501,
-and individual transport errors are gaps. Generated TypeScript, sync Python,
-and async Python vote on covered GETs, including seeded GET-by-id calls. The
-generated reference server votes only on comparable parameter-free GETs and
-can abstain for auth or different data populations. Reachable zero coverage
-is inconclusive. The oracle wins ties.
+the oracle is unreachable. Only a successful response is covered.
+Every other outcome (an unimplemented route, an auth or rate-limit refusal,
+a server error, a GraphQL error envelope, a transport failure) is recorded
+as an emulator gap: out of the vote, never able to fail the run and never
+able to turn it green.
+The generated reference server votes only where comparison is meaningful
+and can abstain for auth or different data populations; the oracle wins
+ties. A claim with no evidence behind it is never ticked.
+Reachable zero coverage, an operation limit that left eligible GETs unprobed,
+or a reference comparison that never ran all read INCONCLUSIVE and exit 1.
+--limit caps how many operations are probed (default 20); anything
+past the cap is listed as unprobed rather than silently dropped.
 --emulate stands one up with the optional emulate peer, or points you
 back at --against when it is not installed.
 
