@@ -713,7 +713,14 @@ async function main(): Promise<void> {
       : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
-      const run = (url: string) => runOracleCheck(ir, url, opts);
+      const run = (url: string, evidence?: import("./emulator-driver.js").EmulatorFixtureEvidence) => runOracleCheck(ir, url, {
+        ...opts,
+        source: evidence
+          ? { kind: "emulator-fixture" as const, service: evidence.service, evidence }
+          : emulate
+            ? { kind: "emulator-fixture" as const, service: emulate }
+            : { kind: "independent-http" as const },
+      });
       // A refused IR never contacts the oracle, so do not stand an emulator up for it.
       const report = emulate && !refused ? await withEmulator(emulate, run) : await run(against ?? `emulator:${emulate}`);
       process.stdout.write(formatOracleCheck(report));

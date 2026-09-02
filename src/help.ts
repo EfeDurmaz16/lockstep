@@ -148,8 +148,10 @@ Reachable zero coverage, an operation limit that left eligible GETs unprobed,
 or a reference comparison that never ran all read INCONCLUSIVE and exit 1.
 --limit caps how many operations are probed (default 20); anything
 past the cap is listed as unprobed rather than silently dropped.
---emulate stands one up with the optional emulate peer, or points you
-back at --against when it is not installed.
+--emulate starts a loopback-only fixture with the exact supported emulate
+peer, records its version and fixed seed-recipe evidence, and closes it.
+It measures generator compatibility, not live vendor truth, and points you
+back at --against when the optional emulate peer is not installed.
 
 Names which sampled check failed. Exit 1 on a failed or inconclusive check.
 That is not a published-client audit. Use audit for that.
