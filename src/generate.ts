@@ -4161,15 +4161,26 @@ ${qualifiesForValidation(op) ? `        if self._validate:
     });
     const usedFields = new Set<string>(PYDANTIC_MODEL_RESERVED);
     const rejectExplicitNull: string[] = [];
-    const fields = Object.entries(itemSchema.properties).map(([wire, field]) => {
+    // An optional field is written as `name: T = _Field(...)`, which binds `name`
+    // in the class body. Pydantic resolves the postponed annotations against that
+    // namespace, so a field named after anything an annotation reads (a builtin
+    // like `list`, a typing name, a generated type) makes the whole module fail
+    // to import. Render every annotation first, then rename any attribute that a
+    // sibling annotation needs. The wire name survives on the alias.
+    const plannedFields = Object.entries(itemSchema.properties).map(([wire, field]) => ({
+      wire,
+      field,
+      rendered: pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`)),
+    }));
+    const annotationNames = new Set<string>();
+    for (const row of plannedFields) {
+      for (const token of row.rendered.match(/[A-Za-z_][A-Za-z_0-9]*/g) ?? []) annotationNames.add(token);
+    }
+    const fields = plannedFields.map(({ wire, field, rendered }) => {
       const candidate = pyIdent(wire);
       const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
       let attr = uniqueIdent(safe, usedFields);
-      const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
-      // Last line of defence for the shadowing above: if the annotation names
-      // this attribute, the class-body binding wins and the import dies. Rename
-      // the attribute and keep the wire name on the alias.
-      if (new RegExp(`\\b${attr}\\b`).test(rendered)) {
+      if (annotationNames.has(attr)) {
         usedFields.add(attr);
         attr = uniqueIdent(attr, usedFields);
       }

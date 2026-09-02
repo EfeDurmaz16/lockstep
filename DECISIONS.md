@@ -1076,9 +1076,12 @@ Python schema type names are now `pascalTypeName(schema) + "Type"`, so a type id
 can never equal a field name derived from a wire property. Field names, wire names, and
 the TypeScript type names are unchanged: only the Python type identifiers move, and they
 now match the PascalCase the rest of the Python surface already used for `Error`,
-`Params`, `Resource`, and `ResponseModel` names. A residual collision, where an annotation
-still names the attribute being bound, renames the attribute and keeps the wire name on
-the `alias`, so the module always imports.
+`Params`, `Resource`, and `ResponseModel` names. The suffix closes the collision between a field and its own
+type, but not the wider one: `= _Field(...)` binds every optional field name in the class
+body, so a field named `list` shadows the builtin that a sibling annotation reads. Model
+fields are therefore rendered in two passes. Every annotation of the class is rendered
+first, and any attribute whose name appears in one of them is renamed, keeping the wire
+name on the `alias`. That is why a britbox model exposes `list_2` with `alias="list"`.
 
 The suffix is unconditional. Skipping it for a name that already ends in `Type` would
 reopen exactly the collision it closes.
