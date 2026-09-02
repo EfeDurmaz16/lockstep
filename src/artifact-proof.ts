@@ -257,7 +257,7 @@ export function proveReleaseIrVersion(
     : `${previous.version} to ${current.version} permits IR change`;
 }
 
-function inferredGenerationOptions(dir: string, release: ReleaseManifest): GenerateOptions {
+function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: ApiIR): GenerateOptions {
   const pkg = readJson(join(dir, "package.json")) as {
     license?: unknown;
     repository?: unknown;
@@ -272,6 +272,7 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest): Gener
   const pythonFloor = /^requires-python\s*=\s*">=(\d+\.\d+)"/m.exec(pyproject)?.[1];
   const project = readRegularFile(join(dir, "lockstep.yaml"), "lockstep.yaml authority").toString("utf8");
   const lockfile = parseLockfile(readJson(join(dir, "lockstep.lock")));
+  const sourceName = api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
   return {
     publish: {
       version: release.version,
@@ -287,7 +288,8 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest): Gener
       pypi: { distribution: release.python.distribution, import: release.python.import },
     },
     ...(pythonFloor ? { pythonFloor } : {}),
-    specText: readRegularFile(join(dir, "openapi.yaml"), "openapi.yaml authority").toString("utf8"),
+    // The kit preserves the input text under the name generate chose for it.
+    specText: readRegularFile(join(dir, sourceName), `${sourceName} authority`).toString("utf8"),
     lockfile,
     mcpMode: /^\s*mcp:\s*classic\s*$/m.test(project) ? "classic" : "code",
   };
@@ -301,7 +303,7 @@ export function proveArtifactManifest(dir: string, release: ReleaseManifest): st
   if (artifact.irSha256 !== release.irSha256) throw new Error("artifact and release manifest IR hashes disagree");
   const api = readJson(join(dir, "ir.json")) as ApiIR;
   if (canonicalIrSha256(api) !== release.irSha256) throw new Error("committed IR hash disagrees with release manifest");
-  const regenerated = generateSurfaces(api, inferredGenerationOptions(dir, release)).files;
+  const regenerated = generateSurfaces(api, inferredGenerationOptions(dir, release, api)).files;
   const regeneratedManifest = regenerated["artifact-manifest.json"];
   if (!regeneratedManifest) throw new Error("independent generation emitted no artifact manifest");
   const expected = parseArtifactManifest(JSON.parse(regeneratedManifest));

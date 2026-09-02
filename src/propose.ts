@@ -111,7 +111,9 @@ function lifecycleIdPath(resource: Resource, create: Operation, get: Operation, 
 
 function todoBody(op: Operation): unknown {
   if (op.method === "get") return undefined;
-  if (!op.body || !op.bodyRequired) return undefined;
+  // bodyRequired answers "must the caller supply a body", not "should we send
+  // one": a synthesized scenario exercises the body whenever the op models one.
+  if (!op.body) return undefined;
   if (op.body.kind === "object") {
     const body: Record<string, unknown> = {};
     for (const key of op.body.required) body[key] = `TODO_${key}`;

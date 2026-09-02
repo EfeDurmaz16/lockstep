@@ -3,7 +3,8 @@ import { WhopClient } from "@whop/sdk";
 /**
  * Thin adapter over @whop/sdk.
  * Fern 1.0.14 reads no environment variables. Lockstep passes auth explicitly.
- * The package and HTTP oracle use the same Api-Version-Date pin.
+ * Package 1.0.14 already compiles in this exact Api-Version-Date. The pin keeps HTTP
+ * and both clients on one date when a later package moves that default.
  */
 export class WhopPublished {
   private readonly client: WhopClient;

@@ -253,7 +253,7 @@ except sdk.AuthenticationError as error:
       expect(kit.files["sdk.py"]).toMatch(/referenced_file: Upload/);
       expect(kit.files["cli.ts"]).toContain("binary multipart uploads are not accepted as JSON");
       expect(kit.files["mcp.ts"]).toContain('"binaryUpload": true');
-      expect(kit.files["mcp.ts"]).toContain("the worker bridge refuses binary parts");
+      expect(kit.files["mcp.ts"]).toContain("the worker bridge forwards their bytes unchanged");
       expect(kit.files["README.md"]).toContain("### TypeScript (unrunnable)");
       expect(kit.files["README.md"]).toContain("### Python (unrunnable)");
       const classicMcp = generateSurfaces(kit.ir, { sanitizeIds: true, mcpMode: "classic" }).files["mcp.ts"] ?? "";

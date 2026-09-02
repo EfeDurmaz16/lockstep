@@ -55,6 +55,9 @@ const SPEC = JSON.stringify({
                     id: { type: "string" },
                     "display-name": { type: "string" },
                     future: { type: "string" },
+                    "future-value": { type: "string" },
+                    "future-ref": { $ref: "#/components/schemas/Missing" },
+                    maybe: { type: "string", nullable: true },
                   },
                 },
               },
@@ -111,6 +114,12 @@ describe("one native surface plan", () => {
     expect(py).toContain("from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field");
     expect(py).toContain('model_config = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)');
     expect(py).toContain('display_name: str = _Field(alias="display-name")');
+    expect(py).toContain("future: Optional[str] = _Field(default=None)");
+    expect(py).toContain('future_value: Optional[str] = _Field(default=None, alias="future-value")');
+    expect(py).toContain('future_ref: Optional[dict[str, object]] = _Field(default=None, alias="future-ref")');
+    expect(py).toContain("maybe: Optional[str] = _Field(default=None)");
+    expect(py).toContain('@_field_validator("future", "future_value", "future_ref", mode="before")');
+    expect(py).not.toContain('@_field_validator("maybe", mode="before")');
     expect(py).toContain("strict_response_validation: bool = False");
     expect(py).toContain("model_validate(data, strict=self._client._strict_response_validation)");
     expect(py).toMatch(/class \w+Resource:/);
@@ -142,6 +151,31 @@ describe("one native surface plan", () => {
       "model = next(value for name, value in vars(sdk).items() if name.endswith('ResponseModel') and isinstance(value, type) and 'display_name' in getattr(value, 'model_fields', {}))",
       "value = model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'new_field': 7})",
       "assert value.display_name == 'Ada' and value.model_extra == {'new_field': 7}",
+      "assert value.future is None and 'future' not in value.model_fields_set",
+      "assert 'future' not in value.model_dump(by_alias=True, exclude_unset=True)",
+      "present = model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future': 'kept', 'future-value': 'aliased', 'future-ref': {'kept': True}}, strict=True)",
+      "assert present.future.upper() == 'KEPT' and present.future_value.upper() == 'ALIASED' and present.future_ref == {'kept': True}",
+      "for strict in (False, True):",
+      "    try:",
+      "        model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future': None}, strict=strict)",
+      "    except Exception:",
+      "        pass",
+      "    else:",
+      "        raise AssertionError('optional non-null field accepted explicit null')",
+      "    try:",
+      "        model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future-value': None}, strict=strict)",
+      "    except Exception:",
+      "        pass",
+      "    else:",
+      "        raise AssertionError('aliased optional non-null field accepted explicit null')",
+      "    try:",
+      "        model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future-ref': None}, strict=strict)",
+      "    except Exception:",
+      "        pass",
+      "    else:",
+      "        raise AssertionError('unresolved-ref optional non-null field accepted explicit null')",
+      "    nullable = model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'maybe': None}, strict=strict)",
+      "    assert nullable.maybe is None and 'maybe' in nullable.model_fields_set",
       "try:",
       "    model.model_validate({'id': 7, 'display-name': 'Ada'}, strict=True)",
       "except Exception:",
@@ -167,7 +201,7 @@ describe("one native surface plan", () => {
       "spec.loader.exec_module(sdk)",
       "class Handler(BaseHTTPRequestHandler):",
       "    def do_GET(self):",
-      "        payload = json.dumps({'id': 'u_1', 'display-name': 'Ada', 'future': 'kept'}).encode()",
+      "        payload = json.dumps({'id': 'u_1', 'display-name': 'Ada', 'future': 'kept', 'maybe': None}).encode()",
       "        self.send_response(200)",
       "        self.send_header('content-type', 'application/json')",
       "        self.send_header('content-length', str(len(payload)))",
@@ -180,9 +214,12 @@ describe("one native surface plan", () => {
       "thread.start()",
       "try:",
       "    client = sdk.NativeClient(f'http://127.0.0.1:{server.server_port}')",
-      "    semantic = client.users.get('u_1').model_dump(by_alias=True)",
+      "    semantic = client.users.get('u_1')",
       "    raw = client.raw.getUser('u_1')",
       "    assert semantic == raw",
+      "    validating = sdk.NativeClient(f'http://127.0.0.1:{server.server_port}', validate=True)",
+      "    validated = validating.users.get('u_1')",
+      "    assert validated.model_dump(by_alias=True, exclude_unset=True) == raw",
       "finally:",
       "    server.shutdown()",
     ].join("\n");

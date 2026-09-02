@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      # Install the Lockstep CLI, then run the sampled generated-kit checks.
+      # Install the Lockstep CLI, then run the sampled temporary-surface checks.
       - run: lockstep inspect
       - run: lockstep generate
       - run: lockstep check

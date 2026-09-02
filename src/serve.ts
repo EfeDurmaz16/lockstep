@@ -620,11 +620,38 @@ export function referenceExample(ir: ApiIR, resource: Resource, op: Operation, q
     // them through the same filter the live server applies.
     const entries = Object.entries(query ?? {}).map(([key, value]) => [key, String(value)] as [string, string]);
     const rows = applyListFilter(seeded, entries, (key) => key === op.pagination?.param || key === op.pagination?.limitParam);
+    // The live handler pages the filtered rows. A documented call that carries a
+    // required limit or page key must shrink the prediction the same way, or
+    // generate alone writes a README the reference server contradicts.
+    const page = referencePage(op, rows, query);
     // The documented JSON must match what the live reference server serves; a
     // GraphQL list is a connection page, built by the same wrapper serve uses.
-    return op.graphql ? wrapConnection(op, rows, null, ir.schemas) : wrapList(op, rows, null, ir.schemas);
+    return op.graphql ? wrapConnection(op, page.rows, page.next, ir.schemas) : wrapList(op, page.rows, page.next, ir.schemas);
   }
   return undefined;
+}
+
+/** The page the list handlers serve, in one place so the documented prediction
+ *  and the served rows cannot drift. GraphQL keys off `first`/`after`, REST off
+ *  the declared pagination params; both default the page size to 10. */
+export function referencePage(
+  op: Operation,
+  rows: Record<string, unknown>[],
+  query?: Record<string, unknown>,
+): { rows: Record<string, unknown>[]; next: string | null } {
+  if (op.graphql) {
+    const limitRaw = Number(query?.[op.pagination?.limitParam ?? "first"] ?? 10);
+    const size = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
+    const start = Math.max(0, Number(query?.[op.pagination?.param ?? "after"] ?? 0) || 0);
+    return { rows: rows.slice(start, start + size), next: start + size < rows.length ? String(start + size) : null };
+  }
+  const limit = Number(query?.[op.pagination?.limitParam ?? "limit"] ?? 10);
+  const size = Number.isFinite(limit) && limit > 0 ? limit : 10;
+  const style = op.pagination?.style ?? "cursor";
+  const rawPage = Number(query?.[op.pagination?.param ?? "page"] ?? (style === "page" ? 1 : 0));
+  const start = style === "page" ? Math.max(0, (rawPage - 1) * size) : Math.max(0, rawPage);
+  const hasMore = start + size < rows.length;
+  return { rows: rows.slice(start, start + size), next: hasMore ? String(style === "page" ? rawPage + 1 : start + size) : null };
 }
 
 function cursorValue(
@@ -930,12 +957,8 @@ export async function startReferenceServer(
       let rows = [...store.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)));
       const skip = new Set([op.pagination?.param, op.pagination?.limitParam, "before", "last", "orderBy", "includeArchived"]);
       rows = applyListFilter(rows, Object.entries(scalarVariables(variables)), (key) => skip.has(key));
-      const limitRaw = Number(variables[op.pagination?.limitParam ?? "first"] ?? 10);
-      const pageSize = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 10;
-      const start = Math.max(0, Number(variables[op.pagination?.param ?? "after"] ?? 0) || 0);
-      const slice = rows.slice(start, start + pageSize);
-      const hasMore = start + pageSize < rows.length;
-      return ok(wrapConnection(op, slice, hasMore ? String(start + pageSize) : null, ir.schemas));
+      const page = referencePage(op, rows, variables);
+      return ok(wrapConnection(op, page.rows, page.next, ir.schemas));
     }
 
     if (op.kind === "get") {
@@ -999,7 +1022,10 @@ export async function startReferenceServer(
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const send = (status: number, body?: unknown) => {
       res.statusCode = status;
-      if (body === undefined) {
+      // 204 and 205 are null-body statuses: fetch hands the caller a null body,
+      // so a JSON payload sent with one would only make the client throw. Guard
+      // it here, where every success path already routes through.
+      if (body === undefined || status === 204 || status === 205) {
         res.end();
         return;
       }
@@ -1072,15 +1098,10 @@ export async function startReferenceServer(
         rows = applyListFilter(rows, url.searchParams.entries(), (key) =>
           key === op.pagination?.param || key === op.pagination?.limitParam ||
           authQueryNames.has(key));
-        const limit = Number(url.searchParams.get(op.pagination?.limitParam ?? "limit") ?? 10);
-        const pageSize = Number.isFinite(limit) && limit > 0 ? limit : 10;
-        const style = op.pagination?.style ?? "cursor";
-        const rawPage = Number(url.searchParams.get(op.pagination?.param ?? "page") ?? (style === "page" ? 1 : 0));
-        const start = style === "page" ? Math.max(0, (rawPage - 1) * pageSize) : Math.max(0, rawPage);
-        const slice = rows.slice(start, start + pageSize);
-        const hasMore = start + pageSize < rows.length;
-        const next = hasMore ? String(style === "page" ? rawPage + 1 : start + pageSize) : null;
-        return send(op.successStatus || 200, wrapList(op, slice, next, ir.schemas));
+        // searchParams.get takes the first of a repeated key; fromEntries takes the last.
+        const query = Object.fromEntries([...url.searchParams.keys()].map((key) => [key, url.searchParams.get(key)]));
+        const page = referencePage(op, rows, query);
+        return send(op.successStatus || 200, wrapList(op, page.rows, page.next, ir.schemas));
       }
 
       if (op.kind === "create") {

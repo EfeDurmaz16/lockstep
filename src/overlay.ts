@@ -1,4 +1,4 @@
-import { HTTP_METHODS } from "./ir.js";
+import { HTTP_METHODS, type Omission } from "./ir.js";
 
 export type Json = Record<string, unknown>;
 
@@ -14,6 +14,37 @@ export interface SpecOverlay {
   servers?: string[];
   operationIds?: Record<string, string>;
   refs?: Record<string, string>;
+  /**
+   * Omissions the project accepts, named as "METHOD /path". A waived omission
+   * lets the claims run and is named as waived in the report. An omission the
+   * overlay does not name still refuses check, audit, and trust. diff never
+   * refuses; it names every omission either way.
+   */
+  waiveOmissions?: string[];
+}
+
+/** The "METHOD /path" identity of an omission, matching a waiveOmissions entry. */
+export function omissionKey(row: Omission): string {
+  return `${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path}`;
+}
+
+/** "post /jobs", "POST /jobs", and "/jobs" all name what omissionKey names. */
+function normalizeWaiver(entry: string): string {
+  const [head = "", ...rest] = entry.trim().split(/\s+/);
+  return rest.length ? `${head.toUpperCase()} ${rest.join(" ")}` : head;
+}
+
+export function splitWaivedOmissions(
+  omitted: Omission[] | undefined,
+  waive: string[] | undefined,
+): { waived: Omission[]; refused: Omission[] } {
+  const keys = new Set((waive ?? []).map(normalizeWaiver));
+  const waived: Omission[] = [];
+  const refused: Omission[] = [];
+  for (const row of omitted ?? []) {
+    (keys.has(omissionKey(row)) ? waived : refused).push(row);
+  }
+  return { waived, refused };
 }
 
 export function isRecord(value: unknown): value is Json {
@@ -144,6 +175,11 @@ export function overlayFromUnknown(raw: unknown): SpecOverlay | undefined {
       Object.entries(raw.refs).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
     );
   }
-  if (!overlay.auth && !overlay.servers && !overlay.operationIds && !overlay.refs) return undefined;
+  if (Array.isArray(raw.waiveOmissions)) {
+    overlay.waiveOmissions = raw.waiveOmissions.filter((item): item is string => typeof item === "string");
+  }
+  if (!overlay.auth && !overlay.servers && !overlay.operationIds && !overlay.refs && !overlay.waiveOmissions) {
+    return undefined;
+  }
   return overlay;
 }
