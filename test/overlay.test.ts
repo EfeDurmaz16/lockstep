@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { generateSurfaces } from "../src/generate.js";
-import { overlayFromUnknown } from "../src/overlay.js";
+import { overlayFromUnknown, splitWaivedOmissions } from "../src/overlay.js";
 import { loadProjectFile } from "../src/project.js";
 import { loadAuditConfig } from "../src/audit.js";
 
@@ -34,6 +34,8 @@ describe("spec overlay", () => {
         "    POST /audit: runAudit",
         "  refs:",
         "    https://us22.example.test/schema/3.0/: ./schema/",
+        "  waiveOmissions:",
+        "    - GET /legacy-export",
         "",
       ].join("\n"),
     );
@@ -42,12 +44,31 @@ describe("spec overlay", () => {
     expect(project.overlay?.servers).toEqual(["https://api.acme.test"]);
     expect(project.overlay?.operationIds?.["POST /audit"]).toBe("runAudit");
     expect(project.overlay?.refs?.["https://us22.example.test/schema/3.0/"]).toBe("./schema/");
+    expect(project.overlay?.waiveOmissions).toEqual(["GET /legacy-export"]);
     const audit = loadAuditConfig(path);
     expect(audit.overlay?.servers).toEqual(["https://api.acme.test"]);
   });
 
   it("ignores an unknown auth kind", () => {
     expect(overlayFromUnknown({ auth: { kind: "oauth-dance" } })).toBeUndefined();
+  });
+
+  it("waives omissions by method and path, tolerant of method case and spacing", () => {
+    const { waived, refused } = splitWaivedOmissions(
+      [
+        { method: "get", path: "/jobs", reason: "r1" },
+        { method: "post", path: "/jobs", reason: "r2" },
+        { method: "options", path: "/jobs", reason: "method not supported" },
+        { path: "/broken", reason: "path item is not an object" },
+      ],
+      ["get   /jobs", "options /jobs", " /broken "],
+    );
+    expect(waived).toEqual([
+      { method: "get", path: "/jobs", reason: "r1" },
+      { method: "options", path: "/jobs", reason: "method not supported" },
+      { path: "/broken", reason: "path item is not an object" },
+    ]);
+    expect(refused).toEqual([{ method: "post", path: "/jobs", reason: "r2" }]);
   });
 
   it("inlines n8n-class path $ref trees and applies overlay after bundle", () => {

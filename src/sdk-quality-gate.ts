@@ -255,6 +255,7 @@ export function parseSdkQualityRegistry(raw: unknown): SdkQualityRegistry {
   if (record.format !== 1) throw new Error("quality registry format must be 1");
   if (record.scope !== "generated-kit-entrypoints") throw new Error("quality registry scope must be generated-kit-entrypoints");
   if (!Array.isArray(record.kits)) throw new Error("quality registry kits must be an array");
+  if (record.kits.length === 0) throw new Error("quality registry must contain at least one kit");
   const kits = record.kits.map((rawEntry, index): SdkQualityRegistryEntry => {
     const entry = objectRecord(rawEntry, `quality registry kit ${index}`);
     exactKeys(entry, ["id", "input", "config", "lock"], `quality registry kit ${index}`);
@@ -342,6 +343,7 @@ export function parseSdkQualityGolden(raw: unknown): SdkQualityGolden {
   exactKeys(record, ["format", "kits"], "quality golden");
   if (record.format !== 1) throw new Error("quality golden format must be 1");
   if (!Array.isArray(record.kits)) throw new Error("quality golden kits must be an array");
+  if (record.kits.length === 0) throw new Error("quality golden must contain at least one kit");
   const kits = record.kits.map(parseGoldenKit);
   sortedUnique(kits.map((kit) => kit.id), "quality golden ids");
   return { format: 1, kits };
@@ -955,20 +957,6 @@ export function runSdkQualityGate(repoRoot: string, options: SdkQualityGateOptio
  * Never use this report as promotion evidence. */
 export function runSdkQualityGateForTesting(repoRoot: string, options: SdkQualityGateTestOptions): SdkQualityReport {
   return runSdkQualityGateInternal(repoRoot, options);
-}
-
-/** Capture is deliberately promotion-only. It executes the artifact proof
- * engine against the first generated tree and returns data for reviewed fixture
- * updates; it never writes or blesses a golden file by itself. */
-export function captureSdkQualityGolden(
-  repoRoot: string,
-  registryPath: string,
-  surfaceValidator: SdkSurfaceValidator,
-): SdkQualityGolden {
-  return captureSdkQualityGoldenInternal(repoRoot, registryPath, surfaceValidator, (outputDir) => runArtifactProof(outputDir, {
-    initialRelease: true,
-    releaseDir: join(outputDir, "release"),
-  }));
 }
 
 function captureSdkQualityGoldenInternal(

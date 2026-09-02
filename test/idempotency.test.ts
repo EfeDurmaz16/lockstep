@@ -195,7 +195,7 @@ for key, cls in (("order-sync", sdk.BankClient), ("order-async", sdk.AsyncBankCl
         client = cls(${JSON.stringify(bank.url)}, token="t")
         call = client.payments.create(amount=1000, idempotency_key=key)
         out.append(asyncio.run(call) if cls is sdk.AsyncBankClient else call)
-print(json.dumps([row.model_dump(by_alias=True) for row in out]))`,
+print(json.dumps(out))`,
       );
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
@@ -329,7 +329,7 @@ print(json.dumps(out))`,
     try {
       const result = await runPy(
         dir,
-        `${example}\nprint(json.dumps(row.model_dump(by_alias=True)))`,
+        `${example}\nprint(json.dumps(row))`,
         { LOCKSTEP_BASE_URL: bank.url },
       );
       expect(result.status, result.stderr).toBe(0);

@@ -69,6 +69,8 @@ describe("generated MCP behavior", () => {
       expect(JSON.stringify(execList)).toBe(JSON.stringify(listed));
       const miss = await mcpMod.search(`async () => spec.filter((op) => op.operationId === "not_a_real_operation")`);
       expect(miss).toEqual([]);
+      const capped = await mcpMod.search(`async () => Array.from({ length: 40 }, (_, index) => index)`);
+      expect(capped).toEqual(Array.from({ length: 15 }, (_, index) => index));
     } finally {
       if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
       else process.env.LOCKSTEP_BASE_URL = previousUrl;

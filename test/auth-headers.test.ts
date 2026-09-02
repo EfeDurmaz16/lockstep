@@ -82,6 +82,6 @@ print(json.dumps(seen))
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);
-    expect(JSON.parse(run.stdout.trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
+    expect(JSON.parse(String(run.stdout).trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
   }, 60000);
 });

@@ -47,7 +47,9 @@ it("keeps a declared nested SSE route on its established namespace across every 
   expect(files["sdk.py"]).toContain("self.ticks_stream:");
   expect(files["cli.ts"]).toContain('"ticksStream":["list"]');
   expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
-  expect(files["README.md"]).toContain("client.ticksStream.list()");
+  // The README quickstart only shows a safe, runnable non-stream call, so the
+  // stream namespace is pinned through its operation reference row instead.
+  expect(files["README.md"]).toContain("`ticksStream list` - `GET /ticks/stream`");
   expect(JSON.parse(files["surface-manifest.json"] ?? "")).toEqual(plan);
 });
 
