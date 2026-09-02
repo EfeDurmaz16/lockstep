@@ -26,6 +26,49 @@ import {
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
 
+/** Bare names that Node resolves to the runtime before consulting node_modules.
+ * Keep this frozen instead of reading the executing Node's module list: generated
+ * package identity must not change when Lockstep runs on another supported patch. */
+const NODE_BARE_BUILTINS = new Set([
+  "assert",
+  "buffer",
+  "cluster",
+  "console",
+  "constants",
+  "crypto",
+  "dgram",
+  "dns",
+  "domain",
+  "events",
+  "fs",
+  "http",
+  "http2",
+  "https",
+  "inspector",
+  "module",
+  "net",
+  "os",
+  "path",
+  "process",
+  "punycode",
+  "querystring",
+  "readline",
+  "repl",
+  "stream",
+  "sys",
+  "timers",
+  "tls",
+  "tty",
+  "url",
+  "util",
+  "v8",
+  "vm",
+  "wasi",
+  "zlib",
+]);
+
+const GENERATED_NODE_SOURCE_FLOOR = ">=22.18.0 <23 || >=23.6.0";
+
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
@@ -2186,7 +2229,7 @@ ${tsApplyAuth(api)}    for (const [key, value] of Object.entries(this.options.he
     }
     if (extraCookies) {
       const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
-      if (parts.length) headers.cookie = parts.join("; ");
+      if (parts.length) headers.cookie = [headers.cookie, ...parts].filter(Boolean).join("; ");
     }
     const unsafe = ${TS_UNSAFE_EXPR};
     if (unsafe) {
@@ -2325,7 +2368,7 @@ ${pyApplyAuth(api)}
         if extra_cookies:
             cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
-                headers["cookie"] = cookie
+                headers["cookie"] = "; ".join(part for part in (headers.get("cookie"), cookie) if part)
         if ${PY_UNSAFE_EXPR}:
             existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
             supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)
@@ -3609,9 +3652,9 @@ function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): stri
 }
 
 function executeExample(api: ApiIR): string {
-  const picked = pickExample(api);
-  if (!picked) return "async () => undefined";
-  return `async () => ${toKitCall(api, picked.resource, picked.op).tsExpr}`;
+  const example = exampleCall(api);
+  if (!example?.runnable) return "async () => undefined";
+  return `async () => ${example.tsExpr}`;
 }
 
 function mcpMetaTools(api: ApiIR): { name: string; description: string; inputSchema: object }[] {
@@ -4138,27 +4181,39 @@ ${agentSurfaceLines(api, sanitize, naming).join("\n")}
 `;
 }
 
-function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
-    if (get) return { resource, op: get };
+interface ExampleCandidate {
+  resource: Resource;
+  op: Operation;
+}
+
+function rankedExampleCandidates(api: ApiIR): ExampleCandidate[] {
+  // A collection read is the safest cold-start call against an independent API.
+  // A generated item ID only exists in our reference store, so putting item GETs
+  // first makes a runnable reference example fail for a new live integrator.
+  const all = api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
+  const safe = ({ op }: ExampleCandidate): boolean => !op.stream && op.method !== "delete" && !op.destructive;
+  const tiers: Array<(candidate: ExampleCandidate) => boolean> = [
+    ({ op }) => op.kind === "list" && op.pathParams.length === 0,
+    ({ op }) => op.kind === "get" && op.pathParams.length > 0,
+    ({ op }) => op.kind === "get",
+    ({ op }) => !op.body,
+    () => true,
+  ];
+  const ranked: ExampleCandidate[] = [];
+  const seen = new Set<Operation>();
+  for (const tier of tiers) {
+    for (const candidate of all) {
+      if (!seen.has(candidate.op) && safe(candidate) && tier(candidate)) {
+        seen.add(candidate.op);
+        ranked.push(candidate);
+      }
+    }
   }
-  for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
-    if (list) return { resource, op: list };
-  }
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && !op.stream);
-    if (get) return { resource, op: get };
-  }
-  for (const resource of api.resources) {
-    const op = resource.operations.find((item) => !item.body && !item.stream);
-    if (op) return { resource, op };
-  }
-  const resource = api.resources[0];
-  const op = resource?.operations[0];
-  if (!resource || !op) return undefined;
-  return { resource, op };
+  return ranked;
+}
+
+function pickExample(api: ApiIR): ExampleCandidate | undefined {
+  return rankedExampleCandidates(api)[0];
 }
 
 /** The seed for one path parameter. A nested path can mix a string parent with a
@@ -4180,10 +4235,6 @@ function seedArg(api: ApiIR, resource: Resource, param: Param): string | number 
   return String(base);
 }
 
-function exampleArg(api: ApiIR, resource: Resource, param: Param): string {
-  return JSON.stringify(seedArg(api, resource, param));
-}
-
 /** A JSON value as a Python literal: same shape the TS example documents. */
 function pyLiteral(value: unknown): string {
   if (value === null || value === undefined) return "None";
@@ -4196,26 +4247,32 @@ function pyLiteral(value: unknown): string {
 }
 
 
-function exampleCall(api: ApiIR): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
-  const picked = pickExample(api);
-  if (!picked) return undefined;
-  // The quickstart should show a call the reader can actually run. When the
-  // preferred pick cannot (a required filter with no declared value), any other
-  // runnable operation documents better than a placeholder.
-  const seen = new Set<Operation>();
-  const candidates = [picked, ...api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })))]
-    .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
-  let first: { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined;
-  for (const candidate of candidates) {
-    const example = exampleFor(api, candidate.resource, candidate.op);
-    if (!example) continue;
-    first ??= example;
-    if (example.runnable) return example;
-  }
-  return first;
+interface GeneratedExample {
+  ts: string;
+  tsExpr: string;
+  py: string;
+  expected?: unknown;
+  runnable: boolean;
 }
 
-function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
+function exampleCall(api: ApiIR): GeneratedExample | undefined {
+  // The quickstart should show a call the reader can actually run. When the
+  // preferred pick cannot (a required filter with no declared value), any other
+  // runnable operation documents better than a placeholder. When none can, the
+  // first pick still ships as a labeled unrunnable example: dropping it would
+  // take the install instructions out of the README with it.
+  let fallback: GeneratedExample | undefined;
+  for (const candidate of rankedExampleCandidates(api)) {
+    const example = exampleFor(api, candidate.resource, candidate.op);
+    if (!example) continue;
+    fallback ??= example;
+    if (example.runnable) return example;
+  }
+  return fallback;
+}
+
+function exampleFor(api: ApiIR, resource: Resource, op: Operation): GeneratedExample | undefined {
+  if (op.method === "delete" || op.destructive) return undefined;
   const ns = surfaceNs(op, "js", undefined, resource.name);
   const pyNs = surfaceNs(op, "py", undefined, resource.name);
   const jsIds = methodIds(api, "js", true);
@@ -4227,7 +4284,11 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string
   // reference response is predictable either way, so the example carries real values
   // rather than the { ... } placeholder that makes the whole gate unrunnable.
   const runnableBody =
-    (op.kind === "create" || op.kind === "list") && passBody && encodedBodySurvives(op, api.schemas) && !op.graphql;
+    (op.kind === "create" || op.kind === "list") &&
+    passBody &&
+    Boolean(op.body && asObject(op.body, api.schemas)) &&
+    encodedBodySurvives(op, api.schemas) &&
+    !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
   const dispatch = dispatchParams(op);
   // The documented call must satisfy its own params type: every required query
@@ -4252,29 +4313,65 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation): { ts: string
         unpredictableQuery = true;
       }
     } else {
-      exampleQuery[param.name] = declaredArg(param) ?? seedArg(api, resource, param);
+      const declared = declaredArg(param);
+      // The IR carries no pattern or bounds, so `format` is the only constraint a
+      // seed can contradict. A required `uuid` or `date` filled with a seeded id
+      // passes our own reference server and 4xxes an independent one, so the key
+      // stays visible in the example and the gate stops calling it runnable.
+      if (declared === undefined && typeof (param.schema as { format?: unknown }).format === "string") unpredictableQuery = true;
+      exampleQuery[param.name] = declared ?? seedArg(api, resource, param);
+    }
+  }
+  const exampleHeaders: Record<string, string | number | boolean> = { ...dispatch.headers };
+  const exampleCookies: Record<string, string | number | boolean> = {};
+  let missingRequiredTransportParam = false;
+  for (const [params, values] of [
+    [op.headerParams, exampleHeaders],
+    [op.cookieParams, exampleCookies],
+  ] as const) {
+    for (const param of params) {
+      if (!param.required || values[param.name] !== undefined) continue;
+      const declared = declaredArg(param);
+      if (declared === undefined) missingRequiredTransportParam = true;
+      else values[param.name] = declared;
     }
   }
   const hasDq = Object.keys(exampleQuery).length > 0;
-  const hasDh = Object.keys(dispatch.headers).length > 0;
+  const hasDh = Object.keys(exampleHeaders).length > 0;
+  const hasDc = Object.keys(exampleCookies).length > 0;
+  const tsTail: Array<string | undefined> = [
+    ...(op.body ? [passBody ? (body ? JSON.stringify(body) : "{ ... }") : undefined] : []),
+    ...(op.queryParams.length ? [hasDq ? JSON.stringify(exampleQuery) : undefined] : []),
+    ...(op.headerParams.length ? [hasDh ? JSON.stringify(exampleHeaders) : undefined] : []),
+    ...(op.cookieParams.length ? [hasDc ? JSON.stringify(exampleCookies) : undefined] : []),
+  ];
+  while (tsTail.length && tsTail.at(-1) === undefined) tsTail.pop();
   const tsArgs = [
-    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
-    ...(op.queryParams.length && (hasDq || hasDh) ? [hasDq ? JSON.stringify(exampleQuery) : "undefined"] : []),
-    ...(op.headerParams.length && hasDh ? [JSON.stringify(dispatch.headers)] : []),
+    ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
+    ...tsTail.map((value) => value ?? "undefined"),
   ].join(", ");
   const pyArgs = [
-    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? [body ? pyLiteral(body) : "{}"] : []),
+    ...op.pathParams.map((param) => pyLiteral(seedArg(api, resource, param))),
+    // An unrunnable example must not fabricate a body the spec does not describe,
+    // so Python carries the same visible placeholder the TypeScript arm shows.
+    ...(passBody ? [body ? pyLiteral(body) : "{ ... }"] : []),
     ...(hasDq ? [`query=${pyLiteral(exampleQuery)}`] : []),
-    ...(hasDh ? [`headers=${pyLiteral(dispatch.headers)}`] : []),
+    ...(hasDh ? [`headers=${pyLiteral(exampleHeaders)}`] : []),
+    ...(hasDc ? [`cookies=${pyLiteral(exampleCookies)}`] : []),
   ].join(", ");
   const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
+  const tsExpr = `client.${ns}.${verb}(${tsArgs})`;
   return {
-    ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
+    ts: `const row = await ${tsExpr};`,
+    tsExpr,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) && !op.stream && !unpredictableQuery,
+    runnable:
+      expected !== undefined &&
+      (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) &&
+      !op.stream &&
+      !unpredictableQuery &&
+      !missingRequiredTransportParam,
   };
 }
 
@@ -4371,6 +4468,7 @@ export function kitCalls(api: ApiIR): KitCall[] {
         const write = resource.operations.find(
           (op) =>
             op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            Boolean(asObject(op.body, api.schemas)) &&
             encodedBodySurvives(op, api.schemas) &&
             (op.pathParams.length > 0) === withPathParams,
         );
@@ -4429,14 +4527,14 @@ function idempotencyDocs(api: ApiIR): string[] {
 /** The README section a caller reads before their first failed call. Generic on
  *  purpose (only the stable `ApiError` base is named) so the error taxonomy can be
  *  renamed without the docs drifting. */
-function errorDocs(): string[] {
+function errorDocs(packageName: string): string[] {
   return [
     "## Errors",
     "",
     "Every failed call throws. Catch `ApiError` for any failure, or narrow to a typed subclass by status.",
     "",
     "```",
-    'import { ApiError } from "./sdk.ts";',
+    `import { ApiError } from ${JSON.stringify(packageName)};`,
     "",
     "try {",
     "  // ... a client call",
@@ -4454,6 +4552,8 @@ function errorDocs(): string[] {
 
 function generateDocs(api: ApiIR): string {
   const className = clientClassName(api);
+  const packageName = npmPackageName(api);
+  const pipName = packageSlug(api);
   const example = exampleCall(api);
   const auth = authOf(api).kind !== "none";
   const graphql = api.source.openapi === "graphql";
@@ -4478,7 +4578,7 @@ function generateDocs(api: ApiIR): string {
         ]
       : []),
     "",
-    `The pip name is \`${packageSlug(api)}\`. The import is \`sdk\`.`,
+    `The npm name is \`${packageName}\`. The pip name is \`${pipName}\`. The Python import is \`sdk\`.`,
     "",
   ];
   if (example) {
@@ -4487,11 +4587,19 @@ function generateDocs(api: ApiIR): string {
       "## Use",
       "",
       auth
-        ? "Install from this folder. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
-        : "Install from this folder. This API does not declare authentication.",
+        ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
+        : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
+      "",
+      "TypeScript:",
       "",
       "```bash",
-      "pnpm add ./",
+      `pnpm add /path/to/${packageName}-kit`,
+      "```",
+      "",
+      "Python:",
+      "",
+      "```bash",
+      `python -m pip install /path/to/${pipName}-kit`,
       "```",
       "",
       "<!-- lockstep:examples:start -->",
@@ -4503,16 +4611,17 @@ function generateDocs(api: ApiIR): string {
         "### TypeScript",
         "",
         "```ts",
-        `import { ${className} } from "./sdk.ts";`,
+        `import { ${className} } from ${JSON.stringify(packageName)};`,
         "",
         `const client = new ${className}({`,
         `  baseUrl: ${fallback},`,
         ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
         "});",
         example.ts,
+        "console.log(JSON.stringify(row, null, 2));",
         "```",
         "",
-        "Expected output:",
+        "Expected output from the Lockstep reference server:",
         "",
         "```json",
         json,
@@ -4521,16 +4630,18 @@ function generateDocs(api: ApiIR): string {
         "### Python",
         "",
         "```python",
+        "import json",
         "import os",
         `from sdk import ${className}`,
         "",
         `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
         example.py,
+        "print(json.dumps(row, indent=2))",
         "```",
         "",
         `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
         "",
-        "Expected output:",
+        "Expected output from the Lockstep reference server:",
         "",
         "```json",
         json,
@@ -4543,7 +4654,7 @@ function generateDocs(api: ApiIR): string {
         "",
         "```ts",
         "// unrunnable",
-        `import { ${className} } from "./sdk.ts";`,
+        `import { ${className} } from ${JSON.stringify(packageName)};`,
         example.ts,
         "```",
         "",
@@ -4573,7 +4684,7 @@ function generateDocs(api: ApiIR): string {
       "",
     );
   }
-  lines.push(...errorDocs());
+  lines.push(...errorDocs(packageName));
   if (kitValidationTables(api)) {
     lines.push(
       "## Validation",
@@ -4820,6 +4931,11 @@ function packageSlug(api: ApiIR): string {
   return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
 }
 
+function npmPackageName(api: ApiIR): string {
+  const slug = packageSlug(api);
+  return NODE_BARE_BUILTINS.has(slug) ? `${slug}-client` : slug;
+}
+
 /** The spec description as a single-line package.json summary: first sentence,
  *  whitespace collapsed, capped. Empty when the spec gives none (never invented). */
 function packageDescription(api: ApiIR): string | undefined {
@@ -4862,7 +4978,7 @@ function generateTsConfig(): string {
 }
 
 function generatePackageJson(api: ApiIR, publish?: { version?: string; license?: string }): string {
-  const name = packageSlug(api);
+  const name = npmPackageName(api);
   const webhooks = api.webhooks?.events.length
     ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
     : {};
@@ -4884,9 +5000,9 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "tsconfig.json", "py.typed", "lockstep.lock", "skills", "ci"],
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.txt", "tsconfig.json", "lockstep.lock", "sdk", "skills", "ci"],
       sideEffects: false,
-      engines: { node: ">=22" },
+      engines: { node: GENERATED_NODE_SOURCE_FLOOR },
       devDependencies: { "@types/node": "^22" },
     },
     null,
@@ -4911,7 +5027,10 @@ dependencies = [
 ]
 
 [tool.setuptools]
-py-modules = [${(api.webhooks?.events.length ? ["sdk", "webhooks"] : ["sdk"]).map((mod) => JSON.stringify(mod)).join(", ")}]
+packages = ["sdk"]${api.webhooks?.events.length ? '\npy-modules = ["webhooks"]' : ""}
+
+[tool.setuptools.package-data]
+sdk = ["py.typed"]
 `;
 }
 
@@ -5199,7 +5318,6 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
     "package.json": generatePackageJson(api, options?.publish),
     "tsconfig.json": generateTsConfig(),
-    "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor, options?.publish),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize),
@@ -5224,6 +5342,10 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       if (src) files[key] = applyErrorNames(src, naming.errors);
     }
   }
+  // sdk.py remains the owned conformance surface. The package copy is byte-for-byte
+  // identical so the installed wheel executes exactly what Lockstep verified.
+  files["sdk/__init__.py"] = files["sdk.py"] ?? "";
+  files["sdk/py.typed"] = "";
   try {
     const irJson = JSON.stringify(api, null, 2);
     if (irJson.length < 1_500_000) files["ir.json"] = irJson;

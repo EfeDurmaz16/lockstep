@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,6 +8,7 @@ import { scoreDirectory } from "../src/dx-score.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
+import { verifyPythonWheel } from "../src/publish.js";
 
 const harborPath = resolve("examples/harbor/openapi.yaml");
 
@@ -23,6 +24,7 @@ describe("W8 package metadata", () => {
       types?: string;
       sideEffects?: boolean;
       engines?: { node?: string };
+      files?: string[];
     };
     expect(pkg.name).toBeTruthy();
     expect(pkg.version).toBe("0.1.0");
@@ -31,16 +33,22 @@ describe("W8 package metadata", () => {
     expect(pkg.exports?.["."]?.default).toBe("./sdk.ts");
     expect(pkg.types).toBe("./sdk.ts");
     expect(pkg.sideEffects).toBe(false);
-    expect(pkg.engines?.node).toBe(">=22");
-    expect(files["py.typed"]).toBe("");
+    expect(pkg.engines?.node).toBe(">=22.18.0 <23 || >=23.6.0");
+    expect(pkg.files).toContain("sdk");
+    expect(files["py.typed"]).toBeUndefined();
+    expect(files["sdk/py.typed"]).toBe("");
+    expect(files["sdk/__init__.py"]).toBe(files["sdk.py"]);
     expect(files["pyproject.toml"]).toContain("[build-system]");
     expect(files["pyproject.toml"]).toContain("setuptools");
-    expect(files["pyproject.toml"]).toContain('py-modules = ["sdk"]');
+    expect(files["pyproject.toml"]).toContain('packages = ["sdk"]');
+    expect(files["pyproject.toml"]).toContain('[tool.setuptools.package-data]\nsdk = ["py.typed"]');
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
-    expect(files["README.md"]).toContain('from "./sdk.ts"');
+    expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
+    expect(files["README.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
+    expect(files["README.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
     expect(files["README.md"]).not.toMatch(/\btsx\b/i);
     expect(files["README.md"]).toContain("from sdk import");
-    expect(files["README.md"]).toContain(`The pip name is \`${pkg.name}\`. The import is \`sdk\`.`);
+    expect(files["README.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`sdk\`.`);
     expect(files["cli.ts"]).toContain('from "./sdk.ts"');
     // The contract is that every surface reaches the SDK by a relative path inside this
     // folder, not that it uses a static import. Code mode loads the SDK inside its worker,
@@ -50,6 +58,43 @@ describe("W8 package metadata", () => {
     expect(files["mcp.ts"]).not.toContain('from "./sdk.js"');
     expect(files["README.md"]).not.toContain('from "./sdk.js"');
   });
+
+  it("builds a wheel whose typed sdk package is the verified source", () => {
+    const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
+    const root = mkdtempSync(join(tmpdir(), "lockstep-wheel-"));
+    const dist = join(root, "dist");
+    writeGenerated(root, generateSurfaces(ir).files);
+    const build = spawnSync("uv", ["build", "--wheel", "--clear", "--python", "3.9", "--out-dir", dist, root], {
+      encoding: "utf8",
+    });
+    expect(build.status, build.stderr).toBe(0);
+    const wheels = readdirSync(dist).filter((name) => name.endsWith(".whl"));
+    expect(wheels).toHaveLength(1);
+    const wheel = join(dist, wheels[0] ?? "");
+    expect(verifyPythonWheel(root, wheel)).toEqual([]);
+    expect(verifyPythonWheel(root, wheel, { command: "/definitely/missing/python", args: [] })).toEqual([
+      expect.stringMatching(/could not inspect .*ENOENT/),
+    ]);
+    const imported = spawnSync(
+      "uv",
+      [
+        "run",
+        "--isolated",
+        "--no-project",
+        "--python",
+        "3.9",
+        "--with",
+        wheel,
+        "python",
+        "-I",
+        "-c",
+        "import importlib.resources, sdk; print(importlib.resources.files('sdk').joinpath('py.typed').is_file(), sdk.__file__)",
+      ],
+      { encoding: "utf8" },
+    );
+    expect(imported.status, imported.stderr).toBe(0);
+    expect(imported.stdout).toMatch(/^True .*sdk\/__init__\.py/m);
+  }, 60_000);
 
   it("passes PKG-01 through PKG-08 on a generated Harbor kit", () => {
     const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
