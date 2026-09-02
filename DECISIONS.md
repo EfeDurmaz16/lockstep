@@ -981,7 +981,10 @@ different header, query key, or cookie abstains. A uniform 401 produced by the
 wrong credential shape is not evidence about the operation's auth class.
 The ambient transport follows root security when present; a root that only
 allows anonymous access counts as absent for this choice, so a secured
-operation override still elects the transport. Without root security,
+operation override still elects the transport. A root requirement that one
+declared scheme cannot satisfy alone, an AND of schemes or a name that matches
+no declaration, still says the API is secured: it falls back to the first
+declared scheme instead of compiling the API as public. Without root security,
 it follows the uniquely most common transport named by operation-level security;
 a split tie abstains instead of falling back to component declaration order. If
 every secured operation offers the same tied transports as OR alternatives, any

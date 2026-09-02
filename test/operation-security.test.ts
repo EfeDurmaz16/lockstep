@@ -105,6 +105,45 @@ paths:
     ]);
   });
 
+  it("keeps a secured root that one declared scheme cannot satisfy alone", () => {
+    const anded = parseOpenApi(
+      "and-root-security.yaml",
+      `openapi: 3.1.0
+info: { title: And Root Security, version: "1" }
+components:
+  securitySchemes:
+    AppId: { type: apiKey, in: header, name: X-App-Id }
+    AppKey: { type: apiKey, in: header, name: X-App-Key }
+security: [{ AppId: [], AppKey: [] }]
+paths:
+  /widgets:
+    get:
+      operationId: widgets
+      responses: { "200": { description: ok } }
+`,
+    );
+    const mismatched = parseOpenApi(
+      "mismatched-root-security.yaml",
+      `openapi: 3.1.0
+info: { title: Mismatched Root Security, version: "1" }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+security: [{ bearerAuth: [] }]
+paths:
+  /widgets:
+    get:
+      operationId: widgets
+      responses: { "200": { description: ok } }
+`,
+    );
+
+    expect(anded.auth).toBe("apiKey");
+    expect(anded.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-App-Id" });
+    expect(mismatched.auth).toBe("bearer");
+    expect(mismatched.authScheme).toEqual({ kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" });
+  });
+
   it("leaves security undefined when the spec never declares any", () => {
     const ir = parseOpenApi(
       "no-security-anywhere.yaml",

@@ -538,17 +538,18 @@ function detectAuth(doc: Json, declared = declaredSecuritySchemes(doc)): AuthSch
   const required = authSchemeFromRequirement(doc.security, declared);
   if (required) return required;
   const rootSecurity = Array.isArray(doc.security) ? doc.security : undefined;
-  // A root of empty requirement objects, like `security: [{}]`, is the valid
-  // anonymous form of `security: []`: public by default, so a secured operation
-  // override still gets to choose the ambient transport below.
-  const anonymousRoot = rootSecurity?.length
-    ? rootSecurity.every((requirement) => isRecord(requirement) && Object.keys(requirement).length === 0)
-    : false;
-  if (rootSecurity?.length && !anonymousRoot) return { kind: "none" };
-  const operationRequired = authSchemeFromOperations(doc, declared);
-  if (operationRequired.scheme) return operationRequired.scheme;
-  if (operationRequired.seen) return { kind: "none" };
-  if (rootSecurity) return { kind: "none" };
+  // `security: []` and `security: [{}]` are the valid anonymous forms: public
+  // by default, so a secured operation override still elects the ambient
+  // transport. Any other root requirement says the API is secured even when it
+  // cannot be satisfied by one declared scheme alone (an AND of schemes, or a
+  // name that matches no declaration), so it falls through to the declared
+  // schemes instead of compiling the API as public.
+  const publicRoot = rootSecurity?.every((requirement) => isRecord(requirement) && Object.keys(requirement).length === 0) ?? false;
+  if (rootSecurity === undefined || publicRoot) {
+    const operationRequired = authSchemeFromOperations(doc, declared);
+    if (operationRequired.scheme) return operationRequired.scheme;
+    if (operationRequired.seen || publicRoot) return { kind: "none" };
+  }
   const first = Object.values(declared)[0];
   if (first) return first;
   const inferred = inferHeaderKeyAuth(doc);
