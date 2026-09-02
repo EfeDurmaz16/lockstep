@@ -7844,6 +7844,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       publish: options?.publish ?? {},
       names: resolvedNames,
       version,
+      source: kitSourceName(api),
     }),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };

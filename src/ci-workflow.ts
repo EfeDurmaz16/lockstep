@@ -31,6 +31,8 @@ export interface ReleaseWorkflowOptions {
   nodeVersion?: string;
   pythonVersion?: string;
   defaultBranch?: string;
+  /** Preserved kit source the sampled conformance job regenerates from. */
+  source?: "openapi.yaml" | "schema.graphql";
 }
 
 function lineIf(condition: unknown, lines: string[]): string[] {
@@ -51,6 +53,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
   const node = options.nodeVersion ?? "24";
   const python = options.pythonVersion ?? "3.13";
   const branch = options.defaultBranch ?? "main";
+  const source = options.source ?? "openapi.yaml";
   const artifact = "release-dists-${{ github.sha }}";
   const npmAccess = publish.npm?.access ?? (publish.npm?.name?.startsWith("@") ? "public" : undefined);
   const npmName = options.names?.npm ?? publish.npm?.name ?? "";
@@ -74,7 +77,19 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "  contents: read",
     "",
     "jobs:",
+    "  conformance:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@v7",
+    "      - uses: actions/setup-node@v7",
+    "        with:",
+    `          node-version: ${JSON.stringify(node)}`,
+    "      # Install the Lockstep CLI, then run the sampled temporary-surface checks from the preserved source.",
+    `      - run: lockstep inspect ${source}`,
+    `      - run: lockstep generate ${source}`,
+    `      - run: lockstep check ${source}`,
     "  build:",
+    "    needs: conformance",
     "    runs-on: ubuntu-latest",
     "    permissions:",
     "      contents: read",
