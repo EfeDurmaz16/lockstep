@@ -1,6 +1,6 @@
 # Generation
 
-`lockstep generate` writes the kit folder from the IR. The customer owns that folder.
+`lockstep generate` writes most kit files from the IR. It copies the selected input text to `openapi.yaml`, adding a final newline when needed. The customer owns the folder.
 
 ```bash
 pnpm lockstep generate
@@ -11,20 +11,22 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | File | Role |
 | --- | --- |
 | `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `paginate`; `listAll` collects every row into one array |
-| `sdk.py` | Python client. TypedDicts and return annotations |
+| `sdk.py` | Canonical Python client verified by Lockstep |
+| `sdk/__init__.py` | Installable Python package entry. Byte-identical to `sdk.py` |
+| `sdk/py.typed` | PEP 561 marker inside the Python import package |
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
-| `mcp.ts` | MCP-shaped dispatch module. No JSON-RPC transport or server entrypoint. Code mode `search` plus `execute` by default, or one handler per operation with `generate.mcp: classic`. Cap 15 handlers |
+| `mcp.ts` | Dispatch module with no JSON-RPC transport or server entrypoint. Code mode exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. Classic mode exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations |
 | `adapter.ts` / `adapter.py` | Catalog of operation ids for published-SDK wrappers |
 | `README.md` | Ownership, regenerate, maintenance, and human docs |
 | `AGENTS.md` | Agent commands: check, generate, upgrade, diff, audit |
 | `ci/lockstep.yml` | Customer-kit workflow: `lockstep inspect`, `lockstep generate`, `lockstep check` |
-| `openapi.yaml` | Copy of the OpenAPI input when generate is given an OpenAPI file |
-| `lockstep.yaml` | OpenAPI project file so `lockstep generate` works from the kit folder. GraphQL output is not regeneration-ready |
+| `openapi.yaml` | Selected input text, with a final newline added when needed. A copied GraphQL SDL still has this name, so it must be renamed with a GraphQL extension and `api.spec` updated after every generation. GraphQL commands and CI must pass the renamed path explicitly |
+| `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
 | `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |
-| `py.typed` | PEP 561 marker next to `sdk.py` |
 | `pyproject.toml` | Python package metadata and setuptools build |
 | `lockstep.lock` | Frozen names and doc comments. Generate reads it. A model never runs here |
+| `ir.json` / `ir.skipped.txt` | Serialized IR when it stays below the size limit, otherwise an omission note |
 | `webhooks.ts` / `webhooks.py` | Inbound. Event payload types, plus an HMAC verifier when `webhooks.signature` is declared. Written only when the spec declares OpenAPI 3.1 `webhooks` |
 | `skills/` | Agent skills that match CLI `resource verb` names |
 
@@ -34,7 +36,7 @@ Sanitize operation ids by default. Pass `--no-sanitize` only when you need the r
 
 `lockstep polish` writes prose-only doc comments into `lockstep.lock`. Re-run generate after polish. `lockstep upgrade` applies a naming bump to frozen units only after `--accept`. Same spec plus same lockfile is identical bytes.
 
-Generation is not verification. `lockstep check` compares generated TypeScript and Python to a local reference server. `lockstep audit` compares the clients you already ship to live HTTP.
+Generation is not verification. `lockstep check` regenerates fresh temporary surfaces from the resolved spec, then runs sampled generated-client, CLI, direct `mcp.ts`, and README-example checks against a local reference server. It does not read the kit under `generate.out` or its lockfile. `lockstep audit` compares the clients you already ship to live HTTP.
 
 ## Webhooks
 

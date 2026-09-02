@@ -35,11 +35,11 @@ describe("generated-kit proof scope copy", () => {
     expect(text).not.toContain("pass those claims");
     expect(text).not.toContain("four-claim harness");
     expect(text).not.toContain("GraphQL SDL is local input to `inspect` and `serve` only");
-    expect(text).toContain("four sampled generated-kit checks");
-    expect(text).toContain("MCP-shaped dispatch module");
-    expect(text).toContain("No JSON-RPC transport or server entrypoint");
-    expect(text).toContain("a source copy at `openapi.yaml`");
-    expect(text).toContain("GraphQL output is not a regeneration-ready kit project");
+    expect(text).toContain("four sampled checks");
+    expect(text).toContain("`mcp.ts` dispatch module");
+    expect(text).toContain("no JSON-RPC transport or server entrypoint");
+    expect(text).toContain("copies the selected input text to `openapi.yaml`");
+    expect(text).toContain("A GraphQL kit currently needs its copied SDL renamed");
   });
 
   it("does not turn the generated README's sampled checks into a proof claim", () => {
@@ -63,10 +63,10 @@ describe("generated-kit proof scope copy", () => {
     const ir = parseOpenApi("sample", spec);
     const readme = generateSurfaces(ir, { specText: spec }).files["README.md"] ?? "";
 
-    expect(readme).toContain("four sampled generated-kit checks");
-    expect(readme).toContain("sampled generated-surface checks against a spec-derived reference server");
-    expect(readme).toContain("included in `lockstep check`'s sampled SDK-vs-HTTP scenarios");
-    expect(readme).toContain("When generation starts from an OpenAPI file");
+    expect(readme).toContain("four sampled checks");
+    expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
+    expect(readme).toContain("A fresh temporary generation represents both in `lockstep check`");
+    expect(readme).toContain("`openapi.yaml` contains the selected input text");
     expect(readme).not.toContain("This kit ships proof");
     expect(readme).not.toContain("both pass `lockstep check`");
   });
@@ -76,8 +76,8 @@ describe("generated-kit proof scope copy", () => {
     const ir = parseGraphql("schema.graphql", sdl);
     const readme = generateSurfaces(ir, { specText: sdl }).files["README.md"] ?? "";
 
-    expect(readme).toContain("does not include a regeneration-ready GraphQL project source");
-    expect(readme).toContain("Regenerate from the original `.graphql` file");
-    expect(readme).not.toContain("When generation starts from an OpenAPI file");
+    expect(readme).toContain("GraphQL SDL is currently copied to `openapi.yaml`. Rename it to `schema.graphql`");
+    expect(readme).toContain("lockstep generate schema.graphql");
+    expect(readme).not.toContain("`openapi.yaml` contains the selected input text");
   });
 });

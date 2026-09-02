@@ -43,7 +43,7 @@ clients:
     provenance:
       ecosystem: pypi
       lockfile: ./requirements.lock
-      artifact: ./.pydeps/whop_sdk
+      artifact: ./.pydeps
       metadata: ./.pydeps/whop_sdk-1.0.14.dist-info/METADATA
       integrity: sha256:dcaad37c98fb803bcb5e6ca1c13e2ffc460c9aa34df0b704e807869db5f39244
 

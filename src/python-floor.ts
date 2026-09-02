@@ -8,6 +8,43 @@ export interface PythonFloor {
   minor: number;
 }
 
+const SAFE_ISOLATED_PYTHON_ENV = [
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "CI",
+  "NO_COLOR",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "UV_CACHE_DIR",
+  "UV_PYTHON_INSTALL_DIR",
+  "UV_PYTHON_PREFERENCE",
+  "SystemRoot",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+] as const;
+
+export function isolatedPythonEnv(options: { pythonPath?: string; token?: string } = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const name of SAFE_ISOLATED_PYTHON_ENV) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return {
+    ...env,
+    PYTHONDONTWRITEBYTECODE: "1",
+    PYTHONNOUSERSITE: "1",
+    PYTHONPATH: options.pythonPath ?? "",
+    LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
+  };
+}
+
 export function parsePythonFloor(raw?: string | number): PythonFloor {
   const text = raw === undefined || raw === "" ? DEFAULT_PYTHON_FLOOR : String(raw).trim();
   const match = /^3(?:\.(1[0-4]|[0-9]))?$/.exec(text);
@@ -54,7 +91,8 @@ export function pythonArgv(
       parsed.text,
       ...(withRuntimeDependencies ? ["--with", "typing-extensions", "--with", "httpx"] : []),
       "python",
-      ...(!withRuntimeDependencies ? ["-S"] : []),
+      // -I implies -E, so PYTHONDONTWRITEBYTECODE is ignored. -B keeps the attributed tree unchanged.
+      ...(!withRuntimeDependencies ? ["-I", "-S", "-B"] : []),
     ],
   };
 }
@@ -92,9 +130,9 @@ export function spawnPython(
 
 export function spawnSyncPython(
   scriptArgs: string[],
-  options: SpawnSyncOptions & { floor?: PythonFloor | string } = {},
+  options: SpawnSyncOptions & { floor?: PythonFloor | string; withRuntimeDependencies?: boolean } = {},
 ): SpawnSyncReturns<string | Buffer> {
-  const { floor, ...spawnOpts } = options;
-  const { command, args } = pythonArgv(floor);
+  const { floor, withRuntimeDependencies = true, ...spawnOpts } = options;
+  const { command, args } = pythonArgv(floor, withRuntimeDependencies);
   return spawnSync(command, [...args, ...scriptArgs], spawnOpts);
 }

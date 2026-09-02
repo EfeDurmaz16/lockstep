@@ -52,11 +52,32 @@ describe("OpenAPI success responses", () => {
   });
 
   it("models other explicit 2xx statuses without changing the existing preferred statuses", () => {
-    expect(operationFor({ "206": jsonObject("chunk") }).successStatus).toBe(206);
+    expect(operationFor({ "203": jsonObject("job_id") }).successStatus).toBe(203);
     expect(operationFor({
       "202": jsonObject("job_id"),
       "204": { description: "no content" },
     }).successStatus).toBe(204);
+  });
+
+  it("reads 205 as a no-content success, the same as 204", () => {
+    const operation = operationFor({ "205": { description: "reset" } });
+
+    expect(operation.successStatus).toBe(205);
+    expect(operation.success).toEqual({
+      kind: "object",
+      properties: {},
+      required: [],
+      additional: false,
+      nullable: false,
+    });
+  });
+
+  it("does not select 206, whose range semantics are not modeled", () => {
+    expect(operationFor({ "206": jsonObject("chunk") }).successStatus).toBe(200);
+    expect(operationFor({
+      "200": jsonObject("job_id"),
+      "206": jsonObject("chunk"),
+    }).successStatus).toBe(200);
   });
 
   it("preserves the status of a bodyless concrete 2xx response", () => {
@@ -80,5 +101,42 @@ describe("OpenAPI success responses", () => {
       expect(formatInspect(ir)).toContain(`POST /jobs - ${reason}`);
       expect(generateSurfaces(ir).files["README.md"]).toContain(`POST /jobs - ${reason}`);
     }
+  });
+
+  it("prefers a later response with a schema over an earlier bodyless success", () => {
+    const operation = operationFor({
+      "200": { description: "accepted without a response body" },
+      "201": jsonObject("job_id"),
+    });
+
+    expect(operation.successStatus).toBe(201);
+    expect(operation.success).toMatchObject({ kind: "object", required: ["job_id"] });
+  });
+
+  it("prefers a later declared no-content response over an earlier bodyless success", () => {
+    const operation = operationFor({
+      "200": { description: "accepted without a response body" },
+      "204": { description: "no content" },
+    });
+
+    expect(operation.successStatus).toBe(204);
+    expect(operation.success).toEqual({
+      kind: "object",
+      properties: {},
+      required: [],
+      additional: false,
+      nullable: false,
+    });
+  });
+
+  it("does not use a default error response when a concrete success is bodyless", () => {
+    const operation = operationFor({
+      "202": { description: "accepted without a response body" },
+      default: jsonObject("error"),
+    });
+
+    expect(operation.successStatus).toBe(202);
+    expect(operation.success).toEqual({ kind: "any" });
+    expect(operation.errorBodies?.default).toMatchObject({ kind: "object", required: ["error"] });
   });
 });
