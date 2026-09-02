@@ -129,7 +129,7 @@ except sdk.AuthProviderError as error:
         dir,
         `
 client = Client(${JSON.stringify(server.url)}, "SECRET")
-client.token.list()
+client.token.get()
 `,
         {},
         clientClassName(tokenIr),

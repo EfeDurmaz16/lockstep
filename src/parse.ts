@@ -18,7 +18,7 @@ import type {
   Webhook,
   WebhookSignature,
 } from "./ir.js";
-import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams } from "./schema.js";
+import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, rewriteRef, type SpecOverlay } from "./overlay.js";
 
@@ -318,6 +318,48 @@ function allOfPartSchema(doc: Json, item: unknown, seen: Set<string>): Schema {
     return schemaFromOpenApi(doc, fields, seen);
   }
   return schemaFromOpenApi(doc, item, seen);
+}
+
+/**
+ * A GET with no trailing id reads as `list` from its path alone, but `/me`,
+ * `/policy`, or `/accounts/{id}/balance` answer one object, not a collection.
+ * Once the success shape and pagination are known, a list-kind GET that pages
+ * nothing and carries no top-level array is a singleton read: kind `get`, so
+ * the generated surface says `me.get()` and `accounts.getBalance(id)` instead
+ * of `me.list()` and `accounts.listBalance(id)`.
+ */
+function refineSingletonGets(ir: ApiIR): void {
+  const carriesCollection = (schema: Schema): boolean => {
+    const resolved = resolveSchema(schema, ir.schemas);
+    if (!resolved) return false;
+    if (resolved.kind === "array") return true;
+    if (resolved.kind === "union") return resolved.variants.some((variant) => carriesCollection(variant));
+    if (resolved.kind !== "object") return false;
+    return Object.values(resolved.properties).some((property) => resolveSchema(property, ir.schemas)?.kind === "array");
+  };
+  // An object with no declared properties says nothing about cardinality, so a
+  // bare `type: object` (or an unmodeled body) keeps the path's verdict.
+  const declaresShape = (schema: Schema): boolean => {
+    const resolved = resolveSchema(schema, ir.schemas);
+    if (!resolved) return false;
+    if (resolved.kind === "union") return resolved.variants.some((variant) => declaresShape(variant));
+    return resolved.kind === "object" && Object.keys(resolved.properties).length > 0;
+  };
+  // A plural leaf names a collection whatever a minimal response says, so
+  // `/widgets` answering `{ id }` stays a list; `/me`, `/policy`, `/token`, and
+  // `/accounts/{id}/balance` are the singular reads this is for.
+  const pluralLeaf = (path: string): boolean => {
+    const leaf = path.split("/").filter((segment) => segment && !segment.startsWith("{")).at(-1) ?? "";
+    return singularize(leaf) !== leaf;
+  };
+  for (const resource of ir.resources) {
+    for (const op of resource.operations) {
+      if (op.method !== "get" || op.kind !== "list" || op.pagination || pluralLeaf(op.path)) continue;
+      if (!declaresShape(op.success) || carriesCollection(op.success)) continue;
+      op.kind = "get";
+      op.name = opName("get", resource.name);
+    }
+  }
 }
 
 function inferKind(method: HttpMethod, path: string): OperationKind {
@@ -1025,6 +1067,7 @@ export function parseOpenApi(
     },
   };
   attachPagination(ir);
+  refineSingletonGets(ir);
   stampNamedSchemas(ir);
   // sdk.py builds URLs as base + path + "?" + query; that concatenation is only
   // correct while no wire path smuggles a fragment or query-string past the strip.

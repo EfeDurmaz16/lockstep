@@ -453,7 +453,9 @@ describe("body pagination and client server defaults", () => {
     ]);
     expect(sync.status, sync.stderr).toBe(0);
     expect(asyncResult.status, asyncResult.stderr).toBe(0);
-    expect(JSON.parse(sync.stdout)).toMatchObject({ score: 0 });
-    expect(JSON.parse(asyncResult.stdout)).toMatchObject({ score: 0 });
+    // `GET /metric` answers one object, so it is a singleton read and the
+    // reference server serves the declared example rather than a list seed.
+    expect(JSON.parse(sync.stdout)).toMatchObject({ score: 1 });
+    expect(JSON.parse(asyncResult.stdout)).toMatchObject({ score: 1 });
   }, 30_000);
 });

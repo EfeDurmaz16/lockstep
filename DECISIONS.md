@@ -1112,3 +1112,30 @@ path, and constants are refused. Both are recorded in `omitted` naming the other
 neither reaches a kit. A client that cannot say which operation it is calling is worse
 than a missing method, and the four claims cannot prove anything about a request that
 two operations share.
+
+## A GET that answers one object is a read, not a list (2026-09-02)
+
+The path alone reads every id-less GET as `list`: `/me`, `/policy`,
+`/accounts/{id}/balance`, `/deposits/crypto-address`. Catena's agent API is
+mostly such reads, and the generated surface said `client.me.list()` and
+`client.accounts.listBalance(id)` for calls that return one object.
+
+Parse now refines the kind once the success shape and pagination are known: a
+list-kind GET that pages nothing, declares at least one property, and carries
+no top-level array is kind `get`. The semantic surface follows that verdict, so
+the same operations read `me.get()` and `accounts.getBalance(id)`. A bare
+`type: object` with no properties says nothing about cardinality and keeps the
+path's verdict, which is what keeps `GET /projects/{id}/statuses` a list in the
+dedupe fixture. A plural leaf keeps it too: `/widgets` answering a minimal
+`{ id }` in a fixture is still a collection by name, so only a singular leaf
+(`/me`, `/policy`, `/token`, `/accounts/{id}/balance`) can become a read.
+
+The reference server already knew these reads: its list path served `GET /me`
+and `GET /account` from the first stored record instead of a page. That
+special case moves to where it belongs: a `get` with no path params answers
+with the resource's first stored record, and the list path no longer has to
+guess which lists are not lists.
+
+Measured before landing: 43 list-kind GETs across the example specs and both
+Catena specs, 9 flip, all nine in Catena, none in Harbor, Polar, Whop, Jikan,
+or the widget fixture.

@@ -165,9 +165,9 @@ describe("site nullability is independent of walk order", () => {
       };
       try {
         serve({ w: null });
-        await expect(strict.loose.list()).resolves.toEqual({ w: null });
+        await expect(strict.loose.get()).resolves.toEqual({ w: null });
         serve({ w: null });
-        await expect(strict.strict.list()).rejects.toMatchObject({ name: "ValidationError" });
+        await expect(strict.strict.get()).rejects.toMatchObject({ name: "ValidationError" });
       } finally {
         globalThis.fetch = original;
       }
