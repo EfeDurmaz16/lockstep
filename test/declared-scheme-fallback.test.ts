@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { spawnPython } from "../src/python-floor.js";
 import { describe, expect, it } from "vitest";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
@@ -54,6 +55,30 @@ describe("declared scheme fallback", () => {
       await client.items.list();
       console.log("REPRO wire X-API-Key =", JSON.stringify(seen));
       expect(seen).toEqual(["repro-key"]);
+
+      // Python is the same compiler path; prove it on the same wire.
+      const probe = join(dir, "probe.py");
+      writeFileSync(probe, [
+        "import sys",
+        `sys.path.insert(0, ${JSON.stringify(dir)})`,
+        "import sdk",
+        `sdk.${clientClassName(ir)}(${JSON.stringify(url)}, token="repro-key-py").items.list()`,
+      ].join("\n"));
+      const python = await new Promise<{ code: number | null; stderr: string }>((done, fail) => {
+        const child = spawnPython([probe], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+        let stderr = "";
+        child.stderr?.on("data", (chunk) => { stderr += String(chunk); });
+        child.on("error", fail);
+        child.on("close", (code) => done({ code, stderr }));
+      });
+      expect(python.stderr, python.stderr).toBe("");
+      expect(python.code).toBe(0);
+      expect(seen).toEqual(["repro-key", "repro-key-py"]);
+
+      // The MCP bridge reads the same requirements: the scheme must be registered there too.
+      const mcp = readFileSync(join(dir, "mcp.ts"), "utf8");
+      expect(mcp).toContain('"key":{"kind":"apiKey"');
+      expect(mcp).toContain('LEGACY_AUTH_SCHEME = "key"');
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
     }
