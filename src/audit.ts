@@ -133,7 +133,6 @@ export interface AuditRunOptions {
 }
 
 const AUDIT_MARKER = ".lockstep-audit.json";
-const MANAGED_AUDIT_FOLDERS = ["findings", "traces", "scenarios", "ci", "artifacts"] as const;
 
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
@@ -418,14 +417,18 @@ export function writeAuditFolder(
     ...runtimeHeaderNames,
   ];
   assertAuditControlPlaneSurvivesRedaction(result, extras, extraKeys);
-  const safe = redactValue(result, extras, extraKeys) as AuditResult;
+  const safe = redactValue(result, extras) as AuditResult;
+  if (extraKeys.length) {
+    safe.runs = redactPayloadKeys(safe.runs, extras, extraKeys) as ScenarioRun[];
+    safe.findings = redactPayloadKeys(safe.findings, extras, extraKeys) as AuditFinding[];
+  }
   const target = validateAuditOutput(out);
   const output = mkdtempSync(join(dirname(target), `.${basename(target)}.tmp-`));
   let promoted = false;
   try {
   writeFileSync(
     join(output, AUDIT_MARKER),
-    `${JSON.stringify({ schemaVersion: 1, managedFolders: MANAGED_AUDIT_FOLDERS }, null, 2)}\n`,
+    `${JSON.stringify({ schemaVersion: 1 }, null, 2)}\n`,
   );
   mkdirSync(join(output, "findings"), { recursive: true });
   mkdirSync(join(output, "traces"), { recursive: true });
@@ -594,6 +597,46 @@ function assertAuditControlPlaneSurvivesRedaction(
   }
 }
 
+/** `redactExtraKeys` names fields in the customer's API payloads, not in our audit model.
+ *  Applied to the whole result they would blank typed envelope fields: a payload field
+ *  named `report` replaces every `ScenarioRun.report` and the renderers throw before any
+ *  bundle is written. They reach evidence payloads only, so the envelope stays walkable. */
+const PAYLOAD_KEYS = new Set([
+  "args",
+  "body",
+  "expected",
+  "headers",
+  "observed",
+  "query",
+  "request",
+  "response",
+  "value",
+  "walk",
+  "wire",
+]);
+
+function redactPayloadKeys(value: unknown, extras: string[], extraKeys: readonly string[]): unknown {
+  const configured = new Set(extraKeys.filter(Boolean).map((key) => key.toLowerCase()));
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (node && typeof node === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [name, item] of Object.entries(node)) {
+        if (!PAYLOAD_KEYS.has(name)) {
+          out[name] = walk(item);
+          continue;
+        }
+        // A payload boundary is still a key. `redactExtraKeys: [body]` has to blank
+        // the body itself, not only a nested `body` inside it.
+        out[name] = configured.has(name) ? REDACTED : redactValue(item, extras, extraKeys);
+      }
+      return out;
+    }
+    return node;
+  };
+  return walk(value);
+}
+
 function validateAuditOutput(out: string): string {
   const requested = resolve(out);
   if (requested === parse(requested).root) throw new Error("audit output must not be a filesystem root");
@@ -618,10 +661,8 @@ function hasValidAuditMarker(output: string): boolean {
   const path = join(output, AUDIT_MARKER);
   if (!existsSync(path) || lstatSync(path).isSymbolicLink()) return false;
   try {
-    const marker = JSON.parse(readFileSync(path, "utf8")) as { schemaVersion?: unknown; managedFolders?: unknown };
-    return marker.schemaVersion === 1 &&
-      Array.isArray(marker.managedFolders) &&
-      marker.managedFolders.join("\n") === MANAGED_AUDIT_FOLDERS.join("\n");
+    const marker = JSON.parse(readFileSync(path, "utf8")) as { schemaVersion?: unknown };
+    return marker.schemaVersion === 1;
   } catch {
     return false;
   }
