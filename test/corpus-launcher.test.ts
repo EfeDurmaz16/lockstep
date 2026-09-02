@@ -273,4 +273,13 @@ describe("corpus evidence launcher", () => {
     partial.runId = sha256(canonicalJson(partialBody));
     expect(() => validateEvidence(JSON.stringify(partial), "lockstep.corpus.check", { mode: "full" }, 0, actual)).toThrow(/scope partial/);
   });
+  it("never exits a corpus verdict through process.exit()", () => {
+    // Every corpus command writes its evidence to a pipe the launcher drains
+    // after the child exits; process.exit() drops whatever is past the 64 KiB
+    // buffer. corpus-aggregate regressed once after the compile and check
+    // sites were fixed, so pin all three.
+    const cli = readFileSync("src/cli.ts", "utf8");
+    expect(cli).not.toContain("process.exit(corpusEvidenceExitCode(");
+    expect(cli.match(/process\.exitCode = corpusEvidenceExitCode\(evidence\);\n\s+return;/g)).toHaveLength(3);
+  });
 });
