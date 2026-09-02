@@ -58,8 +58,12 @@ describe("fragment-keyed dispatch specs", () => {
   it("routes by dispatch key and passes all four claims", async () => {
     const ir = parseOpenApi("d", DISPATCH);
     const calls = kitCalls(ir);
-    expect(JSON.stringify(calls)).toContain("Action");
+    // The dispatch key is a wire constant, so it belongs in the transport and
+    // not in the documented call: nothing the caller writes carries it.
+    expect(JSON.stringify(calls)).not.toContain("Action");
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["sdk.ts"]).toContain('"Action":');
+    expect(files["sdk.py"]).toContain('"Action":');
     const report = await runLocalCheck(ir, { limit: 8, files });
     expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
   }, 120000);

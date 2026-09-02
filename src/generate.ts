@@ -7287,15 +7287,16 @@ function exampleFor(
     encodedBodySurvives(op, api.schemas) &&
     !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
-  const dispatch = dispatchParams(op);
+  // Wire constants never appear in a documented call: the transport sends them
+  // and the params type does not admit them.
   // The documented call must satisfy its own params type: every required query
-  // key gets its dispatch value, the spec's declared value, or a seed. A seed is
+  // key gets the spec's declared value or a seed. A seed is
   // only safe when the key cannot filter the served list (it names no item
   // field); a required filter with no declared value makes the example
   // unpredictable, so the gate stays unrunnable rather than documenting a lie.
   const itemFields = Object.keys(asObject(itemSchema(op.success, api.schemas) ?? op.success, api.schemas)?.properties ?? {});
   const seeded = seedRecord(resource, 1, api.schemas);
-  const exampleQuery: Record<string, string | number | boolean> = { ...dispatch.query };
+  const exampleQuery: Record<string, string | number | boolean> = {};
   let unpredictableQuery = false;
   for (const param of op.queryParams) {
     if (!param.required || exampleQuery[param.name] !== undefined) continue;
@@ -7319,7 +7320,7 @@ function exampleFor(
       exampleQuery[param.name] = declared ?? seedArg(api, resource, param);
     }
   }
-  const exampleHeaders: Record<string, string | number | boolean> = { ...dispatch.headers };
+  const exampleHeaders: Record<string, string | number | boolean> = {};
   const exampleCookies: Record<string, string | number | boolean> = {};
   let missingRequiredTransportParam = false;
   for (const [params, values] of [
@@ -7435,15 +7436,13 @@ function toKitCall(
   const ns = planned.semantic.ts.resource;
   const verb = planned.semantic.ts.method;
   const seed = String(seedId(resource, 1, api.schemas));
-  const dispatch = dispatchParams(op);
-  const hasDq = Object.keys(dispatch.query).length > 0;
-  const hasDh = Object.keys(dispatch.headers).length > 0;
-  // The positional tail after the path args: body, dispatch query, dispatch
-  // headers, trimmed at trailing gaps. sdkValue replays exactly this.
+  // The positional tail after the path args: body, query, headers, trimmed at
+  // trailing gaps. sdkValue replays exactly this. Wire constants are not in it:
+  // the transport sends them and no surface asks for them.
   const tail: unknown[] = [
     ...(op.body ? [body] : []),
-    ...(op.queryParams.length ? [hasDq ? dispatch.query : undefined] : []),
-    ...(op.headerParams.length ? [hasDh ? dispatch.headers : undefined] : []),
+    ...(op.queryParams.length ? [undefined] : []),
+    ...(op.headerParams.length ? [undefined] : []),
   ];
   while (tail.length && tail[tail.length - 1] === undefined) tail.pop();
   const args = [
@@ -7451,7 +7450,6 @@ function toKitCall(
     ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
   ].join(", ");
   const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
-  const dispatchFlags = [...Object.entries(dispatch.query), ...Object.entries(dispatch.headers)].flatMap(([name, value]) => [`--${name}`, value]);
   return {
     resource: ns,
     verb,
@@ -7459,12 +7457,10 @@ function toKitCall(
     pathCount: op.pathParams.length,
     pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), ...dispatchFlags, "--json"],
+    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), "--json"],
     toolName: classicToolName(ns, verb, new Set()),
     toolArgs: {
       ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
-      ...dispatch.query,
-      ...dispatch.headers,
       ...(body ? { body } : {}),
     },
     tail,
