@@ -215,6 +215,15 @@ paths:
     expect(trustExitCode(report)).toBe(1);
   });
 
+  it("keeps live evidence when one probe fails before HTTP and another answers", () => {
+    const answered = { operationId: "one", method: "GET", path: "/one", status: 200, ok: true };
+    const unreachable = { operationId: "two", method: "GET", path: "/two", ok: false };
+    const coverage = { probeable: 2, probed: 2, skipped: 0, limit: 8 };
+
+    expect(trustExitCode({ findings: [], coverage, probed: [answered, unreachable] })).toBe(0);
+    expect(trustExitCode({ findings: [], coverage, probed: [unreachable, unreachable] })).toBe(1);
+  });
+
   it("counts only GETs that need no invented identifier or required input", () => {
     const ir = parseOpenApi(
       "probeable-gets",
