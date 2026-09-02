@@ -166,6 +166,7 @@ export function resolveSteps(scenario: Scenario, bindings: Record<string, unknow
     headers: step.headers === undefined ? undefined : substitute(step.headers, bindings),
     cookies: step.cookies === undefined ? undefined : substitute(step.cookies, bindings),
     expectStatus: step.expect?.status,
+    expectFailure: step.auth === false || scenario.auth === false,
     walkPages: step.walkPages,
   }));
 }

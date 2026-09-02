@@ -542,6 +542,52 @@ except sdk.GraphqlError as error:
     }
   }, 30_000);
 
+  it.each([
+    { name: "missing selected data", status: 200, body: { data: {} } },
+    { name: "an empty 204 response", status: 204, body: undefined },
+  ])("raises GraphqlError for $name in sync and async clients", async ({ status, body }) => {
+    const schemaPath = resolve("examples/linear/schema.graphql");
+    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-python-graphql-missing-"));
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const className = clientClassName(ir);
+    const server = await listen((_request, response) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+    try {
+      const result = await runPython(dir, `
+import asyncio
+import sdk
+
+client = sdk.${className}(${JSON.stringify(server.url)}, "token", max_retries=0)
+try:
+    client.raw.issuePriorityValues()
+    sync_error = None
+except Exception as error:
+    sync_error = {"type": type(error).__name__, "status": getattr(error, "status", None)}
+
+async def run_async():
+    async with sdk.Async${className}(${JSON.stringify(server.url)}, "token", max_retries=0) as client:
+        try:
+            await client.raw.issuePriorityValues()
+            return None
+        except Exception as error:
+            return {"type": type(error).__name__, "status": getattr(error, "status", None)}
+
+print(json.dumps({"sync": sync_error, "async": asyncio.run(run_async())}))
+`);
+      expect(result.stderr, result.stderr).toBe("");
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        sync: { type: "GraphqlError", status },
+        async: { type: "GraphqlError", status },
+      });
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+
   it("classifies server, decode, and connection failures without exposing credential-like headers", async () => {
     const spec = JSON.stringify({
       openapi: "3.1.0",

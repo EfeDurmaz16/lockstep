@@ -700,7 +700,7 @@ async function main(): Promise<void> {
     const project = projectOf(argv);
     const ir = loadProjectApi(argv);
     const limitRaw = arg("--limit", argv);
-    const limit = limitRaw ? Number(limitRaw) : 20;
+    const limit = positiveNumberFlag("--limit", limitRaw, true) ?? 20;
     const against = arg("--against", argv);
     const emulate = arg("--emulate", argv);
     // The corpus harness reads this verdict off a pipe, so every exit below sets

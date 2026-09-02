@@ -42,6 +42,13 @@ describe("cli help", () => {
 
   it("explains a single command", () => {
     expect(formatHelp("check")).toContain("four sampled checks");
+    // --against gaps are every unsuccessful response, not just 404/501, and the
+    // operation limit is a documented flag rather than a silent truncation.
+    expect(formatHelp("check")).toContain("--against <url> [--limit N]");
+    expect(formatHelp("check")).toContain("auth or rate-limit refusal");
+    expect(formatHelp("check")).toContain("left eligible GETs unprobed");
+    expect(formatHelp("check")).not.toContain("(404 or 501)");
+    expect(formatHelp("generate")).toContain("source copy at openapi.yaml");
     expect(formatHelp("check")).toContain("Reachable zero coverage");
     expect(formatHelp("generate")).toContain("source copy at openapi.yaml or schema.graphql");
     expect(formatHelp("generate")).toContain("selected input text");
