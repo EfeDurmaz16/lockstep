@@ -12,7 +12,7 @@ import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js"
 import { checkCorpusManifest, formatCorpusCheck } from "./corpus-check.js";
 import { fetchCorpus, formatCorpusFetch } from "./corpus-fetch.js";
 import { corpusCheckEvidence, corpusCompileEvidence, corpusEvidenceExitCode } from "./corpus-evidence.js";
-import { loadCorpusRegistry } from "./corpus-registry.js";
+import { canonicalJson, loadCorpusRegistry } from "./corpus-registry.js";
 import { freezeCorpusPolicy } from "./corpus-policy.js";
 import { parseCorpusShard } from "./corpus-shard.js";
 import { aggregateCorpusEvidence, formatCorpusAggregate, type CorpusAggregateKind } from "./corpus-aggregate.js";
@@ -60,6 +60,7 @@ import { writeCompareRaw } from "./compare-raw.js";
 import { formatCompareB, runCompareB } from "./compare-b.js";
 import { formatCompareMech, runCompareMech } from "./compare-mech.js";
 import { formatCompareFresh, runCompareFresh, writeCompareFresh } from "./compare-fresh.js";
+import { learningScoreExitCode, scoreLearningCampaign } from "./learning-ledger.js";
 import {
   adaptDraft,
   defaultRegistryPath,
@@ -151,6 +152,10 @@ const VALUE_FLAGS = new Set([
   "--kind",
   "--input-dir",
   "--previous-manifest",
+  "--evidence",
+  "--validator",
+  "--blind-bundle",
+  "--source-root",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -835,6 +840,25 @@ async function main(): Promise<void> {
     const report = runSdkQualityGate(process.cwd());
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(report, null, 2)}\n` : formatSdkQualityReport(report));
     process.exit(report.ok ? 0 : 1);
+  }
+  if (command === "learning-score") {
+    const campaignPath = positionals(argv)[0];
+    const evidencePath = strictFlagValue("--evidence", argv);
+    const validatorPath = strictFlagValue("--validator", argv);
+    const blindBundleRoot = strictFlagValue("--blind-bundle", argv);
+    if (!campaignPath || !evidencePath || !validatorPath || !blindBundleRoot) usage("learning-score");
+    const parseJson = (path: string): unknown => JSON.parse(readFileSync(resolve(path), "utf8"));
+    const report = scoreLearningCampaign(
+      parseJson(campaignPath),
+      parseJson(evidencePath),
+      parseJson(validatorPath),
+      {
+        sourceRoot: resolve(strictFlagValue("--source-root", argv) ?? process.cwd()),
+        blindBundleRoot: resolve(blindBundleRoot),
+      },
+    );
+    process.stdout.write(`${canonicalJson(report)}\n`);
+    process.exit(learningScoreExitCode(report));
   }
   if (command === "kit-benchmark") {
     const result = await runKitBenchmark();

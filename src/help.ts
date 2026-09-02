@@ -41,6 +41,7 @@ Lab
   campaign [--sanitize] [--limit N]
   generation-lab [--limit N] [--only id] [--skip-runtime] [--claims-max-ops N]
   quality-pass [--json]
+  learning-score <campaign.json> --evidence file --validator file --blind-bundle dir
   drift
   live
   bakeoff
@@ -319,6 +320,16 @@ Regenerate every registered kit twice, compare byte identity with the
 reviewed golden corpus, inspect the sold TypeScript and Python public
 surfaces, and replay artifact proofs bound to the exact output hashes.
 This internal production gate never invokes a model or edits a kit.
+`,
+  "learning-score": `lockstep learning-score <campaign.json> --evidence producer.json --validator validator.json --blind-bundle dir [--source-root dir]
+
+Verify producer and blind-validator evidence against the digests the campaign
+froze, for the exact same case set. Classify found, missed, false-positive,
+clean-control, and unscored cases without writing files. A pass means the two
+runs are internally consistent for the case set the coordinator declared, not
+that the coordinator declared every case it ran. Coordinator-declared,
+content-addressed runs are credential-free, read-only, and measurement-only.
+No result can promote a generator change. Lab command.
 `,
 };
 
