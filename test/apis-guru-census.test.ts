@@ -207,7 +207,7 @@ describe("APIs.guru preferred census", () => {
       acceptRemovals: true,
       fetchImpl,
     });
-    expect(accepted.changes.removed).toEqual(["b.example"]);
+    expect(accepted.changes?.removed).toEqual(["b.example"]);
     expect(accepted.updated).toBe(true);
   });
 
