@@ -365,6 +365,20 @@ describe("public SDK quality surface", () => {
     });
   });
 
+  it("refuses a manifest that silently omits planned operations", () => {
+    const { api, files } = harbor();
+    const plan = buildSurfacePlan(api);
+    const manifest = inspectTypeScriptPublicSurface(api, files, plan);
+    expect(comparePublicSurfaceManifest(api, manifest, plan)).toEqual({ ok: true, mismatches: [] });
+
+    const truncated = { ...manifest, operations: manifest.operations.slice(1) };
+    expect(comparePublicSurfaceManifest(api, truncated, plan).mismatches).toContainEqual(expect.objectContaining({
+      code: "manifest.operation-count",
+      expected: manifest.operations.length,
+      actual: manifest.operations.length - 1,
+    }));
+  });
+
   it("reads Python annotations with ast and rejects sync-async drift from the branded artifact", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);

@@ -1708,6 +1708,7 @@ export function comparePublicSurfaceManifest(
   if (!validArtifact) mismatch(mismatches, manifest.language, "manifest.artifact", manifest.language === "typescript" ? "dist/sdk.d.mts" : "src/<import>/__init__.py", manifest.artifact);
   if (manifest.diagnostics.length) mismatch(mismatches, manifest.language, "artifact.diagnostics", [], manifest.diagnostics);
   const byRef = new Map(manifest.operations.map((operation) => [operation.operationRef, operation]));
+  if (manifest.operations.length !== rows.length) mismatch(mismatches, manifest.language, "manifest.operation-count", rows.length, manifest.operations.length);
   if (manifest.unplannedCoordinates.length) {
     mismatch(mismatches, manifest.language, "unplanned-coordinates", [], manifest.unplannedCoordinates);
   }
