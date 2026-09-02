@@ -404,7 +404,9 @@ describe("self-learning campaign evidence ledger", () => {
   it("rejects credentials in structured JSON evidence without rejecting placeholders", () => {
     for (const body of [
       { request: { headers: { authorization: "Bearer live_secret_1234567890" } } },
+      { request: { headers: { cookie: "session=live_secret_1234567890" } } },
       { request: { headers: [{ name: "X-API-Key", value: "live_secret_1234567890" }] } },
+      { log: { entries: [{ request: { headers: [{ name: "Authorization", value: "Bearer live_secret_1234567890" }] } }] } },
       { request: { cookies: [{ name: "session", value: "live_secret_1234567890" }] } },
     ]) {
       const secret = fixture(false);
