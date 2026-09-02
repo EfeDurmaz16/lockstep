@@ -469,6 +469,24 @@ describe("oracle conformance mode", () => {
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
   }, 40_000);
 
+  it("keeps short URL and header values out of the redact list so diagnostics stay readable", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    const base = await listen(() => ({ status: 404, body: { error: "not_found" } }));
+
+    const report = await runOracleCheck(ir, `${base}/v1?v=1`, {
+      limit: 8,
+      headers: { "X-Design-Id": "ds", Authorization: "Bearer headerSecretValue" },
+    });
+
+    // "1", "ds" and "/v1" are not secrets: blanking them corrupts every status and count.
+    expect(report.gaps.length).toBeGreaterThan(0);
+    for (const gap of report.gaps) expect(gap.reason).toContain("HTTP 404");
+    expect(JSON.stringify(report)).not.toContain("[REDACTED]");
+    // Display-level redaction of the URL is unchanged.
+    expect(report.oracleUrl).toContain("v=redacted");
+    expect(report.oracleUrl).toContain("/redacted");
+  }, 40_000);
+
   it("does not return a green pass when a by-id-only spec has no discovery candidates", async () => {
     const ir = parseOpenApi("thing", BY_ID_ONLY_SPEC);
     const report = await runOracleCheck(

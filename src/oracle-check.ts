@@ -5,7 +5,7 @@ import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFro
 import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
-import { redactString } from "./redact.js";
+import { isSecretKey, redactString } from "./redact.js";
 import { getPath } from "./scenario.js";
 import { listItemsPath, volatileFieldNames } from "./schema.js";
 import { VOLATILE_KEY } from "./normalize.js";
@@ -185,8 +185,18 @@ function firstFor(mismatches: Mismatch[], step: string): Mismatch | undefined {
   return mismatches.find((row) => row.step === step);
 }
 
-function credentialLike(name: string): boolean {
-  return /auth|credential|key|password|secret|sig|token/i.test(name);
+/**
+ * Below this length a value is not distinctive enough to blank out of diagnostics:
+ * redacting "1" or "/v1" corrupts every status code and count in the report.
+ */
+const MIN_REDACTED_LENGTH = 8;
+
+/**
+ * Header names whose value is a credential. Narrower than a bare substring match:
+ * "sig" alone also matches X-Design-Id, so a plain id would be blanked everywhere.
+ */
+function credentialHeader(name: string): boolean {
+  return isSecretKey(name) || /auth|credential|password|secret|token/i.test(name);
 }
 
 function secretVariants(value: string): string[] {
@@ -207,7 +217,6 @@ function oracleUrlSecrets(raw: string): string[] {
     const values = [
       url.username,
       url.password,
-      ...(url.pathname === "/" ? [] : [url.pathname]),
       ...[...url.searchParams.values()],
       ...rawQuery.split("&").map((pair) => pair.includes("=") ? pair.slice(pair.indexOf("=") + 1) : ""),
       url.hash.slice(1),
@@ -221,7 +230,7 @@ function oracleUrlSecrets(raw: string): string[] {
 
 function headerSecrets(headers?: Record<string, string>): string[] {
   return Object.entries(headers ?? {})
-    .filter(([name]) => credentialLike(name))
+    .filter(([name]) => credentialHeader(name))
     .flatMap(([, value]) => secretVariants(value));
 }
 
@@ -351,8 +360,8 @@ export async function runOracleCheck(
   if (!omittedFixtureNotStarted) validateOracleUrl(oracleUrl);
   const redactList = [...new Set([
     ...secretVariants(token ?? ""),
-    ...headerSecrets(headers),
-    ...oracleUrlSecrets(oracleUrl),
+    ...[...headerSecrets(headers), ...oracleUrlSecrets(oracleUrl)]
+      .filter((value) => value.length >= MIN_REDACTED_LENGTH),
   ])].sort((left, right) => right.length - left.length);
   const reportUrl = omittedFixtureNotStarted ? "" : displayOracleUrl(oracleUrl, redactList);
   const safeTargetDiagnostic = (value: string): string => redactString(value.split(oracleUrl).join(reportUrl), redactList);
