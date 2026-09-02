@@ -55,7 +55,7 @@ for name in dir(mod):
         typing.get_type_hints(obj)
 async_name = next(name for name in dir(mod) if name.startswith("Async") and isinstance(getattr(mod, name), type))
 assert mod.BenefitsListError is mod.BenefitsListError402, mod.BenefitsListError
-print("ok", mod.Benefit, async_name)
+print("ok", mod.BenefitType, async_name)
 `;
 
 describe("python floor", () => {
@@ -71,11 +71,11 @@ describe("python floor", () => {
     expect(py).toContain("from typing import");
     expect(py).toContain("Optional[");
     expect(py).toContain("Union[");
-    expect(py).toMatch(/Benefit = Union\["BenefitCustom", "BenefitDiscord"\]/);
-    expect(py).toContain("NodeList = list[");
-    expect(py.indexOf("class BenefitCustom")).toBeLessThan(py.indexOf("Benefit = Union["));
-    expect(py.indexOf("class LLMMetadata")).toBeLessThan(py.indexOf("\nEventPayload ="));
-    expect(py).toMatch(/JsonValue = Union\[.*list\["JsonValue"\]/);
+    expect(py).toMatch(/BenefitType = Union\["BenefitCustomType", "BenefitDiscordType"\]/);
+    expect(py).toContain("NodeListType = list[");
+    expect(py.indexOf("class BenefitCustomType")).toBeLessThan(py.indexOf("BenefitType = Union["));
+    expect(py.indexOf("class LLMMetadataType")).toBeLessThan(py.indexOf("\nEventPayloadType ="));
+    expect(py).toMatch(/JsonValueType = Union\[.*list\["JsonValueType"\]/);
     expect(py).not.toMatch(/^[A-Za-z_][A-Za-z0-9_]* = .+\|./m);
     expect(generateSurfaces(ir).files["pyproject.toml"]).toContain('requires-python = ">=3.9"');
   });
@@ -83,7 +83,7 @@ describe("python floor", () => {
   it("emits PEP 604 unions on a 3.10 floor", () => {
     const files = generateSurfaces(ir, { pythonFloor: "3.10" }).files;
     const py = files["sdk.py"] ?? "";
-    expect(py).toContain('Benefit = "BenefitCustom" | "BenefitDiscord"');
+    expect(py).toContain('BenefitType = "BenefitCustomType" | "BenefitDiscordType"');
     expect(py).toContain("int | None");
     expect(files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
     expect(files["ci/lockstep.yml"]).toContain('python: ["3.10","3.14"]');

@@ -1057,3 +1057,31 @@ leading-digit guards). `pyproject.toml` builds with hatchling from that package 
 quickstarts, and smoke tests say `from <import> import ...`. `sdk.py` stays at the kit root as the
 readable source and the input to `lockstep check`; the packaged module is a byte-equal copy. Import
 stability is now a `publish.pypi.import` choice recorded in `lockstep.yaml`, not a compiler constant.
+
+## Python schema type names carry a Type suffix (2026-09-02)
+
+A generated Python model bound a field to its own type name:
+
+```python
+pagination: Optional[pagination] = _Field(default=None)
+```
+
+The class body binds `pagination` to the `Field()` value, so when pydantic resolves the
+postponed annotation it finds a `FieldInfo` instead of the TypedDict and the module fails
+to import: `typing.Optional requires a single type. Got FieldInfo(...)`. The whole kit is
+unusable, not just that model. The frozen nightly corpus hit this on 23 of 166 public
+specs, including api-video, bitbucket, and most of the AWS surface.
+
+Python schema type names are now `pascalTypeName(schema) + "Type"`, so a type identifier
+can never equal a field name derived from a wire property. Field names, wire names, and
+the TypeScript type names are unchanged: only the Python type identifiers move, and they
+now match the PascalCase the rest of the Python surface already used for `Error`,
+`Params`, `Resource`, and `ResponseModel` names. The suffix closes the collision between a field and its own
+type, but not the wider one: `= _Field(...)` binds every optional field name in the class
+body, so a field named `list` shadows the builtin that a sibling annotation reads. Model
+fields are therefore rendered in two passes. Every annotation of the class is rendered
+first, and any attribute whose name appears in one of them is renamed, keeping the wire
+name on the `alias`. That is why a britbox model exposes `list_2` with `alias="list"`.
+
+The suffix is unconditional. Skipping it for a name that already ends in `Type` would
+reopen exactly the collision it closes.

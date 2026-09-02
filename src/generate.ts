@@ -421,8 +421,12 @@ function pySchemaAliases(api: ApiIR): Map<string, string> {
   const used = new Set(reserved);
   const aliases = new Map<string, string>();
   for (const name of Object.keys(api.schemas).sort()) {
-    let base = pyIdent(name.replace(/\.(ya?ml|json)$/i, ""));
-    if (used.has(base)) base = `${base}_schema`;
+    // A schema type name carries a suffix so it can never equal a field name.
+    // Python binds a model field to its Field() value in the class body, so a
+    // field named after its own type shadows that type when pydantic resolves
+    // the postponed annotation, and the module fails to import.
+    let base = `${pascalTypeName(name.replace(/\.(ya?ml|json)$/i, ""))}Type`;
+    if (used.has(base)) base = `${base}Schema`;
     let ident = base;
     let n = 2;
     while (used.has(ident)) {
@@ -4157,11 +4161,29 @@ ${qualifiesForValidation(op) ? `        if self._validate:
     });
     const usedFields = new Set<string>(PYDANTIC_MODEL_RESERVED);
     const rejectExplicitNull: string[] = [];
-    const fields = Object.entries(itemSchema.properties).map(([wire, field]) => {
+    // An optional field is written as `name: T = _Field(...)`, which binds `name`
+    // in the class body. Pydantic resolves the postponed annotations against that
+    // namespace, so a field named after anything an annotation reads (a builtin
+    // like `list`, a typing name, a generated type) makes the whole module fail
+    // to import. Render every annotation first, then rename any attribute that a
+    // sibling annotation needs. The wire name survives on the alias.
+    const plannedFields = Object.entries(itemSchema.properties).map(([wire, field]) => ({
+      wire,
+      field,
+      rendered: pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`)),
+    }));
+    const annotationNames = new Set<string>();
+    for (const row of plannedFields) {
+      for (const token of row.rendered.match(/[A-Za-z_][A-Za-z_0-9]*/g) ?? []) annotationNames.add(token);
+    }
+    const fields = plannedFields.map(({ wire, field, rendered }) => {
       const candidate = pyIdent(wire);
       const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
-      const attr = uniqueIdent(safe, usedFields);
-      const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
+      let attr = uniqueIdent(safe, usedFields);
+      if (annotationNames.has(attr)) {
+        usedFields.add(attr);
+        attr = uniqueIdent(attr, usedFields);
+      }
       const required = itemSchema.required.includes(wire);
       const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
       const resolvedField = resolveSchema(field, api.schemas);

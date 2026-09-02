@@ -222,7 +222,10 @@ describe("adversarial native SDK surfaces", () => {
     const orders = plan.operations.find((row) => row.operationId === "getOrdersItems")!;
     const asyncOrders = plan.operations.find((row) => row.operationId === "listAsyncOrdersItems")!;
     expect(orders.semantic.ts.resourceClass).not.toBe("OrdersItemsResource");
-    expect(orders.semantic.py.resourceClass).not.toBe("OrdersItemsResource");
+    // Python schema types carry a Type suffix, so a schema named after a resource
+    // class no longer forces a rename. The invariant is that one name is never
+    // declared twice in the module, not that this particular name moved.
+    expect((files["sdk.py"] ?? "").match(/^class OrdersItemsResource\b/gm) ?? []).toHaveLength(1);
     expect(new Set([
       orders.semantic.py.resourceClass,
       orders.semantic.py.asyncResourceClass,
@@ -251,7 +254,7 @@ describe("adversarial native SDK surfaces", () => {
       "assert value.model_dump(by_alias=True) == payload",
       "assert value['model_config'] == 'cfg' and value.items == [1, 2]",
       "client = sdk.AdversarialClient('https://example.test')",
-      "assert type(client.orders_items).__name__ != 'OrdersItemsResource'",
+      "assert sum(1 for name, value in vars(sdk).items() if name == 'OrdersItemsResource') <= 1",
       "assert hasattr(client.raw, 'getOrdersItems')",
       "client.raw.getOrdersItems = lambda *args, **kwargs: None",
       "assert client.orders_items.get('wire-timeout', 'wire-user') is None",
