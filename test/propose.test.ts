@@ -455,6 +455,34 @@ paths:
     expect(coverage.resourcesCovered).toBeGreaterThanOrEqual(3);
   });
 
+  it("mints the missing-* id in the shape the path param declares", () => {
+    const ir = parseOpenApi(
+      "integer-id",
+      `openapi: 3.0.3
+info: { title: Integer Id, version: "1" }
+paths:
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: integer } } }
+        "404": { description: missing }
+`,
+    );
+    const missing = proposeScenarios(ir, 20).find((item) => item.name.startsWith("missing-"));
+    // A UUID string normalizes to NaN for an integer param, so the completion pass
+    // used to replace it with 1, which the reference server has actually seeded.
+    expect(missing?.steps[0]?.args).toEqual({ id: 999999999 });
+    expect(missing?.steps[0]?.expect).toEqual({ status: 404 });
+    expect(scenarioInputGaps(ir, missing!)).toEqual([]);
+  });
+
   it("does not emit missing-* when the get needs two path params", () => {
     const ir = parseOpenApi("undeclared-path", readFileSync(resolve("test/fixtures/undeclared-path.yaml"), "utf8"));
     const proposed = proposeScenarios(ir, 20);

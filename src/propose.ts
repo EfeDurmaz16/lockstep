@@ -71,6 +71,20 @@ function pathArg(param: { name: string; schema: Schema; example?: unknown; defau
   return `${param.name}_1`;
 }
 
+/** An id the reference server cannot have seeded, in whichever shape the path
+ * param declares. Undefined when the schema admits no such value (an enum of
+ * real ids, a boolean), in which case there is no honest 404 to propose. */
+function missingIdArg(
+  param: Operation["pathParams"][number],
+  schemas: Record<string, Schema>,
+): string | number | boolean | undefined {
+  for (const guess of ["00000000-0000-4000-8000-000000000000", "lockstep-missing-id", 999999999]) {
+    const normalized = normalizedParamValue(param.schema, guess, schemas);
+    if (normalized !== undefined) return normalized;
+  }
+  return undefined;
+}
+
 function isTodoArg(value: unknown): boolean {
   return typeof value === "string" && value.startsWith("TODO_");
 }
@@ -641,8 +655,13 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
       }
     }
 
-    if (get && get.errorStatuses.includes(404) && get.pathParams.length === 1) {
-      const idField = get.pathParams[0]?.name ?? "id";
+    const missingIdParam = get && get.errorStatuses.includes(404) && get.pathParams.length === 1
+      ? get.pathParams[0]
+      : undefined;
+    // The sentinel has to typecheck against the param schema, or the completion pass
+    // normalizes it away and the 404 gate silently addresses a record that exists.
+    const missingId = missingIdParam ? missingIdArg(missingIdParam, ir.schemas) : undefined;
+    if (get && missingIdParam && missingId !== undefined) {
       out.push(candidate({
         name: `missing-${resource.singular}`,
         rank: 24,
@@ -653,7 +672,7 @@ function candidatesFrom(ir: ApiIR): ProposedScenario[] {
           {
             operation: operationRef(ir, get),
             name: `missing ${resource.singular}`,
-            args: { [idField]: "00000000-0000-4000-8000-000000000000" },
+            args: { [missingIdParam.name]: missingId },
             expect: { status: 404 },
           },
         ],
