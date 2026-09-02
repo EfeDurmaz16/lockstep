@@ -156,7 +156,7 @@ describe("corpus shard aggregation", () => {
       aggregate: { algorithm: "sha256-id-v1", total: 2 },
     });
     expect(first.results).toHaveLength(4);
-    expect(first.results.map((row) => row.id)).toEqual(["a-b", "a.b", "a_b", "beta"]);
+    expect(first.results.map((row) => (row as { id: string }).id)).toEqual(["a-b", "a.b", "a_b", "beta"]);
     expect(first.integrity.verdict).toBe("pass");
     expect(first.quality.verdict).toBe("pass");
     expect(first.promotion.verdict).toBe("pass");

@@ -42,15 +42,17 @@ describe("corpus workflow authority", () => {
     // two aggregate steps.
     const lines = workflow.split("\n");
     const bodies: string[] = [];
+    const indentOf = (line: string) => line.length - line.trimStart().length;
     for (let i = 0; i < lines.length; i += 1) {
-      const trimmed = lines[i].trim();
+      const line = lines[i] ?? "";
+      const trimmed = line.trim();
       if (!trimmed.startsWith("run: ")) continue;
-      const indent = lines[i].length - lines[i].trimStart().length;
+      const indent = indentOf(line);
       if (trimmed === "run: |") {
         const block: string[] = [];
-        while (i + 1 < lines.length && (lines[i + 1].trim() === "" || lines[i + 1].length - lines[i + 1].trimStart().length > indent)) {
+        for (let next = lines[i + 1]; next !== undefined && (next.trim() === "" || indentOf(next) > indent); next = lines[i + 1]) {
           i += 1;
-          block.push(lines[i].trim());
+          block.push(next.trim());
         }
         bodies.push(block.join("\n"));
       } else {
