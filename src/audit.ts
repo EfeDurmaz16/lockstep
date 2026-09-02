@@ -20,7 +20,7 @@ import { parseOpenApi } from "./parse.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
-import { pythonImportArgs, spawnPython } from "./python-floor.js";
+import { parsePythonFloor, pythonImportArgs, spawnPython } from "./python-floor.js";
 import { formatFailures } from "./format.js";
 import { classifyFindingClass, type FindingClass, type Mismatch } from "./harness.js";
 import { executeScenario, parseScenarioDoc, type ClientTarget, type Scenario, type ScenarioDoc, type ScenarioRun } from "./scenario.js";
@@ -60,6 +60,7 @@ export interface AuditConfig {
   token?: string;
   tokenInline?: boolean;
   tokenEnv?: string;
+  tokenEnvConfigured?: boolean;
   baseUrl?: string;
   headers?: Record<string, string>;
   clients?: ClientTarget[];
@@ -72,7 +73,6 @@ export interface AuditConfig {
     auditCommand: string;
     nodeVersion: string;
     pythonVersion?: string;
-    pythonInstallCommand?: string;
     baseUrlEnv: string;
     baseUrlSecret: string;
     tokenSecret: string;
@@ -147,7 +147,8 @@ export function loadAuditConfig(path: string): AuditConfig {
   const root = dirname(resolve(path));
   const spec = raw.api?.spec ?? raw.spec;
   if (!spec) throw new Error("audit config needs spec or api.spec");
-  const tokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN";
+  const configuredTokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv;
+  const tokenEnv = configuredTokenEnv ?? "LOCKSTEP_TOKEN";
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   if (
     raw.redactExtraKeys !== undefined &&
@@ -165,25 +166,47 @@ export function loadAuditConfig(path: string): AuditConfig {
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
+    tokenEnvConfigured: configuredTokenEnv !== undefined,
     token: fromEnv || raw.token,
     tokenInline: typeof raw.token === "string" && raw.token.length > 0,
     redactExtraKeys,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
     includeGenerated: raw.includeGenerated === true,
-    clients: (raw.clients ?? []).map((client) => ({
-      ...client,
-      path: resolve(root, client.path),
-      provenance: client.provenance?.ecosystem === "local"
-        ? { ...client.provenance, artifact: resolve(root, client.provenance.artifact) }
-        : client.provenance
-          ? {
-              ...client.provenance,
-              lockfile: resolve(root, client.provenance.lockfile),
-              artifact: resolve(root, client.provenance.artifact),
-              metadata: resolve(root, client.provenance.metadata),
-            }
-          : undefined,
-    })),
+    clients: (raw.clients ?? []).map((client) => {
+      if (client.pythonRuntime !== undefined && typeof client.pythonRuntime !== "string") {
+        throw new Error(`audit client ${client.id} pythonRuntime must be a Python minor version string`);
+      }
+      if (typeof client.pythonRuntime === "string" && !/^3\.(?:9|1[0-4])$/.test(client.pythonRuntime)) {
+        throw new Error(`audit client ${client.id} pythonRuntime must be an exact minor from 3.9 through 3.14`);
+      }
+      if (client.language !== "py" && client.pythonRuntime !== undefined) {
+        throw new Error(`audit client ${client.id} sets pythonRuntime but is not Python`);
+      }
+      let pythonRuntime: string | undefined;
+      if (client.language === "py" && client.pythonRuntime !== undefined) {
+        try {
+          pythonRuntime = parsePythonFloor(client.pythonRuntime).text;
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          throw new Error(`audit client ${client.id} has invalid pythonRuntime: ${reason}`);
+        }
+      }
+      return {
+        ...client,
+        path: resolve(root, client.path),
+        pythonRuntime,
+        provenance: client.provenance?.ecosystem === "local"
+          ? { ...client.provenance, artifact: resolve(root, client.provenance.artifact) }
+          : client.provenance
+            ? {
+                ...client.provenance,
+                lockfile: resolve(root, client.provenance.lockfile),
+                artifact: resolve(root, client.provenance.artifact),
+                metadata: resolve(root, client.provenance.metadata),
+              }
+            : undefined,
+      };
+    }),
     overlay: overlayFromUnknown(raw.overlay),
   };
 }
@@ -203,6 +226,21 @@ export function loadScenarios(target: string): ScenarioDoc {
     scenarios.push(...doc.scenarios);
   }
   return { name, token, scenarios };
+}
+
+function scenariosNeedToken(source?: string): boolean {
+  if (!source || !existsSync(source)) return true;
+  let doc: ScenarioDoc;
+  try {
+    doc = loadScenarios(source);
+  } catch {
+    return true;
+  }
+  if (doc.token) return false;
+  // A scenario whose every step opts out never sends a credential, so do not demand one.
+  return doc.scenarios.some((scenario) =>
+    scenario.auth !== false && scenario.steps.some((step) => step.auth !== false)
+  );
 }
 
 function compileTs(source: string): boolean {
@@ -274,8 +312,13 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
     ...Object.keys(config.headers ?? {}),
     ...Object.keys(options?.headers ?? {}),
   ]);
+  let token = options?.token ?? config.token;
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
+  const tokenEnvConfigured = config.tokenEnvConfigured ?? (config.tokenEnv !== undefined);
+  if (config.mode === "live" && tokenEnvConfigured && !token && scenariosNeedToken(config.scenarios)) {
+    throw new Error(`live audit configuration needs a token from ${config.tokenEnv ?? "LOCKSTEP_TOKEN"}`);
+  }
   let regressionSnapshot: RegressionInputSnapshot | undefined;
   let regressionSnapshotError: string | undefined;
   if (config.mode === "live" && (config.clients ?? []).some((client) => client.kind === "published")) {
@@ -336,7 +379,6 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   }
 
   const runs: ScenarioRun[] = [];
-  let token = options?.token ?? config.token;
   const headers = { ...config.headers, ...options?.headers };
   let timeToFirstFindingMs: number | undefined;
   if (config.mode === "live" && baseUrl && config.scenarios) {

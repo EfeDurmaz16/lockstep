@@ -1,5 +1,5 @@
 # External validation. Not a customer.
-# Official SDKs send Api-Version-Date. Omit it and HTTP returns the 2025-01-01 shape.
+# Official SDKs send Api-Version-Date. Keep HTTP and both clients on one exact pin.
 
 name: Whop
 company: External validation. Not a customer.
@@ -11,28 +11,41 @@ api:
   baseUrl: https://api.whop.com/api/v1
   tokenEnv: WHOP_API_KEY
   headers:
-    Api-Version-Date: "2026-07-20"
+    Api-Version-Date: "2026-08-21-1"
 
 generate:
   out: ../../generated/whop
 
 clients:
   - id: published-ts
-    label: "@whop/sdk 0.0.42"
+    label: "@whop/sdk 1.0.14"
     language: ts
     path: ./adapters/typescript.ts
     className: WhopPublished
     kind: published
     package: "@whop/sdk"
-    version: "0.0.42"
+    version: "1.0.14"
+    provenance:
+      ecosystem: npm
+      lockfile: ./package-lock.json
+      artifact: ./node_modules/@whop/sdk
+      metadata: ./node_modules/@whop/sdk/package.json
+      integrity: sha512-IrHJLB/ICIPK3UjXkuJZ7OdoFL3QZMQIJkYJGYmewK5am1V7KuJKagvzMr5CmNCS93L+Jx84b5xxSt1YcXNqjQ==
   - id: published-py
-    label: whop-sdk 0.0.41
+    label: whop-sdk 1.0.14
     language: py
     path: ./adapters/python.py
     className: WhopPublished
     kind: published
+    pythonRuntime: "3.10"
     package: whop-sdk
-    version: "0.0.41"
+    version: "1.0.14"
+    provenance:
+      ecosystem: pypi
+      lockfile: ./requirements.lock
+      artifact: ./.pydeps
+      metadata: ./.pydeps/whop_sdk-1.0.14.dist-info/METADATA
+      integrity: sha256:dcaad37c98fb803bcb5e6ca1c13e2ffc460c9aa34df0b704e807869db5f39244
 
 packages:
   npm:

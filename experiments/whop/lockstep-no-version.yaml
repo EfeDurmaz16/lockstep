@@ -1,28 +1,11 @@
-# Same public GET as examples/whop, but HTTP omits Api-Version-Date.
-# Official SDKs still send 2026-07-20. Used to document the version-pin trap.
+# Archive marker for the 2026-08-20 no-version run in REPORT.md.
+# It is intentionally non-executable because examples/whop now targets Fern 1.0.14.
+# Do not present this historical result as a current SDK defect.
 
-name: Whop no version header
+name: Whop no version header, historical 2026-08-20
 company: External validation. Not a customer.
-mode: live
+mode: static
 includeGenerated: false
 
 api:
   spec: ../../examples/whop/openapi.yaml
-  baseUrl: https://api.whop.com/api/v1
-  tokenEnv: WHOP_API_KEY
-
-clients:
-  - id: published-ts
-    label: "@whop/sdk 0.0.42"
-    language: ts
-    path: ../../examples/whop/adapters/typescript.ts
-    className: WhopPublished
-    kind: published
-  - id: published-py
-    label: whop-sdk 0.0.41
-    language: py
-    path: ../../examples/whop/adapters/python.py
-    className: WhopPublished
-    kind: published
-
-scenarios: ../../examples/whop/scenarios/whop.yaml

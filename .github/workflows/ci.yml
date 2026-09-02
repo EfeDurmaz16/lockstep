@@ -16,9 +16,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.9"
-      - run: uv python install 3.9 3.13
+      - run: uv python install 3.9 3.10 3.13
       - run: corepack enable
       - run: pnpm install
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: examples/whop
+      - run: uv pip install --python 3.10 --target examples/whop/.pydeps --require-hashes -r examples/whop/requirements.lock
+      - run: LOCKSTEP_WHOP_PACKAGE_TEST=1 pnpm exec vitest run test/whop-adapter-contract.test.ts
       - run: pnpm test
       - run: pnpm build
       - run: pnpm lockstep help

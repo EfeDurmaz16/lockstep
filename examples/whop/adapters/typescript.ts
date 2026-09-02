@@ -1,22 +1,23 @@
-import Whop from "@whop/sdk";
+import { WhopClient } from "@whop/sdk";
 
 /**
  * Thin adapter over @whop/sdk.
- * Official constructor requires apiKey. Public GET /users/{id} accepts a dummy Bearer.
- * The package sends Api-Version-Date. Default pin is 2026-07-20.
+ * Fern 1.0.14 reads no environment variables. Lockstep passes auth explicitly.
+ * Package 1.0.14 already compiles in this exact Api-Version-Date. The pin keeps HTTP
+ * and both clients on one date when a later package moves that default.
  */
 export class WhopPublished {
-  private readonly client: Whop;
+  private readonly client: WhopClient;
 
   constructor(options: { baseUrl: string; token?: string }) {
-    this.client = new Whop({
-      apiKey: options.token || "unused",
-      baseURL: options.baseUrl,
-      version: "2026-07-20",
+    this.client = new WhopClient({
+      token: options.token,
+      baseUrl: options.baseUrl,
+      apiVersionDate: "2026-08-21-1",
     });
   }
 
-  getUser(id: string) {
-    return this.client.users.retrieve(String(id));
+  getUser(id: string): Promise<unknown> {
+    return this.client.users.retrieve({ id: String(id) });
   }
 }

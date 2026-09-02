@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml";
 import ts from "typescript";
 import type { AuditConfig, AuditResult } from "./audit.js";
 import { packageRoot } from "./project.js";
-import { spawnSyncPython } from "./python-floor.js";
+import { DEFAULT_PYTHON_FLOOR, isolatedPythonEnv, spawnSyncPython } from "./python-floor.js";
 import { parseScenarioDoc, type ClientTarget, type ScenarioRun } from "./scenario.js";
 
 export interface RegressionFileAttribution {
@@ -24,6 +24,11 @@ export interface RegressionTreeAttribution {
   format: "path-nul-bytes-nul-content-nul";
 }
 
+export interface RegressionPythonRuntimeAttribution {
+  version: string;
+  dependencies: Record<string, string>;
+}
+
 export interface RegressionClientAttribution {
   id: string;
   label: string;
@@ -32,15 +37,28 @@ export interface RegressionClientAttribution {
   version?: string;
   className: string;
   callStyle?: "lockstep" | "kwargs";
+  pythonRuntime?: string;
   adapter: RegressionFileAttribution;
   provenance:
-    | { ecosystem: "local"; artifact: RegressionTreeAttribution }
     | {
-        ecosystem: "npm" | "pypi";
+        ecosystem: "local";
+        artifact: RegressionTreeAttribution;
+        runtime?: RegressionPythonRuntimeAttribution;
+      }
+    | {
+        ecosystem: "npm";
         lockfile: RegressionFileAttribution;
         artifact: RegressionTreeAttribution;
         metadata: RegressionFileAttribution;
         integrity: string;
+      }
+    | {
+        ecosystem: "pypi";
+        lockfile: RegressionFileAttribution;
+        artifact: RegressionTreeAttribution;
+        metadata: RegressionFileAttribution;
+        integrity: string;
+        runtime: RegressionPythonRuntimeAttribution;
       };
 }
 
@@ -71,7 +89,7 @@ export interface RegressionCandidatesArtifact {
       node: string;
       platform: string;
       arch: string;
-      python?: { version: string; dependencies: Record<string, string> };
+      python?: { version: string };
     };
     dependencies: Array<{
       name: string;
@@ -204,23 +222,61 @@ function dependencyAttribution(name: string): RegressionCandidatesArtifact["harn
   };
 }
 
-function pythonRuntimeAttribution(): NonNullable<RegressionCandidatesArtifact["harness"]["runtime"]["python"]> {
+function normalizePythonPackageName(name: string): string {
+  return name.trim().toLowerCase().replace(/[._-]+/g, "-");
+}
+
+function pythonRuntimeAttribution(artifact: string, pythonVersion: string): RegressionPythonRuntimeAttribution {
+  const exactArtifact = realpathSync(artifact);
   const script = [
-    "import importlib.metadata, json, platform",
-    "print(json.dumps({'version': platform.python_version(), 'dependencies': {name: importlib.metadata.version(name) for name in ['httpx', 'typing-extensions']}}))",
+    "import importlib.metadata, json, platform, sys",
+    "root = sys.argv[1]",
+    "dependencies = {}",
+    "for dist in importlib.metadata.distributions(path=[root]):",
+    "    name = dist.metadata.get('Name')",
+    "    if not name or name in dependencies:",
+    "        raise SystemExit('invalid or duplicate distribution metadata')",
+    "    dependencies[name] = dist.version",
+    "print(json.dumps({'version': platform.python_version(), 'dependencies': dependencies}))",
   ].join("\n");
-  const probe = spawnSyncPython(["-c", script], { encoding: "utf8" });
+  const probe = spawnSyncPython(["-c", script, exactArtifact], {
+    encoding: "utf8",
+    floor: pythonVersion,
+    withRuntimeDependencies: false,
+    env: isolatedPythonEnv({ pythonPath: exactArtifact }),
+  });
   if (probe.status !== 0 || typeof probe.stdout !== "string") {
-    throw new Error("cannot attribute the Python runtime used by the audit harness");
+    throw new Error("cannot attribute the exact isolated Python runtime used by the published client");
   }
   const parsed = JSON.parse(probe.stdout.trim()) as { version?: unknown; dependencies?: unknown };
   if (typeof parsed.version !== "string" || !parsed.dependencies || typeof parsed.dependencies !== "object") {
     throw new Error("cannot parse the Python runtime attribution");
   }
-  return { version: parsed.version, dependencies: parsed.dependencies as Record<string, string> };
+  const dependencies: Record<string, string> = {};
+  for (const [rawName, version] of Object.entries(parsed.dependencies)) {
+    if (typeof version !== "string" || !version) throw new Error("cannot parse the Python dependency attribution");
+    const name = normalizePythonPackageName(rawName);
+    if (!name || dependencies[name] !== undefined) throw new Error("cannot parse duplicate Python dependency attribution");
+    dependencies[name] = version;
+  }
+  return {
+    version: parsed.version,
+    dependencies: Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)),
+  };
 }
 
-function harnessAttribution(config: AuditConfig): RegressionCandidatesArtifact["harness"] {
+function requirePythonRuntime(
+  runtime: RegressionPythonRuntimeAttribution | undefined,
+  clientId: string,
+): RegressionPythonRuntimeAttribution {
+  if (!runtime) throw new Error(`published client ${clientId} pypi provenance requires Python execution`);
+  return runtime;
+}
+
+function harnessAttribution(
+  config: AuditConfig,
+  pythonRuntimes: RegressionPythonRuntimeAttribution[],
+): RegressionCandidatesArtifact["harness"] {
   const root = packageRoot();
   const packagePath = join(root, "package.json");
   const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as { name?: unknown; version?: unknown };
@@ -238,7 +294,17 @@ function harnessAttribution(config: AuditConfig): RegressionCandidatesArtifact["
     arch: process.arch,
   };
   const needsPython = (config.clients ?? []).some((client) => client.kind === "published" && client.language === "py");
-  if (needsPython) runtime.python = pythonRuntimeAttribution();
+  const pythonVersions = new Set(
+    (config.clients ?? [])
+      .filter((client) => client.kind === "published" && client.language === "py")
+      .map((client) => client.pythonRuntime ?? DEFAULT_PYTHON_FLOOR),
+  );
+  if (pythonVersions.size > 1) throw new Error("regression provenance requires one Python runtime across published clients");
+  const executedPythonVersions = new Set(pythonRuntimes.map((item) => item.version));
+  if (needsPython && executedPythonVersions.size !== 1) {
+    throw new Error("regression provenance could not identify one exact executed Python runtime");
+  }
+  if (needsPython) runtime.python = { version: [...executedPythonVersions][0] ?? "" };
   const ci = config.regressionCi;
   if (!ci) throw new Error("regression provenance needs explicit regressionCi inputs");
   if (ci.nodeVersion !== process.versions.node) {
@@ -323,7 +389,83 @@ function lockfileIntegrity(client: ClientTarget, lockfile: RegressionFileAttribu
   throw new Error(`published client ${client.id} uses an unsupported exact lockfile format`);
 }
 
-function validateLockedProvenance(client: ClientTarget, lockfile: RegressionFileAttribution, root: string): void {
+interface LockedPythonRequirement {
+  version: string;
+  hashes: Set<string>;
+}
+
+function hashedPythonRequirements(lockfile: RegressionFileAttribution, root: string): Map<string, LockedPythonRequirement> {
+  const path = join(root, lockfile.path);
+  const requirements = new Map<string, LockedPythonRequirement>();
+  const logicalLines: string[] = [];
+  let pending = "";
+  for (const sourceLine of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const line = sourceLine.replace(/\s+#.*$/, "").trim();
+    if (!line || line.startsWith("#")) continue;
+    const continued = line.endsWith("\\");
+    const fragment = continued ? line.slice(0, -1).trim() : line;
+    pending = `${pending}${pending && fragment ? " " : ""}${fragment}`;
+    if (!continued) {
+      logicalLines.push(pending);
+      pending = "";
+    }
+  }
+  if (pending) throw new Error("published Python lockfile has a dangling continuation");
+  for (const line of logicalLines) {
+    const [pin, ...options] = line.split(/\s+/);
+    const requirement = /^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)$/.exec(pin ?? "");
+    if (requirement) {
+      const name = normalizePythonPackageName(requirement[1] ?? "");
+      if (!name || requirements.has(name)) {
+        throw new Error("published Python lockfile contains a duplicate or invalid package name");
+      }
+      const hashes = new Set<string>();
+      for (const option of options) {
+        const hash = /^--hash=sha256:([a-f0-9]{64})$/i.exec(option);
+        if (!hash) throw new Error("published Python lockfile must contain only exact versions with sha256 hashes");
+        hashes.add((hash[1] ?? "").toLowerCase());
+      }
+      requirements.set(name, { version: requirement[2] ?? "", hashes });
+      continue;
+    }
+    throw new Error("published Python lockfile must contain only exact versions with sha256 hashes");
+  }
+  if (!requirements.size || [...requirements.values()].some((item) => !item.version || !item.hashes.size)) {
+    throw new Error("published Python lockfile must hash every exact dependency");
+  }
+  return requirements;
+}
+
+function validateLockedPythonEnvironment(
+  client: ClientTarget,
+  lockfile: RegressionFileAttribution,
+  root: string,
+  runtime: RegressionPythonRuntimeAttribution,
+  declaredIntegrity: string,
+): void {
+  const requirements = hashedPythonRequirements(lockfile, root);
+  const locked = Object.fromEntries(
+    [...requirements.entries()]
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([name, item]) => [name, item.version]),
+  );
+  if (JSON.stringify(locked) !== JSON.stringify(runtime.dependencies)) {
+    throw new Error(`published client ${client.id} lockfile does not exactly bind the executed Python dependency environment`);
+  }
+  const packageName = normalizePythonPackageName(client.package ?? "");
+  const packageEntry = requirements.get(packageName);
+  const integrity = /^sha256[:=-]([a-f0-9]{64})$/i.exec(declaredIntegrity)?.[1]?.toLowerCase();
+  if (!packageEntry || packageEntry.version !== client.version || !integrity || !packageEntry.hashes.has(integrity)) {
+    throw new Error(`published client ${client.id} lockfile does not bind its package, version, and integrity in one entry`);
+  }
+}
+
+function validateLockedProvenance(
+  client: ClientTarget,
+  lockfile: RegressionFileAttribution,
+  root: string,
+  pythonRuntime?: RegressionPythonRuntimeAttribution,
+): void {
   if (!client.package) throw new Error(`published client ${client.id} needs a package name for locked provenance`);
   if (client.provenance?.ecosystem === "local") {
     throw new Error(`published client ${client.id} cannot combine a package name with local provenance`);
@@ -332,13 +474,14 @@ function validateLockedProvenance(client: ClientTarget, lockfile: RegressionFile
   if (typeof integrity !== "string" || !/^(?:sha256[:=-][a-f0-9]{64}|sha512-[A-Za-z0-9+/=]{16,})$/i.test(integrity)) {
     throw new Error(`published client ${client.id} needs a verifiable package integrity`);
   }
-  if (client.provenance?.ecosystem !== "npm") {
-    throw new Error(`published client ${client.id} pypi provenance cannot yet be bound to the executed interpreter`);
+  if (client.provenance?.ecosystem === "pypi") {
+    if (!pythonRuntime) throw new Error(`published client ${client.id} Python runtime could not be attributed`);
+    validateLockedPythonEnvironment(client, lockfile, root, pythonRuntime, integrity);
+    return;
   }
   if (lockfileIntegrity(client, lockfile, root) !== integrity) {
     throw new Error(`published client ${client.id} lockfile does not bind its package, version, and integrity in one entry`);
   }
-  throw new Error(`published client ${client.id} npm provenance needs isolated runtime module attribution before candidate promotion`);
 }
 
 function validatePackageMetadata(client: ClientTarget, metadata: RegressionFileAttribution, root: string): void {
@@ -353,7 +496,7 @@ function validatePackageMetadata(client: ClientTarget, metadata: RegressionFileA
   }
   const name = /^Name:\s*(.+)$/im.exec(text)?.[1]?.trim();
   const version = /^Version:\s*(.+)$/im.exec(text)?.[1]?.trim();
-  if (name !== client.package || version !== client.version) {
+  if (normalizePythonPackageName(name ?? "") !== normalizePythonPackageName(client.package) || version !== client.version) {
     throw new Error(`published client ${client.id} package metadata does not match package and version`);
   }
 }
@@ -493,7 +636,8 @@ function validateLocalPythonTree(client: ClientTarget, artifact: string): void {
   if (!modules.size) return;
   const names = JSON.stringify([...modules].sort());
   const script = [
-    "import importlib.util, json, os, sysconfig",
+    "import importlib.util, json, os, sys, sysconfig",
+    "sys.path.insert(0, sys.argv[1])",
     `names = ${names}`,
     "stdlib = os.path.realpath(sysconfig.get_paths()['stdlib'])",
     "purelib = os.path.realpath(sysconfig.get_paths()['purelib'])",
@@ -504,7 +648,12 @@ function validateLocalPythonTree(client: ClientTarget, artifact: string): void {
     "    return os.path.commonpath([stdlib, origin]) == stdlib and os.path.commonpath([purelib, origin]) != purelib",
     "print(json.dumps([name for name in names if not is_stdlib(name)]))",
   ].join("\n");
-  const probe = spawnSyncPython(["-c", script], { encoding: "utf8" });
+  const probe = spawnSyncPython(["-c", script, artifact], {
+    encoding: "utf8",
+    floor: client.pythonRuntime,
+    withRuntimeDependencies: false,
+    env: isolatedPythonEnv({ pythonPath: artifact }),
+  });
   if (probe.status !== 0 || typeof probe.stdout !== "string") {
     throw new Error(`local client ${client.id} Python imports cannot be attributed`);
   }
@@ -526,6 +675,23 @@ function validateLocalAdapterImports(client: ClientTarget): void {
     validateLocalPythonTree(client, artifact);
   } else {
     throw new Error(`local client ${client.id} uses an unsupported adapter language`);
+  }
+}
+
+function validatePublishedPythonAdapter(client: ClientTarget): void {
+  if (client.language !== "py" || client.provenance?.ecosystem !== "pypi") return;
+  const source = readFileSync(client.path, "utf8");
+  if (/\b(?:sys\.path|spec_from_file_location|import_module|__import__|exec\s*\(|eval\s*\(|compile\s*\()/m.test(source)) {
+    throw new Error(`published client ${client.id} adapter uses dynamic Python loading outside exact provenance`);
+  }
+  if (/^\s*from\s+\./m.test(source)) {
+    throw new Error(`published client ${client.id} adapter imports sibling Python code outside its attributed environment`);
+  }
+  for (const match of source.matchAll(/^\s*(?:import|from)\s+([A-Za-z_][A-Za-z0-9_.]*)/gm)) {
+    const name = match[1]?.split(".")[0];
+    if (name && ["ctypes", "importlib", "multiprocessing", "runpy", "subprocess"].includes(name)) {
+      throw new Error(`published client ${client.id} adapter imports a runtime code-loading Python module outside exact provenance`);
+    }
   }
 }
 
@@ -566,6 +732,7 @@ export function captureRegressionInputs(config: AuditConfig): RegressionInputSna
 
   const configRoot = repositoryRoot(config.sourcePath);
   const clientById = new Map<string, RegressionClientAttribution>();
+  const pythonRuntimes: RegressionPythonRuntimeAttribution[] = [];
   for (const client of (config.clients ?? []).filter((item) => item.kind === "published")) {
     if (!client.version || /^(?:latest|next)$|[~^*<>]/i.test(client.version)) {
       throw new Error(`published client ${client.id} needs an exact version for regression provenance`);
@@ -577,20 +744,42 @@ export function captureRegressionInputs(config: AuditConfig): RegressionInputSna
     if (client.provenance.ecosystem === "local" && client.package) {
       throw new Error(`published client ${client.id} cannot combine a package name with local provenance`);
     }
-    const provenance = client.provenance.ecosystem === "local"
+    if (client.provenance.ecosystem === "pypi") {
+      const artifact = realpathSync(client.provenance.artifact);
+      const metadata = realpathSync(client.provenance.metadata);
+      if (isOutside(artifact, metadata)) {
+        throw new Error(`published client ${client.id} package metadata is outside its attributed Python environment`);
+      }
+      validatePublishedPythonAdapter(client);
+    }
+    const pythonRuntime = client.language === "py" && (client.provenance.ecosystem === "local" || client.provenance.ecosystem === "pypi")
+      ? pythonRuntimeAttribution(client.provenance.artifact, client.pythonRuntime ?? DEFAULT_PYTHON_FLOOR)
+      : undefined;
+    if (pythonRuntime) pythonRuntimes.push(pythonRuntime);
+    const provenance: RegressionClientAttribution["provenance"] = client.provenance.ecosystem === "local"
       ? {
-          ecosystem: "local" as const,
+          ecosystem: "local",
           artifact: attributeTree(client.provenance.artifact, configRoot),
+          ...(pythonRuntime ? { runtime: pythonRuntime } : {}),
         }
-      : {
-          ecosystem: client.provenance.ecosystem,
-          lockfile: attributeFile(client.provenance.lockfile, configRoot),
-          artifact: attributeTree(client.provenance.artifact, configRoot),
-          metadata: attributeFile(client.provenance.metadata, configRoot),
-          integrity: client.provenance.integrity,
-        };
+      : client.provenance.ecosystem === "pypi"
+        ? {
+            ecosystem: "pypi",
+            lockfile: attributeFile(client.provenance.lockfile, configRoot),
+            artifact: attributeTree(client.provenance.artifact, configRoot),
+            metadata: attributeFile(client.provenance.metadata, configRoot),
+            integrity: client.provenance.integrity,
+            runtime: requirePythonRuntime(pythonRuntime, client.id),
+          }
+        : {
+            ecosystem: "npm",
+            lockfile: attributeFile(client.provenance.lockfile, configRoot),
+            artifact: attributeTree(client.provenance.artifact, configRoot),
+            metadata: attributeFile(client.provenance.metadata, configRoot),
+            integrity: client.provenance.integrity,
+          };
     if (provenance.ecosystem !== "local") {
-      validateLockedProvenance(client, provenance.lockfile, configRoot);
+      validateLockedProvenance(client, provenance.lockfile, configRoot, pythonRuntime);
       validatePackageMetadata(client, provenance.metadata, configRoot);
     } else {
       const adapter = realpathSync(client.path);
@@ -609,6 +798,7 @@ export function captureRegressionInputs(config: AuditConfig): RegressionInputSna
       version: client.version,
       className: client.className,
       callStyle: client.callStyle,
+      pythonRuntime: client.pythonRuntime,
       adapter: attributeFile(client.path, configRoot),
       provenance,
     });
@@ -622,7 +812,7 @@ export function captureRegressionInputs(config: AuditConfig): RegressionInputSna
     .sort(comparePath);
   if (!scenarioAttribution.length) throw new Error("regression provenance needs at least one scenario file");
   return {
-    harness: harnessAttribution(config),
+    harness: harnessAttribution(config, pythonRuntimes),
     config: attributeFile(config.sourcePath, configRoot),
     spec: attributeFile(config.spec, configRoot),
     scenarios: scenarioAttribution,
@@ -692,13 +882,12 @@ export function createRegressionCandidates(
   if (new Set(sortedCases.map((item) => item.id)).size !== sortedCases.length) {
     throw new Error("regression candidate id collision");
   }
-  // Every ecosystem still throws before this point: npm and pypi in validateLockedProvenance,
-  // local right below. The "proposed" artifact is the shape the next PR promotes into, not
-  // behavior this branch can reach.
-  const localClient = before.clients.find((client) => client.provenance.ecosystem === "local");
-  if (localClient) {
+  const unsupportedClient = before.clients.find(
+    (client) => clientIds.has(client.id) && (client.provenance.ecosystem === "local" || client.provenance.ecosystem === "npm"),
+  );
+  if (unsupportedClient) {
     throw new Error(
-      `published client ${localClient.id} local provenance needs isolated runtime module attribution before candidate promotion`,
+      `published client ${unsupportedClient.id} ${unsupportedClient.provenance.ecosystem} provenance needs isolated runtime module attribution before candidate promotion`,
     );
   }
   return {
@@ -712,6 +901,18 @@ export function createRegressionCandidates(
     clients: before.clients.filter((client) => clientIds.has(client.id)),
     cases: sortedCases,
   };
+}
+
+function workflowPath(root: string, path: string): string {
+  const target = existsSync(path) ? realpathSync(path) : resolve(path);
+  const rel = relative(root, target).split(sep).join("/");
+  if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) {
+    throw new Error(`regressionCi path escapes the customer repository: ${basename(path)}`);
+  }
+  if (!/^[A-Za-z0-9._][A-Za-z0-9._/-]*$/.test(rel)) {
+    throw new Error(`regressionCi path must be a plain repository path: ${basename(path)}`);
+  }
+  return rel;
 }
 
 function configHint(sourcePath?: string): string {
@@ -775,21 +976,31 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     throw new Error("regressionCi auditCommand must invoke Lockstep locally without package download");
   }
   if (!/^\d+\.\d+\.\d+$/.test(ci.nodeVersion)) throw new Error("regressionCi nodeVersion must be exact");
-  const needsPython = (config.clients ?? []).some((client) => client.kind === "published" && client.language === "py");
-  if (needsPython && (!ci.pythonVersion || !/^\d+\.\d+\.\d+$/.test(ci.pythonVersion))) {
+  const pythonClients = (config.clients ?? []).filter((client) => client.kind === "published" && client.language === "py");
+  if (pythonClients.length && (!ci.pythonVersion || !/^\d+\.\d+\.\d+$/.test(ci.pythonVersion))) {
     throw new Error("regressionCi pythonVersion is required for a published Python client");
   }
-  const needsPythonInstall = (config.clients ?? []).some(
-    (client) => client.kind === "published" && client.language === "py" && client.provenance?.ecosystem === "pypi",
-  );
-  if (needsPythonInstall && !ci.pythonInstallCommand) {
-    throw new Error("regressionCi pythonInstallCommand is required for a PyPI published Python client");
-  }
-  if (ci.pythonInstallCommand && !/^pip install --require-hashes --no-deps -r [A-Za-z0-9._/-]+$/.test(ci.pythonInstallCommand)) {
-    throw new Error("regressionCi pythonInstallCommand must be a hash-pinned pip requirements install");
-  }
-  if (ci.pythonInstallCommand && !ci.pythonVersion) {
-    throw new Error("regressionCi pythonInstallCommand needs an exact pythonVersion");
+  const pythonMinor = (ci.pythonVersion ?? "").split(".").slice(0, 2).join(".");
+  const pythonInstalls: Array<{ id: string; artifact: string; lockfile: string }> = [];
+  for (const client of pythonClients) {
+    // An omitted pythonRuntime still executes on the floor, so compare the effective minor.
+    // Otherwise the workflow installs wheels for one interpreter and the audit runs them on another.
+    const runtime = client.pythonRuntime ?? DEFAULT_PYTHON_FLOOR;
+    if (runtime !== pythonMinor) {
+      throw new Error(
+        `regressionCi pythonVersion must be a patch of published client ${client.id} pythonRuntime ${runtime}`,
+      );
+    }
+    if (client.provenance?.ecosystem !== "pypi") continue;
+    if (!config.sourcePath) {
+      throw new Error("regressionCi needs the audit config source path to install a published Python environment");
+    }
+    const root = repositoryRoot(config.sourcePath);
+    pythonInstalls.push({
+      id: client.id,
+      artifact: workflowPath(root, client.provenance.artifact),
+      lockfile: workflowPath(root, client.provenance.lockfile),
+    });
   }
   const baseUrlEnv = envName(ci.baseUrlEnv, "baseUrlEnv");
   const baseUrlSecret = secretName(ci.baseUrlSecret, "baseUrlSecret");
@@ -822,8 +1033,9 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     `          node-version: ${JSON.stringify(ci.nodeVersion)}`,
   ];
   if (ci.pythonVersion) {
+    // The harness runs published Python through uv, so the runner needs uv and the exact interpreter.
     lines.push(
-      "      - uses: actions/setup-python@v5",
+      "      - uses: astral-sh/setup-uv@v6",
       "        with:",
       `          python-version: ${JSON.stringify(ci.pythonVersion)}`,
     );
@@ -832,8 +1044,13 @@ export function renderAuditRegressionCi(config: AuditConfig): string {
     ...(packageManager === "npm" ? [] : ["      - run: corepack enable"]),
     "      - run: |",
     `          ${ci.installCommand}`,
-    ...(ci.pythonInstallCommand ? ["      - run: |", `          ${ci.pythonInstallCommand}`] : []),
     ...(ci.buildCommand ? ["      - run: |", `          ${ci.buildCommand}`] : []),
+    ...pythonInstalls.flatMap((install) => [
+      `      - name: ${JSON.stringify(`Install the locked Python environment for ${install.id}`)}`,
+      "        run: |",
+      `          rm -rf ${JSON.stringify(install.artifact)}`,
+      `          uv pip install --python ${JSON.stringify(ci.pythonVersion)} --target ${JSON.stringify(install.artifact)} --require-hashes -r ${JSON.stringify(install.lockfile)}`,
+    ]),
     "      - name: Require independent sandbox secrets",
     "        env:",
     `          ${baseUrlEnv}: \${{ secrets.${baseUrlSecret} }}`,
