@@ -30,4 +30,25 @@ describe("check robustness", () => {
     expect(`${claim2?.detail}`).toContain("threw");
     expect(`${claim3?.detail}`).toContain("threw");
   }, 120000);
+
+  it("keeps claim 1 green for a 404 gate on an integer id", async () => {
+    const ir = parseOpenApi(
+      "int-ids",
+      JSON.stringify({
+        openapi: "3.0.3", info: { title: "I", version: "1.0.0" }, servers: [{ url: "https://i.example" }],
+        paths: {
+          "/items/{id}": { get: { operationId: "getItem",
+            parameters: [{ in: "path", name: "id", required: true, schema: { type: "integer" } }],
+            responses: {
+              "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] } } } },
+              "404": { description: "missing" },
+            } } },
+        },
+      }),
+    );
+    const report = await runLocalCheck(ir, { limit: 10 });
+    const claim1 = report.claims.find((claim) => claim.id === "1");
+    expect(claim1?.detail).not.toContain("expected 404");
+    expect(claim1?.ok).toBe(true);
+  }, 120000);
 });

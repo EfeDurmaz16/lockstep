@@ -11,7 +11,7 @@ import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId,
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
-import { canonicalIrSha256, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
+import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
 import {
@@ -47,9 +47,10 @@ const GENERATED_ERROR_TYPES = [
   "LogicalError", "GraphqlError", "ValidationError",
 ];
 const GENERATED_TS_RUNTIME_TYPES = [
-  "APIResponse", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
+  "APIResponse", "APIResponseHandle", "APIPromise", "ClientOptions", "Fetch", "Transport", "TransportContext",
   "RetryContext", "RetryPolicy", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential",
   "AuthProvider", "AuthContext", "AuthSchemeSpec", "AuthRequirementSpec", "SSEStream",
+  "WebhookEvent", "WebhookHeaderBag", "WebhookHeaders", "WebhookVerificationError", "VerifyWebhookOptions",
 ];
 const GENERATED_PY_RUNTIME_TYPES = [
   "ApiResponse", "BearerAuth", "ApiKeyAuth", "BasicAuth", "AuthCredential", "AuthProvider",
@@ -60,10 +61,10 @@ const GENERATED_PY_RUNTIME_TYPES = [
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. */
 const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close"]);
 /** Instance members the emitted Python client owns (the request method is `_request`, so it is safe). */
-const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response"]);
+const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
 const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts"]);
 const PY_OPERATION_CONTROL_NAMES = new Set([
-  "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
+  "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
 ]);
 const PYDANTIC_MODEL_RESERVED = new Set([
   "construct", "copy", "dict", "from_orm", "json", "parse_file", "parse_obj", "parse_raw", "schema", "schema_json", "update_forward_refs", "validate",
@@ -95,7 +96,7 @@ function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Sche
   return undefined;
 }
 
-/** Classic mode emits one tool per operation, so the operation count is the tool count. */
+/** Classic mode emits one tool definition per modeled operation, so operation count is tool count. */
 export const MCP_CLASSIC_MAX = 15;
 
 export type McpMode = "code" | "classic";
@@ -128,10 +129,13 @@ function authLabel(api: ApiIR): string {
 function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
   const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
   const query = new Set<string>();
-  const auth = authOf(api);
-  if (auth.kind === "apiKey" && auth.name) {
-    if (auth.in === "query") query.add(auth.name.toLowerCase());
-    else headers.add(auth.name.toLowerCase());
+  // Every declared scheme is redacted, not only the legacy projection: a credential
+  // sent for a non-legacy scheme must never survive into lastRequest or a report.
+  for (const auth of [...Object.values(api.authSchemes ?? {}), authOf(api)]) {
+    if (auth.kind === "apiKey" && auth.name) {
+      if (auth.in === "query") query.add(auth.name.toLowerCase());
+      else headers.add(auth.name.toLowerCase());
+    }
   }
   return { headers: [...headers].sort(), query: [...query].sort() };
 }
@@ -186,7 +190,7 @@ export interface GenerateOptions {
   naming?: NamingOverlay;
   style?: GenerateStyle;
   lockfile?: Lockfile;
-  /** Default `code`: search plus execute. `classic` emits one tool per operation. */
+  /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
 }
 
@@ -973,7 +977,9 @@ function pythonSemanticInputs(api: ApiIR, op: Operation, sanitize: boolean): Pyt
         name: "body" as const,
         required: op.bodyRequired,
         optional,
-        ...("nullable" in schema && schema.nullable ? { nullableBody: "body" as const } : {}),
+        // An unconstrained ("any") body admits JSON null, so the explicit-null
+        // branch must exist for it too.
+        ...(schema.kind === "any" || ("nullable" in schema && schema.nullable) ? { nullableBody: "body" as const } : {}),
       });
     }
   }
@@ -1014,7 +1020,7 @@ export function buildSurfacePlan(
         const body = resolveSchema(op.body, api.schemas);
         return { requestBody: Object.freeze({
           required: op.bodyRequired,
-          nullable: body.kind !== "any" && Boolean(body.nullable),
+          nullable: body.kind === "any" || Boolean(body.nullable),
         }) };
       })() : {}),
       semantic: Object.freeze({
@@ -1083,6 +1089,8 @@ function resourceAliasMaps(
     // ignored and the ladder re-derives.
     if (aliasIdent(pinned, lang) !== pinned) continue;
     if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
+    // The TS resource class backing field; a pin may not shadow it either.
+    if (lang === "js" && pinned === "client") continue;
     const used = usedByNs.get(row.ns);
     if (used && !used.has(pinned)) {
       used.add(pinned);
@@ -1099,6 +1107,17 @@ function resourceAliasMaps(
     const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op, api.schemas));
     if (pageable.length > 1) {
       for (const row of pageable) nsRows.add(nsPagerName(lang, out.get(opKey(row.resource, row.op)) ?? resourceAlias(row.op, lang, naming), false));
+    }
+  }
+  // The emitted resource classes own helper members: the TypeScript backing
+  // field `client`, and the `iterate` (TS) / `stream` + `iterate` (Python)
+  // helpers a namespace with exactly one stream op gets. An operation alias
+  // must not shadow them.
+  for (const [ns, nsRows] of usedByNs.entries()) {
+    if (lang === "js") nsRows.add("client");
+    if (rows.filter((row) => row.ns === ns && row.op.stream).length === 1) {
+      nsRows.add("iterate");
+      if (lang === "py") nsRows.add("stream");
     }
   }
   for (const { resource, op, ns } of rows) {
@@ -1448,6 +1467,12 @@ function tsProp(name: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name);
 }
 
+/** A GraphQL op whose variables are all optional takes an optional body, so a
+ *  documented `client.ns.field()` call compiles. */
+function gqlOptionalBody(op: Operation): boolean {
+  return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
+}
+
 function tsOpContract(
   op: Operation,
   sanitize: boolean,
@@ -1497,11 +1522,11 @@ function tsSurfaceExample(resourceName: string, alias: string, op: Operation): s
   if (op.pathParams.length) return undefined;
   const required = op.headerParams.filter((param) => param.required);
   if (!required.length) {
-    return op.body && op.method !== "get" ? `await client.${member}({ ... })` : `await client.${member}()`;
+    return op.body ? `await client.${member}({ ... })` : `await client.${member}()`;
   }
   // The headers bag sits after body and query in the signature, so hold their places.
   const args: string[] = [];
-  if (op.body) args.push(op.method === "get" ? "undefined" : "{ ... }");
+  if (op.body) args.push("{ ... }");
   if (op.queryParams.length) args.push("undefined");
   args.push(`{ ${required.map((param) => `${JSON.stringify(param.name)}: ${exampleHeaderValue(param.name)}`).join(", ")} }`);
   return `await client.${member}(${args.join(", ")})`;
@@ -1664,18 +1689,20 @@ function hasPaginatedOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.pagination && isPageable(op, api.schemas)));
 }
 
-/** JSON body pagination is explicit in the IR. Other required REST bodies and
- * GraphQL variables still have no generic pager contract. */
+/** JSON body pagination is explicit in the IR and carries its own pager. Any other
+ * request-body slot, including an optional one, occupies the query position that
+ * pagers inject into, and GraphQL variables still have no generic pager contract. */
 function requiresUnsupportedPagerBody(op: Operation): boolean {
   if (op.graphql) return true;
   if (op.pagination?.location === "body") return op.bodyEncoding !== undefined && op.bodyEncoding !== "json";
-  return Boolean(op.body) && (op.bodyRequired || Boolean(op.graphql));
+  return Boolean(op.body);
 }
 
 /**
  * Which list ops get an async-generator pager. Emission requires declared continuation
  * authority and a response row shape. JSON body pagination carries its own stable clone;
- * unsupported body encodings and GraphQL remain on the plain operation method.
+ * other body-bearing operations and GraphQL remain on the plain operation method, which
+ * still exists and can receive an explicit body and query.
  */
 function listResponseField(op: Operation, schemas: Record<string, Schema>): Schema | undefined {
   const direct = unionArraySchema(op.success, schemas);
@@ -1702,7 +1729,7 @@ function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): b
   return false;
 }
 
-function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
+export function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
   return Boolean(op.pagination) && op.kind === "list" && op.pathParams.length === 0 && !op.stream
     && !requiresUnsupportedPagerBody(op) && hasListResponseShape(op, schemas);
 }
@@ -1752,10 +1779,12 @@ function tsListAll(
   const limitKind = limitKey ? kindOf(limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
-  const limitRequired = Boolean(limitKey && op.queryParams.find((param) => param.name === limitKey)?.required);
   const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}];\n` : "";
-  const limitValue = limitRequired ? coerceNumeric("limit", limitKind) : `limit == null ? undefined : ${coerceNumeric("limit", limitKind)}`;
-  const limitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${limitValue}` : "";
+  // Spread the key in only when there is a value. A linked next that omits the page
+  // size leaves limit undefined, and a bare cast would put the literal "undefined" on
+  // the wire; a `limit == null ? undefined` guard does not type-check against a
+  // required param. Omitting the key is what the Python pager already does.
+  const limitArg = limitKey ? `, ...(limit == null ? {} : { ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)} })` : "";
   const shortPageStop = limitKey
     ? `      const requestedSize = Number(limit);
       if (Number.isFinite(requestedSize) && requestedSize > 0 && rows.length < requestedSize) break;
@@ -1772,6 +1801,13 @@ function tsListAll(
   const rowsExpr = (strict: boolean): string =>
     items === "$" ? `looseRows(page${strict ? ", true" : ""}) as Array<${item}>` : tsRowsRead(items, item);
   const rows = rowsExpr(Boolean(op.pagination));
+  const progressCheck = `      // A server that ignores its continuation can replay a page forever.
+      // Reject the repeat before yielding duplicate rows. Only the previous page is
+      // held, so a streaming walk stays O(1) in memory however long the list is.
+      const pageKey = paginationPageKey(rows);
+      if (pageKey === lastPageKey) throw new Error("pagination made no progress: repeated page");
+      lastPageKey = pageKey;
+`;
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1830,10 +1866,8 @@ ${wrap}`;
     for await (const row of this.${id}(body${callQuery}, opts)) rows.push(row);
     return rows;
   }`;
-    const bodyLimitRequired = Boolean(limitKey && paginationBody?.required.includes(limitKey));
     const bodyLimitRead = limitKey ? `    let limit = body[${JSON.stringify(limitKey)}];\n` : "";
-    const bodyLimitValue = bodyLimitRequired ? coerceNumeric("limit", limitKind) : `limit == null ? undefined : ${coerceNumeric("limit", limitKind)}`;
-    const bodyLimitArg = limitKey ? `, ${JSON.stringify(limitKey)}: ${bodyLimitValue}` : "";
+    const bodyLimitArg = limitKey ? `, ...(limit == null ? {} : { ${JSON.stringify(limitKey)}: ${coerceNumeric("limit", limitKind)} })` : "";
     if (style === "page") {
       const advance = named
         ? `      const nextValue = ${named};
@@ -1847,11 +1881,12 @@ ${wrap}`;
     const template = { ...body };
     let pageNo = Number(body[${JSON.stringify(cursorKey)}] ?? 1);
     if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
+    let lastPageKey: string | undefined;
 ${bodyLimitRead}    for (;;) {
       const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${bodyLimitArg} };
       const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
 ${terminal}${advance}
     }
   }
@@ -1862,11 +1897,12 @@ ${pageWrap}`;
       return `${doc}  async *${id}(body: ${bodyType}${bodyDefault}${extraQuery}, opts?: RequestOptions): AsyncGenerator<${item}> {
     const template = { ...body };
     let offset = Number(body[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+    let lastPageKey: string | undefined;
 ${bodyLimitRead}    for (;;) {
       const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${bodyLimitArg} };
       const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
       if (rec && "next" in rec && (rec.next === null || rec.next === "")) break;
       if (rows.length === 0) break;
@@ -1880,11 +1916,12 @@ ${pageWrap}`;
     const template = { ...body };
     let cursor: string | number | undefined = body[${JSON.stringify(cursorKey)}] as string | number | undefined;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
+    let lastPageKey: string | undefined;
 ${bodyLimitRead}    for (;;) {
       const requestBody = { ...template, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${bodyLimitArg} };
       const page = await ${pageCall("requestBody", queryType ? "query" : undefined)};
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       const next: unknown = ${next};
       if (next == null || String(next) === "" || rows.length === 0) break;
       const key = String(next);
@@ -1904,23 +1941,26 @@ ${pageWrap}`;
   if (style === "page") {
     const advance = named
       ? `      const nextValue = ${named};
-      if (rows.length === 0 || nextValue == null) break;
+      if (nextValue == null) break;
       const nextPage = Number(nextValue);
       if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
       pageNo = nextPage;`
-      // Stop on an empty page, never a short one: a server that caps per_page below the
-      // requested value returns a short-but-full page with more to come.
-      : `      if (rows.length === 0) break;
-      pageNo += 1;`;
+      // Never stop on a short page: a server that caps per_page below the requested
+      // value returns a short-but-full page with more to come.
+      : `      pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}, opts?: RequestOptions): AsyncGenerator<${item}> {
     let q = { ...query };
     let pageNo = Number(query[${JSON.stringify(cursorKey)}] ?? 1);
     if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} };
       const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
+      // An empty page ends the walk even when the body still carries a continuation.
+      // Following a next link past the end is an unbounded GET flood of a live API.
+      if (rows.length === 0) break;
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
       const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
       if (linked) {
@@ -1945,11 +1985,15 @@ ${pageWrap}`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}, opts?: RequestOptions): AsyncGenerator<${item}> {
     let q = { ...query };
     let offset = Number(query[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} };
       const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
+      // An empty page ends the walk even when the body still carries a continuation.
+      // Following a next link past the end is an unbounded GET flood of a live API.
+      if (rows.length === 0) break;
       // An explicit next: null (or "") is the wire saying done. Absence says nothing
       // and the arithmetic continues, so a page that omits it cannot end the walk early.
       const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
@@ -1963,7 +2007,6 @@ ${limitRead}    for (;;) {
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}];` : ""}
         continue;
       }
-      if (rows.length === 0) break;
 ${shortPageStop}      offset += rows.length;
     }
   }
@@ -1974,11 +2017,12 @@ ${pageWrap}`;
     let q = { ...query };
     let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
       const page = await ${pageCall(undefined, "requestQuery")};
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       let next: unknown = ${next};
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
       const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
@@ -2053,6 +2097,11 @@ function pyListAllFn(
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
+  const progressCheck = `            page_key = _pagination_page_key(rows)
+            if page_key == last_page_key:
+                raise RuntimeError("pagination made no progress: repeated page")
+            last_page_key = page_key
+`;
   const queryRequired = op.queryParams.some((param) => param.required);
   const queryType = queryTypeName ?? "dict[str, object]";
   const queryArg = queryRequired ? `query: ${queryType}` : `query: ${pyOptional(queryType, pep604)} = None`;
@@ -2135,11 +2184,12 @@ ${bodyOptionalCleanup}        try:
             page_no = 1
         if page_no < 1:
             page_no = 1
+        last_page_key = None
 ${bodyLimitRead}        while True:
             request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${bodyLimitArg}}
             page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
 ${pyTerminal}${advance}${wrap}`;
     }
     if (style === "offset") {
@@ -2149,11 +2199,12 @@ ${bodyOptionalCleanup}        try:
             offset = int(template.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
+        last_page_key = None
 ${bodyLimitRead}        while True:
             request_body = {**template, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${bodyLimitArg}}
             page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
             if not rows:
@@ -2166,11 +2217,12 @@ ${bodyOptionalCleanup}        cursor = template.get(${JSON.stringify(cursorKey)}
         if cursor is not None:
             cursor = ${pyCoerce("cursor", cursorKind)}
         seen_cursors = set() if cursor is None else {str(cursor)}
+        last_page_key = None
 ${bodyLimitRead}        while True:
             request_body = {**template, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${bodyLimitArg}}
             page = ${awaitList}self.${list}(request_body${callQuery}${callControls})
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             if nxt is None or nxt == "" or not rows:
                 break
@@ -2225,7 +2277,7 @@ ${yieldRows(8)}${wrap}`;
   if (style === "page") {
     const advance = op.pagination?.cursorPath
       ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            if not rows or nxt is None:
+            if nxt is None:
                 break
             try:
                 next_page = int(nxt)
@@ -2234,10 +2286,8 @@ ${yieldRows(8)}${wrap}`;
             if next_page <= page_no:
                 break
             page_no = next_page`
-      // Stop on an empty page, never a short one (a capped per_page returns a short full page).
-      : `            if not rows:
-                break
-            page_no += 1`;
+      // Never stop on a short page (a capped per_page returns a short full page).
+      : `            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
         \"\"\"Iterate through every item returned by this operation.\"\"\"
         q = dict(query or {})
@@ -2247,11 +2297,16 @@ ${yieldRows(8)}${wrap}`;
             page_no = 1
         if page_no < 1:
             page_no = 1
+        last_page_key = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("page_no", cursorKind)}${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
+            # An empty page ends the walk even when the body still carries a continuation.
+            # Following a next link past the end is an unbounded GET flood of a live API.
+            if not rows:
+                break
             linked_next = page.get("next") if isinstance(page, dict) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
@@ -2278,11 +2333,16 @@ ${pyTerminal}${advance}${wrap}`;
             offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
+        last_page_key = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: ${pyCoerce("offset", cursorKind)}${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
+            # An empty page ends the walk even when the body still carries a continuation.
+            # Following a next link past the end is an unbounded GET flood of a live API.
+            if not rows:
+                break
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
@@ -2297,9 +2357,7 @@ ${yieldRows(12)}
                 q = linked_query
                 offset = linked_offset
 ${pyLinkedLimit}
-                continue
-            if not rows:
-                break${pyShortPageStop}
+                continue${pyShortPageStop}
             offset += len(rows)${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}, *, ${controls}) -> ${iteratorType}:
@@ -2309,11 +2367,12 @@ ${pyLinkedLimit}
         if cursor is not None:
             cursor = ${pyCoerce("cursor", cursorKind)}
         seen_cursors = set() if cursor is None else {str(cursor)}
+        last_page_key = None
 ${pyLimitRead}        while True:
             request_q = {**q, **({${JSON.stringify(cursorKey)}: cursor} if cursor is not None else {})${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q${callControls})
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             linked_next = page.get("next") if isinstance(page, dict) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
@@ -2814,17 +2873,17 @@ export class SSEStream<T = unknown> implements AsyncIterableIterator<T> {
   const okBody = stream
     ? `        const ctype = response.headers.get("content-type") ?? "";
         if (ownedStream) return finish(response as T);
-        if (response.status === 204 && graphql) {
+        if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish({} as T);
         if (ctype.includes("text/event-stream")) return finish(response as T);
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`
-    : `        if (response.status === 204 && graphql) {
+    : `        if ((response.status === 204 || response.status === 205) && graphql) {
           throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
         }
-        if (response.status === 204) return finish({} as T);
+        if (response.status === 204 || response.status === 205) return finish({} as T);
         const ctype = response.headers.get("content-type") ?? "";
         if (!graphql && ctype && !/\\bjson\\b/i.test(ctype)) return finish(await response.text() as T);
 ${logicalReturn}`;
@@ -2880,6 +2939,18 @@ function continuationQuery(
     out[key] = prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
   }
   return out;
+}
+
+function paginationPageKey(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(paginationPageKey).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, item]) => JSON.stringify(key) + ":" + paginationPageKey(item))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "undefined";
 }
 
 `
@@ -3377,13 +3448,18 @@ ${aliases.join("\n")}
   }
 
   private async applyAuth(url: URL, headers: Record<string, string>, requirements: AuthRequirementSpec[], context: AuthContext, timedOut: () => boolean): Promise<void> {
-    if (!requirements.length || requirements.some((alternative) => alternative.schemes.length === 0)) return;
+    if (!requirements.length) return;
     const configured = this.options.auth;
-    const isCredential = (value: unknown): value is AuthCredential => Boolean(value && typeof value === "object" && "kind" in value);
+    const isCredential = (value: unknown): value is AuthCredential =>
+      Boolean(value && typeof value === "object" && ["bearer", "basic", "apiKey"].includes((value as { kind?: unknown }).kind as string));
     const providerMap = configured && typeof configured === "object" && !isCredential(configured)
       ? configured as Record<string, AuthProvider>
       : undefined;
+    // An anonymous alternative permits the call without credentials, but must not
+    // discard auth the caller explicitly configured: authenticated alternatives run first.
+    let anonymousAllowed = false;
     for (const alternative of requirements) {
+      if (!alternative.schemes.length) { anonymousAllowed = true; continue; }
       const resolved: Array<{ scheme: AuthSchemeSpec; credential: AuthCredential }> = [];
       let complete = true;
       for (const required of alternative.schemes) {
@@ -3406,7 +3482,7 @@ ${aliases.join("\n")}
         );
         const credential = provider
           ? await this.resolveCredential(provider, context, timedOut)
-          : required.name === LEGACY_AUTH_SCHEME
+          : required.name === LEGACY_AUTH_SCHEME || alternative.schemes.length === 1
             ? this.legacyCredential(scheme)
             : undefined;
         if (!credential || credential.kind !== scheme.kind) { complete = false; break; }
@@ -3424,6 +3500,7 @@ ${aliases.join("\n")}
       }
       return;
     }
+    if (anonymousAllowed) return;
     throw new AuthProviderError("authentication required; provide auth for one declared security alternative");
   }
 
@@ -3510,8 +3587,9 @@ ${aliases.join("\n")}
       baseHeaders["Last-Event-ID"] = opts.lastEventId;
     }
     if (extraCookies) {
-      const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${key}=\${String(value)}\`);
-      if (parts.length) baseHeaders.cookie = parts.join("; ");
+      const parts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => \`\${encodeURIComponent(key)}=\${encodeURIComponent(String(value))}\`);
+      // Append: cookie-borne auth may already occupy the header.
+      if (parts.length) baseHeaders.cookie = [baseHeaders.cookie, ...parts].filter(Boolean).join("; ");
     }
     const unsafe = ${TS_UNSAFE_EXPR};
     if (unsafe) {
@@ -3663,6 +3741,8 @@ ${okBody}
       if (graphql && parsed && typeof parsed === "object") {
         const envelope = parsed as { data?: unknown; errors?: unknown[] };
         if (envelope.errors && envelope.errors.length) {
+          // The errors belong to THIS response: responseMetadata is the lastResponse
+          // record created for this attempt, never a stale one from a previous call.
           responseMetadata.graphqlErrors = redactBody(envelope.errors) as unknown[];
           throw new GraphqlError(response.status, envelope.errors, envelope.data, responseHeaders, requestId);
         }
@@ -3788,9 +3868,9 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
         if last_event_id is not None and not any(key.lower() == "last-event-id" for key in headers):
             headers["Last-Event-ID"] = str(last_event_id)
         if extra_cookies:
-            cookie = "; ".join(f"{key}={value}" for key, value in extra_cookies.items() if value is not None)
+            cookie = "; ".join(f"{_path_seg(key)}={_path_seg(value)}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
-                headers["cookie"] = cookie
+                headers["cookie"] = "; ".join(part for part in (headers.get("cookie"), cookie) if part)
         if ${PY_UNSAFE_EXPR}:
             existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
             supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)
@@ -3845,7 +3925,8 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
   const nullableBody = (op: Operation): boolean => {
     if (!op.body) return false;
     const body = resolveSchema(op.body, api.schemas);
-    return body.kind !== "any" && Boolean(body.nullable);
+    // An unconstrained body admits JSON null, so the explicit-null branch must exist.
+    return body.kind === "any" || Boolean(body.nullable);
   };
   const pyWireBodySchema = (op: Operation): Schema => {
     if (!op.body) return { kind: "any" };
@@ -4058,7 +4139,9 @@ ${qualifiesForValidation(op) ? `        if self._validate:
   const responseModels = new Map<string, { name: string; nullable: boolean; array: boolean; itemNullable: boolean }>();
   const modelNames = reg.used;
   const pyModelDefs = api.resources.flatMap((resource) => resource.operations.flatMap((op) => {
-    if (op.stream) return [];
+    // A model exists only where the kit validates: with validation on, an op
+    // outside that set (stream, GraphQL, vendor media type) hands back raw JSON.
+    if (!qualifiesForValidation(op)) return [];
     const schema = resolveSchema(op.success, api.schemas);
     const itemSchema = schema.kind === "array" ? resolveSchema(schema.items, api.schemas) : schema;
     if (itemSchema.kind !== "object") return [];
@@ -4073,6 +4156,7 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       itemNullable: schema.kind === "array" && itemSchema.nullable,
     });
     const usedFields = new Set<string>(PYDANTIC_MODEL_RESERVED);
+    const rejectExplicitNull: string[] = [];
     const fields = Object.entries(itemSchema.properties).map(([wire, field]) => {
       const candidate = pyIdent(wire);
       const safe = candidate.startsWith("model_") ? `field_${candidate}` : candidate;
@@ -4080,14 +4164,27 @@ ${qualifiesForValidation(op) ? `        if self._validate:
       const rendered = pyType(field, typeAliases, false, pep604, false, undefined, pyHoist(op, alias, `Response${pascalTypeName(wire)}`));
       const required = itemSchema.required.includes(wire);
       const aliasArg = attr === wire ? "" : `, alias=${JSON.stringify(wire)}`;
+      const resolvedField = resolveSchema(field, api.schemas);
+      if (!required && resolvedField.kind !== "any" && !resolvedField.nullable) {
+        rejectExplicitNull.push(attr);
+      }
       return required
         ? `    ${attr}: ${rendered}${aliasArg ? ` = _Field(${aliasArg.slice(2)})` : ""}`
         : `    ${attr}: ${opt(rendered)} = _Field(default=None${aliasArg})`;
     });
+    const rejectNullValidator = rejectExplicitNull.length
+      ? `
+    @_field_validator(${rejectExplicitNull.map((field) => JSON.stringify(field)).join(", ")}, mode="before")
+    @classmethod
+    def ${uniqueIdent("_reject_explicit_null", usedFields)}(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("field may be omitted but may not be null")
+        return value`
+      : "";
     return [`class ${model}(_BaseModel):
     """Validated semantic response. Unknown server fields are preserved."""
     model_config: _ConfigDict = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True)
-${fields.length ? fields.join("\n") : "    pass"}
+${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
 
     def __getitem__(self, key: str) -> object:
         return self.model_dump(by_alias=True)[key]`];
@@ -4100,7 +4197,7 @@ ${fields.length ? fields.join("\n") : "    pass"}
       "self",
       ...op.pathParams.map((param, index) => `${pathNames[index] ?? param.name}: ${pyType(param.schema, typeAliases, false, pep604)}`),
     ];
-    const used = new Set([...pathNames, "max_retries", "timeout", "idempotency_key", "last_event_id"]);
+    const used = new Set([...pathNames, "self", "max_retries", "timeout", "idempotency_key", "last_event_id"]);
     const setup: string[] = [];
     const callArgs = [...pathNames];
     const bag = (
@@ -4182,11 +4279,12 @@ ${fields.length ? fields.join("\n") : "    pass"}
           ...(bodySelector ? [`${bodySelector} is not NOT_GIVEN`] : []),
         ];
         setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
-        const requiredObjectFields = plannedBody?.fields.filter((field) => field.required).map((field) => field.wire) ?? [];
-        if (requiredObjectFields.length) {
-          setup.push(`        if ${bodyBag} is not JSON_NULL and ${optionalBody ? bodyPresent : "True"}:`);
-          setup.push(`            _missing_body = [key for key in ${JSON.stringify(requiredObjectFields)} if key not in ${bodyBag}]`);
-          setup.push(`            if _missing_body: raise TypeError("missing required body field(s): " + ", ".join(_missing_body))`);
+        // Presence is the only client-side body gate, mirroring the TypeScript signature that
+        // makes a required body a compile error. A partial body (a PATCH with one nullable
+        // field) is sent as given, because HTTP and the TypeScript surface accept it.
+        const requiredObjectFields = plannedBody?.fields.filter((field) => field.required) ?? [];
+        if (!optionalBody && requiredObjectFields.length) {
+          setup.push(`        if not ${bodyPresent}: raise TypeError("body is required")`);
         }
         callArgs.push(optionalBody
           ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
@@ -4205,10 +4303,13 @@ ${fields.length ? fields.join("\n") : "    pass"}
     else if (op.headerParams.length) callArgs.push("None");
     const cookies = bag("cookies", op.cookieParams, inputs.cookies, (param) => pyType(param.schema, typeAliases, false, pep604));
     if (cookies) callArgs.push(cookies);
+    // A spec-required Idempotency-Key stays required on the typed surface: the
+    // control parameter replaces the header input, so it inherits its requiredness.
+    const idempotencyRequired = op.headerParams.some((param) => param.required && param.name.toLowerCase() === IDEMPOTENCY_HEADER);
     args.push(
       `max_retries: ${opt("int")} = None`,
       `timeout: ${opt("float")} = None`,
-      `idempotency_key: ${opt("str")} = None`,
+      idempotencyRequired ? "idempotency_key: str" : `idempotency_key: ${opt("str")} = None`,
       ...(op.stream ? [`last_event_id: ${opt("str")} = None`] : []),
     );
     callArgs.push("max_retries", "timeout", "idempotency_key", ...(op.stream ? ["last_event_id"] : []));
@@ -4273,17 +4374,24 @@ ${members.join("\n\n")}`;
           ? `list[${model.itemNullable ? opt(model.name) : model.name}]`
           : model.name
         : undefined;
-      const returnType = model && modelType ? (model.nullable ? opt(modelType) : modelType) : rawReturn;
+      // Honest annotation: the decoded body comes back by default, the model only with validation on.
+      const returnType = model && modelType ? pyUnion([rawReturn, model.nullable ? opt(modelType) : modelType], pep604) : rawReturn;
       const invoke = `self._client.raw.${planned.raw.py}(${contract.callArgs.join(", ")})`;
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       const validated = model?.array
         ? `[${model.itemNullable ? `None if item is None else ` : ""}${model.name}.model_validate(item, strict=self._client._strict_response_validation) for item in data]`
-        : model
-          ? `${model.name}.model_validate(data, strict=self._client._strict_response_validation)`
-          : "data";
+        : `${model?.name}.model_validate(data, strict=self._client._strict_response_validation)`;
+      // With validation off, hand back the raw decoded body exactly like the
+      // TypeScript surface: no lax Pydantic coercion, no foreign exception
+      // type. Models materialize only when the caller opted into validation,
+      // and a strict parse failure surfaces as the kit's own ValidationError.
+      const modelReturn = `        try:
+            return ${validated}
+        except _PydanticValidationError as error:
+            raise ValidationError("$", "$: response does not match the declared schema") from error`;
       const body = model
-        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        return ${validated}`
+        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
         : `${setup}        return ${call}`;
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ${returnType}:
 ${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}${body}`;
@@ -4503,7 +4611,7 @@ from typing import NamedTuple
 from urllib.parse import parse_qsl, quote as _urlquote, urlencode, urljoin, urlsplit, urlunsplit
 import httpx
 ${typing}
-from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field
+from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field, ValidationError as _PydanticValidationError, field_validator as _field_validator
 
 __doc__ = "Generated HTTP client. Sync is the default import. ${asyncClassName} is the async client. Both share these types."
 __all__ = ${JSON.stringify(publicNames, null, 4)}
@@ -5133,6 +5241,12 @@ def _loose_cursor(page: dict) -> object:
     return None
 
 
+def _wire_origin(parts) -> tuple:
+    """URL.origin, which the TypeScript pager compares: host casing and a default port carry no meaning."""
+    default = {"http": 80, "https": 443}.get(parts.scheme.lower())
+    return (parts.scheme.lower(), (parts.hostname or "").lower(), parts.port or default)
+
+
 def _continuation_query(next_value: object, base_url: str, path: str, current_query: dict) -> object:
     if not isinstance(next_value, str) or not next_value:
         return None
@@ -5144,7 +5258,7 @@ def _continuation_query(next_value: object, base_url: str, path: str, current_qu
     current_url = expected_url + (("?" + urlencode(current_query, doseq=True)) if current_query else "")
     expected = urlsplit(expected_url)
     linked = urlsplit(urljoin(current_url, next_value))
-    if (linked.scheme, linked.netloc, linked.path) != (expected.scheme, expected.netloc, expected.path):
+    if (_wire_origin(linked), linked.path) != (_wire_origin(expected), expected.path):
         return None
     out = {}
     for key, value in parse_qsl(linked.query, keep_blank_values=True):
@@ -5178,6 +5292,11 @@ def _loose_rows(page: object, strict: bool = False) -> list:
     return []
 
 
+def _pagination_page_key(rows: list) -> str:
+    """Canonical row content used to reject a replayed page before yielding it twice."""
+    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
 def _retry_delay(attempt: int, headers: object) -> float:
     retry_after_ms = _retry_after_ms(headers)
     if retry_after_ms is not None:
@@ -5191,6 +5310,20 @@ def _is_credential(value: object) -> bool:
     if isinstance(value, (BearerAuth, ApiKeyAuth, BasicAuth)):
         return True
     return isinstance(value, dict) and value.get("kind") in ("bearer", "apiKey", "basic")
+
+
+def _origin(url: str) -> tuple:
+    """Effective HTTP origin: scheme and host case-insensitive, default ports explicit.
+    http://API.example.com:80 and http://api.example.com are the same origin."""
+    parts = urlsplit(url)
+    scheme = (parts.scheme or "").lower()
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port is None:
+        port = {"http": 80, "https": 443}.get(scheme)
+    return (scheme, (parts.hostname or "").lower(), port)
 
 
 def _credential_kind(value: object) -> object:
@@ -5341,12 +5474,18 @@ ${pyAliases(false).join("\n")}
         self.close()
 
     def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements or any(not alternative.get("schemes") for alternative in requirements):
+        if not requirements:
             return url, headers
+        # An anonymous alternative permits the call without credentials, but must not
+        # discard auth the caller explicitly configured: authenticated alternatives run first.
+        anonymous_allowed = False
         for alternative in requirements:
+            required_schemes = alternative.get("schemes", [])
+            if not required_schemes:
+                anonymous_allowed = True
+                continue
             resolved = []
             complete = True
-            required_schemes = alternative.get("schemes", [])
             for required in required_schemes:
                 scheme_name = required.get("name")
                 scheme = _AUTH_SCHEMES.get(scheme_name)
@@ -5367,7 +5506,7 @@ ${pyAliases(false).join("\n")}
                         if callable(close):
                             close()
                         raise AuthProviderError("async authentication provider requires the async client")
-                elif scheme_name == _LEGACY_AUTH_SCHEME:
+                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
                     credential = _legacy_credential(self._token, scheme)
                 if credential is None or _credential_kind(credential) != scheme.get("kind"):
                     complete = False
@@ -5375,6 +5514,8 @@ ${pyAliases(false).join("\n")}
                 resolved.append((scheme, credential))
             if complete:
                 return _apply_credentials(url, headers, resolved)
+        if anonymous_allowed:
+            return url, headers
         raise AuthProviderError("authentication required; provide auth for one declared security alternative")
 
     def _send(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
@@ -5391,7 +5532,7 @@ ${pyAliases(false).join("\n")}
                 response.close()
                 raise ApiConnectionError(ValueError("too many redirects"))
             next_url = urljoin(current_url, response.headers["location"])
-            if (urlsplit(next_url).scheme, urlsplit(next_url).netloc) != (urlsplit(current_url).scheme, urlsplit(current_url).netloc):
+            if _origin(next_url) != _origin(current_url):
                 response.close()
                 raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
             previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
@@ -5615,12 +5756,18 @@ ${pyAliases(true).join("\n")}
         self._http_loop = loop
 
     async def _apply_auth(self, url: str, headers: dict, requirements: list) -> tuple:
-        if not requirements or any(not alternative.get("schemes") for alternative in requirements):
+        if not requirements:
             return url, headers
+        # An anonymous alternative permits the call without credentials, but must not
+        # discard auth the caller explicitly configured: authenticated alternatives run first.
+        anonymous_allowed = False
         for alternative in requirements:
+            required_schemes = alternative.get("schemes", [])
+            if not required_schemes:
+                anonymous_allowed = True
+                continue
             resolved = []
             complete = True
-            required_schemes = alternative.get("schemes", [])
             for required in required_schemes:
                 scheme_name = required.get("name")
                 scheme = _AUTH_SCHEMES.get(scheme_name)
@@ -5640,7 +5787,7 @@ ${pyAliases(true).join("\n")}
                         raise
                     except BaseException as cause:
                         raise AuthProviderError("authentication provider failed", cause) from cause
-                elif scheme_name == _LEGACY_AUTH_SCHEME:
+                elif scheme_name == _LEGACY_AUTH_SCHEME or len(required_schemes) == 1:
                     credential = _legacy_credential(self._token, scheme)
                 if credential is None or _credential_kind(credential) != scheme.get("kind"):
                     complete = False
@@ -5648,6 +5795,8 @@ ${pyAliases(true).join("\n")}
                 resolved.append((scheme, credential))
             if complete:
                 return _apply_credentials(url, headers, resolved)
+        if anonymous_allowed:
+            return url, headers
         raise AuthProviderError("authentication required; provide auth for one declared security alternative")
 
     async def _asend(self, method: str, url: str, data: object, headers: dict, timeout: float, stream: bool = False) -> httpx.Response:
@@ -5664,7 +5813,7 @@ ${pyAliases(true).join("\n")}
                 await response.aclose()
                 raise ApiConnectionError(ValueError("too many redirects"))
             next_url = urljoin(current_url, response.headers["location"])
-            if (urlsplit(next_url).scheme, urlsplit(next_url).netloc) != (urlsplit(current_url).scheme, urlsplit(current_url).netloc):
+            if _origin(next_url) != _origin(current_url):
                 await response.aclose()
                 raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
             previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
@@ -5910,7 +6059,8 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
         queryParams: op.queryParams.map((p) => p.name),
         headerParams: op.headerParams.map((p) => p.name),
         cookieParams: op.cookieParams.map((p) => p.name),
-        hasBody: Boolean(op.body) && op.method !== "get",
+        hasBody: Boolean(op.body),
+        bodyRequired: op.bodyRequired,
         binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
       };
     }),
@@ -5933,7 +6083,9 @@ function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
             : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
       )
       .join(", ");
-    const body = cmd.hasBody ? `${args ? ", " : ""}JSON.parse(String(flags.body ?? "{}"))` : "";
+    const body = cmd.hasBody
+      ? `${args ? ", " : ""}${cmd.bodyRequired ? "JSON.parse(String(flags.body ?? \"{}\"))" : "flags.body === undefined ? undefined : JSON.parse(flags.body)"}`
+      : "";
     const query = cmd.queryParams.length
       ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
       : "";
@@ -6295,7 +6447,7 @@ ${goApplyAuth(api)}
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("%s %s failed: %d", method, path, res.StatusCode)
 	}
-	if res.StatusCode == 204 {
+	if res.StatusCode == 204 || res.StatusCode == 205 {
 		return map[string]any{}, nil
 	}
 	var out any
@@ -6316,9 +6468,9 @@ function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): stri
 }
 
 function executeExample(api: ApiIR, naming?: NamingOverlay): string {
-  const picked = pickExample(api);
-  if (!picked) return "async () => undefined";
-  return `async () => ${toKitCall(api, picked.resource, picked.op, naming).tsExpr}`;
+  const example = exampleCall(api, naming);
+  if (!example?.runnable) return "async () => undefined";
+  return `async () => ${example.tsExpr}`;
 }
 
 function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; description: string; inputSchema: object }[] {
@@ -6330,7 +6482,7 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
   return [
     {
       name: "search",
-      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
+      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need; at most ${MCP_CLASSIC_MAX} rows come back per call. The full catalog never enters the model context.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -6341,7 +6493,7 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog and require the direct TypeScript or Python SDK; the worker bridge refuses binary parts." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog; the worker bridge forwards their bytes unchanged." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -6355,6 +6507,39 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
 
 export function mcpToolsListJson(api: ApiIR): string {
   return JSON.stringify(mcpMetaTools(api));
+}
+
+/**
+ * The credential environment contract of the code-mode MCP bridge: one env var per
+ * required scheme, plus which scheme the compatibility LOCKSTEP_TOKEN fills. Shared by
+ * the bridge and the generated skill so the documented names are the consumed names.
+ */
+function mcpRequiredAuth(api: ApiIR): { entries: Array<{ name: string; env: string; scheme: AuthScheme }>; legacy: string } {
+  const declaredAuthSchemes = api.authSchemes ?? {};
+  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
+    ? declaredAuthSchemes
+    : authOf(api).kind === "none"
+      ? {}
+      : { $default: authOf(api) };
+  const requiredAuthNames = new Set(operationsOf(api).flatMap((op) => (
+    op.authRequirements ?? api.authRequirements ?? (
+      Object.keys(compiledAuthSchemes).length
+        ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
+        : []
+    )
+  ).flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name))));
+  const usedEnvNames = new Set<string>();
+  const entries = Object.entries(compiledAuthSchemes)
+    .filter(([name]) => requiredAuthNames.has(name))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, scheme]) => {
+      const base = `LOCKSTEP_AUTH_${name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "DEFAULT"}`;
+      return { name, env: uniqueIdent(base, usedEnvNames), scheme };
+    });
+  const legacy = api.authRequirements?.[0]?.schemes[0]?.name
+    ?? Object.keys(compiledAuthSchemes).sort()[0]
+    ?? "";
+  return { entries, legacy };
 }
 
 /**
@@ -6383,15 +6568,9 @@ function mcpWorkerSource(): string {
     "  const url = request.url;",
     "  const headers = {};",
     "  request.headers.forEach(function (value, key) { headers[key] = value; });",
-    '  let body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();',
-    "  // Structured bodies cannot cross the thread boundary; marshal them here.",
-    '  if (typeof FormData !== "undefined" && body instanceof FormData) {',
-    '    const boundary = "----lockstepWorkerBoundary7MA4YWxkTrZu0gW";',
-    '    let text = "";',
-    '    body.forEach(function (value, key) { if (typeof value !== "string") throw new Error("multipart part " + key + " is not a string; the worker bridge sends text parts only"); text += "--" + boundary + "\\r\\nContent-Disposition: form-data; name=\\"" + key + "\\"\\r\\n\\r\\n" + value + "\\r\\n"; });',
-    '    body = text + "--" + boundary + "--\\r\\n";',
-    '    if (!Object.keys(headers).some(function (k) { return k.toLowerCase() === "content-type"; })) headers["content-type"] = "multipart/form-data; boundary=" + boundary;',
-    "  }",
+    "  // Bytes cross the thread boundary untouched: a UTF-8 decode here would corrupt binary multipart parts.",
+    '  let body = request.method === "GET" || request.method === "HEAD" ? undefined : new Uint8Array(await request.arrayBuffer());',
+    "  if (body && body.byteLength === 0) body = undefined;",
     "  return new Promise(function (resolve, reject) {",
     "    pending.set(id, { resolve: resolve, reject: reject });",
     '    parentPort.postMessage({ kind: "fetch", id: id, url: url, method: request.method, headers: headers, body: body });',
@@ -6419,7 +6598,7 @@ function mcpWorkerSource(): string {
     "        const mod = await import(workerData.sdkUrl);",
     "        const Client = mod[workerData.className];",
     "        const options = { baseUrl: workerData.baseUrl };",
-    "        const client = new Client({ baseUrl: workerData.baseUrl, auth: workerData.auth });",
+    "        const client = new Client({ baseUrl: workerData.baseUrl, auth: workerData.auth, token: workerData.token });",
     "        sandbox = { client: client, spec: workerData.spec, Client: Client, options: options };",
     "        sandbox[workerData.className] = Client;",
     "      }",
@@ -6458,31 +6637,11 @@ function generateMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): str
     })),
   );
   const tools = mcpMetaTools(api, naming);
-  const declaredAuthSchemes = api.authSchemes ?? {};
-  const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
-    ? declaredAuthSchemes
-    : authOf(api).kind === "none"
-      ? {}
-      : { $default: authOf(api) };
-  const requiredAuthNames = new Set(operationsOf(api).flatMap((op) => (
-    op.authRequirements ?? api.authRequirements ?? (
-      Object.keys(compiledAuthSchemes).length
-        ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
-        : []
-    )
-  ).flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name))));
-  const usedEnvNames = new Set<string>();
-  const mcpAuthSchemes = Object.fromEntries(Object.entries(compiledAuthSchemes)
-    .filter(([name]) => requiredAuthNames.has(name))
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([name, scheme], index) => {
-      const base = `LOCKSTEP_AUTH_${name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "DEFAULT"}`;
-      const env = uniqueIdent(base, usedEnvNames);
-      return [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }];
-    }));
-  const legacyAuthScheme = api.authRequirements?.[0]?.schemes[0]?.name
-    ?? Object.keys(compiledAuthSchemes).sort()[0]
-    ?? "";
+  const requiredAuth = mcpRequiredAuth(api);
+  const mcpAuthSchemes = Object.fromEntries(requiredAuth.entries.map(({ name, env, scheme }, index) => (
+    [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }]
+  )));
+  const legacyAuthScheme = requiredAuth.legacy;
   const hasAuth = Object.keys(mcpAuthSchemes).length > 0;
 
   return `import { Worker } from "node:worker_threads";
@@ -6510,6 +6669,12 @@ const CLASS_NAME = ${JSON.stringify(className)};
 // reveals nothing worth stealing.
 const AUTH_SCHEMES: Record<string, { kind: "none" | "bearer" | "basic" | "apiKey"; in?: "header" | "query" | "cookie"; name?: string; scheme?: string; marker: string; env: string }> = ${JSON.stringify(mcpAuthSchemes)};
 const LEGACY_AUTH_SCHEME = ${JSON.stringify(legacyAuthScheme)};
+// The compatibility token's public stand-in. The worker's SDK maps its token onto
+// single-scheme requirements, so the marker can surface in any scheme position.
+const LEGACY_TOKEN_MARKER = "__lockstep_ambient_token__";
+const AUTH_QUERY_NAMES = Object.values(AUTH_SCHEMES)
+  .filter((scheme) => scheme.kind === "apiKey" && scheme.in === "query" && scheme.name)
+  .map((scheme) => scheme.name as string);
 const WORKER_SOURCE = ${JSON.stringify(mcpWorkerSource())};
 
 type WorkerMessage = {
@@ -6518,33 +6683,49 @@ type WorkerMessage = {
   url?: string;
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array<ArrayBuffer>;
   ok?: boolean;
   json?: string;
   message?: string;
   status?: number;
 };
 
-function addAuth(url: string, headers: Record<string, string>, credentials: Record<string, string>, origin: string): string {
+function addAuth(url: string, headers: Record<string, string>, credentials: Record<string, string>, origin: string, legacyToken?: string): string {
   try { if (new URL(url).origin !== origin) return url; } catch { return url; }
   const target = new URL(url);
   for (const [name, scheme] of Object.entries(AUTH_SCHEMES)) {
-    const credential = credentials[name];
-    if (!credential) continue;
+    // A scheme position may carry its own marker (env credential) or the legacy token
+    // marker (the SDK mapped the compatibility token onto a single-scheme requirement).
+    const pick = (observed: string | undefined): string | undefined => {
+      if (observed === scheme.marker) return credentials[name];
+      if (observed === LEGACY_TOKEN_MARKER) return legacyToken;
+      return undefined;
+    };
     if (scheme.kind === "bearer") {
-      if (headers.authorization === "Bearer " + scheme.marker) headers.authorization = credential.includes(" ") ? credential : "Bearer " + credential;
+      const observed = headers.authorization?.startsWith("Bearer ") ? headers.authorization.slice("Bearer ".length) : undefined;
+      const credential = pick(observed);
+      if (credential) headers.authorization = credential.includes(" ") ? credential : "Bearer " + credential;
     } else if (scheme.kind === "basic") {
-      const marker = "Basic " + Buffer.from(scheme.marker + ":").toString("base64");
-      if (headers.authorization === marker) headers.authorization = "Basic " + Buffer.from(credential.includes(":") ? credential : credential + ":").toString("base64");
+      const observed = headers.authorization === "Basic " + Buffer.from(scheme.marker + ":").toString("base64")
+        ? scheme.marker
+        : headers.authorization === "Basic " + Buffer.from(LEGACY_TOKEN_MARKER + ":").toString("base64")
+          ? LEGACY_TOKEN_MARKER
+          : undefined;
+      const credential = pick(observed);
+      if (credential) headers.authorization = "Basic " + Buffer.from(credential.includes(":") ? credential : credential + ":").toString("base64");
     } else if (scheme.kind === "apiKey" && scheme.in === "query" && scheme.name) {
-      if (target.searchParams.get(scheme.name) === scheme.marker) target.searchParams.set(scheme.name, credential);
-    } else if (scheme.kind === "apiKey" && scheme.in === "cookie" && scheme.name) {
-      const parts = (headers.cookie ?? "").split(";").map((part) => part.trim()).filter(Boolean);
-      const marked = scheme.name + "=" + scheme.marker;
-      if (parts.includes(marked)) headers.cookie = parts.map((part) => part === marked ? scheme.name + "=" + credential : part).join("; ");
+      const credential = pick(target.searchParams.get(scheme.name) ?? undefined);
+      if (credential) target.searchParams.set(scheme.name, credential);
+    } else if (scheme.kind === "apiKey" && scheme.in === "cookie" && scheme.name && headers.cookie) {
+      const prefix = scheme.name + "=";
+      headers.cookie = headers.cookie.split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
+        const credential = part.startsWith(prefix) ? pick(part.slice(prefix.length)) : undefined;
+        return credential ? prefix + credential : part;
+      }).join("; ");
     } else if (scheme.kind === "apiKey" && scheme.name) {
       const header = scheme.name.toLowerCase();
-      if (headers[header] === scheme.marker) headers[header] = credential;
+      const credential = pick(headers[header]);
+      if (credential) headers[header] = credential;
     }
   }
   return target.toString();
@@ -6554,16 +6735,28 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
   let current = url;
   let method = (init.method ?? "GET").toUpperCase();
   let body = init.body;
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
   for (let hop = 0; hop <= 5; hop += 1) {
-    const response = await fetch(current, { ...init, method, body, redirect: "manual" });
-    if (response.status < 300 || response.status >= 400) return response;
+    const response = await fetch(current, { ...init, method, headers, body, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
     const location = response.headers.get("location");
     if (!location) return response;
     const next = new URL(location, current);
     if (next.origin !== origin) throw new Error("refused cross-origin redirect from authenticated MCP request");
+    // A Location that drops the query must not shed a query API key: the SDK's own
+    // redirect loop never sees these hops, so the credential is restored here.
+    for (const name of AUTH_QUERY_NAMES) {
+      if (next.searchParams.has(name)) continue;
+      for (const value of new URL(current).searchParams.getAll(name)) next.searchParams.append(name, value);
+    }
     if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST")) {
       method = "GET";
       body = undefined;
+      // fetch drops the request-body headers with the body. Keeping content-type here
+      // makes a strict redirect target reject the MCP call the direct SDK completes.
+      for (const name of Object.keys(headers)) {
+        if (/^(content-type|content-length|content-encoding|content-language|content-location)$/i.test(name)) delete headers[name];
+      }
     }
     current = next.toString();
   }
@@ -6593,7 +6786,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
       env: { LOCKSTEP_BASE_URL: baseUrl },
-      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, auth: ambientAuth },
+      workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, auth: ambientAuth, token: legacyToken ? LEGACY_TOKEN_MARKER : undefined },
     });
     let settled = false;
     const stop = () => { clearTimeout(timer); void worker.terminate(); };
@@ -6607,7 +6800,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
       if (msg?.kind === "fetch") {
         try {
           const headers = msg.headers ?? {};
-          const url = addAuth(msg.url ?? "", headers, credentials, origin);
+          const url = addAuth(msg.url ?? "", headers, credentials, origin, legacyToken ?? undefined);
           const res = await sameOriginFetch(url, { method: msg.method, headers, body: msg.body }, origin);
           const body = await res.text();
           worker.postMessage({ kind: "fetchResult", id: msg.id, status: res.status, statusText: res.statusText, headers: [...res.headers.entries()], body });
@@ -6635,7 +6828,10 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
 }
 
 export async function search(code: string): Promise<unknown> {
-  return runInWorker("search", code);
+  const value = await runInWorker("search", code);
+  // The 15-row cap is shared with classic mode: an agent never loads an
+  // unbounded operation list into its context through this tool.
+  return Array.isArray(value) ? value.slice(0, ${MCP_CLASSIC_MAX}) : value;
 }
 
 export async function execute(code: string): Promise<unknown> {
@@ -6720,8 +6916,7 @@ function classicToolSchema(op: Operation, schemas: Record<string, Schema>): { sc
   for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) add(param, false);
   if (op.body && !("body" in properties)) {
     properties.body = jsonSchemaOf(op.body, schemas);
-    // The generated TypeScript takes the body positionally on every method that is not a GET.
-    if (op.method !== "get") required.push("body");
+    if (op.bodyRequired) required.push("body");
   }
   return {
     schema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
@@ -6838,7 +7033,7 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
       const alias = aliasName(aliasesMap, resource, op);
       const args = [
         ...op.pathParams.map((param) => param.name),
-        ...(op.body && op.method !== "get" ? ["body"] : []),
+        ...(op.body ? [op.bodyRequired ? "body" : "body?"] : []),
         ...(op.queryParams.length ? [op.queryParams.some((param) => param.required) ? "query" : "query?"] : []),
         ...(op.headerParams.some((param) => param.required) ? ["headers"] : []),
       ];
@@ -6868,6 +7063,10 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
   return lines;
 }
 
+function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
+  return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
+}
+
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
   const pagination = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)))
     ? `
@@ -6876,11 +7075,12 @@ function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?:
 \`${PAGER_PRIMARY.js}(query, opts)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }, { signal }))\`. \`opts\` applies timeout, retries, and abort to every request in the walk. \`await client.x.${PAGER_DEPRECATED.js}(query, opts)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
 `
     : "";
+  const sourceName = kitSourceName(api);
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the MCP-shaped dispatch module. ${mode === "classic" ? `Classic dispatch exposes one direct handler per operation, ${api.source.operationCount} tools.` : "Code-mode dispatch exposes `search` then `execute`. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -6893,7 +7093,7 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
 
-On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
+On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 
 ## Surface
@@ -6903,30 +7103,39 @@ TypeScript members below; Python mirrors them in snake_case on the same namespac
 ${agentSurfaceLines(api, sanitize, naming).join("\n")}${pagination}`;
 }
 
-function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
+interface ExampleCandidate {
+  resource: Resource;
+  op: Operation;
+}
+
+function rankedExampleCandidates(api: ApiIR): ExampleCandidate[] {
   // A collection read is the safest cold-start call against an independent API.
   // A generated item ID only exists in our reference store, so putting item GETs
   // first makes a runnable reference example fail for a new live integrator.
-  for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
-    if (list) return { resource, op: list };
+  const all = api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
+  const safe = ({ op }: ExampleCandidate): boolean => !op.stream && op.method !== "delete" && !op.destructive;
+  const tiers: Array<(candidate: ExampleCandidate) => boolean> = [
+    ({ op }) => op.kind === "list" && op.pathParams.length === 0,
+    ({ op }) => op.kind === "get" && op.pathParams.length > 0,
+    ({ op }) => op.kind === "get",
+    ({ op }) => !op.body,
+    () => true,
+  ];
+  const ranked: ExampleCandidate[] = [];
+  const seen = new Set<Operation>();
+  for (const tier of tiers) {
+    for (const candidate of all) {
+      if (!seen.has(candidate.op) && safe(candidate) && tier(candidate)) {
+        seen.add(candidate.op);
+        ranked.push(candidate);
+      }
+    }
   }
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
-    if (get) return { resource, op: get };
-  }
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && !op.stream);
-    if (get) return { resource, op: get };
-  }
-  for (const resource of api.resources) {
-    const op = resource.operations.find((item) => !item.body && !item.stream);
-    if (op) return { resource, op };
-  }
-  const resource = api.resources[0];
-  const op = resource?.operations[0];
-  if (!resource || !op) return undefined;
-  return { resource, op };
+  return ranked;
+}
+
+function pickExample(api: ApiIR): ExampleCandidate | undefined {
+  return rankedExampleCandidates(api)[0];
 }
 
 /** The seed for one path parameter. A nested path can mix a string parent with a
@@ -6948,10 +7157,6 @@ function seedArg(api: ApiIR, resource: Resource, param: Param): string | number 
   return String(base);
 }
 
-function exampleArg(api: ApiIR, resource: Resource, param: Param): string {
-  return JSON.stringify(seedArg(api, resource, param));
-}
-
 /** A JSON value as a Python literal: same shape the TS example documents. */
 function pyLiteral(value: unknown): string {
   if (value === null || value === undefined) return "None";
@@ -6964,8 +7169,9 @@ function pyLiteral(value: unknown): string {
 }
 
 
-interface ExampleCall {
+interface GeneratedExample {
   ts: string;
+  tsExpr: string;
   py: string;
   expected?: unknown;
   checkBody?: unknown;
@@ -6974,27 +7180,38 @@ interface ExampleCall {
   runnable: boolean;
 }
 
-function exampleCall(api: ApiIR, naming?: NamingOverlay): ExampleCall | undefined {
-  const picked = pickExample(api);
-  if (!picked) return undefined;
+function exampleCall(api: ApiIR, naming?: NamingOverlay): GeneratedExample | undefined {
   // The quickstart should show a call the reader can actually run. When the
   // preferred pick cannot (a required filter with no declared value), any other
-  // runnable operation documents better than a placeholder.
-  const seen = new Set<Operation>();
-  const candidates = [picked, ...api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })))]
-    .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
-  let first: ExampleCall | undefined;
-  for (const candidate of candidates) {
-    const example = exampleFor(api, candidate.resource, candidate.op, naming);
+  // runnable operation documents better than a placeholder. When none can, the
+  // first pick still ships as a labeled unrunnable example: dropping it would
+  // take the install instructions out of the README with it.
+  const surfacePlan = buildSurfacePlan(api, true, naming);
+  let fallback: GeneratedExample | undefined;
+  for (const candidate of rankedExampleCandidates(api)) {
+    const example = exampleFor(api, candidate.resource, candidate.op, naming, { surfacePlan });
     if (!example) continue;
-    first ??= example;
+    fallback ??= example;
     if (example.runnable) return example;
   }
-  return first;
+  return fallback;
 }
 
-function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): ExampleCall | undefined {
-  const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
+function exampleFor(
+  api: ApiIR,
+  resource: Resource,
+  op: Operation,
+  naming?: NamingOverlay,
+  options?: {
+    surfacePlan?: SurfacePlan;
+    /** The caller passes Idempotency-Key itself (the idempotency section does), so
+     *  its absence from the example does not make the example unrunnable. */
+    keySupplied?: boolean;
+  },
+): GeneratedExample | undefined {
+  if (op.method === "delete" || op.destructive) return undefined;
+  const surfacePlan = options?.surfacePlan ?? buildSurfacePlan(api, true, naming);
+  const planned = surfacePlan.operations.find((row) =>
     row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
   );
   if (!planned) return undefined;
@@ -7002,12 +7219,19 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
   const pyNs = planned.semantic.py.resource;
   const verb = planned.semantic.ts.method;
   const pyVerb = planned.semantic.py.method;
-  const passBody = Boolean(op.body) && op.bodyRequired;
+  // bodyRequired answers "must the caller supply a body", not "should we send
+  // one": the quickstart documents the body whenever a non-GET op models one.
+  // Only a GraphQL op with no required variables legitimately omits it.
+  const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
   // A JSON create or a POST list documents the shared example body and runs: the
   // reference response is predictable either way, so the example carries real values
   // rather than the { ... } placeholder that makes the whole gate unrunnable.
   const runnableBody =
-    (op.kind === "create" || op.kind === "list") && passBody && encodedBodySurvives(op, api.schemas) && !op.graphql;
+    (op.kind === "create" || op.kind === "list") &&
+    passBody &&
+    Boolean(op.body && asObject(op.body, api.schemas)) &&
+    encodedBodySurvives(op, api.schemas) &&
+    !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
   const dispatch = dispatchParams(op);
   // The documented call must satisfy its own params type: every required query
@@ -7032,23 +7256,53 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
         unpredictableQuery = true;
       }
     } else {
-      exampleQuery[param.name] = declaredArg(param) ?? seedArg(api, resource, param);
+      const declared = declaredArg(param);
+      // The IR carries no pattern or bounds, so `format` is the only constraint a
+      // seed can contradict. A required `uuid` or `date` filled with a seeded id
+      // passes our own reference server and 4xxes an independent one, so the key
+      // stays visible in the example and the gate stops calling it runnable.
+      if (declared === undefined && typeof (param.schema as { format?: unknown }).format === "string") unpredictableQuery = true;
+      exampleQuery[param.name] = declared ?? seedArg(api, resource, param);
+    }
+  }
+  const exampleHeaders: Record<string, string | number | boolean> = { ...dispatch.headers };
+  const exampleCookies: Record<string, string | number | boolean> = {};
+  let missingRequiredTransportParam = false;
+  for (const [params, values] of [
+    [op.headerParams, exampleHeaders],
+    [op.cookieParams, exampleCookies],
+  ] as const) {
+    for (const param of params) {
+      if (!param.required || values[param.name] !== undefined) continue;
+      if (options?.keySupplied && param.name.toLowerCase() === IDEMPOTENCY_HEADER) continue;
+      const declared = declaredArg(param);
+      if (declared === undefined) missingRequiredTransportParam = true;
+      else values[param.name] = declared;
     }
   }
   const hasDq = Object.keys(exampleQuery).length > 0;
-  const hasDh = Object.keys(dispatch.headers).length > 0;
+  const hasDh = Object.keys(exampleHeaders).length > 0;
+  const hasDc = Object.keys(exampleCookies).length > 0;
+  const tsTail: Array<string | undefined> = [
+    ...(op.body ? [passBody ? (body ? JSON.stringify(body) : "{ ... }") : undefined] : []),
+    ...(op.queryParams.length ? [hasDq ? JSON.stringify(exampleQuery) : undefined] : []),
+    ...(op.headerParams.length ? [hasDh ? JSON.stringify(exampleHeaders) : undefined] : []),
+    ...(op.cookieParams.length ? [hasDc ? JSON.stringify(exampleCookies) : undefined] : []),
+  ];
+  while (tsTail.length && tsTail.at(-1) === undefined) tsTail.pop();
   const tsArgs = [
-    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
-    ...(op.queryParams.length && (hasDq || hasDh) ? [hasDq ? JSON.stringify(exampleQuery) : "undefined"] : []),
-    ...(op.headerParams.length && hasDh ? [JSON.stringify(dispatch.headers)] : []),
+    ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
+    ...tsTail.map((value) => value ?? "undefined"),
   ].join(", ");
   const pyBody = planned.semantic.py.inputs.body;
   const pyBodyArgs = (() => {
     if (!passBody || !pyBody) return [];
-    if (pyBody.kind !== "fields") return [`${pyBody.name}=${body ? pyLiteral(body) : "{}"}`];
+    // An unrunnable example must not fabricate a body the spec does not describe,
+    // so Python carries the same visible placeholder the TypeScript arm shows.
+    if (pyBody.kind !== "fields") return [`${pyBody.name}=${body ? pyLiteral(body) : "{ ... }"}`];
+    if (!body) return ["..."];
     const bodyArgs = pyBody.fields.flatMap((field) =>
-      body && Object.hasOwn(body, field.wire) ? [`${field.name}=${pyLiteral(body[field.wire])}`] : [],
+      Object.hasOwn(body, field.wire) ? [`${field.name}=${pyLiteral(body[field.wire])}`] : [],
     );
     if (!pyBody.extraBody || !body) return bodyArgs;
     const known = new Set(pyBody.fields.map((field) => field.wire));
@@ -7057,13 +7311,16 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
     return bodyArgs;
   })();
   const pyArgs = [
-    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
+    ...op.pathParams.map((param) => pyLiteral(seedArg(api, resource, param))),
     ...pyBodyArgs,
     ...planned.semantic.py.inputs.query.flatMap((field) =>
       Object.hasOwn(exampleQuery, field.wire) ? [`${field.name}=${pyLiteral(exampleQuery[field.wire])}`] : [],
     ),
     ...planned.semantic.py.inputs.headers.flatMap((field) =>
-      Object.hasOwn(dispatch.headers, field.wire) ? [`${field.name}=${pyLiteral(dispatch.headers[field.wire])}`] : [],
+      Object.hasOwn(exampleHeaders, field.wire) ? [`${field.name}=${pyLiteral(exampleHeaders[field.wire])}`] : [],
+    ),
+    ...planned.semantic.py.inputs.cookies.flatMap((field) =>
+      Object.hasOwn(exampleCookies, field.wire) ? [`${field.name}=${pyLiteral(exampleCookies[field.wire])}`] : [],
     ),
   ].join(", ");
   const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
@@ -7071,14 +7328,21 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
     const scheme = api.authSchemes?.[required.name] ?? authOf(api);
     return scheme.kind === "none" ? [] : [{ name: required.name, kind: scheme.kind }];
   }) ?? [];
+  const tsExpr = `client.${ns}.${verb}(${tsArgs})`;
   return {
-    ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
+    ts: `const row = await ${tsExpr};`,
+    tsExpr,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
     checkBody: op.graphql ? { data: { [op.graphql.field]: expected } } : expected,
     checkStatus: op.successStatus,
     checkAuth,
-    runnable: expected !== undefined && (!op.body || !op.bodyRequired || runnableBody) && !op.stream && !unpredictableQuery,
+    runnable:
+      expected !== undefined &&
+      (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) &&
+      !op.stream &&
+      !unpredictableQuery &&
+      !missingRequiredTransportParam,
   };
 }
 
@@ -7172,7 +7436,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
   }
   if (!calls.length) {
     const picked = pickExample(api);
-    if (picked && !picked.op.stream && (!picked.op.body || picked.op.method === "get")) {
+    if (picked && !picked.op.stream && !picked.op.body) {
       calls.push(toKitCall(api, picked.resource, picked.op, undefined, undefined, surfacePlan));
     }
   }
@@ -7185,6 +7449,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
         const write = resource.operations.find(
           (op) =>
             op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            Boolean(asObject(op.body, api.schemas)) &&
             encodedBodySurvives(op, api.schemas) &&
             (op.pathParams.length > 0) === withPathParams,
         );
@@ -7224,9 +7489,9 @@ function idempotencyDocs(api: ApiIR, pythonImport: string, naming?: NamingOverla
     const pyNs = planned.semantic.py.resource;
     const verb = planned.semantic.ts.method;
     const pyVerb = planned.semantic.py.method;
-    const body = picked.op.body ? (picked.op.method === "get" ? "undefined, " : "{ ... }, ") : "";
+    const body = picked.op.body ? "{ ... }, " : "";
     const query = picked.op.queryParams.length ? "undefined, " : "";
-    const pythonExample = exampleFor(api, picked.resource, picked.op, naming);
+    const pythonExample = exampleFor(api, picked.resource, picked.op, naming, { keySupplied: true });
     const pythonCall = (() => {
       if (!pythonExample?.runnable) return undefined;
       const beforeClose = pythonExample.py.endsWith(")") ? pythonExample.py.slice(0, -1) : pythonExample.py;
@@ -7297,7 +7562,8 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true, naming);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
-  const graphqlSource = api.source.openapi === "graphql";
+  const sourceName = kitSourceName(api);
+  const graphqlSource = sourceName === "schema.graphql";
   const releaseVersion = kitVersion(api, publish?.version);
   const initialReleaseAttestation = JSON.stringify({
     format: 1,
@@ -7324,7 +7590,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
         ]
       : []),
     "",
-    `The pip name is \`${names.pythonDistribution}\`. The import is \`${pythonImport}\`.`,
+    `The npm name is \`${packageName}\`. The pip name is \`${names.pythonDistribution}\`. The Python import is \`${pythonImport}\`.`,
     "",
   ];
   if (example) {
@@ -7363,12 +7629,8 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
         `  baseUrl: ${fallback},`,
         ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
         "});",
-        "try {",
-        `  ${example.ts}`,
-        "  console.log(JSON.stringify(row));",
-        "} finally {",
-        "  client.close();",
-        "}",
+        example.ts,
+        "console.log(JSON.stringify(row, null, 2));",
         "```",
         "",
         "Expected output from the Lockstep reference server:",
@@ -7384,12 +7646,12 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
         "import os",
         `from ${pythonImport} import ${className}`,
         "",
-        `with ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:`,
-        `    ${example.py}`,
-        "    print(json.dumps(row, default=lambda value: value.model_dump(mode=\"json\", by_alias=True, exclude_unset=True), sort_keys=True, separators=(\",\", \":\")))",
+        `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
+        example.py,
+        "print(json.dumps(row, indent=2))",
         "```",
         "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and are included in \`lockstep check\`'s sampled SDK-vs-HTTP scenarios.`,
+        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
         "",
         "Expected output from the Lockstep reference server:",
         "",
@@ -7408,7 +7670,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
         "async def main():",
         `    async with ${asyncClientClassName(api)}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:`,
         `        ${example.py.replace(/^row = /, "row = await ")}`,
-        "        print(json.dumps(row, default=lambda value: value.model_dump(mode=\"json\", by_alias=True, exclude_unset=True), sort_keys=True, separators=(\",\", \":\")))",
+        "        print(json.dumps(row, indent=2))",
         "",
         "asyncio.run(main())",
         "```",
@@ -7460,11 +7722,11 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   lines.push(
     "## Native and raw surfaces",
     "",
-    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods; existing positional calls remain valid.",
+    "Resource methods are the primary autocomplete surface. TypeScript exports each resource class. Python exports matching sync and async resource classes with keyword-first snake_case methods. Positional body and query bags are a breaking change on resource methods; `client.raw` keeps the exact positional operation surface.",
     "",
     "`client.raw` keeps the generated operation methods available for compatibility and exact wire-level integration. CLI, MCP, docs, and both SDKs use the names recorded in `surface-manifest.json`.",
     "",
-    "Python resource methods return Pydantic v2 response models. Unknown response fields are preserved. Pass `strict_response_validation=True` to reject coercion; raw methods continue to return decoded JSON.",
+    "By default Python resource methods hand back the decoded JSON body exactly like TypeScript. Pass `validate=True` or `strict_response_validation=True` and responses parse into exported Pydantic v2 models; unknown response fields are preserved, and `strict_response_validation=True` rejects coercion. Raw methods always return decoded JSON.",
     "",
   );
   if (kitValidationTables(api)) {
@@ -7485,18 +7747,13 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "",
     "## Regenerate",
     "",
-    ...(graphqlSource
-      ? [
-          "Keep the original GraphQL SDL. This output does not include a regeneration-ready GraphQL project source.",
-          "Regenerate from the original `.graphql` file, not the bundled `openapi.yaml` path.",
-        ]
-      : [
-          "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
-          "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
-        ]),
+    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
+    graphqlSource
+      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL, with a final newline added when needed. It is not emitted from the IR."
+      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input text, with a final newline added when needed. It is not emitted from the IR.",
     "",
     "```bash",
-    graphqlSource ? "lockstep generate /path/to/schema.graphql --out ." : "lockstep generate",
+    "lockstep generate",
     "```",
     "",
     "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
@@ -7529,9 +7786,9 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "",
     "On every spec change:",
     "",
-    graphqlSource ? "1. Update the original GraphQL SDL." : "1. Update `openapi.yaml`.",
-    graphqlSource ? "2. `lockstep generate /path/to/schema.graphql --out .`" : "2. `lockstep generate`",
-    "3. `lockstep check` runs four sampled generated-kit checks against a reference server built from that spec.",
+    `1. Update \`${sourceName}\`.`,
+    "2. `lockstep generate`",
+    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
@@ -7539,7 +7796,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     "",
     "## Limits",
     "",
-    "This kit ships sampled generated-surface checks against a spec-derived reference server. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the failed sample.",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
     "",
   );
   const webhooks = api.webhooks;
@@ -7611,7 +7868,7 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
     lines.push("");
   }
   if (compact) {
-    lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module: `search` then `execute`. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
+    lines.push("## Agents", "", `Generated \`mcp.ts\` is a code-mode dispatch module with two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.`, "");
   }
   return `${lines.join("\n")}\n`;
 }
@@ -7845,15 +8102,17 @@ asyncio.run(main())
   };
 }
 
-function generateSkill(resource: Resource, aliasesMap: Map<string, string>): string {
+function generateSkill(resource: Resource, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
+  // The advertised command must match the dispatcher, overlay renames included.
+  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
   const ops = resource.operations
     .map((op) => {
       const verb = aliasName(aliasesMap, resource, op);
       const headers = op.headerParams.map((param) => param.name).join(", ");
-      return `- \`${resource.name} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
+      return `- \`${ns} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
     })
     .join("\n");
-  return `# ${resource.name}
+  return `# ${ns}
 
 Use this command family when the task is about ${resource.singular} records.
 
@@ -7864,17 +8123,28 @@ Do not invent identifiers. If a required path parameter is missing, ask.
 `;
 }
 
-function generateCodeModeSkill(api: ApiIR): string {
-  const names = api.resources.map((resource) => resource.name);
+function generateCodeModeSkill(api: ApiIR, naming?: NamingOverlay): string {
+  const names = api.resources.map((resource) =>
+    resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name,
+  );
   const shown = names.slice(0, 40).join(", ");
   const more = names.length > 40 ? `, and ${names.length - 40} more` : "";
+  const requiredAuth = mcpRequiredAuth(api);
+  const singleLegacy = requiredAuth.entries.length === 1 && requiredAuth.entries[0]!.name === requiredAuth.legacy;
+  const authNote = !requiredAuth.entries.length
+    ? " This API does not declare authentication."
+    : singleLegacy
+      ? " Token is `LOCKSTEP_TOKEN`."
+      : ` Credentials come from the environment, one variable per scheme: ${requiredAuth.entries
+          .map(({ name, env }) => `\`${env}\` fills ${name}${name === requiredAuth.legacy ? " (or set `LOCKSTEP_TOKEN`)" : ""}`)
+          .join("; ")}. Never write them into this folder.`;
   return `# ${api.name} code mode
 
 Do not load every endpoint into context. This API has ${api.source.operationCount} operations on ${api.resources.length} resources.
 
 ## MCP
 
-Two tools.${authOf(api).kind === "none" ? " This API does not declare authentication." : " Token is `LOCKSTEP_TOKEN`."}
+Two tools.${authNote}
 
 1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
 2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
@@ -7927,13 +8197,14 @@ ${rows.join("\n")}
 
 function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
   const auth = authOf(api).kind !== "none";
+  const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
 ${auth ? "# Token comes from the environment named in api.tokenEnv. Do not commit it.\n" : ""}
 
 name: ${JSON.stringify(api.name)}
 
 api:
-  spec: ./openapi.yaml
+  spec: ./${sourceName}
 ${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
 
 generate:
@@ -7967,12 +8238,11 @@ function packageDescription(api: ApiIR): string | undefined {
  *  A date-styled API version (Stripe's 2026-07-29.dahlia) is real information but
  *  not a package version; it stays visible in the README header. */
 export function kitVersion(api: ApiIR, override?: string): string {
-  const portable = /^\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|preview|rc)\.\d+)?$/;
   if (override) {
-    if (!portable.test(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
+    if (!isPortablePackageVersion(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
     return override;
   }
-  return portable.test(api.version) ? api.version : "0.1.0";
+  return isPortablePackageVersion(api.version) ? api.version : "0.1.0";
 }
 
 
@@ -8305,7 +8575,6 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.ts": sdkTs,
     "sdk.py": sdkPy,
     "tsconfig.json": generateTsConfig(),
-    "py.typed": "",
     "sdk.go": generateGoSdk(api),
     "cli.ts": cliTs,
     "mcp.ts": mcpTs,
@@ -8325,12 +8594,13 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       names: resolvedNames,
       version,
       pythonFloor,
+      source: kitSourceName(api),
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
-    files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
+    files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
   }
   try {
@@ -8343,10 +8613,10 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const skillIds = methodIds(api, "js", sanitize);
   const skillAliases = resourceAliasMaps(api, "js", sanitize, skillIds, naming);
   if (api.resources.length > SKILL_PER_RESOURCE_MAX) {
-    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api);
+    files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api, naming);
   } else {
     for (const resource of api.resources) {
-      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases);
+      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases, naming);
     }
   }
   // The release manifest binds exact archive paths. The artifact manifest then

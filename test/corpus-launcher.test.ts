@@ -3,15 +3,59 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { formatCorpusLock, type CorpusLockEntry } from "../src/corpus-lock.js";
+import { currentCorpusPolicyLock, formatCorpusPolicyLock } from "../src/corpus-policy.js";
+import { loadCorpusRegistry, sha256Bytes, sha256Canonical } from "../src/corpus-registry.js";
 
 // The tracked JavaScript launcher must stay runnable before TypeScript is trusted.
 // @ts-expect-error The launcher deliberately has no compiled declaration file.
-const { attestEvidence, canonicalJson, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
+const { attestEvidence, canonicalJson, loadCompilerPromotion, validateEvidence } = await import("../scripts/corpus-run.mjs") as {
   attestEvidence: (evidence: Record<string, unknown>, actual: Record<string, unknown>) => Record<string, unknown>;
   canonicalJson: (value: unknown) => string;
+  loadCompilerPromotion: () => Promise<void>;
   validateEvidence: (stdout: string, kind: string, scope: { mode: "full" | "partial" | "shard"; selector?: string; shard?: Record<string, unknown>; aggregateRequired?: boolean }, status: number, actual: Record<string, unknown>) => Record<string, unknown>;
 };
+
+// The launcher takes the promotion formula out of dist, so build before loading it.
+execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+await loadCompilerPromotion();
+
+function largeCorpusLab(): { root: string } {
+  const root = mkdtempSync(join(tmpdir(), "corpus-large-output-"));
+  const specs = Array.from({ length: 300 }, (_, index) => {
+    const id = `spec-${String(index).padStart(3, "0")}`;
+    const file = `${id}.yaml`;
+    writeFileSync(join(root, file), `invalid openapi fixture ${id}`);
+    return { id, name: id, file, kind: "test", why: "stdout drain regression" };
+  });
+  const manifest = join(root, "manifest.json");
+  writeFileSync(manifest, JSON.stringify({ format: 1, dataset: "large-output-v1", updated: "2026-09-01", specs }));
+  const registry = loadCorpusRegistry(manifest, { root });
+  const entries: CorpusLockEntry[] = specs.map((spec) => {
+    const bytes = Buffer.from(`invalid openapi fixture ${spec.id}`);
+    return {
+      id: spec.id,
+      sourceIdentity: `file:${spec.file}`,
+      file: spec.file,
+      bytes: bytes.byteLength,
+      rawSha256: sha256Bytes(bytes),
+      canonicalDocumentSha256: sha256Canonical({ id: spec.id }),
+    };
+  });
+  const lock = join(root, "lock.json");
+  writeFileSync(lock, formatCorpusLock({
+    format: 1,
+    dataset: registry.dataset,
+    datasetSha256: registry.datasetSha256,
+    inputSetSha256: sha256Canonical(entries),
+    entries,
+  }));
+  const policy = join(root, "policy.json");
+  writeFileSync(policy, formatCorpusPolicyLock(currentCorpusPolicyLock(registry)));
+  return { root };
+}
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -49,8 +93,71 @@ function consistentEvidence(
 }
 
 describe("corpus evidence launcher", () => {
-  it("rejects a stale ignored executable before its own attestation code can run", () => {
+  it("drains compiler evidence larger than 64 KiB through the real CLI pipe", () => {
     execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+    const cli = resolve("dist/src/cli.js");
+    const lab = largeCorpusLab();
+    const result = spawnSync(process.execPath, [cli, "corpus-compile", "manifest.json", "--lock", "lock.json", "--policy-lock", "policy.json", "--json"], {
+      cwd: lab.root,
+      encoding: "utf8",
+      maxBuffer: 2 * 1024 * 1024,
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe("");
+    const evidence = JSON.parse(result.stdout) as { kind: string; results: unknown[]; runId: string };
+    expect(evidence.kind).toBe("lockstep.corpus.compile");
+    expect(evidence.results).toHaveLength(300);
+    expect(evidence.runId).toMatch(/^[0-9a-f]{64}$/);
+    expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
+  }, 30_000);
+
+  it("drains a check child verdict larger than 64 KiB through the pipe the corpus harness reads", () => {
+    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
+    const root = mkdtempSync(join(tmpdir(), "corpus-child-drain-"));
+    const paths: Record<string, string> = {};
+    // Every entry is refused by the compiler, so the verdict carries 900 omissions
+    // and the child returns before it needs a reference server.
+    for (let index = 0; index < 900; index += 1) {
+      paths[`/omitted-operation-for-the-drain-regression-${String(index).padStart(4, "0")}`] = "not-an-object";
+    }
+    const spec = join(root, "spec.json");
+    writeFileSync(spec, JSON.stringify({ openapi: "3.0.0", info: { title: "Drain", version: "1" }, paths }));
+
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", spec, "--json"], {
+      stdio: ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+      maxBuffer: 8 * 1024 * 1024,
+    });
+
+    expect(result.status).toBe(1);
+    expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
+    const verdict = JSON.parse(result.stdout) as { claims: unknown[]; omissions: unknown[] };
+    expect(verdict.claims).toHaveLength(4);
+    expect(verdict.omissions).toHaveLength(900);
+  }, 60_000);
+
+  it("drains attested evidence larger than 64 KiB through the launcher output path", () => {
+    const fixture = consistentEvidence();
+    const body = { ...fixture.evidence, results: Array.from({ length: 166 }, (_, index) => ({ id: index, detail: "x".repeat(512) })) };
+    delete (body as { runId?: string }).runId;
+    const compilerEvidence = { ...body, runId: sha256(canonicalJson(body)) };
+    const payload = `${JSON.stringify(attestEvidence(compilerEvidence, fixture.actual), null, 2)}\n`;
+    expect(Buffer.byteLength(payload)).toBeGreaterThan(64 * 1024);
+    const launcher = pathToFileURL(resolve("scripts/corpus-run.mjs")).href;
+    const script = `import { readFileSync } from "node:fs"; import { writeOutputAndSetExitCode } from ${JSON.stringify(launcher)}; writeOutputAndSetExitCode(readFileSync(0, "utf8"), 0);`;
+    const result = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
+      input: payload,
+      encoding: "utf8",
+      maxBuffer: 2 * 1024 * 1024,
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(payload);
+    expect(JSON.parse(result.stdout)).toMatchObject({ format: 2, compilerRunId: compilerEvidence.runId });
+  });
+
+  it("rejects a stale ignored executable before its own attestation code can run", () => {
     const root = mkdtempSync(join(tmpdir(), "corpus-launcher-stale-"));
     for (const path of ["src", "scripts", "dist", "examples/widget", "examples/harbor"]) {
       cpSync(path, join(root, path), { recursive: true });
@@ -60,6 +167,8 @@ describe("corpus evidence launcher", () => {
     }
     symlinkSync(resolve("node_modules"), join(root, "node_modules"), "dir");
     writeFileSync(join(root, "dist/src/cli.js"), `${readFileSync(join(root, "dist/src/cli.js"), "utf8")}\n// stale\n`);
+    // Unparseable: the launcher must reject the stale build without ever loading a line of it.
+    writeFileSync(join(root, "dist/src/corpus-evidence.js"), `${readFileSync(join(root, "dist/src/corpus-evidence.js"), "utf8")}\nthis is not javascript\n`);
 
     const result = spawnSync(process.execPath, [join(root, "scripts/corpus-run.mjs"), "corpus-compile", "corpus/manifest.json", "--json"], {
       cwd: root,

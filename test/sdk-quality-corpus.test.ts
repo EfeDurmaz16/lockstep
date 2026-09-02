@@ -1,7 +1,29 @@
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { discoverSdkQualityInputs, parseSdkQualityRegistry, runSdkQualityGate } from "../src/sdk-quality-gate.js";
+import { discoverSdkQualityInputs, parseSdkQualityRegistry, type SdkQualityReport } from "../src/sdk-quality-gate.js";
+
+/**
+ * The quality gate blocks for minutes on tsc, npm pack and python builds. Run
+ * in-process it starves the vitest worker event loop, the worker RPC channel
+ * times out ("Timeout calling onTaskUpdate") and the whole run exits non-zero
+ * even when every assertion passes. Awaiting the gate as a child process keeps
+ * the worker responsive while replaying the identical corpus.
+ */
+function runProcess(args: string[], cwd: string): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((settle, fail) => {
+    const child = spawn(process.execPath, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => { stdout += chunk; });
+    child.stderr.on("data", (chunk: string) => { stderr += chunk; });
+    child.on("error", fail);
+    child.on("close", (code) => settle({ code: code ?? 1, stdout, stderr }));
+  });
+}
 
 describe("tracked SDK quality corpus", () => {
   it("equals the complete generated-kit discovery scope", () => {
@@ -12,15 +34,26 @@ describe("tracked SDK quality corpus", () => {
     expect(registry.kits.map((entry) => entry.id)).toEqual([...registry.kits.map((entry) => entry.id)].sort());
   });
 
-  it("replays every tracked golden with unchanged IDs and deterministic trees", () => {
-    const report = runSdkQualityGate(resolve("."));
-    const failures = report.kits.flatMap((kit) => kit.checks
-      .filter((check) => check.status !== "passed")
-      .map((check) => `${kit.id}:${check.id}:${check.evidence}`));
+  it("replays every tracked golden with unchanged IDs and deterministic trees", async () => {
+    const root = resolve(".");
+    // Compile first so the spawned CLI runs this checkout's sources, never a stale dist.
+    const build = await runProcess([resolve("node_modules/typescript/bin/tsc"), "-p", "tsconfig.build.json"], root);
+    expect(build.code, `${build.stdout}${build.stderr}`).toBe(0);
+
+    const gate = await runProcess([resolve("bin/lockstep.mjs"), "quality-pass", "--json"], root);
+    expect(gate.stdout.trimStart().startsWith("{"), `${gate.stdout}${gate.stderr}`).toBe(true);
+    const report = JSON.parse(gate.stdout) as SdkQualityReport;
+    const failures = [
+      ...report.checks.filter((check) => check.status !== "passed").map((check) => `${check.id}:${check.evidence}`),
+      ...report.kits.flatMap((kit) => kit.checks
+        .filter((check) => check.status !== "passed")
+        .map((check) => `${kit.id}:${check.id}:${check.evidence}`)),
+    ];
     expect(report.ok, failures.join("\n")).toBe(true);
+    expect(gate.code, failures.join("\n")).toBe(0);
     expect(report.corpus).toMatchObject({ registry: 7, golden: 7, addedIds: [], removedIds: [] });
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(293);
-  }, 300_000);
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(286);
+  }, 900_000);
 });

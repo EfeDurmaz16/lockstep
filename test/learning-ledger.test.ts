@@ -168,7 +168,7 @@ function refreezeBundle(item: Fixture): void {
   item.validator.blindBundleSha256 = digest;
 }
 
-describe("immutable self-learning evidence ledger", () => {
+describe("self-learning campaign evidence ledger", () => {
   it("classifies detector results against an independent blind validator", () => {
     const item = fixture();
     const report = score(item);
@@ -399,6 +399,86 @@ describe("immutable self-learning evidence ledger", () => {
       "",
     ].join("\n"))];
     expect(() => score(redacted)).not.toThrow();
+  });
+
+  it("rejects credentials in structured JSON evidence without rejecting placeholders", () => {
+    for (const body of [
+      { request: { headers: { authorization: "Bearer live_secret_1234567890" } } },
+      { request: { headers: { cookie: "session=live_secret_1234567890" } } },
+      { request: { headers: [{ name: "X-API-Key", value: "live_secret_1234567890" }] } },
+      { log: { entries: [{ request: { headers: [{ name: "Authorization", value: "Bearer live_secret_1234567890" }] } }] } },
+      { request: { cookies: [{ name: "session", value: "live_secret_1234567890" }] } },
+    ]) {
+      const secret = fixture(false);
+      const target = secret.producer.cases[0]!.evidence[0]!;
+      secret.producer.cases[0]!.evidence = [write(secret.root, target.path, `${JSON.stringify(body)}\n`)];
+      expect(() => score(secret), JSON.stringify(body)).toThrow(/credential-like material/);
+    }
+
+    const safe = fixture(false);
+    const target = safe.producer.cases[0]!.evidence[0]!;
+    safe.producer.cases[0]!.evidence = [write(safe.root, target.path, `${JSON.stringify({
+      request: {
+        headers: [
+          { name: "Authorization", value: "Bearer <redacted>" },
+          { name: "X-API-Key", value: "your-api-key" },
+        ],
+        cookies: [{ name: "session", value: "redacted" }],
+      },
+    })}\n`)];
+    expect(() => score(safe)).not.toThrow();
+  });
+
+  it("catches credential keys that a word boundary would skip", () => {
+    for (const line of [
+      "PROXY_AUTHORIZATION=Bearer live_secret_1234567890",
+      "HTTP_COOKIE: session=live_secret_1234567890",
+      `${JSON.stringify({ env: { http_authorization: "Bearer live_secret_1234567890" } })}`,
+    ]) {
+      const variant = fixture(false);
+      const target = variant.producer.cases[0]!.evidence[0]!;
+      variant.producer.cases[0]!.evidence = [write(variant.root, target.path, `${line}\n`)];
+      expect(() => score(variant), line).toThrow(/credential-like material/);
+    }
+  });
+
+  it("scans campaign inputs, runner implementation, and the blind manifest", () => {
+    const inputs = fixture(false);
+    const input = inputs.campaign.cases[0]!.inputs[0]!;
+    inputs.campaign.cases[0]!.inputs = [write(inputs.root, input.path, "Authorization: Bearer live_secret_1234567890\n")];
+    inputs.campaign.caseSetSha256 = learningCaseSetSha256(inputs.campaign.cases);
+    inputs.producer.caseSetSha256 = inputs.campaign.caseSetSha256;
+    inputs.validator.caseSetSha256 = inputs.campaign.caseSetSha256;
+    expect(() => score(inputs)).toThrow(/credential-like material/);
+
+    const implementation = fixture(false);
+    const runnerFile = implementation.producer.runner.implementation[0]!;
+    implementation.producer.runner.implementation = [
+      write(implementation.root, runnerFile.path, "X-API-Key: live_secret_1234567890\n"),
+    ];
+    implementation.campaign.producer.runnerSha256 = sha256Canonical(implementation.producer.runner);
+    expect(() => score(implementation)).toThrow(/credential-like material/);
+
+    const blind = fixture(false);
+    const manifestPath = join(blind.bundle, "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { cases: Array<{ assertion: string }> };
+    manifest.cases[0]!.assertion = "Replayed with Authorization: Bearer live_secret_1234567890";
+    writeFileSync(manifestPath, `${JSON.stringify(manifest)}\n`);
+    refreezeBundle(blind);
+    expect(() => score(blind)).toThrow(/credential-like material/);
+  });
+
+  it("leaves findings that cite different findingIds unscored", () => {
+    const item = fixture(false);
+    expect(score(item).counts.found).toBe(1);
+    item.producer.cases.find((entry) => entry.caseId === "case-found")!.findingIds = ["case-found.other-finding"];
+    const report = score(item);
+    expect(report.counts).toMatchObject({ found: 0, unscored: 1 });
+    expect(report.integrity).toEqual({
+      verdict: "fail",
+      reasons: ["case-found: producer and validator cite different findings"],
+    });
+    expect(learningScoreExitCode(report)).toBe(1);
   });
 
   it("does not write files while scoring", () => {

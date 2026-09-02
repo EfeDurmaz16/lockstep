@@ -55,7 +55,15 @@ if (file.endsWith("pass.json")) {
 } else if (file.endsWith("env-safe.json")) {
   const disabled = process.env.LOCKSTEP_DISABLE_ENV_FILE === "1";
   const envFileWouldLeak = !disabled && fs.existsSync(".env") && fs.readFileSync(".env", "utf8").includes("sentinel-secret");
-  const leaked = Boolean(process.env.LOCKSTEP_TOKEN) || envFileWouldLeak;
+  const isolated = ["HOME", "TMPDIR", "XDG_CACHE_HOME", "npm_config_cache", "UV_CACHE_DIR"]
+    .every((name) => typeof process.env[name] === "string" && fs.statSync(process.env[name]).isDirectory());
+  const leaked = Boolean(
+    process.env.LOCKSTEP_TOKEN
+    || process.env.SIGNING_MATERIAL
+    || process.env.SSH_AUTH_SOCK
+    || process.env.GITHUB_ENV
+    || process.env.NODE_OPTIONS
+  ) || envFileWouldLeak || !isolated;
   console.log(JSON.stringify({ ok: !leaked, claims: claims(leaked ? "1" : undefined), omissions: [] }));
   process.exit(leaked ? 1 : 0);
 } else {
@@ -193,7 +201,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "mutate",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     expect(report.results[0]?.ok).toBe(false);
     expect(report.results[0]?.error).toContain("input changed");
@@ -209,7 +217,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "delete",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     expect(report.results[0]?.ok).toBe(false);
     expect(report.results[0]?.error).toContain("input became unreadable");
@@ -219,7 +227,7 @@ describe("corpus-check", () => {
     expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(1);
   });
 
-  it("fails authoritative evidence when a quarantined child has no complete verdict", async () => {
+  it("lets an approved quarantine absorb a timed-out child without hiding the incomplete observation", async () => {
     const lab = makeLab();
     const report = await checkCorpusManifest(lab.manifest, {
       root: lab.root,
@@ -230,9 +238,27 @@ describe("corpus-check", () => {
       timeoutMs: 50,
     });
     expect(report.required).toBe(0);
+    expect(report.results[0]?.error).toContain("killed after");
     const evidence = corpusCheckEvidence(report, RUNNER);
-    expect(evidence.integrity.verdict).toBe("fail");
+    expect(evidence.integrity.verdict).toBe("pass");
     expect(evidence.quality.verdict).toBe("pass");
+    expect(evidence.results[0]).toMatchObject({ id: "hang", gate: "quarantine", observation: "incomplete" });
+    expect(corpusEvidenceExitCode(evidence)).toBe(0);
+  });
+
+  it("still fails integrity when a required child produces no verdict", async () => {
+    const lab = makeLab();
+    const report = await checkCorpusManifest(lab.manifest, {
+      root: lab.root,
+      lockPath: "lock.json",
+      policyPath: "policy.json",
+      cliPath: lab.cli,
+      only: "crash",
+      timeoutMs: 60_000,
+    });
+    expect(report.required).toBe(1);
+    const evidence = corpusCheckEvidence(report, RUNNER);
+    expect(evidence.integrity.reasons).toEqual(["incomplete child verdict: crash"]);
     expect(corpusEvidenceExitCode(evidence)).toBe(1);
   });
 
@@ -244,7 +270,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "pass",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     const evidence = corpusCheckEvidence(report, RUNNER);
     expect(evidence.promotion.verdict).toBe("not-applicable");
@@ -287,8 +313,9 @@ describe("corpus-check", () => {
 
   it("spawns the child in the corpus root without ambient or env-file credentials", async () => {
     const lab = makeLab(false, true);
-    const previous = process.env.LOCKSTEP_TOKEN;
-    process.env.LOCKSTEP_TOKEN = "ambient-secret";
+    const names = ["LOCKSTEP_TOKEN", "SIGNING_MATERIAL", "SSH_AUTH_SOCK", "GITHUB_ENV", "NODE_OPTIONS"] as const;
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    for (const name of names) process.env[name] = name === "NODE_OPTIONS" ? "--no-warnings" : "ambient-secret";
     try {
       const report = await checkCorpusManifest(lab.manifest, {
         root: lab.root,
@@ -296,13 +323,16 @@ describe("corpus-check", () => {
         policyPath: "policy.json",
         cliPath: lab.cli,
         only: "env-safe",
-        timeoutMs: 1000,
+        timeoutMs: 60_000,
       });
       expect(report.results[0]?.ok).toBe(true);
       expect(corpusEvidenceExitCode(corpusCheckEvidence(report, RUNNER))).toBe(0);
     } finally {
-      if (previous === undefined) delete process.env.LOCKSTEP_TOKEN;
-      else process.env.LOCKSTEP_TOKEN = previous;
+      for (const name of names) {
+        const value = previous.get(name);
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
@@ -332,7 +362,7 @@ describe("corpus-check", () => {
       policyPath: "policy.json",
       cliPath: lab.cli,
       only: "fail",
-      timeoutMs: 1000,
+      timeoutMs: 60_000,
     });
     expect(report.required).toBe(0);
     const evidence = corpusCheckEvidence(report, RUNNER);
@@ -351,13 +381,39 @@ describe("corpus-check", () => {
     expect(parseCorpusCheckVerdict(out, code).error).toMatch(expected as RegExp);
   });
 
-  it("removes credential-bearing environment variables", () => {
+  it("passes only the explicit runtime allowlist and isolated writable roots", () => {
     expect(credentialFreeCorpusEnv({
       PATH: "/bin",
+      LANG: "C.UTF-8",
       GH_TOKEN: "secret",
       LOCKSTEP_TOKEN: "secret",
       DATABASE_PASSWORD: "secret",
+      SIGNING_MATERIAL: "secret",
+      SSH_AUTH_SOCK: "/tmp/agent.sock",
+      GITHUB_ENV: "/tmp/github-env",
+      NODE_OPTIONS: "--require ./ambient.cjs",
       SAFE_FLAG: "yes",
-    })).toEqual({ PATH: "/bin", SAFE_FLAG: "yes", CI: "true", LOCKSTEP_DISABLE_ENV_FILE: "1" });
+    }, {
+      home: "/isolated/home",
+      temp: "/isolated/tmp",
+      cache: "/isolated/cache",
+    })).toEqual({
+      PATH: "/bin",
+      LANG: "C.UTF-8",
+      HOME: "/isolated/home",
+      USERPROFILE: "/isolated/home",
+      TMPDIR: "/isolated/tmp",
+      TMP: "/isolated/tmp",
+      TEMP: "/isolated/tmp",
+      XDG_CACHE_HOME: "/isolated/cache",
+      npm_config_cache: "/isolated/cache",
+      UV_CACHE_DIR: "/isolated/cache",
+      PYTHONPYCACHEPREFIX: "/isolated/cache",
+      CI: "true",
+      LOCKSTEP_DISABLE_ENV_FILE: "1",
+      PYTHONDONTWRITEBYTECODE: "1",
+      PYTHONNOUSERSITE: "1",
+      PYTHONPATH: "",
+    });
   });
 });

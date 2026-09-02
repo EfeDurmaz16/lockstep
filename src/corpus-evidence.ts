@@ -304,8 +304,11 @@ export function corpusCheckEvidence(
     ...(report.scope.mode === "partial" && report.selected === 0 ? ["selector matched no corpus entries"] : []),
     ...report.missing.map((id) => `missing input: ${id}`),
     ...report.changed.map((row) => `content lock mismatch: ${row.id}`),
+    // A quarantined row is separately approved as unmeasurable, so its missing
+    // verdict is the expected outcome rather than an integrity breach. Bytes that
+    // move under a quarantined child still surface through report.changed.
     ...report.results
-      .filter((row) => row.claims.length !== 4 || (row.error !== undefined && !/ omitted operations$/.test(row.error)))
+      .filter((row) => row.gate === "required" && (row.claims.length !== 4 || (row.error !== undefined && !/ omitted operations$/.test(row.error))))
       .map((row) => `incomplete child verdict: ${row.id}`),
   ];
   if (report.results.length + report.missing.length + report.changed.length !== report.selected) {

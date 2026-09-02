@@ -119,7 +119,8 @@ const createStep: Step = {
   body: { "display-name": "Ada", note: null, future: 7 },
   query: { include_details: true },
   headers: { "X-Trace": "trace-1" },
-  cookies: { session_id: "session-1" },
+  // A space and a bang: every surface must serialize the cookie the same way.
+  cookies: { session_id: "session 1!" },
 };
 
 describe("generated semantic conformance", () => {
@@ -255,7 +256,7 @@ describe("generated semantic conformance", () => {
       expect(request.url).toBe("/orders/o_1?include_details=true");
       expect(request.body).toEqual({ "display-name": "Ada", note: null, future: 7 });
       expect(request.trace).toBe("trace-1");
-      expect(request.cookie).toBe("session_id=session-1");
+      expect(request.cookie).toBe("session_id=session%201!");
     }
 
     const listStep: Step = { name: "walk orders", operationId: "listOrders", args: {}, walkPages: 2 };

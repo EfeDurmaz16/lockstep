@@ -59,15 +59,17 @@ describe("opt-in response validation", () => {
     const dir = mkdtempSync(join(tmpdir(), "valpy-"));
     writeGenerated(dir, files);
     const probe = `
-import httpx, sys
+import httpx, json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 
 def respond(request):
-    return httpx.Response(200, json={"id": "thing_1", "count": "three"}, request=request)
+    return httpx.Response(200, json=BODY, request=request)
 
+BODY = {"id": "thing_1", "count": "three"}
 with httpx.Client(transport=httpx.MockTransport(respond)) as http:
     loose = sdk.VClient("http://stub", http_client=http)
+    assert loose.things.get("thing_1")["count"] == "three"
     assert loose.raw.getThing("thing_1")["count"] == "three"
     strict = sdk.VClient("http://stub", validate=True, http_client=http)
     try:
@@ -75,10 +77,25 @@ with httpx.Client(transport=httpx.MockTransport(respond)) as http:
         print("NO_RAISE")
     except sdk.ValidationError as error:
         print("RAISED", error.path)
+    pydantic_strict = sdk.VClient("http://stub", strict_response_validation=True, http_client=http)
+    try:
+        pydantic_strict.things.get("thing_1")
+        print("STRICT_NO_RAISE")
+    except sdk.ValidationError:
+        print("STRICT_RAISED_KIT_TYPE")
+    # A coercible lie: the default surface hands back "3" untouched like TypeScript,
+    # and validate=True rejects it instead of quietly turning it into 3.
+    BODY = {"id": "thing_1", "count": "3"}
+    print("LOOSE", json.dumps(loose.things.get("thing_1")["count"]))
+    try:
+        strict.things.get("thing_1")
+        print("COERCED")
+    except sdk.ValidationError as error:
+        print("RAISED", error.path)
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);
-    expect(run.stdout.trim()).toBe("RAISED $.count");
+    expect(String(run.stdout).trim()).toBe('RAISED $.count\nSTRICT_RAISED_KIT_TYPE\nLOOSE "3"\nRAISED $.count');
   }, 60000);
 });
 
