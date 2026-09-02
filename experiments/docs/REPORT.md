@@ -1,6 +1,6 @@
 # Executable docs
 
-Claim 4. Generated README examples compile, run against the reference server, and match the documented JSON.
+Sampled check 4. Generated README examples compile, run against the reference server, and match the documented JSON.
 
 | Spec | runnable | unrunnable | failed |
 | --- | ---: | ---: | ---: |

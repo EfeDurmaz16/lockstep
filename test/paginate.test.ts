@@ -1332,6 +1332,292 @@ describe("continuation URL authority", () => {
   }, 60_000);
 });
 
+describe("generated pager progress", () => {
+  it("fails closed when cursor, page, and offset servers replay a full page", async () => {
+    const ir = parseOpenApi("replayed-pages.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Replay", version: "1.0.0" },
+      paths: {
+        "/cursors": {
+          get: {
+            operationId: "listCursors",
+            parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["items", "next_cursor"],
+                      properties: {
+                        items: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                        next_cursor: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "/offsets": {
+          get: {
+            operationId: "listOffsets",
+            parameters: [
+              { name: "offset", in: "query", schema: { type: "integer" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+            ],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["items"],
+                      properties: {
+                        items: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "/pages": {
+          get: {
+            operationId: "listPages",
+            parameters: [{ name: "page", in: "query", schema: { type: "integer" } }],
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      required: ["items"],
+                      properties: {
+                        items: {
+                          type: "array",
+                          items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-replayed-pages-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    let calls: Record<string, number> = {};
+    const server = await serve((url, res) => {
+      calls[url.pathname] = (calls[url.pathname] ?? 0) + 1;
+      // Keep the pre-fix regression bounded. A safe pager fails on request two;
+      // the old pager reaches this server-side fuse and throws the unrelated 500.
+      if (calls[url.pathname]! > 4) {
+        res.writeHead(500, { "content-type": "application/json" });
+        res.end('{"error":"server-side pagination fuse"}');
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        items: [{ id: "replayed" }],
+        ...(url.pathname === "/cursors" ? { next_cursor: String(calls[url.pathname]) } : {}),
+      }));
+    });
+
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
+        cursors: { listAll: (query?: { cursor?: string }) => Promise<Array<{ id: string }>> };
+        offsets: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
+        pages: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+      }>;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const client = new Client({ baseUrl: server.url });
+      await expect(client.cursors.listAll()).rejects.toThrow("pagination made no progress: repeated page");
+      await expect(client.pages.listAll()).rejects.toThrow("pagination made no progress: repeated page");
+      await expect(client.offsets.listAll({ limit: 1 })).rejects.toThrow("pagination made no progress: repeated page");
+      expect(calls).toEqual({ "/cursors": 2, "/pages": 2, "/offsets": 2 });
+
+      calls = {};
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+def capture(call):
+    try:
+        call()
+        return "no error"
+    except RuntimeError as error:
+        return str(error)
+
+async def capture_async(rows):
+    try:
+        return [row async for row in rows]
+    except RuntimeError as error:
+        return str(error)
+
+sync_client = sdk.${className}(${JSON.stringify(server.url)})
+async_client = sdk.Async${className}(${JSON.stringify(server.url)})
+print(json.dumps({
+    "sync_cursor": capture(lambda: sync_client.list_all_cursors()),
+    "sync_page": capture(lambda: sync_client.list_all_pages()),
+    "sync_offset": capture(lambda: sync_client.list_all_offsets({"limit": 1})),
+    "async_cursor": asyncio.run(capture_async(async_client.paginate_cursors())),
+    "async_page": asyncio.run(capture_async(async_client.paginate_pages())),
+    "async_offset": asyncio.run(capture_async(async_client.paginate_offsets({"limit": 1}))),
+}))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync_cursor: "pagination made no progress: repeated page",
+        sync_page: "pagination made no progress: repeated page",
+        sync_offset: "pagination made no progress: repeated page",
+        async_cursor: "pagination made no progress: repeated page",
+        async_page: "pagination made no progress: repeated page",
+        async_offset: "pagination made no progress: repeated page",
+      });
+      expect(calls).toEqual({ "/cursors": 4, "/pages": 4, "/offsets": 4 });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("terminal empty page", () => {
+  it("ends the walk when the last page is empty but still links a next page", async () => {
+    const listResponse = (rows: string) => ({
+      "200": {
+        description: "ok",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: [rows],
+              properties: {
+                [rows]: {
+                  type: "array",
+                  items: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+                },
+                next: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    });
+    const ir = parseOpenApi("terminal-empty-page.json", JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Terminal", version: "1.0.0" },
+      paths: {
+        "/things": {
+          get: {
+            operationId: "listThings",
+            parameters: [
+              { name: "offset", in: "query", schema: { type: "integer" } },
+              { name: "limit", in: "query", schema: { type: "integer" } },
+            ],
+            responses: listResponse("data"),
+          },
+        },
+        "/notes": {
+          get: {
+            operationId: "listNotes",
+            parameters: [{ name: "page", in: "query", schema: { type: "integer" } }],
+            responses: listResponse("items"),
+          },
+        },
+      },
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-terminal-empty-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    strictCompile(join(dir, "sdk.ts"));
+
+    let calls: string[] = [];
+    const server = await serve((url, res) => {
+      calls.push(url.pathname + url.search);
+      res.writeHead(200, { "content-type": "application/json" });
+      if (url.pathname === "/things") {
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const rows = offset < 4 ? [{ id: `t${offset}` }, { id: `t${offset + 1}` }] : [];
+        // The empty page past the end still advertises a next page, the way an
+        // offset API that computes the link arithmetically does.
+        res.end(JSON.stringify({ data: rows, next: `${server.url}/things?offset=${offset + 2}&limit=2` }));
+        return;
+      }
+      const page = Number(url.searchParams.get("page") ?? 1);
+      res.end(JSON.stringify({ items: page < 3 ? [{ id: `n${page}` }] : [], next: `${server.url}/notes?page=${page + 1}` }));
+    });
+
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
+        things: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
+        notes: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+      }>;
+      const Client = mod[clientClassName(ir)];
+      if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
+      const client = new Client({ baseUrl: server.url });
+      expect(await client.things.listAll({ limit: 2 })).toEqual([
+        { id: "t0" }, { id: "t1" }, { id: "t2" }, { id: "t3" },
+      ]);
+      expect(await client.notes.listAll()).toEqual([{ id: "n1" }, { id: "n2" }]);
+      // One request per page plus the empty terminator, and nothing after it.
+      expect(calls).toEqual([
+        // The caller's own query leads on the first request; the pager owns the rest.
+        "/things?limit=2&offset=0",
+        "/things?offset=2&limit=2",
+        "/things?offset=4&limit=2",
+        "/notes?page=1",
+        "/notes?page=2",
+        "/notes?page=3",
+      ]);
+
+      calls = [];
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import asyncio, json, sdk
+
+sync_client = sdk.${className}(${JSON.stringify("SERVER_URL")})
+async_client = sdk.Async${className}(${JSON.stringify("SERVER_URL")})
+
+async def collect(rows):
+    return [row async for row in rows]
+
+print(json.dumps({
+    "sync_things": sync_client.list_all_things({"limit": 2}),
+    "sync_notes": sync_client.list_all_notes(),
+    "async_things": asyncio.run(collect(async_client.paginate_things({"limit": 2}))),
+    "async_notes": asyncio.run(collect(async_client.paginate_notes())),
+}))
+`.split("SERVER_URL").join(server.url));
+      expect(python.status, python.stderr).toBe(0);
+      const rows = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => ({ id: `${prefix}${index}` }));
+      expect(JSON.parse(python.stdout)).toEqual({
+        sync_things: rows("t", 4),
+        sync_notes: [{ id: "n1" }, { id: "n2" }],
+        async_things: rows("t", 4),
+        async_notes: [{ id: "n1" }, { id: "n2" }],
+      });
+      expect(calls.length).toBe(12);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
 // The name finally tells the truth: listAll collects what paginate streams.
 import { generateSurfaces as _gs } from "../src/generate.js";
 import { parseOpenApi as _po } from "../src/parse.js";

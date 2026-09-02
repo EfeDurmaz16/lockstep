@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "updated": "2026-08-21",
   "packages": {
-    "@polar-sh/sdk": {
+    "ts:@polar-sh/sdk@1.0.0-alpha.17": {
       "package": "@polar-sh/sdk",
       "language": "ts",
       "version": "1.0.0-alpha.17",
@@ -43,7 +43,7 @@
         { "operationId": "event-types:list", "method": "GET", "path": "/v1/event-types/", "target": "eventTypes.list", "confidence": "high" }
       ]
     },
-    "polar-sdk": {
+    "py:polar-sdk@1.0.0a17": {
       "package": "polar-sdk",
       "language": "py",
       "version": "1.0.0a17",
@@ -83,7 +83,7 @@
         { "operationId": "event-types:list", "method": "GET", "path": "/v1/event-types/", "target": "event_types.list", "confidence": "high" }
       ]
     },
-    "jikanpy": {
+    "py:jikanpy@4.3.2": {
       "package": "jikanpy",
       "language": "py",
       "version": "4.3.2",

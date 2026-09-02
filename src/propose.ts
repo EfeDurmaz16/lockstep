@@ -359,7 +359,9 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
     next.headers = completeParams(op.headerParams, "header", step.headers) as ScenarioStep["headers"];
     next.cookies = completeParams(op.cookieParams, "cookie", step.cookies) as ScenarioStep["cookies"];
 
-    if (op.body && (op.bodyRequired || step.body !== undefined)) {
+    // bodyRequired answers "must the caller supply a body", not "should we send
+    // one": a synthesized scenario exercises the body whenever the op models one.
+    if (op.body) {
       const completed = completeBody(op.body, step.body, ir.schemas);
       next.body = completed.value;
       for (const need of completed.needs) generatedNeeds.add(need);

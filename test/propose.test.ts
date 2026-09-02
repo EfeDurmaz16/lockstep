@@ -701,4 +701,21 @@ paths:
     });
     expect(proposeScenarios(ir, 20)).toEqual([]);
   });
+
+  it("synthesizes a body for an optional request body", () => {
+    // bodyRequired answers "must the caller supply a body", not "should we
+    // send one": the harbor PATCH regression stays visible only when the
+    // proposed scenario actually exercises the optional body.
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const update = ir.resources
+      .flatMap((resource) => resource.operations)
+      .find((op) => op.method === "patch" && op.path === "/v1/customers/{id}");
+    expect(update?.bodyRequired).toBe(false);
+    const steps = proposeScenarios(ir, 50).flatMap((scenario) => scenario.steps);
+    const patched = steps.find((step) => step.operation === (update ? `${update.method.toUpperCase()} ${update.path}` : "") || step.operation === update?.id);
+    expect(patched).toBeTruthy();
+    // The completion pass fills the optional body with input-complete values, so
+    // the pin is that the body is exercised, not that it carries placeholders.
+    expect(patched?.body).toMatchObject({ email: expect.any(String), name: expect.any(String) });
+  });
 });

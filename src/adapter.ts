@@ -144,6 +144,13 @@ export function kwargsInput(call: AdapterCall): Record<string, unknown> {
       if (value !== undefined) input[key] = value;
     }
   }
+  // Declared cookie parameters travel like query inputs in a kwargs client;
+  // dropping them would send a different request than the HTTP baseline.
+  if (call.cookies) {
+    for (const [key, value] of Object.entries(call.cookies)) {
+      if (value !== undefined) input[key] = value;
+    }
+  }
   if (call.body && typeof call.body === "object" && !Array.isArray(call.body)) {
     Object.assign(input, call.body);
   } else if (call.body !== undefined) {
