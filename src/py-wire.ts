@@ -21,11 +21,13 @@ def _credential_like(name):
     compact = str(name).lower().replace("-", "").replace("_", "")
     return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
 
+# A tag nobody holds the key for is not evidence: the old no-key branch returned one
+# constant for every credential, so two different secrets compared equal. Mint a
+# process-local key instead, the way the TypeScript recorder does.
+_WIRE_KEY = os.environ.get("LOCKSTEP_WIRE_KEY") or os.urandom(32).hex()
+
 def _credential_tag(value):
-    key = os.environ.get("LOCKSTEP_WIRE_KEY") or ""
-    if not key:
-        return "<credential:mismatch>"
-    digest = hmac.new(key.encode(), str(value).encode(), hashlib.sha256).hexdigest()
+    digest = hmac.new(_WIRE_KEY.encode(), str(value).encode(), hashlib.sha256).hexdigest()
     return "<credential:" + digest + ">"
 
 def _canonical_credential(value):
