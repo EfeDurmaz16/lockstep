@@ -90,7 +90,7 @@ scenarios: ./scenarios/proposed.yaml
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
-| `redactExtraKeys` | Extra secret key names to redact on write | unset |
+| `redactExtraKeys` | List of extra payload field names to blank on write. A list of strings; a scalar is refused. Names your API's fields, not Lockstep's report structure | unset |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |

@@ -1,9 +1,20 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import ts from "typescript";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { ApiIR } from "./ir.js";
 import { parseOpenApi } from "./parse.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
@@ -33,6 +44,7 @@ export type AuditMode = "static" | "replay" | "live";
 
 export interface AuditConfig {
   name: string;
+  sourcePath?: string;
   company?: string;
   mode: AuditMode;
   spec: string;
@@ -86,27 +98,49 @@ export interface AuditResult {
   surfaceLag?: SurfaceLag[];
 }
 
+export interface AuditRunOptions {
+  baseUrl?: string;
+  token?: string;
+  out?: string;
+  headers?: Record<string, string>;
+  now?: () => Date;
+}
+
+const AUDIT_MARKER = ".lockstep-audit.json";
+
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
 export function loadAuditConfig(path: string): AuditConfig {
   const text = readFileSync(path, "utf8");
-  const raw = (path.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as AuditConfig & {
+  const raw = (path.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as Omit<AuditConfig, "redactExtraKeys"> & {
     api?: { spec?: string; baseUrl?: string; tokenEnv?: string; headers?: Record<string, string> };
+    redactExtraKeys?: unknown;
   };
   const root = dirname(resolve(path));
   const spec = raw.api?.spec ?? raw.spec;
   if (!spec) throw new Error("audit config needs spec or api.spec");
   const tokenEnv = raw.api?.tokenEnv ?? raw.tokenEnv ?? "LOCKSTEP_TOKEN";
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) throw new Error("audit tokenEnv must be a shell-safe environment variable name");
+  if (
+    raw.redactExtraKeys !== undefined &&
+    (!Array.isArray(raw.redactExtraKeys) ||
+      raw.redactExtraKeys.some((key) => typeof key !== "string" || !key.trim()))
+  ) {
+    throw new Error("audit redactExtraKeys must be an array of non-empty strings");
+  }
+  const redactExtraKeys = raw.redactExtraKeys as string[] | undefined;
   const fromEnv = process.env[tokenEnv];
   return {
     ...raw,
+    sourcePath: resolve(path),
     spec: resolve(root, spec),
     baseUrl: raw.api?.baseUrl ?? raw.baseUrl,
     headers: raw.api?.headers ?? raw.headers,
     tokenEnv,
     token: fromEnv || raw.token,
+    redactExtraKeys,
     scenarios: raw.scenarios ? resolve(root, raw.scenarios) : undefined,
     includeGenerated: raw.includeGenerated === true,
     clients: (raw.clients ?? []).map((client) => ({ ...client, path: resolve(root, client.path) })),
@@ -186,18 +220,23 @@ function findingsFrom(runs: ScenarioRun[]): AuditFinding[] {
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
 
-export async function runAudit(config: AuditConfig, options?: { baseUrl?: string; token?: string; out?: string; headers?: Record<string, string> }): Promise<AuditResult> {
+export async function runAudit(config: AuditConfig, options?: AuditRunOptions): Promise<AuditResult> {
   const startedAt = Date.now();
+  const runDate = (options?.now?.() ?? new Date(startedAt)).toISOString().slice(0, 10);
   const specText = readFileSync(config.spec, "utf8");
   const ir = parseOpenApi(config.spec, specText, config.overlay);
   const generated = generateSurfaces(ir, { sanitizeIds: true });
   const includeGenerated = options?.out ? config.includeGenerated === true : false;
-  const genDir = options?.out && includeGenerated ? join(options.out, "artifacts", "generated") : undefined;
+  const genDir = options?.out && includeGenerated
+    ? mkdtempSync(join(tmpdir(), `lockstep-audit-generated-${process.pid}-`))
+    : undefined;
+  const pyDir = genDir ? undefined : mkdtempSync(join(tmpdir(), `lockstep-audit-python-${process.pid}-`));
+  try {
   if (genDir) writeGenerated(genDir, generated.files);
   const tsCompile = compileTs(generated.files["sdk.ts"] ?? "");
   const pySource = generated.files["sdk.py"] ?? "";
-  const pyFile = genDir ? join(genDir, "sdk.py") : join(tmpdir(), `lockstep-audit-${Date.now()}.py`);
-  if (!genDir) writeFileSync(pyFile, pySource);
+  const pyFile = genDir ? join(genDir, "sdk.py") : join(pyDir ?? "", "sdk.py");
+  if (pyDir) writeFileSync(pyFile, pySource);
   const pyCompile = await compilePy(pyFile);
 
   const packages: PackageVersion[] = [];
@@ -228,13 +267,14 @@ export async function runAudit(config: AuditConfig, options?: { baseUrl?: string
 
   const runs: ScenarioRun[] = [];
   const baseUrl = options?.baseUrl ?? config.baseUrl;
-  const token = options?.token ?? config.token;
+  let token = options?.token ?? config.token;
   const headers = { ...config.headers, ...options?.headers };
   let timeToFirstFindingMs: number | undefined;
   if (config.mode === "live" && baseUrl && config.scenarios) {
     const doc = loadScenarios(config.scenarios);
+    token ??= doc.token;
     for (const scenario of doc.scenarios) {
-      const run = await executeScenario(ir, scenario, { baseUrl, token: token ?? doc.token, headers }, clients);
+      const run = await executeScenario(ir, scenario, { baseUrl, token, headers }, clients);
       runs.push(run);
       if (timeToFirstFindingMs === undefined && run.report.mismatches.length) {
         timeToFirstFindingMs = Date.now() - startedAt;
@@ -251,7 +291,7 @@ export async function runAudit(config: AuditConfig, options?: { baseUrl?: string
     name: config.name,
     company: config.company,
     mode: config.mode,
-    date: "2026-08-20",
+    date: runDate,
     ir,
     operations: ir.source.operationCount,
     resources: ir.resources.length,
@@ -269,6 +309,10 @@ export async function runAudit(config: AuditConfig, options?: { baseUrl?: string
   };
   if (options?.out) writeAuditFolder(options.out, result, specText, generated.files, config, token);
   return result;
+  } finally {
+    if (genDir) rmSync(genDir, { recursive: true, force: true });
+    if (pyDir) rmSync(pyDir, { recursive: true, force: true });
+  }
 }
 
 export function writeAuditFolder(
@@ -279,43 +323,146 @@ export function writeAuditFolder(
   config: AuditConfig,
   token?: string,
 ): void {
-  const extras = secretsFrom(token, config.redactExtraKeys);
+  const extras = secretsFrom(token);
   const safe = redactValue(result, extras) as AuditResult;
-  mkdirSync(out, { recursive: true });
-  mkdirSync(join(out, "findings"), { recursive: true });
-  mkdirSync(join(out, "traces"), { recursive: true });
-  mkdirSync(join(out, "scenarios"), { recursive: true });
-  mkdirSync(join(out, "ci"), { recursive: true });
-  if (config.includeGenerated) {
-    mkdirSync(join(out, "artifacts", "generated"), { recursive: true });
-    writeGenerated(join(out, "artifacts", "generated"), generated);
+  const extraKeys = config.redactExtraKeys ?? [];
+  if (extraKeys.length) {
+    safe.runs = redactPayloadKeys(safe.runs, extras, extraKeys) as ScenarioRun[];
+    safe.findings = redactPayloadKeys(safe.findings, extras, extraKeys) as AuditFinding[];
   }
-  writeFileSync(join(out, "report.json"), JSON.stringify(toJson(safe), null, 2) + "\n");
-  writeFileSync(join(out, "README.md"), renderReadme(safe));
-  writeFileSync(join(out, "EXECUTIVE.md"), renderExecutive(safe));
-  writeFileSync(join(out, "FINDINGS.md"), renderFindings(safe));
-  writeFileSync(join(out, "matrix.md"), renderMatrix(safe));
-  writeFileSync(join(out, "inventory.md"), renderInventory(safe, specText));
-  writeFileSync(join(out, "clients.md"), renderClients(safe, config));
-  writeFileSync(join(out, "surface-lag.md"), renderSurfaceLag(safe));
-  writeFileSync(join(out, "report.html"), renderHtml(safe));
-  writeFileSync(join(out, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
-  writeFileSync(join(out, "ci", "lockstep.yml"), renderCi());
-  writeFileSync(join(out, "normalization.md"), renderNorms());
+  const target = validateAuditOutput(out);
+  const output = mkdtempSync(join(dirname(target), `.${basename(target)}.tmp-`));
+  let promoted = false;
+  try {
+  writeFileSync(
+    join(output, AUDIT_MARKER),
+    `${JSON.stringify({ schemaVersion: 1 }, null, 2)}\n`,
+  );
+  mkdirSync(join(output, "findings"), { recursive: true });
+  mkdirSync(join(output, "traces"), { recursive: true });
+  mkdirSync(join(output, "scenarios"), { recursive: true });
+  mkdirSync(join(output, "ci"), { recursive: true });
+  if (config.includeGenerated) {
+    mkdirSync(join(output, "artifacts", "generated"), { recursive: true });
+    writeGenerated(join(output, "artifacts", "generated"), generated);
+  }
+  writeFileSync(join(output, "report.json"), JSON.stringify(toJson(safe), null, 2) + "\n");
+  writeFileSync(join(output, "README.md"), renderReadme(safe));
+  writeFileSync(join(output, "EXECUTIVE.md"), renderExecutive(safe));
+  writeFileSync(join(output, "FINDINGS.md"), renderFindings(safe));
+  writeFileSync(join(output, "matrix.md"), renderMatrix(safe));
+  writeFileSync(join(output, "inventory.md"), renderInventory(safe, specText));
+  writeFileSync(join(output, "clients.md"), renderClients(safe, config));
+  writeFileSync(join(output, "surface-lag.md"), renderSurfaceLag(safe));
+  writeFileSync(join(output, "report.html"), renderHtml(safe));
+  writeFileSync(join(output, "reproduce.sh"), renderReproduce(config), { mode: 0o755 });
+  writeFileSync(join(output, "ci", "lockstep.yml"), renderCi());
+  writeFileSync(join(output, "normalization.md"), renderNorms());
   for (const finding of safe.findings) {
-    writeFileSync(join(out, "findings", `${finding.id.toLowerCase()}.md`), renderFinding(finding, safe));
+    writeFileSync(join(output, "findings", `${finding.id.toLowerCase()}.md`), renderFinding(finding, safe));
   }
   for (const run of safe.runs) {
-    writeFileSync(join(out, "traces", `${slug(run.scenario)}.json`), JSON.stringify(run, null, 2) + "\n");
+    writeFileSync(join(output, "traces", `${slug(run.scenario)}.json`), JSON.stringify(run, null, 2) + "\n");
   }
   if (config.scenarios && existsSync(config.scenarios)) {
-    const text = config.scenarios.endsWith(".yaml") || config.scenarios.endsWith(".yml") || config.scenarios.endsWith(".json")
-      ? readFileSync(config.scenarios, "utf8")
+    const sources = config.scenarios.endsWith(".yaml") || config.scenarios.endsWith(".yml") || config.scenarios.endsWith(".json")
+      ? [readFileSync(config.scenarios, "utf8")]
       : readdirSync(config.scenarios)
           .filter((name) => /\.(ya?ml|json)$/.test(name))
-          .map((name) => readFileSync(join(config.scenarios ?? "", name), "utf8"))
-          .join("\n\n");
-    writeFileSync(join(out, "scenarios", "used.yaml"), redactScenarioSource(text, extras));
+          .map((name) => readFileSync(join(config.scenarios ?? "", name), "utf8"));
+    const text = sources
+      .map((source) => redactScenarioSource(source, extras, config.redactExtraKeys))
+      .join("\n---\n");
+    writeFileSync(join(output, "scenarios", "used.yaml"), text);
+  }
+  promoteAuditOutput(target, output);
+  promoted = true;
+  } finally {
+    if (!promoted) rmSync(output, { recursive: true, force: true });
+  }
+}
+
+/** `redactExtraKeys` names fields in the customer's API payloads, not in our audit model.
+ *  Applied to the whole result they would blank typed envelope fields: a payload field
+ *  named `report` replaces every `ScenarioRun.report` and the renderers throw before any
+ *  bundle is written. They reach evidence payloads only, so the envelope stays walkable. */
+const PAYLOAD_KEYS = new Set([
+  "args",
+  "body",
+  "expected",
+  "headers",
+  "observed",
+  "query",
+  "request",
+  "response",
+  "value",
+  "walk",
+  "wire",
+]);
+
+function redactPayloadKeys(value: unknown, extras: string[], extraKeys: readonly string[]): unknown {
+  const configured = new Set(extraKeys.filter(Boolean).map((key) => key.toLowerCase()));
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (node && typeof node === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [name, item] of Object.entries(node)) {
+        if (!PAYLOAD_KEYS.has(name)) {
+          out[name] = walk(item);
+          continue;
+        }
+        // A payload boundary is still a key. `redactExtraKeys: [body]` has to blank
+        // the body itself, not only a nested `body` inside it.
+        out[name] = configured.has(name) ? REDACTED : redactValue(item, extras, extraKeys);
+      }
+      return out;
+    }
+    return node;
+  };
+  return walk(value);
+}
+
+function validateAuditOutput(out: string): string {
+  const requested = resolve(out);
+  if (requested === parse(requested).root) throw new Error("audit output must not be a filesystem root");
+  mkdirSync(dirname(requested), { recursive: true });
+  const parent = realpathSync(dirname(requested));
+  const output = join(parent, basename(requested));
+  if (output === parse(output).root) throw new Error("audit output must not resolve to a filesystem root");
+  if (!existsSync(output)) return output;
+  const stat = lstatSync(output);
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new Error("audit output must be a real directory");
+  }
+  const entries = readdirSync(output);
+  const owned = entries.length === 0 || hasValidAuditMarker(output);
+  if (!owned) {
+    throw new Error("audit output is non-empty and has no Lockstep ownership marker; choose a fresh output directory");
+  }
+  return output;
+}
+
+function hasValidAuditMarker(output: string): boolean {
+  const path = join(output, AUDIT_MARKER);
+  if (!existsSync(path) || lstatSync(path).isSymbolicLink()) return false;
+  try {
+    const marker = JSON.parse(readFileSync(path, "utf8")) as { schemaVersion?: unknown };
+    return marker.schemaVersion === 1;
+  } catch {
+    return false;
+  }
+}
+
+function promoteAuditOutput(target: string, staging: string): void {
+  const backup = `${target}.previous-${process.pid}-${Date.now()}`;
+  const hadPrevious = existsSync(target);
+  if (hadPrevious) renameSync(target, backup);
+  try {
+    renameSync(staging, target);
+    if (hadPrevious) rmSync(backup, { recursive: true, force: true });
+  } catch (error) {
+    if (!existsSync(target) && hadPrevious && existsSync(backup)) renameSync(backup, target);
+    throw error;
   }
 }
 
@@ -354,8 +501,10 @@ function toJson(result: AuditResult): unknown {
   };
 }
 
-function redactScenarioSource(text: string, extras: string[]): string {
-  return redactString(text.replace(/^(token:\s*).+$/gm, `$1${REDACTED}`), extras);
+function redactScenarioSource(text: string, extras: string[], extraKeys: string[] = []): string {
+  const parsed = parseYaml(text) as unknown;
+  const safe = redactValue(parsed, extras, extraKeys);
+  return redactString(stringifyYaml(safe), extras).replace(/^(token:\s*).+$/gm, `$1${REDACTED}`);
 }
 
 function slug(value: string): string {
@@ -686,17 +835,31 @@ function renderClients(result: AuditResult, config: AuditConfig): string {
 }
 
 function renderReproduce(config: AuditConfig): string {
-  const hint = basename(config.spec) === "openapi.yaml" ? "examples/harbor/audit.json" : "lockstep.yaml";
+  const hint = portableConfigHint(config.sourcePath);
   const envName = config.tokenEnv ?? "LOCKSTEP_TOKEN";
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(envName)) throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   return `#!/bin/sh
 set -eu
 # Rerun this audit against a live base URL.
 # Token comes from ${envName}. Do not put it on the command line.
-# Usage: ${envName}=... ./reproduce.sh https://sandbox.example.com
+# Usage: ${envName}=... ./reproduce.sh https://sandbox.example.com [config]
 BASE="\${1:?base url}"
+CONFIG="\${2:-}"
+if [ -z "$CONFIG" ]; then CONFIG=${shellQuote(hint)}; fi
 : "\${${envName}:?set ${envName}}"
-pnpm lockstep audit --config ${JSON.stringify(hint)} --base-url "$BASE" --out ./lockstep-audit
+pnpm lockstep audit --config "$CONFIG" --base-url "$BASE" --out ./lockstep-audit
 `;
+}
+
+function portableConfigHint(sourcePath?: string): string {
+  if (!sourcePath) return "lockstep.yaml";
+  const fromCwd = relative(process.cwd(), sourcePath);
+  if (fromCwd && fromCwd !== ".." && !fromCwd.startsWith(`..${sep}`) && !isAbsolute(fromCwd)) return fromCwd;
+  return basename(sourcePath);
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
 
 function renderNorms(): string {

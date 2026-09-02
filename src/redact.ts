@@ -24,6 +24,13 @@ const VALUE_KEYS = new Set([
   "ssn",
 ]);
 
+/** Signature and id-token material. Vendor signature headers are open ended
+ *  (x-hub-signature-256, stripe-signature, x-slack-signature) and a bare digest
+ *  matches no value pattern, so match the family by key name instead of chasing
+ *  a vendor list. Same for a raw JWT parked under id_token, session_token or jwt:
+ *  it carries no `Bearer ` prefix for SECRET_PATTERN to find. */
+const SENSITIVE_KEY_PATTERN = /(^|[_-])signature([_-]|$)|^(id[_-]token|session[_-]token|jwt)$/;
+
 const SECRET_PATTERN =
   /(?:Bearer\s+)?(?:polar_oat_|polar_pat_|harbor_test_|sk_|pk_|rk_|re_|oat_|pat_)[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/-]+=*/g;
 
@@ -38,20 +45,41 @@ export function redactString(value: string, extras: string[] = []): string {
   return out;
 }
 
-export function redactValue(value: unknown, extras: string[] = [], key?: string): unknown {
-  if (key && (HEADER_KEYS.has(key.toLowerCase()) || VALUE_KEYS.has(key.toLowerCase()))) {
-    return REDACTED;
+function redactUnknown(
+  value: unknown,
+  extras: string[],
+  redactedKeys: ReadonlySet<string>,
+  key?: string,
+): unknown {
+  if (key) {
+    const name = key.toLowerCase();
+    if (redactedKeys.has(name) || SENSITIVE_KEY_PATTERN.test(name)) return REDACTED;
   }
   if (typeof value === "string") return redactString(value, extras);
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, extras));
+  if (Array.isArray(value)) {
+    return value.map((item) => redactUnknown(item, extras, redactedKeys));
+  }
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [name, item] of Object.entries(value)) {
-      out[name] = redactValue(item, extras, name);
+      out[name] = redactUnknown(item, extras, redactedKeys, name);
     }
     return out;
   }
   return value;
+}
+
+export function redactValue(
+  value: unknown,
+  extras: string[] = [],
+  extraKeys: readonly string[] = [],
+): unknown {
+  const redactedKeys = new Set([
+    ...HEADER_KEYS,
+    ...VALUE_KEYS,
+    ...extraKeys.filter(Boolean).map((key) => key.toLowerCase()),
+  ]);
+  return redactUnknown(value, extras, redactedKeys);
 }
 
 export function secretsFrom(token?: string, extra: string[] = []): string[] {
