@@ -650,6 +650,18 @@ function isEncodableFormBody(schema: Schema): boolean {
   return schema.kind === "object" || schema.kind === "any";
 }
 
+/** Required properties of a request body whose schema admits exactly one value. */
+function bodyConstants(body: Schema | undefined): Record<string, string> {
+  if (!body || body.kind !== "object") return {};
+  const out: Record<string, string> = {};
+  for (const [name, schema] of Object.entries(body.properties)) {
+    if (!body.required.includes(name)) continue;
+    const values = (schema as Schema & { enum?: unknown[] }).enum;
+    if (values?.length === 1) out[name] = String(values[0]);
+  }
+  return out;
+}
+
 export function parseOpenApi(
   source: string,
   text: string,
@@ -946,6 +958,11 @@ export function parseOpenApi(
         op.path,
         JSON.stringify(Object.entries(dispatch.query).sort()),
         JSON.stringify(Object.entries(dispatch.headers).sort()),
+        // A required body field with a one-value enum tells two operations apart
+        // as surely as a query key does. It stays in the body, where the generated
+        // type already pins it to that literal, so it is read here for identity
+        // only. Box declares `/oauth2/token` and `/oauth2/token#refresh` this way.
+        JSON.stringify(Object.entries(bodyConstants(op.body)).sort()),
       ].join(" ");
       seen.set(key, [...(seen.get(key) ?? []), op]);
     }

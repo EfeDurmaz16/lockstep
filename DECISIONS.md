@@ -1102,6 +1102,11 @@ constant, not a caller input, so parse now lifts it out of `queryParams` and
 and cannot override it: every generated surface spreads the constants last over
 whatever the caller supplied. The reference server already routed on them.
 
+A required body field with a one-value enum counts as a constant for identity too. It
+stays in the body, where the generated type already pins it to that literal, so it is
+read for identity only. Box declares `/oauth2/token` and `/oauth2/token#refresh` that
+way, and without this the token endpoint would be refused twice over.
+
 After the constants are applied, two operations that still produce the same method,
 path, and constants are refused. Both are recorded in `omitted` naming the other, and
 neither reaches a kit. A client that cannot say which operation it is calling is worse
