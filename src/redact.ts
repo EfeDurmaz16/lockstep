@@ -88,6 +88,12 @@ export function redactValue(
   return redactUnknown(value, extras, redactedKeys);
 }
 
+/** True when a header or field name marks its value as a credential. */
+export function isSecretKey(name: string): boolean {
+  const lower = name.toLowerCase();
+  return HEADER_KEYS.has(lower) || VALUE_KEYS.has(lower) || secretLikeKey(name);
+}
+
 export function secretsFrom(token?: string, extra: string[] = []): string[] {
   return [...extra, ...(token ? [token] : [])].filter(Boolean);
 }

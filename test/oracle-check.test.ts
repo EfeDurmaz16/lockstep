@@ -1,7 +1,13 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import type { EmulatorFixtureEvidence } from "../src/emulator-driver.js";
 import { runOracleCheck, withEmulator } from "../src/oracle-check.js";
+import { generateSurfaces } from "../src/generate.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 
@@ -151,6 +157,26 @@ paths:
                   name: { type: string }
 `;
 
+const EMULATOR_USERS_SPEC = `openapi: 3.1.0
+info: { title: Emulator Users, version: "1" }
+servers:
+  - url: http://127.0.0.1
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+`;
+
 // The response shape declares a collection, but does not require its envelope field.
 // An oracle that returns a differently named field must still be compared as a collection.
 const OPTIONAL_COLLECTION_SPEC = `openapi: 3.1.0
@@ -264,6 +290,20 @@ function deviate(body: Record<string, unknown>): Record<string, unknown> {
   return copy;
 }
 
+// Declared schemes with no security block authenticate the whole API, so an operation
+// that must stay open needs the explicit `security: []` opt-out, not just silence.
+function withBearerSecurity(spec: string, operationIds: string[], unsecured: string[] = []): string {
+  let secured = spec;
+  const insert = (operationId: string, block: string): void => {
+    const marker = `      operationId: ${operationId}`;
+    expect(secured).toContain(marker);
+    secured = secured.replace(marker, `${block}\n${marker}`);
+  };
+  for (const operationId of operationIds) insert(operationId, "      security:\n        - bearerAuth: []");
+  for (const operationId of unsecured) insert(operationId, "      security: []");
+  return `${secured}\ncomponents:\n  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n`;
+}
+
 describe("oracle conformance mode", () => {
   it("turns red when the oracle disagrees with the generated server on one operation", async () => {
     const ir = parseOpenApi("parts", SPEC);
@@ -288,7 +328,67 @@ describe("oracle conformance mode", () => {
     expect(green?.ok).toBe(true);
   }, 40_000);
 
-  it("records a 404 operation as an emulator gap and does not fail the run", async () => {
+  it("reds both claims when one operation has independent client and reference defects", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    const { widgets } = await captureReference();
+    const oracleUrl = await listen((path) => path === "/widgets"
+      ? { status: 200, body: deviate(widgets) }
+      : { status: 404, body: { error: "not_found" } });
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const sdk = files["sdk.ts"] ?? "";
+    const brokenSdk = sdk.replace("`/widgets`", "`/wrong-client-path`");
+    expect(brokenSdk).not.toBe(sdk);
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 2, files: { ...files, "sdk.ts": brokenSdk } });
+
+    expect(report.findings).toBe(2);
+    expect(report.claims).toEqual([
+      expect.objectContaining({ verified: true, ok: false }),
+      expect.objectContaining({ verified: true, ok: false }),
+    ]);
+    expect(report.lines.join("\n")).toContain("Result: FAIL");
+  }, 40_000);
+
+  it("records auth-only reference abstentions without inventing data drift", async () => {
+    const ir = parseOpenApi("secured-parts", withBearerSecurity(SPEC, ["listWidgets", "listGadgets"]));
+    const { widgets, gadgets } = await captureReference();
+    const oracleUrl = await listen((path) => {
+      if (path === "/widgets") return { status: 200, body: widgets };
+      if (path === "/gadgets") return { status: 200, body: gadgets };
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 2 });
+
+    expect(report.abstentions).toEqual([
+      expect.objectContaining({ reason: "auth-gated", targetStatus: 200, referenceStatus: 401 }),
+      expect.objectContaining({ reason: "auth-gated", targetStatus: 200, referenceStatus: 401 }),
+    ]);
+    expect(report.claims[1]).toEqual(expect.objectContaining({ verified: false, ok: false }));
+    expect(report.claims[1]?.detail).toContain("2 auth-gated");
+    expect(report.claims[1]?.detail).not.toContain("different data");
+  }, 40_000);
+
+  it("keeps compared reads and typed auth abstentions separate", async () => {
+    const ir = parseOpenApi("mixed-parts", withBearerSecurity(SPEC, ["listGadgets"], ["listWidgets"]));
+    const { widgets, gadgets } = await captureReference();
+    const oracleUrl = await listen((path) => {
+      if (path === "/widgets") return { status: 200, body: widgets };
+      if (path === "/gadgets") return { status: 200, body: gadgets };
+      return { status: 404 };
+    });
+
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 2 });
+
+    expect(report.abstentions).toEqual([
+      expect.objectContaining({ operationId: expect.stringContaining("listGadgets"), reason: "auth-gated" }),
+    ]);
+    expect(report.claims[1]).toEqual(expect.objectContaining({ verified: true, ok: true }));
+    expect(report.claims[1]?.detail).toContain("1 reference read");
+    expect(report.claims[1]?.detail).toContain("1 abstained (1 auth-gated)");
+  }, 40_000);
+
+  it("records a 404 operation as an oracle gap and does not fail the run", async () => {
     const ir = parseOpenApi("parts", SPEC);
     const { widgets } = await captureReference();
     const oracleUrl = await listen((path) => {
@@ -321,6 +421,32 @@ describe("oracle conformance mode", () => {
     expect(report.inconclusive).toBe(true);
     expect(report.ok).toBe(false);
   });
+
+  it("labels emulator compatibility without presenting the fixture as live truth", async () => {
+    const ir = parseOpenApi("emulator-users", EMULATOR_USERS_SPEC);
+    const report = await withEmulator("github", (oracleUrl, evidence) => runOracleCheck(ir, oracleUrl, {
+      limit: 8,
+      source: { kind: "emulator-fixture", service: "github", evidence },
+    }));
+
+    expect(report.covered).toBe(1);
+    expect(report.ok).toBe(false);
+    // Coverage was complete, so the run is not coverage-inconclusive. The reference claim
+    // gathered no evidence, which is what keeps the verdict off green.
+    expect(report.inconclusive).toBe(false);
+    expect(report.source.kind).toBe("emulator-fixture");
+    expect(report.votes).toEqual([expect.objectContaining({ ok: true })]);
+    expect(report.claims[0]).toEqual(expect.objectContaining({ verified: true, ok: true }));
+    expect(report.claims[1]).toEqual(expect.objectContaining({ verified: false, ok: false }));
+    const output = report.lines.join("\n");
+    expect(output).toContain("LOCKSTEP CHECK --emulate");
+    expect(output).toContain("generated SDKs match the emulator fixture on covered GETs");
+    expect(output).toContain("? generated reference-server reads match the emulator fixture where comparable");
+    expect(output).toContain("1 collection, 0 singular, 0 seeded by id");
+    expect(output).toContain("Result: INCONCLUSIVE");
+    expect(output).toContain("not live vendor truth");
+    expect(output).not.toContain("match the independent oracle");
+  }, 40_000);
 
   it("does not claim reference equality for a singular param-free GET", async () => {
     const ir = parseOpenApi("current-user", SINGULAR_SPEC);
@@ -475,6 +601,33 @@ describe("oracle conformance mode", () => {
     await expect(runOracleCheck(ir, "http://127.0.0.1:1", { limit: 8 })).rejects.toThrow(/unreachable/);
   }, 20_000);
 
+  it("redacts active-request URL diagnostics and rejects URL userinfo before I/O", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    const rawUrl = "http://127.0.0.1:1/botpa%74hSecret/v1?api_key=q%75erySecret&note=visibleSecret#privateSecret";
+    let thrown = "";
+    try {
+      await runOracleCheck(ir, rawUrl, {
+        limit: 8,
+        token: "tokenSecret",
+        headers: { Authorization: "Bearer headerSecret" },
+      });
+    } catch (error) {
+      thrown = error instanceof Error ? error.message : String(error);
+    }
+    expect(thrown).toContain("is unreachable");
+    expect(thrown).not.toMatch(/botpa%74hSecret|botpathSecret|q%75erySecret|querySecret|visibleSecret|privateSecret|tokenSecret|headerSecret/);
+
+    const withUserinfo = "http://agent:se%63ret@127.0.0.1:1?api_key=querySecret#fragmentSecret";
+    await expect(runOracleCheck(ir, withUserinfo, { limit: 8 })).rejects.toThrow(
+      "oracle URL must not include userinfo; pass credentials with --token or --header",
+    );
+    try {
+      await runOracleCheck(ir, withUserinfo, { limit: 8 });
+    } catch (error) {
+      expect(String(error)).not.toMatch(/agent|se%63ret|secret|querySecret|fragmentSecret/);
+    }
+  }, 20_000);
+
   it("does not return a green pass when a reachable oracle shares zero covered operations", async () => {
     const ir = parseOpenApi("parts", SPEC);
     // Reachable (it answers every probe) but implements none of the spec: every read 404s.
@@ -491,9 +644,31 @@ describe("oracle conformance mode", () => {
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
   }, 40_000);
 
+  it("keeps short URL and header values out of the redact list so diagnostics stay readable", async () => {
+    const ir = parseOpenApi("parts", SPEC);
+    const base = await listen(() => ({ status: 404, body: { error: "not_found" } }));
+
+    const report = await runOracleCheck(ir, `${base}/v1?v=1`, {
+      limit: 8,
+      headers: { "X-Design-Id": "ds", Authorization: "Bearer headerSecretValue" },
+    });
+
+    // "1", "ds" and "/v1" are not secrets: blanking them corrupts every status and count.
+    expect(report.gaps.length).toBeGreaterThan(0);
+    for (const gap of report.gaps) expect(gap.reason).toContain("HTTP 404");
+    expect(JSON.stringify(report)).not.toContain("[REDACTED]");
+    // Display-level redaction of the URL is unchanged.
+    expect(report.oracleUrl).toContain("v=redacted");
+    expect(report.oracleUrl).toContain("/redacted");
+  }, 40_000);
+
   it("does not return a green pass when a by-id-only spec has no discovery candidates", async () => {
     const ir = parseOpenApi("thing", BY_ID_ONLY_SPEC);
-    const report = await runOracleCheck(ir, "http://127.0.0.1:1", { limit: 8 });
+    const report = await runOracleCheck(
+      ir,
+      "https://example.test/botpa%74h-value/v1?access_token=secret-value&note=visible-value#private-value",
+      { limit: 8 },
+    );
 
     expect(report.covered).toBe(0);
     expect(report.gaps).toHaveLength(0);
@@ -502,6 +677,11 @@ describe("oracle conformance mode", () => {
     expect(report.lines.join("\n")).toContain("Result: INCONCLUSIVE");
     expect(report.lines.join("\n")).toContain("the oracle was not contacted");
     expect(report.lines.join("\n")).not.toContain("the oracle is reachable");
+    expect(report.lines.join("\n")).toContain("Oracle not contacted:");
+    expect(report.oracleUrl).toContain("/redacted");
+    expect(report.oracleUrl).toContain("access_token=redacted");
+    expect(report.oracleUrl).toContain("note=redacted");
+    expect(JSON.stringify(report)).not.toMatch(/botpa%74h-value|botpath-value|secret-value|visible-value|private-value/);
     expect(report.claims.every((claim) => !claim.ok)).toBe(true);
   }, 40_000);
 
@@ -537,6 +717,32 @@ describe("oracle conformance mode", () => {
     );
   });
 
+  it("returns a structured CLI omission report without starting an emulator fixture", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-emulate-omitted-"));
+    const spec = join(dir, "openapi.yaml");
+    writeFileSync(spec, `${SPEC}
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: accepted }
+`);
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [join(process.cwd(), "dist/src/cli.js"), "check", spec, "--emulate", "github"],
+        { cwd: dir, encoding: "utf8" },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("LOCKSTEP CHECK --emulate");
+      expect(result.stdout).toContain("Emulator fixture not started: github");
+      expect(result.stdout).toContain("Result: INCONCLUSIVE");
+      expect(result.stderr).not.toContain("oracle URL must use HTTP or HTTPS");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("contacts the oracle when the overlay waives the omission and names it as waived", async () => {
     const ir = parseOpenApi("parts-with-waived-range", `${SPEC}
   /jobs:
@@ -566,7 +772,7 @@ describe("oracle conformance mode", () => {
     expect(text).toContain("- waived POST /jobs - success response range 2XX is not supported");
   }, 40_000);
 
-  it("broadens coverage to a GET-by-id by seeding an id from a covered collection", async () => {
+  it("broadens SDK coverage to a GET-by-id without inventing reference parity", async () => {
     const ir = parseOpenApi("things", SEED_SPEC);
     const thing = { id: "t1", name: "widget" };
     const oracleUrl = await listen((path) => {
@@ -578,14 +784,16 @@ describe("oracle conformance mode", () => {
 
     const report = await runOracleCheck(ir, oracleUrl, { limit: 8 });
 
-    // Both reads are covered and the clients agree. The independent data stores have
-    // different collection populations, so the reference equality claim stays unproven.
+    // Both reads prove the SDK against HTTP. The independent data stores have different
+    // collection populations, so the separate reference claim stays unverified.
     expect(report.covered).toBe(2);
     expect(report.gaps).toHaveLength(0);
-    expect(report.claims[0]?.ok).toBe(true);
-    expect(report.claims[1]?.ok).toBe(false);
-    expect(report.claims[1]?.detail).toContain("no reference comparison");
     expect(report.ok).toBe(false);
+    // Coverage was complete, so nothing is coverage-inconclusive here.
+    expect(report.inconclusive).toBe(false);
+    expect(report.claims[0]).toEqual(expect.objectContaining({ verified: true, ok: true }));
+    expect(report.claims[1]).toEqual(expect.objectContaining({ verified: false, ok: false }));
+    expect(report.claims[1]?.detail).toContain("no reference comparison");
     const byId = report.votes.find((vote) => vote.operationId.includes("getThing"));
     expect(byId?.ok).toBe(true);
     const list = report.votes.find((vote) => vote.operationId.includes("listThings"));
@@ -596,7 +804,75 @@ describe("oracle conformance mode", () => {
     expect(output).not.toContain("SDK equals the independent oracle");
   }, 40_000);
 
-  it("points --emulate at --against when the emulate peer is not installed", async () => {
-    await expect(withEmulator("github", async () => undefined)).rejects.toThrow(/not installed[\s\S]*--against/);
-  });
+  it("runs the pinned emulator peer on a selected loopback port independent of inherited URL settings", async () => {
+    const previousBaseUrl = process.env.EMULATE_BASE_URL;
+    const previousPortlessUrl = process.env.PORTLESS_URL;
+    process.env.EMULATE_BASE_URL = "https://attacker.invalid/prefix";
+    process.env.PORTLESS_URL = "https://attacker.invalid/portless";
+    let url = "";
+    let result: { status: number; evidence: EmulatorFixtureEvidence };
+    try {
+      result = await withEmulator("github", async (baseUrl, evidence) => {
+        url = baseUrl;
+        const response = await fetch(`${baseUrl}/users`);
+        return { status: response.status, evidence };
+      });
+    } finally {
+      if (previousBaseUrl === undefined) delete process.env.EMULATE_BASE_URL;
+      else process.env.EMULATE_BASE_URL = previousBaseUrl;
+      if (previousPortlessUrl === undefined) delete process.env.PORTLESS_URL;
+      else process.env.PORTLESS_URL = previousPortlessUrl;
+    }
+
+    expect(result.status).toBe(200);
+    expect(new URL(url).protocol).toBe("http:");
+    expect(new URL(url).pathname).toBe("/");
+    expect(new URL(url).port).toMatch(/^\d+$/);
+    expect(new URL(url).port).not.toBe("0");
+    expect(result.evidence).toEqual({
+      kind: "emulator-fixture",
+      package: "emulate",
+      version: "0.10.0",
+      service: "github",
+      seedConfigSha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      packageJsonSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      packageEntrySha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      packageDistSha256: "5375e02af7ae06d243650aa8d29eec11467e972bb845999a04681a6f25b68e3e",
+      reset: true,
+      bindAddress: "127.0.0.1",
+      portPolicy: "loopback-selected-ephemeral",
+    });
+    await expect(fetch(`${url}/users`)).rejects.toThrow();
+  }, 20_000);
+
+  it("binds emulator evidence to the active URL, service, and object identity", async () => {
+    const ir = parseOpenApi("emulator-users", EMULATOR_USERS_SPEC);
+    let replay: { url: string; evidence: EmulatorFixtureEvidence } | undefined;
+    await withEmulator("github", async (url, evidence) => {
+      replay = { url, evidence };
+      const source = { kind: "emulator-fixture" as const, service: "github", evidence };
+      await expect(runOracleCheck(ir, url, { source: { kind: "emulator-fixture", service: "github" } }))
+        .rejects.toThrow("require evidence from an active Lockstep session");
+      await expect(runOracleCheck(ir, url, { source: { ...source, evidence: { ...evidence } } }))
+        .rejects.toThrow("was not issued by an active Lockstep session");
+      await expect(runOracleCheck(ir, `${url}/wrong`, { source }))
+        .rejects.toThrow("does not match the active fixture URL");
+      await expect(runOracleCheck(ir, url, { source: { ...source, service: "stripe" } }))
+        .rejects.toThrow("does not match the active service");
+    });
+    expect(replay).toBeDefined();
+    await expect(runOracleCheck(ir, replay!.url, {
+      source: { kind: "emulator-fixture", service: "github", evidence: replay!.evidence },
+    })).rejects.toThrow("was not issued by an active Lockstep session");
+  }, 40_000);
+
+  it("closes the loopback fixture when the caller fails", async () => {
+    let url = "";
+    await expect(withEmulator("github", async (baseUrl) => {
+      url = baseUrl;
+      expect((await fetch(`${baseUrl}/users`)).status).toBe(200);
+      throw new Error("caller failed");
+    })).rejects.toThrow("caller failed");
+    await expect(fetch(`${url}/users`)).rejects.toThrow();
+  }, 20_000);
 });
