@@ -3260,12 +3260,8 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
           ...(bodySelector ? [`${bodySelector} is not NOT_GIVEN`] : []),
         ];
         setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
-        const requiredObjectFields = plannedBody?.fields.filter((field) => field.required).map((field) => field.wire) ?? [];
-        if (requiredObjectFields.length) {
-          setup.push(`        if ${bodyBag} is not JSON_NULL and ${optionalBody ? bodyPresent : "True"}:`);
-          setup.push(`            _missing_body = [key for key in ${JSON.stringify(requiredObjectFields)} if key not in ${bodyBag}]`);
-          setup.push(`            if _missing_body: raise TypeError("missing required body field(s): " + ", ".join(_missing_body))`);
-        }
+        // No client-side required-field gate: the TypeScript surface and HTTP accept a partial
+        // body (a PATCH with one nullable field), so Python must send what it is given too.
         callArgs.push(optionalBody
           ? `${bodyBag} if ${bodyPresent} else NOT_GIVEN`
           : bodyBag);
