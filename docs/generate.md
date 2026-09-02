@@ -11,7 +11,9 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | File | Role |
 | --- | --- |
 | `sdk.ts` | TypeScript client. Named interfaces, `request<T>`, typed `paginate`; `listAll` collects every row into one array |
-| `sdk.py` | Python client. TypedDicts and return annotations |
+| `sdk.py` | Canonical Python client verified by Lockstep |
+| `sdk/__init__.py` | Installable Python package entry. Byte-identical to `sdk.py` |
+| `sdk/py.typed` | PEP 561 marker inside the Python import package |
 | `sdk.go` | Go client. Generated output only. Not executed |
 | `cli.ts` | Resource-oriented CLI |
 | `mcp.ts` | Dispatch module with no JSON-RPC transport or server entrypoint. Code mode exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. Classic mode exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations |
@@ -22,7 +24,6 @@ Uses `api.spec` and `generate.out` from `lockstep.yaml`. Default out is `generat
 | `openapi.yaml` | Selected input text, with a final newline added when needed. A copied GraphQL SDL still has this name, so it must be renamed with a GraphQL extension and `api.spec` updated after every generation. GraphQL commands and CI must pass the renamed path explicitly |
 | `lockstep.yaml` | Project file so `lockstep generate` works from the kit folder |
 | `package.json` | `exports`, `types`, `sideEffects`, `engines.node`. Points at `./sdk.ts` |
-| `py.typed` | PEP 561 marker next to `sdk.py` |
 | `pyproject.toml` | Python package metadata and setuptools build |
 | `lockstep.lock` | Frozen names and doc comments. Generate reads it. A model never runs here |
 | `ir.json` / `ir.skipped.txt` | Serialized IR when it stays below the size limit, otherwise an omission note |
