@@ -19,6 +19,8 @@ import {
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 const DEADLINE_MS = 15 * 60 * 1000;
+const RUN_SCHEMA_VERSION = 2;
+const CLOCK_SKEW_MS = 5_000;
 const MAX_STRUCTURED_INPUT_BYTES = 1024 * 1024;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const COMMIT_PATTERN = /^[a-f0-9]{40}$/;
@@ -37,6 +39,15 @@ const FINDING_CATEGORIES = new Set([
 const FINDING_SEVERITIES = new Set(["blocker", "workaround", "annoyance"]);
 const FINDING_CONFIDENCE = new Set(["low", "medium", "high"]);
 const EVENT_KINDS = new Set(["file_read", "command", "stage_result", "failure", "retry", "call_success", "timeout"]);
+const CONSUMER_DEPENDENCY_ROOTS = new Set([".venv", "venv", "node_modules"]);
+// Standard venv interpreter links, including Python 3.14's UTF-8 alias, may
+// point at an interpreter outside the consumer tree. That target is the only
+// content read from outside a declared root: it is scanned for the configured
+// token and credential patterns, and only its upstream maintainer emails are
+// tolerated.
+const VENV_RUNTIME_PATH = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:python(?:\d+(?:\.\d+)?t?)?|\u{1D70B}thon)$/u;
+const VENV_ACTIVATION_PATH = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:activate(?:\.(?:csh|fish))?|Activate\.ps1)$/;
+const SITE_PACKAGES_RECORD_PATH = /(?:^|\/)(?:\.venv|venv)\/(?:lib\/python\d+(?:\.\d+)?|Lib)\/site-packages\/[^/]+\.dist-info\/RECORD$/;
 
 function compareText(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -393,9 +404,10 @@ function validateRunInput(value) {
 }
 
 function validatePreparedRun(value) {
-  if (!isRecord(value) || value.schema_version !== 2 || value.deadline_ms !== DEADLINE_MS) {
-    fail("prepared-run.json has an unsupported schema or deadline");
+  if (!isRecord(value) || value.schema_version !== RUN_SCHEMA_VERSION) {
+    fail(`prepared-run.json schema_version must be ${RUN_SCHEMA_VERSION}; re-run prepare`);
   }
+  if (value.deadline_ms !== DEADLINE_MS) fail("prepared-run.json has an unsupported deadline");
   const input = validateRunInput(value);
   if (typeof value.started_at_utc !== "string" || !Number.isFinite(Date.parse(value.started_at_utc))) {
     fail("prepared-run.json started_at_utc is invalid");
@@ -426,6 +438,9 @@ function parseEvents(path, run) {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
   if (lines.length === 0) fail("events.jsonl must contain structured events");
   let previousElapsed = -1;
+  let previousAtMs = -1;
+  let probeStartMs;
+  const verifiedAtMs = Date.now();
   const events = lines.map((line, index) => {
     let event;
     try {
@@ -446,11 +461,13 @@ function parseEvents(path, run) {
       fail(`events.jsonl line ${index + 1} has a non-monotonic elapsed_ms`);
     }
     previousElapsed = event.elapsed_ms;
-    if (typeof event.at_utc !== "string" || !Number.isFinite(Date.parse(event.at_utc))) {
-      fail(`events.jsonl line ${index + 1} has an invalid at_utc`);
-    }
-    const expectedTime = Date.parse(run.started_at_utc) + event.elapsed_ms;
-    if (Math.abs(Date.parse(event.at_utc) - expectedTime) > 5_000) {
+    const eventAtMs = typeof event.at_utc === "string" ? Date.parse(event.at_utc) : Number.NaN;
+    if (!Number.isFinite(eventAtMs)) fail(`events.jsonl line ${index + 1} has an invalid at_utc`);
+    if (eventAtMs < previousAtMs) fail(`events.jsonl line ${index + 1} has a non-monotonic at_utc`);
+    if (eventAtMs > verifiedAtMs + CLOCK_SKEW_MS) fail(`events.jsonl line ${index + 1} is too far in the future`);
+    previousAtMs = eventAtMs;
+    probeStartMs ??= eventAtMs - event.elapsed_ms;
+    if (Math.abs(eventAtMs - (probeStartMs + event.elapsed_ms)) > CLOCK_SKEW_MS) {
       fail(`events.jsonl line ${index + 1} timestamp disagrees with elapsed_ms`);
     }
     if (event.kind === "file_read" && typeof event.path !== "string") fail(`events.jsonl line ${index + 1} lacks path`);
@@ -517,6 +534,9 @@ function parseEvents(path, run) {
   if (events[0].kind !== "file_read" || events[0].elapsed_ms !== 0) {
     fail("probe clock must start at the first recorded filesystem read");
   }
+  if (probeStartMs + CLOCK_SKEW_MS < Date.parse(run.started_at_utc)) {
+    fail("probe clock cannot start before the evidence bundle was prepared");
+  }
   if (!events.some((event) => event.kind === "command")) fail("probe must record at least one command");
   const successes = events.filter((event) => event.kind === "call_success");
   const terminalFailures = events.filter((event) => event.kind === "failure" || event.kind === "timeout");
@@ -540,7 +560,7 @@ function parseEvents(path, run) {
     fail("probe cannot continue after a reported successful read call");
   }
   if (terminalFailures.length === 0 && successes.length === 0) fail("probe has no terminal outcome");
-  return { events, terminal, success: successes[0] };
+  return { events, terminal, success: successes[0], probe_started_at_utc: new Date(probeStartMs).toISOString() };
 }
 
 function validateEvidenceRef(bundle, value, label) {
@@ -652,7 +672,48 @@ const SECRET_PATTERNS = [
   ["stripe-live-key", /\b(?:sk|rk|pk)_live_[A-Za-z0-9]{16,}/g],
   ["jwt", /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
   ["literal-bearer", /\bBearer[ \t]+[A-Za-z0-9._~+/=-]{20,}/g],
+  ["email-address", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi],
 ];
+
+function isDependencyPath(path) {
+  return path.split("/").some((segment) => CONSUMER_DEPENDENCY_ROOTS.has(segment));
+}
+
+function recordEntryPath(line) {
+  const match = /^(?:"((?:[^"]|"")*)"|([^,]*)),/.exec(line);
+  return match ? (match[1] ?? match[2] ?? "").replaceAll('""', '"') : "";
+}
+
+function readEntryText(entry) {
+  const chunks = [];
+  readRegularFile(entry, (chunk) => chunks.push(Buffer.from(chunk)));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** Consumer paths whose email-shaped strings are vendor attribution rather
+ * than caller PII: installed node_modules files, files a site-packages RECORD
+ * attributes to an installed distribution, venv activation scripts, and venv
+ * interpreter links. Token needles and credential patterns are never exempt. */
+function dependencyEmailExemptions(entries, consumerRoot) {
+  const paths = new Set();
+  for (const entry of entries) {
+    if (!isDependencyPath(entry.path)) continue;
+    if (entry.path.split("/").includes("node_modules")) paths.add(entry.path);
+    if (entry.kind === "symlink" && VENV_RUNTIME_PATH.test(entry.path)) paths.add(entry.path);
+    if (entry.kind !== "file") continue;
+    if (VENV_ACTIVATION_PATH.test(entry.path)) paths.add(entry.path);
+    if (!SITE_PACKAGES_RECORD_PATH.test(entry.path)) continue;
+    const sitePackages = dirname(dirname(entry.absolute));
+    for (const line of readEntryText(entry).split(/\r?\n/)) {
+      const recorded = recordEntryPath(line);
+      if (!recorded) continue;
+      const absolute = resolve(sitePackages, recorded);
+      if (!isInside(sitePackages, absolute) || !isInside(consumerRoot, absolute)) continue;
+      paths.add(relative(consumerRoot, absolute).split(sep).join("/"));
+    }
+  }
+  return paths;
+}
 
 function redactedErrorMessage(error) {
   let message = error instanceof Error ? error.message : String(error);
@@ -671,6 +732,8 @@ function redactedErrorMessage(error) {
 function scanSecrets(roots, token, values = []) {
   const needles = secretNeedles(token).map(([kind, value]) => [kind, Buffer.from(value)]);
   const findings = new Map();
+  const counts = { entries: 0, symlinks: 0, dependency: 0, externalTargets: 0 };
+  const declaredRoots = roots.map(([, root]) => root);
   // Credential patterns have unbounded quantifiers, so any fixed overlap has a
   // ceiling. One full read chunk keeps every match up to 64 KiB wholly inside
   // at least one scanned window, far past any realistic JWT or bearer token.
@@ -678,47 +741,78 @@ function scanSecrets(roots, token, values = []) {
   function record(finding) {
     findings.set(JSON.stringify(finding), finding);
   }
-  function scanValue(rootName, path, location, content) {
+  function scanValue(rootName, path, location, content, emailExempt = false) {
     for (const [kind, needle] of needles) {
       if (content.includes(needle)) record({ root: rootName, path, location, detector: kind });
     }
     const text = content.toString("utf8");
     for (const [kind, pattern] of SECRET_PATTERNS) {
+      if (emailExempt && kind === "email-address") continue;
       pattern.lastIndex = 0;
       if (pattern.test(text)) record({ root: rootName, path, location, detector: kind });
     }
+  }
+  function scanStream(rootName, path, location, fileEntry, emailExempt) {
+    let tail = Buffer.alloc(0);
+    readRegularFile(fileEntry, (chunk) => {
+      const combined = tail.byteLength > 0 ? Buffer.concat([tail, chunk]) : chunk;
+      scanValue(rootName, path, location, combined, emailExempt);
+      tail = Buffer.from(combined.subarray(Math.max(0, combined.byteLength - overlapBytes)));
+    });
   }
   for (const [rootName, path, content] of values) {
     scanValue(rootName, path, "content", Buffer.from(content));
   }
   for (const [rootName, root] of roots) {
     scanValue(rootName, root, "root-path", Buffer.from(root));
-    for (const entry of walkEntries(root)) {
-      scanValue(rootName, entry.path, "path", Buffer.from(entry.path));
-      if (entry.kind === "file") {
-        let tail = Buffer.alloc(0);
-        readRegularFile(entry, (chunk) => {
-          const combined = tail.byteLength > 0 ? Buffer.concat([tail, chunk]) : chunk;
-          scanValue(rootName, entry.path, "content", combined);
-          tail = Buffer.from(combined.subarray(Math.max(0, combined.byteLength - overlapBytes)));
-        });
+    const entries = [...walkEntries(root)];
+    const emailExemptions = rootName === "consumer" ? dependencyEmailExemptions(entries, root) : new Set();
+    for (const entry of entries) {
+      counts.entries += 1;
+      if (entry.kind === "symlink") counts.symlinks += 1;
+      if (rootName === "consumer" && isDependencyPath(entry.path)) counts.dependency += 1;
+      const emailExempt = emailExemptions.has(entry.path);
+      scanValue(rootName, entry.path, "path", Buffer.from(entry.path), emailExempt);
+      if (entry.kind === "file") scanStream(rootName, entry.path, "content", entry, emailExempt);
+      if (entry.kind !== "symlink") continue;
+      scanValue(rootName, entry.path, "symlink", entry.payload, emailExempt);
+      if (rootName !== "consumer") continue;
+      // Links are never traversed, so consumer content behind a link is only
+      // attested when the target lands inside a declared root. The one
+      // exception, a venv interpreter link to a regular file, has that file's
+      // content scanned in place instead of being excluded.
+      let target;
+      try {
+        target = realpathSync(entry.absolute);
+      } catch {
+        fail("consumer symlink target cannot be resolved");
       }
-      if (entry.kind === "symlink") scanValue(rootName, entry.path, "symlink", entry.payload);
+      if (declaredRoots.some((declared) => isInside(declared, target))) continue;
+      const targetStat = lstatSync(target);
+      if (!VENV_RUNTIME_PATH.test(entry.path) || !targetStat.isFile()) {
+        fail("consumer symlink target escapes declared scan roots");
+      }
+      scanStream(rootName, entry.path, "link-target", { absolute: target, stat: targetStat }, emailExempt);
+      counts.externalTargets += 1;
     }
   }
-  return { findings: [...findings.values()] };
+  return { findings: [...findings.values()], counts };
 }
 
 function secretScanReport(scan, rootsStable = true) {
+  const { counts } = scan;
+  const summary =
+    `SCANNED: ${counts.entries} entries, including ${counts.symlinks} symlink entries and ${counts.dependency} consumer dependency entries; ${counts.externalTargets} external venv interpreter targets read\n` +
+    "EMAIL_EXEMPTIONS: installed node_modules files, RECORD-attributed site-packages files, venv activation scripts, and venv interpreter links are not classified as caller PII\n";
   if (scan.findings.length === 0) {
-    if (!rootsStable) return "INCONCLUSIVE: scanned roots changed during verification\n";
-    return "NO_MATCHES: configured token, derived forms, and credential patterns absent from scanned entries\n";
+    if (!rootsStable) return `INCONCLUSIVE: scanned roots changed during verification\n${summary}`;
+    return `NO_MATCHES: configured token, derived forms, and credential patterns absent from scanned entries\n${summary}`;
   }
   const rows = scan.findings.map((finding) => {
     const pathHash = createHash("sha256").update(finding.path).digest("hex");
     return `${finding.root}/sha256:${pathHash}: ${finding.detector} in ${finding.location}`;
   });
-  return `FAIL: ${scan.findings.length} secret finding(s)\n${rows.join("\n")}\n`;
+  return `FAIL: ${scan.findings.length} secret finding(s)\n${summary}${rows.join("\n")}\n`;
 }
 
 function prepare(values) {
@@ -750,7 +844,7 @@ function prepare(values) {
   writeJson(resolve(out, "hash-manifest-b.json"), manifestB);
   writeJson(resolve(out, "determinism.diff"), diff);
   writeJson(resolve(out, "prepared-run.json"), {
-    schema_version: 2,
+    schema_version: RUN_SCHEMA_VERSION,
     ...input,
     started_at_utc: new Date().toISOString(),
     deadline_ms: DEADLINE_MS,
@@ -836,7 +930,7 @@ function verify(values) {
     fail("verify paths do not match the prepared run");
   }
   const parsedEvents = parseEvents(resolve(bundle, "events.jsonl"), run);
-  const { events, terminal, success } = parsedEvents;
+  const { events, terminal, success, probe_started_at_utc } = parsedEvents;
   const findings = validateFindings(resolve(bundle, "findings.json"), run);
   validateFindingLinks(events, findings);
   const rawResponse = readStdinLimited();
@@ -929,6 +1023,7 @@ function verify(values) {
     config_sha256: run.config_sha256,
     ...(run.lockfile_sha256 === undefined ? {} : { lockfile_sha256: run.lockfile_sha256 }),
     started_at_utc: run.started_at_utc,
+    probe_started_at_utc,
     completed_at_utc: new Date().toISOString(),
     status: "EVIDENCE_VALIDATED_ONLY",
     probe_outcome: probeOutcome,
@@ -965,6 +1060,8 @@ function verify(values) {
       "both current kit trees are recomputed, but the caller can mutate both between prepare and verify",
       "all scanned roots must remain stable across the verification scan",
       "symlink names and payloads are scanned and hashed; link targets are never traversed",
+      "consumer links must resolve inside a declared root, except venv interpreter links whose regular-file target content is scanned in place",
+      "email detection exempts installed node_modules files, RECORD-attributed site-packages files, venv activation scripts, and venv interpreter links",
       "free text is caller-redacted; this scan cannot prove the absence of all PII or arbitrary credential formats",
     ],
   };
