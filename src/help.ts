@@ -118,8 +118,8 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [openapi] [--limit N]
-lockstep check [openapi] --against <url> [--token T] [--header 'K: V']
-lockstep check [openapi] --emulate <service>
+lockstep check [openapi] --against <url> [--limit N] [--token T] [--header 'K: V']
+lockstep check [openapi] --emulate <service> [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
 First form generates surfaces, starts a spec-derived reference server,
@@ -128,11 +128,17 @@ runnable scenarios, selected CLI --json calls equal the SDK, selected
 direct mcp.ts dispatch calls equal the SDK, and two README examples run.
 
 --against compares generated TypeScript, sync Python, and async Python
-with an independent HTTP oracle on covered GETs. Zero coverage is
-INCONCLUSIVE and exits 1. Operations the oracle does not implement
-(404 or 501) are recorded as emulator gaps and never fail the run.
+with an independent HTTP oracle on covered GETs. Only a successful
+response is covered. Every other outcome (an unimplemented route, an
+auth or rate-limit refusal, a server error, a GraphQL error envelope,
+a transport failure) is recorded as an emulator gap: out of the vote,
+never able to fail the run and never able to turn it green.
 The generated server votes where comparison is meaningful; the oracle
-wins ties.
+wins ties. A claim with no evidence behind it is never ticked: zero
+coverage, an operation limit that left eligible GETs unprobed, or a
+reference comparison that never ran all read INCONCLUSIVE and exit 1.
+--limit caps how many operations are probed (default 20); anything
+past the cap is listed as unprobed rather than silently dropped.
 --emulate stands one up with the optional emulate peer, or points you
 back at --against when it is not installed.
 
