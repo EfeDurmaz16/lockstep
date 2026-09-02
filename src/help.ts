@@ -313,7 +313,9 @@ This internal production gate never invokes a model or edits a kit.
 
 Verify producer and blind-validator evidence against the digests the campaign
 froze, for the exact same case set. Classify found, missed, false-positive,
-clean-control, and unscored cases without writing files. Coordinator-declared,
+clean-control, and unscored cases without writing files. A pass means the two
+runs are internally consistent for the case set the coordinator declared, not
+that the coordinator declared every case it ran. Coordinator-declared,
 content-addressed runs are credential-free, read-only, and measurement-only.
 No result can promote a generator change. Lab command.
 `,
