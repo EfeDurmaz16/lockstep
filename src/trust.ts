@@ -6,6 +6,7 @@ import { buyerImpact, type Severity } from "./severity.js";
 import {
   defaultRegistryPath,
   formatSurfaceLag,
+  lagLabel,
   loadRegistry,
   matchingRegistryPackages,
   surfaceLag,
@@ -98,7 +99,7 @@ function failedGetReason(failed: TrustProbe[]): string {
 
 export function trustVerdict(report: Pick<TrustReport, "findings" | "surfaceLag" | "probed">): string {
   const blocking = report.findings.filter((item) => item.severity !== "informational");
-  const lag = report.surfaceLag.filter((item) => item.uncovered.length);
+  const lag = report.surfaceLag.filter((item) => item.mapping !== "unavailable" && item.uncovered.length);
   const failed = report.probed.filter((item) => !item.ok);
   if (blocking.length) {
     return `The spec does not match live GET on ${blocking.length} point${blocking.length === 1 ? "" : "s"}. Do not treat the spec as a complete claim.`;
@@ -194,7 +195,11 @@ export function formatTrust(report: TrustReport): string {
   }
   if (report.surfaceLag.length) {
     for (const lag of report.surfaceLag) {
-      lines.push(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`);
+      lines.push(
+        lag.mapping === "unavailable"
+          ? `published client mapping unavailable (${lagLabel(lag)}): ${lag.reason}`
+          : `published client covers ${lag.covered} of ${lag.total} operations (${lag.package})`,
+      );
     }
     lines.push("");
   }
@@ -253,7 +258,11 @@ function renderTrustHtml(report: TrustReport): string {
     .map((item) => `<li><strong>${escape(item.severity)}</strong> ${escape(item.step)}: ${escape(item.cause)}</li>`)
     .join("");
   const lags = report.surfaceLag
-    .map((lag) => `<li>${escape(lag.package)} covers ${lag.covered} of ${lag.total}</li>`)
+    .map((lag) =>
+      lag.mapping === "unavailable"
+        ? `<li>${escape(lagLabel(lag))} mapping unavailable: ${escape(lag.reason)}</li>`
+        : `<li>${escape(lagLabel(lag))} covers ${lag.covered} of ${lag.total}</li>`,
+    )
     .join("");
   const probes = report.probed
     .map((row) => `<tr><td>GET</td><td>${escape(row.path)}</td><td>${row.status ?? ""}</td><td>${row.ok ? "ok" : "fail"}</td></tr>`)

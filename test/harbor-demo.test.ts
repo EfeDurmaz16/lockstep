@@ -55,7 +55,10 @@ describe("lockstep audit --demo", () => {
     expect(html).not.toMatch(/harbor_test_[A-Za-z0-9_-]+/);
     expect(executive).not.toMatch(/polar/i);
     expect(surfaceLag).not.toMatch(/polar/i);
-    expect(surfaceLag).toContain("No configured registry-backed published SDK mapping is available.");
+    // Harbor ships vendored clients. They are named as unattributable, not dropped from the report.
+    expect(surfaceLag).toContain("published client mapping unavailable");
+    expect(surfaceLag).toContain("audit client is a local artifact with no registry-attributable package");
+    expect(surfaceLag).not.toMatch(/published client covers/);
     expect(formatHelp("audit")).toContain("audit --demo");
   }, 90_000);
 });

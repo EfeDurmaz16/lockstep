@@ -32,7 +32,9 @@ import { REDACTED, redactString, redactValue, secretsFrom } from "./redact.js";
 import {
   defaultRegistryPath,
   formatSurfaceLag,
+  lagLabel,
   loadRegistry,
+  registryEntriesFor,
   surfaceLag,
   type AdaptRegistry,
   type SurfaceLag,
@@ -135,19 +137,11 @@ export interface AuditRunOptions {
   now?: () => Date;
 }
 
-function unavailableSurfaceLag(
-  ir: ApiIR,
-  client: ClientTarget,
-  packageName: string,
-  reason: string,
-): SurfaceLag {
+function unavailableSurfaceLag(client: ClientTarget, packageName: string, reason: string): SurfaceLag {
   return {
     package: packageName,
     language: client.language,
     version: client.version,
-    covered: 0,
-    total: ir.source.operationCount,
-    uncovered: [],
     mapping: "unavailable",
     reason,
   };
@@ -161,42 +155,46 @@ export function configuredAuditSurfaceLag(
   const seen = new Set<string>();
   const rows: SurfaceLag[] = [];
   for (const client of clients) {
-    if (client.kind !== "published" || client.provenance?.ecosystem === "local") continue;
+    if (client.kind !== "published") continue;
     const packageName = client.package ?? client.label;
     const identity = client.package ? `package:${client.package}` : `missing-package:${client.id}`;
     const key = `${identity}\0${client.language}\0${client.version ?? "unversioned"}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (!client.package) {
-      rows.push(unavailableSurfaceLag(ir, client, packageName, "audit client does not declare a package"));
-      continue;
-    }
-    if (!client.version) {
-      rows.push(unavailableSurfaceLag(ir, client, packageName, "audit client does not declare an exact version"));
-      continue;
-    }
-    const entry = registry.packages[client.package];
-    if (!entry) {
-      rows.push(unavailableSurfaceLag(ir, client, packageName, "no reviewed adapter mapping for this package"));
-      continue;
-    }
-    if (entry.package !== client.package) {
+    if (client.provenance?.ecosystem === "local") {
+      // A vendored artifact has no ecosystem identity to bind a reviewed mapping to, even
+      // when it names a package. Say so on a row instead of vanishing from the report.
       rows.push(unavailableSurfaceLag(
-        ir,
         client,
         packageName,
-        `reviewed mapping declares package ${entry.package} instead of ${client.package}`,
+        "audit client is a local artifact with no registry-attributable package",
       ));
       continue;
     }
-    if (entry.language !== client.language) {
-      rows.push(unavailableSurfaceLag(ir, client, packageName, `reviewed mapping language is ${entry.language}`));
+    if (!client.package) {
+      rows.push(unavailableSurfaceLag(client, packageName, "audit client does not declare a package"));
       continue;
     }
-    if (!entry.version || entry.version !== client.version) {
-      const mappedVersion = entry.version ?? "unversioned";
+    if (!client.version) {
+      rows.push(unavailableSurfaceLag(client, packageName, "audit client does not declare an exact version"));
+      continue;
+    }
+    // The record key is storage, not identity. Trust what each entry declares about itself.
+    const byPackage = registryEntriesFor(registry, client.package);
+    if (!byPackage.length) {
+      rows.push(unavailableSurfaceLag(client, packageName, "no reviewed adapter mapping for this package"));
+      continue;
+    }
+    const byLanguage = byPackage.filter((candidate) => candidate.language === client.language);
+    if (!byLanguage.length) {
+      const languages = [...new Set(byPackage.map((candidate) => candidate.language))].join(", ");
+      rows.push(unavailableSurfaceLag(client, packageName, `reviewed mapping language is ${languages}`));
+      continue;
+    }
+    const entry = byLanguage.find((candidate) => candidate.version && candidate.version === client.version);
+    if (!entry) {
+      const mappedVersion = [...new Set(byLanguage.map((candidate) => candidate.version ?? "unversioned"))].join(", ");
       rows.push(unavailableSurfaceLag(
-        ir,
         client,
         packageName,
         `reviewed mapping version ${mappedVersion} does not match audited version ${client.version}`,
@@ -864,10 +862,10 @@ function surfaceLagBullets(result: AuditResult): string[] {
   if (!lags.length) return ["- No configured registry-backed published SDK mapping is available"];
   return lags.map((lag) => {
     if (lag.mapping === "unavailable") {
-      return `- published client mapping unavailable (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""}): ${lag.reason ?? "no reason recorded"}`;
+      return `- published client mapping unavailable (${lagLabel(lag)}): ${lag.reason}`;
     }
     const uncovered = lag.uncovered.length ? `; uncovered ${lag.uncovered.map((row) => `${row.method} ${row.path}`).join(", ")}` : "";
-    return `- published client covers ${lag.covered} of ${lag.total} operations (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})${uncovered}`;
+    return `- published client covers ${lag.covered} of ${lag.total} operations (${lagLabel(lag)})${uncovered}`;
   });
 }
 
@@ -1342,8 +1340,8 @@ CLIENT ${escape(JSON.stringify(finding.observed))}</pre>
             .map(
               (lag) =>
                 lag.mapping === "unavailable"
-                  ? `<p>${escape(`published client mapping unavailable (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""}): ${lag.reason ?? "no reason recorded"}`)}</p>`
-                  : `<p>${escape(`published client covers ${lag.covered} of ${lag.total} operations (${lag.package}${lag.language ? ` ${lag.language}` : ""}${lag.version ? ` ${lag.version}` : ""})`)}</p>${
+                  ? `<p>${escape(`published client mapping unavailable (${lagLabel(lag)}): ${lag.reason}`)}</p>`
+                  : `<p>${escape(`published client covers ${lag.covered} of ${lag.total} operations (${lagLabel(lag)})`)}</p>${
                       lag.uncovered.length
                         ? `<ul>${lag.uncovered.map((row) => `<li>${escape(`${row.method} ${row.path} ${row.operationId}`)}</li>`).join("")}</ul>`
                         : ""
