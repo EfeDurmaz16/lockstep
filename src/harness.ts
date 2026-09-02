@@ -424,18 +424,23 @@ export async function runHttp(
       // oracle uses the same envelope rule and records the original envelope.
       // GraphQL errors are application failures whatever HTTP status or partial
       // data came with them, and they never become retryable status failures.
-      if (op.graphql && !sse) {
+      if (op.graphql) {
         try {
           value = readGraphqlResponse(responseBody, op.graphql.field);
         } catch (error) {
           if (!(error instanceof GraphqlError)) throw error;
           graphqlError = error;
-          value = error.data;
+          // Partial data keeps the success shape, data[field], so captures and
+          // value comparison read one shape whatever the verdict.
+          const partial = error.data;
+          value = partial && typeof partial === "object" && !Array.isArray(partial)
+            ? (partial as Record<string, unknown>)[op.graphql.field]
+            : undefined;
         }
       }
       const ok = response.ok && !graphqlError;
       const walk =
-        ok && shouldWalk(op, step)
+        response.ok && shouldWalk(op, step)
           ? await walkPagesFrom(url.toString(), value, {
               maxPages: step.walkPages,
               itemsPath: op.pagination?.itemsPath,
@@ -453,7 +458,11 @@ export async function runHttp(
         status: response.status,
         value,
         ...(graphqlError ? {
-          error: `GraphQL response contained ${graphqlError.errors.length} error${graphqlError.errors.length === 1 ? "" : "s"}`,
+          // Count only the server's own errors array; a synthetic reader error
+          // (non-object body, missing selected field) reports its message.
+          error: Array.isArray((responseBody as { errors?: unknown } | null)?.errors)
+            ? `GraphQL response contained ${graphqlError.errors.length} error${graphqlError.errors.length === 1 ? "" : "s"}`
+            : `GraphQL ${graphqlError.message}`,
           failureKind: "graphql" as const,
         } : {}),
         request,

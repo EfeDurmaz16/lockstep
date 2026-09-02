@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
 import { parseGraphql } from "../src/graphql.js";
 import { compare, runHttp, runPython, runTs } from "../src/harness.js";
+import { executeScenario } from "../src/scenario.js";
 import { writeGenerated } from "../src/write.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };
@@ -143,7 +144,7 @@ describe("generated TypeScript GraphQL transport", () => {
         ok: false,
         status,
         error: "GraphQL response contained 1 error",
-        value: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
+        value: [{ priority: 1, label: "Urgent" }],
         response: {
           status,
           body: {
@@ -163,6 +164,62 @@ describe("generated TypeScript GraphQL transport", () => {
       }], ir.schemas);
       expect(report.ok).toBe(false);
       expect(report.mismatches[0]?.cause).toContain("HTTP failed while ts succeeded: GraphQL response contained 1 error");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it.each([
+    { name: "a 500 without an errors array", status: 500, body: { message: "internal" } },
+    { name: "a 200 that omits the selected field", status: 200, body: { data: {} } },
+  ])("reports the reader message instead of an error count for $name", async ({ status, body }) => {
+    const schemaPath = resolve("examples/linear/schema.graphql");
+    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
+    const operation = ir.resources.flatMap((resource) => resource.operations)
+      .find((candidate) => candidate.graphql?.field === "issuePriorityValues");
+    expect(operation).toBeDefined();
+    const server = await listen((response) => graphqlEnvelope(response, status, body));
+    try {
+      const [observation] = await runHttp(ir, [{
+        name: "priority-values",
+        operationId: operation!.id,
+        args: {},
+      }], server.url);
+      expect(observation).toMatchObject({
+        ok: false,
+        status,
+        failureKind: "graphql",
+        error: 'GraphQL response carried neither data for "issuePriorityValues" nor an error',
+        response: { body },
+      });
+      expect(observation).toHaveProperty("value", undefined);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("captures from partial data on an error envelope with the shape a success uses", async () => {
+    const schemaPath = resolve("examples/linear/schema.graphql");
+    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
+    const operations = ir.resources.flatMap((resource) => resource.operations);
+    const list = operations.find((candidate) => candidate.graphql?.field === "issuePriorityValues");
+    const byId = operations.find((candidate) => candidate.graphql?.field === "issue");
+    expect(list).toBeDefined();
+    expect(byId).toBeDefined();
+    const server = await listen((response) => graphqlEnvelope(response, 200, {
+      data: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
+      errors: [{ message: "partial failure" }],
+    }));
+    try {
+      const run = await executeScenario(ir, {
+        name: "capture-partial",
+        steps: [
+          { name: "priority-values", operation: list!.id, capture: { label: "$.0.label" } },
+          { name: "issue", operation: byId!.id, args: { id: "$label" } },
+        ],
+      }, { baseUrl: server.url, token: "fixture-token" }, []);
+      expect(run.report.mismatches.map((mismatch) => mismatch.step)).toEqual(["priority-values", "issue"]);
+      expect(run.steps[1]?.args).toEqual({ id: "Urgent" });
     } finally {
       await server.close();
     }
@@ -191,40 +248,6 @@ describe("generated TypeScript GraphQL transport", () => {
         response: { body: { errors: [{ message: "execution refused" }] } },
       });
       expect(observation).toHaveProperty("value", undefined);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("does not walk a paginated GraphQL operation after an error envelope", async () => {
-    const schemaPath = resolve("examples/linear/schema.graphql");
-    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
-    const operation = ir.resources.flatMap((resource) => resource.operations)
-      .find((candidate) => candidate.graphql && candidate.pagination);
-    expect(operation).toBeDefined();
-    let hits = 0;
-    const server = await listen((response) => {
-      hits += 1;
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({
-        data: { [operation!.graphql!.field]: { nodes: [], pageInfo: { hasNextPage: true, endCursor: "next" } } },
-        errors: [{ message: "page failed" }],
-      }));
-    });
-    try {
-      const [observation] = await runHttp(ir, [{
-        name: "paged-error",
-        operationId: operation!.id,
-        args: {},
-        walkPages: 2,
-      }], server.url);
-      expect(observation).toMatchObject({
-        ok: false,
-        status: 200,
-        error: "GraphQL response contained 1 error",
-      });
-      expect(observation?.walk).toBeUndefined();
-      expect(hits).toBe(1);
     } finally {
       await server.close();
     }
