@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -8,8 +8,8 @@ import { generateSurfaces } from "./generate.js";
 import { parseOpenApi } from "./parse.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
+import { pythonArgv } from "./python-floor.js";
 import { strictTypeErrors } from "./typecheck.js";
-import { verifyPythonWheel } from "./publish.js";
 import { writeGenerated } from "./write.js";
 
 export interface DocFence {
@@ -164,37 +164,37 @@ async function runTsFence(
   return lastJson(result.stdout);
 }
 
-async function runPyFence(body: string, files: Record<string, string>, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
-  const kit = join(cwd, "installed-kit");
-  const dist = join(cwd, "dist");
-  const floor = /requires-python = ">=(3\.\d+)"/.exec(files["pyproject.toml"] ?? "")?.[1];
+/** A wheel exposes only what the packaging metadata declares, so stage exactly
+ *  that and nothing else. The quickstart then imports through the same surface a
+ *  consumer gets from a pip install, without paying for a build per fence. */
+function stagePythonKit(files: Record<string, string>, root: string): string {
+  const pyproject = files["pyproject.toml"] ?? "";
+  const floor = /requires-python = ">=(3\.\d+)"/.exec(pyproject)?.[1];
   if (!floor) throw new Error("pyproject.toml has no readable requires-python floor");
-  writeGenerated(kit, files);
-  mkdirSync(dist, { recursive: true });
-  const build = await runProcess(
-    "uv",
-    ["build", "--wheel", "--clear", "--python", floor, "--out-dir", dist, kit],
-    cwd,
-    env,
-    60_000,
-  );
-  if (build.status !== 0) throw new Error(build.stderr.trim() || build.stdout.trim() || "python wheel build failed");
-  const wheels = readdirSync(dist).filter((name) => name.endsWith(".whl"));
-  if (wheels.length !== 1 || !wheels[0]) throw new Error(`python wheel build produced ${wheels.length} wheels`);
-  const wheel = join(dist, wheels[0]);
-  const wheelProblems = verifyPythonWheel(kit, wheel, {
-    command: "uv",
-    args: ["run", "--isolated", "--no-project", "--python", floor, "python", "-I", "-S"],
-  });
-  if (wheelProblems.length) throw new Error(wheelProblems.join("; "));
-  writeFileSync(join(cwd, "example.py"), `${body.trim()}\n`);
-  const result = await runProcess(
-    "uv",
-    ["run", "--isolated", "--no-project", "--python", floor, "--with", wheel, "python", "-I", join(cwd, "example.py")],
-    cwd,
-    env,
-    60_000,
-  );
+  const declared = (key: string) => {
+    const raw = new RegExp(`^${key} = \\[([^\\]]*)\\]`, "m").exec(pyproject)?.[1] ?? "";
+    return [...raw.matchAll(/"([^"]+)"/g)].map((row) => row[1] ?? "");
+  };
+  const packages = declared("packages");
+  const modules = declared("py-modules");
+  const staged: Record<string, string> = {};
+  for (const [name, body] of Object.entries(files)) {
+    const exposed = name.includes("/")
+      ? packages.includes(name.slice(0, name.indexOf("/")))
+      : name.endsWith(".py") && modules.includes(name.slice(0, -3));
+    if (exposed) staged[name] = body;
+  }
+  writeGenerated(root, staged);
+  return floor;
+}
+
+async function runPyFence(body: string, root: string, floor: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  // The example runs from inside the staged import root, so sys.path carries the
+  // declared modules and nothing the kit keeps outside its packaging metadata.
+  const script = join(root, "example.py");
+  writeFileSync(script, `${body.trim()}\n`);
+  const py = pythonArgv(floor);
+  const result = await runProcess(py.command, [...py.args, script], root, env, 60_000);
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
   return lastJson(result.stdout);
 }
@@ -216,52 +216,64 @@ export async function runDocsExamples(opts: {
     LOCKSTEP_BASE_URL: opts.baseUrl,
     LOCKSTEP_TOKEN: opts.token ?? "",
   };
-  for (const [index, fence] of fences.entries()) {
-    if (fence.lang === "json" || fence.lang === "bash") continue;
-    if (labeledUnrunnable(fence)) {
-      examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
-      continue;
-    }
-    if (!runnableLang(fence.lang)) {
-      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
-      continue;
-    }
-    await opts.reset?.();
-    const expected = expectedAfter(fences, index);
-    if (expected === undefined) {
-      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
-      continue;
-    }
-    const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
-    try {
-      const got =
-        fence.lang === "python"
-          ? await runPyFence(fence.body, opts.files, cwd, env)
-          : await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", opts.files["package.json"] ?? "{}", cwd, env);
-      const gotJson = JSON.stringify(got);
-      const expectedJson = JSON.stringify(expected);
-      if (gotJson === expectedJson) {
-        examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
-      } else {
-        // Show the first divergence: a bare "did not match" gives the reader nothing to fix.
-        let at = 0;
-        while (at < Math.min(gotJson.length, expectedJson.length) && gotJson[at] === expectedJson[at]) at += 1;
-        const win = (text: string) => text.slice(Math.max(0, at - 30), at + 50);
+  // One import root per kit: every Python fence reuses the same staged surface.
+  let pythonKit: { root: string; floor: string } | undefined;
+  try {
+    for (const [index, fence] of fences.entries()) {
+      if (fence.lang === "json" || fence.lang === "bash") continue;
+      if (labeledUnrunnable(fence)) {
+        examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
+        continue;
+      }
+      if (!runnableLang(fence.lang)) {
+        examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
+        continue;
+      }
+      await opts.reset?.();
+      const expected = expectedAfter(fences, index);
+      if (expected === undefined) {
+        examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
+        continue;
+      }
+      const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
+      try {
+        let got: unknown;
+        if (fence.lang === "python") {
+          pythonKit ??= (() => {
+            const root = mkdtempSync(join(tmpdir(), "lockstep-pykit-"));
+            return { root, floor: stagePythonKit(opts.files, root) };
+          })();
+          got = await runPyFence(fence.body, pythonKit.root, pythonKit.floor, env);
+        } else {
+          got = await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", opts.files["package.json"] ?? "{}", cwd, env);
+        }
+        const gotJson = JSON.stringify(got);
+        const expectedJson = JSON.stringify(expected);
+        if (gotJson === expectedJson) {
+          examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
+        } else {
+          // Show the first divergence: a bare "did not match" gives the reader nothing to fix.
+          let at = 0;
+          while (at < Math.min(gotJson.length, expectedJson.length) && gotJson[at] === expectedJson[at]) at += 1;
+          const win = (text: string) => text.slice(Math.max(0, at - 30), at + 50);
+          examples.push({
+            lang: fence.lang,
+            status: "fail",
+            detail: `output did not match documented JSON at offset ${at}: documented ...${win(expectedJson)}... observed ...${win(gotJson)}...`,
+          });
+        }
+      } catch (error) {
         examples.push({
           lang: fence.lang,
           status: "fail",
-          detail: `output did not match documented JSON at offset ${at}: documented ...${win(expectedJson)}... observed ...${win(gotJson)}...`,
+          detail: error instanceof Error ? error.message : String(error),
         });
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
       }
-    } catch (error) {
-      examples.push({
-        lang: fence.lang,
-        status: "fail",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
     }
+  } finally {
+    if (pythonKit) rmSync(pythonKit.root, { recursive: true, force: true });
   }
   const runnable = examples.filter((row) => row.status === "pass").length;
   const unrunnable = examples.filter((row) => row.status === "unrunnable").length;

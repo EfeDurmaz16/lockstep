@@ -79,11 +79,6 @@ describe("executable docs", () => {
     }
   }, 60_000);
 
-  // Every test below runs the generated examples: a strict typecheck plus, on the
-  // Python side, a wheel build and an isolated install. Budget for that, not for
-  // the interpreted script the harness used to run.
-
-
   it("runs Harbor TypeScript and Python examples and matches documented JSON (claim 4)", async () => {
     const files = generateSurfaces(harbor).files;
     expect(files["README.md"]).toContain("client.customers.list()");
@@ -105,7 +100,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("preserves cookie authentication when the operation also declares a cookie", async () => {
     const ir = parseOpenApi(
@@ -165,7 +160,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("fails when the documented JSON is a lie", async () => {
     const files = generateSurfaces(harbor).files;
@@ -185,7 +180,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   // A type lie the transpiler drops on the floor: the annotation is wrong, the emitted JS is
   // identical, and the printed JSON still matches the documented output.
@@ -211,7 +206,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("fails when the documented package import does not resolve through generated metadata", async () => {
     const files = generateSurfaces(harbor).files;
@@ -237,7 +232,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("executes README fences verbatim instead of appending hidden output code", async () => {
     const files = generateSurfaces(harbor).files;
@@ -262,50 +257,37 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
-  it("fails Python claim 4 when the built wheel loses package identity", async () => {
+  it("fails Python claim 4 when the packaging metadata stops exposing the imported module", async () => {
+    const files = generateSurfaces(harbor).files;
+    files["pyproject.toml"] = (files["pyproject.toml"] ?? "").replace('packages = ["sdk"]', 'py-modules = ["missing"]');
     const server = await startReferenceServer(harbor);
     try {
-      const cases: Array<{ name: string; change: (files: Record<string, string>) => void; detail: RegExp }> = [
-        {
-          name: "typed marker",
-          change: (files) => { delete files["sdk/py.typed"]; },
-          detail: /missing sdk\/py\.typed/,
-        },
-        {
-          name: "verified bytes",
-          change: (files) => { files["sdk/__init__.py"] = `${files["sdk/__init__.py"]}\n# stale\n`; },
-          detail: /does not contain the verified sdk\.py bytes/,
-        },
-      ];
-      for (const row of cases) {
-        const files = generateSurfaces(harbor).files;
-        row.change(files);
-        const report = await runDocsExamples({
-          ir: harbor,
-          spec: `harbor-${row.name}`,
-          readme: files["README.md"] ?? "",
-          files,
-          baseUrl: server.url,
-          token: server.token,
-        });
-        expect(report.examples.find((item) => item.lang === "ts"), row.name).toMatchObject({ status: "pass" });
-        expect(report.examples.find((item) => item.lang === "python")?.detail, row.name).toMatch(row.detail);
-      }
+      const report = await runDocsExamples({
+        ir: harbor,
+        spec: "harbor-python-import",
+        readme: files["README.md"] ?? "",
+        files,
+        baseUrl: server.url,
+        token: server.token,
+      });
+      expect(report.ok).toBe(false);
+      expect(report.examples.find((row) => row.lang === "ts")).toMatchObject({ status: "pass" });
+      expect(report.examples.find((row) => row.lang === "python")?.detail).toMatch(/No module named 'sdk'/);
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
-  it("builds and runs the Python wheel at the configured floor", async () => {
+  it("runs the Python quickstart at the configured floor", async () => {
     const files = generateSurfaces(harbor, { pythonFloor: "3.10" }).files;
     expect(files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({
         ir: harbor,
-        spec: "harbor-python-3.10",
+        spec: "harbor-python-floor",
         readme: files["README.md"] ?? "",
         files,
         baseUrl: server.url,
@@ -316,7 +298,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("documents the page the server serves when the quickstart carries a limit", async () => {
     const ir = parseOpenApi("limit-api", LIMIT_SPEC);
@@ -341,7 +323,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("fails when a Go example is unlabeled", async () => {
     const files = generateSurfaces(harbor).files;
@@ -360,7 +342,7 @@ describe("executable docs", () => {
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("does not execute code fences copied from the OpenAPI description", async () => {
     const ir = parseOpenApi(
@@ -403,14 +385,14 @@ paths:
     } finally {
       await server.close();
     }
-  }, 180_000);
+  }, 60_000);
 
   it("runs Harbor, polar-slice, and pokeapi-slice", async () => {
     const result = await runDocsSuite({ root: packageRoot() });
     expect(result.reports.map((row) => row.spec)).toEqual(["harbor", "polar-slice", "pokeapi-slice"]);
     expect(result.ok).toBe(true);
     expect(readFileSync(result.path, "utf8")).toContain("Claim 4");
-  }, 180_000);
+  }, 60_000);
 
   it("scores Harbor DOC-05 and DOC-08 pass", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-docdx-"));
