@@ -1054,7 +1054,7 @@ function verify(values) {
     reported_parsed_json: success?.parsed_json === true,
     input_trees_identical: determinismDiff.length === 0,
     producer_owned_generation: run.generation_mode === "producer_owned",
-    generator_execution_observed_by_prepare: generationEvidence.mode === "producer_owned",
+    generator_execution_reported_by_prepare: generationEvidence.mode === "producer_owned",
     configured_token_and_known_patterns_absent_from_scanned_content: scan.findings.length === 0,
   };
   const mechanicsValidated = mutationDiff.length === 0 && determinismDiff.length === 0 && scan.findings.length === 0;

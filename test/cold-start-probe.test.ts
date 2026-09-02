@@ -375,7 +375,7 @@ describe("cold-start probe black box", () => {
         reported_parsed_json: true,
         input_trees_identical: true,
         producer_owned_generation: false,
-        generator_execution_observed_by_prepare: false,
+        generator_execution_reported_by_prepare: false,
         configured_token_and_known_patterns_absent_from_scanned_content: true,
       },
       real_gate: { status: "blocked_untrusted_attestation" },
@@ -497,7 +497,7 @@ describe("cold-start probe black box", () => {
       },
       observations: {
         producer_owned_generation: true,
-        generator_execution_observed_by_prepare: true,
+        generator_execution_reported_by_prepare: true,
         input_trees_identical: true,
       },
     });
