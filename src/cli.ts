@@ -818,7 +818,11 @@ async function main(): Promise<void> {
       policyPath: strictFlagValue("--policy-lock", argv) ?? "corpus/policy-lock.json",
     });
     process.stdout.write(argv.includes("--json") ? `${JSON.stringify(evidence, null, 2)}\n` : formatCorpusAggregate(evidence));
-    process.exit(corpusEvidenceExitCode(evidence));
+    // Same pipe as corpus-compile and corpus-check: the launcher reads this
+    // verdict through spawnSync, and process.exit() would truncate an aggregate
+    // larger than the 64 KiB pipe buffer into a missing verdict.
+    process.exitCode = corpusEvidenceExitCode(evidence);
+    return;
   }
   if (command === "campaign") {
     const limitRaw = arg("--limit", argv);
