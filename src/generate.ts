@@ -26,6 +26,49 @@ import {
 const SKILL_PER_RESOURCE_MAX = 16;
 const COMPACT_DOCS_OPS = 80;
 
+/** Bare names that Node resolves to the runtime before consulting node_modules.
+ * Keep this frozen instead of reading the executing Node's module list: generated
+ * package identity must not change when Lockstep runs on another supported patch. */
+const NODE_BARE_BUILTINS = new Set([
+  "assert",
+  "buffer",
+  "cluster",
+  "console",
+  "constants",
+  "crypto",
+  "dgram",
+  "dns",
+  "domain",
+  "events",
+  "fs",
+  "http",
+  "http2",
+  "https",
+  "inspector",
+  "module",
+  "net",
+  "os",
+  "path",
+  "process",
+  "punycode",
+  "querystring",
+  "readline",
+  "repl",
+  "stream",
+  "sys",
+  "timers",
+  "tls",
+  "tty",
+  "url",
+  "util",
+  "v8",
+  "vm",
+  "wasi",
+  "zlib",
+]);
+
+const GENERATED_NODE_SOURCE_FLOOR = ">=22.18.0 <23 || >=23.6.0";
+
 /** The idempotency rule is written here once and emitted into both languages. See DECISIONS.md. */
 const TS_UNSAFE_EXPR = SAFE_METHODS.map((method) => `method !== ${JSON.stringify(method)}`).join(" && ");
 const PY_UNSAFE_EXPR = `method not in (${SAFE_METHODS.map((method) => JSON.stringify(method)).join(", ")})`;
@@ -79,7 +122,7 @@ function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Sche
   return undefined;
 }
 
-/** Classic mode emits one tool per operation, so the operation count is the tool count. */
+/** Classic mode emits one tool definition per modeled operation, so operation count is tool count. */
 export const MCP_CLASSIC_MAX = 15;
 
 export type McpMode = "code" | "classic";
@@ -210,7 +253,7 @@ export interface GenerateOptions {
   naming?: NamingOverlay;
   style?: GenerateStyle;
   lockfile?: Lockfile;
-  /** Default `code`: search plus execute. `classic` emits one tool per operation. */
+  /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
 }
 
@@ -1372,6 +1415,12 @@ function tsProp(name: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name);
 }
 
+/** A GraphQL op whose variables are all optional takes an optional body, so a
+ *  documented `client.ns.field()` call compiles. */
+function gqlOptionalBody(op: Operation): boolean {
+  return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
+}
+
 function tsOpContract(
   op: Operation,
   sanitize: boolean,
@@ -1590,7 +1639,7 @@ function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): b
   return false;
 }
 
-function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
+export function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
   return op.kind === "list" && op.pathParams.length === 0 && !op.stream && !hasRequestBody(op) && hasListResponseShape(op, schemas);
 }
 
@@ -1655,6 +1704,13 @@ function tsListAll(
   const rowsExpr = (strict: boolean): string =>
     items === "$" ? `looseRows(page${strict ? ", true" : ""}) as Array<${item}>` : tsRowsRead(items, item);
   const rows = rowsExpr(Boolean(op.pagination));
+  const progressCheck = `      // A server that ignores its continuation can replay a page forever.
+      // Reject the repeat before yielding duplicate rows. Only the previous page is
+      // held, so a streaming walk stays O(1) in memory however long the list is.
+      const pageKey = paginationPageKey(rows);
+      if (pageKey === lastPageKey) throw new Error("pagination made no progress: repeated page");
+      lastPageKey = pageKey;
+`;
   const docs = lockDocsFor(op, lock, generateStyle);
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs);
@@ -1694,23 +1750,26 @@ ${wrap}`;
   if (style === "page") {
     const advance = named
       ? `      const nextValue = ${named};
-      if (rows.length === 0 || nextValue == null) break;
+      if (nextValue == null) break;
       const nextPage = Number(nextValue);
       if (!Number.isFinite(nextPage) || nextPage <= pageNo) break;
       pageNo = nextPage;`
-      // Stop on an empty page, never a short one: a server that caps per_page below the
-      // requested value returns a short-but-full page with more to come.
-      : `      if (rows.length === 0) break;
-      pageNo += 1;`;
+      // Never stop on a short page: a server that caps per_page below the requested
+      // value returns a short-but-full page with more to come.
+      : `      pageNo += 1;`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let q = { ...query };
     let pageNo = Number(query[${JSON.stringify(cursorKey)}] ?? 1);
     if (!Number.isFinite(pageNo) || pageNo < 1) pageNo = 1;
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("pageNo", cursorKind)}${limitArg} };
       const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
+      // An empty page ends the walk even when the body still carries a continuation.
+      // Following a next link past the end is an unbounded GET flood of a live API.
+      if (rows.length === 0) break;
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
       const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
       if (linked) {
@@ -1735,11 +1794,15 @@ ${pageWrap}`;
     return `${doc}  async *${id}(query: ${pageQuery}${paramsDefault}): AsyncGenerator<${item}> {
     let q = { ...query };
     let offset = Number(query[${JSON.stringify(cursorKey)}] ?? 0) || 0;
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerceNumeric("offset", cursorKind)}${limitArg} };
       const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
+      // An empty page ends the walk even when the body still carries a continuation.
+      // Following a next link past the end is an unbounded GET flood of a live API.
+      if (rows.length === 0) break;
       // An explicit next: null (or "") is the wire saying done. Absence says nothing
       // and the arithmetic continues, so a page that omits it cannot end the walk early.
       const rec = page && typeof page === "object" && !Array.isArray(page) ? page as { next?: unknown } : undefined;
@@ -1753,7 +1816,6 @@ ${limitRead}    for (;;) {
 ${limitKey ? `        limit = q[${JSON.stringify(limitKey)}] ?? limit;` : ""}
         continue;
       }
-      if (rows.length === 0) break;
 ${shortPageStop}      offset += rows.length;
     }
   }
@@ -1764,11 +1826,12 @@ ${pageWrap}`;
     let q = { ...query };
     let cursor: string | number | undefined = query[${JSON.stringify(cursorKey)}] as string | number | undefined;
     const seenCursors = new Set<string>(cursor == null ? [] : [String(cursor)]);
+    let lastPageKey: string | undefined;
 ${limitRead}    for (;;) {
       const requestQuery = { ...q, ${JSON.stringify(cursorKey)}: ${coerce("cursor", cursorKind, true)}${limitArg} };
       const page = await this.${list}(requestQuery);
       const rows = ${rows};
-      for (const row of rows) yield row;
+${progressCheck}      for (const row of rows) yield row;
       let next: unknown = ${next};
       const linkedNext = page && typeof page === "object" && !Array.isArray(page) ? (page as { next?: unknown }).next : undefined;
       const linked = continuationQuery(linkedNext, this.options.baseUrl, ${JSON.stringify(op.path)}, requestQuery);
@@ -1817,6 +1880,11 @@ function pyListAllFn(op: Operation, sanitize: boolean, ids: Map<string, string>,
   const rows = items === "$"
     ? (op.pagination ? "_loose_rows(page, True)" : "_loose_rows(page)")
     : `(${pyPathRead(items)} or []) if isinstance(page, dict) else []`;
+  const progressCheck = `            page_key = _pagination_page_key(rows)
+            if page_key == last_page_key:
+                raise RuntimeError("pagination made no progress: repeated page")
+            last_page_key = page_key
+`;
   const queryArg = `query: ${pyOptional("dict[str, object]", pep604)} = None`;
   const def = asyncMode ? "async def" : "def";
   const awaitList = asyncMode ? "await " : "";
@@ -1859,7 +1927,7 @@ ${yieldRows(8)}${wrap}`;
   if (style === "page") {
     const advance = op.pagination?.cursorPath
       ? `            nxt = (${pyNextCursor}) if isinstance(page, dict) else None
-            if not rows or nxt is None:
+            if nxt is None:
                 break
             try:
                 next_page = int(nxt)
@@ -1868,10 +1936,8 @@ ${yieldRows(8)}${wrap}`;
             if next_page <= page_no:
                 break
             page_no = next_page`
-      // Stop on an empty page, never a short one (a capped per_page returns a short full page).
-      : `            if not rows:
-                break
-            page_no += 1`;
+      // Never stop on a short page (a capped per_page returns a short full page).
+      : `            page_no += 1`;
     return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         try:
@@ -1880,11 +1946,16 @@ ${yieldRows(8)}${wrap}`;
             page_no = 1
         if page_no < 1:
             page_no = 1
+        last_page_key = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: page_no${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
+            # An empty page ends the walk even when the body still carries a continuation.
+            # Following a next link past the end is an unbounded GET flood of a live API.
+            if not rows:
+                break
             linked_next = page.get("next") if isinstance(page, dict) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
             if linked_query is not None:
@@ -1910,11 +1981,16 @@ ${advance}${wrap}`;
             offset = int(q.get(${JSON.stringify(cursorKey)}) or 0)  # type: ignore[arg-type]
         except (TypeError, ValueError):
             offset = 0
+        last_page_key = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: offset${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
+            # An empty page ends the walk even when the body still carries a continuation.
+            # Following a next link past the end is an unbounded GET flood of a live API.
+            if not rows:
+                break
             # An explicit next of None (or "") is the wire saying done. Absence says nothing.
             if isinstance(page, dict) and "next" in page and (page.get("next") is None or page.get("next") == ""):
                 break
@@ -1929,20 +2005,19 @@ ${yieldRows(12)}
                 q = linked_query
                 offset = linked_offset
 ${limitKey ? `                limit = q.get(${JSON.stringify(limitKey)}, limit)` : ""}
-                continue
-            if not rows:
-                break${pyShortPageStop}
+                continue${pyShortPageStop}
             offset += len(rows)${wrap}`;
   }
   return `    ${def} ${id}(self, ${queryArg}):
         q = dict(query or {})
         cursor = q.get(${JSON.stringify(cursorKey)})
         seen_cursors = set() if cursor is None else {str(cursor)}
+        last_page_key = None
 ${pyLimitRead}        while True:
             request_q = {**q, ${JSON.stringify(cursorKey)}: cursor${pyLimitArg}}
             page = ${awaitList}self.${list}(request_q)
             rows = ${rows}
-${yieldRows(12)}
+${progressCheck}${yieldRows(12)}
             nxt = (${pyNextCursor}) if isinstance(page, dict) else None
             linked_next = page.get("next") if isinstance(page, dict) else None
             linked_query = _continuation_query(linked_next, self.base_url, ${JSON.stringify(op.path)}, request_q)
@@ -2320,12 +2395,12 @@ ${members.join("\n\n")}
         }
         return okData as T;`;
   const okBody = stream
-    ? `        if (response.status === 204) return {} as T;
+    ? `        if (response.status === 204 || response.status === 205) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype.includes("text/event-stream")) return response as T;
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
 ${logicalReturn}`
-    : `        if (response.status === 204) return {} as T;
+    : `        if (response.status === 204 || response.status === 205) return {} as T;
         const ctype = response.headers.get("content-type") ?? "";
         if (ctype && !/\\bjson\\b/i.test(ctype)) return await response.text() as T;
 ${logicalReturn}`;
@@ -2381,6 +2456,18 @@ function continuationQuery(
     out[key] = prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
   }
   return out;
+}
+
+function paginationPageKey(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (Array.isArray(value)) return "[" + value.map(paginationPageKey).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, item]) => JSON.stringify(key) + ":" + paginationPageKey(item))
+      .join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "undefined";
 }
 
 `
@@ -2840,8 +2927,7 @@ ${pyApplyAuth(api)}
         if extra_cookies:
             cookie = "; ".join(f"{_path_seg(key)}={_path_seg(value)}" for key, value in extra_cookies.items() if value is not None)
             if cookie:
-                # Append: cookie-borne auth may already occupy the header.
-                headers["cookie"] = f"{headers['cookie']}; {cookie}" if headers.get("cookie") else cookie
+                headers["cookie"] = "; ".join(part for part in (headers.get("cookie"), cookie) if part)
         if ${PY_UNSAFE_EXPR}:
             existing = next((key for key in headers if key.lower() == ${IDEMPOTENCY_HEADER_JSON}), None)
             supplied = idempotency_key if idempotency_key is not None else (headers[existing] if existing is not None else None)
@@ -3808,6 +3894,12 @@ def _loose_cursor(page: dict) -> object:
     return None
 
 
+def _wire_origin(parts) -> tuple:
+    """URL.origin, which the TypeScript pager compares: host casing and a default port carry no meaning."""
+    default = {"http": 80, "https": 443}.get(parts.scheme.lower())
+    return (parts.scheme.lower(), (parts.hostname or "").lower(), parts.port or default)
+
+
 def _continuation_query(next_value: object, base_url: str, path: str, current_query: dict) -> object:
     if not isinstance(next_value, str) or not next_value:
         return None
@@ -3819,7 +3911,7 @@ def _continuation_query(next_value: object, base_url: str, path: str, current_qu
     current_url = expected_url + (("?" + urlencode(current_query, doseq=True)) if current_query else "")
     expected = urlsplit(expected_url)
     linked = urlsplit(urljoin(current_url, next_value))
-    if (linked.scheme, linked.netloc, linked.path) != (expected.scheme, expected.netloc, expected.path):
+    if (_wire_origin(linked), linked.path) != (_wire_origin(expected), expected.path):
         return None
     out = {}
     for key, value in parse_qsl(linked.query, keep_blank_values=True):
@@ -3851,6 +3943,11 @@ def _loose_rows(page: object, strict: bool = False) -> list:
     if strict:
         raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(page.keys()) + "]")
     return []
+
+
+def _pagination_page_key(rows: list) -> str:
+    """Canonical row content used to reject a replayed page before yielding it twice."""
+    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _retry_delay(attempt: int, headers: object) -> float:
@@ -4541,7 +4638,7 @@ ${goApplyAuth(api)}
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("%s %s failed: %d", method, path, res.StatusCode)
 	}
-	if res.StatusCode == 204 {
+	if res.StatusCode == 204 || res.StatusCode == 205 {
 		return map[string]any{}, nil
 	}
 	var out any
@@ -4562,9 +4659,9 @@ function catalogBodyFields(op: Operation, schemas: Record<string, Schema>): stri
 }
 
 function executeExample(api: ApiIR, naming?: NamingOverlay): string {
-  const picked = pickExample(api);
-  if (!picked) return "async () => undefined";
-  return `async () => ${toKitCall(api, picked.resource, picked.op, naming).tsExpr}`;
+  const example = exampleCall(api, naming);
+  if (!example?.runnable) return "async () => undefined";
+  return `async () => ${example.tsExpr}`;
 }
 
 function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; description: string; inputSchema: object }[] {
@@ -4576,7 +4673,7 @@ function mcpMetaTools(api: ApiIR, naming?: NamingOverlay): { name: string; descr
   return [
     {
       name: "search",
-      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need. The full catalog never enters the model context.`,
+      description: `Search the ${api.name} catalog. Pass a JavaScript async function. The function receives spec: an array of {resource, verb, method, path, summary, pathParams, queryParams, body, operationId}. Return only the rows you need; at most ${MCP_CLASSIC_MAX} rows come back per call. The full catalog never enters the model context.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -4779,9 +4876,10 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
   let current = url;
   let method = (init.method ?? "GET").toUpperCase();
   let body = init.body;
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
   for (let hop = 0; hop <= 5; hop += 1) {
-    const response = await fetch(current, { ...init, method, body, redirect: "manual" });
-    if (response.status < 300 || response.status >= 400) return response;
+    const response = await fetch(current, { ...init, method, headers, body, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
     const location = response.headers.get("location");
     if (!location) return response;
     const next = new URL(location, current);
@@ -4789,6 +4887,11 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
     if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST")) {
       method = "GET";
       body = undefined;
+      // fetch drops the request-body headers with the body. Keeping content-type here
+      // makes a strict redirect target reject the MCP call the direct SDK completes.
+      for (const name of Object.keys(headers)) {
+        if (/^(content-type|content-length|content-encoding|content-language|content-location)$/i.test(name)) delete headers[name];
+      }
     }
     current = next.toString();
   }
@@ -4848,7 +4951,10 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
 }
 
 export async function search(code: string): Promise<unknown> {
-  return runInWorker("search", code);
+  const value = await runInWorker("search", code);
+  // The 15-row cap is shared with classic mode: an agent never loads an
+  // unbounded operation list into its context through this tool.
+  return Array.isArray(value) ? value.slice(0, ${MCP_CLASSIC_MAX}) : value;
 }
 
 export async function execute(code: string): Promise<unknown> {
@@ -5074,6 +5180,10 @@ function agentSurfaceLines(api: ApiIR, sanitize: boolean, naming?: NamingOverlay
   return lines;
 }
 
+function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
+  return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
+}
+
 function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?: NamingOverlay): string {
   const pagination = api.resources.some((resource) => resource.operations.some((op) => isPageable(op, api.schemas)))
     ? `
@@ -5082,11 +5192,12 @@ function generateAgentsMd(api: ApiIR, mode: McpMode, sanitize: boolean, naming?:
 \`${PAGER_PRIMARY.js}(query)\` is an async iterator: \`for await (const row of client.x.${PAGER_PRIMARY.js}({ limit }))\`. \`await client.x.${PAGER_DEPRECATED.js}(query)\` returns every row as one array; it walks all pages first and buffers them, so prefer ${PAGER_PRIMARY.js} for large collections. Do not read \`.length\` off a ${PAGER_PRIMARY.js} result; only ${PAGER_DEPRECATED.js} returns an array.
 `
     : "";
+  const sourceName = kitSourceName(api);
   return `# Agent notes
 
 This folder is a generated Lockstep kit for ${api.name}.
 
-Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the MCP-shaped dispatch module. ${mode === "classic" ? `Classic dispatch exposes one direct handler per operation, ${api.source.operationCount} tools.` : "Code-mode dispatch exposes `search` then `execute`. The catalog lives in process, not in the model context."} The module has no JSON-RPC transport or server entrypoint. Do not invent operations. Cap is ${MCP_CLASSIC_MAX} tools.
+Use the TypeScript SDK, the Python SDK (sync default, or \`Async*\` for async), the CLI, or the \`mcp.ts\` dispatch module. ${mode === "classic" ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${api.source.operationCount} tools. It refuses more than ${MCP_CLASSIC_MAX} modeled operations.` : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. The catalog lives in process, not in the model context.`} The module has no JSON-RPC transport or server entrypoint. Do not invent operations.
 
 The customer owns this folder. Nothing here calls a Lockstep server.
 
@@ -5099,7 +5210,7 @@ The customer owns this folder. Nothing here calls a Lockstep server.
 - Drift: \`lockstep diff --observe\`
 - Published clients: \`lockstep audit\`
 
-On every spec change: update \`openapi.yaml\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
+On every spec change: update \`${sourceName}\`, regenerate, check, then \`diff --observe\`. Wire adapters before audit.
 ${authOf(api).kind === "none" ? "" : "\nToken is `LOCKSTEP_TOKEN`. Never write it into this folder, reports, or traces.\n"}
 
 ## Surface
@@ -5109,30 +5220,39 @@ TypeScript members below; Python mirrors them in snake_case on the same namespac
 ${agentSurfaceLines(api, sanitize, naming).join("\n")}${pagination}`;
 }
 
-function pickExample(api: ApiIR): { resource: Resource; op: Operation } | undefined {
+interface ExampleCandidate {
+  resource: Resource;
+  op: Operation;
+}
+
+function rankedExampleCandidates(api: ApiIR): ExampleCandidate[] {
   // A collection read is the safest cold-start call against an independent API.
   // A generated item ID only exists in our reference store, so putting item GETs
   // first makes a runnable reference example fail for a new live integrator.
-  for (const resource of api.resources) {
-    const list = resource.operations.find((op) => op.kind === "list" && op.pathParams.length === 0 && !op.stream);
-    if (list) return { resource, op: list };
+  const all = api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
+  const safe = ({ op }: ExampleCandidate): boolean => !op.stream && op.method !== "delete" && !op.destructive;
+  const tiers: Array<(candidate: ExampleCandidate) => boolean> = [
+    ({ op }) => op.kind === "list" && op.pathParams.length === 0,
+    ({ op }) => op.kind === "get" && op.pathParams.length > 0,
+    ({ op }) => op.kind === "get",
+    ({ op }) => !op.body,
+    () => true,
+  ];
+  const ranked: ExampleCandidate[] = [];
+  const seen = new Set<Operation>();
+  for (const tier of tiers) {
+    for (const candidate of all) {
+      if (!seen.has(candidate.op) && safe(candidate) && tier(candidate)) {
+        seen.add(candidate.op);
+        ranked.push(candidate);
+      }
+    }
   }
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && op.pathParams.length > 0 && !op.stream);
-    if (get) return { resource, op: get };
-  }
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => op.kind === "get" && !op.stream);
-    if (get) return { resource, op: get };
-  }
-  for (const resource of api.resources) {
-    const op = resource.operations.find((item) => !item.body && !item.stream);
-    if (op) return { resource, op };
-  }
-  const resource = api.resources[0];
-  const op = resource?.operations[0];
-  if (!resource || !op) return undefined;
-  return { resource, op };
+  return ranked;
+}
+
+function pickExample(api: ApiIR): ExampleCandidate | undefined {
+  return rankedExampleCandidates(api)[0];
 }
 
 /** The seed for one path parameter. A nested path can mix a string parent with a
@@ -5154,10 +5274,6 @@ function seedArg(api: ApiIR, resource: Resource, param: Param): string | number 
   return String(base);
 }
 
-function exampleArg(api: ApiIR, resource: Resource, param: Param): string {
-  return JSON.stringify(seedArg(api, resource, param));
-}
-
 /** A JSON value as a Python literal: same shape the TS example documents. */
 function pyLiteral(value: unknown): string {
   if (value === null || value === undefined) return "None";
@@ -5170,27 +5286,46 @@ function pyLiteral(value: unknown): string {
 }
 
 
-function exampleCall(api: ApiIR, naming?: NamingOverlay): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
-  const picked = pickExample(api);
-  if (!picked) return undefined;
-  // The quickstart should show a call the reader can actually run. When the
-  // preferred pick cannot (a required filter with no declared value), any other
-  // runnable operation documents better than a placeholder.
-  const seen = new Set<Operation>();
-  const candidates = [picked, ...api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })))]
-    .filter(({ op }) => (seen.has(op) ? false : (seen.add(op), true)));
-  let first: { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined;
-  for (const candidate of candidates) {
-    const example = exampleFor(api, candidate.resource, candidate.op, naming);
-    if (!example) continue;
-    first ??= example;
-    if (example.runnable) return example;
-  }
-  return first;
+interface GeneratedExample {
+  ts: string;
+  tsExpr: string;
+  py: string;
+  expected?: unknown;
+  runnable: boolean;
 }
 
-function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: NamingOverlay): { ts: string; py: string; expected?: unknown; runnable: boolean } | undefined {
-  const planned = buildSurfacePlan(api, true, naming).operations.find((row) =>
+function exampleCall(api: ApiIR, naming?: NamingOverlay): GeneratedExample | undefined {
+  // The quickstart should show a call the reader can actually run. When the
+  // preferred pick cannot (a required filter with no declared value), any other
+  // runnable operation documents better than a placeholder. When none can, the
+  // first pick still ships as a labeled unrunnable example: dropping it would
+  // take the install instructions out of the README with it.
+  const surfacePlan = buildSurfacePlan(api, true, naming);
+  let fallback: GeneratedExample | undefined;
+  for (const candidate of rankedExampleCandidates(api)) {
+    const example = exampleFor(api, candidate.resource, candidate.op, naming, { surfacePlan });
+    if (!example) continue;
+    fallback ??= example;
+    if (example.runnable) return example;
+  }
+  return fallback;
+}
+
+function exampleFor(
+  api: ApiIR,
+  resource: Resource,
+  op: Operation,
+  naming?: NamingOverlay,
+  options?: {
+    surfacePlan?: SurfacePlan;
+    /** The caller passes Idempotency-Key itself (the idempotency section does), so
+     *  its absence from the example does not make the example unrunnable. */
+    keySupplied?: boolean;
+  },
+): GeneratedExample | undefined {
+  if (op.method === "delete" || op.destructive) return undefined;
+  const surfacePlan = options?.surfacePlan ?? buildSurfacePlan(api, true, naming);
+  const planned = surfacePlan.operations.find((row) =>
     row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
   );
   if (!planned) return undefined;
@@ -5199,14 +5334,18 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
   const verb = planned.semantic.ts.method;
   const pyVerb = planned.semantic.py.method;
   // bodyRequired answers "must the caller supply a body", not "should we send
-  // one": the quickstart documents the body whenever the op models one. Only a
-  // GraphQL op with no required variables legitimately omits it.
-  const passBody = Boolean(op.body) && !(op.graphql && !op.bodyRequired);
+  // one": the quickstart documents the body whenever a non-GET op models one.
+  // Only a GraphQL op with no required variables legitimately omits it.
+  const passBody = Boolean(op.body) && op.method !== "get" && !gqlOptionalBody(op);
   // A JSON create or a POST list documents the shared example body and runs: the
   // reference response is predictable either way, so the example carries real values
   // rather than the { ... } placeholder that makes the whole gate unrunnable.
   const runnableBody =
-    (op.kind === "create" || op.kind === "list") && passBody && encodedBodySurvives(op, api.schemas) && !op.graphql;
+    (op.kind === "create" || op.kind === "list") &&
+    passBody &&
+    Boolean(op.body && asObject(op.body, api.schemas)) &&
+    encodedBodySurvives(op, api.schemas) &&
+    !op.graphql;
   const body = runnableBody ? exampleBody(op, api.schemas) : undefined;
   const dispatch = dispatchParams(op);
   // The documented call must satisfy its own params type: every required query
@@ -5231,23 +5370,53 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
         unpredictableQuery = true;
       }
     } else {
-      exampleQuery[param.name] = declaredArg(param) ?? seedArg(api, resource, param);
+      const declared = declaredArg(param);
+      // The IR carries no pattern or bounds, so `format` is the only constraint a
+      // seed can contradict. A required `uuid` or `date` filled with a seeded id
+      // passes our own reference server and 4xxes an independent one, so the key
+      // stays visible in the example and the gate stops calling it runnable.
+      if (declared === undefined && typeof (param.schema as { format?: unknown }).format === "string") unpredictableQuery = true;
+      exampleQuery[param.name] = declared ?? seedArg(api, resource, param);
+    }
+  }
+  const exampleHeaders: Record<string, string | number | boolean> = { ...dispatch.headers };
+  const exampleCookies: Record<string, string | number | boolean> = {};
+  let missingRequiredTransportParam = false;
+  for (const [params, values] of [
+    [op.headerParams, exampleHeaders],
+    [op.cookieParams, exampleCookies],
+  ] as const) {
+    for (const param of params) {
+      if (!param.required || values[param.name] !== undefined) continue;
+      if (options?.keySupplied && param.name.toLowerCase() === IDEMPOTENCY_HEADER) continue;
+      const declared = declaredArg(param);
+      if (declared === undefined) missingRequiredTransportParam = true;
+      else values[param.name] = declared;
     }
   }
   const hasDq = Object.keys(exampleQuery).length > 0;
-  const hasDh = Object.keys(dispatch.headers).length > 0;
+  const hasDh = Object.keys(exampleHeaders).length > 0;
+  const hasDc = Object.keys(exampleCookies).length > 0;
+  const tsTail: Array<string | undefined> = [
+    ...(op.body ? [passBody ? (body ? JSON.stringify(body) : "{ ... }") : undefined] : []),
+    ...(op.queryParams.length ? [hasDq ? JSON.stringify(exampleQuery) : undefined] : []),
+    ...(op.headerParams.length ? [hasDh ? JSON.stringify(exampleHeaders) : undefined] : []),
+    ...(op.cookieParams.length ? [hasDc ? JSON.stringify(exampleCookies) : undefined] : []),
+  ];
+  while (tsTail.length && tsTail.at(-1) === undefined) tsTail.pop();
   const tsArgs = [
-    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
-    ...(passBody ? [body ? JSON.stringify(body) : "{ ... }"] : []),
-    ...(op.queryParams.length && (hasDq || hasDh) ? [hasDq ? JSON.stringify(exampleQuery) : "undefined"] : []),
-    ...(op.headerParams.length && hasDh ? [JSON.stringify(dispatch.headers)] : []),
+    ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
+    ...tsTail.map((value) => value ?? "undefined"),
   ].join(", ");
   const pyBody = planned.semantic.py.inputs.body;
   const pyBodyArgs = (() => {
     if (!passBody || !pyBody) return [];
-    if (pyBody.kind !== "fields") return [`${pyBody.name}=${body ? pyLiteral(body) : "{}"}`];
+    // An unrunnable example must not fabricate a body the spec does not describe,
+    // so Python carries the same visible placeholder the TypeScript arm shows.
+    if (pyBody.kind !== "fields") return [`${pyBody.name}=${body ? pyLiteral(body) : "{ ... }"}`];
+    if (!body) return ["..."];
     const bodyArgs = pyBody.fields.flatMap((field) =>
-      body && Object.hasOwn(body, field.wire) ? [`${field.name}=${pyLiteral(body[field.wire])}`] : [],
+      Object.hasOwn(body, field.wire) ? [`${field.name}=${pyLiteral(body[field.wire])}`] : [],
     );
     if (!pyBody.extraBody || !body) return bodyArgs;
     const known = new Set(pyBody.fields.map((field) => field.wire));
@@ -5256,21 +5425,31 @@ function exampleFor(api: ApiIR, resource: Resource, op: Operation, naming?: Nami
     return bodyArgs;
   })();
   const pyArgs = [
-    ...op.pathParams.map((param) => exampleArg(api, resource, param)),
+    ...op.pathParams.map((param) => pyLiteral(seedArg(api, resource, param))),
     ...pyBodyArgs,
     ...planned.semantic.py.inputs.query.flatMap((field) =>
       Object.hasOwn(exampleQuery, field.wire) ? [`${field.name}=${pyLiteral(exampleQuery[field.wire])}`] : [],
     ),
     ...planned.semantic.py.inputs.headers.flatMap((field) =>
-      Object.hasOwn(dispatch.headers, field.wire) ? [`${field.name}=${pyLiteral(dispatch.headers[field.wire])}`] : [],
+      Object.hasOwn(exampleHeaders, field.wire) ? [`${field.name}=${pyLiteral(exampleHeaders[field.wire])}`] : [],
+    ),
+    ...planned.semantic.py.inputs.cookies.flatMap((field) =>
+      Object.hasOwn(exampleCookies, field.wire) ? [`${field.name}=${pyLiteral(exampleCookies[field.wire])}`] : [],
     ),
   ].join(", ");
   const expected = referenceExample(api, resource, op, hasDq ? exampleQuery : undefined);
+  const tsExpr = `client.${ns}.${verb}(${tsArgs})`;
   return {
-    ts: `const row = await client.${ns}.${verb}(${tsArgs});`,
+    ts: `const row = await ${tsExpr};`,
+    tsExpr,
     py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
     expected,
-    runnable: expected !== undefined && (!op.body || (op.graphql && !op.bodyRequired) || runnableBody) && !op.stream && !unpredictableQuery,
+    runnable:
+      expected !== undefined &&
+      (!op.body || op.method === "get" || gqlOptionalBody(op) || runnableBody) &&
+      !op.stream &&
+      !unpredictableQuery &&
+      !missingRequiredTransportParam,
   };
 }
 
@@ -5377,6 +5556,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
         const write = resource.operations.find(
           (op) =>
             op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
+            Boolean(asObject(op.body, api.schemas)) &&
             encodedBodySurvives(op, api.schemas) &&
             (op.pathParams.length > 0) === withPathParams,
         );
@@ -5418,7 +5598,7 @@ function idempotencyDocs(api: ApiIR, naming?: NamingOverlay): string[] {
     const pyVerb = planned.semantic.py.method;
     const body = picked.op.body ? "{ ... }, " : "";
     const query = picked.op.queryParams.length ? "undefined, " : "";
-    const pythonExample = exampleFor(api, picked.resource, picked.op, naming);
+    const pythonExample = exampleFor(api, picked.resource, picked.op, naming, { keySupplied: true });
     const pythonCall = (() => {
       if (!pythonExample?.runnable) return undefined;
       const beforeClose = pythonExample.py.endsWith(")") ? pythonExample.py.slice(0, -1) : pythonExample.py;
@@ -5482,12 +5662,14 @@ function errorDocs(packageName: string): string[] {
 
 function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
   const className = clientClassName(api);
-  const packageName = packageSlug(api);
+  const packageName = npmPackageName(api);
+  const pipName = packageSlug(api);
   const example = exampleCall(api, naming);
   const auth = authOf(api).kind !== "none";
   const ids = methodIds(api, "js", true, naming);
   const aliasesMap = resourceAliasMaps(api, "js", true, ids, naming);
-  const graphqlSource = api.source.openapi === "graphql";
+  const sourceName = kitSourceName(api);
+  const graphqlSource = sourceName === "schema.graphql";
   const lines = [
     `# ${api.name}`,
     "",
@@ -5507,7 +5689,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         ]
       : []),
     "",
-    `The pip name is \`${packageSlug(api)}\`. The import is \`sdk\`.`,
+    `The npm name is \`${packageName}\`. The pip name is \`${pipName}\`. The Python import is \`sdk\`.`,
     "",
   ];
   if (example) {
@@ -5528,7 +5710,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
       "Python:",
       "",
       "```bash",
-      `python -m pip install /path/to/${packageName}-kit`,
+      `python -m pip install /path/to/${pipName}-kit`,
       "```",
       "",
       "<!-- lockstep:examples:start -->",
@@ -5547,6 +5729,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         ...(auth ? ["  token: process.env.LOCKSTEP_TOKEN,"] : []),
         "});",
         example.ts,
+        "console.log(JSON.stringify(row, null, 2));",
         "```",
         "",
         "Expected output from the Lockstep reference server:",
@@ -5558,14 +5741,16 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
         "### Python",
         "",
         "```python",
+        "import json",
         "import os",
         `from sdk import ${className}`,
         "",
         `client = ${className}(os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}${auth ? ', token=os.environ.get("LOCKSTEP_TOKEN")' : ""})`,
         example.py,
+        "print(json.dumps(row, indent=2))",
         "```",
         "",
-        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types and are included in \`lockstep check\`'s sampled SDK-vs-HTTP scenarios.`,
+        `The default import is sync. \`${asyncClientClassName(api)}\` is the async client. Both share types. A fresh temporary generation represents both in \`lockstep check\`; that command does not read this kit.`,
         "",
         "Expected output from the Lockstep reference server:",
         "",
@@ -5639,18 +5824,13 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
     "",
     "## Regenerate",
     "",
-    ...(graphqlSource
-      ? [
-          "Keep the original GraphQL SDL. This output does not include a regeneration-ready GraphQL project source.",
-          "Regenerate from the original `.graphql` file, not the bundled `openapi.yaml` path.",
-        ]
-      : [
-          "Keep `openapi.yaml` and `lockstep.yaml` in this folder.",
-          "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input. It is not emitted from the IR.",
-        ]),
+    `Keep \`${sourceName}\` and \`lockstep.yaml\` in this folder.`,
+    graphqlSource
+      ? "When generation starts from a GraphQL file, `schema.graphql` is a copy of that input SDL, with a final newline added when needed. It is not emitted from the IR."
+      : "When generation starts from an OpenAPI file, `openapi.yaml` is a copy of that input text, with a final newline added when needed. It is not emitted from the IR.",
     "",
     "```bash",
-    graphqlSource ? "lockstep generate /path/to/schema.graphql --out ." : "lockstep generate",
+    "lockstep generate",
     "```",
     "",
     "That rewrites the surfaces in place. Review the diff. Then `lockstep check`.",
@@ -5667,9 +5847,9 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
     "",
     "On every spec change:",
     "",
-    graphqlSource ? "1. Update the original GraphQL SDL." : "1. Update `openapi.yaml`.",
-    graphqlSource ? "2. `lockstep generate /path/to/schema.graphql --out .`" : "2. `lockstep generate`",
-    "3. `lockstep check` runs four sampled generated-kit checks against a reference server built from that spec.",
+    `1. Update \`${sourceName}\`.`,
+    "2. `lockstep generate`",
+    "3. `lockstep check` regenerates fresh temporary surfaces from that spec and runs four sampled checks against its reference server. It does not read this kit or its lockfile.",
     "4. `lockstep diff --observe` records predicted drift.",
     "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
     "",
@@ -5677,7 +5857,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
     "",
     "## Limits",
     "",
-    "This kit ships sampled generated-surface checks against a spec-derived reference server. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` can fail on a real spec. The report names the failed sample.",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. Go is generated only and is not executed. `lockstep check` supplies sampled evidence about a fresh temporary regeneration, not the exact files in this folder.",
     "",
   );
   const webhooks = api.webhooks;
@@ -5749,7 +5929,7 @@ function generateDocs(api: ApiIR, naming?: NamingOverlay): string {
     lines.push("");
   }
   if (compact) {
-    lines.push("## Agents", "", "Generated `mcp.ts` is a code-mode dispatch module: `search` then `execute`. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.", "");
+    lines.push("## Agents", "", `Generated \`mcp.ts\` is a code-mode dispatch module with two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${MCP_CLASSIC_MAX} catalog rows per call. It has no JSON-RPC transport or server entrypoint. Do not load every operation into context.`, "");
   }
   return `${lines.join("\n")}\n`;
 }
@@ -5840,13 +6020,14 @@ ${rows.join("\n")}
 
 function generateKitProject(api: ApiIR, floor: string, mode: McpMode): string {
   const auth = authOf(api).kind !== "none";
+  const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
 ${auth ? "# Token comes from the environment named in api.tokenEnv. Do not commit it.\n" : ""}
 
 name: ${JSON.stringify(api.name)}
 
 api:
-  spec: ./openapi.yaml
+  spec: ./${sourceName}
 ${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
 
 generate:
@@ -5868,6 +6049,11 @@ ${kitWebhooksBlock(api)}
 
 function packageSlug(api: ApiIR): string {
   return api.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
+}
+
+function npmPackageName(api: ApiIR): string {
+  const slug = packageSlug(api);
+  return NODE_BARE_BUILTINS.has(slug) ? `${slug}-client` : slug;
 }
 
 /** The spec description as a single-line package.json summary: first sentence,
@@ -5912,12 +6098,13 @@ function generateTsConfig(): string {
 }
 
 function generatePackageJson(api: ApiIR, publish?: { version?: string; license?: string }): string {
-  const name = packageSlug(api);
+  const name = npmPackageName(api);
   const webhooks = api.webhooks?.events.length
     ? { "./webhooks": { types: "./webhooks.ts", default: "./webhooks.ts" } }
     : {};
   const description = packageDescription(api);
-  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", "openapi"];
+  const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
+  const keywords = [...new Set(name.split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
   return `${JSON.stringify(
     {
       name,
@@ -5934,9 +6121,9 @@ function generatePackageJson(api: ApiIR, publish?: { version?: string; license?:
         ...webhooks,
       },
       types: "./sdk.ts",
-      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.json", "*.txt", "py.typed", "lockstep.lock", "skills", "ci"],
+      files: ["*.ts", "*.py", "*.md", "*.toml", "*.yaml", "*.graphql", "*.txt", "tsconfig.json", "surface-manifest.json", "lockstep.lock", "sdk", "skills", "ci"],
       sideEffects: false,
-      engines: { node: ">=22" },
+      engines: { node: GENERATED_NODE_SOURCE_FLOOR },
       devDependencies: { "@types/node": "^22" },
     },
     null,
@@ -5962,7 +6149,10 @@ dependencies = [
 ]
 
 [tool.setuptools]
-py-modules = [${(api.webhooks?.events.length ? ["sdk", "webhooks"] : ["sdk"]).map((mod) => JSON.stringify(mod)).join(", ")}]
+packages = ["sdk"]${api.webhooks?.events.length ? '\npy-modules = ["webhooks"]' : ""}
+
+[tool.setuptools.package-data]
+sdk = ["py.typed"]
 `;
 }
 
@@ -6251,7 +6441,6 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.py": generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock),
     "package.json": generatePackageJson(api, options?.publish),
     "tsconfig.json": generateTsConfig(),
-    "py.typed": "",
     "pyproject.toml": generatePyProject(api, pythonFloor, options?.publish),
     "sdk.go": generateGoSdk(api),
     "cli.ts": generateCli(api, sanitize, naming),
@@ -6268,7 +6457,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     [LOCKFILE_NAME]: formatLockfile(lock),
   };
   if (options?.specText !== undefined) {
-    files["openapi.yaml"] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
+    files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode);
   }
   if (naming.errors) {
@@ -6277,6 +6466,10 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
       if (src) files[key] = applyErrorNames(src, naming.errors);
     }
   }
+  // sdk.py remains the owned conformance surface. The package copy is byte-for-byte
+  // identical so the installed wheel executes exactly what Lockstep verified.
+  files["sdk/__init__.py"] = files["sdk.py"] ?? "";
+  files["sdk/py.typed"] = "";
   try {
     const irJson = JSON.stringify(api, null, 2);
     if (irJson.length < 1_500_000) files["ir.json"] = irJson;

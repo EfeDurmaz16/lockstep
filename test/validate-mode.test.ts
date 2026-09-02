@@ -115,7 +115,7 @@ except sdk.ValidationError as error:
 `;
     const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
     expect(run.status, String(run.stderr)).toBe(0);
-    expect(run.stdout.trim()).toBe('RAISED $.count\nSTRICT_RAISED_KIT_TYPE\nLOOSE "3"\nRAISED $.count');
+    expect(String(run.stdout).trim()).toBe('RAISED $.count\nSTRICT_RAISED_KIT_TYPE\nLOOSE "3"\nRAISED $.count');
   }, 60000);
 });
 

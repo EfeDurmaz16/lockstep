@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -8,9 +8,10 @@ import { generateSurfaces } from "./generate.js";
 import { parseOpenApi } from "./parse.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
-import { strictTypeErrors } from "./typecheck.js";
 import { pythonArgv } from "./python-floor.js";
 import { jsonEqual } from "./normalize.js";
+import { strictTypeErrors } from "./typecheck.js";
+import { writeGenerated } from "./write.js";
 
 export interface DocFence {
   lang: string;
@@ -71,7 +72,13 @@ function expectedAfter(fences: DocFence[], index: number): unknown | undefined {
   return undefined;
 }
 
-function runProcess(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<{ status: number | null; stdout: string; stderr: string }> {
+function runProcess(
+  command: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  timeoutMs = 20_000,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((done, fail) => {
     const child = spawn(command, args, { cwd, env });
     let stdout = "";
@@ -79,7 +86,7 @@ function runProcess(command: string, args: string[], cwd: string, env: NodeJS.Pr
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       fail(new Error(`${command} timed out`));
-    }, 20_000);
+    }, timeoutMs);
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
     });
@@ -146,11 +153,20 @@ function firstJsonDifference(expected: unknown, observed: unknown, path = "$"): 
 async function runTsFence(
   body: string,
   sdk: string,
-  packageName: string,
   packageJson: string,
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
+  // The documented import is the kit's own name, so read it from the metadata
+  // the kit ships rather than passing it alongside.
+  const packageName = (() => {
+    try {
+      const value = JSON.parse(packageJson) as { name?: unknown };
+      return typeof value.name === "string" && value.name ? value.name : "generated-kit";
+    } catch {
+      return "generated-kit";
+    }
+  })();
   // package.json first: NodeNext reads `type` to decide whether the example may top level await.
   writeFileSync(join(cwd, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   // A local-path pnpm install links the owned kit into node_modules. Keep the
@@ -163,7 +179,7 @@ async function runTsFence(
   const packageLink = join(cwd, "node_modules", ...packageName.split("/"));
   mkdirSync(dirname(packageLink), { recursive: true });
   symlinkSync(installed, packageLink, "dir");
-  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\nconsole.log(JSON.stringify(row));\n`);
+  writeFileSync(join(cwd, "example.ts"), `${body.trim()}\n`);
   const errors = strictTypeErrors(cwd, ["example.ts"]);
   if (!errors) throw new Error("strict typecheck unavailable: node ambient types did not resolve, so the example was not verified");
   // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
@@ -179,11 +195,37 @@ async function runTsFence(
   return lastJson(result.stdout);
 }
 
-async function runPyFence(body: string, sdk: string, cwd: string, env: NodeJS.ProcessEnv): Promise<unknown> {
-  writeFileSync(join(cwd, "sdk.py"), sdk);
-  writeFileSync(join(cwd, "example.py"), `${body.trim()}\nimport json\ndef _jsonable(value):\n    if hasattr(value, "model_dump"):\n        return value.model_dump(by_alias=True, exclude_unset=True)\n    raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")\nprint(json.dumps(row, default=_jsonable))\n`);
-  const py = pythonArgv();
-  const result = await runProcess(py.command, [...py.args, join(cwd, "example.py")], cwd, env);
+/** A wheel exposes only what the packaging metadata declares, so stage exactly
+ *  that and nothing else. The quickstart then imports through the same surface a
+ *  consumer gets from a pip install, without paying for a build per fence. */
+function stagePythonKit(files: Record<string, string>, root: string): string {
+  const pyproject = files["pyproject.toml"] ?? "";
+  const floor = /requires-python = ">=(3\.\d+)"/.exec(pyproject)?.[1];
+  if (!floor) throw new Error("pyproject.toml has no readable requires-python floor");
+  const declared = (key: string) => {
+    const raw = new RegExp(`^${key} = \\[([^\\]]*)\\]`, "m").exec(pyproject)?.[1] ?? "";
+    return [...raw.matchAll(/"([^"]+)"/g)].map((row) => row[1] ?? "");
+  };
+  const packages = declared("packages");
+  const modules = declared("py-modules");
+  const staged: Record<string, string> = {};
+  for (const [name, body] of Object.entries(files)) {
+    const exposed = name.includes("/")
+      ? packages.includes(name.slice(0, name.indexOf("/")))
+      : name.endsWith(".py") && modules.includes(name.slice(0, -3));
+    if (exposed) staged[name] = body;
+  }
+  writeGenerated(root, staged);
+  return floor;
+}
+
+async function runPyFence(body: string, root: string, floor: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  // The example runs from inside the staged import root, so sys.path carries the
+  // declared modules and nothing the kit keeps outside its packaging metadata.
+  const script = join(root, "example.py");
+  writeFileSync(script, `${body.trim()}\n`);
+  const py = pythonArgv(floor);
+  const result = await runProcess(py.command, [...py.args, script], root, env, 60_000);
   if (result.status !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || "python example failed");
   return lastJson(result.stdout);
 }
@@ -198,14 +240,6 @@ export async function runDocsExamples(opts: {
   /** Both examples document the same JSON; a mutating example must not see the other's writes. */
   reset?: () => Promise<void> | void;
 }): Promise<DocsRunReport> {
-  const packageName = (() => {
-    try {
-      const value = JSON.parse(opts.files["package.json"] ?? "{}") as { name?: unknown };
-      return typeof value.name === "string" && value.name ? value.name : "generated-kit";
-    } catch {
-      return "generated-kit";
-    }
-  })();
   const fences = parseDocFences(generatedExamples(opts.readme));
   const examples: DocExampleResult[] = [];
   const env = {
@@ -213,51 +247,58 @@ export async function runDocsExamples(opts: {
     LOCKSTEP_BASE_URL: opts.baseUrl,
     LOCKSTEP_TOKEN: opts.token ?? "",
   };
-  for (const [index, fence] of fences.entries()) {
-    if (fence.lang === "json" || fence.lang === "bash") continue;
-    if (labeledUnrunnable(fence)) {
-      examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
-      continue;
-    }
-    if (!runnableLang(fence.lang)) {
-      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
-      continue;
-    }
-    await opts.reset?.();
-    const expected = expectedAfter(fences, index);
-    if (expected === undefined) {
-      examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
-      continue;
-    }
-    const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
-    try {
-      const got =
-        fence.lang === "python"
-          ? await runPyFence(fence.body, opts.files["sdk.py"] ?? "", cwd, env)
-          : await runTsFence(
-              fence.body,
-              opts.files["sdk.ts"] ?? "",
-              packageName,
-              opts.files["package.json"] ?? "{}",
-              cwd,
-              env,
-            );
-      if (jsonEqual(got, expected)) {
-        examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
-      } else {
+  // One import root per kit: every Python fence reuses the same staged surface.
+  let pythonKit: { root: string; floor: string } | undefined;
+  try {
+    for (const [index, fence] of fences.entries()) {
+      if (fence.lang === "json" || fence.lang === "bash") continue;
+      if (labeledUnrunnable(fence)) {
+        examples.push({ lang: fence.lang, status: "unrunnable", detail: "labeled unrunnable" });
+        continue;
+      }
+      if (!runnableLang(fence.lang)) {
+        examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example was skipped" });
+        continue;
+      }
+      await opts.reset?.();
+      const expected = expectedAfter(fences, index);
+      if (expected === undefined) {
+        examples.push({ lang: fence.lang, status: "fail", detail: "unlabeled example has no expected output" });
+        continue;
+      }
+      const cwd = mkdtempSync(join(tmpdir(), "lockstep-docs-"));
+      try {
+        let got: unknown;
+        if (fence.lang === "python") {
+          pythonKit ??= (() => {
+            const root = mkdtempSync(join(tmpdir(), "lockstep-pykit-"));
+            return { root, floor: stagePythonKit(opts.files, root) };
+          })();
+          got = await runPyFence(fence.body, pythonKit.root, pythonKit.floor, env);
+        } else {
+          got = await runTsFence(fence.body, opts.files["sdk.ts"] ?? "", opts.files["package.json"] ?? "{}", cwd, env);
+        }
+        if (jsonEqual(got, expected)) {
+          examples.push({ lang: fence.lang, status: "pass", detail: "ok" });
+        } else {
+          examples.push({
+            lang: fence.lang,
+            status: "fail",
+            detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
+          });
+        }
+      } catch (error) {
         examples.push({
           lang: fence.lang,
           status: "fail",
-          detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
+          detail: error instanceof Error ? error.message : String(error),
         });
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
       }
-    } catch (error) {
-      examples.push({
-        lang: fence.lang,
-        status: "fail",
-        detail: error instanceof Error ? error.message : String(error),
-      });
     }
+  } finally {
+    if (pythonKit) rmSync(pythonKit.root, { recursive: true, force: true });
   }
   const runnable = examples.filter((row) => row.status === "pass").length;
   const unrunnable = examples.filter((row) => row.status === "unrunnable").length;
@@ -322,7 +363,7 @@ export async function runDocsSuite(opts?: { root?: string; specs?: { id: string;
   const body = [
     "# Executable docs",
     "",
-    "Claim 4. Generated README examples compile, run against the reference server, and match the documented JSON.",
+    "Sampled check 4. Generated README examples compile, run against the reference server, and match the documented JSON.",
     "",
     "| Spec | runnable | unrunnable | failed |",
     "| --- | ---: | ---: | ---: |",

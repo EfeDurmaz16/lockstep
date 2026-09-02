@@ -1,5 +1,4 @@
 import { operationForRef } from "./ir.js";
-import { dirname } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
@@ -69,6 +68,29 @@ export interface ScenarioRun {
 export function parseScenarioDoc(text: string): ScenarioDoc {
   const raw = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as ScenarioDoc;
   if (!raw || !Array.isArray(raw.scenarios)) throw new Error("scenario file needs a scenarios array");
+  const scenarioIds = new Set<string>();
+  for (const scenario of raw.scenarios) {
+    if (!scenario || typeof scenario.name !== "string" || !scenario.name.trim()) {
+      throw new Error("every scenario needs a nonempty name string");
+    }
+    if (!Array.isArray(scenario.steps)) throw new Error(`scenario ${scenario.name} needs a steps array`);
+    if (scenario.id !== undefined) {
+      if (typeof scenario.id !== "string" || !scenario.id.trim()) {
+        throw new Error(`scenario ${scenario.name} id must be a nonempty string`);
+      }
+      if (scenarioIds.has(scenario.id)) throw new Error(`duplicate scenario id ${scenario.id}`);
+      scenarioIds.add(scenario.id);
+    }
+    const stepIds = new Set<string>();
+    for (const step of scenario.steps) {
+      if (!step || step.id === undefined) continue;
+      if (typeof step.id !== "string" || !step.id.trim()) {
+        throw new Error(`scenario ${scenario.name} step id must be a nonempty string`);
+      }
+      if (stepIds.has(step.id)) throw new Error(`duplicate step id ${step.id} in scenario ${scenario.name}`);
+      stepIds.add(step.id);
+    }
+  }
   return raw;
 }
 
@@ -205,7 +227,7 @@ export async function executeScenario(
       pythonRuntime: client.pythonRuntime,
       pythonPath: client.language === "py"
         ? client.provenance?.ecosystem === "pypi"
-          ? dirname(client.provenance.artifact)
+          ? client.provenance.artifact
           : client.provenance?.ecosystem === "local"
             ? client.provenance.artifact
             : undefined
