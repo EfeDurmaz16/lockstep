@@ -216,6 +216,13 @@ export function writeTrustFolder(out: string, report: TrustReport, token?: strin
     `GET probes: ${safe.probed.length}`,
     `Spec-vs-wire findings: ${safe.findings.length}`,
     "",
+    ...(safe.waivedOmissions?.length
+      ? [
+        "Waived omissions, named by overlay waiveOmissions. Trust ran without them:",
+        ...safe.waivedOmissions.map((row) => `- ${row}`),
+        "",
+      ]
+      : []),
     "This folder is for the integrator. It does not require an account.",
     "Only GET was sent. Tokens are not written here.",
     "",
@@ -251,6 +258,7 @@ function renderTrustHtml(report: TrustReport): string {
   const probes = report.probed
     .map((row) => `<tr><td>GET</td><td>${escape(row.path)}</td><td>${row.status ?? ""}</td><td>${row.ok ? "ok" : "fail"}</td></tr>`)
     .join("");
+  const waived = (report.waivedOmissions ?? []).map((row) => `<li>${escape(row)}</li>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -271,6 +279,7 @@ function renderTrustHtml(report: TrustReport): string {
     <h1>${escape(report.name)}</h1>
     <p>${escape(report.verdict)}</p>
     <p class="muted">${escape(report.baseUrl)} · GET only · tokens are not written</p>
+    ${waived ? `<h2>Waived omissions</h2><p class="muted">Named by overlay waiveOmissions. Trust ran without them.</p><ul>${waived}</ul>` : ""}
     <h2>Probes</h2>
     <table><thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Result</th></tr></thead><tbody>${probes}</tbody></table>
     <h2>Spec vs wire</h2>

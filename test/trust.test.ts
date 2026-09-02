@@ -54,6 +54,11 @@ paths:
         "GET /jobs - success response range 2XX is not supported; exact success status required",
       ]);
       expect(formatTrust(waived)).toContain("waived GET /jobs");
+      const out = mkdtempSync(join(tmpdir(), "lockstep-trust-waived-"));
+      writeTrustFolder(out, waived);
+      for (const file of ["VERDICT.md", "README.md", "report.html"]) {
+        expect(readFileSync(join(out, file), "utf8")).toContain("GET /jobs - success response range 2XX");
+      }
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
     }
