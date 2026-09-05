@@ -42,7 +42,15 @@ function typeFromNode(node: ts.TypeNode | undefined): Pick<PublishedField, "null
   if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) {
     return { nullable: false, literals: [node.literal.text], kind: "string" };
   }
+  // `null` inside a union is a LiteralTypeNode whose literal is the NullKeyword,
+  // never a bare NullKeyword type node. Reading only the bare form made every
+  // `T | null` field parse as non-nullable, so the null_forbidden check fired on
+  // fields the SDK had declared nullable all along.
+  if (ts.isLiteralTypeNode(node) && node.literal.kind === ts.SyntaxKind.NullKeyword) {
+    return { nullable: true, kind: "any" };
+  }
   if (node.kind === ts.SyntaxKind.NullKeyword) return { nullable: true, kind: "any" };
+  if (node.kind === ts.SyntaxKind.UndefinedKeyword) return { nullable: false, kind: "any" };
   if (node.kind === ts.SyntaxKind.NeverKeyword) return { nullable: false, kind: "never" };
   if (node.kind === ts.SyntaxKind.StringKeyword) return { nullable: false, kind: "string" };
   if (node.kind === ts.SyntaxKind.NumberKeyword) return { nullable: false, kind: "number" };

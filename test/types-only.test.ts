@@ -168,6 +168,71 @@ describe("types-only compare", () => {
   });
 });
 
+/** The lies fixture declares no nullable field, so nothing pinned the silent
+ *  direction: a field the SDK already declares as `T | null` must produce no
+ *  finding when the wire sends null. `null` inside a union is a LiteralTypeNode
+ *  whose literal is the NullKeyword, so reading only the bare NullKeyword made
+ *  every nullable field parse as non-nullable. Against pokenode-ts and the live
+ *  PokeAPI that turned four correctly declared fields into four false findings. */
+const NULLABLE_DTS = `
+export interface Move {
+  id: number;
+  effect_chance: number | null;
+  name: string | null | undefined;
+  parent: Move | null;
+  tags: string[] | null;
+  kind: "physical" | "special" | null;
+}
+`;
+
+describe("declared nullable fields stay silent", () => {
+  const move = parsePublishedTypes(NULLABLE_DTS, "poke.d.ts").find((item) => item.name === "Move");
+
+  it("parses every union spelling of null as nullable", () => {
+    if (!move) throw new Error("Move missing");
+    const nullable = Object.fromEntries(move.fields.map((field) => [field.name, field.nullable]));
+    expect(nullable).toEqual({
+      id: false,
+      effect_chance: true,
+      name: true,
+      parent: true,
+      tags: true,
+      kind: true,
+    });
+  });
+
+  it("keeps the non-null part of the union as the declared kind", () => {
+    if (!move) throw new Error("Move missing");
+    const kinds = Object.fromEntries(move.fields.map((field) => [field.name, field.kind]));
+    expect(kinds).toMatchObject({ effect_chance: "number", name: "string", parent: "object", tags: "array" });
+  });
+
+  it("reports nothing when the wire sends null for a declared nullable field", async () => {
+    if (!move) throw new Error("Move missing");
+    const server = await serve({
+      "/moves": { id: 1, effect_chance: null, name: null, parent: null, tags: null, kind: null },
+    });
+    try {
+      const wire = await fetch(`${server.url}/moves`).then((res) => res.json());
+      expect(compareTypeToWire(move, wire)).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("still reports a null the SDK forbids", async () => {
+    if (!move) throw new Error("Move missing");
+    const server = await serve({ "/moves": { id: null, effect_chance: null, name: null, parent: null, tags: null, kind: null } });
+    try {
+      const wire = await fetch(`${server.url}/moves`).then((res) => res.json());
+      const findings = compareTypeToWire(move, wire);
+      expect(findings.map((item) => [item.kind, item.field])).toEqual([["null_forbidden", "id"]]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
 describe("detection headline", () => {
   it("recomputes M1 from the first 70 incidents", () => {
     const incidents = JSON.parse(readFileSync(resolve("experiments/research/incidents.json"), "utf8")) as Array<{

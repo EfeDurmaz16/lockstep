@@ -157,6 +157,8 @@ const VALUE_FLAGS = new Set([
   "--validator",
   "--blind-bundle",
   "--source-root",
+  "--type",
+  "--url",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -165,7 +167,7 @@ const BOOLEAN_FLAGS = new Set([
   "--accept-all", "--all", "--baseline", "--claims-max-ops", "--demo", "--fail-on-predicted",
   "--force", "--help", "--house", "--json", "--matrix", "--no-docker", "--no-generator",
   "--no-house", "--no-install", "--no-sanitize", "--observe", "--proposals", "--python",
-  "--python-lie", "--review", "--sanitize", "--skip-runtime", "--type",
+  "--python-lie", "--review", "--sanitize", "--skip-runtime",
   "--live", "--npm", "--pypi",
   "--initial-release",
   "--update-lock",
