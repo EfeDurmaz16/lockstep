@@ -1,0 +1,99 @@
+openapi: 3.1.2
+info:
+  title: Resend
+  version: 1.5.1
+  description: "Trimmed from resend/resend-openapi main (2026-11-17) for Lockstep
+    tests: 2 of 142 paths."
+servers:
+  - url: https://api.resend.com
+security:
+  - bearerAuth: []
+paths:
+  /emails:
+    post:
+      operationId: emails/send
+      tags:
+        - Emails
+      summary: Send an email
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: A unique identifier for the request to ensure emails are only sent
+            once. [Learn
+            more](https://resend.com/docs/dashboard/emails/idempotency-keys)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendEmailRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendEmailResponse"
+    get:
+      operationId: emails/list
+      tags:
+        - Emails
+      summary: Retrieve a list of emails
+      parameters:
+        - $ref: "#/components/parameters/PaginationLimit"
+        - $ref: "#/components/parameters/PaginationAfter"
+        - $ref: "#/components/parameters/PaginationBefore"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListEmailsResponse"
+  /emails/{email_id}:
+    get:
+      operationId: emails/get
+      tags:
+        - Emails
+      summary: Retrieve a single email
+      parameters:
+        - name: email_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the email.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Email"
+    patch:
+      operationId: emails/update
+      tags:
+        - Emails
+      summary: Update a single email
+      parameters:
+        - name: email_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the email.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateEmailOptions"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
