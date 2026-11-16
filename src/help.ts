@@ -121,7 +121,7 @@ Writes lockstep.lock and regenerates only when at least one unit is
 accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
-  check: `lockstep check [spec] [--limit N]
+  check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--json]
 lockstep check [spec] --against <url> [--limit N] [--token T] [--header 'K: V']
 lockstep check [spec] --emulate <service> [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
@@ -132,6 +132,19 @@ and runs four sampled checks: generated SDKs equal HTTP for proposed
 runnable scenarios, selected CLI --json calls equal the SDK, selected
 direct mcp.ts dispatch calls equal the SDK, and the generated README
 examples block runs. It does not read generate.out or its lockfile.
+
+Coverage: the claims run on every operation the compiler modeled. Each
+declared operation gets one status: proven (three languages matched HTTP
+in a scenario), swept (one synthesized TypeScript call matched HTTP),
+failed, skipped (with the reason), or omitted (declared, not modeled,
+never verified). Omitted operations are listed and fail the run only when
+they exceed --max-omitted, a count or a share of declared operations
+(default 10%). --no-sweep leaves unsampled operations skipped.
+The reference server also validates every request against the raw OpenAPI
+or Swagger document, not the compiled IR: route, credential, required
+parameters, content type, and required JSON, form and multipart fields.
+A kit that drops a body the document requires fails with the cause.
+--json prints the lockstep.check/v2 result with per-operation status.
 
 --against probes every parameter-free GET and seeded GET-by-id calls, then
 compares generated TypeScript, sync Python, and async Python with an

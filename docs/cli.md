@@ -15,6 +15,9 @@ pnpm lockstep help --all
 | `polish` | Prose-only docs into `lockstep.lock` |
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |
 | `check` | Regenerate fresh temporary surfaces, then run sampled client, CLI, direct `mcp.ts`, and README-example checks against a local reference server |
+| `check --max-omitted <n\|n%>` | Fail only when unwaived omitted operations exceed a count or a share of declared operations. Default `10%`. `0` restores the strict gate |
+| `check --no-sweep` | Do not exercise the modeled operations no sampled scenario reached; they are reported as skipped |
+| `check --json` | Print the `lockstep.check/v2` result: coverage counts, claims, oracle violations, and one row per declared operation |
 | `check --against <url>` | Probe every parameter-free GET, then compare temporary generated clients and, where comparable, the generated reference server with an independent oracle. All-no-status discovery is unreachable; no candidates or reachable zero coverage is inconclusive |
 | `check --emulate <service>` | Same, with the oracle stood up as a loopback fixture from the pinned optional `emulate` peer. Measures generator compatibility, not vendor truth |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |

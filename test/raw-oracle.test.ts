@@ -66,8 +66,9 @@ const OAS3 = {
         responses: { "200": { description: "ok" } },
       },
     },
-    "/orders/{id}": { get: { operationId: "getOrder", responses: { "200": { description: "ok" } } } },
+    // Declared before the template on purpose: a "last match wins" router would pick getOrder.
     "/orders/export": { get: { operationId: "exportOrders", security: [], responses: { "200": { description: "ok" } } } },
+    "/orders/{id}": { get: { operationId: "getOrder", responses: { "200": { description: "ok" } } } },
     "/pay": {
       post: {
         operationId: "pay",
