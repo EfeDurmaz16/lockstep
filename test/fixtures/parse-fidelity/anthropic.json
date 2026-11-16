@@ -1,0 +1,372 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Anthropic API",
+    "version": "undefined",
+    "description": "Trimmed from the public Anthropic API spec for a Lockstep parser test. Request parameters, security and body content types are verbatim; schemas are cut to one level and responses are stubbed."
+  },
+  "servers": [
+    {
+      "url": "https://api.anthropic.com"
+    }
+  ],
+  "paths": {
+    "/v1/messages": {
+      "post": {
+        "operationId": "messages_post",
+        "summary": "Create a Message",
+        "parameters": [
+          {
+            "name": "anthropic-version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-Version"
+            }
+          },
+          {
+            "name": "anthropic-user-profile-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-User-Profile-Id",
+              "x-stainless-param": "user_profile_id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "messages",
+                  "max_tokens"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "model": {},
+                  "messages": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "cache_control": {},
+                  "container": {},
+                  "inference_geo": {},
+                  "max_tokens": {
+                    "type": "integer"
+                  },
+                  "metadata": {
+                    "type": "object"
+                  },
+                  "output_config": {
+                    "type": "object"
+                  },
+                  "service_tier": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "standard_only"
+                    ]
+                  },
+                  "stop_sequences": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "stream": {
+                    "type": "boolean"
+                  },
+                  "system": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages?beta=true": {
+      "post": {
+        "operationId": "beta_messages_post",
+        "summary": "Create a Message",
+        "parameters": [
+          {
+            "name": "anthropic-beta",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "items": {
+                "type": "string"
+              },
+              "title": "Anthropic-Beta",
+              "x-stainless-override-schema": {
+                "x-stainless-param": "betas",
+                "x-stainless-extend-default": true,
+                "type": "array",
+                "description": "Optional header to specify the beta version(s) you want to use.",
+                "items": {}
+              }
+            }
+          },
+          {
+            "name": "anthropic-version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-Version"
+            }
+          },
+          {
+            "name": "anthropic-user-profile-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-User-Profile-Id",
+              "x-stainless-param": "user_profile_id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "messages",
+                  "max_tokens"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "model": {},
+                  "messages": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "cache_control": {},
+                  "container": {},
+                  "context_management": {},
+                  "diagnostics": {},
+                  "fallback_credit_token": {},
+                  "fallbacks": {},
+                  "inference_geo": {},
+                  "max_tokens": {
+                    "type": "integer"
+                  },
+                  "mcp_servers": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "metadata": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages/count_tokens": {
+      "post": {
+        "operationId": "messages_count_tokens_post",
+        "summary": "Count tokens in a Message",
+        "parameters": [
+          {
+            "name": "anthropic-version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-Version"
+            }
+          },
+          {
+            "name": "anthropic-user-profile-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-User-Profile-Id",
+              "x-stainless-param": "user_profile_id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "messages",
+                  "model"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "cache_control": {},
+                  "messages": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "model": {},
+                  "output_config": {
+                    "type": "object"
+                  },
+                  "system": {},
+                  "thinking": {},
+                  "tool_choice": {},
+                  "tools": {
+                    "type": "array",
+                    "items": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages/count_tokens?beta=true": {
+      "post": {
+        "operationId": "beta_messages_count_tokens_post",
+        "summary": "Count tokens in a Message",
+        "parameters": [
+          {
+            "name": "anthropic-beta",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "items": {
+                "type": "string"
+              },
+              "title": "Anthropic-Beta",
+              "x-stainless-override-schema": {
+                "x-stainless-param": "betas",
+                "x-stainless-extend-default": true,
+                "type": "array",
+                "description": "Optional header to specify the beta version(s) you want to use.",
+                "items": {}
+              }
+            }
+          },
+          {
+            "name": "anthropic-version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-Version"
+            }
+          },
+          {
+            "name": "anthropic-user-profile-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "title": "Anthropic-User-Profile-Id",
+              "x-stainless-param": "user_profile_id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "messages",
+                  "model"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "cache_control": {},
+                  "context_management": {},
+                  "mcp_servers": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "messages": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "model": {},
+                  "output_config": {
+                    "type": "object"
+                  },
+                  "output_format": {},
+                  "speed": {},
+                  "system": {},
+                  "thinking": {},
+                  "tool_choice": {},
+                  "tools": {
+                    "type": "array",
+                    "items": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

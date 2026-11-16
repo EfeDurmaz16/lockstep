@@ -129,7 +129,7 @@ describe("form-urlencoded request bodies", () => {
     // A content-type the emitters cannot marshal is still dropped, never sent as JSON.
     const raw = parseOpenApi("raw", RAW_SPEC);
     expect(operationsOf(raw)).toHaveLength(0);
-    expect(raw.omitted).toEqual([
+    expect(raw.omitted).toMatchObject([
       { method: "post", path: "/raw", reason: "request body content-type application/octet-stream is not supported" },
     ]);
   });

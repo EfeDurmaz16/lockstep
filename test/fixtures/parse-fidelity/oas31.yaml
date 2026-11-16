@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info: { title: Notes31, version: 1.0.0 }
+servers: [{ url: https://api.notes.test/v1 }]
+components:
+  schemas:
+    Note:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        body: { type: [string, "null"] }
+        priority: { type: [integer, string] }
+        score: { type: [number, boolean, "null"] }
+        point: { type: array, prefixItems: [{ type: number }, { type: number }] }
+        range: { type: array, prefixItems: [{ type: string }, { type: integer }], items: { type: boolean } }
+        meta: { type: object, additionalProperties: false, patternProperties: { "^x-": { type: string } } }
+        thumbnail: { type: string, contentEncoding: base64, contentMediaType: image/png }
+        settings: { type: string, contentMediaType: application/json }
+        owner: { $ref: "#/components/schemas/Owner", nullable: true }
+    Owner:
+      type: object
+      properties:
+        name: { type: string }
+paths:
+  /notes/{id}:
+    get:
+      operationId: getNote
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } }
+  /notes/{id}/attachments:
+    post:
+      operationId: uploadAttachment
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+                raw: { contentMediaType: application/pdf }
+      responses: { "201": { description: ok } }

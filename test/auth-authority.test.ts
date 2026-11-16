@@ -162,34 +162,34 @@ describe("OpenAPI auth authority", () => {
     expect(allUnsupported.auth).toBe("none");
   });
 
-  it("fails closed for malformed, unknown, and unsupported required security", () => {
-    expect(() => parseOpenApi("bad.json", minimalDoc({ security: { bearer: [] } }))).toThrow(
-      /security must be an array/,
-    );
-    expect(() => parseOpenApi("bad.json", minimalDoc({ security: ["bearer"] }))).toThrow(
-      /security alternative 1 must be an object/,
-    );
-    expect(() => parseOpenApi("bad.json", minimalDoc({ security: [{ missing: [] }] }))).toThrow(
-      /unknown scheme missing/,
-    );
-    expect(() =>
-      parseOpenApi(
-        "bad.json",
-        minimalDoc({
-          components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
-          security: [{ bearer: ["read", 7] }],
-        }),
-      ),
-    ).toThrow(/scopes must be strings/);
-    expect(() =>
-      parseOpenApi(
-        "bad.json",
-        minimalDoc({
-          components: { securitySchemes: { digest: { type: "http", scheme: "digest" } } },
-          security: [{ digest: [] }],
-        }),
-      ),
-    ).toThrow(/scheme digest is not supported/);
+  it("names malformed, unknown, and unsupported security instead of refusing the spec", () => {
+    const degradedOf = (extra: Record<string, unknown>) => {
+      const ir = parseOpenApi("bad.json", minimalDoc(extra));
+      expect(operation(ir, "getItems").id).toBe("getItems");
+      return { ir, rows: (ir.degraded ?? []).filter((row) => row.construct?.startsWith("auth.")) };
+    };
+
+    const notArray = degradedOf({ security: { bearer: [] } });
+    expect(notArray.rows).toMatchObject([{ construct: "auth.unusable", pointer: "#/security", severity: "degraded" }]);
+    expect(notArray.rows[0]?.reason).toMatch(/security is not an array; read as not declared/);
+    expect(notArray.ir.authRequirements).toEqual([]);
+
+    expect(degradedOf({ security: ["bearer"] }).rows[0]?.reason).toMatch(/security alternative 1 is not an object/);
+    expect(degradedOf({ security: [{ missing: [] }] }).rows[0]?.reason).toMatch(/scheme missing is not declared/);
+
+    const badScopes = degradedOf({
+      components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+      security: [{ bearer: ["read", 7] }],
+    });
+    expect(badScopes.rows).toMatchObject([{ construct: "auth.scopes" }]);
+    expect(badScopes.ir.authRequirements).toEqual([{ schemes: [{ name: "bearer", scopes: ["read"] }] }]);
+
+    const digest = degradedOf({
+      components: { securitySchemes: { digest: { type: "http", scheme: "digest" } } },
+      security: [{ digest: [] }],
+    });
+    expect(digest.rows[0]?.reason).toMatch(/scheme digest is not supported \(digest\)/);
+    expect(digest.ir.auth).toBe("none");
   });
 
   it("resolves referenced security scheme declarations", () => {

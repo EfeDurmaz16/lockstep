@@ -1,0 +1,381 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenAI API",
+    "version": "2.3.0",
+    "description": "Trimmed from the public OpenAI API spec for a Lockstep parser test. Request parameters, security and body content types are verbatim; schemas are cut to one level and responses are stubbed."
+  },
+  "servers": [
+    {
+      "url": "https://api.openai.com/v1"
+    }
+  ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "AdminApiKeyAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/responses": {
+      "post": {
+        "operationId": "createResponse",
+        "tags": [
+          "Responses"
+        ],
+        "summary": "Creates a model response. Provide [text](/docs/guides/text) or\n[image](/docs/guides/images) inputs to generate [text](/docs/guides/text)\nor [JSON](/docs/guides/structured-outputs) outputs. Have the model call\nyour own [custom code](/docs/guides/function-calling) or use built-in\n[tools](/docs/guides/tools) like [web search](/docs/guides/tools-web-search)\nor [file search](/docs/guides/tools-file-search) to use your own data\nas input for the model's response.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "metadata": {},
+                  "top_logprobs": {
+                    "type": "integer"
+                  },
+                  "temperature": {},
+                  "top_p": {},
+                  "user": {
+                    "type": "string"
+                  },
+                  "safety_identifier": {},
+                  "prompt_cache_key": {},
+                  "prompt_cache_retention": {},
+                  "prompt_cache_options": {
+                    "type": "object"
+                  },
+                  "previous_response_id": {},
+                  "model": {},
+                  "background": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses?beta=true": {
+      "post": {
+        "operationId": "beta_createResponse",
+        "tags": [
+          "Responses"
+        ],
+        "summary": "Creates a model response. Provide [text](/docs/guides/text) or\n[image](/docs/guides/images) inputs to generate [text](/docs/guides/text)\nor [JSON](/docs/guides/structured-outputs) outputs. Have the model call\nyour own [custom code](/docs/guides/function-calling) or use built-in\n[tools](/docs/guides/tools) like [web search](/docs/guides/tools-web-search)\nor [file search](/docs/guides/tools-file-search) to use your own data\nas input for the model's response.\n",
+        "parameters": [
+          {
+            "name": "openai-beta",
+            "in": "header",
+            "required": false,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "x-stainless-param": "betas",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "responses_multi_agent=v1"
+                ]
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "metadata": {},
+                  "top_logprobs": {
+                    "type": "integer"
+                  },
+                  "temperature": {},
+                  "top_p": {},
+                  "user": {
+                    "type": "string"
+                  },
+                  "safety_identifier": {},
+                  "prompt_cache_key": {},
+                  "prompt_cache_retention": {},
+                  "prompt_cache_options": {
+                    "type": "object"
+                  },
+                  "previous_response_id": {},
+                  "model": {},
+                  "background": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/{response_id}": {
+      "get": {
+        "operationId": "getResponse",
+        "tags": [
+          "Responses"
+        ],
+        "summary": "Retrieves a model response with the given ID.\n",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "resp_677efb5139a88190b512bc3fef8e535d"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          {
+            "in": "query",
+            "name": "stream",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_obfuscation",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteResponse",
+        "tags": [
+          "Responses"
+        ],
+        "summary": "Deletes a model response with the given ID.\n",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "resp_677efb5139a88190b512bc3fef8e535d"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/responses/{response_id}?beta=true": {
+      "get": {
+        "operationId": "beta_getResponse",
+        "tags": [
+          "Responses"
+        ],
+        "summary": "Retrieves a model response with the given ID.\n",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "resp_677efb5139a88190b512bc3fef8e535d"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          {
+            "in": "query",
+            "name": "stream",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_obfuscation",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "openai-beta",
+            "in": "header",
+            "required": false,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "x-stainless-param": "betas",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "responses_multi_agent=v1"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "beta_deleteResponse",
+        "tags": [
+          "Responses"
+        ],
+        "summary": "Deletes a model response with the given ID.\n",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "resp_677efb5139a88190b512bc3fef8e535d"
+            }
+          },
+          {
+            "name": "openai-beta",
+            "in": "header",
+            "required": false,
+            "style": "simple",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "x-stainless-param": "betas",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "responses_multi_agent=v1"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

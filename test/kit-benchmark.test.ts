@@ -56,7 +56,7 @@ paths:
     );
     expect(ir.omitted).toHaveLength(2);
     const sliced = sliceIr(ir, ["widgets"], 4);
-    expect(sliced.omitted).toEqual([
+    expect(sliced.omitted).toMatchObject([
       { method: "post", path: "/widgets", reason: "request body content-type application/xml is not supported" },
     ]);
   });

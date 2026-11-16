@@ -97,7 +97,7 @@ describe("OpenAPI success responses", () => {
     ]) {
       const ir = irForResponses(responses);
       expect(ir.resources.flatMap((resource) => resource.operations)).toEqual([]);
-      expect(ir.omitted).toEqual([{ method: "post", path: "/jobs", reason }]);
+      expect(ir.omitted).toMatchObject([{ method: "post", path: "/jobs", reason }]);
       expect(formatInspect(ir)).toContain(`POST /jobs - ${reason}`);
       expect(generateSurfaces(ir).files["README.md"]).toContain(`POST /jobs - ${reason}`);
     }

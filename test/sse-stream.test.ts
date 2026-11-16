@@ -572,14 +572,19 @@ const getBodySpec = JSON.stringify({
 });
 
 describe("SSE request contracts", () => {
-  it("rejects a GET stream request body instead of silently dropping it", () => {
+  it("keeps a GET stream whose optional body cannot be sent, and names the dropped body", () => {
     const getBodyIr = parseOpenApi("get-body.json", getBodySpec);
-    expect(getBodyIr.resources).toEqual([]);
-    expect(getBodyIr.omitted).toEqual([
+    const [op] = getBodyIr.resources.flatMap((resource) => resource.operations);
+    expect(op?.id).toBe("streamTicks");
+    expect(op?.body).toBeUndefined();
+    expect(getBodyIr.omitted).toBeUndefined();
+    expect(getBodyIr.degraded).toMatchObject([
       {
         method: "get",
         path: "/ticks/stream",
-        reason: "GET request body is not supported by generated transports",
+        construct: "operation.getBody",
+        severity: "degraded",
+        pointer: "#/paths/~1ticks~1stream/get/requestBody",
       },
     ]);
   });

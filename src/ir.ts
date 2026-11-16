@@ -78,6 +78,12 @@ export interface Param {
   description?: string;
   example?: string | number | boolean;
   default?: string | number | boolean;
+  /**
+   * The declared array serialization when it is not one key per item. Recorded
+   * so a transport can honor it; until one does, parse also names it in
+   * `ApiIR.degraded`.
+   */
+  arrayFormat?: ArrayFormat;
 }
 
 export type PaginationStyle = "cursor" | "page" | "offset";
@@ -157,6 +163,8 @@ export interface Operation {
    * alternative are AND. An empty array means this operation requires no auth.
    */
   authRequirements?: AuthRequirement[];
+  /** Present when this operation is a named variant of another (a beta twin of a GA route). */
+  variant?: OperationVariant;
 }
 
 export interface Resource {
@@ -277,12 +285,46 @@ export interface AuthRequirement {
   schemes: AuthRequirementScheme[];
 }
 
-/** A path item entry the compiler refused. Parse records it so no operation is dropped in silence. */
+/**
+ * How much of the spec an omission costs.
+ * `operation`: a declared operation or path item is not in the kit at all.
+ * `degraded`: the operation or schema is in the kit, but part of what the spec
+ *   says is not carried (a wider type, an auth scheme that is not sent, an
+ *   array style the transport does not write).
+ * `info`: a value constraint or a piece of metadata no generated surface reads.
+ */
+export type OmissionSeverity = "operation" | "degraded" | "info";
+
+/**
+ * One thing the spec declares that the compiler does not model. Parse records
+ * every one so nothing is dropped in silence. `ApiIR.omitted` holds the
+ * `operation` rows; `ApiIR.degraded` holds the rest.
+ */
 export interface Omission {
+  /** The spec path the row belongs to, or the JSON pointer when it sits outside `paths`. */
   path: string;
   method?: string;
   reason: string;
+  /** JSON pointer (RFC 6901, `#/...`) to the construct in the source document, after local `$ref` files are inlined. */
+  pointer?: string;
+  /** Stable machine name of the construct, such as `schema.prefixItems` or `auth.unknownScheme`. */
+  construct?: string;
+  /** Absent on rows written before severities existed; read as `operation`. */
+  severity?: OmissionSeverity;
+  /** Set on an aggregated row: how many times the construct occurs. `pointer` names the first. */
+  count?: number;
 }
+
+/** A named variant of another operation: same method and wire path, told apart by a constant in the path's own query string. */
+export interface OperationVariant {
+  /** The id of the operation this one is a variant of. */
+  of: string;
+  /** The variant's name, read from the constant that selects it (`beta` for `?beta=true`). */
+  name: string;
+}
+
+/** How a Swagger 2 `collectionFormat` or an OpenAPI 3 `style`/`explode` pair asks an array parameter to be written. Absent means one key per item. */
+export type ArrayFormat = "csv" | "ssv" | "tsv" | "pipes";
 
 export interface ApiIR {
   name: string;
@@ -299,8 +341,14 @@ export interface ApiIR {
   /** Inbound deliveries. Absent when the spec declares none. */
   webhooks?: WebhookIR;
   schemas: Record<string, Schema>;
-  /** Present only when the spec declared something this compiler will not model. */
+  /** Declared operations and path items that are not in the kit. Present only when there are any. */
   omitted?: Omission[];
+  /**
+   * Constructs the spec declares that the kit carries with less fidelity, or
+   * not at all, while the operation itself is kept. Severity `degraded` or
+   * `info`. Present only when there are any.
+   */
+  degraded?: Omission[];
   source: {
     openapi: string;
     pathCount: number;

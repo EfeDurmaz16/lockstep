@@ -1,0 +1,64 @@
+# One occurrence of every construct in UNMODELED (src/omissions.ts), and nothing else
+# the scan reports. test/omissions.test.ts asserts exactly one row per construct.
+openapi: 3.1.0
+info: { title: Unmodeled, version: "1" }
+servers:
+  - url: https://{region}.api.test                                   # servers.variables
+    variables: { region: { default: eu } }
+  - url: https://backup.api.test                                     # servers.alternates
+components:
+  schemas:
+    Tuple: { type: array, prefixItems: [{ type: string }] }          # schema.prefixItems
+    Patterned: { type: object, patternProperties: { "^x-": { type: string } } }   # schema.patternProperties
+    Map: { type: object, additionalProperties: { type: string } }    # schema.additionalPropertiesType
+    Level: { type: integer, enum: [1, 2, 3] }                        # schema.numericEnum
+    NotString: { not: { type: string } }                             # schema.not
+    Conditional: { type: object, if: { required: [a] }, then: { required: [b] } }   # schema.conditional
+    Dependent: { type: object, dependentRequired: { a: [b] } }       # schema.dependent
+    Keys: { type: object, propertyNames: { type: string } }          # schema.propertyNames
+    Contains: { type: array, contains: { type: string } }            # schema.contains
+    Sealed: { type: object, unevaluatedProperties: false }           # schema.unevaluated
+    Dynamic: { $dynamicRef: "#node" }                                # schema.dynamicRef
+    Sibling: { $ref: "#/components/schemas/Sealed", required: [a] }  # schema.refSiblings
+    Bounded: { type: string, maxLength: 8 }                          # schema.constraints
+    Big: { type: integer, format: int64 }                            # schema.integerFormat
+    Stamp: { type: object, properties: { at: { type: string, readOnly: true } } }   # schema.readWriteOnly
+    Xml: { type: object, xml: { name: note } }                       # schema.xml
+    Remote: { $ref: "https://specs.example.test/remote.yaml#/R" }    # ref.remote
+    File: { $ref: "./missing.yaml#/M" }                              # ref.file
+    Dangling: { $ref: "#/components/schemas/Nowhere" }               # ref.unresolved
+  parameters:
+    Where: { name: filter, in: querystring, schema: { type: string } }            # parameter.in
+    Unnamed: { in: query, schema: { type: string } }                              # parameter.unnamed
+    Json: { name: where, in: query, content: { application/json: { schema: { type: object } } } }   # parameter.content
+    Deep: { name: created, in: query, style: deepObject, explode: true, schema: { type: object } }  # parameter.style
+    Csv: { name: ids, in: query, explode: false, schema: { type: array, items: { type: string } } } # parameter.arrayFormat
+paths:
+  /things:
+    post:
+      operationId: createThing
+      servers: [{ url: https://upload.api.test }]                    # operation.servers
+      callbacks:                                                     # operation.callbacks
+        done: { "{$request.body#/url}": { post: { responses: { "200": { description: ok } } } } }
+      requestBody:
+        content:                                                     # requestBody.alternateContent
+          application/json: { schema: { type: object } }
+          multipart/form-data:
+            schema: { type: object }
+            encoding: { file: { contentType: image/png } }           # media.encoding
+      responses:                                                     # response.alternateSuccess
+        "200":
+          description: ok
+          headers: { X-Rate: { schema: { type: string } } }          # response.headers
+          links: { self: { operationId: createThing } }              # response.links
+          content: { application/json: { schema: { type: object } } }
+        "201":
+          description: created
+          content: { application/json: { schema: { type: object } } }
+  /lines:
+    get:
+      operationId: listLines
+      responses:
+        "200":
+          description: ok
+          content: { application/jsonl: { itemSchema: { type: object } } }       # media.itemSchema

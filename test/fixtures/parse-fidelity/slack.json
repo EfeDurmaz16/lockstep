@@ -1,0 +1,277 @@
+{
+  "swagger": "2.0",
+  "host": "slack.com",
+  "basePath": "/api",
+  "schemes": [
+    "https"
+  ],
+  "info": {
+    "title": "Slack Web API",
+    "version": "1.7.0",
+    "description": "Trimmed from the public Slack Web API spec for a Lockstep parser test. Request parameters, security and body content types are verbatim; schemas are cut to one level and responses are stubbed."
+  },
+  "securityDefinitions": {
+    "slackAuth": {
+      "authorizationUrl": "https://slack.com/oauth/authorize",
+      "flow": "accessCode",
+      "scopes": {
+        "admin": "",
+        "admin.apps:read": ""
+      },
+      "tokenUrl": "https://slack.com/api/oauth.access",
+      "type": "oauth2"
+    }
+  },
+  "paths": {
+    "/chat.postMessage": {
+      "post": {
+        "operationId": "chat_postMessage",
+        "tags": [
+          "chat"
+        ],
+        "security": [
+          {
+            "slackAuth": [
+              "chat:write:user",
+              "chat:write:bot"
+            ]
+          }
+        ],
+        "consumes": [
+          "application/x-www-form-urlencoded",
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "token",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "as_user",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "attachments",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "blocks",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "channel",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "icon_emoji",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "icon_url",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "link_names",
+            "type": "boolean"
+          },
+          {
+            "in": "formData",
+            "name": "mrkdwn",
+            "type": "boolean"
+          },
+          {
+            "in": "formData",
+            "name": "parse",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "reply_broadcast",
+            "type": "boolean"
+          },
+          {
+            "in": "formData",
+            "name": "text",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "thread_ts",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "unfurl_links",
+            "type": "boolean"
+          },
+          {
+            "in": "formData",
+            "name": "unfurl_media",
+            "type": "boolean"
+          },
+          {
+            "in": "formData",
+            "name": "username",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "schema": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "/files.upload": {
+      "post": {
+        "operationId": "files_upload",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "slackAuth": [
+              "files:write:user"
+            ]
+          }
+        ],
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "formData",
+            "name": "token",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "file",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "content",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "filetype",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "filename",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "initial_comment",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "channels",
+            "type": "string"
+          },
+          {
+            "in": "formData",
+            "name": "thread_ts",
+            "type": "number"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "schema": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "/conversations.list": {
+      "get": {
+        "operationId": "conversations_list",
+        "tags": [
+          "conversations"
+        ],
+        "security": [
+          {
+            "slackAuth": [
+              "channels:read",
+              "groups:read",
+              "im:read",
+              "mpim:read"
+            ]
+          }
+        ],
+        "consumes": [
+          "application/x-www-form-urlencoded"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "name": "exclude_archived",
+            "type": "boolean"
+          },
+          {
+            "in": "query",
+            "name": "types",
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "schema": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  }
+}
