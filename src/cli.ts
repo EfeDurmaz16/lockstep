@@ -28,6 +28,8 @@ import { formatSummary, runCampaign } from "./campaign.js";
 import { formatLabSummary, runGenerationLab } from "./generation-lab.js";
 import { formatSdkQualityReport, runSdkQualityGate } from "./sdk-quality-gate.js";
 import { compareTypeToWire, formatTypeWire, parsePublishedTypes } from "./types-only.js";
+import { parse as parseYaml } from "yaml";
+import { fetchRemoteRefs } from "./remote-refs.js";
 import { runDriftLab } from "./drift.js";
 import { runLiveLab } from "./live.js";
 import { formatAuditHeadline, loadAuditConfig, runAudit } from "./audit.js";
@@ -170,6 +172,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--fetch-refs",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -242,7 +245,31 @@ function parseApiSource(
 ): ApiIR {
   return isGraphqlSource(path)
     ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
-    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature);
+    : parseOpenApi(path, text, options?.overlay, options?.webhookSignature, fetchedRemoteDocs ? { remoteDocs: fetchedRemoteDocs } : undefined);
+}
+
+/** Remote `$ref` documents read once by `--fetch-refs`, before any command parses. Unset means parsing stays offline. */
+let fetchedRemoteDocs: Record<string, unknown> | undefined;
+
+async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
+  const project = projectOf(argv);
+  const candidates = [...positionals(argv), project?.spec, project?.evolve?.before, project?.evolve?.after]
+    .filter((value): value is string => typeof value === "string" && /\.(json|ya?ml|spec)$/i.test(value))
+    .map((value) => resolve(value))
+    .filter((file) => existsSync(file));
+  fetchedRemoteDocs = {};
+  for (const file of new Set(candidates)) {
+    const text = readFileSync(file, "utf8");
+    let doc: unknown;
+    try {
+      doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    } catch {
+      continue;
+    }
+    const result = await fetchRemoteRefs(doc, { refs: project?.overlay?.refs });
+    Object.assign(fetchedRemoteDocs, result.docs);
+    for (const failure of result.failures) process.stderr.write(`remote $ref ${failure.url}: ${failure.reason}\n`);
+  }
 }
 
 function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
@@ -606,6 +633,7 @@ async function main(): Promise<void> {
     return;
   }
   rejectUnknownFlags(command, argv);
+  if (argv.includes("--fetch-refs")) await fetchRemoteDocsFor(argv);
   if (command === "regenerate") {
     const project = projectOf(argv);
     const files = positionals(argv);

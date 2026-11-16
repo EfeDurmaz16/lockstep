@@ -76,6 +76,10 @@ const COMMANDS: Record<string, string> = {
   inspect: `lockstep inspect [spec]
 
 Print resources, operations, and auth from an OpenAPI file or GraphQL SDL.
+Then print what the spec declares and the kit does not carry: operations that
+were omitted, and constructs kept with reduced fidelity, each with a JSON
+pointer into the spec. The full list is in the IR (lockstep analyze --out).
+--fetch-refs reads remote $ref URLs first (https, or http on loopback).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   generate: `lockstep generate [spec] [--out dir] [--mcp code|classic] [--python-lie] [--no-sanitize]
