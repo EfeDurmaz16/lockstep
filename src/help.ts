@@ -195,12 +195,17 @@ Without it, trust reads experiments/adapt/registry.json.
 No accounts. Token from LOCKSTEP_TOKEN only, never written to disk.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir]
+  audit: `lockstep audit [--config lockstep.yaml|audit.json] [--base-url url] [--out dir] [--explain]
 lockstep audit --demo [--out dir]
 
 Compare published clients to live HTTP. Generated replacements stay off
 unless includeGenerated is true.
 Defaults to lockstep.yaml in the current directory.
+
+Named normalization rules waive live-API noise (minted ids, write timestamps,
+Content-Type on bodiless requests). Every waiver is listed in normalization.md.
+--explain prints why each finding has its severity and confidence, and every
+waived difference. The same text is written to EXPLAIN.md.
 
 audit --demo runs the Harbor reference before/after on a local HTTP server
 and writes harbor-before/, harbor-after/, and harbor-demo.html.

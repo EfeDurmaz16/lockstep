@@ -4,6 +4,7 @@ import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
+import { createAuditNormalizer } from "./audit-normalize.js";
 
 const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
 
@@ -192,10 +193,17 @@ function applyDispatchDefaults(ir: ApiIR, step: Step): void {
   }
 }
 
+/** Turns on audit normalization for a live run. `check` leaves it off: it resets its
+ *  reference server between surfaces, so every value must match exactly. */
+export interface AuditNormalizeOption {
+  /** Field names whose values are never printed in cause lines. */
+  hiddenKeys?: string[];
+}
+
 export async function executeScenario(
   ir: ApiIR,
   scenario: Scenario,
-  options: RunOptions & { reset?: () => void | Promise<void> },
+  options: RunOptions & { reset?: () => void | Promise<void>; normalize?: AuditNormalizeOption },
   clients: ClientTarget[],
 ): Promise<ScenarioRun> {
   const bindings: Record<string, unknown> = {};
@@ -260,10 +268,17 @@ export async function executeScenario(
       others.push({ ...row, label: client.label, clientId: client.id });
     }
   }
+  const normalizer = options.normalize
+    ? createAuditNormalizer({
+        ignore: scenario.ignore ?? [],
+        hiddenKeys: options.normalize.hiddenKeys ?? [],
+        secrets: [options.token, ...Object.values(options.credentials ?? {})],
+      })
+    : undefined;
   return {
     scenarioId: scenario.id,
     scenario: scenario.name,
     steps: resolved,
-    report: compare(http, others, ir.schemas, scenario.ignore ?? []),
+    report: compare(http, others, ir.schemas, scenario.ignore ?? [], undefined, normalizer),
   };
 }
