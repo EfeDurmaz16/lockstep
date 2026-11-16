@@ -35,7 +35,8 @@ import { runHarborDemo } from "./harbor-demo.js";
 import { runBakeoff } from "./bakeoff.js";
 import { coverageOf, formatCoverage, proposeScenarios, proposedYaml } from "./propose.js";
 import { diffIr, formatImpact, impactExitCode, observeDiff } from "./impact.js";
-import { formatCheck, runLocalCheck } from "./check.js";
+import { checkJson, formatCheck, runLocalCheck } from "./check.js";
+import { loadRawSpec } from "./raw-oracle.js";
 import { formatOracleCheck, runOracleCheck, withEmulator } from "./oracle-check.js";
 import { startReferenceServer } from "./serve.js";
 import { loadScenarios } from "./audit.js";
@@ -729,9 +730,17 @@ async function main(): Promise<void> {
       process.exitCode = report.ok ? 0 : 1;
       return;
     }
-    const report = await runLocalCheck(ir, { limit, files, waiveOmissions });
+    // The oracle reads the document itself, never the IR: see src/raw-oracle.ts.
+    const report = await runLocalCheck(ir, {
+      limit,
+      files: files ?? generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files,
+      waiveOmissions,
+      rawSpec: loadRawSpec(specFrom(argv, project), project?.overlay),
+      maxOmitted: arg("--max-omitted", argv),
+      sweep: !argv.includes("--no-sweep"),
+    });
     if (argv.includes("--json")) {
-      process.stdout.write(`${JSON.stringify({ ok: report.ok, claims: report.claims, omissions: ir.omitted ?? [], ...(report.waived ? { waived: report.waived } : {}) }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(checkJson(ir, report), null, 2)}\n`);
     } else {
       process.stdout.write(formatCheck(report));
     }
