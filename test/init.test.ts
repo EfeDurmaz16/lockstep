@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -127,4 +127,101 @@ describe("lockstep init", () => {
     expect(yaml).not.toContain("sandbox.example.com");
     assertKitYaml(yaml);
   });
+
+  // cold-start.md B2: resend.yaml sat in the folder and init wrote the Customer stub over it.
+  it("finds a spec in the folder by content, not by the name openapi.yaml", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-resend-"));
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(dir, "resend.yaml"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).toContain("spec: ./resend.yaml");
+    expect(yaml).toContain('name: "Resend"');
+    expect(yaml).toContain('baseUrl: "https://api.resend.com"');
+    expect(yaml).not.toContain("stub: true");
+    expect(existsSync(join(dir, "openapi.yaml"))).toBe(false);
+    expect(result.stub).toBe(false);
+    expect(formatInit(result, dir)).toContain('Found OpenAPI 3.1.2 spec: resend.yaml ("Resend", 4 operations)');
+  });
+
+  it("marks the placeholder as a stub and says it found nothing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-nospec-"));
+    mkdirSync(join(dir, ".git"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(result.stub).toBe(true);
+    expect(yaml).toContain("stub: true");
+    expect(readFileSync(join(dir, "openapi.yaml"), "utf8")).toContain("x-lockstep-stub: true");
+    const text = formatInit(result, dir);
+    expect(text).toContain("No OpenAPI, Swagger, or GraphQL spec found.");
+    expect(text).toContain("refuse the placeholder (exit 2)");
+    expect(text).toContain("lockstep check --allow-stub");
+  });
+
+  it("looks in the usual spec folders", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-specdir-"));
+    mkdirSync(join(dir, "spec"));
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(dir, "spec/public-api.yaml"));
+    initProject(join(dir, "lockstep.yaml"));
+    expect(readFileSync(join(dir, "lockstep.yaml"), "utf8")).toContain("spec: ./spec/public-api.yaml");
+  });
+
+  it("walks up to the git root, and no further", () => {
+    const outer = mkdtempSync(join(tmpdir(), "lockstep-init-outer-"));
+    // A spec above the repository belongs to some other project.
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(outer, "openapi.yaml"));
+    const repo = join(outer, "repo");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    mkdirSync(join(repo, "openapi"));
+    writeFileSync(join(repo, "openapi/swagger.json"), JSON.stringify({ swagger: "2.0", info: { title: "Legacy", version: "1" }, host: "api.legacy.test", basePath: "/v2", schemes: ["https"], paths: { "/a": { get: { responses: { 200: { description: "ok" } } } } } }));
+    const pkg = join(repo, "packages/sdk-check");
+    mkdirSync(pkg, { recursive: true });
+    initProject(join(pkg, "lockstep.yaml"));
+    const yaml = readFileSync(join(pkg, "lockstep.yaml"), "utf8");
+    expect(yaml).toContain("spec: ../../openapi/swagger.json");
+    expect(yaml).toContain('name: "Legacy"');
+    expect(yaml).toContain('baseUrl: "https://api.legacy.test/v2"');
+  });
+
+  it("does not adopt an arbitrary YAML from a parent outside any repository", () => {
+    const parent = mkdtempSync(join(tmpdir(), "lockstep-init-loose-"));
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(parent, "someone-else.yaml"));
+    const dir = join(parent, "app");
+    mkdirSync(dir);
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(true);
+  });
+
+  it("names a Postman collection it cannot read and still writes the stub", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-postman-"));
+    mkdirSync(join(dir, ".git"));
+    copyFileSync(resolve("test/fixtures/formats/postman.json"), join(dir, "notes.postman_collection.json"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(true);
+    const text = formatInit(result, dir);
+    expect(text).toContain("notes.postman_collection.json is a Postman collection v2.1.0");
+    expect(text).toContain("convert the collection to OpenAPI 3");
+  });
+
+  it("skips its own placeholder when init runs again beside a real spec", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-rerun-"));
+    mkdirSync(join(dir, ".git"));
+    initProject(join(dir, "lockstep.yaml"));
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(dir, "resend.yaml"));
+    const again = initProject(join(dir, "lockstep.yaml"), { force: true });
+    expect(again.stub).toBe(false);
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).toContain("spec: ./resend.yaml");
+    expect(yaml).not.toContain("stub: true");
+  });
+
+  it("leaves a relative server URL out of api.baseUrl and says why", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-relative-"));
+    writeFileSync(join(dir, "openapi.json"), JSON.stringify({ openapi: "3.0.3", info: { title: "Rel", version: "1" }, servers: [{ url: "/v1" }], paths: {} }));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).not.toMatch(/^\s+baseUrl:/m);
+    expect(yaml).toContain(`# Fill api.baseUrl: the spec's servers[0].url "/v1" is not an absolute URL.`);
+    expect(formatInit(result, dir)).toContain('baseUrl not set: servers[0].url "/v1" is not an absolute URL');
+  });
 });
+
