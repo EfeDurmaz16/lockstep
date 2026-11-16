@@ -157,6 +157,9 @@ const VALUE_FLAGS = new Set([
   "--validator",
   "--blind-bundle",
   "--source-root",
+  "--docs",
+  "--stale-days",
+  "--title",
 ]);
 
 // Every flag any command reads. A flag outside this set is a typo (--ot for
@@ -170,6 +173,7 @@ const BOOLEAN_FLAGS = new Set([
   "--initial-release",
   "--update-lock",
   "--accept-removals",
+  "--no-registry",
 ]);
 
 function rejectUnknownFlags(command: string, argv: string[]): void {
@@ -606,6 +610,28 @@ async function main(): Promise<void> {
     return;
   }
   rejectUnknownFlags(command, argv);
+  if (command === "routes" || command === "fleet") {
+    const { runRoutes, runFleet } = await import("./routes/command.js");
+    const sources = positionals(argv);
+    if (sources.length === 0) usage(command);
+    const result =
+      command === "routes"
+        ? await runRoutes({ source: sources[0]!, json: argv.includes("--json"), out: arg("--out", argv), language: arg("--language", argv) })
+        : await runFleet({
+            sources,
+            json: argv.includes("--json"),
+            out: arg("--out", argv),
+            docs: arg("--docs", argv),
+            spec: arg("--spec", argv),
+            title: arg("--title", argv),
+            staleDays: arg("--stale-days", argv),
+            registry: !argv.includes("--no-registry"),
+          });
+    process.stderr.write(result.stderr);
+    process.stdout.write(result.stdout);
+    process.exitCode = result.exitCode;
+    return;
+  }
   if (command === "regenerate") {
     const project = projectOf(argv);
     const files = positionals(argv);
