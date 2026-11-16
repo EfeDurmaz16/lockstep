@@ -192,6 +192,8 @@ export interface GenerateOptions {
   lockfile?: Lockfile;
   /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
+  /** Full CHANGELOG.md text. A changelog is history, which the IR cannot derive; `lockstep bump` writes it and generate carries it. */
+  changelog?: string;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -8634,7 +8636,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "adapter.ts": generateAdapterTs(api),
     "adapter.py": generateAdapterPy(api),
     "README.md": generateDocs(api, options?.publish, naming),
-    "CHANGELOG.md": renderChangelog(api, version),
+    "CHANGELOG.md": options?.changelog ?? renderChangelog(api, version),
     ...generateQuickstarts(api, options?.publish, naming),
     ...artifacts,
     "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations }, null, 2)}\n`,

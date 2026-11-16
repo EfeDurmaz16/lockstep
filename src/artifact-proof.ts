@@ -7,6 +7,7 @@ import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces, type GenerateOptions } from "./generate.js";
+import { carriedChangelog } from "./github/bump.js";
 import { parseLockfile } from "./lockfile.js";
 import type { PublishConfig } from "./project.js";
 import { redactString } from "./redact.js";
@@ -294,6 +295,9 @@ function inferredGenerationOptions(dir: string, release: ReleaseManifest, api: A
     specText: readRegularFile(join(dir, sourceName), `${sourceName} authority`).toString("utf8"),
     lockfile,
     mcpMode: /^\s*mcp:\s*classic\s*$/m.test(project) ? "classic" : "code",
+    // A changelog written by lockstep bump is history, not IR output: it is an
+    // input to regeneration. Any other CHANGELOG.md is still regenerated and hashed.
+    changelog: carriedChangelog(dir),
   };
 }
 
