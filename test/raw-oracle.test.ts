@@ -1,0 +1,248 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parse as parseYaml } from "yaml";
+import { describe, expect, it } from "vitest";
+import { compileRawOracle, loadRawSpec, multipartParts, OracleRecorder, type ObservedRequest } from "../src/raw-oracle.js";
+import { parseOpenApi } from "../src/parse.js";
+import { startReferenceServer } from "../src/serve.js";
+
+const swagger = parseYaml(readFileSync(resolve("test/fixtures/swagger2-notes.yaml"), "utf8"));
+
+function request(method: string, url: string, init: { headers?: Record<string, string>; body?: string | Buffer } = {}): ObservedRequest {
+  const parsed = new URL(url, "http://127.0.0.1");
+  return {
+    method,
+    path: parsed.pathname,
+    query: parsed.searchParams,
+    headers: Object.fromEntries(Object.entries(init.headers ?? {}).map(([key, value]) => [key.toLowerCase(), value])),
+    body: typeof init.body === "string" ? Buffer.from(init.body) : init.body ?? Buffer.alloc(0),
+  };
+}
+
+function multipart(parts: Array<{ name: string; filename?: string; content: string }>): { headers: Record<string, string>; body: string } {
+  const boundary = "----lockstepboundary";
+  const body = parts
+    .map((part) => `--${boundary}\r\nContent-Disposition: form-data; name="${part.name}"${part.filename ? `; filename="${part.filename}"` : ""}\r\n\r\n${part.content}\r\n`)
+    .join("") + `--${boundary}--\r\n`;
+  return { headers: { "content-type": `multipart/form-data; boundary=${boundary}` }, body };
+}
+
+const OAS3 = {
+  openapi: "3.0.3",
+  info: { title: "Orders", version: "1" },
+  servers: [{ url: "https://api.example.test/v2" }],
+  components: {
+    securitySchemes: {
+      bearer: { type: "http", scheme: "bearer" },
+      mtls: { type: "mutualTLS" },
+    },
+    schemas: {
+      Order: {
+        type: "object",
+        required: ["id", "customer", "lines"],
+        properties: {
+          id: { type: "string", readOnly: true },
+          customer: { type: "object", required: ["email"], properties: { email: { type: "string" } } },
+          lines: { type: "array", items: { type: "object", required: ["sku"], properties: { sku: { type: "string" } } } },
+        },
+      },
+    },
+  },
+  security: [{ bearer: [] }],
+  paths: {
+    "/orders": {
+      post: {
+        operationId: "createOrder",
+        parameters: [
+          { name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } },
+          { name: "Authorization", in: "header", required: true, schema: { type: "string" } },
+        ],
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Order" } } } },
+        responses: { "201": { description: "ok" } },
+      },
+      get: {
+        operationId: "listOrders",
+        parameters: [{ name: "account", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "ok" } },
+      },
+    },
+    "/orders/{id}": { get: { operationId: "getOrder", responses: { "200": { description: "ok" } } } },
+    "/orders/export": { get: { operationId: "exportOrders", security: [], responses: { "200": { description: "ok" } } } },
+    "/pay": {
+      post: {
+        operationId: "pay",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                oneOf: [
+                  { type: "object", required: ["card"], properties: { card: { type: "string" } } },
+                  { type: "object", required: ["iban"], properties: { iban: { type: "string" } } },
+                ],
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "ok" } },
+      },
+    },
+    "/vault": { get: { operationId: "vault", security: [{ mtls: [] }], responses: { "200": { description: "ok" } } } },
+    "/loose": {
+      post: {
+        operationId: "loose",
+        requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Missing" } } } },
+        responses: { "200": { description: "ok" } },
+      },
+    },
+  },
+};
+
+const auth = { authorization: "Bearer t" };
+const json = { ...auth, "content-type": "application/json" };
+
+describe("raw-spec oracle", () => {
+  const notes = compileRawOracle(swagger);
+  const orders = compileRawOracle(OAS3);
+  const kinds = (oracle: typeof notes, req: ObservedRequest) => oracle.validate(req).violations.map((row) => row.kind);
+  const messages = (oracle: typeof notes, req: ObservedRequest) => oracle.validate(req).violations.map((row) => row.message).join("\n");
+
+  it("rejects a Swagger 2 form login that sends no credentials", () => {
+    const text = messages(notes, request("POST", "/login"));
+    expect(text).toContain("no request body was sent");
+    expect(text).toContain("username, password");
+    expect(notes.validate(request("POST", "/login", {
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "username=a&password=b",
+    })).violations).toEqual([]);
+  });
+
+  it("names the form field a login left out", () => {
+    const req = request("POST", "/login", { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "username=a" });
+    expect(kinds(notes, req)).toEqual(["body-field"]);
+    expect(messages(notes, req)).toContain("required form field password missing");
+  });
+
+  it("rejects a form body sent as JSON and still reads its fields", () => {
+    const req = request("POST", "/login", { headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "a" }) });
+    expect(kinds(notes, req)).toEqual(["content-type", "body-field"]);
+    expect(messages(notes, req)).toContain("sent content type application/json; the spec accepts application/x-www-form-urlencoded");
+  });
+
+  it("rejects an upload that carries no file part, or an empty one", () => {
+    const key = { "x-api-key": "k" };
+    const none = multipart([{ name: "note", content: "hello" }]);
+    expect(messages(notes, request("POST", "/notes/1/attachments", { headers: { ...key, ...none.headers }, body: none.body })))
+      .toContain("required multipart part file missing");
+    const empty = multipart([{ name: "file", filename: "a.bin", content: "" }]);
+    expect(messages(notes, request("POST", "/notes/1/attachments", { headers: { ...key, ...empty.headers }, body: empty.body })))
+      .toContain("file part file was sent empty");
+    const good = multipart([{ name: "file", filename: "a.bin", content: "bytes" }]);
+    expect(notes.validate(request("POST", "/notes/1/attachments", { headers: { ...key, ...good.headers }, body: good.body })).violations).toEqual([]);
+  });
+
+  it("requires the declared credential and honours an operation that opts out", () => {
+    expect(messages(notes, request("GET", "/notes"))).toContain("no credential was sent; the spec requires header X-Api-Key");
+    expect(notes.validate(request("GET", "/notes", { headers: { "x-api-key": "k" } })).violations).toEqual([]);
+    expect(messages(orders, request("GET", "/orders/1", { headers: { authorization: "Basic abc" } }))).toContain("Authorization: Bearer");
+    expect(orders.validate(request("GET", "/orders/export")).violations).toEqual([]);
+  });
+
+  it("does not judge a scheme it cannot observe", () => {
+    expect(orders.validate(request("GET", "/vault")).violations).toEqual([]);
+  });
+
+  it("requires nested required JSON fields and skips readOnly ones", () => {
+    const headers = { ...json, "idempotency-key": "k" };
+    const req = request("POST", "/orders", { headers, body: JSON.stringify({ customer: {}, lines: [{ sku: "a" }, {}] }) });
+    expect(messages(orders, req)).toContain("required fields customer.email, lines[1].sku missing");
+    const good = request("POST", "/orders", { headers, body: JSON.stringify({ customer: { email: "a@b.test" }, lines: [] }) });
+    expect(orders.validate(good).violations).toEqual([]);
+  });
+
+  it("rejects malformed JSON", () => {
+    const req = request("POST", "/orders", { headers: { ...json, "idempotency-key": "k" }, body: "{nope" });
+    expect(kinds(orders, req)).toEqual(["body-malformed"]);
+  });
+
+  it("accepts oneOf when one branch is satisfied and names the nearest miss otherwise", () => {
+    expect(orders.validate(request("POST", "/pay", { headers: json, body: JSON.stringify({ iban: "x" }) })).violations).toEqual([]);
+    expect(messages(orders, request("POST", "/pay", { headers: json, body: "{}" }))).toContain("required field card missing");
+  });
+
+  it("requires required query and header parameters, but not the ones OpenAPI ignores", () => {
+    expect(messages(orders, request("GET", "/orders", { headers: auth }))).toContain("required query parameter account was not sent");
+    const req = request("POST", "/orders", { headers: json, body: JSON.stringify({ customer: { email: "a" }, lines: [] }) });
+    expect(orders.validate(req).violations.map((row) => row.message)).toEqual(["required header Idempotency-Key was not sent"]);
+  });
+
+  it("routes by template, prefers literal segments, and strips a server prefix", () => {
+    expect(orders.validate(request("GET", "/orders/export")).operation?.operationId).toBe("exportOrders");
+    expect(orders.validate(request("GET", "/v2/orders/abc", { headers: auth })).operation?.operationId).toBe("getOrder");
+    expect(notes.validate(request("GET", "/v1/notes/7", { headers: { "x-api-key": "k" } })).operation?.key).toBe("GET /notes/{id}");
+  });
+
+  it("flags a path or a method the document does not declare", () => {
+    expect(messages(orders, request("GET", "/refunds", { headers: auth }))).toBe("the spec declares no such path");
+    expect(messages(orders, request("DELETE", "/orders/1", { headers: auth }))).toContain("not the DELETE method");
+    expect(orders.validate(request("OPTIONS", "/refunds")).violations).toEqual([]);
+  });
+
+  it("stays silent on a schema it cannot resolve", () => {
+    expect(orders.validate(request("POST", "/loose", { headers: json, body: "{}" })).violations).toEqual([]);
+  });
+
+  it("parses multipart parts with and without filenames", () => {
+    const built = multipart([{ name: "a", content: "1" }, { name: "f", filename: "x.txt", content: "abc" }]);
+    expect(multipartParts(Buffer.from(built.body), built.headers["content-type"]!)).toEqual([
+      { name: "a", size: 1 },
+      { name: "f", filename: "x.txt", size: 3 },
+    ]);
+    expect(multipartParts(Buffer.from("x"), "multipart/form-data")).toBeUndefined();
+  });
+
+  it("records one row per distinct violation with its phase and senders", () => {
+    const recorder = new OracleRecorder(notes);
+    recorder.phase = "scenarios";
+    recorder.observe(request("POST", "/login", { headers: { "user-agent": "lockstep/0.1" } }));
+    recorder.observe(request("POST", "/login", { headers: { "user-agent": "lockstep-generated/0.1" } }));
+    recorder.phase = "docs";
+    recorder.observe(request("GET", "/notes", { headers: { "x-api-key": "k" } }));
+    expect(recorder.requests).toBe(3);
+    expect(recorder.violations()).toHaveLength(1);
+    expect(recorder.violations("scenarios")[0]).toMatchObject({ operation: "POST /login", count: 2, agents: ["HTTP harness", "generated client"] });
+    expect(recorder.violations("docs")).toEqual([]);
+    expect(recorder.operationLog().get("GET /notes")).toEqual({ requests: 1, phases: ["docs"], violations: 0 });
+  });
+
+  it("reads a spec file without the IR and declines a non-OpenAPI source", () => {
+    expect(compileRawOracle(loadRawSpec(resolve("test/fixtures/swagger2-notes.yaml"))).operations).toHaveLength(7);
+    expect(loadRawSpec(resolve("package.json"))).toBeUndefined();
+    expect(loadRawSpec(resolve("does-not-exist.yaml"))).toBeUndefined();
+  });
+
+  it("lets the reference server still read a body the observe hook drained", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const seen: ObservedRequest[] = [];
+    const server = await startReferenceServer(ir, 0, { observe: (req) => seen.push(req) });
+    try {
+      const create = ir.resources.flatMap((resource) => resource.operations).find((op) => op.kind === "create" && !op.pathParams.length);
+      expect(create).toBeDefined();
+      const body = JSON.stringify({ name: "Observed Co", email: "observed@example.test" });
+      const response = await fetch(`${server.url}${create!.path}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${server.token}`, "content-type": "application/json" },
+        body,
+      });
+      const text = await response.text();
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.body.toString("utf8")).toBe(body);
+      expect(seen[0]!.path).toBe(create!.path);
+      // The handler parsed the same bytes: either it stored them or it named a field it wanted.
+      expect(response.status).not.toBe(500);
+      expect(text).not.toContain('"error":"server"');
+    } finally {
+      await server.close();
+    }
+  });
+});

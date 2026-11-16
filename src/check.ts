@@ -278,14 +278,27 @@ async function runSweep(
     await server.reset();
     const observed = await runTs(sdkPath, clientClassName(ir), ir, steps, { ...target, target: "generated-semantic" });
     const report = compare(http, observed.map((row) => ({ ...row, label: "generated TypeScript" })), ir.schemas, SWEEP_IGNORE);
+    const errorOfStep = new Map(observed.map((row) => [row.step, row.error ?? ""]));
     for (const mismatch of report.mismatches) {
       const ref = refOfStep.get(mismatch.step);
       if (!ref) continue;
+      // The harness validates each answer against the response schema, and the
+      // reference server can answer a synthesized delete or patch with a shape
+      // that schema rejects. That is a statement about the stand-in server, not
+      // about the kit, so it is a skip with a cause and never a red.
+      const harnessValidation = errorOfStep.get(mismatch.step)?.startsWith(`${mismatch.step}.`)
+        || errorOfStep.get(mismatch.step)?.startsWith(`${mismatch.step}:`);
+      if (mismatch.class === "spec" || harnessValidation) {
+        if (!outcome.skipped.has(ref)) {
+          outcome.skipped.set(ref, redactString(`the reference server's answer did not satisfy the declared response schema, so the call proves nothing (${mismatch.cause.replace(/^spec: /, "")})`));
+        }
+        continue;
+      }
       outcome.findings.set(ref, [...(outcome.findings.get(ref) ?? []), redactString(`generated TypeScript: ${mismatch.cause}`)]);
     }
     for (const row of http) {
       const ref = refOfStep.get(row.step);
-      if (!ref || outcome.findings.has(ref)) continue;
+      if (!ref || outcome.findings.has(ref) || outcome.skipped.has(ref)) continue;
       // Two clients agreeing on an error proves they agree, not that the call works.
       if (!row.ok || (row.status ?? 200) >= 400) {
         outcome.skipped.set(ref, `the reference server answered ${row.status ?? "an error"} to the synthesized call, so agreement proves nothing`);

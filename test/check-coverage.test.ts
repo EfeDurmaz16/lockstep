@@ -1,0 +1,188 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { checkJson, formatCheck, runLocalCheck } from "../src/check.js";
+import { buildCoverage, parseOmissionThreshold, routeKey, withinOmissionThreshold } from "../src/check-coverage.js";
+import { generateSurfaces } from "../src/generate.js";
+import type { ApiIR } from "../src/ir.js";
+import { parseOpenApi } from "../src/parse.js";
+import { loadRawSpec } from "../src/raw-oracle.js";
+
+const NOTES = resolve("test/fixtures/swagger2-notes.yaml");
+const HARBOR = resolve("examples/harbor/openapi.yaml");
+
+/**
+ * The audit's lossy kit: `login()` takes no credentials and `uploadAttachment(id)`
+ * takes no file. Today the parser produces that IR by itself (it does not read
+ * Swagger 2 `formData`). Stripping the bodies keeps the fixture lossy after the
+ * parser learns to read them, so this test keeps guarding the oracle.
+ */
+function lossyNotes(): ApiIR {
+  const ir = parseOpenApi("notes", readFileSync(NOTES, "utf8"));
+  for (const op of ir.resources.flatMap((resource) => resource.operations)) {
+    if (op.path === "/login" || op.path.endsWith("/attachments")) {
+      delete op.body;
+      delete op.bodyEncoding;
+      op.bodyRequired = false;
+    }
+  }
+  return ir;
+}
+
+describe("check coverage and the raw-spec oracle", () => {
+  it("fails the lossy login and upload kit that the IR-built server agrees with", async () => {
+    const ir = lossyNotes();
+
+    // Without the document the proof is circular: kit and server share the IR, and it passes.
+    const circular = await runLocalCheck(ir, { limit: 6 });
+    expect(circular.ok, formatCheck(circular)).toBe(true);
+    expect(circular.oracle.status).toBe("unavailable");
+    expect(formatCheck(circular)).toContain("a construct the parser dropped is invisible to this run");
+
+    const report = await runLocalCheck(ir, { limit: 6, rawSpec: loadRawSpec(NOTES) });
+    const text = formatCheck(report);
+    expect(report.ok).toBe(false);
+    expect(report.oracle.status).toBe("fail");
+    expect(report.oracle.violations.map((row) => `${row.operation} ${row.kind}`).sort()).toEqual([
+      "POST /login body-missing",
+      "POST /notes/{id}/attachments body-missing",
+    ]);
+    const claim = report.claims.find((row) => row.id === "1");
+    expect(claim?.ok).toBe(false);
+    expect(claim?.detail).toContain("POST /login: no request body was sent; the spec requires one (application/x-www-form-urlencoded) with username, password");
+    expect(claim?.detail).toContain("POST /notes/{id}/attachments: no request body was sent; the spec requires one (multipart/form-data) with file");
+    expect(report.operationCoverage.filter((row) => row.status === "failed").map((row) => row.operation).sort()).toEqual([
+      "POST /login",
+      "POST /notes/{id}/attachments",
+    ]);
+    expect(text).toContain("Result: FAIL");
+  }, 120_000);
+
+  it("keeps Harbor green with the oracle on and accounts for every declared operation", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(HARBOR, "utf8"));
+    const report = await runLocalCheck(ir, { limit: 12, rawSpec: loadRawSpec(HARBOR) });
+    expect(report.ok, formatCheck(report)).toBe(true);
+    expect(report.oracle).toMatchObject({ status: "pass", dialect: "openapi", violations: [] });
+    expect(report.oracle.requests).toBeGreaterThan(20);
+    const c = report.coverage;
+    expect(c.proven + c.swept + c.failed + c.skipped + c.omitted + c.waived).toBe(c.declared);
+    expect(c.declared).toBe(ir.source.operationCount);
+    expect(c.failed).toBe(0);
+    expect(c.proven).toBeGreaterThan(0);
+    // Every request the kit made was seen by the oracle on an operation the document declares.
+    expect(report.operationCoverage.filter((row) => row.status === "proven" || row.status === "swept").every((row) => row.oracle === "pass")).toBe(true);
+
+    const json = checkJson(ir, report);
+    expect(Object.keys(json)).toEqual(["schema", "ok", "result", "summary", "coverage", "claims", "oracle", "operations", "omissions"]);
+    expect(json).toMatchObject({ schema: "lockstep.check/v2", ok: true, result: "PASS", omissions: [] });
+    expect(json.operations).toHaveLength(c.declared);
+    expect(Object.keys(json.operations[0]!).sort()).toEqual(["causes", "languages", "operation", "operationId", "oracle", "resource", "status"]);
+    expect(json.summary).toMatch(/^Proven: \d+ operations in 3 languages over \d+ scenarios\. Swept: \d+ operations? in TypeScript only\./);
+  }, 120_000);
+
+  it("leaves unreached operations skipped, not verified, when the sweep is off", async () => {
+    const ir = parseOpenApi("harbor", readFileSync(HARBOR, "utf8"));
+    const report = await runLocalCheck(ir, { limit: 1, claims: false, sweep: false });
+    expect(report.coverage.swept).toBe(0);
+    expect(report.coverage.skipped).toBeGreaterThan(0);
+    expect(report.operationCoverage.find((row) => row.status === "skipped")?.causes).toEqual([
+      "no sampled scenario reached it and the sweep is disabled",
+    ]);
+    expect(report.coverage.percent).toBeLessThan(100);
+  }, 120_000);
+});
+
+describe("each of the four claims can go red", () => {
+  const ir = parseOpenApi("harbor", readFileSync(HARBOR, "utf8"));
+  const rawSpec = loadRawSpec(HARBOR);
+  const base = generateSurfaces(ir).files;
+  const mutate = (file: string, from: string | RegExp, to: string): Record<string, string> => {
+    const before = base[file] ?? "";
+    const after = before.replace(from, to);
+    expect(after, `mutation target missing in ${file}`).not.toBe(before);
+    return { ...base, [file]: after };
+  };
+  const red = async (files: Record<string, string>) => {
+    const report = await runLocalCheck(ir, { limit: 6, files, rawSpec });
+    expect(report.ok).toBe(false);
+    return { report, ids: report.claims.filter((row) => !row.ok).map((row) => row.id) };
+  };
+
+  it("claim 1: a TypeScript SDK that drops every request body", async () => {
+    const files = mutate("sdk.ts", 'const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;', "const bodyValue = undefined;");
+    const { report, ids } = await red(files);
+    expect(ids).toContain("1");
+    const detail = report.claims.find((row) => row.id === "1")?.detail ?? "";
+    // The oracle names the dropped body by itself, and names who sent it.
+    expect(detail).toMatch(/raw-spec oracle \/ POST \S+: no request body was sent; the spec requires one \(application\/json\)/);
+    expect(detail).toContain("sent by generated client");
+    expect(detail).not.toContain("HTTP harness");
+  }, 120_000);
+
+  it("claim 2: a CLI whose JSON is not the SDK's", async () => {
+    const files = mutate(
+      "cli.ts",
+      'process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n")',
+      'process.stdout.write(JSON.stringify(value) + " \\n")',
+    );
+    expect((await red(files)).ids).toEqual(["2"]);
+  }, 120_000);
+
+  it("claim 3: an MCP execute that wraps the SDK's answer", async () => {
+    const files = mutate("mcp.ts", 'return runInWorker("execute", code);', 'return { wrapped: await runInWorker("execute", code) };');
+    expect((await red(files)).ids).toEqual(["3"]);
+  }, 120_000);
+
+  it("claim 4: a README example that documents another call", async () => {
+    const files = mutate("README.md", /customers\.list\(\)/g, 'customers.get("customer_missing")');
+    expect((await red(files)).ids).toEqual(["4"]);
+  }, 120_000);
+});
+
+describe("coverage accounting", () => {
+  it("parses a share or a count and refuses anything else", () => {
+    expect(parseOmissionThreshold(undefined)).toEqual({ kind: "percent", value: 10, text: "10%" });
+    expect(parseOmissionThreshold("0")).toEqual({ kind: "count", value: 0, text: "0" });
+    expect(parseOmissionThreshold("2.5%")).toMatchObject({ kind: "percent", value: 2.5 });
+    expect(() => parseOmissionThreshold("some")).toThrow(/--max-omitted/);
+    expect(() => parseOmissionThreshold("150%")).toThrow(/above 100%/);
+  });
+
+  it("judges omissions against the threshold", () => {
+    const ten = parseOmissionThreshold("10%");
+    expect(withinOmissionThreshold(ten, 0, 0)).toBe(true);
+    expect(withinOmissionThreshold(ten, 1, 186)).toBe(true);
+    expect(withinOmissionThreshold(ten, 263, 621)).toBe(false);
+    expect(withinOmissionThreshold(parseOmissionThreshold("0"), 1, 1000)).toBe(false);
+    expect(withinOmissionThreshold(parseOmissionThreshold("3"), 3, 4)).toBe(true);
+  });
+
+  it("joins an IR route to a document route whatever the parameter is called", () => {
+    expect(routeKey("get", "/notes/{id}/")).toBe(routeKey("GET", "/notes/{note_id}"));
+  });
+
+  it("never counts an omitted or oracle-rejected operation as verified", () => {
+    const { operations, summary } = buildCoverage({
+      modeled: [
+        { method: "get", path: "/a", resource: "a", reached: "scenario", languages: ["typescript", "python", "python-async"], findings: [] },
+        { method: "post", path: "/a/{id}", resource: "a", reached: "sweep", languages: ["typescript"], findings: [] },
+        { method: "get", path: "/b", resource: "b", languages: ["typescript"], findings: [], skipReason: "needs input" },
+      ],
+      refused: [{ path: "/c", method: "post", reason: "not modeled" }],
+      waived: [{ path: "/d", method: "get", reason: "waived one" }],
+      oracleAvailable: true,
+      oracleLog: new Map([["GET /a", { requests: 4, phases: ["scenarios"], violations: 0 }]]),
+      violations: [{ operation: "POST /a/{item}", kind: "body-missing", message: "no request body was sent", phase: "sweep", agents: ["generated client"], count: 1 }],
+      threshold: parseOmissionThreshold("50%"),
+    });
+    expect(operations.map((row) => `${row.operation} ${row.status} ${row.oracle}`)).toEqual([
+      "GET /a proven pass",
+      "POST /a/{id} failed fail",
+      "GET /b skipped not-observed",
+      "POST /c omitted not-observed",
+      "GET /d omitted not-observed",
+    ]);
+    expect(summary).toMatchObject({ declared: 5, modeled: 3, proven: 1, swept: 0, failed: 1, skipped: 1, omitted: 1, waived: 1, percent: 20, omittedPercent: 20, withinThreshold: true });
+    expect(operations[4]).toMatchObject({ waived: true, languages: [] });
+  });
+});
