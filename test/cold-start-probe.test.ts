@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
@@ -84,6 +84,32 @@ interface OwnedFixture extends Fixture {
 }
 
 let sharedOwnedGeneratorRoot: string | undefined;
+let sharedCloneSource: string | undefined;
+
+/** A git repository holding this checkout's tree. A clone is used as is. A
+ * `git archive` export has no .git, so its tree is committed once into a temp
+ * repository; provenance then binds that commit, as it binds HEAD in a clone. */
+function cloneSource(): string {
+  if (sharedCloneSource) return sharedCloneSource;
+  const here = realpathSync(resolve("."));
+  const top = spawnSync("git", ["-C", here, "rev-parse", "--show-toplevel"], { encoding: "utf8" });
+  if (top.status === 0 && realpathSync(top.stdout.trim()) === here) {
+    sharedCloneSource = here;
+    return here;
+  }
+  const repo = join(mkdtempSync(join(tmpdir(), "lockstep-export-git-")), "checkout");
+  const skipped = /(^|\/)(node_modules|dist|\.git)(\/|$)/;
+  cpSync(here, repo, { recursive: true, filter: (path) => !skipped.test(relative(here, path)) });
+  const git = (...args: string[]) => {
+    const run = spawnSync("git", ["-C", repo, "-c", "user.name=lockstep-test", "-c", "user.email=test@lockstep.invalid", ...args], { encoding: "utf8" });
+    if (run.status !== 0) throw new Error(run.stderr || `git ${args.join(" ")} failed`);
+  };
+  git("init", "--quiet");
+  git("add", "--all");
+  git("commit", "--quiet", "--no-gpg-sign", "-m", "export");
+  sharedCloneSource = repo;
+  return repo;
+}
 
 /** A clean shared clone of this checkout with just enough of node_modules to
  * build and run the generator. Producer-owned prepare rebuilds dist/ inside it. */
@@ -91,7 +117,7 @@ function ownedGeneratorRoot(): string {
   if (sharedOwnedGeneratorRoot) return sharedOwnedGeneratorRoot;
   const root = mkdtempSync(join(tmpdir(), "lockstep-owned-generator-"));
   const generatorRoot = join(root, "generator");
-  const cloned = spawnSync("git", ["clone", "--quiet", "--shared", resolve("."), generatorRoot], { encoding: "utf8" });
+  const cloned = spawnSync("git", ["clone", "--quiet", "--shared", cloneSource(), generatorRoot], { encoding: "utf8" });
   if (cloned.status !== 0) throw new Error(cloned.stderr || "failed to clone generator fixture");
   const modules = join(generatorRoot, "node_modules");
   mkdirSync(join(modules, "@types"), { recursive: true });
@@ -558,7 +584,7 @@ describe("cold-start probe black box", () => {
 
     const externalRoot = mkdtempSync(join(tmpdir(), "lockstep-external-modules-"));
     const externalGenerator = join(externalRoot, "generator");
-    const externalClone = spawnSync("git", ["clone", "--quiet", "--shared", resolve("."), externalGenerator], { encoding: "utf8" });
+    const externalClone = spawnSync("git", ["clone", "--quiet", "--shared", cloneSource(), externalGenerator], { encoding: "utf8" });
     if (externalClone.status !== 0) throw new Error(externalClone.stderr || "failed to clone external modules fixture");
     // `node_modules/` in .gitignore matches directories only, so a link needs its own exclude.
     writeFileSync(join(externalGenerator, ".git/info/exclude"), "node_modules\n", { flag: "a" });
