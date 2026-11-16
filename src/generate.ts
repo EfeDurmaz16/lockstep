@@ -11,6 +11,7 @@ import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId,
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
+import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "./mcp-server.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -192,6 +193,8 @@ export interface GenerateOptions {
   lockfile?: Lockfile;
   /** Default `code`: search plus execute. `classic` emits one tool definition per modeled operation. */
   mcpMode?: McpMode;
+  /** Settings for the runnable MCP server (`mcp-server.ts`), from the project's `mcp:` block. */
+  mcpServer?: McpServerConfig;
 }
 
 export function resolveStyle(style?: GenerateStyle): Required<GenerateStyle> {
@@ -7017,6 +7020,52 @@ function classicRows(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): { t
   );
 }
 
+/** What the MCP server emitter needs from the naming and call machinery in this file:
+ *  one row per modeled operation, with the namespace and verb every other surface
+ *  uses and the exact SDK call expression. `a` is the tool arguments object and `o`
+ *  the SDK request options; `arg` and `pick` are defined by the server runtime. */
+export interface McpOperationSeed {
+  resource: Resource;
+  op: Operation;
+  ns: string;
+  verb: string;
+  call: string;
+  binaryUpload: boolean;
+  pageable: boolean;
+}
+
+/** The security schemes operations require, by authored name, for the MCP server's env contract. */
+export function mcpServerAuthSchemes(api: ApiIR): Array<{ name: string; kind: string }> {
+  return mcpRequiredAuth(api).entries.map(({ name, scheme }) => ({ name, kind: scheme.kind }));
+}
+
+export function mcpOperationSeeds(api: ApiIR, sanitize = true, naming?: NamingOverlay): McpOperationSeed[] {
+  const ids = methodIds(api, "js", sanitize, naming);
+  const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op) => {
+      const names = (params: Param[]) => JSON.stringify(params.map((param) => param.name));
+      const args = [
+        ...op.pathParams.map((param) => `arg(a, ${JSON.stringify(param.name)})`),
+        ...(op.body ? [`arg(a, "body")`] : []),
+        ...(op.queryParams.length ? [`pick(a, ${names(op.queryParams)})`] : []),
+        ...(op.headerParams.length ? [`pick(a, ${names(op.headerParams)})`] : []),
+        ...(op.cookieParams.length ? [`pick(a, ${names(op.cookieParams)})`] : []),
+        "o",
+      ].join(", ");
+      return {
+        resource,
+        op,
+        ns: surfaceNs(op, "js", naming, gqlResourceOf(api, op)),
+        verb: aliasName(aliasesMap, resource, op),
+        call: `client.${methodId(op, "js", sanitize, ids, resource.name)}(${args})`,
+        binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
+        pageable: isPageable(op, api.schemas),
+      };
+    }),
+  );
+}
+
 function generateClassicMcp(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
   const className = clientClassName(api);
   const rows = classicRows(api, sanitize, naming);
@@ -8607,11 +8656,17 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   }
   const cliTs = generateCli(api, sanitize, naming);
   const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
+  const mcpPlan = buildMcpServerPlan(api, mcpOperationSeeds(api, sanitize, naming), {
+    config: options?.mcpServer,
+    version: kitVersion(api, options?.publish?.version),
+    authSchemes: mcpServerAuthSchemes(api),
+  });
+  const mcpServerTs = generateMcpServer(mcpPlan, clientClassName(api));
   const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
   const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
   const artifacts = packageArtifactFiles(
     api,
-    { sdkTs, sdkPy, cliTs, mcpTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
+    { sdkTs, sdkPy, cliTs, mcpTs, mcpServerTs, ...(webhooksTs ? { webhooksTs } : {}), ...(webhooksPy ? { webhooksPy } : {}) },
     {
       publish: options?.publish,
       version: kitVersion(api, options?.publish?.version),
@@ -8628,6 +8683,9 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "sdk.go": generateGoSdk(api),
     "cli.ts": cliTs,
     "mcp.ts": mcpTs,
+    "mcp-server.ts": mcpServerTs,
+    [`bin/${mcpServerBinName(resolvedNames.npmBin)}.mjs`]: generateMcpServerBin(),
+    "MCP.md": generateMcpDoc(mcpPlan, { npm: resolvedNames.npm, bin: mcpServerBinName(resolvedNames.npmBin) }),
     ...(api.webhooks?.events.length
       ? { "webhooks.ts": webhooksTs ?? "", "webhooks.py": webhooksPy ?? "" }
       : {}),

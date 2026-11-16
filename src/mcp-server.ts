@@ -1,0 +1,747 @@
+/**
+ * Emitter for the kit's runnable MCP server (`mcp-server.ts`, `bin/<name>-mcp.mjs`,
+ * `MCP.md`). The older `mcp.ts` dispatch module is left as it is; this file adds the
+ * server a client can install.
+ *
+ * Shape. One generated table of operations feeds two tool surfaces, chosen when the
+ * server starts:
+ *   tools   one tool per operation (or per configured group), for small APIs and for
+ *           clients that defer tool schemas themselves;
+ *   search  four fixed tools (search, describe, read, write) for large APIs, so the
+ *           tool list does not grow with the operation count.
+ * The static protocol, transport and safety code lives in `mcp-server-runtime.ts`.
+ */
+import type { ApiIR, Operation, Param, Schema } from "./ir.js";
+import { SAFE_METHODS } from "./ir.js";
+import type { McpOperationSeed } from "./generate.js";
+import { exampleBody, exampleValue } from "./serve.js";
+import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
+
+export type McpServerMode = "auto" | "tools" | "search";
+
+/** The `mcp:` block of lockstep.yaml. Every field is optional. */
+export interface McpServerConfig {
+  /** `auto` picks `search` above `searchThreshold` operations, `tools` otherwise. */
+  mode?: McpServerMode;
+  searchThreshold?: number;
+  /** Service slug: prefixes every tool name and names the server. Default: the API name. */
+  serverName?: string;
+  title?: string;
+  /** Prefix of every runtime environment variable. Default: the upper-cased slug. */
+  envPrefix?: string;
+  /** Environment variable that holds the API credential. Default: `<PREFIX>_API_KEY`. */
+  tokenEnv?: string;
+  websiteUrl?: string;
+  instructions?: string;
+  /** Destructive operations enabled by default. Selectors: `orders.delete`, `orders.*`, `DELETE /v1/orders/{id}`, `*`. */
+  allowDestructive?: string[];
+  /** Extra operations to treat as destructive, by the same selectors. */
+  destructive?: string[];
+  /** Curated tools that cover several operations each, chosen by an `action` argument. */
+  groups?: Record<string, { title?: string; description?: string; operations: string[] }>;
+  /** OAuth authorization servers for the HTTP transport (RFC 9728 metadata). */
+  authorization?: { servers: string[]; scopes?: string[] };
+  /** Token budget for one tool result. */
+  maxResultTokens?: number;
+}
+
+export const MCP_SEARCH_THRESHOLD = 30;
+export const MCP_MAX_RESULT_TOKENS = 6000;
+const TOOL_NAME_MAX = 64;
+const DESCRIPTION_MAX = 512;
+const PARAM_DESCRIPTION_MAX = 256;
+
+type Json = Record<string, unknown>;
+
+export interface McpOperationRow {
+  id: string;
+  operationId: string;
+  method: string;
+  path: string;
+  resource: string;
+  verb: string;
+  kind: string;
+  tool: string;
+  title: string;
+  summary: string;
+  description: string;
+  inputSchema: Json;
+  outputSchema?: Json;
+  access: "read" | "write" | "destructive";
+  idempotent: boolean;
+  deprecated: boolean;
+  required: string[];
+  example: Json;
+  keywords: string;
+  pagination?: { style: string; param: string; limitParam?: string; cursorPath?: string; itemsPath?: string };
+  listOperation?: string;
+  idempotencyArg?: string;
+  fieldsControl: boolean;
+  unsupported?: string;
+}
+
+export interface McpGroupRow {
+  name: string;
+  tool: string;
+  title: string;
+  description: string;
+  operations: string[];
+}
+
+export interface McpServerIdentity {
+  name: string;
+  title: string;
+  version: string;
+  slug: string;
+  envPrefix: string;
+  description: string;
+  websiteUrl?: string;
+  instructions?: string;
+  baseUrl: string;
+  defaultMode: "tools" | "search";
+  maxResultTokens: number;
+  allowDestructive: string[];
+  auth: { tokenEnv: string; schemes: Array<{ name: string; env: string; kind: string }> };
+  authorization?: { servers: string[]; scopes: string[] };
+}
+
+export interface McpServerPlan {
+  identity: McpServerIdentity;
+  operations: McpOperationRow[];
+  groups: McpGroupRow[];
+  /** `id -> SDK call expression`, in operation order. */
+  calls: Array<{ id: string; call: string }>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringList(value: unknown, where: string): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
+    throw new Error(`${where} must be a list of non-empty strings`);
+  }
+  return (value as string[]).map((item) => item.trim());
+}
+
+/** Parse and validate the `mcp:` block. Unknown keys are errors: a typo must not silently disable a safety setting. */
+export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isRecord(raw)) throw new Error("mcp must be a mapping");
+  const known = new Set(["mode", "searchThreshold", "serverName", "title", "envPrefix", "tokenEnv", "websiteUrl", "instructions", "allowDestructive", "destructive", "groups", "authorization", "maxResultTokens"]);
+  for (const key of Object.keys(raw)) {
+    if (!known.has(key)) throw new Error(`mcp.${key} is not a known setting. Known: ${[...known].join(", ")}`);
+  }
+  const text = (key: string): string | undefined => {
+    const value = raw[key];
+    if (value === undefined) return undefined;
+    if (typeof value !== "string" || !value.trim()) throw new Error(`mcp.${key} must be a non-empty string`);
+    return value.trim();
+  };
+  const count = (key: string, min: number): number | undefined => {
+    const value = raw[key];
+    if (value === undefined) return undefined;
+    if (typeof value !== "number" || !Number.isInteger(value) || value < min) throw new Error(`mcp.${key} must be an integer of at least ${min}`);
+    return value;
+  };
+  const mode = text("mode");
+  if (mode !== undefined && mode !== "auto" && mode !== "tools" && mode !== "search") {
+    throw new Error(`mcp.mode must be auto, tools or search, got ${JSON.stringify(mode)}`);
+  }
+  const serverName = text("serverName");
+  if (serverName !== undefined && !/^[A-Za-z][A-Za-z0-9 _-]*$/.test(serverName)) throw new Error("mcp.serverName must start with a letter and hold letters, digits, spaces, _ or -");
+  const envPrefix = text("envPrefix");
+  if (envPrefix !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(envPrefix)) throw new Error("mcp.envPrefix must be upper case letters, digits and _");
+  const tokenEnv = text("tokenEnv");
+  if (tokenEnv !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(tokenEnv)) throw new Error("mcp.tokenEnv must be upper case letters, digits and _");
+  let groups: McpServerConfig["groups"];
+  if (raw.groups !== undefined) {
+    if (!isRecord(raw.groups)) throw new Error("mcp.groups must be a mapping of group name to settings");
+    groups = {};
+    for (const [name, value] of Object.entries(raw.groups)) {
+      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) throw new Error(`mcp.groups.${name}: a group name holds letters, digits, _ or -`);
+      const body = Array.isArray(value) ? { operations: value } : value;
+      if (!isRecord(body)) throw new Error(`mcp.groups.${name} must be a list of operations or a mapping`);
+      const operations = stringList(body.operations, `mcp.groups.${name}.operations`);
+      if (!operations?.length) throw new Error(`mcp.groups.${name}.operations must name at least one operation`);
+      groups[name] = {
+        operations,
+        ...(typeof body.title === "string" ? { title: body.title } : {}),
+        ...(typeof body.description === "string" ? { description: body.description } : {}),
+      };
+    }
+  }
+  let authorization: McpServerConfig["authorization"];
+  if (raw.authorization !== undefined) {
+    if (!isRecord(raw.authorization)) throw new Error("mcp.authorization must be a mapping");
+    const servers = stringList(raw.authorization.servers, "mcp.authorization.servers");
+    if (!servers?.length) throw new Error("mcp.authorization.servers must list at least one issuer URL");
+    for (const server of servers) {
+      if (!/^https:\/\//.test(server) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(server)) throw new Error(`mcp.authorization.servers: ${server} must be an https URL`);
+    }
+    authorization = { servers, scopes: stringList(raw.authorization.scopes, "mcp.authorization.scopes") ?? [] };
+  }
+  const config: McpServerConfig = {
+    mode: mode as McpServerMode | undefined,
+    searchThreshold: count("searchThreshold", 1),
+    serverName,
+    title: text("title"),
+    envPrefix,
+    tokenEnv,
+    websiteUrl: text("websiteUrl"),
+    instructions: text("instructions"),
+    allowDestructive: stringList(raw.allowDestructive, "mcp.allowDestructive"),
+    destructive: stringList(raw.destructive, "mcp.destructive"),
+    groups,
+    authorization,
+    maxResultTokens: count("maxResultTokens", 200),
+  };
+  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined)) as McpServerConfig;
+}
+
+/** `listItems` -> `list_items`, `Harbor API` -> `harbor_api`. Word boundaries survive. */
+export function snakeName(raw: string): string {
+  return raw
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase() || "api";
+}
+
+function humanize(raw: string): string {
+  return snakeName(raw).split("_").join(" ");
+}
+
+function oneLine(text: string | undefined, max: number): string {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 3).trimEnd()}...` : clean;
+}
+
+function firstSentence(text: string | undefined): string {
+  const clean = oneLine(text, 400);
+  const end = clean.search(/[.!?](\s|$)/);
+  return end === -1 ? clean : clean.slice(0, end + 1);
+}
+
+function sentence(text: string): string {
+  const clean = text.trim().replace(/[.\s]+$/, "");
+  return clean ? `${clean}.` : "";
+}
+
+/** The service slug and the names derived from it. Nothing here mentions the generator. */
+export function mcpServerIdentity(
+  api: ApiIR,
+  config: McpServerConfig | undefined,
+  version: string,
+  schemes: Array<{ name: string; kind: string }>,
+): McpServerIdentity {
+  const slug = snakeName(config?.serverName ?? api.name.replace(/\s+api$/i, ""));
+  const envPrefix = config?.envPrefix ?? slug.toUpperCase();
+  // A project left on the generator's default token name gets a product name instead.
+  const tokenEnv = config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`;
+  const threshold = config?.searchThreshold ?? MCP_SEARCH_THRESHOLD;
+  const mode = config?.mode ?? "auto";
+  const used = new Set<string>();
+  return {
+    name: slug.replace(/_/g, "-"),
+    title: config?.title ?? api.name,
+    version,
+    slug,
+    envPrefix,
+    description: oneLine(firstSentence(api.description) || `Tools for the ${api.name} API.`, 300),
+    ...(config?.websiteUrl ? { websiteUrl: config.websiteUrl } : {}),
+    ...(config?.instructions ? { instructions: config.instructions } : {}),
+    baseUrl: api.baseUrl,
+    defaultMode: mode === "auto" ? (api.source.operationCount > threshold ? "search" : "tools") : mode,
+    maxResultTokens: config?.maxResultTokens ?? MCP_MAX_RESULT_TOKENS,
+    allowDestructive: config?.allowDestructive ?? [],
+    auth: {
+      tokenEnv,
+      schemes: schemes
+        .filter((scheme) => scheme.name !== "$default" && scheme.kind !== "none")
+        .map((scheme) => {
+          const base = `${envPrefix}_AUTH_${snakeName(scheme.name).toUpperCase()}`;
+          let env = base;
+          for (let index = 2; used.has(env); index += 1) env = `${base}_${index}`;
+          used.add(env);
+          return { name: scheme.name, env, kind: scheme.kind };
+        }),
+    },
+    ...(config?.authorization ? { authorization: { servers: config.authorization.servers, scopes: config.authorization.scopes ?? [] } } : {}),
+  };
+}
+
+const SCHEMA_DEPTH_MAX = 8;
+
+/**
+ * JSON Schema 2020-12 for one IR schema. `strict` keeps `required` and
+ * `additionalProperties: false` (inputs); the relaxed form drops both, because an
+ * output may have been narrowed by `fields` or cut to fit the result budget and
+ * must still conform. A named ref is inlined; a cycle or a very deep tree stops at `{}`.
+ */
+export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, strict: boolean, seen: ReadonlySet<string> = new Set(), depth = 0): Json {
+  if (depth > SCHEMA_DEPTH_MAX) return {};
+  const nullable = "nullable" in schema && Boolean(schema.nullable);
+  const typed = (kind: string, rest: Json = {}): Json => ({ type: nullable ? [kind, "null"] : kind, ...rest });
+  switch (schema.kind) {
+    case "ref": {
+      if (seen.has(schema.name)) return {};
+      const target = schemas[schema.name];
+      if (!target) return {};
+      const inner = mcpJsonSchema(target, schemas, strict, new Set([...seen, schema.name]), depth);
+      if (schema.nullable && typeof inner.type === "string") return { ...inner, type: [inner.type, "null"] };
+      return inner;
+    }
+    case "any":
+      return {};
+    case "string":
+      return typed("string", {
+        ...(schema.enum ? { enum: nullable ? [...schema.enum, null] : schema.enum } : {}),
+        ...(schema.format ? { format: schema.format } : {}),
+      });
+    case "number":
+    case "integer":
+    case "boolean":
+      return typed(schema.kind);
+    case "array":
+      return typed("array", { items: mcpJsonSchema(schema.items, schemas, strict, seen, depth + 1) });
+    case "object":
+      return typed("object", {
+        properties: Object.fromEntries(
+          Object.entries(schema.properties).map(([name, property]) => [name, mcpJsonSchema(property, schemas, strict, seen, depth + 1)]),
+        ),
+        ...(strict && schema.required.length ? { required: schema.required } : {}),
+        ...(strict && !schema.additional ? { additionalProperties: false } : {}),
+      });
+    case "union":
+      return {
+        anyOf: [
+          ...schema.variants.map((variant) => mcpJsonSchema(variant, schemas, strict, seen, depth + 1)),
+          ...(nullable ? [{ type: "null" }] : []),
+        ],
+      };
+  }
+}
+
+function resolve(schema: Schema, schemas: Record<string, Schema>, hops = 0): Schema {
+  if (schema.kind !== "ref" || hops > 20) return schema;
+  const target = schemas[schema.name];
+  return target ? resolve(target, schemas, hops + 1) : schema;
+}
+
+/** True when the success value is an object, or a list or page of objects: something `fields` can narrow. */
+function hasRows(op: Operation, schemas: Record<string, Schema>): boolean {
+  const success = resolve(op.success, schemas);
+  if (success.kind === "object") return Object.keys(success.properties).length > 0;
+  if (success.kind === "array") return resolve(success.items, schemas).kind === "object";
+  return false;
+}
+
+/** The IR writes response paths as `$.data.items`; the runtime reads dotted keys. A path it cannot read is dropped. */
+function plainPath(path: string | undefined): string | undefined {
+  if (!path) return undefined;
+  const plain = path.replace(/^\$\.?/, "");
+  return plain && /^[A-Za-z0-9_.-]+$/.test(plain) ? plain : undefined;
+}
+
+const DESTRUCTIVE_WORD = /^(delete|destroy|purge|remove|wipe|erase|revoke|terminate)/i;
+
+function selectorMatches(row: { id: string; tool: string; operationId: string; method: string; path: string; resource: string }, selector: string): boolean {
+  if (selector === "*") return true;
+  if (selector === row.id || selector === row.tool || selector === row.operationId) return true;
+  if (selector === `${row.method} ${row.path}`) return true;
+  return selector.endsWith(".*") && row.resource === selector.slice(0, -2);
+}
+
+function accessOf(op: Operation, verb: string): "read" | "write" | "destructive" {
+  const method = op.method.toUpperCase();
+  const safe = (SAFE_METHODS as readonly string[]).includes(method) || method === "HEAD" || (Boolean(op.graphql) && (op.kind === "get" || op.kind === "list"));
+  if (safe) return "read";
+  const lastSegment = op.path.split("/").filter((part) => part && !part.startsWith("{")).at(-1) ?? "";
+  if (op.destructive || method === "DELETE" || DESTRUCTIVE_WORD.test(verb) || DESTRUCTIVE_WORD.test(lastSegment)) return "destructive";
+  return "write";
+}
+
+function paramSchema(param: Param, schemas: Record<string, Schema>): Json {
+  const description = oneLine(param.description, PARAM_DESCRIPTION_MAX);
+  return {
+    ...mcpJsonSchema(param.schema, schemas, true),
+    ...(description ? { description } : {}),
+    ...(param.default !== undefined ? { default: param.default } : {}),
+    ...(param.example !== undefined ? { examples: [param.example] } : {}),
+  };
+}
+
+function useFor(kind: string, resourceWords: string, singular: string): string {
+  switch (kind) {
+    case "list": return `Use it to find or enumerate ${resourceWords}.`;
+    case "get": return `Use it to read one ${singular} when you know its identifier.`;
+    case "create": return `Use it to create a new ${singular}.`;
+    case "update": return `Use it to change an existing ${singular}.`;
+    case "delete": return `Use it to remove a ${singular}.`;
+    default: return "";
+  }
+}
+
+function unique(base: string, taken: Set<string>, max: number): string {
+  const cut = base.slice(0, max);
+  let name = cut;
+  for (let index = 2; taken.has(name); index += 1) {
+    const suffix = `_${index}`;
+    name = `${cut.slice(0, max - suffix.length)}${suffix}`;
+  }
+  taken.add(name);
+  return name;
+}
+
+/**
+ * Compile the IR into the tables the server ships. Pure and deterministic: the same
+ * IR, seeds and config give byte-identical rows in resource order.
+ */
+export function buildMcpServerPlan(
+  api: ApiIR,
+  seeds: readonly McpOperationSeed[],
+  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }> },
+): McpServerPlan {
+  const config = options.config;
+  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes);
+  const takenTools = new Set<string>();
+  const takenIds = new Set<string>();
+  const takenTitles = new Set<string>();
+  const operations: McpOperationRow[] = [];
+  const calls: Array<{ id: string; call: string }> = [];
+
+  for (const seed of seeds) {
+    const { op, resource } = seed;
+    const id = unique(`${seed.ns}.${seed.verb}`, takenIds, 200);
+    const tool = unique(`${identity.slug}_${snakeName(seed.ns)}_${snakeName(seed.verb)}`, takenTools, TOOL_NAME_MAX);
+    const resourceWords = humanize(seed.ns);
+    const singular = humanize(resource.singular || seed.ns);
+    const fallbackTitle = `${humanize(seed.verb).replace(/^./, (char) => char.toUpperCase())} ${resourceWords}`;
+    const summary = oneLine((op.summary ?? "").replace(/[.\s]+$/, "") || firstSentence(op.description).replace(/[.\s]+$/, "") || fallbackTitle, 140);
+    let title = summary.length <= 80 ? summary : fallbackTitle;
+    if (takenTitles.has(title)) title = `${title} (${id})`;
+    takenTitles.add(title);
+
+    const properties: Json = {};
+    const required: string[] = [];
+    const add = (param: Param, always: boolean): void => {
+      if (param.name in properties) return;
+      properties[param.name] = paramSchema(param, api.schemas);
+      if (always || param.required) required.push(param.name);
+    };
+    for (const param of op.pathParams) add(param, true);
+    for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) add(param, false);
+    if (op.body && !("body" in properties)) {
+      properties.body = { ...mcpJsonSchema(op.body, api.schemas, true), description: `The ${singular} fields to send.` };
+      if (op.bodyRequired) required.push("body");
+    }
+    const fieldsControl = hasRows(op, api.schemas) && !("fields" in properties);
+    if (fieldsControl) {
+      properties.fields = {
+        type: "array",
+        items: { type: "string" },
+        description: "Keep only these keys of each returned row; dot paths reach nested keys. Use it to shrink large results.",
+      };
+    }
+    const idempotencyArg = [...op.headerParams].find((param) => /^idempotency-key$/i.test(param.name))?.name;
+
+    const example: Json = {};
+    for (const param of op.pathParams) example[param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
+    for (const param of op.queryParams) {
+      if (param.required) example[param.name] = param.example ?? exampleValue(param.schema, param.name, 1, api.schemas);
+    }
+    if (op.body && op.bodyRequired) example.body = exampleBody(op, api.schemas);
+
+    const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: seed.ns };
+    let access = accessOf(op, seed.verb);
+    if (access === "write" && (config?.destructive ?? []).some((selector) => selectorMatches(preliminary, selector))) access = "destructive";
+
+    const cursorPaging = Boolean(op.pagination?.style === "cursor" && plainPath(op.pagination.cursorPath) && (op.pagination.location ?? "query") === "query");
+    const detail = firstSentence(op.description);
+    const exampleText = JSON.stringify(example);
+    const parts = [
+      sentence(summary),
+      detail && sentence(detail) !== sentence(summary) && detail.length <= 200 ? sentence(detail) : "",
+      useFor(op.kind, resourceWords, singular),
+      required.length ? `Requires ${required.join(", ")}.` : "",
+      cursorPaging ? `Returns one page: pass page.next_cursor as ${op.pagination?.param} to get the next one.` : "",
+      access === "destructive" ? "Destructive: the change cannot be undone." : "",
+      idempotencyArg ? `Pass ${idempotencyArg} on every call so a retry cannot apply the write twice.` : "",
+      op.deprecated ? "Deprecated: prefer a current operation." : "",
+      seed.binaryUpload ? "Binary uploads are not available through this tool; use the SDK." : "",
+      exampleText.length <= 220 ? `Example: ${exampleText}` : "",
+    ].filter(Boolean);
+    let description = parts.join(" ");
+    // Over the cap: drop the long detail sentence first, then the example.
+    if (description.length > DESCRIPTION_MAX) description = parts.filter((part) => part !== sentence(detail)).join(" ");
+    if (description.length > DESCRIPTION_MAX) description = parts.filter((part) => part !== sentence(detail) && !part.startsWith("Example: ")).join(" ");
+    description = oneLine(description, DESCRIPTION_MAX);
+
+    const listSibling = seeds.find((other) => other.resource === resource && other.op.kind === "list" && other.op.pathParams.length === 0)
+      ?? seeds.find((other) => other.resource === resource && other.op.kind === "list");
+
+    operations.push({
+      id,
+      operationId: op.id,
+      method: op.method.toUpperCase(),
+      path: op.path,
+      resource: seed.ns,
+      verb: seed.verb,
+      kind: op.kind,
+      tool,
+      title,
+      summary,
+      description,
+      inputSchema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
+      outputSchema: {
+        type: "object",
+        properties: {
+          result: mcpJsonSchema(op.success, api.schemas, false),
+          ...(cursorPaging ? {
+            page: {
+              type: "object",
+              description: "Where this page sits in the list.",
+              properties: { next_cursor: { type: ["string", "null"] }, has_more: { type: "boolean" }, hint: { type: "string" } },
+            },
+          } : {}),
+          truncated: {
+            type: "object",
+            description: "Present only when the result was cut to fit the size budget.",
+            properties: { reason: { type: "string" }, hint: { type: "string" }, returned_items: { type: "integer" }, total_items: { type: "integer" }, available_fields: { type: "array", items: { type: "string" } } },
+          },
+        },
+      },
+      access,
+      idempotent: op.idempotent,
+      deprecated: Boolean(op.deprecated),
+      required,
+      example,
+      keywords: oneLine([resource.singular, ...Object.keys(properties), op.description ?? ""].join(" "), 300),
+      ...(op.pagination ? {
+        pagination: {
+          style: op.pagination.style,
+          param: op.pagination.param,
+          ...(op.pagination.limitParam ? { limitParam: op.pagination.limitParam } : {}),
+          ...(cursorPaging && plainPath(op.pagination.cursorPath) ? { cursorPath: plainPath(op.pagination.cursorPath) } : {}),
+          ...(plainPath(op.pagination.itemsPath) ? { itemsPath: plainPath(op.pagination.itemsPath) } : {}),
+        },
+      } : {}),
+      ...(listSibling ? { listOperation: `${listSibling.ns}.${listSibling.verb}` } : {}),
+      ...(idempotencyArg ? { idempotencyArg } : {}),
+      fieldsControl,
+      ...(seed.binaryUpload ? { unsupported: `${id} uploads binary data, which JSON tool arguments cannot carry. Use the TypeScript or Python SDK for this call.` } : {}),
+    });
+    calls.push({ id, call: seed.call });
+  }
+
+  for (const selector of [...(config?.allowDestructive ?? []), ...(config?.destructive ?? [])]) {
+    if (selector !== "*" && !operations.some((row) => selectorMatches(row, selector))) {
+      throw new Error(`mcp: ${JSON.stringify(selector)} matches no operation. Use resource.verb (for example ${operations[0]?.id ?? "orders.list"}), resource.*, or "METHOD /path".`);
+    }
+  }
+
+  const groups: McpGroupRow[] = [];
+  const grouped = new Map<string, string>();
+  for (const [name, group] of Object.entries(config?.groups ?? {})) {
+    const members = operations.filter((row) => group.operations.some((selector) => selectorMatches(row, selector)));
+    for (const selector of group.operations) {
+      if (!operations.some((row) => selectorMatches(row, selector))) throw new Error(`mcp.groups.${name}: ${JSON.stringify(selector)} matches no operation`);
+    }
+    for (const row of members) {
+      const other = grouped.get(row.id);
+      if (other) throw new Error(`mcp.groups: ${row.id} is in both ${other} and ${name}; an operation belongs to one group`);
+      grouped.set(row.id, name);
+    }
+    const verbs = new Set<string>();
+    for (const row of members) {
+      if (verbs.has(row.verb)) throw new Error(`mcp.groups.${name}: two operations share the action name ${row.verb}; split the group`);
+      verbs.add(row.verb);
+    }
+    groups.push({
+      name,
+      tool: unique(`${identity.slug}_${snakeName(name)}`, takenTools, TOOL_NAME_MAX),
+      title: group.title ?? `${humanize(name).replace(/^./, (char) => char.toUpperCase())} (${identity.title})`,
+      description: sentence(oneLine(group.description ?? `Work with ${humanize(name)} in ${identity.title}`, 300)),
+      operations: members.map((row) => row.id),
+    });
+  }
+  return { identity, operations, groups, calls };
+}
+
+/** The source of the kit's `mcp-server.ts`. */
+export function generateMcpServer(plan: McpServerPlan, className: string): string {
+  const invoke = plan.calls.map(({ id, call }) => `  ${JSON.stringify(id)}: (client, a, o) => ${call},`).join("\n");
+  return `// ${plan.identity.title} MCP server. Generated: regenerate instead of editing.
+// Speaks MCP 2026-07-28 and the initialize-based revisions, over stdio and Streamable HTTP.
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createInterface } from "node:readline";
+import { ${className}, type RequestOptions } from "./sdk.ts";
+
+type ApiClient = ${className};
+type ClientSettings = { baseUrl: string; headers: Record<string, string>; token?: string; auth?: Record<string, unknown> };
+
+function newClient(settings: ClientSettings): ApiClient {
+  return new ${className}(settings as ConstructorParameters<typeof ${className}>[0]);
+}
+
+export const SERVER: ServerIdentity = ${JSON.stringify(plan.identity, null, 2)};
+
+export const OPERATIONS: OperationRow[] = ${JSON.stringify(plan.operations)};
+
+export const GROUPS: GroupRow[] = ${JSON.stringify(plan.groups)};
+
+const INVOKE: Record<string, (client: ApiClient, a: Args, o: RequestOptions) => Promise<unknown>> = {
+${invoke}
+};
+${MCP_SERVER_RUNTIME}`;
+}
+
+export function mcpServerBinName(npmBin: string): string {
+  return `${npmBin}-mcp`;
+}
+
+export function generateMcpServerBin(): string {
+  return `#!/usr/bin/env node
+import { main } from "../dist/mcp-server.mjs";
+
+main().catch((error) => {
+  process.stderr.write(JSON.stringify({ event: "fatal", message: error && error.message ? error.message : String(error) }) + "\\n");
+  process.exit(1);
+});
+`;
+}
+
+/** `MCP.md`: how to install, configure and restrict the server. Written for the kit's users. */
+export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: string }): string {
+  const { identity, operations, groups } = plan;
+  const prefix = identity.envPrefix;
+  const hasAuth = identity.auth.schemes.length > 0 || operations.length > 0;
+  const env = `${identity.auth.tokenEnv}=...`;
+  const destructive = operations.filter((row) => row.access === "destructive");
+  const reads = operations.filter((row) => row.access === "read").length;
+  const stdioConfig = {
+    mcpServers: {
+      [identity.name]: { command: "npx", args: ["-y", "-p", names.npm, names.bin], env: { [identity.auth.tokenEnv]: `<your ${identity.title} credential>` } },
+    },
+  };
+  const lines = [
+    `# ${identity.title} MCP server`,
+    "",
+    `Lets an AI agent call the ${identity.title} API. It ships in this package as \`${names.bin}\` and speaks MCP 2026-07-28 (stateless) and the older initialize-based revisions (${["2025-11-25", "2025-06-18", "2025-03-26"].join(", ")}), over stdio and Streamable HTTP.`,
+    "",
+    "## Install",
+    "",
+    "Claude Code:",
+    "",
+    "```bash",
+    `claude mcp add ${identity.name} --env ${env} -- npx -y -p ${names.npm} ${names.bin}`,
+    "```",
+    "",
+    "Codex:",
+    "",
+    "```bash",
+    `codex mcp add ${identity.name} --env ${env} -- npx -y -p ${names.npm} ${names.bin}`,
+    "```",
+    "",
+    "Cursor, VS Code, Claude Desktop and any client that reads an `mcpServers` block:",
+    "",
+    "```json",
+    JSON.stringify(stdioConfig, null, 2),
+    "```",
+    "",
+    "Over HTTP, for a shared or remote server:",
+    "",
+    "```bash",
+    `${env} npx -y -p ${names.npm} ${names.bin} --transport http --port 3000`,
+    `claude mcp add --transport http ${identity.name} http://127.0.0.1:3000/mcp`,
+    "```",
+    "",
+    "## What the agent sees",
+    "",
+    `This API has ${operations.length} operations (${reads} read, ${operations.length - reads} write). The server exposes them in one of two ways. The default here is \`${identity.defaultMode}\`.`,
+    "",
+    "| Mode | Tools | Use it when |",
+    "| --- | --- | --- |",
+    `| \`tools\` | One per operation${groups.length ? " or configured group" : ""}, named \`${identity.slug}_<resource>_<action>\` | The API is small, or the client loads tool schemas on demand |`,
+    `| \`search\` | \`${identity.slug}_search_operations\`, \`${identity.slug}_describe_operation\`, \`${identity.slug}_read\`, \`${identity.slug}_write\` | The API is large: the tool list stays the same size however many operations exist |`,
+    "",
+    "Run with `--list-tools` to print the exact tool list and its size for a configuration.",
+    "",
+    "Every tool carries a title, a description written for a model, a strict input schema, an output schema, and the four safety hints (read-only, destructive, idempotent, open-world). Arguments are checked before any request is sent; a wrong argument comes back as an error that names the field.",
+    "",
+    "## Safety",
+    "",
+    "- Destructive operations are off. They are not listed and cannot be called until you allow them by name.",
+    destructive.length
+      ? `- This API has ${destructive.length}: ${destructive.slice(0, 12).map((row) => `\`${row.id}\``).join(", ")}${destructive.length > 12 ? ", ..." : ""}. Enable one with \`--allow-destructive ${destructive[0]?.id}\`, or all with \`--allow-destructive '*'\`.`
+      : "- This API has none.",
+    "- `--read-only` exposes read operations only and wins over every allow list.",
+    "- `--toolsets` and `--tools` limit the surface to named resources or operations.",
+    "- The credential is read from the environment by the server. It is never an argument, never in a tool result, and never in a log line. Logs go to stderr as JSON.",
+    "- A write that times out is reported as outcome unknown, with the instruction to read before retrying. The server adds no retries of its own.",
+    "",
+    "## Results",
+    "",
+    `- A result is \`{ "result": ... }\`: the API response as the SDK returns it, as text and as structured content.`,
+    "- Lists return one page. `page.next_cursor` and `page.hint` say how to get the next one.",
+    `- A result over the budget (${identity.maxResultTokens} tokens by default) is cut and marked with \`truncated\`, which says what was dropped and how to get it.`,
+    "- Pass `fields` to keep only the keys you need.",
+    "- An error is `{ \"error\": {...}, \"next_steps\": [...] }` with the status, the field at fault when the API names one, and what to do next.",
+    "",
+    "## Options",
+    "",
+    "A flag beats its environment variable; the environment beats the generated default.",
+    "",
+    "| Flag | Environment | Meaning |",
+    "| --- | --- | --- |",
+    `| \`--transport stdio\\|http\` | \`${prefix}_MCP_TRANSPORT\` | How clients connect. Default \`stdio\`. |`,
+    `| \`--mode tools\\|search\` | \`${prefix}_MCP_MODE\` | Tool surface. Default \`${identity.defaultMode}\`. |`,
+    `| \`--read-only\` | \`${prefix}_MCP_READ_ONLY\` | Read operations only. |`,
+    `| \`--toolsets a,b\` | \`${prefix}_MCP_TOOLSETS\` | Limit to these resources. |`,
+    `| \`--tools a,b\` | \`${prefix}_MCP_TOOLS\` | Limit to these tools or operations. |`,
+    `| \`--allow-destructive a,b\` | \`${prefix}_MCP_ALLOW_DESTRUCTIVE\` | Destructive operations to enable. |`,
+    `| \`--base-url url\` | \`${prefix}_BASE_URL\` | API base URL. Default \`${identity.baseUrl}\`. |`,
+    `| \`--max-result-tokens n\` | \`${prefix}_MCP_MAX_RESULT_TOKENS\` | Budget for one result. |`,
+    `| \`--timeout-ms n\` | \`${prefix}_MCP_TIMEOUT_MS\` | Wall clock for one call. |`,
+    `| \`--host\`, \`--port\`, \`--path\` | \`${prefix}_MCP_HOST\`, \`${prefix}_MCP_PORT\`, \`${prefix}_MCP_PATH\` | HTTP bind address. Default \`127.0.0.1:3000/mcp\`. |`,
+    `| \`--auth env\\|bearer\` | \`${prefix}_MCP_AUTH\` | HTTP only. See below. |`,
+    `| \`--public-url url\` | \`${prefix}_MCP_PUBLIC_URL\` | HTTP only. The URL clients use. |`,
+    `| \`--allowed-origins a,b\` | \`${prefix}_MCP_ALLOWED_ORIGINS\` | HTTP only. Browser origins besides localhost. |`,
+    "",
+    "## Credentials",
+    "",
+    ...(hasAuth && identity.auth.schemes.length
+      ? [
+          `Set \`${identity.auth.tokenEnv}\` in the server's environment.`,
+          ...(identity.auth.schemes.length > 1
+            ? ["", "This API declares several security schemes. Set the ones your calls need:", "", ...identity.auth.schemes.map((scheme) => `- \`${scheme.env}\`: ${scheme.name} (${scheme.kind})`)]
+            : []),
+        ]
+      : ["This API declares no authentication."]),
+    "",
+    "## HTTP and authorization",
+    "",
+    "The HTTP transport binds to 127.0.0.1, checks the `Origin` header, answers each POST with one JSON reply, and checks the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers against the body. Closing the connection cancels the call.",
+    "",
+    "- `--auth env` (default): every caller uses the server's own credential. Use it on your own machine.",
+    "- `--auth bearer`: every request must carry `Authorization: Bearer <token>`. A request without one gets `401` with a `WWW-Authenticate` challenge. The token is used for that request only.",
+    identity.authorization
+      ? `- OAuth: the server publishes RFC 9728 metadata at \`/.well-known/oauth-protected-resource\` naming ${identity.authorization.servers.map((server) => `\`${server}\``).join(", ")}, and the 401 challenge points clients at it.`
+      : "- OAuth: add `mcp.authorization.servers` to `lockstep.yaml` and the server publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource`, with the 401 challenge pointing clients at it.",
+    "- Token validation is yours to supply: `createHttpHandler(state, { verifyToken })` receives each bearer token and returns the API credential to use, or nothing to reject. Without it the token is passed to the API, which accepts or rejects it.",
+    "",
+    "## Embed it",
+    "",
+    "```js",
+    `import { createState, resolveConfig, createHttpHandler, serveStdio } from "${names.npm}/mcp-server";`,
+    "",
+    "const state = createState(resolveConfig([\"--read-only\"]));",
+    "const handler = createHttpHandler(state, { verifyToken: async (token) => lookUpApiKey(token) });",
+    "```",
+    "",
+  ];
+  return `${lines.join("\n")}`;
+}

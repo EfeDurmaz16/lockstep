@@ -15,6 +15,8 @@ export interface PackageArtifactSources {
   sdkTs: string;
   cliTs: string;
   mcpTs: string;
+  /** The runnable MCP server. Optional so callers that package older kits still compile. */
+  mcpServerTs?: string;
   sdkPy: string;
   webhooksTs?: string;
   webhooksPy?: string;
@@ -91,10 +93,10 @@ const compiledCache = new Map<string, Readonly<Record<string, string>>>();
  * is checked by the strict gate before packaging, while this pass only lowers
  * syntax and emits declarations.
  */
-export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "webhooksTs">): Record<string, string> {
+export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): Record<string, string> {
   const cacheKey = createHash("sha256")
     .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
-    .update(sources.webhooksTs ?? "")
+    .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
     .digest("hex");
   const cached = compiledCache.get(cacheKey);
   if (cached) return { ...cached };
@@ -103,6 +105,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
     ["cli", rewriteLocalTsImports(sources.cliTs)],
     ["mcp", rewriteLocalTsImports(sources.mcpTs)],
+    ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
   const emitted: Record<string, string> = {};
@@ -132,7 +135,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   return { ...emitted };
 }
 
-function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean): string {
+function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, mcpServer: boolean): string {
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
@@ -144,6 +147,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
     "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
   };
+  if (mcpServer) exports["./mcp-server"] = { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" };
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
   return `${JSON.stringify({
     name: names.npm,
@@ -157,12 +161,16 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     main: "./dist/sdk.cjs",
     module: "./dist/sdk.mjs",
     types: "./dist/sdk.d.mts",
-    bin: { [names.npmBin]: `./bin/${names.npmBin}.mjs` },
+    bin: {
+      [names.npmBin]: `./bin/${names.npmBin}.mjs`,
+      ...(mcpServer ? { [`${names.npmBin}-mcp`]: `./bin/${names.npmBin}-mcp.mjs` } : {}),
+    },
     files: [
       "dist",
       "bin",
       "tests/smoke.mjs",
       "README.md",
+      ...(mcpServer ? ["MCP.md"] : []),
       "CHANGELOG.md",
       "quickstart.mjs",
       "artifact-manifest.json",
@@ -239,7 +247,7 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   }
   return {
     ...compiled,
-    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs)),
+    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.mcpServerTs)),
     "pyproject.toml": pyproject(names, options),
     [`bin/${names.npmBin}.mjs`]: `#!/usr/bin/env node\nimport { main } from "../dist/cli.mjs";\n\nmain().catch((error) => {\n  const value = error && typeof error === "object" ? error : {};\n  process.stderr.write(JSON.stringify({ error: value.message ?? String(error), status: value.status }) + "\\n");\n  process.exit(1);\n});\n`,
     ...packageParents,

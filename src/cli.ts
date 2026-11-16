@@ -6,6 +6,7 @@ import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
+import type { McpServerConfig } from "./mcp-server.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
@@ -118,6 +119,7 @@ function strictFlagValue(name: string, argv: string[]): string | undefined {
 
 const VALUE_FLAGS = new Set([
   "--out",
+  "--mcp",
   "--config",
   "--base-url",
   "--ir",
@@ -275,6 +277,12 @@ function mcpModeOf(argv: string[], project?: ProjectConfig): McpMode {
   return flag ? parseMcpMode(flag) : (project?.mcpMode ?? "code");
 }
 
+/** The project's `mcp:` block, with `api.tokenEnv` as the credential name unless the block sets one. */
+function mcpServerOf(project?: ProjectConfig): McpServerConfig | undefined {
+  if (!project) return undefined;
+  return { ...project.mcp, tokenEnv: project.mcp?.tokenEnv ?? project.tokenEnv };
+}
+
 function generateOutOf(argv: string[], project?: ProjectConfig): string {
   const outFlag = arg("--out", argv);
   return outFlag ? userOut(outFlag) : (project?.generateOut ?? userOut("generated"));
@@ -321,6 +329,7 @@ async function generate(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -341,7 +350,7 @@ export type KitCompile =
 
 /** Classify a written kit's strict-compile result. Pure of side effects so it is testable. */
 export function checkKitCompiles(out: string): KitCompile {
-  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts"]);
+  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts"]);
   if (errors === undefined) return { status: "skipped" };
   if (errors.length === 0) return { status: "clean" };
   const byCode = new Map<string, number>();
@@ -421,6 +430,7 @@ async function polish(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile: result.lock,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(formatPolishReview(result, argv.includes("--review") ? lockfile : undefined));
@@ -458,6 +468,7 @@ async function upgrade(argv: string[]): Promise<void> {
     style: project?.style,
     lockfile: result.lock,
     mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project),
   });
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
@@ -712,7 +723,8 @@ async function main(): Promise<void> {
     const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
     const files = refused
       ? undefined
-      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files;
+      : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project),
+    mcpServer: mcpServerOf(project), pythonFloor: project?.pythonFloor }).files;
     if (against || emulate) {
       const opts = { limit, files, token: arg("--token", argv), headers: parseHeaders(argv), waiveOmissions };
       const run = (url: string, evidence?: import("./emulator-driver.js").EmulatorFixtureEvidence) => runOracleCheck(ir, url, {
