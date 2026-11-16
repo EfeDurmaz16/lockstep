@@ -1,0 +1,306 @@
+import { spawnSync } from "node:child_process";
+import type { Candidate, FileExtraction } from "./types.js";
+
+// The reader runs under `python3 -I` (isolated mode: no site, no user paths, no
+// PYTHON* environment) and only calls ast.parse on file text. SDK code is never
+// imported or executed.
+const READER = String.raw`
+import ast, json, sys
+
+VERBS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}
+NOISE = {"str", "int", "quote", "quote_plus", "urlencode", "format", "self", "cls"}
+QUERY_KW = {"params", "query", "query_params", "qs"}
+BODY_KW = {"data", "json", "body", "payload", "form", "files"}
+
+def hole(node):
+    if isinstance(node, ast.Call):
+        if node.args:
+            return hole(node.args[0])
+        if isinstance(node.func, ast.Attribute):
+            return hole(node.func.value)
+        return "param"
+    if isinstance(node, ast.Attribute):
+        return node.attr if node.attr not in NOISE else hole(node.value)
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Subscript):
+        s = node.slice
+        if isinstance(s, ast.Constant) and isinstance(s.value, str):
+            return s.value
+        return hole(node.value)
+    if isinstance(node, ast.FormattedValue):
+        return hole(node.value)
+    return "param"
+
+def assigned(fn, name, before):
+    best = None
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Assign) and node.lineno <= before:
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == name:
+                    if best is None or node.lineno > best.lineno:
+                        best = node
+    return best.value if best is not None else None
+
+def fmt_percent(template, values):
+    out, i, n = "", 0, 0
+    while i < len(template):
+        if template[i] == "%" and i + 1 < len(template):
+            if template[i + 1] == "%":
+                out += "%"; i += 2; continue
+            j = i + 1
+            while j < len(template) and not template[j].isalpha():
+                j += 1
+            out += "{" + (hole(values[n]) if n < len(values) else "param") + "}"
+            n += 1; i = j + 1; continue
+        out += template[i]; i += 1
+    return out
+
+def fmt_braces(template, call):
+    out, i, n = "", 0, 0
+    kw = {k.arg: k.value for k in call.keywords if k.arg}
+    while i < len(template):
+        if template[i] == "{":
+            j = template.find("}", i)
+            if j == -1:
+                return None
+            key = template[i + 1:j].split(":")[0].split("!")[0]
+            if key == "" or key.isdigit():
+                idx = int(key) if key.isdigit() else n
+                n += 1
+                out += "{" + (hole(call.args[idx]) if idx < len(call.args) else "param") + "}"
+            else:
+                out += "{" + (hole(kw[key]) if key in kw else key) + "}"
+            i = j + 1; continue
+        out += template[i]; i += 1
+    return out
+
+def path_of(node, fn, line, depth=0):
+    if depth > 4:
+        return None
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name) and fn is not None:
+        value = assigned(fn, node.id, line)
+        return path_of(value, fn, line, depth + 1) if value is not None else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        l, r = path_of(node.left, fn, line, depth + 1), path_of(node.right, fn, line, depth + 1)
+        l = l if l is not None else "{" + hole(node.left) + "}"
+        r = r if r is not None else "{" + hole(node.right) + "}"
+        if not any(ch.isalnum() or ch == "/" for ch in strip_holes(l + r)):
+            return None
+        return l + r
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        template = path_of(node.left, fn, line, depth + 1)
+        if template is None:
+            return None
+        values = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
+        return fmt_percent(template, values)
+    if isinstance(node, ast.JoinedStr):
+        out = ""
+        for value in node.values:
+            if isinstance(value, ast.Constant):
+                out += str(value.value)
+            else:
+                out += "{" + hole(value) + "}"
+        return out
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+        template = path_of(node.func.value, fn, line, depth + 1)
+        return fmt_braces(template, node) if template is not None else None
+    if isinstance(node, ast.IfExp):
+        return path_of(node.orelse, fn, line, depth + 1) or path_of(node.body, fn, line, depth + 1)
+    return None
+
+def strip_holes(text):
+    out, depth = "", 0
+    for ch in text:
+        if ch == "{": depth += 1
+        elif ch == "}": depth = max(0, depth - 1)
+        elif depth == 0: out += ch
+    return out
+
+def dict_keys(node):
+    keys, open_ = [], False
+    for key in node.keys:
+        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+            keys.append(key.value)
+        else:
+            open_ = True
+    return keys, open_
+
+def helper_keys(tree_funcs, name):
+    fn = tree_funcs.get(name)
+    if fn is None:
+        return None
+    keys = []
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Dict):
+            k, _ = dict_keys(node)
+            keys.extend(k)
+            if k:
+                break
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant) and isinstance(target.slice.value, str):
+                    keys.append(target.slice.value)
+    return keys or None
+
+def names_of(node, fn, line, funcs, depth=0):
+    """Return (names, evidence, open)."""
+    if node is None or depth > 3:
+        return [], "none", True
+    if isinstance(node, ast.Constant):
+        return [], "none", False
+    if isinstance(node, ast.Dict):
+        keys, open_ = dict_keys(node)
+        return keys, "literal", open_
+    if isinstance(node, ast.Call):
+        callee = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        if callee == "dict" and node.keywords:
+            return [k.arg for k in node.keywords if k.arg], "literal", any(k.arg is None for k in node.keywords)
+        if callee in ("dumps", "urlencode") and node.args:
+            return names_of(node.args[0], fn, line, funcs, depth + 1)
+        keys = helper_keys(funcs, callee)
+        if keys:
+            return keys, "helper", False
+        return [], "none", True
+    if isinstance(node, ast.Name) and fn is not None:
+        value = assigned(fn, node.id, line)
+        if value is not None:
+            names, evidence, open_ = names_of(value, fn, line, funcs, depth + 1)
+            extra = []
+            for sub in ast.walk(fn):
+                if isinstance(sub, ast.Assign):
+                    for target in sub.targets:
+                        if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id == node.id and isinstance(target.slice, ast.Constant) and isinstance(target.slice.value, str):
+                            extra.append(target.slice.value)
+            if extra and evidence == "none":
+                evidence = "literal"
+            return names + extra, evidence, open_
+        return [], "none", True
+    return [], "none", True
+
+def scan(path, rel):
+    out = []
+    tree = ast.parse(open(path, encoding="utf-8", errors="replace").read())
+    funcs = {}
+    owners = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    owners[id(item)] = node.name
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            funcs.setdefault(node.name, node)
+    seen = set()
+    def visit_calls(scope, fn):
+        for call in ast.walk(scope):
+            if not isinstance(call, ast.Call) or id(call) in seen:
+                continue
+            seen.add(id(call))
+            if isinstance(call.func, ast.Attribute):
+                callee = call.func.attr
+                receiver = hole(call.func.value) if not isinstance(call.func.value, ast.Call) else None
+            elif isinstance(call.func, ast.Name):
+                callee, receiver = call.func.id, None
+            else:
+                continue
+            values = list(call.args) + [k.value for k in call.keywords]
+            if not values:
+                continue
+            verb = None
+            for value in values:
+                if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value in VERBS:
+                    verb = value.value
+            for k in call.keywords:
+                if k.arg == "method" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value.upper() in VERBS:
+                    verb = k.value.value.upper()
+            raw, path_node = None, None
+            for value in values:
+                if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.upper() in VERBS:
+                    continue
+                if isinstance(value, (ast.Dict, ast.List, ast.Tuple)):
+                    continue
+                p = path_of(value, fn, call.lineno)
+                if p is not None:
+                    raw, path_node = p, value
+                    break
+            params = set(a.arg for a in (fn.args.args + fn.args.kwonlyargs)) if fn is not None else set()
+            first = values[0]
+            if verb and isinstance(first, ast.Constant) and first.value == verb and len(values) > 1:
+                first = values[1]
+            from_param = raw is None and isinstance(first, ast.Name) and first.id in params and (fn is None or assigned(fn, first.id, call.lineno) is None)
+            query, body, payload, evidence, open_ = [], [], [], "literal", False
+            order = ["literal", "type", "helper", "scope", "none"]
+            if raw is not None:
+                def take(node, bucket):
+                    nonlocal evidence, open_
+                    names, ev, op = names_of(node, fn, call.lineno, funcs)
+                    bucket.extend(names)
+                    if names and order.index(ev) > order.index(evidence):
+                        evidence = ev
+                    open_ = open_ or op
+                for arg in call.args:
+                    if arg is path_node or (isinstance(arg, ast.Constant) and (arg.value is None or isinstance(arg.value, str))):
+                        continue
+                    take(arg, payload)
+                for k in call.keywords:
+                    if k.value is path_node or k.arg in ("method", "headers", "timeout", "url", "path", "auth", "verify", "stream"):
+                        continue
+                    if isinstance(k.value, ast.Constant) and k.value.value is None:
+                        continue
+                    take(k.value, query if k.arg in QUERY_KW else body if k.arg in BODY_KW else payload)
+            owner = owners.get(id(fn)) if fn is not None else None
+            method = (owner + "." + fn.name) if owner else (fn.name if fn is not None else "<module>")
+            item = {"file": rel, "line": call.lineno, "language": "python", "callee": callee, "method": method,
+                    "pathArgText": ast.unparse(first)[:200], "query": query, "body": body, "payload": payload,
+                    "paramsEvidence": evidence, "paramsOpen": open_}
+            if receiver: item["receiver"] = receiver
+            if verb: item["verbLiteral"] = verb
+            if raw is not None: item["rawPath"] = raw
+            if from_param: item["pathFromParam"] = True
+            if any(k.arg in ("data", "form") for k in call.keywords): item["encoding"] = "form"
+            if any(k.arg == "json" for k in call.keywords): item["encoding"] = "json"
+            out.append(item)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            pass
+    # Innermost functions first so a call is attributed to the function that holds it.
+    fns = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    fns.sort(key=lambda n: -n.lineno)
+    for fn in fns:
+        visit_calls(fn, fn)
+    visit_calls(tree, None)
+    return out
+
+result = {"candidates": [], "errors": []}
+for line in sys.stdin.read().splitlines():
+    if not line.strip():
+        continue
+    path, rel = line.split("\t")
+    try:
+        result["candidates"].extend(scan(path, rel))
+    except Exception as error:  # SyntaxError on Python 2 sources, decoding problems
+        result["errors"].append({"file": rel, "line": getattr(error, "lineno", 1) or 1, "callee": "", "method": "",
+                                 "reason": "parse-error", "snippet": str(error)[:160], "language": "python"})
+print(json.dumps(result))
+`;
+
+export interface PythonReaderStatus {
+  available: boolean;
+  detail?: string;
+}
+
+/** Extract candidates from Python files in one subprocess. Returns undefined when python3 is missing. */
+export function extractPythonFiles(files: { path: string; rel: string }[]): FileExtraction | undefined {
+  if (files.length === 0) return { candidates: [], errors: [] };
+  const run = spawnSync("python3", ["-I", "-c", READER], {
+    input: files.map((file) => `${file.path}\t${file.rel}`).join("\n"),
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (run.error || run.status !== 0) return undefined;
+  const parsed = JSON.parse(run.stdout) as FileExtraction;
+  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors };
+}
