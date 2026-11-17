@@ -151,6 +151,14 @@ describe("CLI examples, checked against a commander source", () => {
     expect(applyEdits(code, issues[0]!.edits!)).toBe("parcel messages send --to a --subject hi");
   });
 
+  it("follows addCommand through imports when two files export the same name, and reads Option().choices()", () => {
+    const collide = indexCommanderCli(join(root, "cli-collide"), "mail");
+    const check = (code: string) => parseCliInvocations(code, "mail").flatMap((invocation) => checkCliInvocation(collide, invocation));
+    expect(check("mail emails update e_1 --scheduled-at 2026-01-01")).toEqual([]);
+    expect(check("mail domains update d_1 --tls enforced")).toEqual([]);
+    expect(check("mail domains update d_1 --scheduled-at x").map((issue) => issue.kind)).toEqual(["unknown-cli-flag"]);
+  });
+
   it("accepts global flags, positional args, flags of the default subcommand, and npx", () => {
     expect(run("npx parcel --json messages get msg_1")).toEqual([]);
     expect(run("parcel messages --limit 5")).toEqual([]);
