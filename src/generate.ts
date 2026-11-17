@@ -3981,9 +3981,9 @@ export class ${coreName} {
     let currentInit = init;
     for (let redirects = 0; redirects <= 5; redirects += 1) {
       const request = new Request(current, { ...currentInit, redirect: "manual" });
-      const response = this.options.transport
-        ? await this.options.transport.send(request, { attempt })
-        : await (this.options.fetch ?? globalThis.fetch)(request);
+      const response = await this.settleOnAbort(this.options.transport
+        ? this.options.transport.send(request, { attempt })
+        : (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);
       if (![301, 302, 303, 307, 308].includes(response.status)) return response;
       const location = response.headers.get("location");
       if (!location) return response;
@@ -4004,6 +4004,31 @@ export class ${coreName} {
       current = next;
     }
     throw new ApiConnectionError(new Error("too many redirects"));
+  }
+
+  /**
+   * Settles when the signal aborts, whatever the fetch or transport does. A Request follows
+   * the SDK's signal only through a weak reference, so after a garbage collection a custom
+   * fetch that waits on request.signal never hears the timeout, and a transport may ignore
+   * the signal outright. A response that arrives after the abort has its body cancelled.
+   */
+  private settleOnAbort(pending: Promise<Response>, signal: AbortSignal | null | undefined): Promise<Response> {
+    if (!signal) return pending;
+    return new Promise<Response>((resolve, reject) => {
+      const abort = () => {
+        reject(signal.reason ?? new Error("request aborted"));
+        void pending.then((late) => late.body?.cancel().catch(() => {}), () => {});
+      };
+      if (signal.aborted) {
+        abort();
+        return;
+      }
+      signal.addEventListener("abort", abort, { once: true });
+      pending.then(
+        (response) => { signal.removeEventListener("abort", abort); resolve(response); },
+        (error: unknown) => { signal.removeEventListener("abort", abort); reject(error); },
+      );
+    });
   }
 
   private async sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
