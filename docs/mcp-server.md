@@ -91,9 +91,9 @@ Run time flags and their environment twins are listed by `bin/<name>-mcp.mjs --h
 
 ## Remote authorization
 
-Over HTTP, `--auth bearer` requires `Authorization: Bearer` on every request and answers `401` with a `WWW-Authenticate` challenge otherwise. With `mcp.authorization.servers` set, the server publishes RFC 9728 protected resource metadata at `/.well-known/oauth-protected-resource` and the challenge points at it.
+Over HTTP there are three modes. `--auth env` (the default) runs every call with the server's own credential, so it is local only: a `--host` other than loopback refuses to start unless `--allow-unauthenticated` is passed, and that logs a warning. `--auth bearer` requires `Authorization: Bearer` on every request, checks it with a verifier, and answers `401` with a `WWW-Authenticate` challenge otherwise. With `mcp.authorization.servers` set, the server publishes RFC 9728 protected resource metadata at `/.well-known/oauth-protected-resource` and the challenge points at it. `--auth passthrough` sends the caller's token to the API unchanged; MCP 2026-07-28 authorization says a server must not pass a client's token on, so it is a named, non-conforming mode for API-key setups and is refused when `mcp.authorization` is configured.
 
-What is not generated: token validation. `createHttpHandler(state, { verifyToken })` is the hook; it receives each bearer token and returns the API credential to use. Without it the bearer token is passed to the API, which accepts or rejects it. That is correct for an API key and is not an OAuth resource server.
+What is not generated: the verifier. Bearer mode refuses to start without one. The bin loads it with `--verify-module ./verify.mjs` (a module exporting `verifyToken(token, request)`); an embedder passes `createHttpHandler(state, { verifyToken })`. It must check that the token was issued for this server and return the API credential to use, or nothing to reject. The inbound token never reaches the API in bearer mode.
 
 ## Eval
 

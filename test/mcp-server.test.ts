@@ -272,12 +272,12 @@ describe("generated MCP server: Streamable HTTP", () => {
     expect(local.status).toBe(200);
   });
 
-  it("in bearer mode challenges with RFC 9728 metadata and uses the caller's token upstream", async () => {
+  it("in bearer mode challenges with RFC 9728 metadata and sends upstream only the credential the verifier returns", async () => {
     const kit = await writeKit(harbor, { authorization: { servers: ["https://auth.harbor.example"], scopes: ["orders:read"] } });
-    const upstream = await startUpstream((request, response) => (request.headers.authorization === "Bearer good" ? json(response, 200, { id: "customer_1", email: "a@b.co", name: "Ada", created_at: "2026-01-01T00:00:00Z" }) : json(response, 401, { error: "bad token" })));
+    const upstream = await startUpstream((request, response) => (request.headers.authorization === "Bearer api-key-for-ada" ? json(response, 200, { id: "customer_1", email: "a@b.co", name: "Ada", created_at: "2026-01-01T00:00:00Z" }) : json(response, 401, { error: "bad token" })));
     const state = kit.module.createState(kit.module.resolveConfig(["--port", "0", "--auth", "bearer"], { HARBOR_BASE_URL: upstream.url, HARBOR_API_KEY: "server-own-key" }));
     state.config.log = () => undefined;
-    const http = await kit.module.serveHttp(state);
+    const http = await kit.module.serveHttp(state, { verifyToken: (token) => (token === "mcp-token-for-ada" ? "api-key-for-ada" : undefined) });
     try {
       const anonymous = await (await connectHttp(http.url)).post({ jsonrpc: "2.0", id: 1, method: "ping" });
       expect(anonymous.status).toBe(401);
@@ -289,18 +289,59 @@ describe("generated MCP server: Streamable HTTP", () => {
       expect(metadata.resource).toBe(http.url);
       expect(metadata.bearer_methods_supported).toEqual(["header"]);
 
-      const authed = await connectHttp(http.url, { headers: { authorization: "Bearer good" } });
+      const authed = await connectHttp(http.url, { headers: { authorization: "Bearer mcp-token-for-ada" } });
       expect((await authed.callTool("harbor_customers_get", { id: "customer_1" })).isError).toBeUndefined();
-      // The caller's token went upstream; the server's own key did not.
-      expect(upstream.requests.at(-1)?.authorization).toBe("Bearer good");
-      const rejected = await (await connectHttp(http.url, { headers: { authorization: "Bearer wrong" } })).callTool("harbor_customers_get", { id: "customer_1" });
-      expect(rejected.isError).toBe(true);
-      expect(JSON.stringify(payload(rejected).next_steps)).toContain("bearer token");
-      expect(upstream.requests.some((request) => request.authorization?.includes("server-own-key"))).toBe(false);
+      // The verifier's credential went upstream; the token minted for this server did not, and neither did the server's own key.
+      expect(upstream.requests.at(-1)?.authorization).toBe("Bearer api-key-for-ada");
+      const rejected = await (await connectHttp(http.url, { headers: { authorization: "Bearer wrong" } })).post({ jsonrpc: "2.0", id: 2, method: "ping" });
+      expect(rejected.status).toBe(401);
+      expect(rejected.headers.get("www-authenticate")).toContain('error="invalid_token"');
+      expect(upstream.requests.some((request) => /mcp-token|wrong|server-own-key/.test(request.authorization ?? ""))).toBe(false);
     } finally {
       await http.close();
       await upstream.close();
     }
+
+    // Bearer without a verifier would forward unchecked tokens: it refuses to start.
+    const unverified = kit.module.createState(kit.module.resolveConfig(["--port", "0", "--auth", "bearer"], {}));
+    await expect(Promise.resolve().then(() => kit.module.serveHttp(unverified))).rejects.toThrow(/verify-module/);
+    // Passthrough is chosen by name, and refused where an authorization server is configured.
+    expect(() => kit.module.resolveConfig(["--auth", "passthrough"], {})).toThrow(/forbids/);
+  });
+
+  it("forwards the caller's token unchanged only in passthrough mode", async () => {
+    const upstream = await startUpstream((request, response) => (request.headers.authorization === "Bearer caller-key" ? json(response, 200, { id: "customer_1", email: "a@b.co", name: "Ada", created_at: "2026-01-01T00:00:00Z" }) : json(response, 401, { error: "bad token" })));
+    const state = harborKit.module.createState(harborKit.module.resolveConfig(["--port", "0", "--auth", "passthrough"], { HARBOR_BASE_URL: upstream.url, HARBOR_API_KEY: "server-own-key" }));
+    state.config.log = () => undefined;
+    const http = await harborKit.module.serveHttp(state);
+    try {
+      expect((await (await connectHttp(http.url)).post({ jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
+      const client = await connectHttp(http.url, { headers: { authorization: "Bearer caller-key" } });
+      expect((await client.callTool("harbor_customers_get", { id: "customer_1" })).isError).toBeUndefined();
+      expect(upstream.requests.map((request) => request.authorization)).toEqual(["Bearer caller-key"]);
+    } finally {
+      await http.close();
+      await upstream.close();
+    }
+  });
+
+  it("refuses to serve the operator's credential beyond loopback unless told to", async () => {
+    for (const host of ["0.0.0.0", "192.168.1.10", "::"]) {
+      const state = harborKit.module.createState(harborKit.module.resolveConfig(["--port", "0", "--host", host], harborEnv));
+      state.config.log = () => undefined;
+      await expect(harborKit.module.serveHttp(state), host).rejects.toThrow(/--allow-unauthenticated/);
+    }
+    const logged: unknown[] = [];
+    const open = harborKit.module.createState(harborKit.module.resolveConfig(["--port", "0", "--host", "0.0.0.0", "--allow-unauthenticated"], harborEnv));
+    open.config.log = (line) => { logged.push(line); };
+    const http = await harborKit.module.serveHttp(open);
+    await http.close();
+    expect(JSON.stringify(logged)).toContain("anyone who reaches this port");
+    // Bearer mode on a public address is fine: each caller proves who they are.
+    const bearer = harborKit.module.createState(harborKit.module.resolveConfig(["--port", "0", "--host", "0.0.0.0", "--auth", "bearer"], harborEnv));
+    bearer.config.log = () => undefined;
+    const verified = await harborKit.module.serveHttp(bearer, { verifyToken: () => undefined });
+    await verified.close();
   });
 });
 

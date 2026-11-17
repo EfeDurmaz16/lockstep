@@ -116,7 +116,17 @@ export interface ServerConfig {
   host: string;
   port: number;
   path: string;
-  auth: "env" | "bearer";
+  /**
+   * HTTP only. env: every caller uses the server's own credential (local use).
+   * bearer: each request carries a token that a verifier checks and maps to the API
+   * credential. passthrough: the caller's bearer is sent to the API unchanged, which
+   * the MCP authorization spec forbids; for API-key setups only.
+   */
+  auth: "env" | "bearer" | "passthrough";
+  /** HTTP only. Accept off-loopback callers while every call runs with the server's own credential. */
+  allowUnauthenticated: boolean;
+  /** HTTP only. Module whose verifyToken export checks bearer tokens. */
+  verifyModule?: string;
   publicUrl?: string;
   allowedOrigins: string[];
   env: Record<string, string | undefined>;
@@ -186,7 +196,8 @@ const FLAG_SPECS: Array<{ flag: string; env: string; value: string; help: string
   { flag: "--host", env: "MCP_HOST", value: "host", help: "HTTP bind address. Default 127.0.0.1." },
   { flag: "--port", env: "MCP_PORT", value: "n", help: "HTTP port. Default 3000." },
   { flag: "--path", env: "MCP_PATH", value: "/mcp", help: "HTTP endpoint path." },
-  { flag: "--auth", env: "MCP_AUTH", value: "env|bearer", help: "HTTP only. env: use the server's own credential. bearer: each request carries Authorization: Bearer." },
+  { flag: "--auth", env: "MCP_AUTH", value: "env|bearer|passthrough", help: "HTTP only. env: every caller uses the server's own credential; loopback only. bearer: each request carries a token that --verify-module checks. passthrough: send the caller's token to the API unchanged (not MCP-conforming)." },
+  { flag: "--verify-module", env: "MCP_VERIFY_MODULE", value: "file", help: "HTTP bearer mode. A module exporting verifyToken(token, request) that returns the API credential for a valid token, or nothing." },
   { flag: "--public-url", env: "MCP_PUBLIC_URL", value: "url", help: "HTTP only. The URL clients reach this endpoint at, used in authorization metadata." },
   { flag: "--allowed-origins", env: "MCP_ALLOWED_ORIGINS", value: "a,b", help: "HTTP only. Browser origins allowed besides localhost." },
 ];
@@ -215,6 +226,8 @@ export function usage(): string {
     lines.push("  " + left + prefix + "_" + spec.env);
     lines.push("      " + spec.help);
   }
+  lines.push("  --allow-unauthenticated           " + prefix + "_MCP_ALLOW_UNAUTHENTICATED");
+  lines.push("      HTTP with --auth env only. Serve callers beyond this machine with the server's own credential. Anyone who reaches the port can then call the API as you.");
   lines.push("  --list-tools                      Print the tool list this configuration exposes, then exit.");
   lines.push("  --version, --help");
   lines.push("");
@@ -237,7 +250,7 @@ export function resolveConfig(argv: readonly string[] = [], env: Record<string, 
     if (!raw.startsWith("--")) throw new Error("unexpected argument " + raw + ". Run with --help.");
     const eq = raw.indexOf("=");
     const name = eq === -1 ? raw : raw.slice(0, eq);
-    if (name === "--read-only" || name === "--list-tools" || name === "--help" || name === "--version") {
+    if (name === "--read-only" || name === "--allow-unauthenticated" || name === "--list-tools" || name === "--help" || name === "--version") {
       flags.set(name, eq === -1 ? "true" : raw.slice(eq + 1));
       continue;
     }
@@ -267,7 +280,10 @@ export function resolveConfig(argv: readonly string[] = [], env: Record<string, 
   const transport = read("--transport") ?? "stdio";
   if (transport !== "stdio" && transport !== "http") throw new Error("option --transport must be stdio or http, got " + transport);
   const auth = read("--auth") ?? "env";
-  if (auth !== "env" && auth !== "bearer") throw new Error("option --auth must be env or bearer, got " + auth);
+  if (auth !== "env" && auth !== "bearer" && auth !== "passthrough") throw new Error("option --auth must be env, bearer or passthrough, got " + auth);
+  if (auth === "passthrough" && SERVER.authorization) {
+    throw new Error("--auth passthrough sends the caller's token to the API, which the MCP authorization spec forbids for a server that names an authorization server. Use --auth bearer with --verify-module.");
+  }
   const path = read("--path") ?? "/mcp";
   return {
     mode,
@@ -283,6 +299,8 @@ export function resolveConfig(argv: readonly string[] = [], env: Record<string, 
     port: number("--port", 3000, 0),
     path: path.startsWith("/") ? path : "/" + path,
     auth,
+    allowUnauthenticated: truthy(flags.get("--allow-unauthenticated") ?? env[SERVER.envPrefix + "_MCP_ALLOW_UNAUTHENTICATED"]),
+    verifyModule: read("--verify-module"),
     publicUrl: read("--public-url"),
     allowedOrigins: splitList(read("--allowed-origins")) ?? [],
     env,
@@ -1337,8 +1355,8 @@ export function serveStdio(state: ServerState, input: NodeJS.ReadableStream = pr
 export interface HttpOptions {
   /**
    * Validate an inbound bearer token (bearer auth mode). Return the credential to
-   * use against the API, or undefined to reject. Without a verifier the bearer is
-   * forwarded to the API as its credential and the API is the judge.
+   * use against the API, or undefined to reject. Bearer mode refuses to start
+   * without one: forwarding an unchecked token is passthrough mode, chosen by name.
    */
   verifyToken?: (token: string, request: IncomingMessage) => Promise<string | undefined> | string | undefined;
 }
@@ -1387,8 +1405,17 @@ function readBody(request: IncomingMessage, limit: number): Promise<string | und
   });
 }
 
+/** True for an address only this machine can reach. */
+export function loopbackHost(host: string): boolean {
+  const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
+  return bare === "localhost" || bare === "::1" || /^127\.\d+\.\d+\.\d+$/.test(bare) || bare.endsWith(".localhost");
+}
+
 export function createHttpHandler(state: ServerState, options: HttpOptions = {}): (request: IncomingMessage, response: ServerResponse) => void {
   const { config } = state;
+  if (config.auth === "bearer" && !options.verifyToken) {
+    throw new Error("--auth bearer needs a token verifier: pass --verify-module ./verify.mjs (exporting verifyToken), or createHttpHandler(state, { verifyToken }). To send callers' tokens to the API unchecked, choose --auth passthrough by name.");
+  }
   const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void => {
     const text = JSON.stringify(body);
     response.writeHead(status, { "content-type": "application/json", "content-length": String(Buffer.byteLength(text)), ...headers });
@@ -1415,10 +1442,10 @@ export function createHttpHandler(state: ServerState, options: HttpOptions = {})
       return;
     }
     let token: string | undefined;
-    if (config.auth === "bearer") {
+    if (config.auth === "bearer" || config.auth === "passthrough") {
       const header = request.headers.authorization ?? "";
       const bearer = /^Bearer\s+(.+)$/i.exec(header)?.[1];
-      const verified = bearer ? (options.verifyToken ? await options.verifyToken(bearer, request) : bearer) : undefined;
+      const verified = bearer ? (config.auth === "passthrough" ? bearer : await options.verifyToken!(bearer, request)) : undefined;
       if (!verified) {
         const metadata = protectedResourceMetadata(publicBase(request, config));
         const base = new URL(publicBase(request, config));
@@ -1481,6 +1508,13 @@ export function createHttpHandler(state: ServerState, options: HttpOptions = {})
 }
 
 export function serveHttp(state: ServerState, options: HttpOptions = {}): Promise<{ url: string; close: () => Promise<void> }> {
+  const { config } = state;
+  if (!loopbackHost(config.host) && config.auth === "env") {
+    if (!config.allowUnauthenticated) {
+      return Promise.reject(new Error("--host " + config.host + " reaches beyond this machine, and --auth env runs every caller's request with the server's own credential. Use --auth bearer with --verify-module, or pass --allow-unauthenticated if every network that can reach this port is trusted."));
+    }
+    config.log({ event: "warning", message: "Serving " + config.host + " with --auth env and --allow-unauthenticated: anyone who reaches this port calls the API with the server's credential." });
+  }
   const server = createServer(createHttpHandler(state, options));
   return new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -1512,7 +1546,14 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     return;
   }
   if (config.transport === "http") {
-    const running = await serveHttp(state);
+    const options: HttpOptions = {};
+    if (config.verifyModule) {
+      const loaded = (await import(pathToFileURL(resolvePath(config.verifyModule)).href)) as { verifyToken?: unknown; default?: unknown };
+      const verify = typeof loaded.verifyToken === "function" ? loaded.verifyToken : typeof loaded.default === "function" ? loaded.default : undefined;
+      if (!verify) throw new Error("--verify-module " + config.verifyModule + " exports no verifyToken function");
+      options.verifyToken = verify as NonNullable<HttpOptions["verifyToken"]>;
+    }
+    const running = await serveHttp(state, options);
     config.log({ event: "listening", transport: "http", url: running.url, mode: state.surface.mode, tools: state.surface.tools.length, auth: config.auth });
     return;
   }

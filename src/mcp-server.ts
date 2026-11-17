@@ -655,7 +655,9 @@ export function generateMcpServer(plan: McpServerPlan, className: string): strin
   return `// ${plan.identity.title} MCP server. Generated: regenerate instead of editing.
 // Speaks MCP 2026-07-28 and the initialize-based revisions, over stdio and Streamable HTTP.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { resolve as resolvePath } from "node:path";
 import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
 import { ${className}, type RequestOptions } from "./sdk.ts";
 
 type ApiClient = ${className};
@@ -727,12 +729,18 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
     JSON.stringify(stdioConfig, null, 2),
     "```",
     "",
-    "Over HTTP, for a shared or remote server:",
+    "Over HTTP on your own machine (`--auth env`: every call uses the credential in the server's environment, so it only listens on loopback):",
     "",
     "```bash",
     `${env} npx -y -p ${names.npm} ${names.bin} --transport http --port 3000`,
     `claude mcp add --transport http ${identity.name} http://127.0.0.1:3000/mcp`,
     `codex mcp add ${identity.name} --url http://127.0.0.1:3000/mcp`,
+    "```",
+    "",
+    "Over HTTP for a shared or remote server, each caller sends a token that your verifier checks and maps to an API credential:",
+    "",
+    "```bash",
+    `npx -y -p ${names.npm} ${names.bin} --transport http --host 0.0.0.0 --port 3000 --auth bearer --verify-module ./verify.mjs`,
     "```",
     "",
     "## What the agent sees",
@@ -787,7 +795,9 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
     `| \`--max-result-tokens n\` | \`${prefix}_MCP_MAX_RESULT_TOKENS\` | Budget for one whole tool result, both copies. |`,
     `| \`--timeout-ms n\` | \`${prefix}_MCP_TIMEOUT_MS\` | Wall clock for one call. |`,
     `| \`--host\`, \`--port\`, \`--path\` | \`${prefix}_MCP_HOST\`, \`${prefix}_MCP_PORT\`, \`${prefix}_MCP_PATH\` | HTTP bind address. Default \`127.0.0.1:3000/mcp\`. |`,
-    `| \`--auth env\\|bearer\` | \`${prefix}_MCP_AUTH\` | HTTP only. See below. |`,
+    `| \`--auth env\\|bearer\\|passthrough\` | \`${prefix}_MCP_AUTH\` | HTTP only. See below. |`,
+    `| \`--verify-module file\` | \`${prefix}_MCP_VERIFY_MODULE\` | HTTP bearer mode. Module exporting \`verifyToken\`. |`,
+    `| \`--allow-unauthenticated\` | \`${prefix}_MCP_ALLOW_UNAUTHENTICATED\` | HTTP with \`--auth env\` off loopback. Anyone who reaches the port calls the API as you. |`,
     `| \`--public-url url\` | \`${prefix}_MCP_PUBLIC_URL\` | HTTP only. The URL clients use. |`,
     `| \`--allowed-origins a,b\` | \`${prefix}_MCP_ALLOWED_ORIGINS\` | HTTP only. Browser origins besides localhost. |`,
     "",
@@ -806,12 +816,13 @@ export function generateMcpDoc(plan: McpServerPlan, names: { npm: string; bin: s
     "",
     "The HTTP transport binds to 127.0.0.1, checks the `Origin` header, answers each POST with one JSON reply, and checks the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers against the body. Closing the connection cancels the call.",
     "",
-    "- `--auth env` (default): every caller uses the server's own credential. Use it on your own machine.",
-    "- `--auth bearer`: every request must carry `Authorization: Bearer <token>`. A request without one gets `401` with a `WWW-Authenticate` challenge. The token is used for that request only.",
+    "- `--auth env` (default): every caller uses the server's own credential. Local only: with a `--host` other than loopback the server refuses to start unless `--allow-unauthenticated` is passed, and then logs a warning.",
+    "- `--auth bearer`: every request must carry `Authorization: Bearer <token>`. A request without one, or with one the verifier rejects, gets `401` with a `WWW-Authenticate` challenge. The verifier (`--verify-module ./verify.mjs`, exporting `verifyToken(token, request)`) returns the API credential for that request; the inbound token itself never reaches the API. Bearer mode refuses to start without a verifier.",
+    "- `--auth passthrough`: the caller's bearer token is sent to the API unchanged and the API decides. The MCP authorization spec forbids a server from passing a client's token on, so this is only for API-key setups, and it is refused when an authorization server is configured.",
     identity.authorization
       ? `- OAuth: the server publishes RFC 9728 metadata at \`/.well-known/oauth-protected-resource\` naming ${identity.authorization.servers.map((server) => `\`${server}\``).join(", ")}, and the 401 challenge points clients at it.`
-      : "- OAuth: add `mcp.authorization.servers` to `lockstep.yaml` and the server publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource`, with the 401 challenge pointing clients at it.",
-    "- Token validation is yours to supply: `createHttpHandler(state, { verifyToken })` receives each bearer token and returns the API credential to use, or nothing to reject. Without it the token is passed to the API, which accepts or rejects it.",
+      : "- OAuth: name your authorization servers in the generator config (`mcp.authorization.servers`) and the server publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource`, with the 401 challenge pointing clients at it.",
+    "- Token validation is yours to supply, as `--verify-module` or `createHttpHandler(state, { verifyToken })`: it must check that the token was issued for this server (audience) and return the API credential to use, or nothing to reject.",
     "",
     "## Embed it",
     "",
