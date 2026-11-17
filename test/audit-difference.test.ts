@@ -52,6 +52,16 @@ describe("cause line display policy", () => {
   });
 });
 
+describe("lead difference", () => {
+  it("leads a request body finding with the changed value, not an extra key", () => {
+    const post = (body: unknown): Observation["request"] => ({ method: "POST", url: "http://127.0.0.1/things", headers: { "content-type": "application/json" }, body });
+    const oracle: Observation = { ...http({ ok: true }), request: post({ amount: 100 }) };
+    const sdk: Observation = { ...client({ ok: true }), request: post({ amount: 1, extra: true }), wire: [] };
+    const report = compare([oracle], [sdk], {}, [], undefined, createAuditNormalizer());
+    expect(report.mismatches.map((row) => row.cause)).toEqual(["request body $.amount: HTTP 100, client 1"]);
+  });
+});
+
 describe("id and timestamp shapes", () => {
   it("treats a growing counter as one shape and a different prefix as another", () => {
     expect(idShape("email_9")).toBe(idShape("email_10"));

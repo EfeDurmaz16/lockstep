@@ -30,7 +30,7 @@ import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
 import { GraphqlError, readGraphqlResponse } from "./graphql.js";
-import { confidenceFor, judge, renderCause, type Confidence, type Difference } from "./audit-difference.js";
+import { confidenceFor, judge, renderCause, worstFirst, type Confidence, type Difference } from "./audit-difference.js";
 import type { AuditNormalizer, NormalizationApplication, StepContext } from "./audit-normalize.js";
 
 export type Surface = "http" | "ts" | "py" | "cli";
@@ -1396,7 +1396,8 @@ function auditStepDifferences(
     const streamCause = compareEvents(expected.value, observed.value);
     if (streamCause) out.push({ difference: { kind: "stream", path: "$", http: "events", client: "events", detail: streamCause } });
   } else {
-    const found = normalizer.values(context, expected.value, observed.value);
+    // Worst first: the finding leads with its most severe difference, not the first key walked.
+    const found = worstFirst(normalizer.values(context, expected.value, observed.value));
     if (found.length) {
       const unwrap = envelopeUnwrapKey(expected.value, observed.value);
       out.push(unwrap

@@ -265,6 +265,19 @@ export function judge(difference: Difference): Judgement {
   }
 }
 
+const SEVERITY_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, informational: 4 };
+
+/**
+ * Differences on one step, worst first: by judged severity, then by path. The
+ * first one leads the finding, so a cosmetic extra field never hides a nulled or
+ * wrong value that sits next to it.
+ */
+export function worstFirst(differences: readonly Difference[]): Difference[] {
+  return [...differences].sort((left, right) =>
+    SEVERITY_RANK[judge(left).severity] - SEVERITY_RANK[judge(right).severity] ||
+    (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+}
+
 /** How much a buyer should trust one finding, with the reasons that set it. */
 export function confidenceFor(difference: Difference, input: ConfidenceInput): ConfidenceVerdict {
   const reasons: string[] = [];

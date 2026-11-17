@@ -3,6 +3,7 @@ import {
   displayValue,
   hiddenField,
   kindOf,
+  worstFirst,
   type Difference,
   type DisplayPolicy,
 } from "./audit-difference.js";
@@ -207,7 +208,7 @@ export interface AuditNormalizer {
   context(input: Omit<StepContext, "echoed" | "wroteBefore" | "method">, steps: readonly RequestSide[], index: number): StepContext;
   request(context: StepContext, http: RequestSide | undefined, client: RequestSide | undefined): Difference | undefined;
   responseHeaders(context: StepContext, http?: Record<string, string>, client?: Record<string, string>): Difference | undefined;
-  /** Every real response-value difference, after the volatile rules, sorted by path. */
+  /** Every real response-value difference, after the volatile rules, in walk order. */
   values(context: StepContext, http: unknown, client: unknown): Difference[];
 }
 
@@ -441,7 +442,7 @@ export function createAuditNormalizer(options: NormalizerOptions = {}): AuditNor
       const found: Difference[] = [];
       walk(ctx, "request", "$", undefined, http.body, client.body, found);
       if (found.length) {
-        const first = found[0]!;
+        const first = worstFirst(found)[0]!;
         return { ...first, kind: "request.body", path: `request.body${first.path.slice(1)}`, ...(first.kind === "value.renamed" ? { client: `${first.client} under ${first.detail}` } : {}) };
       }
     }

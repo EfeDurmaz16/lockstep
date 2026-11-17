@@ -18,9 +18,12 @@ interface CorpusStep {
   client: Side;
 }
 
+/** A normalization rule, or "finding.lead": which difference leads a step with several. */
+type CorpusTopic = AuditRuleId | "finding.lead";
+
 interface CorpusCase {
   id: string;
-  rule: AuditRuleId;
+  rule: CorpusTopic;
   role: "removes" | "keeps";
   source: string;
   strictFires?: boolean;

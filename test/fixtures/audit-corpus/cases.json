@@ -1430,6 +1430,88 @@
           }
         ]
       }
+    },
+    {
+      "id": "extra-field-plus-nulled",
+      "rule": "finding.lead",
+      "role": "keeps",
+      "source": "review of PR 79: an extra field listed first hid a nulled email behind a low finding",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "https://api.x.test/users/u_1",
+          "http": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": {
+              "email": "a@b.co",
+              "name": "Al"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": {
+              "email": null,
+              "name": "Al",
+              "raw": 1
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.nulled",
+            "path": "$.email",
+            "severity": "critical",
+            "cause": "$.email: HTTP <string, 6 chars>, client null"
+          }
+        ]
+      }
+    },
+    {
+      "id": "extra-field-plus-changed",
+      "rule": "finding.lead",
+      "role": "keeps",
+      "source": "review of PR 79: an extra field listed first hid a wrong amount behind a low finding",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "https://api.x.test/invoices/in_1",
+          "http": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": {
+              "amount": 100,
+              "currency": "usd"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json"
+            },
+            "value": {
+              "amount": 1,
+              "currency": "usd",
+              "extra": true
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.amount",
+            "severity": "high",
+            "cause": "$.amount: HTTP 100, client 1"
+          }
+        ]
+      }
     }
   ]
 }
