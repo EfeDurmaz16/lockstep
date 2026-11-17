@@ -632,7 +632,7 @@ function buildInput(command: CliCommand, parsed: ParsedArgs, problems: string[])
   if (Object.keys(groups.cookie).length) input.cookies = groups.cookie;
   if (command.body) {
     if (command.body.binary) {
-      problems.push("this command uploads a binary file, which the CLI cannot send; use the SDK");
+      problems.push("binary multipart uploads are not accepted as JSON; use the TypeScript or Python SDK");
       return input;
     }
     const rawData = flagText(parsed, "data") ?? flagText(parsed, "body");
