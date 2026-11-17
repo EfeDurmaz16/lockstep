@@ -18,6 +18,17 @@ temp="${RUNNER_TEMP:?RUNNER_TEMP is not set}"
 github_path="${GITHUB_PATH:?GITHUB_PATH is not set}"
 command -v node >/dev/null 2>&1 || fail "node is not on PATH; set up Node before this step"
 
+# The gates run on `inputs.<name> == 'true'`. Any other spelling (yes, True, 1)
+# would skip a gate and leave the job green, so only true and false are accepted.
+for pair in "verify=${LOCKSTEP_INPUT_VERIFY-true}" "check=${LOCKSTEP_INPUT_CHECK-true}" "upload-report=${LOCKSTEP_INPUT_UPLOAD_REPORT-true}"; do
+  name="${pair%%=*}"
+  value="${pair#*=}"
+  case "$value" in
+    true|false) ;;
+    *) fail "input $name must be exactly true or false, got '$value'" ;;
+  esac
+done
+
 prefix="$temp/lockstep-cli"
 mkdir -p "$prefix/bin"
 

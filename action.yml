@@ -15,11 +15,11 @@ inputs:
     required: false
     default: ""
   verify:
-    description: Run lockstep verify, the drift gate. "true" or "false".
+    description: Run lockstep verify, the drift gate. Exactly "true" or "false"; anything else fails the job.
     required: false
     default: "true"
   check:
-    description: Run lockstep check, the sampled checks against a local reference server. "true" or "false".
+    description: Run lockstep check, the sampled checks against a local reference server. Exactly "true" or "false"; anything else fails the job.
     required: false
     default: "true"
   node-version:
@@ -71,6 +71,9 @@ runs:
         LOCKSTEP_ACTION_PATH: ${{ github.action_path }}
         LOCKSTEP_TARBALL: ${{ inputs.tarball }}
         LOCKSTEP_TARBALL_SHA256: ${{ inputs.tarball-sha256 }}
+        LOCKSTEP_INPUT_VERIFY: ${{ inputs.verify }}
+        LOCKSTEP_INPUT_CHECK: ${{ inputs.check }}
+        LOCKSTEP_INPUT_UPLOAD_REPORT: ${{ inputs.upload-report }}
       run: bash "$LOCKSTEP_ACTION_PATH/action/install.sh"
     - id: verify
       name: lockstep verify

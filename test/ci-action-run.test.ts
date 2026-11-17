@@ -84,6 +84,18 @@ describe("rendered workflows on a clean runner", () => {
     expect(result.summary).toContain("| `sdk.py` | stale |");
   }, 180_000);
 
+  it("fails the job on a verify or check input that is not exactly true or false, instead of skipping the gate", async () => {
+    const kit = harborKit();
+    const workflow = readFileSync(join(kit, "ci/lockstep.yml"), "utf8");
+    for (const [from, to] of [['verify: "true"', 'verify: "yes"'], ['check: "true"', 'check: "True"']] as const) {
+      const edited = workflow.replace(from, to);
+      expect(edited).not.toBe(workflow);
+      const result = await runWorkflowJob({ workflow: edited, job: "verify", workspace: kit, actionPath: ROOT });
+      expect(result.ok, transcript(result)).toBe(false);
+      expect(step(result, "Install Lockstep").output).toContain("must be exactly true or false");
+    }
+  }, 120_000);
+
   it("refuses the nightly job without the token secret when the API declares auth", async () => {
     const kit = harborKit();
     const workflow = readFileSync(join(kit, "ci/lockstep.yml"), "utf8");
