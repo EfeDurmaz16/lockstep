@@ -56,6 +56,33 @@ describe("release package", () => {
     expect(licenseAllowed("UNKNOWN")).toBe(false);
   });
 
+  it("does not take a parenthesised group at each end for one outer pair", () => {
+    // Stripping /^\((.*)\)$/ turned these into "MIT OR Apache-2.0) AND (GPL-3.0-only" and let MIT carry them.
+    expect(licenseAllowed("(MIT OR Apache-2.0) AND (GPL-3.0-only)")).toBe(false);
+    expect(licenseAllowed("(GPL-3.0-only) AND (MIT OR ISC)")).toBe(false);
+    expect(licenseAllowed("MIT OR (GPL-3.0-only AND X)")).toBe(true);
+    expect(licenseAllowed("((MIT))")).toBe(true);
+  });
+
+  it("binds AND tighter than OR", () => {
+    expect(licenseAllowed("MIT OR ISC AND GPL-3.0-only")).toBe(true);
+    expect(licenseAllowed("GPL-3.0-only AND MIT OR ISC")).toBe(true);
+    expect(licenseAllowed("GPL-3.0-only OR MIT AND GPL-2.0-only")).toBe(false);
+  });
+
+  it("treats WITH, a trailing + and LicenseRef as unknown", () => {
+    expect(licenseAllowed("Apache-2.0 WITH LLVM-exception")).toBe(false);
+    expect(licenseAllowed("MIT OR (Apache-2.0 WITH LLVM-exception)")).toBe(true);
+    expect(licenseAllowed("Apache-2.0+")).toBe(false);
+    expect(licenseAllowed("LicenseRef-MIT")).toBe(false);
+  });
+
+  it("fails an expression it cannot parse", () => {
+    for (const expression of ["", "(MIT", "MIT)", "MIT OR", "MIT AND OR ISC", "MIT ISC", "mit or isc", "MIT, ISC", "()"]) {
+      expect(licenseAllowed(expression), expression).toBe(false);
+    }
+  });
+
   it("finds only allowlisted licenses across the installed production closure", () => {
     const result = checkLicenses(ROOT);
     expect(result.status, result.detail).toBe("ok");

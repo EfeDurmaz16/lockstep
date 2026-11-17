@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { BIN_NAME, BIN_PATH, PACKAGE_NAME, startCommand } from "./product.js";
+import { parseSpdx, spdxSatisfies } from "./spdx.js";
 
 /** ok passes; warn passes and is printed; failed stops the release. */
 export type ReleaseCheckStatus = "ok" | "warn" | "failed";
@@ -183,12 +184,11 @@ function findPackage(fromDir: string, name: string): string | undefined {
 }
 
 /** Does an SPDX expression grant use under the allowlist? OR needs one
- * allowed side, AND needs both. Anything else is unknown and fails. */
+ * allowed side, AND needs both (src/spdx.ts). An expression that does not
+ * parse, a WITH exception and an "or later" + are unknown and fail. */
 export function licenseAllowed(expression: string, allowed: readonly string[] = ALLOWED_LICENSES): boolean {
-  const text = expression.trim().replace(/^\((.*)\)$/, "$1").trim();
-  if (/\sOR\s/.test(text)) return text.split(/\s+OR\s+/).some((part) => licenseAllowed(part, allowed));
-  if (/\sAND\s/.test(text)) return text.split(/\s+AND\s+/).every((part) => licenseAllowed(part, allowed));
-  return allowed.includes(text);
+  const parsed = parseSpdx(expression);
+  return parsed.ok && spdxSatisfies(parsed.expression, allowed);
 }
 
 export interface LicenseRow {
