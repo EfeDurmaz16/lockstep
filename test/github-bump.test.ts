@@ -92,7 +92,9 @@ describe("changelog", () => {
     expect(readFileSync(join(dir, "CHANGELOG.md"), "utf8")).toBe(changelog);
     expect(carriedChangelog(dir)).toBe(changelog);
     const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
-    expect(proveArtifactManifest(dir, release)).toMatch(/42 generated file hashes agree/);
+    // Every hash the manifest records agrees (main's kit had 42 files; the integrated one has more).
+    const recorded = (JSON.parse(files["artifact-manifest.json"]!) as { files: unknown[] }).files.length;
+    expect(proveArtifactManifest(dir, release)).toContain(`${recorded} generated file hashes agree`);
 
     // Without the marker the file is not an input: the proof regenerates the default and sees the edit.
     writeFileSync(join(dir, "CHANGELOG.md"), changelog.replace(`${CHANGELOG_MARKER}\n`, ""));
