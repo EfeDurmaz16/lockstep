@@ -192,6 +192,15 @@ describe("CLI examples, checked against a commander source", () => {
     expect(check("mail domains update d_1 --scheduled-at x").map((issue) => issue.kind)).toEqual(["unknown-cli-flag"]);
   });
 
+  it("missing-required for a requiredOption the call leaves out, with the fix", () => {
+    const code = "parcel messages send --to ada@example.com";
+    const issues = run(code);
+    expect(issues.map((issue) => [issue.kind, issue.expected])).toEqual([["missing-required", "--subject"]]);
+    expect(applyEdits(code, issues[0]!.edits!)).toBe("parcel messages send --to ada@example.com --subject '<subject>'");
+    expect(run("parcel messages send --subject hi")).toEqual([expect.objectContaining({ kind: "missing-required", expected: "--to" })]);
+    expect(run("parcel messages send --to=a --subject=b")).toEqual([]);
+  });
+
   it("accepts global flags, positional args, flags of the default subcommand, and npx", () => {
     expect(run("npx parcel --json messages get msg_1")).toEqual([]);
     expect(run("parcel messages --limit 5")).toEqual([]);

@@ -16,6 +16,8 @@ export interface CliOption {
   takesValue: boolean;
   optionalValue: boolean;
   variadic: boolean;
+  /** `.requiredOption()` or `new Option().makeOptionMandatory()` with no default: commander exits when it is missing. */
+  required?: boolean;
 }
 
 export interface CliCommand {
@@ -113,13 +115,23 @@ export function indexCommanderCli(path: string, binary: string): CliIndex {
         const options = call.arguments[1] && ts.isObjectLiteralExpression(call.arguments[1]) ? call.arguments[1] : call.arguments[2] && ts.isObjectLiteralExpression(call.arguments[2]) ? call.arguments[2] : undefined;
         if (options && /isDefault\s*:\s*true/.test(options.getText(sf))) current.defaultChild = child;
         if (!(call.arguments[1] && ts.isStringLiteralLike(call.arguments[1]))) current = child;
-      } else if ((method === "option" || method === "requiredOption") && text) current.options.push(parseOptionFlags(text));
+      } else if ((method === "option" || method === "requiredOption") && text) {
+        const option = parseOptionFlags(text);
+        // requiredOption(flags, description, default): a default satisfies it.
+        if (method === "requiredOption" && call.arguments.length < 3) option.required = true;
+        current.options.push(option);
+      }
       else if (method === "addOption" && first) {
         // new Option('--tls <mode>').choices([...]).default(...) is a call chain around the constructor.
         let inner: ts.Expression = first;
         while (ts.isCallExpression(inner) && ts.isPropertyAccessExpression(inner.expression)) inner = inner.expression.expression;
         const spec = ts.isNewExpression(inner) ? stringArg(inner.arguments?.[0]) : undefined;
-        if (spec) current.options.push(parseOptionFlags(spec));
+        if (spec) {
+          const option = parseOptionFlags(spec);
+          const chain = first.getText(sf);
+          if (/\.makeOptionMandatory\(\s*(true)?\s*\)/.test(chain) && !/\.(default|env)\(/.test(chain)) option.required = true;
+          current.options.push(option);
+        }
       } else if (method === "alias" && text) current.aliases.push(text);
       else if (method === "aliases" && first && ts.isArrayLiteralExpression(first)) {
         for (const element of first.elements) if (ts.isStringLiteralLike(element)) current.aliases.push(element.text);
@@ -245,6 +257,8 @@ export function checkCliInvocation(index: CliIndex, invocation: CliInvocation): 
   const stack: CliCommand[] = [index.root];
   let positional = 0;
   const words = invocation.args;
+  const used = new Set<CliOption>();
+  let stopped = false;
   for (let i = 0; i < words.length; i += 1) {
     const word = words[i]!;
     const value = word.value;
@@ -252,12 +266,18 @@ export function checkCliInvocation(index: CliIndex, invocation: CliInvocation): 
     if (value === "--") break;
     if (value.startsWith("-") && value.length > 1 && !/^-\d/.test(value)) {
       const flag = value.includes("=") ? value.slice(0, value.indexOf("=")) : value;
-      if (flag === "--help" || flag === "-h") continue;
+      if (flag === "--help" || flag === "-h") {
+        stopped = true;
+        continue;
+      }
       let option = optionFor(stack, flag);
       if (!option && /^-[A-Za-z]{2,}$/.test(flag)) {
         // Bundled short flags: -qj is -q -j.
         const parts = flag.slice(1).split("").map((ch) => `-${ch}`);
-        if (parts.every((part) => optionFor(stack, part))) continue;
+        if (parts.every((part) => optionFor(stack, part))) {
+          for (const part of parts) used.add(optionFor(stack, part)!);
+          continue;
+        }
       }
       if (!option && current.defaultChild) {
         const viaDefault = optionFor([...stack, current.defaultChild], flag);
@@ -285,6 +305,7 @@ export function checkCliInvocation(index: CliIndex, invocation: CliInvocation): 
         if (next && !next.value.startsWith("-")) i += 1;
         continue;
       }
+      used.add(option);
       if (option.takesValue && !value.includes("=")) {
         if (option.variadic) {
           while (words[i + 1] && !words[i + 1]!.value.startsWith("-")) i += 1;
@@ -311,6 +332,7 @@ export function checkCliInvocation(index: CliIndex, invocation: CliInvocation): 
         line: 0,
         edits: suggestion ? [{ start: word.start, end: word.end, text: suggestion }] : undefined,
       });
+      stopped = true;
       break;
     }
     if (current.children.length && current.defaultChild && positional === 0 && current.args === 0) {
@@ -318,5 +340,32 @@ export function checkCliInvocation(index: CliIndex, invocation: CliInvocation): 
     }
     positional += 1;
   }
+  if (!stopped) issues.push(...missingRequired(index, stack, used, words, issues));
   return issues;
+}
+
+/** Required options of the command the call reached that it never passes. A misspelt flag that names one is already reported. */
+function missingRequired(index: CliIndex, stack: CliCommand[], used: Set<CliOption>, words: CliInvocation["args"], issues: CallIssue[]): CallIssue[] {
+  const leaf = stack.at(-1)!;
+  if (stack.some((command) => command.allowUnknown)) return [];
+  const renamed = new Set(issues.map((issue) => issue.expected).filter(Boolean));
+  const end = words.at(-1)?.end;
+  const path = [index.binary, ...stack.slice(1).map((command) => command.name)].join(" ");
+  const out: CallIssue[] = [];
+  for (const option of leaf.options) {
+    if (!option.required || used.has(option)) continue;
+    const long = option.flags.find((flag) => flag.startsWith("--")) ?? option.flags[0]!;
+    if (renamed.has(long)) continue;
+    const insert = option.takesValue ? ` ${long} '<${long.replace(/^-+/, "")}>'` : ` ${long}`;
+    out.push({
+      kind: "missing-required",
+      severity: "error",
+      message: `${path} requires ${long}`,
+      expected: long,
+      offset: words[0]?.start ?? 0,
+      line: 0,
+      edits: end !== undefined ? [{ start: end, end, text: insert }] : undefined,
+    });
+  }
+  return out;
 }
