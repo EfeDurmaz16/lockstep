@@ -28,6 +28,10 @@ function cell(result: StageResult): string {
   return result.class ?? result.status;
 }
 
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
 function escape(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
@@ -55,8 +59,8 @@ export function renderMarkdown(table: GateTable, manifest?: GateManifest): strin
         : gate.verdict === "green"
           ? `GREEN${against}: no spec got worse.`
           : gate.maxUnavailable !== undefined
-            ? `RED${against}: ${gate.inputUnavailable?.length ?? 0} inputs unavailable, more than the ${gate.maxUnavailable} allowed; ${gate.regressions.length} regressions.`
-            : `RED${against}: ${gate.regressions.length} regressions.`;
+            ? `RED${against}: ${gate.inputUnavailable?.length ?? 0} inputs unavailable, more than the ${gate.maxUnavailable} allowed; ${plural(gate.regressions.length, "regression")}.`
+            : `RED${against}: ${plural(gate.regressions.length, "regression")}.`;
     lines.push(`Verdict: ${verdict}`, "");
   }
   lines.push(
@@ -125,7 +129,7 @@ export function renderVerdict(table: GateTable): string {
   const head =
     gate.verdict === "baseline"
       ? `corpus gate: BASELINE (no earlier green table)${unavailable}`
-      : `corpus gate: ${gate.verdict.toUpperCase()} against ${gate.against ?? "baseline"}: ${gate.regressions.length} regressions, ${gate.improvements.length} improvements, ${gate.notCompared.length} not compared${unavailable}`;
+      : `corpus gate: ${gate.verdict.toUpperCase()} against ${gate.against ?? "baseline"}: ${plural(gate.regressions.length, "regression")}, ${plural(gate.improvements.length, "improvement")}, ${gate.notCompared.length} not compared${unavailable}`;
   const rows = gate.regressions.map((row) => `  worse  ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}. ${row.detail}`);
   const better = gate.improvements.map((row) => `  better ${row.id}: ${row.stage ? `${row.stage} ` : ""}${row.before} -> ${row.after}`);
   return `${[head, ...rows, ...better].join("\n")}\n`;
