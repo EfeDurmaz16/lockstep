@@ -138,6 +138,17 @@ function section(heading: string, changes: Change[], input: ReleaseNotesInput): 
   return [`### ${heading}`, "", ...changes.map((change) => `- ${describeChange(change, input)}`), ""];
 }
 
+/**
+ * The version an entry is headed with. The kit's version when it moves past the
+ * previous one far enough for these changes; otherwise `Unreleased`, because an
+ * entry headed with the version it is compared against says nothing.
+ */
+export function entryVersion(input: ReleaseNotesInput): string {
+  const floor = nextVersion(input.before.version, semverBump(input.report));
+  const ahead = floor ? versionAtLeast(input.after.version, floor) : input.after.version !== input.before.version;
+  return ahead ? input.after.version : "Unreleased";
+}
+
 /** One release entry. Group order: breaking, deprecations, additions, other changes. */
 export function renderChangelogEntry(input: ReleaseNotesInput): string {
   const bump = semverBump(input.report);
@@ -148,7 +159,7 @@ export function renderChangelogEntry(input: ReleaseNotesInput): string {
   const other = changes.filter((change) => !breaking.includes(change) && !deprecated.includes(change) && !added.includes(change));
   const floor = nextVersion(input.before.version, bump);
   const lines = [
-    `## [${input.after.version}]`,
+    `## [${entryVersion(input)}]`,
     "",
     `Compared with ${input.before.version}, built from ${input.after.api.name} ${input.before.api.version} to ${input.after.api.version}. ${input.report.breaking} breaking, ${input.report.warning} to review, ${input.report.safe} additive.`,
     "",
@@ -234,10 +245,11 @@ export function renderMigrationGuide(input: ReleaseNotesInput): string | undefin
   const breaking = input.report.changes.filter((change) => change.kind === "breaking");
   if (!breaking.length) return undefined;
   const sameVersion = input.before.version === input.after.version;
+  const target = entryVersion(input);
   const lines = [
     sameVersion
       ? `# Migrating from ${input.before.api.name} ${input.before.api.version} to ${input.after.api.version}`
-      : `# Migrating from ${input.before.version} to ${input.after.version}`,
+      : `# Migrating from ${input.before.version} to ${target === "Unreleased" ? "the next release" : target}`,
     "",
     `${breaking.length} change${breaking.length === 1 ? "" : "s"} in this release can break existing code. Each section names the change and shows the code to update. Examples assume a client from the README's Usage section.`,
     "",

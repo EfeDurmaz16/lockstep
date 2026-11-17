@@ -316,6 +316,9 @@ async function generate(argv: string[]): Promise<void> {
   const changelogPath = join(out, "CHANGELOG.md");
   const changelogHistory = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
   const previousPath = arg("--previous", argv);
+  if (previousPath && !existsSync(resolve(previousPath))) {
+    throw new Error(`${previousPath} not found. --previous takes the earlier OpenAPI or GraphQL file, for the changelog entry and migration guide.`);
+  }
   const previousText = previousPath ? readFileSync(resolve(previousPath), "utf8") : undefined;
   const previous = previousPath && previousText !== undefined
     ? { api: parseApiSource(resolve(previousPath), previousText, { overlay: project?.overlay, webhookSignature: project?.webhookSignature, graphqlName: graphqlProjectName(argv, project) }), specText: previousText }

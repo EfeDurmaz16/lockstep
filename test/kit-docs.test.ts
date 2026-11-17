@@ -203,7 +203,9 @@ describe("release notes from the spec diff", () => {
 
   it("groups the changelog entry and names each change in SDK terms", () => {
     const changelog = files["CHANGELOG.md"] ?? "";
-    expect(changelog.indexOf("## [0.1.0]")).toBeLessThan(changelog.indexOf("## [1.4.0]"));
+    // The kit is still 0.1.0, behind the 2.0.0 these changes call for, so the entry is Unreleased.
+    expect(changelog.indexOf("## [Unreleased]")).toBeLessThan(changelog.indexOf("## [1.4.0]"));
+    expect(changelog).not.toContain("## [0.1.0]");
     expect(changelog).toContain("Older entry.");
     expect(changelog).toContain("### Breaking changes");
     expect(changelog).toContain("- `NewShipment.country` (used by `shipments.create`) is now required.");
@@ -215,7 +217,7 @@ describe("release notes from the spec diff", () => {
 
   it("writes a migration guide with before and after code for a newly required field", () => {
     const migration = files["MIGRATION.md"] ?? "";
-    expect(migration).toContain("# Migrating from 1.4.0 to 0.1.0");
+    expect(migration).toContain("# Migrating from 1.4.0 to the next release");
     expect(migration).toContain('await client.shipments.create({ order_id: "order_1", carrier: "UPS" });');
     expect(migration).toContain('await client.shipments.create({ order_id: "order_1", carrier: "UPS", country: "US" });');
     expect(migration).toContain('client.shipments.create(order_id="order_1", carrier="UPS", country="US")');
