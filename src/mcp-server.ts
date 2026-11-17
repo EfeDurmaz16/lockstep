@@ -589,9 +589,11 @@ function newClient(settings: ClientSettings): ApiClient {
 
 export const SERVER: ServerIdentity = ${JSON.stringify(plan.identity, null, 2)};
 
-export const OPERATIONS: OperationRow[] = ${JSON.stringify(plan.operations)};
+// Parsed from text, not written as a literal: on a large API the compiler cannot
+// represent the type of a literal this size, and JSON.parse is faster to load.
+export const OPERATIONS = JSON.parse(${JSON.stringify(JSON.stringify(plan.operations))}) as OperationRow[];
 
-export const GROUPS: GroupRow[] = ${JSON.stringify(plan.groups)};
+export const GROUPS = JSON.parse(${JSON.stringify(JSON.stringify(plan.groups))}) as GroupRow[];
 
 const INVOKE: Record<string, (client: ApiClient, a: Args, o: RequestOptions) => Promise<unknown>> = {
 ${invoke}

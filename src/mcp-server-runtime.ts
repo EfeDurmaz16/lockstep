@@ -447,7 +447,7 @@ export function shapeResult(row: OperationRow, value: unknown, args: Args, confi
     const next = readPath(value, row.pagination.cursorPath);
     const cursor = typeof next === "string" && next ? next : typeof next === "number" ? String(next) : null;
     envelope.page = cursor
-      ? { next_cursor: cursor, has_more: true, hint: "More rows exist. Call " + row.tool + " again with " + row.pagination.param + " set to next_cursor and the same other arguments." }
+      ? { next_cursor: cursor, has_more: true, hint: "More rows exist. Call " + selfRef(row, config) + " again with " + row.pagination.param + " set to next_cursor and the same other arguments." }
       : { next_cursor: null, has_more: false, hint: "This is the last page." };
   }
   const budget = config.maxResultTokens * 4;
@@ -554,14 +554,14 @@ export function toolError(row: OperationRow, error: unknown, args: Args, config:
     steps.push("The operator sets " + credential + " in the server's environment. Do not ask the user to paste a secret into the chat.");
   } else if (info.name === "ValidationError") {
     message = "The arguments were rejected before sending: " + (typeof info.path === "string" ? trustedText(info.path, 120) + ": " : "") + trustedText(rawMessage);
-    steps.push("Fix the arguments and call " + row.tool + " again. No request was sent.");
+    steps.push("Fix the arguments and call " + selfRef(row, config) + " again. No request was sent.");
   } else if (type === "timeout" || type === "request_aborted" || type === "connection_error") {
     message = type === "request_aborted" ? "The call was cancelled before a response arrived." : type === "timeout" ? "No response within " + config.timeoutMs + " ms." : "Could not reach " + config.baseUrl + ".";
     if (read) {
-      steps.push("Reads are safe to repeat: call " + row.tool + " again.");
+      steps.push("Reads are safe to repeat: call " + selfRef(row, config) + " again.");
     } else {
       outcome = "unknown";
-      steps.push("The request may have been applied. Read the resource before retrying" + (row.listOperation ? " (" + toolNameOf(row.listOperation) + ")" : "") + ".");
+      steps.push("The request may have been applied. Read the resource before retrying" + (row.listOperation ? " (" + toolNameOf(row.listOperation, config) + ")" : "") + ".");
       if (row.idempotencyArg) {
         const key = args[row.idempotencyArg];
         steps.push(typeof key === "string" && key
@@ -578,7 +578,7 @@ export function toolError(row: OperationRow, error: unknown, args: Args, config:
     // A bare code such as "not_found" says less than the identifier the caller sent.
     if (!upstream.message || !/\s/.test(upstream.message)) message = "Nothing matched " + (ids.join(", ") || row.path) + (upstream.message ? " (" + upstream.message + ")." : ".");
     steps.push(row.listOperation && row.listOperation !== row.id
-      ? "Check the identifier. Find valid ones with " + toolNameOf(row.listOperation) + "."
+      ? "Check the identifier. Find valid ones with " + toolNameOf(row.listOperation, config) + "."
       : "Check the identifier and call again.");
   } else if (status === 409) {
     steps.push("The resource changed or already exists. Read its current state, then decide whether the write is still needed.");
@@ -610,7 +610,15 @@ export function toolError(row: OperationRow, error: unknown, args: Args, config:
 
 const BY_ID = new Map<string, OperationRow>(OPERATIONS.map((row) => [row.id, row]));
 
-function toolNameOf(operationId: string): string {
+/** How a hint names the operation it is about: its own tool, or the search-mode tool that runs it. */
+function selfRef(row: OperationRow, config: ServerConfig): string {
+  if (config.mode === "search") return SERVER.slug + (row.access === "read" ? "_read" : "_write") + " with operation " + row.id;
+  return row.tool;
+}
+
+/** How to name another operation in a hint: its tool in tools mode, its id in search mode, where it has no tool. */
+function toolNameOf(operationId: string, config: ServerConfig): string {
+  if (config.mode === "search") return "operation " + operationId + " (run it with " + SERVER.slug + "_read)";
   return BY_ID.get(operationId)?.tool ?? operationId;
 }
 
@@ -646,7 +654,7 @@ export async function runOperation(row: OperationRow, input: unknown, config: Se
   if (issues.length) {
     return failure({
       error: { operation: row.id, status: 0, type: "invalid_arguments", message: "The arguments do not match the input schema. No request was sent.", issues },
-      next_steps: ["Fix the listed fields and call " + row.tool + " again.", "Example: " + JSON.stringify(row.example)],
+      next_steps: ["Fix the listed fields and call " + selfRef(row, config) + " again.", "Example: " + JSON.stringify(row.example)],
     });
   }
   const invoke = INVOKE[row.id];

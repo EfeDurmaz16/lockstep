@@ -7,6 +7,7 @@ import { formatInspect, omissionLine } from "./adapter.js";
 import { diffGenerated, formatRegen } from "./regen.js";
 import { clientClassName, generateSurfaces, type McpMode } from "./generate.js";
 import type { McpServerConfig } from "./mcp-server.js";
+import { formatMcpEval, runMcpEval } from "./mcp-eval.js";
 import { LOCKFILE_NAME, parseLockfile } from "./lockfile.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { compileCorpusManifest, formatCorpusCompile } from "./corpus-compile.js";
@@ -120,6 +121,7 @@ function strictFlagValue(name: string, argv: string[]): string | undefined {
 const VALUE_FLAGS = new Set([
   "--out",
   "--mcp",
+  "--mode",
   "--config",
   "--base-url",
   "--ir",
@@ -962,6 +964,24 @@ async function main(): Promise<void> {
     });
     process.stdout.write(formatCompareMech(report));
     process.stdout.write(`${out}\n`);
+    return;
+  }
+  if (command === "mcp-eval") {
+    const ir = loadProjectApi(argv);
+    const project = projectOf(argv);
+    const wanted = arg("--mode", argv) ?? "both";
+    if (wanted !== "tools" && wanted !== "search" && wanted !== "both") {
+      process.stderr.write(`--mode must be tools, search or both, got ${wanted}\n`);
+      process.exit(2);
+    }
+    const limitRaw = arg("--limit", argv);
+    const reports = [];
+    for (const mode of wanted === "both" ? (["tools", "search"] as const) : ([wanted] as const)) {
+      reports.push(await runMcpEval(ir, { mode, config: mcpServerOf(project), limit: limitRaw ? Number(limitRaw) : undefined }));
+    }
+    process.stdout.write(argv.includes("--json") ? `${JSON.stringify(reports, null, 2)}\n` : formatMcpEval(reports));
+    // Set the status and return: process.exit() can drop the tail of a piped report.
+    process.exitCode = reports.every((report) => report.passed === report.tasks.length) ? 0 : 1;
     return;
   }
   if (command === "mcp-bakeoff") {
