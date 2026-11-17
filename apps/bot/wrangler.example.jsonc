@@ -1,0 +1,25 @@
+// Copy to wrangler.jsonc and fill in the KV namespace id. Nothing secret goes
+// in this file: the private key, the webhook secret, and the installation
+// config (it names customer repositories) are Worker secrets:
+//   wrangler secret put GITHUB_APP_PRIVATE_KEY < app.private-key.pem
+//   wrangler secret put GITHUB_WEBHOOK_SECRET
+//   wrangler secret put LOCKSTEP_INSTALLATIONS < installations.json
+{
+  "name": "lockstep-github-app",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-16",
+  "kv_namespaces": [
+    {
+      "binding": "LOCKSTEP_KV",
+      "id": "REPLACE-WITH-KV-NAMESPACE-ID"
+    }
+  ],
+  // One fleet freshness run per configured installation per day.
+  "triggers": {
+    "crons": ["0 6 * * *"]
+  },
+  "vars": {
+    // The App's client ID (Settings > Developer settings > GitHub Apps > Lockstep).
+    "GITHUB_APP_CLIENT_ID": "REPLACE-WITH-CLIENT-ID"
+  }
+}

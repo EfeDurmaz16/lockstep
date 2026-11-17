@@ -1,0 +1,18 @@
+{
+  "name": "Lockstep",
+  "url": "https://github.com/EfeDurmaz16/lockstep",
+  "description": "Starts your own Lockstep workflows when your API spec or SDKs change, and reports one combined check. Runs nothing itself and reads no code.",
+  "hook_attributes": {
+    "url": "https://REPLACE-WITH-YOUR-WORKER.workers.dev/webhook",
+    "active": true
+  },
+  "public": false,
+  "default_permissions": {
+    "metadata": "read",
+    "contents": "read",
+    "pull_requests": "read",
+    "actions": "write",
+    "checks": "write"
+  },
+  "default_events": ["push", "pull_request", "release", "workflow_run"]
+}
