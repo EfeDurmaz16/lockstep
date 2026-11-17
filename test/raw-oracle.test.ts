@@ -299,6 +299,97 @@ describe("raw-spec oracle", () => {
     expect(oracle.validate(sent).violations).toEqual([]);
   });
 
+  describe("presence checks a wrong request used to pass", () => {
+    const LOGIN = { type: "object", required: ["username", "password"], properties: { username: { type: "string" }, password: { type: "string" } } };
+    const doc = {
+      openapi: "3.1.0",
+      info: { title: "presence", version: "1" },
+      paths: {
+        "/login-required": {
+          post: { requestBody: { required: true, content: { "application/json": { schema: LOGIN } } }, responses: {} },
+        },
+        "/accounts": {
+          get: { parameters: [{ name: "account_id", in: "query", required: true, schema: { type: "string" } }], responses: {} },
+        },
+        "/flags": {
+          get: { parameters: [{ name: "verbose", in: "query", required: true, allowEmptyValue: true, schema: { type: "string" } }], responses: {} },
+        },
+        "/sibling": {
+          post: {
+            requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Base", required: ["extra"] } } } },
+            responses: {},
+          },
+        },
+        "/upload": {
+          post: {
+            requestBody: {
+              required: true,
+              content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: { file: { type: "string", format: "binary" }, note: { type: "string", format: "binary" } } } } },
+            },
+            responses: {},
+          },
+        },
+        "/items": { get: { responses: {} } },
+      },
+      components: { schemas: { Base: { type: "object", required: ["name"], properties: { name: { type: "string" }, extra: { type: "string" } } } } },
+    };
+    const oracle = compileRawOracle(doc);
+    const json = (path: string, body: string) => request("POST", path, { headers: { "content-type": "application/json" }, body });
+    const kinds = (verdict: ReturnType<typeof oracle.validate>) => verdict.violations.map((row) => `${row.kind}: ${row.message}`);
+
+    it("a JSON body that is not an object misses every required field", () => {
+      for (const body of ["null", "[]", "\"x\"", "3"]) {
+        expect(kinds(oracle.validate(json("/login-required", body))), body).toEqual(["body-field: required fields username, password missing from the request body"]);
+      }
+      expect(kinds(oracle.validate(json("/login-required", '{"username":"a","password":"b"}')))).toEqual([]);
+    });
+
+    it("a required query parameter sent empty is missing, unless the document allows an empty value", () => {
+      expect(kinds(oracle.validate(request("GET", "/accounts?account_id=")))).toEqual(["parameter: required query parameter account_id was sent empty"]);
+      expect(kinds(oracle.validate(request("GET", "/accounts?account_id=acct_1")))).toEqual([]);
+      expect(kinds(oracle.validate(request("GET", "/flags?verbose=")))).toEqual([]);
+    });
+
+    it("reads a required list beside a $ref in OpenAPI 3.1", () => {
+      expect(kinds(oracle.validate(json("/sibling", '{"name":"a"}')))).toEqual(["body-field: required field extra missing from the request body"]);
+      expect(kinds(oracle.validate(json("/sibling", '{"extra":"a"}')))).toEqual(["body-field: required field name missing from the request body"]);
+      // OpenAPI 3.0 ignores siblings of $ref, so the oracle does too.
+      const legacy = compileRawOracle({ ...doc, openapi: "3.0.3" });
+      expect(legacy.validate(json("/sibling", '{"name":"a"}')).violations).toEqual([]);
+    });
+
+    it("a required file part sent as a plain field, with no filename, is not a file", () => {
+      const plain = multipart([{ name: "file", content: "not a file" }]);
+      expect(kinds(oracle.validate(request("POST", "/upload", plain)))).toEqual(["body-field: file part file was sent as a plain field, with no filename"]);
+      const file = multipart([{ name: "file", filename: "a.txt", content: "bytes" }, { name: "note", content: "optional binary as text" }]);
+      expect(kinds(oracle.validate(request("POST", "/upload", file)))).toEqual([]);
+    });
+
+    it("a GET that carries a body the document does not declare", () => {
+      expect(kinds(oracle.validate(request("GET", "/items", { headers: { "content-type": "application/json" }, body: "{}" })))).toEqual([
+        "body-unexpected: a GET request carried a body; the spec declares none for it",
+      ]);
+      expect(kinds(oracle.validate(request("GET", "/items")))).toEqual([]);
+    });
+  });
+
+  it("matches a template whose literal text the client percent-encodes", () => {
+    const oracle = compileRawOracle({
+      openapi: "3.0.3",
+      paths: {
+        "/a b/{id}": { get: { responses: {} } },
+        "/users/{id}:activate": { post: { responses: {} } },
+        "/files/{path}": { get: { responses: {} } },
+      },
+    });
+    expect(oracle.validate(request("GET", "/a%20b/1")).violations).toEqual([]);
+    expect(oracle.validate(request("POST", "/users/1%3Aactivate")).violations).toEqual([]);
+    expect(oracle.validate(request("POST", "/users/1:activate")).violations).toEqual([]);
+    // An encoded slash inside a parameter stays inside its segment.
+    expect(oracle.validate(request("GET", "/files/dir%2Fname.txt")).operation?.key).toBe("GET /files/{path}");
+    expect(oracle.validate(request("GET", "/a%20c/1")).violations.map((row) => row.kind)).toEqual(["route"]);
+  });
+
   it("stays silent on a schema it cannot resolve", () => {
     expect(orders.validate(request("POST", "/loose", { headers: json, body: "{}" })).violations).toEqual([]);
   });

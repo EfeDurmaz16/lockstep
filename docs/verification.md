@@ -38,15 +38,18 @@ The oracle closes that loop. It reads the OpenAPI or Swagger document directly (
 
 | Rule | Violation kind |
 | --- | --- |
-| The path and method are declared | `route` |
+| The path and method are declared. Literal segments are compared percent-decoded, so `/a%20b/1` matches `/a b/{id}` and `/users/1%3Aactivate` matches `/users/{id}:activate` | `route` |
 | A credential the operation's `security` requires is present (API key header, query or cookie; `Authorization: Bearer` or `Basic`; any `Authorization` for OAuth 2 and OpenID Connect) | `auth` |
-| Required query, header and cookie parameters are sent | `parameter` |
+| Required query, header and cookie parameters are sent, and a required query value is not empty (`?account_id=`) unless the parameter sets `allowEmptyValue` | `parameter` |
 | A required request body is sent. A body the document leaves optional counts as required when every declared encoding requires fields inside it (Adyen Checkout marks 1 of 24 bodies required; 22 of the rest require fields) | `body-missing` |
 | The content type is one the operation declares | `content-type` |
 | A JSON body parses | `body-malformed` |
-| Required JSON fields (nested, through `allOf`, `oneOf`, `anyOf`; `readOnly` skipped), required form fields, required multipart parts, and non-empty file parts are present | `body-field` |
+| Required JSON fields (nested, through `allOf`, `oneOf`, `anyOf`; `readOnly` skipped; in OpenAPI 3.1 also a `required` list beside a `$ref`), required form fields, required multipart parts, and non-empty file parts are present. A JSON `null`, array or string where an object with required fields belongs misses all of them. A required file part sent with no filename is a text field, not a file | `body-field` |
+| A GET or HEAD carries no body the document does not declare | `body-unexpected` |
 
 A violation fails the claim whose calls produced it and names the operation, the rule and who sent the request. The oracle checks presence, not values: it does not validate types, enums or formats, it does not check responses, and it stays silent on what it cannot judge (an unresolved `$ref`, mutual TLS, an unknown scheme type). It runs for OpenAPI 3.x and Swagger 2 documents. For a GraphQL source the report says the oracle did not run.
+
+One known gap: the oracle accepts a path with or without the document's server prefix (`basePath`, the path of `servers[].url`), because the reference server serves the IR paths at its root and the generated clients are pointed there. A client that drops the prefix is therefore not caught by `check`; `audit` against the live API is where that shows.
 
 ## `check --json`
 

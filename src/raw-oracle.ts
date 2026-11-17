@@ -42,7 +42,8 @@ export type ViolationKind =
   | "body-missing"
   | "content-type"
   | "body-malformed"
-  | "body-field";
+  | "body-field"
+  | "body-unexpected";
 
 export interface OracleViolation {
   /** `POST /login`, with the path template the document declares. */
@@ -101,6 +102,25 @@ function deref(doc: Json, node: unknown, seen: Set<string> = new Set()): Json | 
   return deref(doc, cursor, seen);
 }
 
+/** Keywords that only annotate; a `$ref` beside them still means the target alone. */
+const ANNOTATIONS = new Set(["description", "summary", "title", "$comment", "example", "examples", "deprecated"]);
+
+/**
+ * Deref in a schema position. OpenAPI 3.1 is JSON Schema 2020-12, where a
+ * `$ref` beside other keywords means both (`{ $ref, required: [...] }` is an
+ * allOf). 3.0 and Swagger 2 ignore the siblings, and so does the oracle there.
+ */
+function derefSchema(doc: Json, node: unknown): Json | undefined {
+  if (isRecord(node) && typeof node.$ref === "string" && typeof doc.openapi === "string" && doc.openapi.startsWith("3.1")) {
+    const { $ref, ...siblings } = node;
+    if (Object.keys(siblings).some((key) => !ANNOTATIONS.has(key))) {
+      const target = deref(doc, { $ref });
+      return target ? { allOf: [target, siblings] } : undefined;
+    }
+  }
+  return deref(doc, node);
+}
+
 function pathnameOf(url: string): string {
   try {
     // Server variables (`https://{region}.example.com/v1`) are not valid URL
@@ -128,10 +148,29 @@ function trimSlash(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, "") || "/" : path;
 }
 
+/**
+ * Percent-decode each segment, keeping an encoded slash encoded so a
+ * parameter value never splits into two segments. A client may encode literal
+ * template text (`/a b` as `/a%20b`, `:activate` as `%3Aactivate`); the
+ * document and the wire are compared in this one form.
+ */
+export function decodeSegments(path: string): string {
+  return path
+    .split("/")
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment).replace(/\//g, "%2F");
+      } catch {
+        return segment;
+      }
+    })
+    .join("/");
+}
+
 function templateSource(template: string): string {
   return trimSlash(template)
     .split(/(\{[^}]+\})/)
-    .map((piece) => (piece.startsWith("{") && piece.endsWith("}") ? "[^/]+" : piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .map((piece) => (piece.startsWith("{") && piece.endsWith("}") ? "[^/]+" : decodeSegments(piece).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     .join("");
 }
 
@@ -261,6 +300,8 @@ interface CompiledOperation extends RawOperation {
   /** Alternatives; any one fully present satisfies. Empty: public. */
   security: SchemeRule[][];
   requiredQuery: string[];
+  /** Query parameters the document marks `allowEmptyValue`. */
+  allowEmpty: Set<string>;
   requiredHeaders: string[];
   requiredCookies: string[];
   body?: BodyRule;
@@ -311,7 +352,7 @@ function openApiBody(doc: Json, op: Json): BodyRule | undefined {
  * `oneOf` pass when one branch is satisfied; `readOnly` fields are response-only.
  */
 export function missingRequired(doc: Json, schema: unknown, value: unknown, path = "", depth = 0): string[] {
-  const node = deref(doc, schema);
+  const node = derefSchema(doc, schema);
   if (!node || depth > 4) return [];
   const missing: string[] = [];
   for (const part of Array.isArray(node.allOf) ? node.allOf : []) missing.push(...missingRequired(doc, part, value, path, depth + 1));
@@ -326,11 +367,19 @@ export function missingRequired(doc: Json, schema: unknown, value: unknown, path
       else missing.push(...results.reduce((best, next) => (next.length < best.length ? next : best)));
     }
   }
-  if (!isRecord(value)) return missing;
   const properties = isRecord(node.properties) ? node.properties : {};
-  for (const name of Array.isArray(node.required) ? node.required : []) {
-    if (typeof name !== "string") continue;
-    if (deref(doc, properties[name])?.readOnly === true) continue;
+  const requiredHere = (Array.isArray(node.required) ? node.required : [])
+    .filter((name): name is string => typeof name === "string")
+    .filter((name) => derefSchema(doc, properties[name])?.readOnly !== true);
+  if (!isRecord(value)) {
+    // `null`, `[]` or `"x"` where an object with required fields belongs
+    // carries none of them. A schema that also admits the value stays silent.
+    const types = Array.isArray(node.type) ? node.type : node.type === undefined ? ["object"] : [node.type];
+    const admitted = (value === null && isNullable(node)) || !types.includes("object");
+    if (!admitted) missing.push(...requiredHere.map((name) => (path ? `${path}.${name}` : name)));
+    return [...new Set(missing)];
+  }
+  for (const name of requiredHere) {
     if (!(name in value)) missing.push(path ? `${path}.${name}` : name);
   }
   for (const [name, child] of Object.entries(properties)) {
@@ -338,7 +387,7 @@ export function missingRequired(doc: Json, schema: unknown, value: unknown, path
     const next = path ? `${path}.${name}` : name;
     if (isRecord(present)) missing.push(...missingRequired(doc, child, present, next, depth + 1));
     else if (Array.isArray(present)) {
-      const items = deref(doc, child)?.items;
+      const items = derefSchema(doc, child)?.items;
       for (const [index, item] of present.slice(0, 5).entries()) {
         if (isRecord(item)) missing.push(...missingRequired(doc, items, item, `${next}[${index}]`, depth + 1));
       }
@@ -356,9 +405,9 @@ function isNullable(node: Json | undefined): boolean {
 }
 
 function propertySchema(doc: Json, schema: unknown, name: string, depth = 0): Json | undefined {
-  const node = deref(doc, schema);
+  const node = derefSchema(doc, schema);
   if (!node || depth > 3) return undefined;
-  const own = isRecord(node.properties) ? deref(doc, node.properties[name]) : undefined;
+  const own = isRecord(node.properties) ? derefSchema(doc, node.properties[name]) : undefined;
   if (own) return own;
   for (const part of Array.isArray(node.allOf) ? node.allOf : []) {
     const found = propertySchema(doc, part, name, depth + 1);
@@ -390,13 +439,13 @@ function requiredNames(doc: Json, schema: unknown): string[] {
 }
 
 function binaryFields(doc: Json, schema: unknown, depth = 0): string[] {
-  const node = deref(doc, schema);
+  const node = derefSchema(doc, schema);
   if (!node || depth > 3) return [];
   const out: string[] = [];
   for (const part of Array.isArray(node.allOf) ? node.allOf : []) out.push(...binaryFields(doc, part, depth + 1));
   for (const [name, raw] of Object.entries(isRecord(node.properties) ? node.properties : {})) {
-    const prop = deref(doc, raw);
-    const item = prop?.type === "array" ? deref(doc, prop.items) : prop;
+    const prop = derefSchema(doc, raw);
+    const item = prop?.type === "array" ? derefSchema(doc, prop.items) : prop;
     if (item?.format === "binary" || item?.type === "file" || item?.contentMediaType === "application/octet-stream") out.push(name);
   }
   return out;
@@ -436,6 +485,7 @@ function compileOperation(doc: Json, template: string, pathItem: Json, method: s
     // An empty requirement object means "no credential is one valid choice".
     security: security.some((alternative) => alternative.length === 0) ? [] : security,
     requiredQuery: requiredIn("query"),
+    allowEmpty: new Set(list.filter((param) => param.in === "query" && param.allowEmptyValue === true).map((param) => param.name as string)),
     requiredHeaders: requiredIn("header").filter((name) => !IGNORED_HEADER_PARAMS.has(name.toLowerCase())),
     requiredCookies: requiredIn("cookie"),
     body: dialect === "swagger" ? swaggerBody(doc, list, op) : openApiBody(doc, op),
@@ -444,7 +494,14 @@ function compileOperation(doc: Json, template: string, pathItem: Json, method: s
 
 function bodyViolations(doc: Json, op: CompiledOperation, request: ObservedRequest): Array<{ kind: ViolationKind; message: string }> {
   const rule = op.body;
-  if (!rule) return [];
+  if (!rule) {
+    // A GET or HEAD body has no defined meaning, and many servers and proxies
+    // reject or drop it. Other methods without a declared body are left alone.
+    if ((op.method === "GET" || op.method === "HEAD") && request.body.length > 0) {
+      return [{ kind: "body-unexpected", message: `a ${op.method} request carried a body; the spec declares none for it` }];
+    }
+    return [];
+  }
   const out: Array<{ kind: ViolationKind; message: string }> = [];
   const accepts = rule.content.map((entry) => entry.type);
   const sent = mediaType(request.headers["content-type"]);
@@ -504,10 +561,16 @@ function bodyViolations(doc: Json, op: CompiledOperation, request: ObservedReque
     if (!parts) return [...out, { kind: "body-malformed", message: "multipart body has no boundary" }];
     const missing = missingFlat(doc, schema, parts.map((part) => part.name));
     if (missing.length) out.push(missingMessage(missing, "multipart part"));
+    const required = new Set(requiredNames(doc, schema));
     for (const field of binaryFields(doc, schema)) {
       const sentParts = parts.filter((part) => part.name === field || part.name === `${field}[]`);
-      if (sentParts.length && sentParts.every((part) => part.size === 0)) {
+      if (!sentParts.length) continue;
+      if (sentParts.every((part) => part.size === 0)) {
         out.push({ kind: "body-field", message: `file part ${field} was sent empty` });
+      } else if (required.has(field) && sentParts.every((part) => part.filename === undefined)) {
+        // A part with no filename is a text field to every multipart reader,
+        // so a required file sent that way never arrives as a file.
+        out.push({ kind: "body-field", message: `file part ${field} was sent as a plain field, with no filename` });
       }
     }
     return out;
@@ -533,11 +596,12 @@ export function compileRawOracle(document: unknown): RawOracle {
 
   const candidatesFor = (path: string): string[] => {
     const out = new Set<string>();
-    const clean = trimSlash(path);
-    for (const prefix of allPrefixes) {
-      if (!prefix) out.add(clean);
-      else if (clean === prefix) out.add("/");
-      else if (clean.startsWith(`${prefix}/`)) out.add(clean.slice(prefix.length));
+    for (const clean of new Set([trimSlash(path), trimSlash(decodeSegments(path))])) {
+      for (const prefix of allPrefixes) {
+        if (!prefix) out.add(clean);
+        else if (clean === prefix) out.add("/");
+        else if (clean.startsWith(`${prefix}/`)) out.add(clean.slice(prefix.length));
+      }
     }
     return [...out];
   };
@@ -589,7 +653,16 @@ export function compileRawOracle(document: unknown): RawOracle {
 
       const queryNames = [...request.query.keys()];
       for (const name of op.requiredQuery) {
-        if (!hasField(queryNames, name)) found.push({ kind: "parameter", message: `required query parameter ${name} was not sent`, parameter: { in: "query", name } });
+        if (!hasField(queryNames, name)) {
+          found.push({ kind: "parameter", message: `required query parameter ${name} was not sent`, parameter: { in: "query", name } });
+          continue;
+        }
+        // `?account_id=` names the parameter and carries nothing. A structured
+        // key (`ids[]=1`) or a document that allows an empty value is fine.
+        const structured = queryNames.some((key) => key !== name && hasField([key], name));
+        if (!structured && !op.allowEmpty.has(name) && request.query.getAll(name).every((value) => value === "")) {
+          found.push({ kind: "parameter", message: `required query parameter ${name} was sent empty`, parameter: { in: "query", name } });
+        }
       }
       for (const name of op.requiredHeaders) {
         if (!headerValue(request.headers, name)) found.push({ kind: "parameter", message: `required header ${name} was not sent`, parameter: { in: "header", name } });
