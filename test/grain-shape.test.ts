@@ -131,7 +131,8 @@ describe("C4 shape pass", () => {
     expect(cli).not.toContain("grainResources");
     const helpBlock = cli.slice(cli.indexOf("const RESOURCE_HELP"), cli.indexOf("const ROOT_HELP"));
     expect(helpBlock).toMatch(/"productCatalog":/);
-    expect(helpBlock).toContain("addToCart");
+    // Help shows the kebab spelling; the camelCase one still runs (the file contains it, checked above).
+    expect(helpBlock).toContain("add-to-cart");
     expect(helpBlock).not.toMatch(/"addtocart":/);
     expect(helpBlock).not.toMatch(/"list":/);
     const completion = cli.slice(cli.indexOf("const COMPLETION"), cli.indexOf("const BIN"));
