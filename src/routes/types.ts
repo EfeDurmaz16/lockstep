@@ -55,6 +55,8 @@ export type UnparsedReason =
   | "dynamic-path"
   /** The path is known but no verb could be read from the call. */
   | "verb-unknown"
+  /** A transport was handed a request object built elsewhere (Payload::list('emails'), a builder): neither verb nor path is at the call. */
+  | "request-object"
   /** The file could not be parsed at all. */
   | "parse-error";
 
@@ -103,15 +105,55 @@ export interface RouteExtraction {
   unparsed: UnparsedSite[];
   /** Pass-through transport functions that were recognized and not counted as call sites. */
   wrappers: string[];
-  confidence: {
-    /** extracted / (extracted + unparsed). 1 when nothing was left unread. */
-    ratio: number;
-    level: Confidence;
-    extracted: number;
-    unparsed: number;
-  };
+  /** Public SDK methods against the call sites found in them: a measure that does not depend on the reader. */
+  coverage: MethodCoverage;
+  confidence: ExtractionConfidence;
   /** Human-readable limits that applied to this run. */
   notes: string[];
+}
+
+export interface ExtractionConfidence {
+  /** The lower of readRatio and methodRatio; the level is read from it. */
+  ratio: number;
+  level: Confidence;
+  extracted: number;
+  unparsed: number;
+  /** extracted / (extracted + unparsed): how much of what looked like HTTP was read. */
+  readRatio: number;
+  /**
+   * reached / publicMethods from coverage, or undefined when the source declares no public method
+   * that makes a call. This is the check that catches a call style the reader does not know at all:
+   * such an SDK has a perfect readRatio and a methodRatio near zero.
+   */
+  methodRatio?: number;
+  /** One sentence on what decided the level. */
+  basis: string;
+}
+
+/** A public method or function declared in SDK source. */
+export interface MethodDecl {
+  file: string;
+  line: number;
+  /** Class.method or the function name, in the same form as CallSite.method. */
+  method: string;
+  /** Names this method calls on its own object or module (this.x(), self.x(), $this->x(), x()). */
+  selfCalls: string[];
+  /** False when the body makes no call at all (a getter, a setter, a stub). */
+  hasCall: boolean;
+  language: RouteLanguage;
+}
+
+export interface MethodCoverage {
+  /** Public methods whose body makes a call, minus transports, wrappers and toString-like methods. */
+  publicMethods: number;
+  /** Of those, methods holding a call site or an unparsed site, or calling one of their own that does. */
+  reached: number;
+  /** reached / publicMethods; 0 when there are none. */
+  ratio: number;
+  /** Public methods that reach no call site this reader could see, at most 200. */
+  unreached: { file: string; line: number; method: string }[];
+  /** Files that declare public methods and hold no call site or unparsed site. */
+  silentFiles: string[];
 }
 
 /**
@@ -131,6 +173,15 @@ export interface Candidate {
   method: string;
   /** Verb read from a literal, a constant, or a method: property at the call. */
   verbLiteral?: string;
+  /**
+   * True when the verb literal was not written in capitals ("post" in Request.new(path, body, "post")).
+   * A lowercase verb string is only trusted on a transport-named callee or receiver.
+   */
+  verbLoose?: boolean;
+  /** True when every argument is the verb literal: method.equals("GET") compares, it does not call. */
+  verbOnly?: boolean;
+  /** Further path templates when the path argument is a conditional: one call site per branch. */
+  altPaths?: string[];
   /** Path template with {holes} when an argument reduced to one. */
   rawPath?: string;
   /** True when the path argument is a bare parameter of the enclosing function. */
@@ -144,10 +195,18 @@ export interface Candidate {
   paramsEvidence?: ParamEvidence;
   paramsOpen?: boolean;
   encoding?: "form" | "json" | "multipart";
+  /**
+   * True when an argument is a request handler: a function expression (`app.get("/x", (req, res) => ...)`),
+   * or Rails and Sinatra routing (`post "/x", to: "c#a"`, `get "/x" do`). Such a call registers a
+   * server route; it does not call one.
+   */
+  handlerArg?: boolean;
 }
 
 export interface FileExtraction {
   candidates: Candidate[];
+  /** Public methods declared in the file, for coverage. */
+  methods?: MethodDecl[];
   /** Whole-file failures. */
   errors: UnparsedSite[];
 }

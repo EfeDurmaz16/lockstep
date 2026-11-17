@@ -235,3 +235,55 @@ describe("fleet: verb drift needs a real disagreement", () => {
     expect(report.findings.map((finding) => finding.kind).sort()).toEqual(["missing-in-sdk", "missing-in-sdk"]);
   });
 });
+
+describe("fleet: a surface the reader could not read is not judged", () => {
+  const many = (prefix: string, count: number): SurfaceRoute[] => Array.from({ length: count }, (_, index) => route("GET", `/${prefix}/${index}`));
+  const high = { ratio: 1, level: "high" as const, extracted: 20, unparsed: 0 };
+
+  it("does not turn a low-confidence SDK's gaps into drift (resend-js against resend-ruby read with 1 site)", () => {
+    const report = buildFleet(
+      [
+        sdk("resend (js)", many("emails", 12), { confidence: high }),
+        sdk("resend (ruby)", [route("POST", "/rails/action_mailbox/resend/inbound_emails")], { confidence: { ratio: 0.01, level: "low", extracted: 1, unparsed: 0, basis: "1 of 70 public methods reach a call site this reader could see" } }),
+      ],
+      { now: NOW },
+    );
+    expect(report.surfaces.map((surface) => `${surface.label} ${surface.judged}`)).toEqual(["resend (js) true", "resend (ruby) false"]);
+    expect(report.findings.map((finding) => finding.kind)).toEqual(["not-judged"]);
+    expect(report.summary.verdict).toBe("cannot-judge");
+    expect(report.summary.reason).toContain("1 of 70 public methods");
+  });
+
+  it("does not judge an SDK that reads under 30% of the fleet median, even at high confidence", () => {
+    const report = buildFleet([sdk("a", many("x", 20), { confidence: high }), sdk("b", many("x", 20), { confidence: high }), sdk("c", many("x", 3), { confidence: high })], { now: NOW });
+    expect(report.surfaces.find((surface) => surface.id === "sdk:c")).toMatchObject({ judged: false });
+    expect(report.surfaces.find((surface) => surface.id === "sdk:c")!.notJudged).toContain("3 operation(s) against a fleet median of 20");
+    expect(report.findings.filter((finding) => finding.surfaces.includes("sdk:c")).map((finding) => finding.kind)).toEqual(["not-judged"]);
+  });
+
+  it("still reports drift between the judged surfaces, and never says no drift while one is unjudged", () => {
+    const drifting = buildFleet(
+      [sdk("a", [...many("x", 10), route("GET", "/only-a")], { confidence: high }), sdk("b", many("x", 10), { confidence: high }), sdk("c", [route("GET", "/x/1")], { confidence: high })],
+      { now: NOW },
+    );
+    expect(drifting.summary.verdict).toBe("drift");
+    expect(drifting.findings.map((finding) => finding.title)).toContain("GET /only-a in other SDKs, missing in b");
+    const quiet = buildFleet([sdk("a", many("x", 10), { confidence: high }), sdk("b", many("x", 10), { confidence: high }), sdk("c", [route("GET", "/x/1")], { confidence: high })], { now: NOW });
+    expect(quiet.summary.verdict).toBe("cannot-judge");
+    expect(quiet.summary.reason).toContain("No drift between the 2 judged surfaces");
+  });
+
+  it("exits 2 and says not judged when one SDK uses a call style the reader does not know", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fleet-blind-"));
+    try {
+      const methods = ["send", "get", "list", "cancel", "update", "remove"].map((name) => `      def ${name}(params) Mailer.deliver_now(:emails, params, :${name}) end`);
+      writeFileSync(join(dir, "emails.rb"), ["module Acme", "  module Emails", "    class << self", ...methods, '      def ping() connection.get("/user") end', "    end", "  end", "end"].join("\n"));
+      const result = await runFleet({ sources: [`node=${join(F, "node")}`, `ruby=${dir}`], json: false, registry: false, out: join(dir, "out") });
+      expect(result.exitCode).toBe(2);
+      expect(result.stdout).toContain("not judged");
+      expect(result.stdout).not.toContain("only in node");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

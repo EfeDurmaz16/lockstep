@@ -7,7 +7,7 @@
 // not understand comes back as "not a template", which the shared rules turn
 // into an unparsed report instead of a guess.
 import { asVerb, holeFromChain } from "./normalize.js";
-import type { Candidate, FileExtraction, ParamEvidence } from "./types.js";
+import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./types.js";
 
 export type LexLanguage = "go" | "php" | "ruby" | "java";
 
@@ -555,7 +555,23 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     return keys;
   };
 
-  const emit = (calleeIndex: number, args: [number, number][], endLine: number): void => {
+  /**
+   * A server route registration, not a client call: Rails `post "/x", to: "c#a"`, Sinatra
+   * `get "/x" do`, an inline handler (Go `func(w, r)`, PHP `function () {}`, Java `(req) -> ...`).
+   */
+  const isHandler = (args: [number, number][], after: number): boolean => {
+    if (language === "ruby" && tokens[after]?.kind === "id" && tokens[after]!.text === "do") return true;
+    for (const [from, to] of args.slice(1)) {
+      const head = tokens[from];
+      if (language === "ruby" && head && (head.kind === "id" || head.kind === "sym") && /^(to|as|controller|action|via|on)$/.test(head.text) && tokens[from + 1]?.text === ":") return true;
+      if (language === "ruby" && head?.kind === "sym" && /^(to|as|controller|action|via)$/.test(head.text) && tokens[from + 1]?.text === "=>") return true;
+      if ((language === "go" && head?.text === "func") || (language === "php" && (head?.text === "function" || head?.text === "fn"))) return true;
+      if (language === "java" && tokens.slice(from, to).some((token) => token.kind === "punct" && token.text === "->")) return true;
+    }
+    return false;
+  };
+
+  const emit = (calleeIndex: number, args: [number, number][], endLine: number, after = -1): void => {
     const callee = tokens[calleeIndex]!.text;
     const fn = functionAt(calleeIndex);
     let receiver: string | undefined;
@@ -567,7 +583,7 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     const isVerbArg = (from: number, to: number): string | undefined => {
       if (to - from === 1) {
         const token = tokens[from]!;
-        if (token.kind === "str" && asVerb(token.text) && token.text === token.text.toUpperCase()) return token.text;
+        if (token.kind === "str" && asVerb(token.text)) return token.text;
         if (token.kind === "sym" && asVerb(token.text)) return token.text;
       }
       const last = tokens[to - 1];
@@ -578,6 +594,8 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       return undefined;
     };
     for (const [from, to] of args) verbLiteral = verbLiteral ?? isVerbArg(from, to);
+    // "post" in Resend::Request.new(path, body, "post"): trusted later only on a transport name.
+    const verbLoose = verbLiteral !== undefined && verbLiteral !== verbLiteral.toUpperCase() && !args.some(([from, to]) => to - from === 1 && tokens[from]!.kind === "sym");
     // Net::HTTP::Get.new(path): the verb is the class the constructor belongs to.
     if (!verbLiteral && callee === "new" && receiver && asVerb(receiver) && /HTTP/.test(tokens[calleeIndex - 4]?.text ?? "")) verbLiteral = receiver;
     let rawPath: string | undefined;
@@ -596,7 +614,15 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     if (!firstRange) return;
     const firstToken = tokens[firstRange[0]]!;
     const single = firstRange[1] - firstRange[0] === 1 && firstToken.kind === "id";
-    const pathFromParam = rawPath === undefined && single && (fn?.params.includes(firstToken.text) ?? false) && assignmentOf(firstToken.text, fn, calleeIndex) === undefined;
+    // A local built before the call (Go `r := newHTTPRequest(url)` then `makeGetRequest(ctx, r)`,
+    // PHP `$payload = Payload::list('emails')`) carries the request: the call is not a pass-through.
+    const localArg = args
+      .filter(([from, to]) => to - from === 1 && tokens[from]!.kind === "id" && !isVerbArg(from, to))
+      .map(([from]) => ({ name: tokens[from]!.text, assigned: assignmentOf(tokens[from]!.text, fn, calleeIndex) }))
+      .filter((entry) => entry.assigned !== undefined)
+      // For the report, the local that holds the path or the request says more than ctx or opts.
+      .sort((a, b) => Number(/path|url|uri|endpoint|req|payload/i.test(b.name)) - Number(/path|url|uri|endpoint|req|payload/i.test(a.name)))[0];
+    const pathFromParam = rawPath === undefined && single && localArg === undefined && (fn?.params.includes(firstToken.text) ?? false) && assignmentOf(firstToken.text, fn, calleeIndex) === undefined;
     const payload: string[] = [];
     let evidence: ParamEvidence = "literal";
     let open = false;
@@ -632,13 +658,16 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       ...(receiver ? { receiver } : {}),
       method: fn ? (fn.owner ? `${fn.owner}.${fn.name}` : fn.name) : "<file>",
       ...(verbLiteral ? { verbLiteral } : {}),
+      ...(verbLoose ? { verbLoose: true } : {}),
+      ...(verbLiteral && args.every(([from, to]) => isVerbArg(from, to)) ? { verbOnly: true } : {}),
       ...(rawPath !== undefined ? { rawPath } : {}),
       ...(pathFromParam ? { pathFromParam: true } : {}),
-      pathArgText: sourceOf(firstRange[0], firstRange[1]),
+      pathArgText: rawPath === undefined && localArg?.assigned ? `${localArg.name} = ${sourceOf(localArg.assigned[0], localArg.assigned[1])}` : sourceOf(firstRange[0], firstRange[1]),
       payload,
       paramsEvidence: evidence,
       paramsOpen: open,
       ...(/form/i.test(callee) ? { encoding: "form" as const } : {}),
+      ...(isHandler(args, after) ? { handlerArg: true } : {}),
     });
   };
 
@@ -652,7 +681,7 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       if (tokens[index - 1]?.kind === "id" && (tokens[index - 1]!.text === "function" || tokens[index - 1]!.text === "func" || tokens[index - 1]!.text === "def")) continue;
       const close = matching(tokens, index + 1);
       if (close === -1 || close === index + 2) continue;
-      emit(index, splitArgs(tokens, index + 2, close), tokens[close]!.line);
+      emit(index, splitArgs(tokens, index + 2, close), tokens[close]!.line, close + 1);
       continue;
     }
     // Ruby calls without parentheses: get "/users", params
@@ -670,8 +699,69 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
         if (depth === 0 && current.kind === "id" && (current.text === "do" || current.text === "if" || current.text === "unless")) break;
         end += 1;
       }
-      emit(index, splitArgs(tokens, index + 1, end), token.line);
+      emit(index, splitArgs(tokens, index + 1, end), token.line, end);
     }
   }
-  return { candidates, errors: [] };
+  return { candidates, errors: [], methods: publicMethods(tokens, functions, language, file) };
+}
+
+const MODIFIERS = new Set(["public", "private", "protected", "static", "final", "abstract", "synchronized", "native", "default", "readonly", "override"]);
+
+/** Whether a declared function is part of the public surface, by each language's own rule. */
+function isPublic(tokens: Token[], fn: FunctionInfo, language: LexLanguage): boolean {
+  if (fn.name.startsWith("_")) return false;
+  if (language === "go") return /^[A-Z]/.test(fn.name);
+  if (language === "php" || language === "java") {
+    // Walk back over modifiers and the return type to the start of the declaration.
+    let modifiers = 0;
+    for (let index = fn.nameIndex - 1; index >= 0 && fn.nameIndex - index < 12; index -= 1) {
+      const token = tokens[index]!;
+      if (token.kind === "punct" && (token.text === ";" || token.text === "{" || token.text === "}")) break;
+      if (token.kind === "id" && (token.text === "private" || token.text === "protected")) return false;
+      if (token.kind === "id" && token.text === "public") return true;
+      if (token.kind === "id" && MODIFIERS.has(token.text)) modifiers += 1;
+    }
+    // PHP functions with no visibility keyword are public; Java's package-private ones are not.
+    void modifiers;
+    return language === "php";
+  }
+  // Ruby: a bare `private` or `protected` line hides every def after it in the same class body.
+  if (["initialize", "method_missing", "respond_to_missing?"].includes(fn.name)) return false;
+  for (let index = fn.nameIndex - 1; index >= 0; index -= 1) {
+    const token = tokens[index]!;
+    if (token.kind !== "id") continue;
+    if (token.text === "class" || token.text === "module") return true;
+    if (token.text === "private" || token.text === "protected" || token.text === "public") {
+      const alone = tokens[index - 1]?.line !== token.line && tokens[index + 1]?.line !== token.line;
+      const inline = tokens[index + 1]?.text === "def" && index + 1 === fn.nameIndex - 1;
+      if (alone || inline) return token.text === "public";
+    }
+  }
+  return true;
+}
+
+function publicMethods(tokens: Token[], functions: FunctionInfo[], language: LexLanguage, file: string): MethodDecl[] {
+  const config = CONFIG[language];
+  const out: MethodDecl[] = [];
+  for (const fn of functions) {
+    if (!isPublic(tokens, fn, language)) continue;
+    const selfCalls = new Set<string>();
+    let hasCall = false;
+    for (let index = fn.from; index < fn.to; index += 1) {
+      const token = tokens[index]!;
+      if (token.kind !== "id" || config.keywords.has(token.text)) continue;
+      const next = tokens[index + 1];
+      const previous = tokens[index - 1];
+      const accessed = previous?.kind === "punct" && config.access.includes(previous.text);
+      // Ruby calls need no parentheses, so a method called through a dot counts as a call too.
+      const call = next?.text === "(" || (language === "ruby" && accessed);
+      if (!call) continue;
+      hasCall = true;
+      // Go receivers have any name (s.CreateWithContext), so every method-style call is a candidate;
+      // coverage only counts it when the same type declares a reached method by that name.
+      selfCalls.add(token.text);
+    }
+    out.push({ file, line: tokens[fn.nameIndex]!.line, method: fn.owner ? `${fn.owner}.${fn.name}` : fn.name, selfCalls: [...selfCalls], hasCall, language });
+  }
+  return out;
 }

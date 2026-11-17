@@ -1,7 +1,11 @@
 import {
   asVerb,
   cleanPath,
+  identWords,
   isBareVerb,
+  isDataReceiver,
+  isRequestName,
+  isServerReceiver,
   isTransportName,
   isTransportReceiver,
   pathParams,
@@ -10,10 +14,16 @@ import {
 } from "./normalize.js";
 import type { Candidate, CallSite, Confidence, HttpVerb, RouteOperation, UnparsedSite } from "./types.js";
 
+export { confidenceOf } from "./coverage.js";
+
 export interface Finalized {
   callSites: CallSite[];
   unparsed: UnparsedSite[];
   wrappers: string[];
+  /** Methods that are the SDK's transport (wrappers and their bodies), by Class.method. */
+  transportMethods: Set<string>;
+  /** Last names of the functions the call sites call: get, executeGetRequest, fetch_url. */
+  transportNames: Set<string>;
 }
 
 const WRITE_VERBS = new Set<HttpVerb>(["POST", "PUT", "PATCH"]);
@@ -50,19 +60,36 @@ function hasComputedName(values: string[]): boolean {
  */
 export function finalizeCandidates(candidates: Candidate[]): Finalized {
   const callSites: CallSite[] = [];
-  const pending: { candidate: Candidate; verb?: HttpVerb }[] = [];
+  const pending: { candidate: Candidate; verb?: HttpVerb; evident?: boolean }[] = [];
   const wrappers = new Set<string>();
   const transports = new Set<string>();
+  // Transports that reached a path with a leading slash or with two or more segments. Only these
+  // vouch for a bare verb on a one-segment relative path, because `request.get("api_key")` and
+  // `session.get("user")` look exactly like `client.get("users")` otherwise.
+  const provenTransports = new Set<string>();
+  const deferred: { candidate: Candidate; site: CallSite }[] = [];
+  // Candidate order, so a deferred site is sorted back to where it was read.
+  const readOrder = new Map<CallSite, number>();
 
-  for (const candidate of candidates) {
-    const literal = asVerb(candidate.verbLiteral);
+  const requestObjects: Candidate[] = [];
+  for (const [index, candidate] of expandBranches(candidates).entries()) {
+    // A lowercase verb string ("post") only counts next to a transport-named callee or receiver.
+    const trustedLiteral = !candidate.verbLoose || isTransportName(candidate.callee) || isTransportReceiver(candidate.receiver);
+    const literal = trustedLiteral ? asVerb(candidate.verbLiteral) : undefined;
     const named = verbFromName(candidate.callee);
     const verb = literal ?? named;
     const cleaned = candidate.rawPath !== undefined ? cleanPath(candidate.rawPath) : undefined;
+    // app.get("/health", handler) and Rails `post "/x", to: "c#a"` register server routes.
+    if (isServerReceiver(candidate.receiver) || (candidate.handlerArg && !isTransportReceiver(candidate.receiver))) continue;
     if (!verb) {
       // A transport-named call with a real path and no readable verb is worth reporting.
-      if (cleaned?.kind === "absolute" && isTransportName(candidate.callee) && !candidate.pathFromParam) {
-        pending.push({ candidate });
+      if (cleaned !== undefined && !candidate.pathFromParam) {
+        // Kept when the callee is transport-named, or produced routes elsewhere (loops'
+        // _makeQuery({ path }) with no method: is a GET by default, which is not written here).
+        pending.push({ candidate, evident: isTransportName(candidate.callee) });
+      } else if (candidate.rawPath === undefined && !candidate.pathFromParam && isRequestAction(candidate.callee) && isTransportReceiver(candidate.receiver)) {
+        // $this->transporter->request($payload), c.httpClient.Do(req): the request was built elsewhere.
+        requestObjects.push(candidate);
       }
       continue;
     }
@@ -71,31 +98,43 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
       continue;
     }
     if (!cleaned) {
-      pending.push({ candidate, verb });
+      // Reported without a matching route elsewhere when the call itself says it is HTTP: a verb
+      // literal, a verb-named transport (makeGetRequest), a bare verb on a transport receiver, or a
+      // template with a static path segment that only failed on an unknown prefix.
+      const evident =
+        literal !== undefined ||
+        (!isBareVerb(candidate.callee) && isRequestName(candidate.callee)) ||
+        (isBareVerb(candidate.callee) && isTransportReceiver(candidate.receiver)) ||
+        (candidate.rawPath !== undefined && /\/[A-Za-z]/.test(candidate.rawPath));
+      pending.push({ candidate, verb, evident });
       continue;
     }
     let confidence: Confidence;
+    const bare = isBareVerb(candidate.callee);
+    let needsProof = false;
     if (cleaned.kind === "absolute") {
-      confidence = literal || isBareVerb(candidate.callee) || isTransportName(candidate.callee) ? "high" : "medium";
+      // A bare verb on a data receiver (cache.get("/users"), params.get("/x")) is a lookup.
+      if (bare && !literal && isDataReceiver(candidate.receiver)) continue;
+      confidence = literal || bare || isTransportName(candidate.callee) ? "high" : "medium";
     } else {
-      const bare = isBareVerb(candidate.callee);
       const trusted =
         (!bare && isTransportName(candidate.callee)) ||
         (bare && isTransportReceiver(candidate.receiver)) ||
-        (literal !== undefined && isTransportName(candidate.callee));
+        (literal !== undefined && (isTransportName(candidate.callee) || isTransportReceiver(candidate.receiver)));
       // A verb literal next to a slash-less path (request("GET", "user")) is still weaker evidence
       // than a transport name; a bare verb on an unknown receiver (cache.get("notes/all")) is none.
       const plausible = literal !== undefined && !bare;
       if (!trusted && !plausible) continue;
       confidence = trusted ? "high" : "medium";
+      // A bare verb with a one-segment, slash-less path is the shape of every dictionary lookup.
+      needsProof = bare && !literal && cleaned.path.split("/").filter(Boolean).length < 2;
     }
-    transports.add(transportKey(candidate));
     const payload = candidate.payload ?? [];
     const write = WRITE_VERBS.has(verb);
     const query = unique([...cleaned.query, ...(candidate.query ?? []), ...(write ? [] : payload)]);
     const body = unique([...(candidate.body ?? []), ...(write ? payload : [])]);
     const hasNames = query.length + body.length > 0;
-    callSites.push({
+    const site: CallSite = {
       verb,
       path: cleaned.path,
       shape: routeShape(verb, cleaned.path),
@@ -111,16 +150,45 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
       callee: transportKey(candidate),
       confidence,
       language: candidate.language,
-    });
+    };
+    readOrder.set(site, index);
+    if (needsProof) {
+      deferred.push({ candidate, site });
+      continue;
+    }
+    transports.add(transportKey(candidate));
+    provenTransports.add(transportKey(candidate));
+    callSites.push(site);
+  }
+  for (const { candidate, site } of deferred) {
+    if (!provenTransports.has(transportKey(candidate))) continue;
+    transports.add(transportKey(candidate));
+    callSites.push(site);
+  }
+
+  // Two branches that clean to the same path (`q ? `/keys?${q}` : "/keys"`) are one call site.
+  const seenSites = new Set<string>();
+  for (let index = callSites.length - 1; index >= 0; index -= 1) {
+    const site = callSites[index]!;
+    const key = `${site.file}:${site.line}:${site.callee}:${site.shape}`;
+    if (seenSites.has(key)) callSites.splice(index, 1);
+    else seenSites.add(key);
   }
 
   const unparsed: UnparsedSite[] = [];
   const acceptedCallees = new Set(callSites.map((site) => site.callee.split(".").pop()!));
-  for (const { candidate, verb } of pending) {
-    // Only calls to a function that produced a route elsewhere in this SDK are reported. That
-    // keeps map.get(key), JSONObject.put(key, value) and friends out of the unparsed list.
+  const isPlumbing = plumbingOf(candidates, acceptedCallees, wrappers);
+  for (const { candidate, verb, evident } of pending) {
+    // The body of the SDK's own transport (executeHttpRequest, newRequest) builds every request
+    // from its parameters; what it cannot read there is not a missed route.
+    if (isPlumbing(candidate.method)) continue;
+    // A verb with nothing else (method.equals("GET"), Method.from("post")) is a comparison, not a call.
+    if (candidate.verbOnly) continue;
+    // A call with no verb literal, no transport name and no transport receiver is only reported when
+    // the same function produced a route elsewhere in this SDK. That keeps map.get(key),
+    // JSONObject.put(key, value) and friends out of the unparsed list.
     const known = transports.has(transportKey(candidate)) || (!isBareVerb(candidate.callee) && acceptedCallees.has(candidate.callee));
-    if (!known) continue;
+    if (!known && !evident) continue;
     // A wrapper forwarding to another wrapper is plumbing, not a missed route.
     if (wrappers.has(candidate.method) && !verb) continue;
     unparsed.push({
@@ -134,11 +202,71 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
     });
   }
 
-  callSites.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  // One request-object report per method, and none where the method already shows a site.
+  const shown = new Set([...callSites, ...unparsed].map((site) => `${site.file}#${site.method}`));
+  for (const candidate of requestObjects) {
+    const key = `${candidate.file}#${candidate.method}`;
+    if (shown.has(key) || wrappers.has(candidate.method) || isPlumbing(candidate.method)) continue;
+    shown.add(key);
+    unparsed.push({
+      file: candidate.file,
+      line: candidate.line,
+      callee: transportKey(candidate),
+      method: candidate.method,
+      reason: "request-object",
+      snippet: (candidate.pathArgText ?? "").replace(/\s+/g, " ").slice(0, 160),
+      language: candidate.language,
+    });
+  }
+
+  callSites.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || readOrder.get(a)! - readOrder.get(b)!);
   unparsed.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   // A pass-through only counts as a transport wrapper when calls to it produced routes.
   const confirmed = [...wrappers].filter((name) => acceptedCallees.has(name.split(".").pop()!)).sort();
-  return { callSites, unparsed, wrappers: confirmed };
+  const transportMethods = new Set([...wrappers, ...candidates.map((candidate) => candidate.method).filter(isPlumbing)]);
+  return { callSites, unparsed, wrappers: confirmed, transportMethods, transportNames: acceptedCallees };
+}
+
+/**
+ * Methods that are the SDK's transport: named like one (executeHttpRequest, newRequest, fetch_url,
+ * perform) and reached from the call sites or wrappers by name, a few calls deep.
+ */
+function plumbingOf(candidates: Candidate[], acceptedCallees: Set<string>, wrappers: Set<string>): (method: string) => boolean {
+  const last = (name: string): string => name.split(".").pop() ?? name;
+  const calls = new Map<string, Set<string>>();
+  for (const candidate of candidates) {
+    const owner = last(candidate.method);
+    const set = calls.get(owner) ?? new Set<string>();
+    set.add(candidate.callee);
+    calls.set(owner, set);
+  }
+  const reached = new Set<string>([...acceptedCallees, ...[...wrappers].map(last)]);
+  for (let round = 0; round < 3; round += 1) {
+    for (const name of [...reached]) for (const callee of calls.get(name) ?? []) reached.add(callee);
+  }
+  return (method: string): boolean => {
+    if (wrappers.has(method)) return true;
+    const name = last(method);
+    return reached.has(name) && !isBareVerb(name) && (isTransportName(name) || isRequestAction(name));
+  };
+}
+
+/** A candidate whose path is a conditional becomes one candidate per branch. */
+function expandBranches(candidates: Candidate[]): Candidate[] {
+  const out: Candidate[] = [];
+  for (const candidate of candidates) {
+    out.push(candidate);
+    for (const alt of candidate.altPaths ?? []) out.push({ ...candidate, rawPath: alt, altPaths: [] });
+  }
+  return out;
+}
+
+const REQUEST_ACTIONS = new Set(["request", "send", "execute", "perform", "call", "dispatch", "invoke", "do", "exec", "fetch", "transmit", "run"]);
+
+/** The callee hands a prepared request to the wire: request, send, Do, execute, perform. */
+function isRequestAction(callee: string): boolean {
+  const words = identWords(callee);
+  return words.length > 0 && words.length <= 3 && REQUEST_ACTIONS.has(words[words.length - 1]!) || REQUEST_ACTIONS.has(words[0] ?? "");
 }
 
 export function groupOperations(callSites: CallSite[]): RouteOperation[] {
@@ -149,11 +277,4 @@ export function groupOperations(callSites: CallSite[]): RouteOperation[] {
     else byShape.set(site.shape, { verb: site.verb, path: site.path, shape: site.shape, sites: [site] });
   }
   return [...byShape.values()].sort((a, b) => a.shape.split(" ")[1]!.localeCompare(b.shape.split(" ")[1]!) || a.verb.localeCompare(b.verb));
-}
-
-export function confidenceOf(extracted: number, unparsed: number): { ratio: number; level: Confidence; extracted: number; unparsed: number } {
-  const total = extracted + unparsed;
-  const ratio = total === 0 ? 0 : extracted / total;
-  const level: Confidence = total === 0 ? "low" : ratio >= 0.95 ? "high" : ratio >= 0.8 ? "medium" : "low";
-  return { ratio: Number(ratio.toFixed(4)), level, extracted, unparsed };
 }
