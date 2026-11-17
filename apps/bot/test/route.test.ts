@@ -60,6 +60,18 @@ describe("spec push", () => {
     expect(decide("push", payload).kind).toBe("dispatch");
   });
 
+  it("dispatches a push whose listed commits cannot show what changed: force push, new branch, empty list", () => {
+    // A force push that rewinds the branch can roll the spec back while
+    // listing no commit, or only commits that never touched it.
+    const rewound = setPath(setPath(fixture("push-spec"), "commits", []), "forced", true);
+    expect(decide("push", rewound).kind).toBe("dispatch");
+    const forced = setPath(setPath(fixture("push-spec"), "commits.0.modified", ["README.md"]), "forced", true);
+    expect(decide("push", forced).kind).toBe("dispatch");
+    const created = setPath(setPath(fixture("push-spec"), "commits.0.modified", ["README.md"]), "created", true);
+    expect(decide("push", created).kind).toBe("dispatch");
+    expect(decide("push", setPath(fixture("push-spec"), "commits", [])).kind).toBe("dispatch");
+  });
+
   it("ignores pushes to another branch and branch deletions", () => {
     expect(decide("push", setPath(fixture("push-spec"), "ref", "refs/heads/feature")).kind).toBe("ignore");
     expect(decide("push", setPath(fixture("push-spec"), "ref", "refs/tags/v1.0.0")).kind).toBe("ignore");

@@ -24,8 +24,10 @@ export type PushEvent = Installed & {
   before: string;
   after: string;
   deleted: boolean;
-  // Paths touched by the pushed commits, or null when the payload cannot tell
-  // (GitHub lists at most 2048 commits per push).
+  // Paths touched by the pushed commits, or null when the payload cannot tell:
+  // GitHub lists at most 2048 commits per push, and the commits of a force
+  // push, a new branch, or an empty list do not show what the ref change did
+  // to the tree (a rewind can roll the spec back while listing nothing).
   changedPaths: string[] | null;
   occurredAt: number | null;
 };
@@ -151,9 +153,11 @@ function installationId(payload: Obj): number | null {
   return int(obj(payload.installation, "installation").id, "installation.id");
 }
 
-function changedPaths(payload: Obj): string[] | null {
+function changedPaths(payload: Obj, before: string, after: string): string[] | null {
   if (!Array.isArray(payload.commits)) return null;
   if (payload.commits.length >= MAX_LISTED_COMMITS) return null;
+  if (payload.forced === true || payload.created === true) return null;
+  if (payload.commits.length === 0 && before !== after) return null;
   const paths = new Set<string>();
   for (const [index, raw] of payload.commits.entries()) {
     const commit = obj(raw, `commits[${index}]`);
@@ -170,15 +174,17 @@ function changedPaths(payload: Obj): string[] | null {
 function parsePush(payload: Obj): PushEvent {
   const repository = obj(payload.repository, "repository");
   const headCommit = payload.head_commit === null || payload.head_commit === undefined ? null : obj(payload.head_commit, "head_commit");
+  const before = sha(payload.before, "before");
+  const after = sha(payload.after, "after");
   return {
     kind: "push",
     installationId: installationId(payload),
     repo: repoRef(payload.repository),
     ref: str(payload.ref, "ref"),
-    before: sha(payload.before, "before"),
-    after: sha(payload.after, "after"),
+    before,
+    after,
     deleted: bool(payload.deleted, "deleted"),
-    changedPaths: changedPaths(payload),
+    changedPaths: changedPaths(payload, before, after),
     occurredAt: timestamp(repository.pushed_at) ?? timestamp(headCommit?.timestamp),
   };
 }

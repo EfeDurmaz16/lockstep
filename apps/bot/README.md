@@ -108,7 +108,7 @@ One JSON document for all installations, deployed as the `LOCKSTEP_INSTALLATIONS
 | `installations[].account` | yes | The org or user that installed the App. Every repo below must belong to it. |
 | `spec.repo` | yes | `owner/name` of the repository that holds the spec |
 | `spec.branch` | no | Spec branch. Default: the repository's default branch from the webhook |
-| `spec.paths` | no | Files or directories that are the spec. Empty means any push to the branch counts. A push whose commits list is truncated (2048 or more commits) always counts. |
+| `spec.paths` | no | Files or directories that are the spec. Empty means any push to the branch counts. A push whose commits cannot show what changed always counts: a truncated list (2048 or more commits), a force push (a rewind can roll the spec back while listing no commit), a new branch, or an empty list. |
 | `workflows.pullRequest` | no | Workflow file in the spec repo for spec pull requests. Absent: pull requests are ignored. |
 | `workflows.fleet` | no | Workflow file in the spec repo for SDK releases and the schedule |
 | `sdks[]`, `docs[]` | no | `{ "repo", "workflow", "ref"? }`. `ref` defaults to the repo's default branch. Up to 25 in total. |
