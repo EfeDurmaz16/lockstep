@@ -1,0 +1,28 @@
+# Published-SDK audit e2e-resend (2026-11-17), resend npm 6.38.1. On main this gave
+# 8 findings: 2 real (audiences.list and audiences.get call /segments) and 6 false
+# "high content-type: expected absent, observed application/json" on GETs.
+name: Resend published npm vs spec reference server
+scenarios:
+  - id: api-keys
+    name: list api keys
+    steps:
+      - { id: s1, name: list api keys, operation: api-keys/list }
+  - id: audiences
+    name: audiences list and get
+    steps:
+      - { id: s1, name: list audiences, operation: audiences/list }
+      - { id: s2, name: get audience, operation: audiences/get, args: { id: audience_1 } }
+  - id: segments
+    name: segments list and get
+    steps:
+      - { id: s1, name: list segments, operation: segments/list }
+      - { id: s2, name: get segment, operation: segments/get, args: { id: segment_1 } }
+  - id: domains
+    name: domains list and get
+    steps:
+      - { id: s1, name: list domains, operation: domains/list }
+      - { id: s2, name: get domain, operation: domains/get, args: { domain_id: domain_1 } }
+  - id: topics
+    name: list topics
+    steps:
+      - { id: s1, name: list topics, operation: topics/list }

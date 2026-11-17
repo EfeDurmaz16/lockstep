@@ -1,0 +1,1357 @@
+{
+  "description": "Audit noise regression corpus. Each case is one HTTP-vs-client step pair from a real audit or a named lie class. role removes: a false positive the rule must remove. role keeps: a true positive the rule must not hide. strictFires: whether the strict compare on main flagged the removes case.",
+  "cases": [
+    {
+      "id": "resend-get-content-type",
+      "rule": "header.bodiless-content-type",
+      "role": "removes",
+      "strictFires": true,
+      "source": "cold-start B12 F02-F04 and published-sdk F01, F04-F08: resend npm 6.38.1 sets Content-Type on GET",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/api-keys",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "object": "list",
+              "has_more": false,
+              "data": []
+            }
+          },
+          "client": {
+            "headers": {
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "content-type": "application/json",
+              "user-agent": "resend-node:6.38.1"
+            },
+            "value": {
+              "object": "list",
+              "has_more": false,
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "header.bodiless-content-type"
+        ]
+      }
+    },
+    {
+      "id": "post-body-wrong-content-type",
+      "rule": "header.bodiless-content-type",
+      "role": "keeps",
+      "source": "a client that posts JSON as text/plain: the server parses no body",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "from": "a@b.co",
+              "to": "c@d.co"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "content-type": "text/plain",
+              "user-agent": "resend-node:6.38.1"
+            },
+            "body": {
+              "from": "a@b.co",
+              "to": "c@d.co"
+            },
+            "value": {
+              "id": "email_8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.header",
+            "path": "request.header.content-type",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "post-body-form-under-json",
+      "rule": "header.bodiless-content-type",
+      "role": "keeps",
+      "source": "Twilio class: form fields sent where HTTP sent JSON",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "from": "a@b.co"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "content-type": "application/x-www-form-urlencoded",
+              "user-agent": "resend-node:6.38.1"
+            },
+            "body": "from=a%40b.co",
+            "value": {
+              "id": "email_8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.header",
+            "path": "request.header.content-type",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "json-charset-utf8",
+      "rule": "header.json-charset",
+      "role": "removes",
+      "strictFires": true,
+      "source": "requests-based Python SDKs add charset=utf-8",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json; charset=utf-8"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "email_8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "header.json-charset",
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "json-charset-latin1",
+      "rule": "header.json-charset",
+      "role": "keeps",
+      "source": "a non-UTF-8 charset changes how the server decodes the body",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json; charset=iso-8859-1"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "email_8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.header",
+            "path": "request.header.content-type",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "user-agent-and-absent-accept",
+      "rule": "header.transport-noise",
+      "role": "removes",
+      "strictFires": false,
+      "source": "every audit: lockstep/0.1 against resend-node:6.38.1, and resend sends no Accept",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          },
+          "client": {
+            "headers": {
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "resend-node:6.38.1"
+            },
+            "value": {
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "header.transport-noise"
+        ]
+      }
+    },
+    {
+      "id": "accept-html",
+      "rule": "header.transport-noise",
+      "role": "keeps",
+      "source": "a client that asks for HTML gets a page, not JSON",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "text/html",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.header",
+            "path": "request.header.accept",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "resend-send-minted-id",
+      "rule": "volatile.minted-id",
+      "role": "removes",
+      "strictFires": true,
+      "source": "cold-start B12 F01: id: expected string, observed string (email_7 against email_8)",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "from": "a@b.co",
+              "to": "c@d.co",
+              "subject": "hi",
+              "html": "<p>x</p>"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "content-type": "application/json",
+              "user-agent": "resend-node:6.38.1"
+            },
+            "body": {
+              "from": "a@b.co",
+              "html": "<p>x</p>",
+              "subject": "hi",
+              "to": "c@d.co"
+            },
+            "value": {
+              "id": "email_8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "id-differs-on-read",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "a client that returns another resource on GET /emails/email_7",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/emails/email_7",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "email_7",
+              "subject": "hi"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "email_8",
+              "subject": "hi"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.id",
+            "severity": "high",
+            "cause": "$.id: HTTP \"email_7\", client \"email_8\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "minted-id-reshaped",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "a client that returns an order id where the API minted an email id",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "order_8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.id",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "minted-id-nulled",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "a deserializer that loses the new id",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/emails",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": "email_7"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "subject": "hi"
+            },
+            "value": {
+              "id": null
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.nulled",
+            "path": "$.id",
+            "severity": "critical"
+          }
+        ]
+      }
+    },
+    {
+      "id": "echoed-id-changed-on-post",
+      "rule": "volatile.minted-id",
+      "role": "keeps",
+      "source": "Harbor create-order: customer_id comes from the request, so it must match",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/v1/orders",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "customer_id": "cus_1",
+              "status": "paid"
+            },
+            "value": {
+              "id": "ord_9",
+              "customer_id": "cus_1",
+              "status": "paid"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "customer_id": "cus_1",
+              "status": "paid"
+            },
+            "value": {
+              "id": "ord_10",
+              "customer_id": "cus_2",
+              "status": "paid"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.customer_id",
+            "severity": "high"
+          }
+        ],
+        "waived": [
+          "volatile.minted-id"
+        ]
+      }
+    },
+    {
+      "id": "create-created-at",
+      "rule": "volatile.write-timestamp",
+      "role": "removes",
+      "strictFires": true,
+      "source": "every create on a live API that returns created_at",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/v1/orders",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "status": "paid"
+            },
+            "value": {
+              "status": "paid",
+              "created_at": "2026-11-17T02:12:01.123Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "status": "paid"
+            },
+            "value": {
+              "status": "paid",
+              "created_at": "2026-11-17T02:12:01.456Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "volatile.write-timestamp"
+        ]
+      }
+    },
+    {
+      "id": "read-after-write-updated-at",
+      "rule": "volatile.write-timestamp",
+      "role": "removes",
+      "strictFires": true,
+      "source": "PATCH then GET: HTTP and the client each wrote, so the read shows each one's time",
+      "steps": [
+        {
+          "method": "PATCH",
+          "url": "http://127.0.0.1:47920/v1/customers/cus_2",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "phone": null
+            },
+            "value": {
+              "id": "cus_2",
+              "phone": null
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "phone": null
+            },
+            "value": {
+              "id": "cus_2",
+              "phone": null
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/customers/cus_2",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "cus_2",
+              "updated_at": "2026-11-17T02:12:01Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "cus_2",
+              "updated_at": "2026-11-17T02:12:03Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "volatile.write-timestamp"
+        ]
+      }
+    },
+    {
+      "id": "timestamp-on-pure-read",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "a client that shifts a stored date on a read with no earlier write",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/orders/ord_3",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "ord_3",
+              "created_at": "2026-01-15T10:00:00Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "ord_3",
+              "created_at": "2026-01-15T13:00:00Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.created_at",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "timestamp-format-change",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "a client that turns ISO into epoch seconds",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/v1/orders",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "status": "paid"
+            },
+            "value": {
+              "created_at": "2026-11-17T02:12:01Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "status": "paid"
+            },
+            "value": {
+              "created_at": 1763345521
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.type",
+            "path": "$.created_at",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "timestamp-zone-change",
+      "rule": "volatile.write-timestamp",
+      "role": "keeps",
+      "source": "a client that rewrites Z as a local offset",
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/v1/orders",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "status": "paid"
+            },
+            "value": {
+              "created_at": "2026-11-17T02:12:01Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "status": "paid"
+            },
+            "value": {
+              "created_at": "2026-11-17T05:12:01+03:00"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.created_at",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fresh-request-id",
+      "rule": "volatile.request-id",
+      "role": "removes",
+      "strictFires": true,
+      "source": "Stripe, Twilio and OpenAI style bodies carry a request id",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": [],
+              "request_id": "req_7Hk2"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": [],
+              "request_id": "req_9Qz1"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "volatile.request-id"
+        ]
+      }
+    },
+    {
+      "id": "request-id-dropped",
+      "rule": "volatile.request-id",
+      "role": "keeps",
+      "source": "a client that strips the request id support needs",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": [],
+              "request_id": "req_7Hk2"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.missing",
+            "path": "$.request_id",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rate-limit-counts-down",
+      "rule": "volatile.rate-limit",
+      "role": "removes",
+      "strictFires": true,
+      "source": "any live API with rate-limit headers",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            },
+            "responseHeaders": {
+              "content-type": "application/json",
+              "ratelimit-limit": "10",
+              "ratelimit-remaining": "9"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            },
+            "responseHeaders": {
+              "content-type": "application/json",
+              "ratelimit-limit": "10",
+              "ratelimit-remaining": "8"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "volatile.rate-limit"
+        ]
+      }
+    },
+    {
+      "id": "rate-limit-limit-differs",
+      "rule": "volatile.rate-limit",
+      "role": "keeps",
+      "source": "a different limit means the client hit another plan or key",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            },
+            "responseHeaders": {
+              "content-type": "application/json",
+              "ratelimit-limit": "10",
+              "ratelimit-remaining": "9"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            },
+            "responseHeaders": {
+              "content-type": "application/json",
+              "ratelimit-limit": "2",
+              "ratelimit-remaining": "1"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "response.header",
+            "path": "response.header.ratelimit-limit",
+            "severity": "medium"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rate-limit-header-missing",
+      "rule": "volatile.rate-limit",
+      "role": "keeps",
+      "source": "a counter HTTP saw that the client response lacks",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/domains",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            },
+            "responseHeaders": {
+              "content-type": "application/json",
+              "ratelimit-remaining": "9"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            },
+            "responseHeaders": {
+              "content-type": "application/json"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "response.header",
+            "path": "response.header.ratelimit-remaining",
+            "severity": "medium"
+          }
+        ]
+      }
+    },
+    {
+      "id": "query-order",
+      "rule": "ordering.query",
+      "role": "removes",
+      "strictFires": false,
+      "source": "Harbor filter-paid: SDKs build query strings from a dict",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/orders?status=paid&limit=10",
+          "clientUrl": "http://127.0.0.1:47920/v1/orders?limit=10&status=paid",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "ordering.query"
+        ]
+      }
+    },
+    {
+      "id": "harbor-cursor-dropped",
+      "rule": "ordering.query",
+      "role": "keeps",
+      "source": "Harbor published Python 0.1.0 list-orders-page-2: listOrders drops cursor",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/orders?limit=2&cursor=2",
+          "clientUrl": "http://127.0.0.1:47920/v1/orders?limit=2",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "data": []
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "request.query",
+            "path": "request.query.cursor",
+            "severity": "high",
+            "cause": "request query cursor: HTTP \"2\", client missing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "key-order",
+      "rule": "ordering.object-keys",
+      "role": "removes",
+      "strictFires": false,
+      "source": "JSON objects are unordered",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/orders/ord_3",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "id": "ord_3",
+              "status": "paid",
+              "total": 1200
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "total": 1200,
+              "status": "paid",
+              "id": "ord_3"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": []
+      }
+    },
+    {
+      "id": "array-order",
+      "rule": "ordering.object-keys",
+      "role": "keeps",
+      "source": "array order is data: a client that reverses line items",
+      "steps": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:47920/v1/orders/ord_3",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "items": [
+                "widget",
+                "gadget"
+              ]
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1"
+            },
+            "value": {
+              "items": [
+                "gadget",
+                "widget"
+              ]
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.changed",
+            "path": "$.items[0]",
+            "severity": "high"
+          }
+        ]
+      }
+    },
+    {
+      "id": "harbor-create-customer-ignore",
+      "rule": "scenario.ignore",
+      "role": "removes",
+      "strictFires": false,
+      "source": "examples/harbor/scenarios/harbor.yaml create-customer: ignore [id, created_at]",
+      "ignore": [
+        "id",
+        "created_at"
+      ],
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/v1/customers",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "email": "grace@example.com",
+              "name": "Grace"
+            },
+            "value": {
+              "id": "cus_9",
+              "email": "grace@example.com",
+              "name": "Grace",
+              "created_at": "2026-11-17T02:12:01Z"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "email": "grace@example.com",
+              "name": "Grace"
+            },
+            "value": {
+              "id": "cus_10",
+              "email": "grace@example.com",
+              "name": "Grace",
+              "created_at": "2026-11-17T02:12:02Z"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [],
+        "waived": [
+          "scenario.ignore"
+        ]
+      }
+    },
+    {
+      "id": "ignore-does-not-cover-email",
+      "rule": "scenario.ignore",
+      "role": "keeps",
+      "source": "Harbor get-customer class: the email lie must fire next to ignored fields",
+      "ignore": [
+        "id",
+        "created_at"
+      ],
+      "steps": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:47920/v1/customers",
+          "http": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "email": "grace@example.com",
+              "name": "Grace"
+            },
+            "value": {
+              "id": "cus_9",
+              "email": "grace@example.com",
+              "name": "Grace"
+            }
+          },
+          "client": {
+            "headers": {
+              "accept": "application/json",
+              "authorization": "<credential:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>",
+              "user-agent": "lockstep/0.1",
+              "content-type": "application/json"
+            },
+            "body": {
+              "email": "grace@example.com",
+              "name": "Grace"
+            },
+            "value": {
+              "id": "cus_10",
+              "email": null,
+              "name": "Grace"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "findings": [
+          {
+            "kind": "value.nulled",
+            "path": "$.email",
+            "severity": "critical",
+            "cause": "$.email: HTTP <string, 17 chars>, client null"
+          }
+        ]
+      }
+    }
+  ]
+}
