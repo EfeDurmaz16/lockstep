@@ -283,7 +283,8 @@ function nightlySteps(options: NightlyOptions & { pin?: string; command?: string
       name: "Compare the spec with the live API (GET only)",
       env,
       ...(options.workingDirectory && options.workingDirectory !== "." ? { workingDirectory: options.workingDirectory } : {}),
-      run: [`set -- --out "$RUNNER_TEMP/lockstep-trust"${configArgs}`, baseUrl, `${command} trust "$@"`].join("\n"),
+      // --fail-on-auth: a rejected token must fail the night, not skip the paths it guards.
+      run: [`set -- --out "$RUNNER_TEMP/lockstep-trust" --fail-on-auth${configArgs}`, baseUrl, `${command} trust "$@"`].join("\n"),
     });
   }
   if (options.audit) {
@@ -292,7 +293,8 @@ function nightlySteps(options: NightlyOptions & { pin?: string; command?: string
       ...(options.trust ? { if: "${{ !cancelled() }}" } : {}),
       env,
       ...(options.workingDirectory && options.workingDirectory !== "." ? { workingDirectory: options.workingDirectory } : {}),
-      run: [`set -- --out "$RUNNER_TEMP/lockstep-audit"${configArgs}`, baseUrl, `${command} audit "$@"`].join("\n"),
+      // --require-live: an audit that ran no scenario checked nothing and must not pass.
+      run: [`set -- --out "$RUNNER_TEMP/lockstep-audit" --require-live${configArgs}`, baseUrl, `${command} audit "$@"`].join("\n"),
     });
   }
   return steps;
@@ -309,6 +311,17 @@ function verifyJob(options: LockstepStepOptions): JobSpec {
   };
 }
 
+/** `lockstep audit` runs Python clients (published and generated) through uv,
+ * and the action only sets uv up for `lockstep check`. Any job that audits
+ * sets it up itself. */
+function setupUvStep(pythonVersion?: string): StepSpec {
+  return {
+    name: "Set up uv for the Python clients",
+    uses: ACTION.setupUv,
+    with: { ...(pythonVersion ? { "python-version": pythonVersion } : {}), "enable-cache": "false" },
+  };
+}
+
 function nightlyJob(options: NightlyOptions & { pin?: string; nodeVersion?: string }): JobSpec {
   return {
     id: "nightly",
@@ -319,6 +332,7 @@ function nightlyJob(options: NightlyOptions & { pin?: string; nodeVersion?: stri
     steps: [
       checkoutStep(),
       lockstepStep({ pin: options.pin, verify: false, check: false, workingDirectory: options.workingDirectory, nodeVersion: options.nodeVersion }),
+      ...(options.audit ? [setupUvStep()] : []),
       ...nightlySteps(options),
     ],
   };
@@ -381,12 +395,14 @@ export function renderRepositoryWorkflowExample(): string {
       "Copy to .github/workflows/lockstep.yml in the API repository.",
       "Needs lockstep.yaml at the repository root and the generated kit committed under generate.out.",
       "Pull requests: lockstep verify fails when the committed kit is stale against the spec; lockstep check runs the sampled checks.",
-      "Nightly: lockstep trust and lockstep audit against the live API. Set the LOCKSTEP_TOKEN secret, and",
-      "LOCKSTEP_BASE_URL when the API is not at the spec's server URL. Do not commit either value.",
+      "Nightly: lockstep trust against the live API; it fails when the API refuses the token. Set the LOCKSTEP_TOKEN",
+      "secret, and LOCKSTEP_BASE_URL when the API is not at the spec's server URL. Do not commit either value.",
+      "When lockstep.yaml declares mode: live, scenarios, and published clients, add a step that runs",
+      "lockstep audit --require-live after trust (see docs/ci.md).",
     ],
     verify: true,
     check: true,
-    nightly: { trust: true, audit: true, auth: true, tokenEnv: "LOCKSTEP_TOKEN" },
+    nightly: { trust: true, audit: false, auth: true, tokenEnv: "LOCKSTEP_TOKEN" },
   });
 }
 
@@ -424,10 +440,10 @@ export function renderAuditWorkflow(plan: AuditWorkflowPlan): string {
   } else {
     steps.push({ uses: ACTION.setupNode, with: { "node-version": plan.nodeVersion } });
   }
-  if (plan.pythonVersion) {
-    // The harness runs published Python through uv, so the runner needs uv and the exact interpreter.
-    steps.push({ uses: ACTION.setupUv, with: { "python-version": plan.pythonVersion } });
-  }
+  // The harness runs every Python client, the generated one included, through
+  // uv, so the runner always needs uv; a published Python client also pins the
+  // exact interpreter.
+  steps.push(setupUvStep(plan.pythonVersion));
   if (plan.install.kind === "repository") {
     const packageManager = plan.install.installCommand.split(" ")[0] ?? "npm";
     if (packageManager !== "npm") steps.push({ run: "corepack enable" });
@@ -454,14 +470,14 @@ export function renderAuditWorkflow(plan: AuditWorkflowPlan): string {
   steps.push({
     name: "Compare published SDK with independent live HTTP",
     env: secretEnv,
-    run: `${command} audit --config "$LOCKSTEP_CONFIG" --base-url "$${plan.baseUrlEnv}" --out "$RUNNER_TEMP/lockstep-audit"`,
+    run: `${command} audit --config "$LOCKSTEP_CONFIG" --base-url "$${plan.baseUrlEnv}" --out "$RUNNER_TEMP/lockstep-audit" --require-live`,
   });
   if (plan.trust) {
     steps.push({
       name: "Compare the spec with the live API (GET only)",
       if: "${{ !cancelled() }}",
       env: { ...secretEnv, ...(plan.tokenEnv !== "LOCKSTEP_TOKEN" ? { LOCKSTEP_TOKEN: `\${{ secrets.${plan.tokenSecret} }}` } : {}) },
-      run: `${command} trust --config "$LOCKSTEP_CONFIG" --base-url "$${plan.baseUrlEnv}" --out "$RUNNER_TEMP/lockstep-trust"`,
+      run: `${command} trust --config "$LOCKSTEP_CONFIG" --base-url "$${plan.baseUrlEnv}" --out "$RUNNER_TEMP/lockstep-trust" --fail-on-auth`,
     });
   }
   steps.push(

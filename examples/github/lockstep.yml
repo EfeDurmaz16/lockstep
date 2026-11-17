@@ -1,8 +1,10 @@
 # Copy to .github/workflows/lockstep.yml in the API repository.
 # Needs lockstep.yaml at the repository root and the generated kit committed under generate.out.
 # Pull requests: lockstep verify fails when the committed kit is stale against the spec; lockstep check runs the sampled checks.
-# Nightly: lockstep trust and lockstep audit against the live API. Set the LOCKSTEP_TOKEN secret, and
-# LOCKSTEP_BASE_URL when the API is not at the spec's server URL. Do not commit either value.
+# Nightly: lockstep trust against the live API; it fails when the API refuses the token. Set the LOCKSTEP_TOKEN
+# secret, and LOCKSTEP_BASE_URL when the API is not at the spec's server URL. Do not commit either value.
+# When lockstep.yaml declares mode: live, scenarios, and published clients, add a step that runs
+# lockstep audit --require-live after trust (see docs/ci.md).
 
 name: lockstep
 
@@ -36,7 +38,7 @@ jobs:
           check: "true"
 
   nightly:
-    name: "Nightly live API and published SDKs"
+    name: "Nightly spec vs live API"
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -61,15 +63,6 @@ jobs:
           LOCKSTEP_BASE_URL: ${{ secrets.LOCKSTEP_BASE_URL }}
           LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
         run: |
-          set -- --out "$RUNNER_TEMP/lockstep-trust"
+          set -- --out "$RUNNER_TEMP/lockstep-trust" --fail-on-auth
           if [ -n "${LOCKSTEP_BASE_URL:-}" ]; then set -- "$@" --base-url "$LOCKSTEP_BASE_URL"; fi
           lockstep trust "$@"
-      - name: "Compare published SDKs with the live API"
-        if: ${{ !cancelled() }}
-        env:
-          LOCKSTEP_BASE_URL: ${{ secrets.LOCKSTEP_BASE_URL }}
-          LOCKSTEP_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}
-        run: |
-          set -- --out "$RUNNER_TEMP/lockstep-audit"
-          if [ -n "${LOCKSTEP_BASE_URL:-}" ]; then set -- "$@" --base-url "$LOCKSTEP_BASE_URL"; fi
-          lockstep audit "$@"

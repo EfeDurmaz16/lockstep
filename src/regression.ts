@@ -1041,10 +1041,13 @@ export function renderAuditProjectCi(config: AuditConfig): string {
     throw new Error("audit tokenEnv must be a shell-safe environment variable name");
   }
   const configPath = configHint(config.sourcePath);
+  // Audit nightly only when there is something to audit; otherwise the night
+  // compares the spec with the live API, which needs no clients.
+  const auditable = Boolean(config.scenarios && ((config.clients ?? []).length || config.includeGenerated));
   return renderProjectWorkflow({
     verify: false,
     check: true,
     ...(configPath !== "lockstep.yaml" ? { config: configPath } : {}),
-    nightly: { trust: false, audit: true, auth: false, tokenEnv },
+    nightly: { trust: !auditable, audit: auditable, auth: false, tokenEnv },
   });
 }
