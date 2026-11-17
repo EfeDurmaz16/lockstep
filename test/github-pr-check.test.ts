@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parse as parseYaml } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
 import { readActionsContext } from "../src/github/context.js";
 import type { FakeGitHub } from "../src/github/fake.js";
@@ -112,13 +113,62 @@ describe("lockstep pr-check", () => {
     await expect(run("pr-check", [spec, "--base", "origin/main"], { cwd: dir, token: null })).rejects.toThrow(/fetch-depth: 0/);
   });
 
-  it("passes with a plain message when the spec file is new on this branch", async () => {
+  it("is neutral, never green, when the spec file is new on this branch", async () => {
     const { dir } = specRepo();
     const fresh = join(dir, "api/billing.yaml");
     writeFileSync(fresh, harbor(2).text);
-    const result = await run("pr-check", [fresh, "--base", "main"], { cwd: dir, token: null });
+    const result = await run("pr-check", [fresh, "--base", "main", "--out", "out"], { cwd: dir, token: null });
     expect(result.code).toBe(0);
+    expect(result.stdout).toContain("PR CHECK NEUTRAL: No base spec to compare");
     expect(result.stdout).toContain("does not exist on the base");
+    expect(result.stdout).not.toContain("No API change");
+    const comment = readFileSync(join(dir, "out/comment.md"), "utf8");
+    expect(comment).toContain("**Not checked: No base spec to compare.**");
+    expect(comment).not.toContain("No SDK, CLI, MCP or docs change follows");
+  });
+
+  it("follows a spec that was moved and broken in the same pull request", async () => {
+    const dir = tempDir("lockstep-spec-move-");
+    git(dir, "init", "-q", "-b", "main");
+    writeFileSync(join(dir, "openapi.yaml"), harbor(1).text);
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", "v1");
+    git(dir, "checkout", "-q", "-b", "move");
+    mkdirSync(join(dir, "api"));
+    git(dir, "mv", "openapi.yaml", "api/openapi.yaml");
+    writeFileSync(join(dir, "api/openapi.yaml"), harbor(2).text);
+    git(dir, "commit", "-q", "-am", "move and change");
+    const result = await run("pr-check", [join(dir, "api/openapi.yaml"), "--base", "main"], { cwd: dir, token: null });
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("PR CHECK FAILURE: 3 breaking changes");
+    expect(result.stdout).toContain("moved from openapi.yaml");
+  });
+
+  it("follows a moved spec by its old name when git does not see a rename", async () => {
+    const dir = tempDir("lockstep-spec-rewrite-");
+    git(dir, "init", "-q", "-b", "main");
+    mkdirSync(join(dir, "spec"));
+    writeFileSync(join(dir, "spec/openapi.yaml"), harbor(1).text);
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", "v1");
+    git(dir, "checkout", "-q", "-b", "move");
+    git(dir, "rm", "-q", "spec/openapi.yaml");
+    mkdirSync(join(dir, "api"));
+    // Rewritten as JSON: too different for git's rename detection.
+    writeFileSync(join(dir, "api/openapi.yaml"), JSON.stringify(parseYaml(harbor(2).text), null, 1));
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", "move and rewrite");
+    const result = await run("pr-check", [join(dir, "api/openapi.yaml"), "--base", "main"], { cwd: dir, token: null });
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("3 breaking changes");
+    expect(result.stdout).toContain("moved from spec/openapi.yaml");
+  });
+
+  it("is neutral when no base was given at all", async () => {
+    const result = await run("pr-check", [harbor(2).path], { cwd: tempDir(), token: null });
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("PR CHECK NEUTRAL: No base spec to compare");
+    expect(result.stdout).toContain("--base");
   });
 
   it("in Actions: takes repo, pull request, base and the accept label from the event, and writes summary and annotations", async () => {

@@ -43,6 +43,51 @@ export interface BaseSpec {
   text: string;
   /** The commit the text was read from. */
   commit: string;
+  /** Path the text was read from, when the spec lived elsewhere on the base. */
+  movedFrom?: string;
+}
+
+export interface MissingBaseSpec {
+  /** The commit that was searched. */
+  commit: string;
+  /** Plain sentence: why no earlier spec was found. */
+  reason: string;
+}
+
+function show(root: string, commit: string, path: string): string | undefined {
+  try {
+    return git(root, ["show", `${commit}:${path}`]);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Lines of `git diff --name-status` between the merge base and HEAD, or [] when git cannot say. */
+function nameStatus(root: string, commit: string, extra: string[]): string[][] {
+  try {
+    return git(root, ["diff", "--name-status", "--no-color", ...extra, commit, "HEAD"])
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split("\t"));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Where `path` lived at `commit`, when this branch moved it. Git's rename
+ * detection is asked first. A move that also rewrote the file can fall under
+ * git's similarity cut, so a deleted file with the same name is the fallback,
+ * and only when exactly one such file was deleted.
+ */
+function movedFrom(root: string, commit: string, path: string): string | undefined {
+  const renamed = nameStatus(root, commit, ["-M", "--diff-filter=R"]).find((row) => row[2] === path)?.[1];
+  if (renamed) return renamed;
+  const name = path.split("/").pop();
+  const deleted = nameStatus(root, commit, ["--no-renames", "--diff-filter=D"])
+    .map((row) => row[1] ?? "")
+    .filter((old) => old.split("/").pop() === name);
+  return deleted.length === 1 ? deleted[0] : undefined;
 }
 
 /**
@@ -52,9 +97,11 @@ export interface BaseSpec {
  * on the base after this branch was cut are not this pull request's changes.
  * A shallow clone has no merge base, so the ref itself is the fallback.
  *
- * Returns undefined when the file did not exist there (the spec is new).
+ * When the file is not at that path on the base, a move on this branch is
+ * followed. Only when no earlier spec is found does this return a
+ * MissingBaseSpec, and the caller must not read that as "no change".
  */
-export function specAtBase(file: string, baseRef: string): BaseSpec | undefined {
+export function specAtBase(file: string, baseRef: string): BaseSpec | MissingBaseSpec {
   const root = repoRoot(file);
   if (!root) throw new Error(`${file} is not inside a git repository, so --base cannot be read. Pass --base-spec <file> instead.`);
   const ref = safeRef(baseRef);
@@ -71,9 +118,14 @@ export function specAtBase(file: string, baseRef: string): BaseSpec | undefined 
     // Shallow history: compare against the ref itself.
   }
   const path = pathInRepo(file) ?? relative(root, file).split(sep).join("/");
-  try {
-    return { text: git(root, ["show", `${commit}:${path}`]), commit };
-  } catch {
-    return undefined;
-  }
+  const text = show(root, commit, path);
+  if (text !== undefined) return { text, commit };
+  const old = movedFrom(root, commit, path);
+  const oldText = old ? show(root, commit, old) : undefined;
+  if (old && oldText !== undefined) return { text: oldText, commit, movedFrom: old };
+  return { commit, reason: `${path} does not exist on the base (${commit.slice(0, 7)}), and git shows no file this branch moved or renamed to it` };
+}
+
+export function isMissing(found: BaseSpec | MissingBaseSpec): found is MissingBaseSpec {
+  return "reason" in found;
 }

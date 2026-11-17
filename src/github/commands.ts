@@ -10,7 +10,7 @@ import { bumpLabel, changelogEntry, mergeChangelog } from "./bump.js";
 import { GitHubClient, parseRepo, repoName, type RepoRef } from "./client.js";
 import { readActionsContext, type ActionsContext } from "./context.js";
 import { loadFleet, type FleetConfig, type GeneratedTarget, type HandwrittenTarget } from "./fleet.js";
-import { repoRelative, specAtBase } from "./git.js";
+import { isMissing, repoRelative, specAtBase } from "./git.js";
 import { formatHandwritten, issueMarker, issueTitle, renderIssueBody, scanHandwritten, type HandwrittenReport } from "./handwritten.js";
 import { parseSpec, SURFACE_LABEL } from "./kit.js";
 import { annotationCommands, appendJobSummary, toSarif } from "./output.js";
@@ -21,6 +21,7 @@ import {
   commentMarker,
   decideVerdict,
   fitComment,
+  noBaseVerdict,
   formatPrCheck,
   type FailPolicy,
   type PrCheckResult,
@@ -88,6 +89,8 @@ interface Loaded {
   specText: string;
   after: ApiIR;
   base?: { text: string; ir: ApiIR; label: string };
+  /** Why there is no base, when there is none. A missing base is never read as "no change". */
+  noBase?: string;
   context: ActionsContext;
 }
 
@@ -102,6 +105,7 @@ function loadSpecs(argv: string[], deps: CommandDeps, needBase: boolean): Loaded
   const baseFile = flag(argv, "--base-spec");
   const baseRef = flag(argv, "--base") ?? (baseFile ? undefined : context.baseSha);
   let base: Loaded["base"];
+  let noBase: string | undefined;
   if (baseFile) {
     const path = resolve(deps.cwd, baseFile);
     if (!existsSync(path)) throw new UsageError(`${path} not found.`);
@@ -109,11 +113,18 @@ function loadSpecs(argv: string[], deps: CommandDeps, needBase: boolean): Loaded
     base = { text, ir: parseSpec(path, text, deps.project), label: baseFile };
   } else if (baseRef) {
     const found = specAtBase(specFile, baseRef);
-    if (found) base = { text: found.text, ir: parseSpec(specFile, found.text, deps.project), label: `${baseRef} (${found.commit.slice(0, 7)})` };
+    if (isMissing(found)) {
+      noBase = `${found.reason}, so there is nothing to compare. Pass --base-spec <file> to compare against a spec elsewhere.`;
+    } else {
+      const label = `${baseRef} (${found.commit.slice(0, 7)})${found.movedFrom ? `, moved from ${found.movedFrom}` : ""}`;
+      base = { text: found.text, ir: parseSpec(found.movedFrom ?? specFile, found.text, deps.project), label };
+    }
   } else if (needBase) {
     throw new UsageError("Need the spec to compare against: pass --base <git ref> or --base-spec <file>.");
+  } else {
+    noBase = "No base was given and this is not a pull request event, so there is nothing to compare. Pass --base <git ref> or --base-spec <file>.";
   }
-  return { specFile, specPath: repoRelative(specFile, deps.cwd), specText, after, ...(base ? { base } : {}), context };
+  return { specFile, specPath: repoRelative(specFile, deps.cwd), specText, after, ...(base ? { base } : {}), ...(noBase ? { noBase } : {}), context };
 }
 
 function clientFor(argv: string[], deps: CommandDeps, context: ActionsContext): GitHubClient {
@@ -216,9 +227,11 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
   }
 
   const acknowledged = argv.includes("--allow-breaking") || context.labels.includes(BREAKING_OK_LABEL);
-  const verdict = decideVerdict({ report, policy, acknowledged });
+  // No earlier spec is not "no change": the check says it could not compare.
+  const verdict = loaded.base ? decideVerdict({ report, policy, acknowledged }) : noBaseVerdict(acknowledged);
   const result: PrCheckResult = {
     specPath,
+    ...(loaded.base ? { baseLabel: loaded.base.label } : { noBase: loaded.noBase ?? "There is no base spec to compare with." }),
     report,
     impact,
     verdict,
@@ -272,7 +285,6 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
     out(`${JSON.stringify({ ...result, comment, github, planned: client.planned.map((planned) => ({ method: planned.method, path: planned.path, summary: planned.summary })) }, null, 2)}\n`);
   } else {
     out(formatPrCheck(result));
-    if (!loaded.base) out(`\n${specPath} does not exist on the base, so there is nothing to compare.\n`);
     out(`\n----- comment -----\n${comment}----- end comment -----\n\n`);
     for (const line of github) out(`${line}\n`);
     if (summarized) out("job summary: written\n");
@@ -288,7 +300,7 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
 async function bump(argv: string[], deps: CommandDeps): Promise<number> {
   const out = deps.stdout ?? ((text: string) => process.stdout.write(text));
   const loaded = loadSpecs(argv, deps, true);
-  if (!loaded.base) throw new UsageError(`${loaded.specPath} does not exist on the base, so there is no earlier version to bump from.`);
+  if (!loaded.base) throw new UsageError(`${loaded.noBase ?? `${loaded.specPath} has no base`} There is no earlier version to bump from.`);
   const kitDir = flag(argv, "--kit") ? resolve(deps.cwd, flag(argv, "--kit") ?? "") : deps.project?.generateOut;
   const manifestPath = kitDir ? join(kitDir, "release-manifest.json") : undefined;
   const onDisk = manifestPath && existsSync(manifestPath) ? releaseVersion({ "release-manifest.json": readFileSync(manifestPath, "utf8") }) : undefined;

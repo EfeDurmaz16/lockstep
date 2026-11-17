@@ -68,8 +68,17 @@ export function decideVerdict({ report, policy, acknowledged }: VerdictInputs): 
   return { conclusion: "success", title: `${plural(total, "change")}, none breaking`, acknowledged };
 }
 
+/** The check could not compare: neutral, with a title that says so. Never success. */
+export function noBaseVerdict(acknowledged: boolean): Verdict {
+  return { conclusion: "neutral", title: "No base spec to compare", acknowledged };
+}
+
 export interface PrCheckResult {
   specPath: string;
+  /** What the spec was compared with, e.g. `main (1a2b3c4), moved from openapi.yaml`. */
+  baseLabel?: string;
+  /** Set when there was no earlier spec: why. The report is then empty and means nothing. */
+  noBase?: string;
   report: ImpactReport;
   impact: SdkImpact;
   verdict: Verdict;
@@ -143,8 +152,12 @@ const SURFACE_ORDER: readonly KitSurface[] = ["typescript", "python", "go", "cli
 export function renderComment(result: PrCheckResult, detail = true): string {
   const { report, impact, verdict, specPath } = result;
   const lines: string[] = [commentMarker(specPath), "## Lockstep: API change impact", ""];
-  const icon = verdict.conclusion === "failure" ? "Failing" : "Passing";
+  const icon = verdict.conclusion === "failure" ? "Failing" : verdict.conclusion === "neutral" ? "Not checked" : "Passing";
   lines.push(`**${icon}: ${verdict.title}.**${verdict.action ? ` ${verdict.action}` : ""}`, "");
+  if (result.noBase) {
+    lines.push(`\`${specPath}\`: ${result.noBase}`, "", footer(result));
+    return `${lines.join("\n")}\n`;
+  }
   lines.push(
     `\`${specPath}\`: ${report.from.name} ${report.from.version} (${report.from.operations} operations) to ${report.to.name} ${report.to.version} (${report.to.operations} operations). ${
       report.mode === "observed"
@@ -261,11 +274,12 @@ export function fitComment(result: PrCheckResult): string {
 /** Terminal text: the same facts as the comment, without Markdown tables. */
 export function formatPrCheck(result: PrCheckResult): string {
   const { report, impact, verdict } = result;
-  const lines = [
-    `PR CHECK ${verdict.conclusion.toUpperCase()}: ${verdict.title}`,
-    `${result.specPath}: ${report.from.name} ${report.from.version} -> ${report.to.name} ${report.to.version} (${report.mode})`,
+  const lines = [`PR CHECK ${verdict.conclusion.toUpperCase()}: ${verdict.title}`];
+  if (result.noBase) return `${[...lines, `${result.specPath}: ${result.noBase}`].join("\n")}\n`;
+  lines.push(
+    `${result.specPath}: ${report.from.name} ${report.from.version} -> ${report.to.name} ${report.to.version} (${report.mode})${result.baseLabel ? `, against ${result.baseLabel}` : ""}`,
     "",
-  ];
+  );
   for (const change of report.changes) {
     lines.push(`  ${change.id} ${change.kind.padEnd(8)} ${labelOf(change)}: ${subjectOf(change)} (${result.specPath}${result.lines[change.id] ? `:${result.lines[change.id]}` : ""})`);
   }
