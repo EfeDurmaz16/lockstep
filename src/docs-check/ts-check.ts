@@ -655,9 +655,9 @@ const VIRTUAL_ROOT = "/__lockstep_docs__";
 
 /**
  * Typecheck every TS and JS example against the SDK sources in one program.
- * Only diagnostics inside an SDK call (or on a field read from an SDK result)
- * are kept, so a snippet's unrelated loose ends (an undeclared `req`, a JSX
- * component) never count as drift.
+ * Only diagnostics on an SDK import, inside an SDK call, or on a field read or
+ * destructured from an SDK result are kept, so a snippet's unrelated loose ends
+ * (an undeclared `req`, a JSX component) never count as drift.
  */
 export function checkScriptExamples(inputs: TsExampleInput[], sdks: TsSdk[]): Map<string, TsExampleOutcome> {
   const out = new Map<string, TsExampleOutcome>();

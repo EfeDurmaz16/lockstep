@@ -32,5 +32,6 @@ prose are checked against the spec too.
 --format          text (default), json, markdown, or github annotations.
 
 Exit 0: everything checked matched. 1: drift found (warnings too with --strict).
-2: bad input, or nothing could be checked.
+2: bad input, or nothing could be checked (with --strict, also when most
+requests call a host no spec server names; --host adds it).
 `;
