@@ -296,6 +296,55 @@ function jsonFence(value: unknown): string[] {
   return fence("json", JSON.stringify(value, null, 2));
 }
 
+/** Lines a documented output may take. A longer one is projected to a few fields. */
+export const OUTPUT_LINE_BUDGET = 40;
+/** Characters a CLI example's one-line output may take. */
+const CLI_OUTPUT_BUDGET = 600;
+const PROJECTED_FIELDS = ["id", "name", "title", "email", "status", "state", "type", "object", "created_at", "createdAt", "created"];
+
+/**
+ * What a README example prints. Usually the whole response; when that runs past
+ * OUTPUT_LINE_BUDGET (Vercel's project is thousands of lines), the example prints
+ * `id` plus up to three salient required fields instead, so the README stays
+ * readable and claim 4 still compares every printed value.
+ */
+interface OutputPlan {
+  readonly ts: (variable: string) => string;
+  readonly py: (variable: string) => string;
+  readonly expected: unknown;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function outputPlan(input: KitDocsInput, example: DocExample): OutputPlan {
+  const whole: OutputPlan = {
+    ts: (variable) => `console.log(JSON.stringify(${variable}, null, 2));`,
+    py: (variable) => `print(json.dumps(${variable}, indent=2))`,
+    expected: example.expected,
+  };
+  const expected = example.expected;
+  if (!isPlainRecord(expected) || JSON.stringify(expected, null, 2).split("\n").length <= OUTPUT_LINE_BUDGET) return whole;
+  // Only fields the response type declares as required, so `result.id` typechecks.
+  const resolved = resolveSchema(example.op.success, input.api.schemas);
+  if (resolved.kind !== "object") return whole;
+  const scalar = (key: string) => {
+    const value = expected[key];
+    return value === null || ["string", "number", "boolean"].includes(typeof value);
+  };
+  const required = resolved.required.filter((key) => resolved.properties[key] && key in expected && scalar(key));
+  const keys = [...PROJECTED_FIELDS.filter((key) => required.includes(key)), ...required.filter((key) => !PROJECTED_FIELDS.includes(key))].slice(0, 4);
+  if (!keys.length) return whole;
+  const tsKey = (key: string) => (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key));
+  const tsRead = (variable: string, key: string) => (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? `${variable}.${key}` : `${variable}[${JSON.stringify(key)}]`);
+  return {
+    ts: (variable) => `console.log(JSON.stringify({ ${keys.map((key) => `${tsKey(key)}: ${tsRead(variable, key)}`).join(", ")} }, null, 2));`,
+    py: (variable) => `print(json.dumps({${keys.map((key) => `${JSON.stringify(key)}: ${variable}[${JSON.stringify(key)}]`).join(", ")}}, indent=2))`,
+    expected: Object.fromEntries(keys.map((key) => [key, expected[key]])),
+  };
+}
+
 function unrunnable(lang: "ts" | "python" | "sh", body: string): string[] {
   return fence(lang, `${lang === "ts" ? "//" : "#"} unrunnable\n${body}`);
 }
@@ -335,12 +384,13 @@ function tsUploadImport(input: KitDocsInput, example: DocExample): string[] {
 function callFences(input: KitDocsInput, example: DocExample): string[] {
   const tsVar = varName(example.resource, example.op, "js");
   const pyVar = varName(example.resource, example.op, "py");
-  const ts = [...tsUploadImport(input, example), `const ${tsVar} = await ${example.call.ts};`, `console.log(JSON.stringify(${tsVar}, null, 2));`].join("\n");
-  const py = example.call.py ? [`${pyVar} = ${example.call.py}`, `print(json.dumps(${pyVar}, indent=2))`].join("\n") : undefined;
+  const output = outputPlan(input, example);
+  const ts = [...tsUploadImport(input, example), `const ${tsVar} = await ${example.call.ts};`, output.ts(tsVar)].join("\n");
+  const py = example.call.py ? [`${pyVar} = ${example.call.py}`, output.py(pyVar)].join("\n") : undefined;
   if (!example.runnable || example.expected === undefined) {
     return [...unrunnable("ts", ts), ...(py ? unrunnable("python", py) : [])];
   }
-  return [...fence("ts", ts), ...(py ? fence("python", py) : []), "Output:", "", ...jsonFence(example.expected)];
+  return [...fence("ts", ts), ...(py ? fence("python", py) : []), "Output:", "", ...jsonFence(output.expected)];
 }
 
 function title(op: Operation, fallback: string): string {
@@ -425,6 +475,7 @@ function usageSection(input: KitDocsInput, brand: KitBrand, write: DocExample | 
   const asyncExample = write ?? read;
   if (asyncExample?.runnable && asyncExample.call.py && asyncExample.expected !== undefined) {
     const pyVar = varName(asyncExample.resource, asyncExample.op, "py");
+    const output = outputPlan(input, asyncExample);
     lines.push(
       "### Async",
       "",
@@ -444,14 +495,14 @@ function usageSection(input: KitDocsInput, brand: KitBrand, write: DocExample | 
         ...(hasAuth(input.api) ? [`        token=os.environ.get(${JSON.stringify(brand.apiKeyEnv)}),`] : []),
         "    ) as client:",
         `        ${pyVar} = await ${asyncExample.call.py}`,
-        `        print(json.dumps(${pyVar}, indent=2))`,
+        `        ${output.py(pyVar)}`,
         "",
         "",
         "asyncio.run(main())",
       ].join("\n")),
       "Output:",
       "",
-      ...jsonFence(asyncExample.expected),
+      ...jsonFence(output.expected),
     );
   }
   return lines;
@@ -600,6 +651,7 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
   if (!example?.runnable) return lines;
   const tsVar = varName(read.resource, read.op, "js");
   const pyVar = varName(read.resource, read.op, "py");
+  const output = outputPlan(input, example);
   return [
     ...lines,
     ...fence("ts", [
@@ -607,7 +659,7 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
       "",
       tsClientConstruction(input, brand, ["maxRetries: 4,", "timeout: 20_000,"]),
       `const ${tsVar} = await ${example.call.ts};`,
-      `console.log(JSON.stringify(${tsVar}, null, 2));`,
+      output.ts(tsVar),
     ].join("\n")),
     ...fence("python", [
       "import json",
@@ -617,11 +669,11 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
       "",
       pyClientConstruction(input, brand, input.className, ["max_retries=4", "timeout=20.0"]),
       `${pyVar} = ${example.call.py}`,
-      `print(json.dumps(${pyVar}, indent=2))`,
+      output.py(pyVar),
     ].join("\n")),
     "Output:",
     "",
-    ...jsonFence(example.expected),
+    ...jsonFence(output.expected),
   ];
 }
 
@@ -642,10 +694,11 @@ function idempotencySection(input: KitDocsInput): string[] {
   if (!example) return lines;
   const tsVar = varName(picked.resource, picked.op, "js");
   const pyVar = varName(picked.resource, picked.op, "py");
-  const ts = [...tsUploadImport(input, example), 'const orderId = "order-1001";', `const ${tsVar} = await ${example.call.ts};`, `console.log(JSON.stringify(${tsVar}, null, 2));`].join("\n");
-  const py = example.call.py ? ['order_id = "order-1001"', `${pyVar} = ${example.call.py}`, `print(json.dumps(${pyVar}, indent=2))`].join("\n") : undefined;
+  const output = outputPlan(input, example);
+  const ts = [...tsUploadImport(input, example), 'const orderId = "order-1001";', `const ${tsVar} = await ${example.call.ts};`, output.ts(tsVar)].join("\n");
+  const py = example.call.py ? ['order_id = "order-1001"', `${pyVar} = ${example.call.py}`, output.py(pyVar)].join("\n") : undefined;
   if (!example.runnable || example.expected === undefined) return [...lines, ...unrunnable("ts", ts), ...(py ? unrunnable("python", py) : [])];
-  return [...lines, ...fence("ts", ts), ...(py ? fence("python", py) : []), "Output:", "", ...jsonFence(example.expected)];
+  return [...lines, ...fence("ts", ts), ...(py ? fence("python", py) : []), "Output:", "", ...jsonFence(output.expected)];
 }
 
 function cliSection(input: KitDocsInput, brand: KitBrand, write: DocExample | undefined, read: DocExample | undefined): string[] {
@@ -656,7 +709,11 @@ function cliSection(input: KitDocsInput, brand: KitBrand, write: DocExample | un
     `The npm package installs a \`${bin}\` command with the same resources and methods. \`--json\` prints one JSON value, \`--jsonl\` prints one row per line for lists, and \`${bin} <resource> --help\` lists every command with its flags. Exit codes: 0 success, 1 API error, 2 usage error.`,
     "",
   ];
-  const example = write?.runnable && write.call.cli ? write : read?.runnable && read.call.cli ? read : undefined;
+  // The CLI prints the whole response on one line, so the example is the first
+  // runnable call whose output a reader can take in: the write, the read, then any read.
+  const fits = (row: DocExample | undefined): row is DocExample =>
+    Boolean(row?.runnable && row.call.cli && row.expected !== undefined && JSON.stringify(row.expected).length <= CLI_OUTPUT_BUDGET);
+  const example = [write, read].find(fits) ?? smallReads(input).find(fits);
   if (!example?.call.cli || example.expected === undefined) return lines;
   return [
     ...lines,
@@ -667,6 +724,19 @@ function cliSection(input: KitDocsInput, brand: KitBrand, write: DocExample | un
     `Shell completion: \`${bin} completion bash\` (also \`zsh\`, \`fish\`, \`powershell\`).`,
     "",
   ];
+}
+
+/** Runnable reads beyond the lead ones, top-level first, a bounded number. */
+function smallReads(input: KitDocsInput, limit = 24): DocExample[] {
+  const out: DocExample[] = [];
+  const ops = allOps(input.api)
+    .filter(({ op }) => safeRead(op) && (op.kind === "get" || op.kind === "list") && !op.graphql)
+    .sort((left, right) => left.op.pathParams.length - right.op.pathParams.length);
+  for (const { resource, op } of ops.slice(0, limit)) {
+    const example = docExample(input, resource, op);
+    if (example?.runnable) out.push(example);
+  }
+  return out;
 }
 
 function agentsSection(input: KitDocsInput): string[] {

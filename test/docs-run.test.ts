@@ -535,3 +535,23 @@ describe("check keeps the user's real API variables out of reference-server runs
     }
   }, 120_000);
 });
+
+describe("a large response does not flood the README", () => {
+  it("prints a few required fields, keeps every output under the budget, and claim 4 still matches", async () => {
+    const text = readFileSync(resolve("test/fixtures/docs-review/large-response.json"), "utf8");
+    const ir = parseOpenApi("large-response", text);
+    const files = generateSurfaces(ir, { specText: text }).files;
+    const readme = files["README.md"] ?? "";
+    expect(readme.split("\n").length).toBeLessThan(320);
+    for (const [, body] of readme.matchAll(/```json\n([\s\S]*?)```/g)) expect((body ?? "").split("\n").length).toBeLessThanOrEqual(41);
+    expect(readme).toContain("console.log(JSON.stringify({ id: project.id, name: project.name");
+    const server = await startReferenceServer(ir);
+    try {
+      const report = await runDocsExamples({ ir, spec: "large-response", readme, files, baseUrl: server.url, token: server.token, reset: server.reset });
+      expect(report.examples.filter((row) => row.status !== "pass")).toEqual([]);
+      expect(report.ok).toBe(true);
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
+});
