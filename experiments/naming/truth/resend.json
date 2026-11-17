@@ -1,0 +1,683 @@
+{
+ "sdk": "resend",
+ "version": "6.38.1",
+ "family": "handwritten",
+ "how": "dist/index.mjs: resource classes reached from the Resend client, each method's this.resend.<verb>() call is the route",
+ "rows": [
+  {
+   "method": "GET",
+   "route": "/api-keys",
+   "name": "apiKeys.list"
+  },
+  {
+   "method": "POST",
+   "route": "/api-keys",
+   "name": "apiKeys.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/api-keys/{}",
+   "name": "apiKeys.remove"
+  },
+  {
+   "method": "PATCH",
+   "route": "/api-keys/{}",
+   "name": "apiKeys.update"
+  },
+  {
+   "method": "POST",
+   "route": "/audiences/{}/contacts",
+   "name": "contacts.create"
+  },
+  {
+   "method": "GET",
+   "route": "/automations",
+   "name": "automations.list"
+  },
+  {
+   "method": "POST",
+   "route": "/automations",
+   "name": "automations.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/automations/{}",
+   "name": "automations.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/automations/{}",
+   "name": "automations.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/automations/{}",
+   "name": "automations.update"
+  },
+  {
+   "method": "POST",
+   "route": "/automations/{}/duplicate",
+   "name": "automations.duplicate"
+  },
+  {
+   "method": "GET",
+   "route": "/automations/{}/runs",
+   "name": "automations.runs.list"
+  },
+  {
+   "method": "GET",
+   "route": "/automations/{}/runs/{}",
+   "name": "automations.runs.get"
+  },
+  {
+   "method": "POST",
+   "route": "/automations/{}/stop",
+   "name": "automations.stop"
+  },
+  {
+   "method": "GET",
+   "route": "/broadcasts",
+   "name": "broadcasts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/broadcasts",
+   "name": "broadcasts.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/broadcasts/{}",
+   "name": "broadcasts.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/broadcasts/{}",
+   "name": "broadcasts.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/broadcasts/{}",
+   "name": "broadcasts.update"
+  },
+  {
+   "method": "POST",
+   "route": "/broadcasts/{}/cancel",
+   "name": "broadcasts.cancel"
+  },
+  {
+   "method": "GET",
+   "route": "/broadcasts/{}/clicked-links",
+   "name": "broadcasts.clickedLinks"
+  },
+  {
+   "method": "POST",
+   "route": "/broadcasts/{}/duplicate",
+   "name": "broadcasts.duplicate"
+  },
+  {
+   "method": "GET",
+   "route": "/broadcasts/{}/recipients",
+   "name": "broadcasts.recipients"
+  },
+  {
+   "method": "POST",
+   "route": "/broadcasts/{}/send",
+   "name": "broadcasts.send"
+  },
+  {
+   "method": "GET",
+   "route": "/contact-properties",
+   "name": "contactProperties.list"
+  },
+  {
+   "method": "POST",
+   "route": "/contact-properties",
+   "name": "contactProperties.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/contact-properties/{}",
+   "name": "contactProperties.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/contact-properties/{}",
+   "name": "contactProperties.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/contact-properties/{}",
+   "name": "contactProperties.update"
+  },
+  {
+   "method": "GET",
+   "route": "/contacts",
+   "name": "contacts.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/contacts/{}",
+   "name": "contacts.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/contacts/{}",
+   "name": "contacts.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/contacts/{}",
+   "name": "contacts.update"
+  },
+  {
+   "method": "GET",
+   "route": "/contacts/{}/segments",
+   "name": "contacts.segments.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/contacts/{}/segments/{}",
+   "name": "contacts.segments.remove"
+  },
+  {
+   "method": "POST",
+   "route": "/contacts/{}/segments/{}",
+   "name": "contacts.segments.add"
+  },
+  {
+   "method": "GET",
+   "route": "/contacts/{}/topics",
+   "name": "contacts.topics.list"
+  },
+  {
+   "method": "PATCH",
+   "route": "/contacts/{}/topics",
+   "name": "contacts.topics.update"
+  },
+  {
+   "method": "GET",
+   "route": "/contacts/imports",
+   "name": "contacts.imports.list"
+  },
+  {
+   "method": "POST",
+   "route": "/contacts/imports",
+   "name": "contacts.imports.create"
+  },
+  {
+   "method": "GET",
+   "route": "/contacts/imports/{}",
+   "name": "contacts.imports.get"
+  },
+  {
+   "method": "GET",
+   "route": "/domains",
+   "name": "domains.list"
+  },
+  {
+   "method": "POST",
+   "route": "/domains",
+   "name": "domains.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/domains/{}",
+   "name": "domains.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/domains/{}",
+   "name": "domains.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/domains/{}",
+   "name": "domains.update"
+  },
+  {
+   "method": "GET",
+   "route": "/domains/{}/claim",
+   "name": "domains.claims.get"
+  },
+  {
+   "method": "POST",
+   "route": "/domains/{}/claim/verify",
+   "name": "domains.claims.verify"
+  },
+  {
+   "method": "POST",
+   "route": "/domains/{}/verify",
+   "name": "domains.verify"
+  },
+  {
+   "method": "POST",
+   "route": "/domains/claim",
+   "name": "domains.claims.create"
+  },
+  {
+   "method": "GET",
+   "route": "/emails",
+   "name": "emails.list"
+  },
+  {
+   "method": "POST",
+   "route": "/emails",
+   "name": "emails.receiving.forwardPassthrough"
+  },
+  {
+   "method": "POST",
+   "route": "/emails",
+   "name": "emails.receiving.forwardWrapped"
+  },
+  {
+   "method": "POST",
+   "route": "/emails",
+   "name": "emails.create"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/{}",
+   "name": "emails.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/emails/{}",
+   "name": "emails.update"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/{}/attachments",
+   "name": "emails.attachments.list"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/{}/attachments/{}",
+   "name": "emails.attachments.get"
+  },
+  {
+   "method": "POST",
+   "route": "/emails/{}/cancel",
+   "name": "emails.cancel"
+  },
+  {
+   "method": "POST",
+   "route": "/emails/{}/share",
+   "name": "emails.share"
+  },
+  {
+   "method": "POST",
+   "route": "/emails/batch",
+   "name": "batch.create"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/metrics",
+   "name": "emails.metrics"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/receiving",
+   "name": "emails.receiving.list"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/receiving/{}",
+   "name": "emails.receiving.get"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/receiving/{}/attachments",
+   "name": "emails.receiving.attachments.list"
+  },
+  {
+   "method": "GET",
+   "route": "/emails/receiving/{}/attachments/{}",
+   "name": "emails.receiving.attachments.get"
+  },
+  {
+   "method": "GET",
+   "route": "/events",
+   "name": "events.list"
+  },
+  {
+   "method": "POST",
+   "route": "/events",
+   "name": "events.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/events/${encodeURIComponent(identifie",
+   "name": "events.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/events/${encodeURIComponent(identifie",
+   "name": "events.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/events/${encodeURIComponent(identifie",
+   "name": "events.update"
+  },
+  {
+   "method": "POST",
+   "route": "/events/send",
+   "name": "events.send"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes",
+   "name": "inboxes.list"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes",
+   "name": "inboxes.create"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes/{}/agent",
+   "name": "inboxes.agent.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/inboxes/{}/agent",
+   "name": "inboxes.agent.update"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes/{}/drafts",
+   "name": "inboxes.drafts.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/inboxes/{}/drafts/{}",
+   "name": "inboxes.drafts.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes/{}/drafts/{}",
+   "name": "inboxes.drafts.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/inboxes/{}/drafts/{}",
+   "name": "inboxes.drafts.update"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes/{}/drafts/{}/send",
+   "name": "inboxes.drafts.send"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes/{}/labels",
+   "name": "inboxes.labels.list"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes/{}/labels",
+   "name": "inboxes.labels.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/inboxes/{}/labels/{}",
+   "name": "inboxes.labels.remove"
+  },
+  {
+   "method": "PATCH",
+   "route": "/inboxes/{}/labels/{}",
+   "name": "inboxes.labels.update"
+  },
+  {
+   "method": "DELETE",
+   "route": "/inboxes/{}/threads/{}",
+   "name": "inboxes.threads.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes/{}/threads/{}",
+   "name": "inboxes.threads.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/inboxes/{}/threads/{}",
+   "name": "inboxes.threads.update"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes/{}/threads/{}/emails/{}",
+   "name": "inboxes.threads.emails.get"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes/{}/threads/{}/emails/{}/forward",
+   "name": "inboxes.threads.emails.forward"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes/{}/threads/{}/emails/{}/reply",
+   "name": "inboxes.threads.emails.reply"
+  },
+  {
+   "method": "POST",
+   "route": "/inboxes/{}/threads/{}/labels",
+   "name": "inboxes.threads.labels.add"
+  },
+  {
+   "method": "PUT",
+   "route": "/inboxes/{}/threads/{}/labels",
+   "name": "inboxes.threads.labels.set"
+  },
+  {
+   "method": "DELETE",
+   "route": "/inboxes/{}/threads/{}/labels/{}",
+   "name": "inboxes.threads.labels.remove"
+  },
+  {
+   "method": "DELETE",
+   "route": "/inboxes/${encodeURIComponent(idOrEmai",
+   "name": "inboxes.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/inboxes/${encodeURIComponent(idOrEmai",
+   "name": "inboxes.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/inboxes/${encodeURIComponent(idOrEmai",
+   "name": "inboxes.update"
+  },
+  {
+   "method": "GET",
+   "route": "/logs",
+   "name": "logs.list"
+  },
+  {
+   "method": "GET",
+   "route": "/logs/{}",
+   "name": "logs.get"
+  },
+  {
+   "method": "GET",
+   "route": "/oauth/grants",
+   "name": "oauthGrants.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/oauth/grants/{}",
+   "name": "oauthGrants.revoke"
+  },
+  {
+   "method": "GET",
+   "route": "/segments",
+   "name": "segments.list"
+  },
+  {
+   "method": "POST",
+   "route": "/segments",
+   "name": "segments.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/segments/{}",
+   "name": "segments.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/segments/{}",
+   "name": "segments.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/segments/{}",
+   "name": "segments.update"
+  },
+  {
+   "method": "GET",
+   "route": "/suppressions",
+   "name": "suppressions.list"
+  },
+  {
+   "method": "POST",
+   "route": "/suppressions",
+   "name": "suppressions.add"
+  },
+  {
+   "method": "DELETE",
+   "route": "/suppressions/${encodeURIComponent(idOrEmai",
+   "name": "suppressions.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/suppressions/${encodeURIComponent(idOrEmai",
+   "name": "suppressions.get"
+  },
+  {
+   "method": "POST",
+   "route": "/suppressions/batch/add",
+   "name": "suppressions.batch.add"
+  },
+  {
+   "method": "POST",
+   "route": "/suppressions/batch/remove",
+   "name": "suppressions.batch.remove"
+  },
+  {
+   "method": "POST",
+   "route": "/templates",
+   "name": "templates.performCreate"
+  },
+  {
+   "method": "DELETE",
+   "route": "/templates/{}",
+   "name": "templates.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/templates/{}",
+   "name": "templates.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/templates/{}",
+   "name": "templates.update"
+  },
+  {
+   "method": "POST",
+   "route": "/templates/{}/duplicate",
+   "name": "templates.duplicate"
+  },
+  {
+   "method": "POST",
+   "route": "/templates/{}/publish",
+   "name": "templates.publish"
+  },
+  {
+   "method": "GET",
+   "route": "/templates${getPaginationQueryProperties(option",
+   "name": "templates.list"
+  },
+  {
+   "method": "GET",
+   "route": "/topics",
+   "name": "topics.list"
+  },
+  {
+   "method": "POST",
+   "route": "/topics",
+   "name": "topics.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/topics/{}",
+   "name": "topics.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/topics/{}",
+   "name": "topics.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/topics/{}",
+   "name": "topics.update"
+  },
+  {
+   "method": "GET",
+   "route": "/usage",
+   "name": "usage.get"
+  },
+  {
+   "method": "GET",
+   "route": "/webhooks",
+   "name": "webhooks.list"
+  },
+  {
+   "method": "POST",
+   "route": "/webhooks",
+   "name": "webhooks.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/webhooks/{}",
+   "name": "webhooks.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/webhooks/{}",
+   "name": "webhooks.get"
+  },
+  {
+   "method": "PATCH",
+   "route": "/webhooks/{}",
+   "name": "webhooks.update"
+  },
+  {
+   "method": "GET",
+   "route": "/webhooks/{}/events",
+   "name": "webhooks.events.list"
+  },
+  {
+   "method": "GET",
+   "route": "/webhooks/{}/events/{}",
+   "name": "webhooks.events.get"
+  },
+  {
+   "method": "GET",
+   "route": "/webhooks/{}/events/{}/attempts",
+   "name": "webhooks.events.attempts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/webhooks/{}/events/{}/replay",
+   "name": "webhooks.events.replay"
+  },
+  {
+   "method": "POST",
+   "route": "/webhooks/{}/signing-secret/rotate",
+   "name": "webhooks.rotateSigningSecret"
+  }
+ ]
+}

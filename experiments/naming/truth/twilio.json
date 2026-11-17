@@ -1,0 +1,933 @@
+{
+ "sdk": "twilio",
+ "version": "6.1.0",
+ "family": "handwritten-style, generated in house",
+ "how": "lib/rest/api/v2010/**: getters are the resource chain (the account is implied, as in client.calls), _uri is the route, fetch/update/remove/create/page are the methods",
+ "rows": [
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts.json",
+   "name": "accounts.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts.json",
+   "name": "accounts.create"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}.json",
+   "name": "accounts.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}.json",
+   "name": "accounts.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Addresses.json",
+   "name": "addresses.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Addresses.json",
+   "name": "addresses.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Addresses/{}.json",
+   "name": "addresses.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Addresses/{}.json",
+   "name": "addresses.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Addresses/{}.json",
+   "name": "addresses.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Addresses/{}/DependentPhoneNumbers.json",
+   "name": "addresses.dependentPhoneNumbers.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Applications.json",
+   "name": "applications.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Applications.json",
+   "name": "applications.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Applications/{}.json",
+   "name": "applications.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Applications/{}.json",
+   "name": "applications.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Applications/{}.json",
+   "name": "applications.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AuthorizedConnectApps.json",
+   "name": "authorizedConnectApps.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AuthorizedConnectApps/{}.json",
+   "name": "authorizedConnectApps.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers.json",
+   "name": "availablePhoneNumbers.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}.json",
+   "name": "availablePhoneNumbers.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/Local.json",
+   "name": "incomingPhoneNumbers.local.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/MachineToMachine.json",
+   "name": "availablePhoneNumbers.machineToMachine.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/Mobile.json",
+   "name": "incomingPhoneNumbers.mobile.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/National.json",
+   "name": "availablePhoneNumbers.national.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/SharedCost.json",
+   "name": "availablePhoneNumbers.sharedCost.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/TollFree.json",
+   "name": "incomingPhoneNumbers.tollFree.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/AvailablePhoneNumbers/{}/Voip.json",
+   "name": "availablePhoneNumbers.voip.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Balance.json",
+   "name": "balance.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls.json",
+   "name": "calls.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls.json",
+   "name": "calls.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}.json",
+   "name": "calls.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}.json",
+   "name": "calls.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}.json",
+   "name": "calls.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Events.json",
+   "name": "calls.events.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Notifications.json",
+   "name": "notifications.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Notifications/{}.json",
+   "name": "notifications.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Payments.json",
+   "name": "calls.payments.create"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Payments/{}.json",
+   "name": "calls.payments.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Recordings.json",
+   "name": "recordings.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Recordings.json",
+   "name": "recordings.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Recordings/{}.json",
+   "name": "recordings.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Recordings/{}.json",
+   "name": "recordings.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Recordings/{}.json",
+   "name": "recordings.update"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Siprec.json",
+   "name": "calls.siprec.create"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Siprec/{}.json",
+   "name": "calls.siprec.update"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Streams.json",
+   "name": "calls.streams.create"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Streams/{}.json",
+   "name": "calls.streams.update"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Transcriptions.json",
+   "name": "transcriptions.create"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/Transcriptions/{}.json",
+   "name": "transcriptions.update"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/UserDefinedMessages.json",
+   "name": "calls.userDefinedMessages.create"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/UserDefinedMessageSubscriptions.json",
+   "name": "calls.userDefinedMessageSubscriptions.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Calls/{}/UserDefinedMessageSubscriptions/{}.json",
+   "name": "calls.userDefinedMessageSubscriptions.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Conferences.json",
+   "name": "conferences.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}.json",
+   "name": "conferences.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}.json",
+   "name": "conferences.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Participants.json",
+   "name": "conferences.participants.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Participants.json",
+   "name": "conferences.participants.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Participants/{}.json",
+   "name": "conferences.participants.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Participants/{}.json",
+   "name": "conferences.participants.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Participants/{}.json",
+   "name": "conferences.participants.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Recordings.json",
+   "name": "recordings.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Recordings/{}.json",
+   "name": "recordings.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Recordings/{}.json",
+   "name": "recordings.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Conferences/{}/Recordings/{}.json",
+   "name": "recordings.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/ConnectApps.json",
+   "name": "connectApps.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/ConnectApps/{}.json",
+   "name": "connectApps.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/ConnectApps/{}.json",
+   "name": "connectApps.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/ConnectApps/{}.json",
+   "name": "connectApps.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers.json",
+   "name": "incomingPhoneNumbers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers.json",
+   "name": "incomingPhoneNumbers.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}.json",
+   "name": "incomingPhoneNumbers.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}.json",
+   "name": "incomingPhoneNumbers.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}.json",
+   "name": "incomingPhoneNumbers.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}/AssignedAddOns.json",
+   "name": "incomingPhoneNumbers.assignedAddOns.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}/AssignedAddOns.json",
+   "name": "incomingPhoneNumbers.assignedAddOns.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}/AssignedAddOns/{}.json",
+   "name": "incomingPhoneNumbers.assignedAddOns.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}/AssignedAddOns/{}.json",
+   "name": "incomingPhoneNumbers.assignedAddOns.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}/AssignedAddOns/{}/Extensions.json",
+   "name": "incomingPhoneNumbers.assignedAddOns.extensions.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/{}/AssignedAddOns/{}/Extensions/{}.json",
+   "name": "incomingPhoneNumbers.assignedAddOns.extensions.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/Local.json",
+   "name": "incomingPhoneNumbers.local.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/Local.json",
+   "name": "incomingPhoneNumbers.local.create"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/Mobile.json",
+   "name": "incomingPhoneNumbers.mobile.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/Mobile.json",
+   "name": "incomingPhoneNumbers.mobile.create"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/TollFree.json",
+   "name": "incomingPhoneNumbers.tollFree.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/IncomingPhoneNumbers/TollFree.json",
+   "name": "incomingPhoneNumbers.tollFree.create"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Keys.json",
+   "name": "keys.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Keys.json",
+   "name": "newKeys.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Keys/{}.json",
+   "name": "keys.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Keys/{}.json",
+   "name": "keys.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Keys/{}.json",
+   "name": "keys.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Messages.json",
+   "name": "messages.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Messages.json",
+   "name": "messages.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}.json",
+   "name": "messages.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}.json",
+   "name": "messages.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}.json",
+   "name": "messages.update"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}/Feedback.json",
+   "name": "messages.feedback.create"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}/Media.json",
+   "name": "messages.media.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}/Media/{}.json",
+   "name": "messages.media.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Messages/{}/Media/{}.json",
+   "name": "messages.media.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Notifications.json",
+   "name": "notifications.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Notifications/{}.json",
+   "name": "notifications.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/OutgoingCallerIds.json",
+   "name": "outgoingCallerIds.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/OutgoingCallerIds.json",
+   "name": "validationRequests.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/OutgoingCallerIds/{}.json",
+   "name": "outgoingCallerIds.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/OutgoingCallerIds/{}.json",
+   "name": "outgoingCallerIds.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/OutgoingCallerIds/{}.json",
+   "name": "outgoingCallerIds.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Queues.json",
+   "name": "queues.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Queues.json",
+   "name": "queues.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Queues/{}.json",
+   "name": "queues.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Queues/{}.json",
+   "name": "queues.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Queues/{}.json",
+   "name": "queues.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Queues/{}/Members.json",
+   "name": "queues.members.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Queues/{}/Members/{}.json",
+   "name": "queues.members.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Queues/{}/Members/{}.json",
+   "name": "queues.members.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings.json",
+   "name": "recordings.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}.json",
+   "name": "recordings.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}.json",
+   "name": "recordings.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults.json",
+   "name": "recordings.addOnResults.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults/{}.json",
+   "name": "recordings.addOnResults.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults/{}.json",
+   "name": "recordings.addOnResults.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults/{}/Payloads.json",
+   "name": "recordings.addOnResults.payloads.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults/{}/Payloads/{}.json",
+   "name": "recordings.addOnResults.payloads.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults/{}/Payloads/{}.json",
+   "name": "recordings.addOnResults.payloads.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/AddOnResults/{}/Payloads/{}/Data.json",
+   "name": "recordings.addOnResults.payloads.data.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/Transcriptions.json",
+   "name": "transcriptions.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/Transcriptions/{}.json",
+   "name": "transcriptions.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Recordings/{}/Transcriptions/{}.json",
+   "name": "transcriptions.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SigningKeys.json",
+   "name": "signingKeys.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SigningKeys.json",
+   "name": "newSigningKeys.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SigningKeys/{}.json",
+   "name": "signingKeys.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SigningKeys/{}.json",
+   "name": "signingKeys.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SigningKeys/{}.json",
+   "name": "signingKeys.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists.json",
+   "name": "sip.credentialLists.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists.json",
+   "name": "sip.credentialLists.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}.json",
+   "name": "sip.credentialLists.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}.json",
+   "name": "sip.credentialLists.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}.json",
+   "name": "sip.credentialLists.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}/Credentials.json",
+   "name": "sip.credentialLists.credentials.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}/Credentials.json",
+   "name": "sip.credentialLists.credentials.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}/Credentials/{}.json",
+   "name": "sip.credentialLists.credentials.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}/Credentials/{}.json",
+   "name": "sip.credentialLists.credentials.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/CredentialLists/{}/Credentials/{}.json",
+   "name": "sip.credentialLists.credentials.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains.json",
+   "name": "sip.domains.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains.json",
+   "name": "sip.domains.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}.json",
+   "name": "sip.domains.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}.json",
+   "name": "sip.domains.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}.json",
+   "name": "sip.domains.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/CredentialListMappings.json",
+   "name": "sip.domains.credentialListMappings.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/CredentialListMappings.json",
+   "name": "sip.domains.credentialListMappings.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/CredentialListMappings/{}.json",
+   "name": "sip.domains.credentialListMappings.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/CredentialListMappings/{}.json",
+   "name": "sip.domains.credentialListMappings.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/IpAccessControlListMappings.json",
+   "name": "sip.domains.ipAccessControlListMappings.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/IpAccessControlListMappings.json",
+   "name": "sip.domains.ipAccessControlListMappings.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/IpAccessControlListMappings/{}.json",
+   "name": "sip.domains.ipAccessControlListMappings.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/Domains/{}/IpAccessControlListMappings/{}.json",
+   "name": "sip.domains.ipAccessControlListMappings.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists.json",
+   "name": "sip.ipAccessControlLists.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists.json",
+   "name": "sip.ipAccessControlLists.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}.json",
+   "name": "sip.ipAccessControlLists.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}.json",
+   "name": "sip.ipAccessControlLists.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}.json",
+   "name": "sip.ipAccessControlLists.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}/IpAddresses.json",
+   "name": "sip.ipAccessControlLists.ipAddresses.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}/IpAddresses.json",
+   "name": "sip.ipAccessControlLists.ipAddresses.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}/IpAddresses/{}.json",
+   "name": "sip.ipAccessControlLists.ipAddresses.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}/IpAddresses/{}.json",
+   "name": "sip.ipAccessControlLists.ipAddresses.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SIP/IpAccessControlLists/{}/IpAddresses/{}.json",
+   "name": "sip.ipAccessControlLists.ipAddresses.update"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SMS/ShortCodes.json",
+   "name": "shortCodes.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/SMS/ShortCodes/{}.json",
+   "name": "shortCodes.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/SMS/ShortCodes/{}.json",
+   "name": "shortCodes.update"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Tokens.json",
+   "name": "tokens.create"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Transcriptions.json",
+   "name": "transcriptions.list"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Transcriptions/{}.json",
+   "name": "transcriptions.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Transcriptions/{}.json",
+   "name": "transcriptions.fetch"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records.json",
+   "name": "usage.records.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/AllTime.json",
+   "name": "usage.records.allTime.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/Daily.json",
+   "name": "usage.records.daily.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/LastMonth.json",
+   "name": "usage.records.lastMonth.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/Monthly.json",
+   "name": "usage.records.monthly.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/ThisMonth.json",
+   "name": "usage.records.thisMonth.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/Today.json",
+   "name": "usage.records.today.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/Yearly.json",
+   "name": "usage.records.yearly.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Records/Yesterday.json",
+   "name": "usage.records.yesterday.list"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Triggers.json",
+   "name": "usage.triggers.list"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Usage/Triggers.json",
+   "name": "usage.triggers.create"
+  },
+  {
+   "method": "DELETE",
+   "route": "/2010-04-01/Accounts/{}/Usage/Triggers/{}.json",
+   "name": "usage.triggers.remove"
+  },
+  {
+   "method": "GET",
+   "route": "/2010-04-01/Accounts/{}/Usage/Triggers/{}.json",
+   "name": "usage.triggers.fetch"
+  },
+  {
+   "method": "POST",
+   "route": "/2010-04-01/Accounts/{}/Usage/Triggers/{}.json",
+   "name": "usage.triggers.update"
+  }
+ ]
+}
