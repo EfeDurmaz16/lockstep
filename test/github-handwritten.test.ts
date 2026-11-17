@@ -144,15 +144,43 @@ describe("hand-written Harbor SDKs against v2", () => {
     expect(scan.operationsFound).toBe(12);
   });
 
-  it("points at the file and line of each changed operation", () => {
-    const scan = scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report });
+  /** The Harbor TypeScript client plus typed models, as a typed hand-written SDK would have. */
+  const MODELS = [
+    "export interface Customer {",
+    "  id: string;",
+    "  email: string;",
+    "}",
+    "export interface NewShipment {",
+    "  order_id: string;",
+    "}",
+    "export type OrderStatus = \"pending\" | \"paid\" | \"cancelled\";",
+  ].join("\n");
+  const typed = (models = MODELS) => [{ file: "sdk.ts", text: readFileSync(join(HARBOR_CLIENTS, "typescript/sdk.ts"), "utf8") }, { file: "models.ts", text: models }];
+
+  it("points at the file and line of each change a typed SDK must follow", () => {
+    const scan = scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report, files: typed() });
     const create = scan.findings.find((finding) => finding.operationId === "createShipment");
     const source = readFileSync(join(HARBOR_CLIENTS, "typescript/sdk.ts"), "utf8").split("\n");
     expect(create).toMatchObject({ kind: "changed", breaking: true });
     expect(create?.changes.map((change) => change.id)).toEqual(["C06"]);
     expect(source[(create?.refs[0]?.line ?? 0) - 1]).toContain("\"/v1/shipments\"");
     expect(create?.refs[0]?.symbol).toBe("createShipment");
+    // The type that lacks the newly required field.
+    expect(create?.detailRefs[0]).toMatchObject({ file: "models.ts", line: 5 });
+    // The removed enum value, where the SDK still spells it.
+    expect(scan.findings.find((finding) => finding.changes.some((change) => change.id === "C03"))?.detailRefs[0]).toMatchObject({ file: "models.ts", line: 8 });
     expect(scan.suggestedBump).toBe("major");
+  });
+
+  it("does not list a change the SDK passes through untyped, nor one its code already handles", () => {
+    // The Harbor TypeScript client sends `body` as given and returns JSON as is: a new required field is the caller's.
+    const untyped = scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report });
+    expect(untyped.findings.filter((finding) => finding.kind === "changed")).toEqual([]);
+    const handled = scanHandwritten({
+      target: node, after: v2.ir, before: v1.ir, report,
+      files: typed("export interface Customer {\n  id: string;\n  email: string | null;\n  note?: string;\n}\nexport interface NewShipment {\n  order_id: string;\n  country: string;\n}\nexport type OrderStatus = \"pending\" | \"paid\";\n"),
+    });
+    expect(handled.findings.filter((finding) => finding.kind === "changed")).toEqual([]);
   });
 
   it("catches the Python client's misspelled route as a missing operation", () => {
@@ -177,14 +205,15 @@ describe("hand-written Harbor SDKs against v2", () => {
   });
 
   it("renders the same issue body for the same findings, with links to file and line", () => {
-    const scan = scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report });
+    const scan = scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report, files: typed() });
     const links = { blobBase: "https://github.com/acme/harbor-node/blob/HEAD" };
     const body = renderIssueBody(scan, v2.ir, links);
-    expect(body).toBe(renderIssueBody(scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report }), v2.ir, links));
+    expect(body).toBe(renderIssueBody(scanHandwritten({ target: node, after: v2.ir, before: v1.ir, report, files: typed() }), v2.ir, links));
     expect(body.startsWith(issueMarker(node))).toBe(true);
     expect(body).toMatch(/\[`sdk\.ts:\d+` \(`createShipment`\)\]\(https:\/\/github\.com\/acme\/harbor-node\/blob\/HEAD\/sdk\.ts#L\d+\)/);
-    expect(body).toContain("`country` is now required in `NewShipment`");
+    expect(body).toMatch(/- \[ \] \*\*Breaking\.\*\* `country` is now required in `NewShipment`.* \(C06\) <!-- lockstep:item [0-9a-f]{12} -->/);
     expect(body).toContain("### Operations in the spec with no call in this SDK");
+    expect(body).toMatch(/<!-- lockstep:state [A-Za-z0-9_-]+ -->\n$/);
   });
 
   it("says so when there was no checkout to read, instead of calling everything missing", () => {

@@ -178,7 +178,7 @@ export interface IssueInput {
   resolved?: boolean;
 }
 
-interface IssueRow {
+export interface IssueRow {
   number: number;
   title: string;
   body?: string | null;
@@ -189,24 +189,24 @@ interface IssueRow {
 
 const ISSUE_SCAN_PAGES = 10;
 
+export interface FoundIssue {
+  existing?: IssueRow;
+  duplicates: number;
+  /** False when the repository has more open issues than were read and none matched. */
+  exhausted: boolean;
+}
+
 /**
  * One open issue per marker. The labelled list is read first because it is
  * short. If that finds nothing, every open issue is read, since a label can be
- * removed by hand. If the repository has more open issues than we will read
- * and none matched, we refuse to create: a second issue is worse than none.
+ * removed by hand. Undefined without a token: nothing was read.
  */
-export async function upsertIssue(client: GitHubClient, repo: RepoRef, input: IssueInput): Promise<UpsertResult> {
-  if (!carries(input.body, input.mark)) throw new Error("issue body must carry its marker");
-  const where = repoName(repo);
-  if (!client.canRead) {
-    if (input.resolved) return { action: "unchanged", note: "nothing to report, and no token to look for an open issue" };
-    await client.mutate("POST", `${repoPath(repo)}/issues`, { title: input.title, body: input.body, labels: input.labels }, `create or update the Lockstep issue on ${where}`);
-    return { action: "would-write", note: "no token: existing issues were not read" };
-  }
-  const isOurs = (issue: IssueRow): boolean => !issue.pull_request && carries(issue.body, input.mark);
+export async function findIssue(client: GitHubClient, repo: RepoRef, mark: string, labels: readonly string[]): Promise<FoundIssue | undefined> {
+  if (!client.canRead) return undefined;
+  const isOurs = (issue: IssueRow): boolean => !issue.pull_request && carries(issue.body, mark);
   let matches: IssueRow[] = [];
   let exhausted = true;
-  const label = input.labels[0];
+  const label = labels[0];
   if (label) {
     const labelled = await client.list<IssueRow>(`${repoPath(repo)}/issues`, { state: "open", labels: label }, ISSUE_SCAN_PAGES);
     matches = labelled.items.filter(isOurs);
@@ -216,8 +216,27 @@ export async function upsertIssue(client: GitHubClient, repo: RepoRef, input: Is
     matches = all.items.filter(isOurs);
     exhausted = !all.truncated;
   }
-  const existing = matches[0];
-  const duplicates = matches.length > 1 ? { duplicates: matches.length - 1 } : {};
+  return { ...(matches[0] ? { existing: matches[0] } : {}), duplicates: Math.max(0, matches.length - 1), exhausted };
+}
+
+/**
+ * Create, edit or close the one issue for a marker. If the repository has
+ * more open issues than we will read and none matched, we refuse to create:
+ * a second issue is worse than none. `found` is a lookup the caller already
+ * made, so the issue is not read twice.
+ */
+export async function upsertIssue(client: GitHubClient, repo: RepoRef, input: IssueInput, found?: FoundIssue): Promise<UpsertResult> {
+  if (!carries(input.body, input.mark)) throw new Error("issue body must carry its marker");
+  const where = repoName(repo);
+  if (!client.canRead) {
+    if (input.resolved) return { action: "unchanged", note: "nothing to report, and no token to look for an open issue" };
+    await client.mutate("POST", `${repoPath(repo)}/issues`, { title: input.title, body: input.body, labels: input.labels }, `create or update the Lockstep issue on ${where}`);
+    return { action: "would-write", note: "no token: existing issues were not read" };
+  }
+  const lookup = found ?? (await findIssue(client, repo, input.mark, input.labels)) ?? { duplicates: 0, exhausted: true };
+  const existing = lookup.existing;
+  const duplicates = lookup.duplicates ? { duplicates: lookup.duplicates } : {};
+  const label = input.labels[0];
   try {
     if (existing) {
       if (input.resolved) {
@@ -231,7 +250,7 @@ export async function upsertIssue(client: GitHubClient, repo: RepoRef, input: Is
       return { action: client.write ? "updated" : "would-update", id: existing.number, url: updated?.html_url ?? existing.html_url, ...duplicates };
     }
     if (input.resolved) return { action: "unchanged", note: "nothing to report and no open issue" };
-    if (!exhausted) {
+    if (!lookup.exhausted) {
       throw new Error(`${where} has more than ${ISSUE_SCAN_PAGES * 100} open issues and none of those read is the Lockstep issue. Refusing to open one that may be a duplicate. Label the existing issue "${label ?? "lockstep"}" and rerun.`);
     }
     const created = await client.mutate<IssueRow>("POST", `${repoPath(repo)}/issues`, { title: input.title, body: input.body, labels: input.labels }, `create Lockstep issue on ${where}`);

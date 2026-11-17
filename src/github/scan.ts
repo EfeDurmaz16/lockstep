@@ -211,11 +211,23 @@ export function findOperationRefs(
   return refs;
 }
 
+function declarationPattern(typeName: string): RegExp {
+  return new RegExp(`\\b(?:interface|class|type|struct)\\s+${escapeRegex(typeName)}\\b|\\b${escapeRegex(typeName)}\\s*=\\s*(?:TypedDict|z\\.object|\\{)|\\btype\\s+${escapeRegex(typeName)}\\s+struct\\b`);
+}
+
+/** Where the SDK declares a type of this name (interface, class, struct, TypedDict, zod object), if it does. */
+export function findTypeDeclaration(file: string, text: string, typeName: string): SourceRef | undefined {
+  const lines = text.split(/\r?\n/);
+  const declaration = declarationPattern(typeName);
+  const index = lines.findIndex((line) => declaration.test(line));
+  return index === -1 ? undefined : { file, line: index + 1, text: trimLine(lines[index] ?? ""), symbol: typeName, via: "field" };
+}
+
 /** Lines that declare or read one field of a named type. */
 export function findFieldRefs(file: string, text: string, typeName: string, field: string, limit = 6): SourceRef[] {
   const lines = text.split(/\r?\n/);
   const refs: SourceRef[] = [];
-  const declaration = new RegExp(`\\b(?:interface|class|type|struct)\\s+${escapeRegex(typeName)}\\b|\\b${escapeRegex(typeName)}\\s*=\\s*(?:TypedDict|z\\.object|\\{)|\\btype\\s+${escapeRegex(typeName)}\\s+struct\\b`);
+  const declaration = declarationPattern(typeName);
   const fieldLine = new RegExp(`(?:^|[\\s"'\`{,(\\[.])${escapeRegex(field)}["'\`]?\\s*[?:=\\]]`);
   for (let i = 0; i < lines.length && refs.length < limit; i += 1) {
     if (!declaration.test(lines[i] ?? "")) continue;

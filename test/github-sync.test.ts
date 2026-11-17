@@ -7,7 +7,7 @@ import { parseFleet } from "../src/github/fleet.js";
 import { generateKit } from "../src/github/kit.js";
 import { releaseVersion } from "../src/github/sdk-impact.js";
 import { applySync, planSync } from "../src/github/sync.js";
-import { clientFor, harbor, harborV1Kit, run, startFake, tempDir, TOKEN, writeFleet } from "./helpers/github-fixture.js";
+import { clientFor, harbor, HARBOR_CLIENTS, harborV1Kit, run, startFake, tempDir, TOKEN, writeFleet } from "./helpers/github-fixture.js";
 
 const SDK = "acme/harbor-sdk";
 const PY = "acme/harbor-python";
@@ -267,6 +267,121 @@ describe("lockstep sync", () => {
     expect(result.stdout).toContain("0.1.0 -> 0.2.0");
     expect(existsSync(join(dir, "out/kit.patch"))).toBe(true);
     expect(existsSync(join(dir, "out/python.issue.md"))).toBe(true);
+  });
+
+  describe("the hand-written SDK issue tracks the SDK, not one push", () => {
+    const NODE = "acme/harbor-node";
+    const MODELS = "export interface Customer {\n  id: string;\n  email: string;\n}\nexport interface NewShipment {\n  order_id: string;\n}\n";
+
+    /** A typed hand-written TypeScript SDK checkout, and a fleet that lists only it. */
+    async function typedSdk(): Promise<{ fake: FakeGitHub; dir: string; checkout: string; args: (spec: string, base?: string) => string[] }> {
+      const started = await startFake();
+      fake = started;
+      started.seedRepo(NODE, { "README.md": "# harbor-node\n" });
+      const dir = tempDir();
+      const checkout = join(dir, "harbor-node");
+      mkdirSync(checkout);
+      writeFileSync(join(checkout, "sdk.ts"), readFileSync(join(HARBOR_CLIENTS, "typescript/sdk.ts"), "utf8"));
+      writeFileSync(join(checkout, "models.ts"), MODELS);
+      const fleetPath = writeFleet(dir, `sdks:\n  - { id: node, repo: ${NODE}, kind: handwritten, language: typescript, checkout: ${checkout} }\n`);
+      const args = (spec: string, base?: string): string[] => [spec, "--fleet", fleetPath, "--out", join(dir, "out"), "--write", ...(base ? ["--base-spec", base] : [])];
+      return { fake: started, dir, checkout, args };
+    }
+
+    it("keeps open items across a push with an empty diff and a run with no base", async () => {
+      const { fake, dir, args } = await typedSdk();
+      const first = await run("sync", args(harbor(2).path, harbor(1).path), { cwd: dir, fake });
+      expect(first.code).toBe(0);
+      const issue = fake.issues(NODE)[0]!;
+      expect(issue.body).toContain("### Changes this SDK must follow");
+      expect(issue.body).toContain("`country` is now required in `NewShipment`");
+      const open = (body: string): string[] => [...body.matchAll(/<!-- lockstep:item ([0-9a-f]{12}) -->/g)].map((match) => match[1] ?? "").sort();
+      const keys = open(issue.body);
+      expect(keys.length).toBeGreaterThan(1);
+
+      // The next push does not touch the spec. Nothing was fixed, so nothing is dropped.
+      const empty = await run("sync", args(harbor(2).path, harbor(2).path), { cwd: dir, fake });
+      expect(empty.code).toBe(0);
+      expect(fake.issues(NODE)).toHaveLength(1);
+      expect(fake.issues(NODE)[0]).toMatchObject({ state: "open" });
+      expect(open(fake.issues(NODE)[0]!.body)).toEqual(keys);
+      expect(fake.issues(NODE)[0]!.body).toContain("`country` is now required in `NewShipment`. Requests without it are rejected. (from an earlier spec change)");
+      expect(empty.stdout).toContain(`carried:  ${keys.length} open from earlier runs, 0 resolved now`);
+
+      const noBase = await run("sync", args(harbor(2).path), { cwd: dir, fake });
+      expect(noBase.stdout).toContain("no base spec:");
+      expect(noBase.stdout).toContain("Items already open on the issue are kept");
+      expect(noBase.stdout).toContain("issue: already up to date");
+      expect(open(fake.issues(NODE)[0]!.body)).toEqual(keys);
+    });
+
+    it("drops an item a human ticked off, and closes the issue only when the code is fixed", async () => {
+      const { fake, dir, checkout, args } = await typedSdk();
+      await run("sync", args(harbor(2).path, harbor(1).path), { cwd: dir, fake });
+      const issue = fake.issues(NODE)[0]!;
+      // Tick the nullable email item by hand, as GitHub does when a box is clicked.
+      issue.body = issue.body.replace(/- \[ \] (\*\*Breaking\.\*\* `Customer\.email` can now be null)/, "- [x] $1");
+      const ticked = await run("sync", args(harbor(2).path, harbor(2).path), { cwd: dir, fake });
+      // One tick resolves the change under every operation that listed it.
+      expect(ticked.stdout).toMatch(/resolved: GET \/v1\/customers\/\{id\} now nullable \(ticked off in the issue\)/);
+      expect(ticked.stdout).toMatch(/resolved: POST \/v1\/customers now nullable \(ticked off in the issue\)/);
+      expect(fake.issues(NODE)[0]!.body).not.toContain("`Customer.email` can now be null");
+      expect(fake.issues(NODE)[0]).toMatchObject({ state: "open" });
+
+      // Fix the SDK: the required field, the new field, and the new operation.
+      writeFileSync(join(checkout, "models.ts"), "export interface Customer {\n  id: string;\n  email: string | null;\n  note?: string;\n}\nexport interface NewShipment {\n  order_id: string;\n  country: string;\n}\n");
+      writeFileSync(join(checkout, "shipments.ts"), "export const listShipments = (c: any) => c.request(\"GET\", \"/v1/shipments\");\n");
+      const fixed = await run("sync", args(harbor(2).path, harbor(2).path), { cwd: dir, fake });
+      expect(fixed.code).toBe(0);
+      expect(fixed.stdout).toContain("(the code now handles it)");
+      expect(fake.issues(NODE)[0]).toMatchObject({ state: "closed" });
+      expect(fake.requests.find((request) => request.method === "PATCH" && (request.body as { state?: string })?.state === "closed")?.body).toMatchObject({ state_reason: "completed" });
+    });
+
+    it("lists nothing changed for an untyped SDK that passes bodies through (python-fixed)", async () => {
+      fake = await startFake();
+      fake.seedRepo(PY, { "README.md": "# harbor-python\n" });
+      const dir = tempDir();
+      const fleetPath = writeFleet(dir, `sdks:\n  - { id: python, repo: ${PY}, kind: handwritten, language: python, checkout: ${join(HARBOR_CLIENTS, "python-fixed")} }\n`);
+      const result = await run("sync", [harbor(2).path, "--base-spec", harbor(1).path, "--fleet", fleetPath, "--out", join(dir, "out"), "--write"], { cwd: dir, fake });
+      expect(result.stdout).toContain("0 removed, 0 changed, 1 missing");
+      expect(fake.issues(PY)[0]!.body).not.toContain("### Changes this SDK must follow");
+    });
+
+    /** A spec repository whose last push moved the spec from Harbor v1 to v2, and the push event GitHub would send. */
+    function pushedRepo(dir: string, before?: string): { spec: string; env: Record<string, string> } {
+      const repo = join(dir, "api");
+      mkdirSync(repo);
+      const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+      git("init", "-q", "-b", "main");
+      writeFileSync(join(repo, "openapi.yaml"), harbor(1).text);
+      git("add", ".");
+      git("commit", "-q", "-m", "v1");
+      const v1 = git("rev-parse", "HEAD");
+      writeFileSync(join(repo, "openapi.yaml"), harbor(2).text);
+      git("commit", "-q", "-am", "v2");
+      const event = join(dir, "push.json");
+      writeFileSync(event, JSON.stringify({ ref: "refs/heads/main", before: before ?? v1, after: git("rev-parse", "HEAD") }));
+      return { spec: join(repo, "openapi.yaml"), env: { GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: event } };
+    }
+
+    it("on a push event, compares against the commit before the push without --base", async () => {
+      const { fake, dir, args } = await typedSdk();
+      const pushed = pushedRepo(dir);
+      const result = await run("sync", args(pushed.spec), { cwd: dir, fake, env: pushed.env });
+      expect(result.code).toBe(0);
+      expect(result.stdout).not.toContain("no base spec:");
+      expect(fake.issues(NODE)[0]!.body).toContain("`country` is now required in `NewShipment`");
+    });
+
+    it("says plainly when the commit before the push is not in the checkout, and still runs", async () => {
+      const { fake, dir, args } = await typedSdk();
+      const pushed = pushedRepo(dir, "1234567890abcdef1234567890abcdef12345678");
+      const result = await run("sync", args(pushed.spec), { cwd: dir, fake, env: pushed.env });
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain("no base spec: the commit before this push (1234567) is not in this checkout (check out with fetch-depth: 0)");
+      expect(result.stdout).toContain("Changes from this push could not be listed.");
+    });
   });
 
   it("needs a fleet file and names the one it looked for", async () => {

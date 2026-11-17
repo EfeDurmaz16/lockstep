@@ -17,6 +17,12 @@ export interface ActionsContext {
   baseRef?: string;
   /** Base commit of the pull request. */
   baseSha?: string;
+  /**
+   * On a push event, the commit the branch pointed at before the push. Sync
+   * compares the spec against it, so a push lists what it changed. Unset for
+   * a new branch, where GitHub sends all zeros.
+   */
+  beforeSha?: string;
   /** Labels on the pull request at event time. */
   labels: string[];
   /** True when the pull request comes from a fork. The default token is then read-only. */
@@ -31,6 +37,8 @@ export interface ActionsContext {
 
 interface PullRequestEvent {
   number?: unknown;
+  /** Push events only. */
+  before?: unknown;
   pull_request?: {
     number?: unknown;
     labels?: unknown;
@@ -62,6 +70,12 @@ export function tokenFrom(env: NodeJS.ProcessEnv): string | undefined {
   return text(env.LOCKSTEP_GITHUB_TOKEN?.trim()) ?? text(env.GITHUB_TOKEN?.trim());
 }
 
+/** A push event's `before`, unless it is the all-zero sha GitHub sends for a new branch. */
+function pushedFrom(value: unknown): string | undefined {
+  const sha = text(value);
+  return sha && /^[0-9a-f]{7,64}$/i.test(sha) && !/^0+$/.test(sha) ? sha : undefined;
+}
+
 export function readActionsContext(env: NodeJS.ProcessEnv = process.env): ActionsContext {
   const event = readEvent(env.GITHUB_EVENT_PATH);
   const pull = event?.pull_request;
@@ -88,6 +102,7 @@ export function readActionsContext(env: NodeJS.ProcessEnv = process.env): Action
     pullNumber: number,
     baseRef: text(pull?.base?.ref) ?? text(env.GITHUB_BASE_REF),
     baseSha: text(pull?.base?.sha),
+    ...(!pull && pushedFrom(event?.before) ? { beforeSha: pushedFrom(event?.before) } : {}),
     labels,
     fromFork: !!headRepo && !!baseRepo && headRepo !== baseRepo,
     eventName: text(env.GITHUB_EVENT_NAME),

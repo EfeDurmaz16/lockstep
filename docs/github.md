@@ -247,13 +247,35 @@ pull request.
 with the HTTP method next to it. It then opens or updates one issue with:
 
 - calls to operations the spec removed, with file and line;
-- operations the SDK calls that the spec change touches, with file, line, the
-  enclosing function, and one sentence per change;
+- changes this SDK must follow: for an operation the SDK calls, each spec
+  change that reaches code the SDK owns, with file, line, the enclosing
+  function, and one sentence per change, as a checkbox;
 - operations in the spec that the SDK never calls, with the closest existing code.
 
-The issue is closed when nothing is left to report. If the repository has more
-open issues than `sync` will read (1000) and none is the Lockstep issue, it
-refuses to open one, because it could be a duplicate.
+A change is listed only where the SDK models what changed: an enum value it
+still spells, a field it declares without null, a type it defines that lacks a
+new or newly required field. An SDK that passes request and response bodies
+through untyped has nothing to change for a new required field, so that is
+not listed. A change to the operation itself (status, auth, deprecation) is
+always listed.
+
+The issue tracks the SDK, not one push. Changed and removed items are kept in
+a hidden line of the issue body and merged with each run's spec diff, so a
+push that does not touch the spec, or a run with no base, keeps them. An item
+leaves the list when:
+
+- the scan shows the code handles it (the field now allows null, the type now
+  declares the field, the enum value is gone, the call to a removed operation
+  is gone), or
+- a human ticks its box in the issue. One tick resolves the change under every
+  operation that listed it.
+
+The issue is closed only when nothing is left: no open item and no missing
+operation. An empty spec diff alone never closes it. `sync` prints what it
+carried and what it resolved, and why.
+
+If the repository has more open issues than `sync` will read (1000) and none
+is the Lockstep issue, it refuses to open one, because it could be a duplicate.
 
 Limits of the scan: it is a text search, not a parser. It reads a route
 written as one literal (`"/v1/customers"`, `f"/v1/customers/{id}"`,
@@ -300,6 +322,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the commit before the push must be present to read the old spec
       - uses: actions/checkout@v4        # only for hand-written SDKs
         with:
           repository: acme/acme-python
@@ -310,6 +334,14 @@ jobs:
         env:
           LOCKSTEP_GITHUB_TOKEN: ${{ secrets.LOCKSTEP_GITHUB_TOKEN }}
 ```
+
+On a `push` event `sync` compares the spec against the commit before the push
+(`github.event.before`), so no `--base` is needed. Outside a push, pass
+`--base <git ref>` or `--base-spec <file>`. When there is no base, or the
+commit before the push is not in a shallow checkout, `sync` says so: it cannot
+list what this push changed, and it keeps the items already open on each
+hand-written SDK's issue. Generated SDKs do not need a base: their pull request
+is built from the spec the SDK repository was last generated from.
 
 ## Rehearsing without GitHub
 

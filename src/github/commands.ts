@@ -30,7 +30,9 @@ import { readSources, SOURCE_EXTENSIONS, type ScannedFile } from "./scan.js";
 import { computeSdkImpact, releaseVersion, type SdkImpact } from "./sdk-impact.js";
 import { specLocator, type SpecLocator } from "./spec-lines.js";
 import { applySync, formatSyncPlan, planSync, type SyncContext, type SyncPlan } from "./sync.js";
-import { fitBody, upsertCheckRun, upsertComment, upsertIssue, type UpsertResult } from "./upsert.js";
+import { findIssue, fitBody, upsertCheckRun, upsertComment, upsertIssue, type UpsertResult } from "./upsert.js";
+import { readState, tickedKeys } from "./handwritten-state.js";
+import { labelOf } from "./explain.js";
 
 /**
  * The three commands behind the GitHub integration: pr-check, bump, sync.
@@ -103,7 +105,10 @@ function loadSpecs(argv: string[], deps: CommandDeps, needBase: boolean): Loaded
   const specText = readFileSync(specFile, "utf8");
   const after = parseSpec(specFile, specText, deps.project);
   const baseFile = flag(argv, "--base-spec");
-  const baseRef = flag(argv, "--base") ?? (baseFile ? undefined : context.baseSha);
+  const explicitRef = flag(argv, "--base");
+  // A push event names the commit before the push. It is a base only when nothing more explicit is given.
+  const fromPush = !explicitRef && !baseFile && !context.baseSha ? context.beforeSha : undefined;
+  const baseRef = explicitRef ?? (baseFile ? undefined : context.baseSha ?? fromPush);
   let base: Loaded["base"];
   let noBase: string | undefined;
   if (baseFile) {
@@ -112,7 +117,14 @@ function loadSpecs(argv: string[], deps: CommandDeps, needBase: boolean): Loaded
     const text = readFileSync(path, "utf8");
     base = { text, ir: parseSpec(path, text, deps.project), label: baseFile };
   } else if (baseRef) {
-    const found = specAtBase(specFile, baseRef);
+    let found: ReturnType<typeof specAtBase>;
+    try {
+      found = specAtBase(specFile, baseRef);
+    } catch (error) {
+      // A shallow checkout does not hold the commit before the push. Say so; do not fail the run.
+      if (!fromPush) throw error;
+      found = { commit: fromPush, reason: `the commit before this push (${fromPush.slice(0, 7)}) is not in this checkout (check out with fetch-depth: 0)` };
+    }
     if (isMissing(found)) {
       noBase = `${found.reason}, so there is nothing to compare. Pass --base-spec <file> to compare against a spec elsewhere.`;
     } else {
@@ -122,7 +134,7 @@ function loadSpecs(argv: string[], deps: CommandDeps, needBase: boolean): Loaded
   } else if (needBase) {
     throw new UsageError("Need the spec to compare against: pass --base <git ref> or --base-spec <file>.");
   } else {
-    noBase = "No base was given and this is not a pull request event, so there is nothing to compare. Pass --base <git ref> or --base-spec <file>.";
+    noBase = "No base was given and this run is neither a pull request nor a push, so there is nothing to compare. Pass --base <git ref> or --base-spec <file>.";
   }
   return { specFile, specPath: repoRelative(specFile, deps.cwd), specText, after, ...(base ? { base } : {}), ...(noBase ? { noBase } : {}), context };
 }
@@ -439,14 +451,22 @@ async function syncHandwritten(target: HandwrittenTarget, loaded: Loaded, deps: 
   const report = loaded.base
     ? diffIr(loaded.base.ir, loaded.after, [], { waiveOmissions: deps.project?.overlay?.waiveOmissions })
     : undefined;
-  const scan = scanHandwritten({ target, after: loaded.after, ...(loaded.base ? { before: loaded.base.ir } : {}), ...(report ? { report } : {}), project: deps.project });
+  // What is still open lives in the issue. Read it first, so this run adds to it instead of replacing it.
+  const mark = issueMarker(target);
+  const found = await findIssue(client, target.repo, mark, target.labels);
+  const carried = readState(found?.existing?.body)?.items ?? [];
+  const ticked = tickedKeys(found?.existing?.body);
+  const scan = scanHandwritten({ target, after: loaded.after, ...(loaded.base ? { before: loaded.base.ir } : {}), ...(report ? { report } : {}), project: deps.project, carried, ticked });
   const body = fitBody(renderIssueBody(scan, loaded.after, { blobBase: `${loaded.context.serverUrl}/${repoName(target.repo)}/blob/HEAD`, ...link }));
   const title = issueTitle(scan, loaded.after.name);
   const file = writeOut(dir, `${target.id}.issue.md`, `# ${title}\n\n${body}`);
-  const result = await upsertIssue(client, target.repo, { mark: issueMarker(target), title, body, labels: target.labels, resolved: scan.findings.length === 0 });
+  const result = await upsertIssue(client, target.repo, { mark, title, body, labels: target.labels, resolved: scan.findings.length === 0 }, found);
   const count = (kind: string): number => scan.findings.filter((finding) => finding.kind === kind).length;
   const lines = [
     `${target.id} (${repoName(target.repo)}, hand-written ${target.language}): ${count("removed")} removed, ${count("changed")} changed, ${scan.scanned ? count("missing") : "?"} missing${scan.scanned ? `, ${scan.operationsFound} of ${scan.operationsInSpec} operations found in ${scan.filesScanned} files` : " (no checkout to scan)"}`,
+    ...(loaded.base ? [] : [`  no base spec: ${loaded.noBase ?? "nothing to compare"} Changes from this push could not be listed. Items already open on the issue are kept.`]),
+    ...(carried.length ? [`  carried:  ${carried.length} open from earlier runs, ${scan.resolved.length} resolved now`] : []),
+    ...scan.resolved.map((row) => `  resolved: ${row.item.method} ${row.item.path} ${labelOf({ ...row.item.change, surfaces: [] })} (${row.why})`),
     `  ${describe(result, "issue", repoName(target.repo))}`,
     `  title:    ${title}`,
     ...formatHandwritten(scan),
