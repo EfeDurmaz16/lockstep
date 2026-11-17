@@ -138,7 +138,7 @@ export const UNMODELED = {
   "operation.callbacks": { severity: "info", reason: "callbacks are not modeled; no receiver is generated", aggregate: true },
   "servers.variables": {
     severity: "degraded",
-    reason: "server URL variables are not substituted; the base URL is used as written",
+    reason: "server URL variables are set to their declared defaults and other values are not offered; a variable with no default stays in the URL as written",
   },
   "servers.alternates": { severity: "info", reason: "only the first server is used as the base URL", aggregate: true },
   "requestBody.alternateContent": {
@@ -204,6 +204,14 @@ export const UNMODELED = {
   "requestBody.unsendableContent": {
     severity: "degraded",
     reason: "the body parameter is sent as JSON, but the operation consumes no JSON type",
+  },
+  "response.unreadableContent": {
+    severity: "degraded",
+    reason: "the success response is read as JSON, but the operation produces no JSON type",
+  },
+  "response.streamSchema": {
+    severity: "degraded",
+    reason: "the event-stream schema beside a JSON response is not read; stream events are typed as the JSON response",
   },
   "response.file": {
     severity: "degraded",
@@ -355,7 +363,7 @@ interface Where {
  * in `UNMODELED`. `$ref` targets are not followed, so a shared schema reports
  * once, at its definition, however many operations use it.
  */
-export function scanUnmodeled(doc: unknown): Omission[] {
+export function scanUnmodeled(doc: unknown, options: { aggregate?: boolean } = {}): Omission[] {
   if (!isRecord(doc)) return [];
   const hits: Hit[] = [];
   const swagger2 = typeof doc.swagger === "string";
@@ -409,7 +417,9 @@ export function scanUnmodeled(doc: unknown): Omission[] {
       hit("schema.additionalPropertiesType", childPointer(pointer, "additionalProperties"), where);
     }
     if (node.not !== undefined) hit("schema.not", childPointer(pointer, "not"), where);
-    if (node.if !== undefined) hit("schema.conditional", childPointer(pointer, "if"), where);
+    // The row points at the schema, because if, then and else are all unread and a pointer at one would leave the others unnamed.
+    const conditional = ["if", "then", "else"].filter((key) => node[key] !== undefined);
+    if (conditional.length) hit("schema.conditional", pointer, where, conditional.join(", "));
     for (const key of ["dependentSchemas", "dependentRequired"]) {
       if (isRecord(node[key]) && Object.keys(node[key] as Json).length) hit("schema.dependent", childPointer(pointer, key), where, key);
     }
@@ -443,7 +453,8 @@ export function scanUnmodeled(doc: unknown): Omission[] {
       if (arms.length && arms.every(isConstraintOnlySchema) && (hasProperties || node.type === "object")) {
         hit("schema.constraintUnion", childPointer(pointer, unionKey), where);
       } else if (hasProperties) {
-        hit("schema.unionSiblings", childPointer(pointer, unionKey), where);
+        // At the schema: the sibling properties and type are what is lost, not the arms.
+        hit("schema.unionSiblings", pointer, where, unionKey);
       }
     }
     if (node.const !== undefined && typeof node.const !== "string") hit("schema.constValue", childPointer(pointer, "const"), where, "const");
@@ -568,6 +579,16 @@ export function scanUnmodeled(doc: unknown): Omission[] {
     if (isRecord(node.headers) && Object.keys(node.headers).length) hit("response.headers", childPointer(pointer, "headers"), where);
     if (isRecord(node.links) && Object.keys(node.links).length) hit("response.links", childPointer(pointer, "links"), where);
     walkContent(node.content, childPointer(pointer, "content"), where);
+    if (isRecord(node.content)) {
+      const content = node.content;
+      const sse = Object.keys(content).find((type) => (type.split(";")[0] ?? "").trim().toLowerCase() === "text/event-stream");
+      const media = sse ? content[sse] : undefined;
+      // successFromResponses reads application/json first and the stream only when there is no JSON.
+      if (sse && isRecord(media) && (media.schema !== undefined || media.itemSchema !== undefined)
+        && Object.keys(content).some((type) => type !== sse && acceptsJson(type) && !type.includes("*"))) {
+        hit("response.streamSchema", childPointer(pointer, "content", sse), where);
+      }
+    }
     if (swagger2) walkSchema(node.schema, childPointer(pointer, "schema"), where);
   };
 
@@ -587,8 +608,24 @@ export function scanUnmodeled(doc: unknown): Omission[] {
       const params = [...(Array.isArray(inherited) ? inherited : []), ...(Array.isArray(op.parameters) ? op.parameters : [])].map(deref);
       const consumes = Array.isArray(op.consumes) ? op.consumes : Array.isArray(doc.consumes) ? doc.consumes : [];
       const types = consumes.filter((value): value is string => typeof value === "string");
+      const consumesAt = childPointer(pointer, Array.isArray(op.consumes) ? "consumes" : "parameters");
       if (params.some((param) => isRecord(param) && param.in === "body") && types.length && !types.some(acceptsJson)) {
-        hit("requestBody.unsendableContent", childPointer(pointer, Array.isArray(op.consumes) ? "consumes" : "parameters"), where, types.join(", "));
+        hit("requestBody.unsendableContent", consumesAt, where, types.join(", "));
+      }
+      const formTypes = ["application/x-www-form-urlencoded", "multipart/form-data"];
+      const form = params.some((param) => isRecord(param) && param.in === "formData");
+      if (form && types.length && !types.some((type) => formTypes.includes((type.split(";")[0] ?? "").trim().toLowerCase()))) {
+        hit("requestBody.unsendableContent", consumesAt, where, `formData is sent as a form; consumes ${types.join(", ")}`);
+      }
+      const produces = (Array.isArray(op.produces) ? op.produces : Array.isArray(doc.produces) ? doc.produces : [])
+        .filter((value): value is string => typeof value === "string");
+      const typedSuccess = isRecord(op.responses) && Object.entries(op.responses).some(([code, response]) => {
+        const target = deref(response);
+        const schema = isRecord(target) ? deref(target.schema) : undefined;
+        return /^2\d\d$/.test(code) && isRecord(schema) && schema.type !== "file";
+      });
+      if (typedSuccess && produces.length && !produces.some(acceptsJson)) {
+        hit("response.unreadableContent", childPointer(pointer, Array.isArray(op.produces) ? "produces" : "responses"), where, produces.join(", "));
       }
     }
     if (Array.isArray(op.servers) && op.servers.length) hit("operation.servers", childPointer(pointer, "servers"), where);
@@ -622,7 +659,14 @@ export function scanUnmodeled(doc: unknown): Omission[] {
   if (Array.isArray(doc.servers)) {
     if (doc.servers.length > 1) hit("servers.alternates", "#/servers", {}, `${doc.servers.length} servers`);
     const first = doc.servers[0];
-    if (isRecord(first) && typeof first.url === "string" && /\{[^}]+\}/.test(first.url)) hit("servers.variables", "#/servers/0", {}, first.url);
+    if (isRecord(first) && typeof first.url === "string" && /\{[^}]+\}/.test(first.url)) {
+      const variables = isRecord(first.variables) ? first.variables : {};
+      const resolved = first.url.replace(/\{([^}]+)\}/g, (whole, name: string) => {
+        const variable = variables[name];
+        return isRecord(variable) && typeof variable.default === "string" ? variable.default : whole;
+      });
+      hit("servers.variables", "#/servers/0", {}, resolved === first.url ? first.url : `${first.url} is ${resolved}`);
+    }
   }
   const components = isRecord(doc.components) ? doc.components : {};
   const eachOf = (map: unknown, visit: (name: string, value: unknown) => void): void => {
@@ -643,7 +687,7 @@ export function scanUnmodeled(doc: unknown): Omission[] {
   eachOf(doc.paths, (path, value) => walkPathItem(value, pointerOf("paths", path), path));
   eachOf(doc.webhooks, (name, value) => walkPathItem(value, pointerOf("webhooks", name), undefined));
 
-  return rowsFromHits(hits);
+  return rowsFromHits(hits, options.aggregate ?? true);
 }
 
 /** The array serialization a declared OpenAPI 3 style asks for, when it is a delimiter-joined single key. */
@@ -656,13 +700,14 @@ export function arrayFormatOf(location: string, style: unknown, explode: unknown
   return undefined;
 }
 
-function rowsFromHits(hits: Hit[]): Omission[] {
+/** `aggregate: false` writes one row per occurrence for every construct; the keyword-ablation test needs each pointer. */
+function rowsFromHits(hits: Hit[], aggregate: boolean): Omission[] {
   const rows: Omission[] = [];
   const aggregated = new Map<UnmodeledConstruct, { first: Hit; count: number; details: Set<string> }>();
   const seen = new Set<string>();
   for (const item of hits) {
     const spec: ConstructSpec = UNMODELED[item.construct];
-    if (spec.aggregate) {
+    if (spec.aggregate && aggregate) {
       const entry = aggregated.get(item.construct) ?? { first: item, count: 0, details: new Set<string>() };
       entry.count += 1;
       if (item.detail) entry.details.add(item.detail);

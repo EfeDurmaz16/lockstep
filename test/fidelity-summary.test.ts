@@ -10,13 +10,13 @@ const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse
 
 describe("reduced fidelity is said where the buyer looks", () => {
   it("check names the auth fallback and the unsubstituted base URL beside its PASS", async () => {
-    // Sentry: one operation's dsn scheme is set aside, and the base URL keeps {region}.
+    // Sentry: one operation's dsn scheme is set aside, and {region} is set to its default.
     const ir = parseOpenApi("sentry.json", fixture("sentry.json"));
     const report = await runLocalCheck(ir, { limit: 1, files: generateSurfaces(ir, { sanitizeIds: true }).files });
     const text = report.lines.join("\n");
     expect(text).toContain("! 2 constructs kept with reduced fidelity, 2 affect auth or the base URL; run lockstep inspect for the list");
     expect(text).toContain("[auth.unusable] POST /api/0/projects/");
-    expect(text).toContain("[servers.variables] #/servers/0 - server URL variables are not substituted; the base URL is used as written (https://{region}.sentry.io)");
+    expect(text).toContain("[servers.variables] #/servers/0 - server URL variables are set to their declared defaults and other values are not offered; a variable with no default stays in the URL as written (https://{region}.sentry.io is https://us.sentry.io)");
     expect(report.reducedFidelity?.reach.map((row) => row.construct)).toEqual(["auth.unusable", "servers.variables"]);
   }, 180_000);
 

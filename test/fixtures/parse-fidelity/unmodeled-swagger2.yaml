@@ -12,3 +12,11 @@ paths:
         - { name: body, in: body, schema: { type: object } }
       responses:
         "200": { description: ok, schema: { type: file } }           # response.file
+  /notes/{id}:
+    get:
+      operationId: getNote
+      produces: [application/xml]                                    # response.unreadableContent
+      parameters:
+        - { name: id, in: path, required: true, type: string }
+      responses:
+        "200": { description: ok, schema: { type: object } }

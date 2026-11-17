@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { operationsOf, type ApiIR, type Omission } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
@@ -66,7 +67,7 @@ describe("constructs that changed the type or the wire in silence", () => {
   });
 
   it("names properties beside a oneOf of real arms, which the arms do not carry", () => {
-    expect(rowsOf(ir, "schema.unionSiblings")).toMatchObject([{ pointer: "#/components/schemas/Pet/oneOf" }]);
+    expect(rowsOf(ir, "schema.unionSiblings")).toMatchObject([{ pointer: "#/components/schemas/Pet", reason: expect.stringContaining("(oneOf)") }]);
   });
 
   it("reads null in an enum as nullable", () => {
@@ -138,5 +139,59 @@ describe("Swagger 2 constructs that were read wrong in silence", () => {
   it("names a string discriminator and a file response", () => {
     expect(rowsOf(ir, "schema.discriminatorName")).toMatchObject([{ pointer: "#/definitions/Note/discriminator" }]);
     expect(rowsOf(ir, "response.file")).toMatchObject([{ path: "/notes/{id}/file", method: "get" }]);
+  });
+});
+
+describe("what the keyword-ablation oracle found", () => {
+  it("sets server URL variables to their defaults instead of sending https://{region}.sentry.io", () => {
+    const ir = parseOpenApi("sentry.json", readFileSync(new URL("./fixtures/parse-fidelity/sentry.json", import.meta.url), "utf8"));
+    expect(ir.baseUrl).toBe("https://us.sentry.io");
+    expect(rowsOf(ir, "servers.variables")[0]?.reason).toContain("(https://{region}.sentry.io is https://us.sentry.io)");
+    const undefaulted = parseOpenApi("u.json", oas3({ servers: [{ url: "https://{tenant}.api.test" }], paths: {} }));
+    expect(undefaulted.baseUrl).toBe("https://{tenant}.api.test");
+  });
+
+  it("names an event-stream schema that a JSON response beside it shadows", () => {
+    const ir = parseOpenApi("s.json", oas3({
+      paths: {
+        "/responses": {
+          post: {
+            operationId: "createResponse",
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } },
+                  "text/event-stream": { schema: { type: "object", properties: { event: { type: "string" } } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    }));
+    expect(operationsOf(ir)[0]?.stream).toBe(true);
+    expect(rowsOf(ir, "response.streamSchema")).toMatchObject([{ pointer: "#/paths/~1responses/post/responses/200/content/text~1event-stream", method: "post" }]);
+  });
+
+  it("names a Swagger 2 operation that produces no JSON, and form fields sent to one that consumes no form", () => {
+    const ir = parseOpenApi("s2.json", JSON.stringify({
+      swagger: "2.0",
+      info: { title: "S2", version: "1" },
+      host: "api.test",
+      paths: {
+        "/feed": { get: { operationId: "feed", produces: ["application/xml"], responses: { "200": { description: "ok", schema: { type: "object" } } } } },
+        "/login": {
+          post: {
+            operationId: "login",
+            consumes: ["application/xml"],
+            parameters: [{ name: "user", in: "formData", type: "string" }],
+            responses: { "200": { description: "ok" } },
+          },
+        },
+      },
+    }));
+    expect(rowsOf(ir, "response.unreadableContent")).toMatchObject([{ path: "/feed", pointer: "#/paths/~1feed/get/produces" }]);
+    expect(rowsOf(ir, "requestBody.unsendableContent")).toMatchObject([{ path: "/login", reason: expect.stringContaining("formData is sent as a form; consumes application/xml") }]);
   });
 });

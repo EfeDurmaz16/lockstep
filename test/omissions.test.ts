@@ -64,7 +64,7 @@ describe("no silent drops", () => {
   it("puts the scan into the IR and into inspect, and keeps operation rows separate", () => {
     const ir = parseOpenApi("unmodeled.yaml", fixture("unmodeled.yaml"));
     expect(ir.omitted).toBeUndefined();
-    expect(operationsOf(ir).map((op) => op.id).sort()).toEqual(["createThing", "listLines"]);
+    expect(operationsOf(ir).map((op) => op.id).sort()).toEqual(["createThing", "listEvents", "listLines"]);
     const swagger2 = parseOpenApi("unmodeled-swagger2.yaml", fixture("unmodeled-swagger2.yaml"));
     expect(new Set([...(ir.degraded ?? []), ...(swagger2.degraded ?? [])].map((row) => row.construct))).toEqual(new Set(Object.keys(UNMODELED)));
     expect(ir.degraded?.every((row) => omissionSeverity(row) !== "operation")).toBe(true);

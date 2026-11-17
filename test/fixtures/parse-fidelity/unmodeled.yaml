@@ -73,3 +73,12 @@ paths:
         "200":
           description: ok
           content: { application/jsonl: { itemSchema: { type: object } } }       # media.itemSchema
+  /events:
+    get:
+      operationId: listEvents
+      responses:
+        "200":
+          description: ok
+          content:                                                   # response.streamSchema
+            application/json: { schema: { type: object } }
+            text/event-stream: { schema: { type: object } }

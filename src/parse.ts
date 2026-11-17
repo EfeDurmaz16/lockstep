@@ -669,7 +669,7 @@ function inferHeaderKeyAuth(doc: Json): AuthScheme | undefined {
 
 function baseUrlFromDoc(doc: Json): string {
   const servers = Array.isArray(doc.servers) ? doc.servers : [];
-  const firstServer = isRecord(servers[0]) ? asString(servers[0].url) : "";
+  const firstServer = isRecord(servers[0]) ? serverUrlWithDefaults(servers[0]) : "";
   if (firstServer) return firstServer;
   if (typeof doc.host === "string" && doc.host) {
     const scheme = Array.isArray(doc.schemes) && typeof doc.schemes[0] === "string" ? doc.schemes[0] : "https";
@@ -677,6 +677,21 @@ function baseUrlFromDoc(doc: Json): string {
     return `${scheme}://${doc.host}${basePath}`;
   }
   return "http://127.0.0.1";
+}
+
+/**
+ * `https://{region}.sentry.io` with `region: { default: us }` is
+ * `https://us.sentry.io`. Keeping the template made every request go to a
+ * host that does not exist. A variable with no string default stays as
+ * written; the omission scan names both cases.
+ */
+function serverUrlWithDefaults(server: Json): string {
+  const url = asString(server.url);
+  const variables = isRecord(server.variables) ? server.variables : {};
+  return url.replace(/\{([^}]+)\}/g, (whole, name: string) => {
+    const variable = variables[name];
+    return isRecord(variable) && typeof variable.default === "string" ? variable.default : whole;
+  });
 }
 
 function deref(doc: Json, raw: unknown): unknown {
