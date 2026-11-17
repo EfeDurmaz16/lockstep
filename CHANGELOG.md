@@ -19,6 +19,12 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - `pnpm release:dry-run` proves the package without publishing: manifest fields, production dependency licenses, the packed file list, the zero-install start from that tarball in a clean directory with an empty npm cache, the registry name, and `npm publish --dry-run`. It works on Node 22.
 - A `prepublishOnly` guard refuses `npm publish` from a checkout. `.github/workflows/release.yml` is the only publish path. It is manual, proves the package first, and its publish job (npm trusted publishing over OIDC, no token) is off unless both a manual input and a repository variable turn it on.
 
+### Kit publish
+
+- `lockstep publish` dry runs work on Node 22. It checks Node, npm, python3, Python `build`, `venv` and (for PyPI) `twine` before building anything, and names every missing one in one message.
+- On a toolchain other than the pinned one (Node 26.7.0, npm 11.19.0) a dry run proves archive contents and says the bytes are not reproducible. It writes those archives to a temp directory, never into the kit's immutable `release/` folder. A live upload still requires the pinned toolchain.
+- npm 12 prints `npm pack --json` as an object keyed by package name; npm 11 printed an array. Both are read.
+
 ### Contributor suite
 
 - `pnpm test` runs the default suite: green on Node 22 from a `git archive` export, about 3 minutes. It was 14.6 minutes with 23 failures.

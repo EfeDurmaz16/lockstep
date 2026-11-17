@@ -67,7 +67,7 @@ function pythonModule(probe: ToolchainProbe, module: string, versionScript?: str
 
 function python3(probe: ToolchainProbe): string | undefined {
   const result = probe("python3", ["--version"]);
-  return result.status === 0 ? firstVersion(`${result.stdout} ${result.stderr}`) : undefined;
+  return result.status === 0 ? (firstVersion(`${result.stdout} ${result.stderr}`) ?? "unknown version") : undefined;
 }
 
 const PYTHON_BUILD_VERSION = "from importlib.metadata import version; print(version('build'))";

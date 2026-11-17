@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
+import { parseNpmPackJson } from "./npm-pack.js";
+import type { ToolchainMode } from "./toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateSurfaces, type GenerateOptions } from "./generate.js";
 import { parseLockfile } from "./lockfile.js";
@@ -100,6 +102,12 @@ export interface ArtifactProofOptions {
   keepTemp?: boolean;
   /** Defaults to <kit>/release. Set false only for read-only diagnostics. */
   releaseDir?: string | false;
+  /** pinned (default) demands the exact release toolchain so archive bytes
+   * reproduce. local proves archive contents on any toolchain and says the
+   * bytes are not reproducible; publish uses it only for dry runs. */
+  toolchain?: ToolchainMode;
+  /** Defaults to process.version. */
+  nodeVersion?: string;
 }
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -388,16 +396,8 @@ function finalNpmArchiveContents(
 }
 
 function parsePack(stdout: string): { filename: string; files: string[] } {
-  const start = stdout.indexOf("[");
-  if (start === -1) throw new Error("npm pack did not return JSON");
-  const parsed = JSON.parse(stdout.slice(start)) as Array<{ filename?: unknown; files?: Array<{ path?: unknown }> }>;
-  const first = parsed[0];
-  if (!first || typeof first.filename !== "string" || !Array.isArray(first.files)) {
-    throw new Error("npm pack JSON is missing filename or files");
-  }
-  const files = first.files.map((file) => file.path).filter((path): path is string => typeof path === "string");
-  if (files.length !== first.files.length) throw new Error("npm pack JSON contains an invalid file path");
-  return { filename: first.filename, files };
+  const { filename, files } = parseNpmPackJson(stdout);
+  return { filename, files };
 }
 
 export function provePyright(stdout: string): string {
@@ -546,11 +546,13 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
 
     prove("npm.pack.contents", () => {
       const expected = requireManifest();
-      if (process.version !== `v${ARTIFACT_NODE_VERSION}`) {
-        throw new Error(`Node ${ARTIFACT_NODE_VERSION} is required for byte-reproducible tarballs, found ${process.version}`);
+      const pinned = (options.toolchain ?? "pinned") === "pinned";
+      const nodeVersion = `v${(options.nodeVersion ?? process.version).replace(/^v/, "")}`;
+      if (pinned && nodeVersion !== `v${ARTIFACT_NODE_VERSION}`) {
+        throw new Error(`Node ${ARTIFACT_NODE_VERSION} is required for byte-reproducible tarballs, found ${nodeVersion}`);
       }
       const npmVersion = runOrThrow(runner, "npm", ["--version"], dir, env).stdout.trim();
-      if (npmVersion !== ARTIFACT_NPM_VERSION) {
+      if (pinned && npmVersion !== ARTIFACT_NPM_VERSION) {
         throw new Error(`npm ${ARTIFACT_NPM_VERSION} is required for byte-reproducible tarballs, found ${npmVersion || "unknown"}`);
       }
       const out = join(temp, "npm-pack");
@@ -561,7 +563,9 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       runOrThrow(runner, process.execPath, [join(dir, "ci", "canonicalize-npm.mjs"), tarball], dir, env);
       const precursor = exactContents(npmPack.files, expected.npm.files, "npm pack precursor");
       const final = exactContents(finalNpmArchiveContents(runner, tarball, dir, env), expected.npm.files, "final npm tarball");
-      return `${precursor}; ${final}; Node ${ARTIFACT_NODE_VERSION}, npm ${npmVersion}`;
+      return pinned
+        ? `${precursor}; ${final}; Node ${ARTIFACT_NODE_VERSION}, npm ${npmVersion}`
+        : `${precursor}; ${final}; local toolchain Node ${nodeVersion}, npm ${npmVersion}: contents proved, bytes not reproducible`;
     });
 
     const consumer = join(temp, "npm-consumer");

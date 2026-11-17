@@ -124,6 +124,8 @@ scenarios: ./scenarios/proposed.yaml
 
 `lockstep artifact-proof` checks the exact npm tarball, wheel, and sdist; fresh ESM, CommonJS, CLI, MCP, Python, and type consumers; quickstarts; generated smoke tests; version, tag, and changelog authority. Pass `--previous-manifest` to prove an IR change did not reuse a version. For the first release only, pass `--initial-release` explicitly. `lockstep publish` runs the same proof before any dry run or live upload.
 
+`lockstep publish` first checks Node 22 or newer, npm, python3, the Python `build` and `venv` modules, and `twine` when PyPI is a target, and names every missing one in one refusal. On the pinned release toolchain (Node 26.7.0, npm 11.19.0) the proved archives are byte-reproducible and land in the kit's immutable `release/` folder. On any other toolchain a dry run still proves every archive's contents, says the bytes are not reproducible, and checks the archives in a temp directory without writing `release/`. A `--live` upload refuses anything but the pinned toolchain.
+
 The generated CI also refuses to infer a first release. When Git history has no previous `release-manifest.json`, review and commit `.lockstep-initial-release.json` with `format: 1`, `initialRelease: true`, and the exact `version` and `irSha256` values from the generated release manifest. The generated README contains the complete JSON for its current IR. Once history contains a release manifest, CI uses that previous authority and ignores the attestation.
 
 `lockstep init` writes this file plus `adapters/`. `overlay` is optional and omitted by init. `lockstep adapt` can draft an official SDK adapter from a sandbox install; review it before `audit`. See `examples/jikan`.
