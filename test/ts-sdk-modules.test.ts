@@ -201,6 +201,19 @@ describe("module layout", () => {
     expect(files["sdk/core/options.ts"]).toContain('const BASE_URL_ENV = "ACME_BILLING_BASE_URL";');
   });
 
+  it("derives the env prefix from the title's words without splitting a brand word", () => {
+    const named = (title: string): string => tsEnvPrefix(parseOpenApi("t.json", JSON.stringify({ openapi: "3.0.3", info: { title, version: "1" }, paths: {} })));
+    expect(named("OpenAI API")).toBe("OPENAI");
+    expect(named("ElevenLabs API Documentation")).toBe("ELEVENLABS");
+    expect(named("GitHub v3 REST API")).toBe("GITHUB");
+    expect(named("Acme Billing API")).toBe("ACME_BILLING");
+  });
+
+  it("tells the README reader which env names the SDK reads", () => {
+    expect(files["README.md"]).toContain("`ACME_BILLING_API_KEY`");
+    expect(files["README.md"]).toContain("`ACME_BILLING_BASE_URL`");
+  });
+
   it("never emits a placeholder example", () => {
     expect(files["sdk.ts"]).not.toContain("{ ... }");
     expect(files["sdk/resources/charges.ts"]).toContain("await client.charges.create({ amount: 1, currency: \"usd\" });");

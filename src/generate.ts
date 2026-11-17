@@ -716,14 +716,20 @@ export function asyncClientClassName(api: ApiIR): string {
 
 const TITLE_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi", "platform", "service", "web"]);
 
-export function clientClassName(api: ApiIR): string {
-  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
-  // Drop the boilerplate words and version tokens; keep what identifies the API.
+/** The words of info.title that name the API: boilerplate words and version tokens dropped. */
+function apiNameParts(api: ApiIR): string[] {
   const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " "))
     .split(" ")
     .filter(Boolean)
     .filter((part) => !/^v?\d[\d.]*$/.test(part));
   while (parts.length > 1 && TITLE_NOISE.has(parts.at(-1)?.toLowerCase() ?? "")) parts.pop();
+  return parts;
+}
+
+export function clientClassName(api: ApiIR): string {
+  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
+  // Drop the boilerplate words and version tokens; keep what identifies the API.
+  const parts = apiNameParts(api);
   const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
   const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
   return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
@@ -2583,9 +2589,13 @@ export interface TsSdkBrand {
   envPrefix: string;
 }
 
+/**
+ * Upper snake case of the title's words. A word is never split on its inner capitals:
+ * the owner writes OPENAI_API_KEY and ELEVENLABS_API_KEY, not OPEN_AI or ELEVEN_LABS.
+ */
 export function tsEnvPrefix(api: ApiIR): string {
-  const base = clientClassName(api).replace(/Client$/, "") || "Api";
-  return base.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "API";
+  const prefix = apiNameParts(api).join("_").replace(/^[^A-Za-z]+/, "").toUpperCase();
+  return prefix || "API";
 }
 
 export function tsSdkBrand(api: ApiIR, publish?: PublishConfig): TsSdkBrand {
@@ -8111,12 +8121,17 @@ function generateDocs(api: ApiIR, publish?: PublishConfig, naming?: NamingOverla
   ];
   if (example) {
     const fallback = `process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)}`;
+    const envPrefix = tsSdkBrand(api, publish).envPrefix;
     lines.push(
       "## Use",
       "",
       auth
         ? "From a consumer project, install this kit path for TypeScript or Python. Token is `LOCKSTEP_TOKEN`. Do not put it in this file. A token that already carries a scheme (`Basic xyz`) is sent verbatim, and constructor `headers` override the default headers except the body `Content-Type`, which the encoder owns, for APIs whose keys go raw in `Authorization`."
         : "From a consumer project, install this kit path for TypeScript or Python. This API does not declare authentication.",
+      "",
+      auth
+        ? `The TypeScript SDK reads \`${envPrefix}_API_KEY\` and \`${envPrefix}_BASE_URL\` when the client is built without a key or a base URL. The examples below pass both from \`LOCKSTEP_TOKEN\` and \`LOCKSTEP_BASE_URL\`, the names the CLI, the MCP server and the Python SDK read.`
+        : `The TypeScript SDK reads \`${envPrefix}_BASE_URL\` when the client is built without a base URL. The examples below pass it from \`LOCKSTEP_BASE_URL\`, the name the CLI, the MCP server and the Python SDK read.`,
       "",
       "TypeScript:",
       "",
