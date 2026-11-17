@@ -1,0 +1,175 @@
+# Corpus gate
+
+The corpus gate answers one question every night and on every compiler pull request:
+did Lockstep get worse at accepting real public OpenAPI specs?
+
+It exists because it already happened once. Between 2026-08-30 and 2026-09-02, four
+commits made the compiler fail closed on real specs, and no check noticed:
+
+| Commit | What broke on the pinned corpus |
+| --- | --- |
+| `ba0d56e` | Stripe went from 703 kept and 0 omitted operations to 430 kept and 273 omitted (every GET with a form body). GitHub, PagerDuty and Ramp each lost one operation. |
+| `d6b0082` | Cloudflare, Square, Sentry and Snyk stopped parsing (unknown or unsupported security schemes). |
+| `8f6d590` | OpenAI omitted 14 operations, including `POST /responses`. Box went from 3 to 16 omitted. |
+| `7cfa7d9` | Ably went from 22 kept operations to 2. Cloudflare and Ramp omitted more. |
+
+Each row above is a measurement on the pinned corpus, made by running `inspect` with a
+build of the commit and of its parent. The gate replays these commits red (see "Replay a
+commit" below).
+
+## What runs
+
+`corpus/gate/manifest.json` holds 100 public specs. For each spec the runner drives a
+built `lockstep` CLI as a black box, in a clean working directory with no `lockstep.yaml`:
+
+| Stage | Command | Pass means |
+| --- | --- | --- |
+| input | fetch by URL, or read the cache | the bytes hash to the pinned sha256 |
+| parse | `lockstep inspect <spec>` | exit 0 and a summary line; kept and omitted operations are recorded |
+| generate | `lockstep generate <spec> --out <kit>` | a kit was written (a kit that only fails its own strict compile still counts as generated) |
+| typecheck | `tsc --noEmit --strict` over `sdk.ts`, `cli.ts`, `mcp.ts` | zero errors; the gate runs its own tsc and does not trust generate's report |
+| python | load `sdk.py` by path and resolve the type hints of every class it defines | the probe prints `ok` |
+| check | `lockstep check <spec> --limit 5` | `Result: PASS` |
+
+A failed parse blocks generate, typecheck and python. `check` regenerates its own surfaces,
+so it runs whenever parse passed.
+
+The runner never imports compiler code. `--cli` can point at any build, which is what makes
+replaying an old commit possible.
+
+Specs run largest first in a pool of `--jobs` slots. A huge spec (5 MB or more) takes every
+slot, a large one (1 to 5 MB) half of them, so two huge specs never share a CI runner's
+memory. Stage timeouts scale with the size band. `--budget-minutes` stops new specs from
+starting; a spec the budget never reached is recorded as unmeasured, never dropped.
+
+## The corpus
+
+100 specs: 70 pinned by commit, 30 by content hash only.
+
+- Commit pins point at `raw.githubusercontent.com` or `gitlab.com` URLs that embed a 40-hex
+  commit, resolved with `git ls-remote` against the exact branch name. They never move.
+- Content pins are vendor URLs with no repository behind them (Vercel, Polar, ElevenLabs,
+  Zendesk, Jira, PostHog and others). They are the specs a buyer would actually drop in, so
+  they are worth the risk. If the vendor changes the bytes, the input stage fails with
+  `input-hash` and names the new hash. Nothing silently runs a different spec.
+- 65 specs come from vendor repositories and vendor URLs, 35 from the APIs.guru
+  `openapi-directory` at one pinned commit.
+- Size bands: 28 small (under 100 KB), 36 medium, 27 large, 9 huge.
+- Every entry carries a license note: the `info.license` the spec declares, and the license
+  file of the repository at the pinned commit. Specs are fetched and cached by hash, never
+  committed to this repository.
+
+`corpus/gate/candidates.json` is the human-edited source list. `pnpm corpus:gate:pin`
+resolves it into the manifest. Entries already pinned stay frozen unless their source URL
+changes, so re-running `pin` is a no-op.
+
+Fifteen specs carry `"smoke": true`. They are small to large, they include positive controls
+that pass every stage, and they include at least one spec each of the four regression
+commits above breaks (PagerDuty and Ramp for `ba0d56e`, Square for `d6b0082`, Box for
+`8f6d590`, Ably for `7cfa7d9`).
+
+## Run it
+
+```sh
+pnpm build
+pnpm corpus:gate:smoke                      # 15 specs, a few minutes
+pnpm corpus:gate --jobs 6                   # all 100, writes corpus/gate/results/<date>-<sha7>.{json,md}
+pnpm corpus:gate --only stripe,polar        # any subset
+pnpm corpus:gate --shard 2/4 --baseline none --out /tmp/shard-2
+node dist/src/corpus-gate/main.js merge /tmp/shard-*.json --out /tmp/merged
+```
+
+Specs are cached in `~/.cache/lockstep/corpus-gate` by sha256 (`--cache` to move it). Python
+runs through `uv run --python 3.9` with the generated SDK's runtime dependencies, the same
+launcher `check` uses; pass `--python "<command> <args>"` to use another one.
+
+Exit status: 0 green or baseline, 1 when any spec got worse, 2 for a usage or environment
+error (for example, no usable Python).
+
+## Read the table
+
+Each run writes a JSON table and its Markdown twin. The Markdown starts with the verdict,
+then passes per stage, regressions and improvements against the baseline, the first-failure
+classes, one row per spec, and the first failure per spec with the CLI's own words.
+
+Failure classes are read from the CLI output:
+
+| Class | Meaning |
+| --- | --- |
+| `input-fetch`, `input-hash` | the pinned bytes could not be fetched, or upstream changed them |
+| `parse-auth`, `parse-ref`, `parse-syntax`, `parse-error` | `inspect` refused the spec, and why |
+| `generate-error`, `*-crash-string-length`, `*-crash-oom` | generate failed, or the runtime gave up (Stripe's IR hits V8's string limit) |
+| `typecheck-errors` | strict TypeScript errors in the kit; the count and top codes are in the row |
+| `python-<Exception>` | `sdk.py` did not import or its type hints did not resolve |
+| `check-refused-omissions` | `check` would not run because the compiler omitted operations |
+| `check-claim-N`, `check-inconclusive` | a sampled claim failed, or the check could not decide |
+| `<stage>-timeout` | the stage was killed at its timeout |
+| `budget`, `missing` | never measured: the budget ran out, or no shard reported it |
+
+Omitted operations are classed from their printed reason: `get-body`, `twin`, `form-body`,
+`auth`, `media-type`, `response`, `parameter`.
+
+## How the comparison works
+
+The baseline is the newest table under `corpus/gate/results/` whose selection was `full` and
+whose own verdict was green or baseline. Smoke, shard and red tables are never baselines.
+`--baseline <file>` overrides it and `--baseline none` disables it.
+
+Specs are matched by id. A spec is worse when:
+
+- a stage that passed now fails, times out, or is skipped behind another stage that broke
+  (only the first broken stage is reported, so a broken parse counts once);
+- it keeps fewer operations, or omits more;
+- both kits failed the strict typecheck and the new one has more errors;
+- it was measured in the baseline and is unmeasured now.
+
+A spec is not compared when it is new, when its pinned sha256 differs from the baseline's
+(a different input is not a compiler change), or when the baseline never measured it.
+
+The gate is a ratchet, not an absolute bar. The first committed table says what main does
+today, failures included. The gate only promises that no spec gets worse than that.
+
+## Raise the bar
+
+Nightly runs upload the merged table as the `corpus-gate-table` artifact. When a run is green
+and better than the committed table, commit it:
+
+```sh
+gh run download <run-id> -n corpus-gate-table -D corpus/gate/results
+git add corpus/gate/results && git commit -m "chore(corpus): record the <date> gate table"
+```
+
+From then on it is the baseline. A table is never edited by hand.
+
+## Change the corpus
+
+Add or replace a source in `corpus/gate/candidates.json`, bump the version with
+`pnpm corpus:gate:pin --version <date>`, and commit both files. A re-pinned spec is reported
+as "not compared" until the next committed table includes it.
+
+## Replay a commit
+
+The runner can drive any older build. Export the commit without touching the checkout, build
+it, and run the gate against it with the parent's table as the baseline:
+
+```sh
+git archive <parent> | tar -x -C /tmp/parent && ln -s "$PWD/node_modules" /tmp/parent/node_modules
+(cd /tmp/parent && node ../path/to/typescript/bin/tsc -p tsconfig.build.json)
+# same for the commit itself into /tmp/commit, then:
+pnpm corpus:gate --smoke --cli /tmp/parent/dist/src/cli.js --subject-commit <parent> --baseline none --out /tmp/before
+pnpm corpus:gate --smoke --cli /tmp/commit/dist/src/cli.js --subject-commit <commit> --baseline /tmp/before.json --out /tmp/after
+```
+
+The second run exits 1 and names each spec that got worse.
+
+## Limits
+
+- The reference server `check` uses is derived from the same spec, so the gate measures
+  acceptance and self-consistency, not truth against the live API.
+- `check --limit 5` samples. A pass is not a proof that every operation works.
+- Timeouts are generous but load-sensitive. A spec that times out where it passed before is
+  reported as worse; rerun it alone before trusting that row.
+- Content-pinned vendor URLs can drift. The run says so (`input-hash`); re-pin to continue.
+- The older `corpus` workflow and `corpus/manifest.json` (192 specs, mostly APIs.guru A to C,
+  with evidence attestation) are untouched. Neither corpus held Stripe, Cloudflare, OpenAI,
+  Square, Sentry, Snyk, Vercel or Polar before this gate.
