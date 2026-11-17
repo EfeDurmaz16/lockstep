@@ -55,12 +55,17 @@ jobs:
 
       # Predicted impact, then the breaking changes observed on a reference
       # server built from the pull request's spec. Exit 1 on an observed break.
+      # The base is the merge base, not the base branch tip, so spec changes
+      # that landed on the base branch after this branch was cut are not
+      # reported as this pull request's changes.
       - name: What does this spec change break?
         env:
           BASE: ${{ steps.event.outputs.base }}
+          HEAD: ${{ steps.event.outputs.head }}
           SPEC_PATH: ${{ steps.event.outputs.path }}
         run: |
           set -euo pipefail
-          git show "$BASE:$SPEC_PATH" > "$RUNNER_TEMP/base-spec.yaml"
+          merge_base=$(git merge-base "$BASE" "$HEAD")
+          git show "$merge_base:$SPEC_PATH" > "$RUNNER_TEMP/base-spec.yaml"
           lockstep diff "$RUNNER_TEMP/base-spec.yaml" "$SPEC_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
           lockstep diff "$RUNNER_TEMP/base-spec.yaml" "$SPEC_PATH" --observe
