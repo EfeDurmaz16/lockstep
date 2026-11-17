@@ -143,6 +143,25 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(shapes(result)).toEqual(["GET /emails/{email_id} high"]);
   });
 
+  it("does not take a keyword string that is not a path as the path (pypi:stripe base_address=\"api\")", () => {
+    const result = py(
+      [
+        "class ListObject:",
+        "    def list(self, **params):",
+        '        return self._request("get", self._get_url_for_list(), params=params, base_address="api")',
+        "",
+        "    def retrieve(self, id, **params):",
+        '        return self._request("get", "/v1/customers/%s" % id, params=params, base_address="api")',
+        "",
+        "    def search(self, **params):",
+        '        return self._request("get", url="/v1/customers/search", params=params, api_mode="V1")',
+        "",
+      ].join("\n"),
+    );
+    expect(shapes(result)).toEqual(["GET /v1/customers/{id} high", "GET /v1/customers/search high"]);
+    expect(result.unparsed.map((site) => `${site.reason} ${site.snippet}`)).toEqual(["dynamic-path self._get_url_for_list()"]);
+  });
+
   it("does not trust a lowercase verb string on a callee that is not a transport", () => {
     expect(shapes(js('class A { a() { return this.emitter.emit("delete", "/notes/all"); } }'))).toEqual([]);
   });
