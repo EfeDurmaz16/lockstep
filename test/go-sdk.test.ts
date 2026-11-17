@@ -340,3 +340,130 @@ describe("check runs the Go SDK against HTTP", () => {
     expect(report.claims[0]?.detail).toMatch(/generated Go .*pagination/);
   }, 180_000);
 });
+
+describe("Go runtime under the review probes", () => {
+  // One spec with the three shapes the probes need: an SSE stream, a binary
+  // download and a JSON read, behind an API key sent in the query string.
+  const relay = JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Relay", version: "1" },
+    servers: [{ url: "https://api.example.com" }],
+    security: [{ keyq: [] }],
+    components: {
+      securitySchemes: { keyq: { type: "apiKey", in: "query", name: "api_key" } },
+      schemas: { Client: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
+    },
+    paths: {
+      "/v1/events": { get: { tags: ["events"], operationId: "streamEvents", responses: { "200": { description: "ok", content: { "text/event-stream": { schema: { type: "object", additionalProperties: true } } } } } } },
+      "/v1/files/{id}/content": {
+        get: {
+          tags: ["files"],
+          operationId: "downloadFile",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "ok", content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } } } },
+        },
+      },
+      "/v1/clients/{id}": {
+        get: {
+          tags: ["clients"],
+          operationId: "getClient",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: ok({ $ref: "#/components/schemas/Client" }),
+        },
+      },
+    },
+  });
+
+  /** Generate the kit, add one test file that calls the generated methods, run the gate. */
+  function probe(text: string, name: string, body: (names: { pkg: string; call: (result: RegExp) => string }) => string) {
+    const files = kit("fixture.json", text);
+    const source = goSources(files);
+    const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1]!;
+    const fields = files["go/client.go"]!.split("type Client struct {")[1]!.split("\n}")[0]!;
+    const call = (result: RegExp): string => {
+      const match = new RegExp(String.raw`^func \(s \*(\w+)\) (\w+)\(ctx context\.Context[^)]*\) \(${result.source}, error\)`, "m").exec(source);
+      expect(match, `no method returns ${result.source}`).toBeTruthy();
+      const field = new RegExp(String.raw`^\t(\w+) +\*${match![1]}$`, "m").exec(fields)?.[1];
+      expect(field, `no Client field of type *${match![1]}`).toBeTruthy();
+      return `c.${field}.${match![2]}`;
+    };
+    files[`go/${name}_test.go`] = body({ pkg, call });
+    const result = gate(files);
+    return result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok);
+  }
+
+  it("lets a stream and a download outlive the per-attempt timeout (review: 3 of 10 events, then deadline exceeded)", () => {
+    const failing = probe(relay, "slow_body", ({ pkg, call }) => `package ${pkg}
+
+import (
+\t"context"
+\t"errors"
+\t"fmt"
+\t"io"
+\t"net/http"
+\t"net/http/httptest"
+\t"strings"
+\t"testing"
+\t"time"
+)
+
+// slowServer writes ten chunks 40ms apart: 400ms in all, past a 150ms timeout.
+func slowServer(t *testing.T, contentType, format string) *httptest.Server {
+\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+\t\tw.Header().Set("Content-Type", contentType)
+\t\tfor i := 0; i < 10; i++ {
+\t\t\tfmt.Fprintf(w, format, i)
+\t\t\tw.(http.Flusher).Flush()
+\t\t\ttime.Sleep(40 * time.Millisecond)
+\t\t}
+\t}))
+\tt.Cleanup(srv.Close)
+\treturn srv
+}
+
+func TestStreamOutlivesTheAttemptTimeout(t *testing.T) {
+\tsrv := slowServer(t, "text/event-stream", "data: {\\"n\\":%d}\\n\\n")
+\tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("k"), WithTimeout(150*time.Millisecond))
+\tst, err := ${call(/\*Stream\[.+\]/)}(context.Background())
+\tif err != nil {
+\t\tt.Fatal(err)
+\t}
+\tdefer st.Close()
+\tevents := 0
+\tfor st.Next() {
+\t\tevents++
+\t}
+\tif events != 10 || st.Err() != nil {
+\t\tt.Fatalf("events = %d of 10, err = %v", events, st.Err())
+\t}
+}
+
+func TestDownloadOutlivesTheAttemptTimeout(t *testing.T) {
+\tsrv := slowServer(t, "application/octet-stream", "chunk %d\\n")
+\tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("k"), WithTimeout(150*time.Millisecond))
+\tbody, err := ${call(/io\.ReadCloser/)}(context.Background(), "file_1")
+\tif err != nil {
+\t\tt.Fatal(err)
+\t}
+\tdefer body.Close()
+\tdata, err := io.ReadAll(body)
+\tif err != nil || strings.Count(string(data), "chunk") != 10 {
+\t\tt.Fatalf("read %d chunks of 10, err = %v", strings.Count(string(data), "chunk"), err)
+\t}
+}
+
+func TestTheTimeoutStillBoundsTheWaitForHeaders(t *testing.T) {
+\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+\tdefer srv.Close()
+\tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("k"), WithTimeout(50*time.Millisecond), WithMaxRetries(0))
+\tstarted := time.Now()
+\t_, err := ${call(/\*Stream\[.+\]/)}(context.Background())
+\tif !errors.Is(err, context.DeadlineExceeded) || time.Since(started) > 2*time.Second {
+\t\tt.Fatalf("err = %v after %v, want context.DeadlineExceeded after about 50ms", err, time.Since(started))
+\t}
+}
+`);
+    expect(failing).toEqual([]);
+  }, 180_000);
+});
+

@@ -722,7 +722,7 @@ func main() {
 | \`WithBaseURL(url)\` | Another server. Wins over \`${plan.envPrefix}_BASE_URL\`. Default \`${api.baseUrl}\`. |
 | \`WithHTTPClient(doer)\` | Any \`Do(*http.Request)\`: proxies, mTLS, tracing, a test server. |
 | \`WithHeader(name, value)\`, \`WithQueryParam(name, value)\` | Extra header or query parameter. |
-| \`WithMaxRetries(n)\`, \`WithTimeout(d)\` | Retry budget and per-attempt timeout (default 2 and 80s). |
+| \`WithMaxRetries(n)\`, \`WithTimeout(d)\` | Retry budget and per-attempt timeout (default 2 and 80s). For a stream or a download the timeout bounds the wait for headers; the context bounds the body. |
 | \`WithIdempotencyKey(key)\` | Key for one write, which also lets the client retry it. |
 | \`WithResponseInto(&res)\` | The final \`*http.Response\`, for headers. |
 | \`WithAPIKeyFunc(fn)\` | Asks \`fn\` for the credential before every attempt, for rotated or refreshed tokens. |

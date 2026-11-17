@@ -266,7 +266,9 @@ func WithMaxRetries(n int) Option {
 }
 
 // WithTimeout bounds each attempt. The context passed to a call bounds the
-// whole call, retries and backoff included.
+// whole call, retries and backoff included. For a stream or a download it
+// bounds only the wait for the response headers: the body is read after the
+// call returns, so the context bounds that.
 func WithTimeout(d time.Duration) Option {
 	return func(c *config) { c.timeout = d }
 }
@@ -346,6 +348,9 @@ type request struct {
 	mintKey    bool
 	auth       [][]string
 	rawURL     string
+	// streaming marks a result the caller reads after send returns, a stream
+	// or a download: the attempt timeout then bounds only the headers.
+	streaming bool
 }
 
 type authScheme struct {
@@ -460,9 +465,17 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 		}
 		var attemptCtx context.Context
 		var cancel context.CancelFunc
-		if cfg.timeout > 0 {
+		var headerTimer *time.Timer
+		switch {
+		case cfg.timeout > 0 && r.streaming:
+			// The body outlives send, so the timer stops once the headers are in.
+			var cancelCause context.CancelCauseFunc
+			attemptCtx, cancelCause = context.WithCancelCause(ctx)
+			cancel = func() { cancelCause(context.Canceled) }
+			headerTimer = time.AfterFunc(cfg.timeout, func() { cancelCause(context.DeadlineExceeded) })
+		case cfg.timeout > 0:
 			attemptCtx, cancel = context.WithTimeout(ctx, cfg.timeout)
-		} else {
+		default:
 			attemptCtx, cancel = context.WithCancel(ctx)
 		}
 		var reader io.Reader
@@ -499,7 +512,13 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 		}
 		start := time.Now()
 		res, err := cfg.httpClient.Do(req)
+		if headerTimer != nil && !headerTimer.Stop() && err == nil {
+			// The timer fired as the headers arrived: the body is already cancelled.
+			_ = res.Body.Close()
+			res, err = nil, context.DeadlineExceeded
+		}
 		if err != nil {
+			err = transportError(attemptCtx, err)
 			cancel()
 			if ctx.Err() != nil || attempt >= retries {
 				cfg.logAttempt(ctx, r, attempt, start, nil, err, 0)
@@ -544,6 +563,15 @@ func (c *Client) send(ctx context.Context, r *request, opts []Option) (*http.Res
 		cfg.logAttempt(ctx, r, attempt, start, res, nil, 0)
 		return nil, apiErr
 	}
+}
+
+// transportError is what a failed Do returns. A header timeout cancels the
+// attempt with a cause, and the cause is what errors.Is should see.
+func transportError(attemptCtx context.Context, err error) error {
+	if cause := context.Cause(attemptCtx); errors.Is(cause, context.DeadlineExceeded) && !errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w (%v)", cause, err)
+	}
+	return err
 }
 
 // logAttempt writes one debug record per attempt when [WithLogger] is set.

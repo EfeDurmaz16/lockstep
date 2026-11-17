@@ -390,6 +390,9 @@ function buildOperation(
       `path: ${segments.join(" + ") || '""'}`,
     ];
     if (op.idempotent) fieldsLit.push("idempotent: true");
+    // A stream or a download is read after the call returns: the per-attempt
+    // timeout must not cut its body.
+    if (op.stream || nonJsonMedia) fieldsLit.push("streaming: true");
     if (op.headerParams.some((param) => param.name.toLowerCase() === "idempotency-key")) fieldsLit.push("mintKey: true");
     const accept = op.stream ? (op.successMediaType ?? "text/event-stream") : op.successMediaType;
     if (accept) fieldsLit.push(`accept: ${goString(accept)}`);
