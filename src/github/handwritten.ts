@@ -1,4 +1,5 @@
 import type { SurfaceOperationPlan } from "../generate.js";
+import { oneLine } from "./sanitize.js";
 import type { Change, ImpactReport } from "../impact.js";
 import type { ApiIR } from "../ir.js";
 import type { ProjectConfig } from "../project.js";
@@ -397,11 +398,11 @@ export function issueMarker(target: HandwrittenTarget): string {
 }
 
 export function issueTitle(report: HandwrittenReport, apiName: string): string {
-  return `${report.target.label}: out of date with the ${apiName} API spec`;
+  return `${report.target.label}: out of date with the ${oneLine(apiName)} API spec`;
 }
 
 function findingLine(finding: HandwrittenFinding, links: LinkContext): string[] {
-  const head = `- \`${finding.method} ${finding.path}\` (\`${finding.operationId}\`)`;
+  const head = `- \`${finding.method} ${oneLine(finding.path)}\` (\`${oneLine(finding.operationId)}\`)`;
   const lines: string[] = [];
   if (finding.kind === "missing") {
     const near = finding.refs[0];
@@ -423,7 +424,8 @@ function findingLine(finding: HandwrittenFinding, links: LinkContext): string[] 
 }
 
 /** The issue body. Deterministic: the same report gives the same text, so a rerun sends nothing. */
-export function renderIssueBody(report: HandwrittenReport, api: { name: string; version: string }, links: LinkContext = {}): string {
+export function renderIssueBody(report: HandwrittenReport, spec: { name: string; version: string }, links: LinkContext = {}): string {
+  const api = { name: oneLine(spec.name), version: oneLine(spec.version) };
   const removed = report.findings.filter((finding) => finding.kind === "removed");
   const changed = report.findings.filter((finding) => finding.kind === "changed");
   const missing = report.findings.filter((finding) => finding.kind === "missing");

@@ -219,6 +219,40 @@ describe("lockstep pr-check", () => {
     expect(readFileSync(join(dir, "out/comment.md"), "utf8")).toContain("<!-- lockstep:pr-check ");
   });
 
+  it("lets no spec text run as a workflow command in Actions, only Lockstep's own annotations", async () => {
+    const dir = tempDir();
+    // A fork's pull request can put anything in info.title, including a line that GitHub would run.
+    const evil = join(dir, "evil.yaml");
+    const spec = parseYaml(harbor(2).text) as { info: { title: string } };
+    spec.info.title = "Harbor\n::error file=README.md,line=1::injected by spec title\n";
+    writeFileSync(evil, JSON.stringify(spec));
+    const summary = join(dir, "summary.md");
+    const result = await run("pr-check", [evil, ...BASE, "--out", "out"], { cwd: dir, token: null, env: { GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary } });
+    expect(result.code).toBe(1);
+
+    // The runner's view: lines inside a stop-commands block are not run; outside it, a line starting with :: is.
+    const executed: string[] = [];
+    let stopToken: string | undefined;
+    for (const line of result.stdout.split("\n")) {
+      if (stopToken) {
+        if (line === `::${stopToken}::`) stopToken = undefined;
+        continue;
+      }
+      const stop = /^::stop-commands::(.+)$/.exec(line);
+      if (stop) stopToken = stop[1];
+      else if (line.startsWith("::")) executed.push(line);
+    }
+    expect(executed.length).toBe(5);
+    expect(executed.every((line) => /^::(error|warning|notice) file=evil\.yaml,line=\d+,/.test(line))).toBe(true);
+    expect(result.stdout.split("\n")[0]).toMatch(/^::stop-commands::[0-9a-f]{32}$/);
+
+    // The title is one line everywhere it is shown: stdout, the comment, the job summary.
+    for (const text of [result.stdout, readFileSync(join(dir, "out/comment.md"), "utf8"), readFileSync(summary, "utf8")]) {
+      expect(text).not.toMatch(/^::error file=README\.md/m);
+      expect(text).toContain("Harbor ::error file=README.md,line=1::injected by spec title");
+    }
+  });
+
   it("rejects a bad --fail-on instead of silently passing", async () => {
     const result = await run("pr-check", [harbor(2).path, ...BASE, "--fail-on", "brekaing"], { cwd: tempDir(), token: null });
     expect(result.code).toBe(2);

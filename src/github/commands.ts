@@ -33,6 +33,7 @@ import { applySync, formatSyncPlan, planSync, type SyncContext, type SyncPlan } 
 import { findIssue, fitBody, upsertCheckRun, upsertComment, upsertIssue, type UpsertResult } from "./upsert.js";
 import { readState, tickedKeys } from "./handwritten-state.js";
 import { labelOf } from "./explain.js";
+import { CommandFence, oneLine, oneLineReport } from "./sanitize.js";
 
 /**
  * The three commands behind the GitHub integration: pr-check, bump, sync.
@@ -52,6 +53,8 @@ export interface CommandDeps {
   stdout?: (text: string) => void;
   stderr?: (text: string) => void;
   fetch?: typeof fetch;
+  /** Set by runGithubCommand in GitHub Actions: stdout runs inside a stop-commands block. */
+  fence?: CommandFence;
 }
 
 export const GITHUB_COMMANDS = ["pr-check", "bump", "sync"] as const;
@@ -224,9 +227,10 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
     locator = undefined;
   }
   if (loaded.base) {
-    report = argv.includes("--observe")
+    // Every name in the report is spec text, shown in stdout and on GitHub: one line each.
+    report = oneLineReport(argv.includes("--observe")
       ? await observeDiff(loaded.base.ir, after, scenarios, { waiveOmissions })
-      : diffIr(loaded.base.ir, after, scenarios, { waiveOmissions });
+      : diffIr(loaded.base.ir, after, scenarios, { waiveOmissions }));
     const docsFolders = [...(flag(argv, "--docs") ? [resolve(deps.cwd, flag(argv, "--docs") ?? "")] : []), ...(fleet?.docs ?? [])];
     impact = computeSdkImpact({ before: loaded.base.ir, after, report, project: deps.project, docs: readDocs(docsFolders) });
     for (const target of fleet?.targets ?? []) {
@@ -234,7 +238,7 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
     }
   } else {
     // The spec file is new on this branch: there is nothing to compare with.
-    report = emptyReport(after);
+    report = oneLineReport(emptyReport(after));
     impact = { surfaces: [], docs: [], kit: { level: "none", from: "0.1.0", to: "0.1.0", because: [] } };
   }
 
@@ -303,7 +307,11 @@ async function prCheck(argv: string[], deps: CommandDeps): Promise<number> {
     for (const path of written) out(`wrote ${path}\n`);
     for (const line of dryRunFooter(client)) out(`${line}\n`);
   }
-  if (context.inActions) for (const line of annotationCommands(result.annotations)) out(`${line}\n`);
+  if (context.inActions) {
+    // Lockstep's own annotations are the only workflow commands this run lets through.
+    deps.fence?.resume();
+    for (const line of annotationCommands(result.annotations)) out(`${line}\n`);
+  }
   return verdict.conclusion === "failure" ? 1 : 0;
 }
 
@@ -357,7 +365,7 @@ async function bump(argv: string[], deps: CommandDeps): Promise<number> {
   const existingChangelog = changelogPath && existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
   const baseDigest = sha256Hex(loaded.base.text).slice(0, 16);
   const from = bumpFrom(loaded, deps, kitDir, baseDigest, carriedChangelogText(existingChangelog));
-  const report = diffIr(loaded.base.ir, loaded.after, [], { waiveOmissions: deps.project?.overlay?.waiveOmissions });
+  const report = oneLineReport(diffIr(loaded.base.ir, loaded.after, [], { waiveOmissions: deps.project?.overlay?.waiveOmissions }));
   const impact = computeSdkImpact({ before: loaded.base.ir, after: loaded.after, report, project: deps.project, ...(from.version ? { currentVersion: from.version } : {}) });
   const kit = impact.kit;
   const entry = changelogEntry(kit.to, report.changes, kit.note, { from: kit.from, base: baseDigest });
@@ -449,7 +457,7 @@ async function syncGenerated(target: GeneratedTarget, context: SyncContext, dir:
 
 async function syncHandwritten(target: HandwrittenTarget, loaded: Loaded, deps: CommandDeps, client: GitHubClient, link: { specUrl?: string; specLabel?: string }, dir: string): Promise<SyncOutcome> {
   const report = loaded.base
-    ? diffIr(loaded.base.ir, loaded.after, [], { waiveOmissions: deps.project?.overlay?.waiveOmissions })
+    ? oneLineReport(diffIr(loaded.base.ir, loaded.after, [], { waiveOmissions: deps.project?.overlay?.waiveOmissions }))
     : undefined;
   // What is still open lives in the issue. Read it first, so this run adds to it instead of replacing it.
   const mark = issueMarker(target);
@@ -458,7 +466,7 @@ async function syncHandwritten(target: HandwrittenTarget, loaded: Loaded, deps: 
   const ticked = tickedKeys(found?.existing?.body);
   const scan = scanHandwritten({ target, after: loaded.after, ...(loaded.base ? { before: loaded.base.ir } : {}), ...(report ? { report } : {}), project: deps.project, carried, ticked });
   const body = fitBody(renderIssueBody(scan, loaded.after, { blobBase: `${loaded.context.serverUrl}/${repoName(target.repo)}/blob/HEAD`, ...link }));
-  const title = issueTitle(scan, loaded.after.name);
+  const title = issueTitle(scan, oneLine(loaded.after.name));
   const file = writeOut(dir, `${target.id}.issue.md`, `# ${title}\n\n${body}`);
   const result = await upsertIssue(client, target.repo, { mark, title, body, labels: target.labels, resolved: scan.findings.length === 0 }, found);
   const count = (kind: string): number => scan.findings.filter((finding) => finding.kind === kind).length;
@@ -538,7 +546,7 @@ async function sync(argv: string[], deps: CommandDeps): Promise<number> {
   if (argv.includes("--json")) {
     out(`${JSON.stringify(planJson, null, 2)}\n`);
   } else {
-    out(`SYNC ${client.write ? "" : "(dry run) "}${loaded.specPath}: ${loaded.after.name} ${loaded.after.version}, ${targets.length} SDK ${targets.length === 1 ? "repository" : "repositories"}\n`);
+    out(`SYNC ${client.write ? "" : "(dry run) "}${loaded.specPath}: ${oneLine(loaded.after.name)} ${oneLine(loaded.after.version)}, ${targets.length} SDK ${targets.length === 1 ? "repository" : "repositories"}\n`);
     if (!client.canRead) out("No token set (LOCKSTEP_GITHUB_TOKEN or GITHUB_TOKEN): GitHub was not read. The plan below is built from the base spec.\n");
     out("\n");
     for (const outcome of outcomes) out(`${outcome.lines.join("\n")}\n\n`);
@@ -552,10 +560,15 @@ async function sync(argv: string[], deps: CommandDeps): Promise<number> {
 /** Entry point for src/cli.ts. Returns the process exit code. */
 export async function runGithubCommand(command: string, argv: string[], deps: CommandDeps): Promise<number> {
   const err = deps.stderr ?? ((text: string) => process.stderr.write(text));
+  const write = deps.stdout ?? ((text: string) => process.stdout.write(text));
+  // In Actions, nothing a spec put in a name may run as a workflow command: fence all of stdout.
+  const fence = (deps.env ?? process.env).GITHUB_ACTIONS === "true" ? new CommandFence(write) : undefined;
+  const run = { ...deps, stdout: write, ...(fence ? { fence } : {}) };
+  fence?.stop();
   try {
-    if (command === "pr-check") return await prCheck(argv, deps);
-    if (command === "bump") return await bump(argv, deps);
-    if (command === "sync") return await sync(argv, deps);
+    if (command === "pr-check") return await prCheck(argv, run);
+    if (command === "bump") return await bump(argv, run);
+    if (command === "sync") return await sync(argv, run);
     throw new UsageError(`unknown command ${command}`);
   } catch (error) {
     if (error instanceof UsageError) {
@@ -563,5 +576,7 @@ export async function runGithubCommand(command: string, argv: string[], deps: Co
       return 2;
     }
     throw error;
+  } finally {
+    fence?.resume();
   }
 }
