@@ -4451,6 +4451,13 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
         if (!field.required) continue;
         const schema = body.properties[field.wire];
         if (!schema) return undefined;
+        // A multipart file field takes an Upload, not the string a JSON example would pass.
+        const resolvedField = resolveSchema(schema, api.schemas);
+        if (op.bodyEncoding === "multipart" && resolvedField.kind === "string" && resolvedField.format === "binary") {
+          values.push(`${field.name}=Upload(b"example", "example.bin")`);
+          continue;
+        }
+        if (op.bodyEncoding === "multipart" && schemaContainsBinary(schema, api.schemas)) return undefined;
         values.push(`${field.name}=${pyLiteral(pyExampleValue(schema, api.schemas))}`);
       }
     } else if (inputs.body?.kind === "value" && op.bodyRequired) {
@@ -4468,13 +4475,26 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
   const withExample = (doc: string, example: string | undefined, asyncMode: boolean): string => {
     if (!example) return doc;
     const constructor = asyncMode ? asyncClassName : className;
-    const lines = [
-      "",
-      "        Example:",
-      `            >>> from ${brand.importName} import ${constructor}`,
-      `            >>> client = ${constructor}()`,
-      `            >>> ${example}`,
-    ];
+    const imported = example.includes("Upload(") ? `${constructor}, Upload` : constructor;
+    // An await is not valid at the top of a doctest or a script, so the async example runs a coroutine.
+    const lines = asyncMode
+      ? [
+          "",
+          "        Example:",
+          "            >>> import asyncio",
+          `            >>> from ${brand.importName} import ${imported}`,
+          "            >>> async def main() -> None:",
+          `            ...     client = ${constructor}()`,
+          `            ...     ${example}`,
+          "            >>> asyncio.run(main())",
+        ]
+      : [
+          "",
+          "        Example:",
+          `            >>> from ${brand.importName} import ${imported}`,
+          `            >>> client = ${constructor}()`,
+          `            >>> ${example}`,
+        ];
     const closing = doc.lastIndexOf('"""');
     const single = /^\s*"""[^\n]*"""\n$/.test(doc);
     if (single) {
@@ -4581,15 +4601,23 @@ ${doc}${body}`;
         ? `body${list.op.queryParams.length ? ", query=query" : ""}, max_retries=max_retries, timeout=timeout`
         : `${list.op.pagination || list.op.queryParams.length ? "query, " : ""}max_retries=max_retries, timeout=timeout`;
       const item = pyListItemType(list.op, api, typeAliases, pep604, pyHoist(list.op, alias, "Response"));
-      const iterLine = asyncMode ? `async for item in client.${pyIdent(ns)}.${primary}():` : `for item in client.${pyIdent(ns)}.${primary}():`;
+      const pagerExample = asyncMode
+        ? `            >>> import asyncio
+            >>> from ${brand.importName} import ${asyncClassName}
+            >>> async def main() -> None:
+            ...     client = ${asyncClassName}()
+            ...     async for item in client.${pyIdent(ns)}.${primary}():
+            ...         print(item)
+            >>> asyncio.run(main())`
+        : `            >>> from ${brand.importName} import ${className}
+            >>> client = ${className}()
+            >>> for item in client.${pyIdent(ns)}.${primary}():
+            ...     print(item)`;
       const pagerDoc = !queryRequired && !bodyRequired
         ? `        """Iterate through every item returned by this resource, fetching pages as needed.
 
         Example:
-            >>> from ${brand.importName} import ${asyncMode ? asyncClassName : className}
-            >>> client = ${asyncMode ? asyncClassName : className}()
-            >>> ${iterLine}
-            ...     print(item)
+${pagerExample}
         """`
         : `        """Iterate through every item returned by this resource, fetching pages as needed."""`;
       members.push(`    def ${primary}(self, ${args}) -> ${asyncMode ? `AsyncIterator[${item}]` : `Iterator[${item}]`}:
@@ -4742,12 +4770,22 @@ ${aliases.join("\n")}`;
     const backoffType = asyncMode ? "AsyncBackoff" : "Backoff";
     const sleepType = asyncMode ? "AsyncSleep" : "Sleep";
     const example = clientExample
-      ? `
+      ? asyncMode
+        ? `
+
+    Example:
+        >>> import asyncio
+        >>> from ${brand.importName} import ${cls}
+        >>> async def main() -> None:
+        ...     async with ${cls}() as client:
+        ...         ${clientExample.replace(/^client/, "await client")}
+        >>> asyncio.run(main())`
+        : `
 
     Example:
         >>> from ${brand.importName} import ${cls}
-        >>> ${asyncMode ? "async with" : "with"} ${cls}() as client:
-        ...     ${asyncMode ? clientExample.replace(/^client/, "await client") : clientExample}`
+        >>> with ${cls}() as client:
+        ...     ${clientExample}`
       : "";
     return `class ${cls}(${base}):
     """${asyncMode ? "Asynchronous" : "Synchronous"} client for ${escapePyDoc(api.name)}.
@@ -4771,6 +4809,8 @@ ${resourceAttributes(asyncMode).join("\n")}
         The copy shares this client's connection pool and does not close it.
 
         Example:
+            >>> from ${brand.importName} import ${cls}
+            >>> client = ${cls}()
             >>> quick = client.with_options(timeout=5.0, max_retries=0)
         """
         return type(self)(

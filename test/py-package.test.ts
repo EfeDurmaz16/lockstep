@@ -20,6 +20,37 @@ const harbor = parseOpenApi("harbor", harborSpec);
 const harborFiles = generateSurfaces(harbor).files;
 const pkg = "src/harbor";
 
+// A body field named like a method local (OpenAI's uploads.add_part takes `data`) and a nullable
+// union body (the repo's union-body fixture) are the shapes that broke strict mode outside Harbor.
+const shadowSpec = `openapi: 3.1.0
+info: { title: Shadow, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /uploads/{upload_id}/parts:
+    post:
+      operationId: addUploadPart
+      tags: [uploads]
+      parameters: [{ name: upload_id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [data], properties: { data: { type: string, format: binary } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string } } } } } }
+  /sessions:
+    post:
+      operationId: createSession
+      tags: [sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token, data], properties: { token: { type: string }, data: { type: string } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { token: { type: string }, data: { type: string } } } } } }
+`;
+
 function kitDir(files: Record<string, string> = harborFiles): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-pypkg-"));
   writeGenerated(dir, files);
@@ -254,36 +285,6 @@ print(json.dumps({
     expect(result.stdout).toContain("0 errors");
   }, 180_000);
 
-  // A body field named like a method local (OpenAI's uploads.add_part takes `data`) and a nullable
-  // union body (the repo's union-body fixture) are the shapes that broke strict mode outside Harbor.
-  const shadowSpec = `openapi: 3.1.0
-info: { title: Shadow, version: 1.0.0 }
-servers: [{ url: "http://127.0.0.1:1" }]
-paths:
-  /uploads/{upload_id}/parts:
-    post:
-      operationId: addUploadPart
-      tags: [uploads]
-      parameters: [{ name: upload_id, in: path, required: true, schema: { type: string } }]
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema: { type: object, required: [data], properties: { data: { type: string, format: binary } } }
-      responses:
-        "200": { description: ok, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string } } } } } }
-  /sessions:
-    post:
-      operationId: createSession
-      tags: [sessions]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object, required: [token, data], properties: { token: { type: string }, data: { type: string } } }
-      responses:
-        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { token: { type: string }, data: { type: string } } } } } }
-`;
 
   it("passes pyright strict when a parameter shares a name with a method local, and on a nullable union body", () => {
     const kits = {
@@ -818,11 +819,53 @@ print(json.dumps(out))
     }
   }, 90_000);
 
-  it("documents resource methods with a runnable example", () => {
+  it("documents resource methods with an example", () => {
     const customers = harborFiles[`${pkg}/resources/customers.py`] ?? "";
     expect(customers).toContain(">>> from harbor import HarborClient");
     expect(customers).toMatch(/>>> client\.customers\.get\("[^"]+"\)/);
-    expect(customers).toMatch(/>>> await client\.customers\.get\("[^"]+"\)/);
+    // An await is not valid at the top of a doctest: the async example runs a coroutine.
+    expect(customers).toMatch(/>>> async def main\(\) -> None:\n {12}\.\.\. {5}client = AsyncHarborClient\(\)\n {12}\.\.\. {5}await client\.customers\.get\("[^"]+"\)\n {12}>>> asyncio\.run\(main\(\)\)/);
+    expect(customers).not.toMatch(/>>> await /);
     expect(harborFiles[`${pkg}/types/__init__.py`]).toContain("defer_build=True");
   });
+
+  it("type-checks every docstring example under pyright strict, uploads included", () => {
+    /** Each Example block as the script a reader would paste: prompts stripped, indentation kept. */
+    const exampleScripts = (files: Record<string, string>): string[] => {
+      const scripts: string[] = [];
+      for (const [file, text] of Object.entries(files)) {
+        if (!/^src\/.+\.py$/.test(file)) continue;
+        const lines = text.split("\n");
+        lines.forEach((line, index) => {
+          if (line.trim() !== "Example:") return;
+          const body: string[] = [];
+          for (const next of lines.slice(index + 1)) {
+            const text = next.trimStart();
+            if (!text.startsWith(">>> ") && !text.startsWith("... ")) break;
+            body.push(text.slice(4));
+          }
+          scripts.push(`${body.join("\n")}\n`);
+        });
+      }
+      return scripts;
+    };
+    const kits = { harbor: harborFiles, shadow: generateSurfaces(parseOpenApi("shadow", shadowSpec)).files };
+    expect(exampleScripts(kits.shadow).join("\n")).toContain('client.uploads.add_part("upload_1", data=Upload(b"example", "example.bin"))');
+    for (const [name, files] of Object.entries(kits)) {
+      const dir = kitDir(files);
+      const scripts = exampleScripts(files);
+      expect(scripts.length, name).toBeGreaterThan(name === "harbor" ? 20 : 3);
+      const paths = scripts.map((script, index) => {
+        const path = join(dir, `example_${index}.py`);
+        writeFileSync(path, script);
+        return path;
+      });
+      const interpreter = spawnSync("uv", ["run", "--python", "3.9", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "--with", "typing-extensions", "python", "-c", "import sys; print(sys.executable)"], { cwd: dir, encoding: "utf8" });
+      const executable = interpreter.stdout.trim();
+      expect(executable, interpreter.stderr).not.toBe("");
+      const result = spawnSync(resolve("node_modules/.bin/pyright"), ["--pythonpath", executable, ...paths], { cwd: dir, encoding: "utf8" });
+      expect(result.stdout.trim().split("\n").filter((line) => / - error: /.test(line)).slice(0, 10), name).toEqual([]);
+      expect(result.stdout, name).toContain("0 errors");
+    }
+  }, 180_000);
 });
