@@ -476,7 +476,9 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
 
   const findings = findingsFrom(runs);
   const finishedAt = Date.now();
-  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadRegistry(defaultRegistryPath()));
+  // `lockstep adapt` writes reviewed mappings into the project; the package copy is the fallback.
+  const projectRegistry = config.sourcePath ? join(dirname(config.sourcePath), ".lockstep", "registry.json") : undefined;
+  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadRegistry(projectRegistry && existsSync(projectRegistry) ? projectRegistry : defaultRegistryPath()));
   const result: AuditResult = {
     name: config.name,
     company: config.company,

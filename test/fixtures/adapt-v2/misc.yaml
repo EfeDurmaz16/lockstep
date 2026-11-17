@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info: { title: Misc, version: 1.0.0 }
+servers: [{ url: https://api.misc.test }]
+paths:
+  /gadgets:
+    get:
+      operationId: listGadgets
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+  /widgets/{id}:
+    get:
+      operationId: getWidget
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /widgets/{id}/archive:
+    post:
+      operationId: archiveWidget
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /reports/{id}:
+    get:
+      operationId: getReport
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }

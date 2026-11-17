@@ -1,0 +1,105 @@
+// Everything adapt writes lives in the customer's project, never inside the installed
+// Lockstep package: a reinstall must not lose a reviewed mapping, and CI must see it.
+//
+//   .lockstep/registry.json            reviewed mappings, keyed by language, package, version
+//   .lockstep/adapt/<id>.md and .json  the mapping table for review
+//   .lockstep/sdks/<ecosystem>/<pkg>/  the SDK install the adapter imports (git-ignored)
+//   adapters/<id>.ts or .py            the adapter audit runs
+//   lockstep.yaml clients[]            the audit entry for the adapter
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { parseDocument } from "yaml";
+import { upsertRegistry, type AdaptPackageEntry } from "../adapt.js";
+import type { CoverageReport, OperationMapping, SdkSurface } from "./types.js";
+
+export function projectRegistryPath(projectRoot: string): string {
+  return join(projectRoot, ".lockstep", "registry.json");
+}
+
+export function sdkInstallDir(projectRoot: string, ecosystem: "npm" | "pypi", pkg: string): string {
+  return join(projectRoot, ".lockstep", "sdks", ecosystem, pkg.replace(/^@/, "").replace(/[^A-Za-z0-9._-]+/g, "__"));
+}
+
+/** Keep SDK installs out of git; keep the registry and reports in. */
+export function ensureLockstepIgnore(projectRoot: string): void {
+  const dir = join(projectRoot, ".lockstep");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, ".gitignore");
+  const want = "sdks/\n";
+  const current = existsSync(path) ? readFileSync(path, "utf8") : "";
+  if (!current.split("\n").includes("sdks/")) writeFileSync(path, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${want}`);
+}
+
+export function clientId(surface: Pick<SdkSurface, "package" | "language">): string {
+  const base = surface.package.replace(/^@/, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return base.endsWith(`-${surface.language}`) ? base : `${base}-${surface.language}`;
+}
+
+export function writeRegistryEntry(path: string, surface: SdkSurface, mappings: OperationMapping[]): string {
+  const entry: AdaptPackageEntry = { package: surface.package, language: surface.language, ...(surface.version ? { version: surface.version } : {}), mappings };
+  // A new run replaces the entry for this exact package and version: merging would keep rows a newer reading dropped.
+  upsertRegistry(path, entry, false);
+  return path;
+}
+
+export function writeReport(projectRoot: string, surface: SdkSurface, coverage: CoverageReport, mappings: OperationMapping[], markdown: string): string[] {
+  const dir = join(projectRoot, ".lockstep", "adapt");
+  mkdirSync(dir, { recursive: true });
+  const id = clientId(surface);
+  const md = join(dir, `${id}.md`);
+  const json = join(dir, `${id}.json`);
+  writeFileSync(md, markdown);
+  writeFileSync(json, `${JSON.stringify({ schema: "lockstep.adapt/v2", coverage, notes: surface.notes, mappings }, null, 2)}\n`);
+  return [md, json];
+}
+
+export interface ClientEntry {
+  id: string;
+  label: string;
+  language: "ts" | "py";
+  path: string;
+  className: string;
+  kind: "published";
+  package: string;
+  version?: string;
+  provenance?: { ecosystem: "local"; artifact: string };
+}
+
+function rel(from: string, to: string): string {
+  const out = relative(from, to).split(sep).join("/");
+  return out.startsWith(".") ? out : `./${out}`;
+}
+
+export function clientEntry(configDir: string, surface: SdkSurface, adapterPath: string, className: string): ClientEntry {
+  return {
+    id: clientId(surface),
+    label: `${surface.package} ${surface.ecosystem}${surface.version ? ` ${surface.version}` : ""} (published, adapted)`,
+    language: surface.language,
+    path: rel(configDir, adapterPath),
+    className,
+    kind: "published",
+    package: surface.package,
+    ...(surface.version ? { version: surface.version } : {}),
+    // Published Python runs isolated and needs to know where its dependencies are.
+    ...(surface.language === "py" && surface.pythonPath ? { provenance: { ecosystem: "local" as const, artifact: rel(configDir, surface.pythonPath) } } : {}),
+  };
+}
+
+/** Add or replace the clients[] entry with the same id. Comments elsewhere in the file survive. */
+export function upsertClientEntry(configPath: string, entry: ClientEntry): "added" | "updated" {
+  const doc = parseDocument(readFileSync(configPath, "utf8"));
+  const current = (doc.toJS() as { clients?: { id?: string }[] } | null)?.clients ?? [];
+  const index = current.findIndex((client) => client.id === entry.id);
+  const next = [...current];
+  if (index >= 0) next[index] = entry;
+  else next.push(entry);
+  doc.set("clients", doc.createNode(next));
+  writeFileSync(configPath, String(doc));
+  return index >= 0 ? "updated" : "added";
+}
+
+export function writeAdapter(path: string, source: string): string {
+  mkdirSync(dirname(resolve(path)), { recursive: true });
+  writeFileSync(path, source);
+  return path;
+}

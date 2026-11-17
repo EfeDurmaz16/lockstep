@@ -1,0 +1,77 @@
+openapi: 3.0.3
+info: { title: Notes, version: 1.0.0 }
+servers: [{ url: https://api.notes.test/v1 }]
+security: [{ key: [] }]
+components:
+  securitySchemes:
+    key: { type: apiKey, in: header, name: X-Api-Key }
+  schemas:
+    Note:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        tags: { type: array, items: { type: string } }
+        status: { type: string, enum: [draft, published] }
+    NoteInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        body: { type: string }
+        tags: { type: array, items: { type: string } }
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: tag, in: query, schema: { type: array, items: { type: string } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Note" } } } } }
+    post:
+      operationId: createNote
+      tags: [notes]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NoteInput" } } } }
+      responses:
+        "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } }
+  /notes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: getNote
+      tags: [notes]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } }
+    patch:
+      operationId: updateNote
+      tags: [notes]
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/NoteInput" } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } }
+    delete:
+      operationId: deleteNote
+      tags: [notes]
+      responses: { "204": { description: gone } }
+  /notes/{id}/attachments:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      operationId: uploadAttachment
+      tags: [notes]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary } }, required: [file] }
+      responses: { "201": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } } }
+  /login:
+    post:
+      operationId: login
+      tags: [auth]
+      security: []
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, required: [username, password], properties: { username: { type: string }, password: { type: string } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { token: { type: string } } } } } } }

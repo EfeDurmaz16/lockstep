@@ -212,6 +212,12 @@ export function lastCommitDate(root: string): string | undefined {
   }
 }
 
+/** The source files extractRoutes reads under `root`, with paths relative to it. */
+export function sourceFiles(root: string, languages?: RouteLanguage[]): { path: string; rel: string; language: RouteLanguage }[] {
+  const wanted = languages ? new Set(languages) : undefined;
+  return selectFiles(listFiles(resolve(root))).filter((file) => !wanted || wanted.has(file.language)).map(({ path, rel, language }) => ({ path, rel, language }));
+}
+
 /** Extract every HTTP call site from the SDK source at `root` (a folder or one file). */
 export function extractRoutes(root: string, options: ScanOptions = {}): RouteExtraction {
   const absolute = resolve(root);

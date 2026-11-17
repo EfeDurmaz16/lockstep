@@ -1,0 +1,192 @@
+// Data shapes for adapt v2: map a published SDK to spec operations by the HTTP route each
+// method sends, then write an adapter that calls that method with zero hand edits.
+//
+// The SDK is read as source (src/routes) and never imported while mapping. The adapter it
+// writes does import the SDK, at audit time, against the base URL audit gives it.
+
+import type { AdaptMapping } from "../adapt.js";
+import type { HttpVerb } from "../routes/types.js";
+
+export type AdaptLanguage = "ts" | "py";
+export type AdaptEcosystem = "npm" | "pypi" | "local";
+
+/** A value read from the SDK method's own parameters: `options.automationId` is { param: 0, path: ["automationId"] }. */
+export interface ParamRef {
+  param: number;
+  path: string[];
+}
+
+export interface MethodParam {
+  name: string;
+  optional: boolean;
+  rest?: boolean;
+  /** Python keyword-only, or a parameter that is only safe to pass by name. */
+  keywordOnly?: boolean;
+}
+
+/** What the SDK sends as the request body, in terms of the method's parameters. */
+export type BodySource =
+  /** The parameter goes on the wire as it is. */
+  | { kind: "param"; ref: ParamRef }
+  /** An object literal (or a helper that returns one) built from parameter fields; `wire` is the key on the wire. */
+  | { kind: "fields"; ref: ParamRef; fields: { wire: string; from: string }[]; rest: boolean }
+  /** Each wire key comes from its own parameter: {"title": title, "body": body}. */
+  | { kind: "params"; fields: { wire: string; param: number }[] }
+  /** Passed through a function the reader could not see into. Keys are sent as given. */
+  | { kind: "opaque"; ref: ParamRef };
+
+export interface RouteBinding {
+  /** One entry per path hole, in path order. undefined: the hole could not be traced to a parameter. */
+  holes: (ParamRef | undefined)[];
+  body?: BodySource;
+  /** The parameter whose keys become the query string. */
+  query?: ParamRef;
+}
+
+export interface SdkRoute {
+  verb: HttpVerb;
+  path: string;
+  shape: string;
+  file: string;
+  line: number;
+  binding: RouteBinding;
+  /** Same-class methods followed to reach this call site: batch.send reaches POST /emails/batch through create. */
+  via: string[];
+}
+
+export interface UnreadSite {
+  file: string;
+  line: number;
+  reason: string;
+  snippet: string;
+}
+
+export interface SdkMethod {
+  /** Call path from the client the adapter constructs: emails.send, contacts.segments.add, list_notes. */
+  path: string;
+  /** Implementing class and method as the source names them: Emails.send. */
+  impl: string;
+  params: MethodParam[];
+  /** Python classmethod or staticmethod called on the class itself (resend.Emails.send). */
+  isStatic?: boolean;
+  isAsync?: boolean;
+  routes: SdkRoute[];
+  /** Call sites inside the method whose route could not be read. */
+  unread: UnreadSite[];
+  /** The property is another property under a second name: Resend sets this.audiences = this.segments. */
+  aliasOf?: string;
+}
+
+/** One argument the adapter passes to the SDK constructor. */
+export type CtorArg =
+  | { kind: "token" }
+  | { kind: "baseUrl" }
+  | { kind: "options"; keys: { token?: string; baseUrl?: string; headers?: string } }
+  | { kind: "none" };
+
+export type SdkEntry =
+  /** Construct a client: new Resend(token, { baseUrl }) or Client(api_key, base_url). */
+  | { kind: "class"; exportName: string; args: CtorArg[]; keywords?: { token?: string; baseUrl?: string } }
+  /** Configure module globals and call resource classes: resend.api_key = token; resend.Emails.send(...). */
+  | { kind: "module"; tokenAttr?: string; baseUrlAttr?: string };
+
+export interface SdkSurface {
+  language: AdaptLanguage;
+  ecosystem: AdaptEcosystem;
+  package: string;
+  version?: string;
+  /** Folder that was read. */
+  root: string;
+  /**
+   * TypeScript: the module file the adapter imports (absolute; written relative to the adapter).
+   * Python: the module name the adapter imports.
+   */
+  importPath: string;
+  /** Python only: the folder that holds the importable package. */
+  pythonPath?: string;
+  entry: SdkEntry;
+  methods: SdkMethod[];
+  extraction: { callSites: number; unparsed: number; ratio: number };
+  notes: string[];
+}
+
+export type MappingEvidence = "route" | "name" | "none";
+
+/** The call the adapter makes for one operation: method path plus how each SDK argument is filled. */
+export interface CallPlan {
+  target: string;
+  isStatic?: boolean;
+  isAsync?: boolean;
+  args: ArgPlan[];
+}
+
+/** How one SDK argument is built from the operation's inputs. */
+export type ArgPlan =
+  /** The value of one spec path parameter. */
+  | { kind: "pathParam"; name: string }
+  /** The request body, keys renamed from wire to SDK spelling. */
+  | { kind: "body"; renames: Record<string, string> }
+  /** The query object. */
+  | { kind: "query" }
+  /** An object: some keys from path params, then body or query keys merged in. */
+  | { kind: "object"; fromPath: Record<string, string>; merge?: "body" | "query"; renames?: Record<string, string>; at?: string }
+  /** Not passed (trailing request options). */
+  | { kind: "omit" }
+  /** Python: pass as a keyword argument; the value plan is nested. */
+  | { kind: "keyword"; name: string; value: ArgPlan | { kind: "bodyField"; field: string } | { kind: "queryField"; field: string } };
+
+/**
+ * One spec operation and the SDK method that serves it. Extends the v1 registry row so audit
+ * and trust keep reading it: `target` and `confidence` mean what they meant before.
+ */
+export interface OperationMapping extends AdaptMapping {
+  evidence: MappingEvidence;
+  /** Why this confidence, in words a reviewer can check. */
+  reasons: string[];
+  /** file:line of the call site the route was read from. */
+  sites?: string[];
+  /** Other SDK methods that send the same route. */
+  alternatives?: string[];
+  /** Absent when the adapter cannot build the call; the adapter then throws for this operation. */
+  call?: CallPlan;
+  /**
+   * Set on a missing operation when a method's name and verb fit but it sends another route
+   * (createShipment sends POST /v1/shipment, the spec says /v1/shipments). The operation stays
+   * uncovered; the adapter still calls the method, so audit observes the divergence on the wire.
+   */
+  drift?: { target: string; sends: string; site: string };
+}
+
+export interface SdkOnlyRoute {
+  method: string;
+  verb: HttpVerb;
+  path: string;
+  site: string;
+}
+
+export interface CoverageReport {
+  package: string;
+  language: AdaptLanguage;
+  ecosystem: AdaptEcosystem;
+  version?: string;
+  total: number;
+  /** Mapped by the route the SDK sends. */
+  byRoute: number;
+  /** Mapped by name only, because the method's route could not be read. Unverified. */
+  byName: number;
+  /** In the spec, and no SDK method sends the route or carries a matching name. */
+  missing: { operationId: string; method: string; path: string }[];
+  /** Routes the SDK sends that the spec does not declare. */
+  sdkOnly: SdkOnlyRoute[];
+  high: number;
+  medium: number;
+  low: number;
+  /** Operations whose adapter call could not be planned. */
+  unplanned: string[];
+}
+
+export interface AdaptRun {
+  surface: SdkSurface;
+  mappings: OperationMapping[];
+  coverage: CoverageReport;
+}

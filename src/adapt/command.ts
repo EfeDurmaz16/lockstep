@@ -1,0 +1,320 @@
+// `lockstep adapt`: map published SDKs to the spec by the routes they send, write runnable
+// adapters, and record the result in the project. src/cli.ts only parses flags and calls this.
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import ts from "typescript";
+import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
+import { declarationPathsForPackage } from "../adapt-declarations.js";
+import type { ApiIR } from "../ir.js";
+import { mapSurface } from "./map.js";
+import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";
+import { readJsSurface } from "./read-js.js";
+import { readPySurface } from "./read-py.js";
+import { coverageOf, formatCoverageMarkdown, formatCoverageText } from "./report.js";
+import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
+import type { AdaptEcosystem, AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
+
+export class AdaptUsageError extends Error {}
+
+export interface AdaptTarget {
+  language: AdaptLanguage;
+  ecosystem: AdaptEcosystem;
+  /** Package name for npm and PyPI, a label for a local folder. */
+  package: string;
+  /** Local folder or file to read instead of installing. */
+  fromDir?: string;
+}
+
+const LANGUAGES: Record<string, AdaptLanguage> = { ts: "ts", typescript: "ts", js: "ts", javascript: "ts", py: "py", python: "py" };
+
+export function parseAdaptLanguage(flag: string | undefined): AdaptLanguage | undefined {
+  if (flag === undefined) return undefined;
+  const language = LANGUAGES[flag.toLowerCase()];
+  if (!language) throw new AdaptUsageError(`--language ${flag}: adapt reads ts, js and py SDKs. Go, Ruby, PHP and Java SDKs can be compared with lockstep fleet.`);
+  return language;
+}
+
+function detectLocalLanguage(dir: string): AdaptLanguage | undefined {
+  const absolute = resolve(dir);
+  if (statSync(absolute).isFile()) return /\.py$/.test(absolute) ? "py" : /\.[cm]?[jt]sx?$/.test(absolute) ? "ts" : undefined;
+  if (existsSync(join(absolute, "package.json"))) return "ts";
+  if (["pyproject.toml", "setup.py", "setup.cfg", "__init__.py"].some((name) => existsSync(join(absolute, name)))) return "py";
+  const names = readdirSync(absolute);
+  if (names.some((name) => name.endsWith(".py"))) return "py";
+  if (names.some((name) => /\.[cm]?[jt]s$/.test(name))) return "ts";
+  return undefined;
+}
+
+/**
+ * Turn positionals into targets. `resend` means npm and PyPI both unless --language narrows it;
+ * `npm:resend` and `pypi:resend` name one registry. A bare name is never sent to the wrong
+ * registry by guessing from its spelling.
+ */
+export function adaptTargets(positionals: string[], options: { language?: AdaptLanguage; fromDir?: string }): AdaptTarget[] {
+  if (options.fromDir) {
+    const language = options.language ?? detectLocalLanguage(options.fromDir);
+    if (!language) throw new AdaptUsageError(`${options.fromDir}: no TypeScript, JavaScript or Python source found. Pass --language.`);
+    return [{ language, ecosystem: "local", package: positionals[0] ?? basename(resolve(options.fromDir)), fromDir: options.fromDir }];
+  }
+  if (!positionals.length) throw new AdaptUsageError("adapt needs a package: lockstep adapt resend, adapt npm:resend pypi:resend, or --from-dir ./sdk");
+  const out: AdaptTarget[] = [];
+  for (const raw of positionals) {
+    refuseRemotePackage(raw);
+    const scheme = /^(npm|pypi):(.+)$/.exec(raw);
+    if (scheme) {
+      const language: AdaptLanguage = scheme[1] === "npm" ? "ts" : "py";
+      if (options.language && options.language !== language) throw new AdaptUsageError(`${raw} is a ${scheme[1]} package but --language is ${options.language}`);
+      out.push({ language, ecosystem: scheme[1] as "npm" | "pypi", package: scheme[2]! });
+      continue;
+    }
+    if (options.language !== "py") out.push({ language: "ts", ecosystem: "npm", package: raw });
+    if (options.language !== "ts" && !raw.startsWith("@")) out.push({ language: "py", ecosystem: "pypi", package: raw });
+  }
+  return out;
+}
+
+function packageJson(dir: string): Record<string, unknown> | undefined {
+  try {
+    return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The ESM (or CommonJS) entry a consumer imports: exports["."] import, then module, then main. */
+export function jsEntryFile(dir: string): string | undefined {
+  const meta = packageJson(dir);
+  const pick = (value: unknown): string | undefined => {
+    if (typeof value === "string") return value;
+    if (value && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      for (const key of ["import", "node", "default", "require"]) {
+        const found = pick(record[key]);
+        if (found && !/\.d\.[cm]?ts$/.test(found)) return found;
+      }
+    }
+    return undefined;
+  };
+  const exportsField = meta?.exports;
+  const root = exportsField && typeof exportsField === "object" && !Array.isArray(exportsField) && "." in (exportsField as Record<string, unknown>) ? (exportsField as Record<string, unknown>)["."] : exportsField;
+  const candidates = [pick(root), typeof meta?.module === "string" ? meta.module : undefined, typeof meta?.main === "string" ? meta.main : undefined, "index.mjs", "index.js"];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const path = resolve(dir, candidate);
+    if (existsSync(path) && statSync(path).isFile()) return path;
+  }
+  return undefined;
+}
+
+/** A single TypeScript file cannot be imported by node as is; compile it next to the SDK install. */
+function compiledLocalTs(projectRoot: string, id: string, file: string): string {
+  const out = join(projectRoot, ".lockstep", "sdks", "local", id, `${basename(file, extname(file))}.mjs`);
+  mkdirSync(dirname(out), { recursive: true });
+  const js = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }, fileName: file }).outputText;
+  writeFileSync(out, js);
+  return out;
+}
+
+/** The import package inside a pip --target folder: top_level.txt, else a folder named like the distribution. */
+function pythonPackageDir(target: string, pkg: string): string | undefined {
+  const want = pkg.toLowerCase().replace(/[-_.]+/g, "_");
+  for (const name of readdirSync(target)) {
+    if (!name.endsWith(".dist-info")) continue;
+    if (name.slice(0, name.lastIndexOf("-")).toLowerCase().replace(/[-_.]+/g, "_") !== want) continue;
+    const top = join(target, name, "top_level.txt");
+    if (existsSync(top)) {
+      const first = readFileSync(top, "utf8").split("\n").map((line) => line.trim()).find(Boolean);
+      if (first && existsSync(join(target, first))) return join(target, first);
+    }
+    const record = join(target, name, "RECORD");
+    if (existsSync(record)) {
+      const roots = readFileSync(record, "utf8").split("\n").map((line) => line.split(",")[0]?.split("/")[0] ?? "").filter((root) => root && !root.endsWith(".dist-info") && existsSync(join(target, root, "__init__.py")));
+      if (roots[0]) return join(target, roots[0]);
+    }
+  }
+  return existsSync(join(target, want, "__init__.py")) ? join(target, want) : undefined;
+}
+
+interface Located {
+  surface: SdkSurface;
+}
+
+function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string }): Located {
+  if (target.language === "ts") {
+    let dir: string;
+    let version: string | undefined;
+    if (target.fromDir) {
+      dir = resolve(target.fromDir);
+      const meta = statSync(dir).isDirectory() ? packageJson(dir) : undefined;
+      version = typeof meta?.version === "string" ? meta.version : undefined;
+    } else {
+      const sandbox = options.sandbox ? resolve(options.sandbox) : sdkInstallDir(projectRoot, "npm", target.package);
+      rmSync(sandbox, { recursive: true, force: true });
+      installPublished(target.package, "ts", sandbox);
+      dir = join(sandbox, "node_modules", ...target.package.split("/"));
+      version = installedPackageVersion(sandbox, target.package, "ts");
+    }
+    let declared: Set<string> | undefined;
+    try {
+      declared = statSync(dir).isDirectory() ? new Set(declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir)))) : undefined;
+    } catch {
+      declared = undefined;
+    }
+    const read = readJsSurface(dir, { ...(options.exportName ? { exportName: options.exportName } : {}), ...(declared ? { declared } : {}) });
+    // A package's declared entry; for a loose folder, the file that declares the client class.
+    const entryFile = statSync(dir).isFile() ? dir : jsEntryFile(dir) ?? (read.classFile ? join(dir, read.classFile) : undefined);
+    const notes = [...read.notes];
+    let importPath = entryFile ?? join(dir, "index.js");
+    if (!entryFile) notes.push("No entry file was found; the adapter imports index.js.");
+    if (/\.(ts|mts|cts)$/.test(importPath)) {
+      if (statSync(dir).isFile() || readdirSync(dirname(importPath)).filter((name) => /\.(ts|mts|cts)$/.test(name) && !/\.d\.[cm]?ts$/.test(name)).length === 1) {
+        importPath = compiledLocalTs(projectRoot, `${clientId({ package: target.package, language: "ts" })}`, importPath);
+      } else {
+        notes.push("The entry is TypeScript spread over several files; build the package and point --from-dir at it so the adapter can import JavaScript.");
+      }
+    }
+    return {
+      surface: {
+        language: "ts",
+        ecosystem: target.ecosystem,
+        package: target.fromDir ? (packageJson(dir)?.name as string | undefined) ?? target.package : target.package,
+        ...(version ? { version } : {}),
+        root: dir,
+        importPath,
+        entry: read.entry,
+        methods: read.methods,
+        extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
+        notes,
+      },
+    };
+  }
+  let dir: string;
+  let version: string | undefined;
+  if (target.fromDir) {
+    dir = resolve(target.fromDir);
+  } else {
+    const sandbox = options.sandbox ? resolve(options.sandbox) : sdkInstallDir(projectRoot, "pypi", target.package);
+    rmSync(sandbox, { recursive: true, force: true });
+    installPublished(target.package, "py", sandbox);
+    version = installedPackageVersion(sandbox, target.package, "py");
+    const found = pythonPackageDir(sandbox, target.package);
+    if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
+    dir = found;
+  }
+  const read = readPySurface(dir);
+  return {
+    surface: {
+      language: "py",
+      ecosystem: target.ecosystem,
+      package: target.package,
+      ...(version ? { version } : {}),
+      root: dir,
+      importPath: read.module,
+      pythonPath: read.pythonPath,
+      entry: read.entry,
+      methods: read.methods,
+      extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
+      notes: read.notes,
+    },
+  };
+}
+
+export interface AdaptArgs {
+  ir: ApiIR;
+  positionals: string[];
+  language?: string;
+  fromDir?: string;
+  /** Where .lockstep/ and adapters/ go: the folder of lockstep.yaml, or the working folder. */
+  projectRoot: string;
+  /** lockstep.yaml to add the clients entry to. */
+  configPath?: string;
+  /** Adapter file (one target) or folder. */
+  out?: string;
+  registry?: string;
+  sandbox?: string;
+  className?: string;
+  exportName?: string;
+  versionFlag?: string;
+  json?: boolean;
+}
+
+export interface AdaptResult {
+  exitCode: 0 | 1 | 2;
+  stdout: string;
+  stderr: string;
+  runs: AdaptRun[];
+}
+
+function isMissingPackage(error: unknown): boolean {
+  return error instanceof Error && /not on the registry/.test(error.message);
+}
+
+/** Map, write and record one SDK. Exposed for tests that read a fixture instead of installing. */
+export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkSurface, single: boolean): { run: AdaptRun; wrote: string[] } {
+  const mappings = mapSurface(args.ir, surface);
+  const coverage = coverageOf(args.ir, surface, mappings);
+  const id = clientId(surface);
+  const className = args.className ?? adapterClassName(surface);
+  const ext = surface.language === "ts" ? ".ts" : ".py";
+  const outPath = args.out && (single && extname(args.out) === ext) ? resolve(args.out) : join(resolve(args.out ?? join(args.projectRoot, "adapters")), `${id.replace(/-/g, "_")}${ext}`);
+  const importPath = surface.language === "ts" ? (() => {
+    const relativePath = relative(dirname(outPath), surface.importPath).split(sep).join("/");
+    return relativePath.startsWith(".") ? relativePath : `./${relativePath}`;
+  })() : surface.importPath;
+  const source = surface.language === "ts"
+    ? emitTypescriptAdapter(args.ir, surface, mappings, importPath, className)
+    : emitPythonAdapter(args.ir, surface, mappings, className);
+  const wrote: string[] = [writeAdapter(outPath, source)];
+  ensureLockstepIgnore(args.projectRoot);
+  wrote.push(writeRegistryEntry(args.registry ?? projectRegistryPath(args.projectRoot), surface, mappings));
+  wrote.push(...writeReport(args.projectRoot, surface, coverage, mappings, formatCoverageMarkdown(coverage, mappings, surface)));
+  if (args.configPath && existsSync(args.configPath)) {
+    const action = upsertClientEntry(args.configPath, clientEntry(dirname(args.configPath), surface, outPath, className));
+    wrote.push(`${args.configPath} (clients: ${action} ${id})`);
+  }
+  return { run: { surface, mappings, coverage }, wrote };
+}
+
+export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
+  let targets: AdaptTarget[];
+  try {
+    targets = adaptTargets(args.positionals, { language: parseAdaptLanguage(args.language), ...(args.fromDir ? { fromDir: args.fromDir } : {}) });
+  } catch (error) {
+    if (error instanceof AdaptUsageError) return { exitCode: 2, stdout: "", stderr: `${error.message}\n`, runs: [] };
+    throw error;
+  }
+  const runs: AdaptRun[] = [];
+  const out: string[] = [];
+  const errors: string[] = [];
+  const single = targets.length === 1;
+  for (const target of targets) {
+    let located: Located;
+    try {
+      located = locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // `adapt resend` asks both registries; a package that is only on one is not an error.
+      if (!single && isMissingPackage(error)) {
+        out.push(`adapt ${target.package}: not on ${target.ecosystem === "npm" ? "npm" : "PyPI"}, skipped`);
+        continue;
+      }
+      errors.push(`adapt ${target.package} (${target.ecosystem}): ${message}`);
+      continue;
+    }
+    if (!located.surface.version && args.versionFlag) located.surface.version = args.versionFlag;
+    if (located.surface.methods.length === 0) {
+      errors.push(`adapt ${target.package} (${target.ecosystem}): no client methods with HTTP calls were found. ${located.surface.notes.join(" ")}`.trim());
+      continue;
+    }
+    const { run, wrote } = adaptSurface(args, located.surface, single);
+    runs.push(run);
+    out.push(formatCoverageText(run.coverage, run.mappings, wrote).trimEnd());
+    if (!located.surface.version && located.surface.ecosystem !== "local") {
+      errors.push(`${located.surface.package}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.`);
+    }
+  }
+  const stdout = args.json
+    ? `${JSON.stringify(runs.map((run) => ({ coverage: run.coverage, notes: run.surface.notes, mappings: run.mappings })), null, 2)}\n`
+    : out.length ? `${out.join("\n\n")}\n` : "";
+  return { exitCode: runs.length ? 0 : 2, stdout, stderr: errors.length ? `${errors.join("\n")}\n` : "", runs };
+}
