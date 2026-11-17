@@ -252,6 +252,8 @@ describe("every relative link and anchor in the shipped docs resolves", () => {
     { name: "openai-pagers", text: fixture("openai-pagers.json") },
     { name: "vercel-constraints", text: fixture("vercel-constraints.json") },
     { name: "polar-slice", text: readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8") },
+    // text_to_speech and textToSpeech slug to one file name; each needs its own page.
+    { name: "elevenlabs-tts", text: fixture("elevenlabs-tts.json") },
   ];
   for (const { name, text } of cases) {
     it(name, () => {
@@ -330,5 +332,16 @@ describe("a write with nothing required still documents one field", () => {
     expect(thread).toEqual({ messages: [{ role: "user", content: "Hello, world!" }] });
     const agent = calls.find(({ op }) => op.id === "updateAgent")!.call.args.body;
     expect(Object.keys(agent as Record<string, unknown>)).toEqual(["name"]);
+  });
+});
+
+describe("two namespaces that slug alike keep separate reference pages", () => {
+  it("writes text_to_speech and textToSpeech to different files", () => {
+    const text = fixture("elevenlabs-tts.json");
+    const files = generateSurfaces(parseOpenApi("elevenlabs-tts", text), { specText: text }).files;
+    const pages = Object.keys(files).filter((path) => path.startsWith("reference/"));
+    expect(pages).toHaveLength(2);
+    expect(files["reference/text-to-speech.md"]).toContain("# text_to_speech");
+    expect(files["reference/text-to-speech-2.md"]).toContain("# textToSpeech");
   });
 });

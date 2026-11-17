@@ -56,6 +56,8 @@ export interface KitDocsInput {
   readonly mode: KitMcpMode;
   readonly mcpCap: number;
   readonly hints?: ExampleHints;
+  /** Reference page per namespace; filled by renderKitDocs so every link agrees. */
+  readonly pages?: ReadonlyMap<string, string>;
   /** The single code-mode skill folder when the API is too large for one skill per namespace. */
   readonly codeModeSkill?: string;
   /** `naming.errors` from lockstep.yaml: generated class name -> customer name. */
@@ -853,6 +855,34 @@ export function referencePath(namespace: string): string {
   return `reference/${skillName(namespace)}.md`;
 }
 
+/**
+ * One reference page per namespace. Two namespaces that slug alike (ElevenLabs has
+ * `text_to_speech` and `textToSpeech`) would otherwise write the same file, and
+ * the second page would silently replace the first.
+ */
+export function referencePaths(namespaceNames: readonly string[]): Map<string, string> {
+  const used = new Set<string>();
+  const out = new Map<string, string>();
+  for (const name of namespaceNames) {
+    const base = skillName(name);
+    let slug = base;
+    for (let index = 2; used.has(slug); index += 1) slug = `${base}-${index}`;
+    used.add(slug);
+    out.set(name, `reference/${slug}.md`);
+  }
+  return out;
+}
+
+/** The page a namespace's reference lives on, collision-free across the kit. */
+function pagePath(input: KitDocsInput, namespace: string): string {
+  return input.pages?.get(namespace) ?? referencePath(namespace);
+}
+
+/** The input with its reference page map, computed once from the namespaces. */
+function withPages(input: KitDocsInput): KitDocsInput {
+  return input.pages ? input : { ...input, pages: referencePaths(namespaces(input).map((group) => group.name)) };
+}
+
 function referenceSection(input: KitDocsInput): string[] {
   const groups = namespaces(input);
   return [
@@ -865,7 +895,7 @@ function referenceSection(input: KitDocsInput): string[] {
     ...groups.map((group) => {
       const methods = group.rows.map((row) => row.plan.semantic.ts.method);
       const shown = methods.slice(0, 12).map((name) => `\`${name}\``).join(", ");
-      return `| [\`${group.name}\`](${referencePath(group.name)}) | ${shown}${methods.length > 12 ? `, and ${methods.length - 12} more` : ""} |`;
+      return `| [\`${group.name}\`](${pagePath(input, group.name)}) | ${shown}${methods.length > 12 ? `, and ${methods.length - 12} more` : ""} |`;
     }),
     "",
   ];
@@ -895,7 +925,8 @@ function omittedSection(input: KitDocsInput): string[] {
   ];
 }
 
-export function renderReadme(input: KitDocsInput): string {
+export function renderReadme(rawInput: KitDocsInput): string {
+  const input = withPages(rawInput);
   const brand = kitBrand(input.api);
   const runnableWrite = primaryWrite(input);
   const read = primaryRead(input, runnableWrite?.resource);
@@ -1117,7 +1148,7 @@ function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
   for (const group of groups) {
     lines.push(`## ${group.name}`, "", "| Method | HTTP | Summary |", "| --- | --- | --- |");
     for (const { op, plan } of group.rows) {
-      lines.push(`| [\`${plan.semantic.ts.method}\`](${referencePath(group.name)}#${headingAnchor(plan.semantic.ts.method)}) | \`${op.method.toUpperCase()} ${op.path}\` | ${cell(op.summary)} |`);
+      lines.push(`| [\`${plan.semantic.ts.method}\`](${pagePath(input, group.name)}#${headingAnchor(plan.semantic.ts.method)}) | \`${op.method.toUpperCase()} ${op.path}\` | ${cell(op.summary)} |`);
     }
     lines.push("");
   }
@@ -1228,7 +1259,7 @@ function renderSkill(input: KitDocsInput, group: NamespaceGroup, dir: string): s
     lines.push("", "Example:", "", "```sh", cliLine(input.names.npmBin, example.call.cli, hasAuth(input.api) ? { apiKeyEnv: brand.apiKeyEnv } : {}), "```");
     lines.push("", "Same call in TypeScript:", "", "```ts", `const result = await ${example.call.ts};`, "```");
   }
-  lines.push("", `Full parameters: \`${referencePath(group.name)}\`.`, "Do not invent identifiers. If a required path parameter is missing, ask.", "");
+  lines.push("", `Full parameters: \`${pagePath(input, group.name)}\`.`, "Do not invent identifiers. If a required path parameter is missing, ask.", "");
   return `${renderSkillFrontmatter({ name: dir, description: skillDescription(input, group) })}\n${lines.join("\n")}`;
 }
 
@@ -1277,7 +1308,8 @@ export function skillDir(api: ApiIR, namespace: string): string {
   return skillName(`${kitBrand(api).envPrefix}-${namespace}`);
 }
 
-export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number): KitDocsOutput {
+export function renderKitDocs(rawInput: KitDocsInput, skillPerResourceMax: number): KitDocsOutput {
+  const input = withPages(rawInput);
   const groups = namespaces(input);
   const files: Record<string, string> = {};
   const examples: DocExample[] = [];
@@ -1286,7 +1318,7 @@ export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number):
   const pages: Array<{ path: string; title: string; notes: string; text: string }> = [];
   for (const group of groups) {
     const { page, examples: shown } = referencePage(input, group);
-    const path = referencePath(group.name);
+    const path = pagePath(input, group.name);
     files[path] = page;
     examples.push(...shown);
     pages.push({ path, title: group.name, notes: `${group.rows.length} method${group.rows.length === 1 ? "" : "s"}: ${group.rows.slice(0, 8).map((row) => row.plan.semantic.ts.method).join(", ")}${group.rows.length > 8 ? ", ..." : ""}`, text: page });
