@@ -1,13 +1,13 @@
 // Markdown and single-file HTML renderings of a FleetReport. The HTML has no
 // scripts, no external requests and no images, so it can be mailed or attached.
-import type { Evidence, Finding, FleetReport, MatrixRow, Severity, Surface } from "./fleet.js";
+import { evidenceLocation, type Evidence, type Finding, type FleetReport, type MatrixRow, type Severity, type Surface } from "./fleet.js";
 
 function dateOnly(iso: string | undefined): string {
   return iso ? iso.slice(0, 10) : "";
 }
 
 function evidenceText(evidence: Evidence, labels: Map<string, string>): string {
-  const where = evidence.line > 0 ? `${evidence.file}:${evidence.line}` : evidence.file;
+  const where = evidenceLocation(evidence);
   return `${labels.get(evidence.surface) ?? evidence.surface}: ${where}${evidence.where ? ` (${evidence.where})` : ""}`;
 }
 
@@ -145,7 +145,7 @@ footer{margin-top:48px;color:var(--ink3);font-size:13px}
 function findingHtml(finding: Finding, labels: Map<string, string>): string {
   const evidence = finding.evidence.length
     ? `<details><summary>Evidence (${finding.evidence.length})</summary><ul>${finding.evidence
-        .map((item) => `<li><b>${esc(labels.get(item.surface) ?? item.surface)}</b> <code>${esc(item.line > 0 ? `${item.file}:${item.line}` : item.file)}</code>${item.where ? ` ${esc(item.where.slice(0, 140))}` : ""}</li>`)
+        .map((item) => `<li><b>${esc(labels.get(item.surface) ?? item.surface)}</b> <code>${esc(evidenceLocation(item))}</code>${item.where ? ` ${esc(item.where.slice(0, 140))}` : ""}</li>`)
         .join("")}</ul></details>`
     : "";
   const operations = finding.operations.length > 1 ? `<details><summary>Operations (${finding.operations.length})</summary><ul>${finding.operations.map((shape) => `<li><code>${esc(shape)}</code></li>`).join("")}</ul></details>` : "";
@@ -178,7 +178,7 @@ export function renderHtml(report: FleetReport): string {
           const cell = row.cells[surface.id];
           if (!cell?.present) return `<td class="cell miss">missing</td>`;
           const first = cell.evidence[0];
-          const title = first ? `${first.file}${first.line > 0 ? `:${first.line}` : ""}` : "";
+          const title = first ? evidenceLocation(first) : "";
           return `<td class="cell has" title="${esc(title)}"><span aria-label="present">&#9679;</span></td>`;
         })
         .join("");

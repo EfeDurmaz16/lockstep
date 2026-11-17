@@ -15,6 +15,16 @@ export interface Evidence {
   line: number;
   /** SDK method, or the docs snippet. */
   where?: string;
+  /** Docs only: the nearest heading or id, used instead of the line in HTML. */
+  anchor?: string;
+  /** Docs only: the endpoint was read from the middle of a sentence, not a sample, heading or table. */
+  prose?: boolean;
+}
+
+/** file:line, or file and its anchor for HTML docs, where a minified page puts everything on one line. */
+export function evidenceLocation(evidence: Pick<Evidence, "file" | "line" | "anchor">): string {
+  if (evidence.anchor) return `${evidence.file} ${evidence.anchor}`;
+  return evidence.line > 0 ? `${evidence.file}:${evidence.line}` : evidence.file;
 }
 
 export interface Surface {
@@ -142,6 +152,8 @@ export interface SurfaceRoute {
   file: string;
   line: number;
   where?: string;
+  anchor?: string;
+  prose?: boolean;
 }
 
 export function surfaceFromExtraction(id: string, extraction: RouteExtraction, release?: ReleaseInfo): SurfaceInput {
@@ -189,6 +201,8 @@ export function surfaceFromDocs(docs: DocsExtraction): SurfaceInput {
         file: endpoint.file,
         line: endpoint.line,
         where: endpoint.snippet,
+        ...(endpoint.anchor ? { anchor: endpoint.anchor } : {}),
+        ...(endpoint.context === "prose" ? { prose: true } : {}),
       })),
   };
 }
@@ -354,7 +368,7 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
         cells[surface.id] = {
           present: true,
           path: list[0]!.path,
-          evidence: list.map((route) => ({ surface: surface.id, file: route.file, line: route.line, ...(route.where ? { where: route.where } : {}) })),
+          evidence: list.map((route) => ({ surface: surface.id, file: route.file, line: route.line, ...(route.where ? { where: route.where } : {}), ...(route.anchor ? { anchor: route.anchor } : {}), ...(route.prose ? { prose: true } : {}) })),
           query: [...new Set(list.flatMap((route) => route.query))],
           body: [...new Set(list.flatMap((route) => route.body))],
           paramsKnown: list.every((route) => route.paramsKnown),
@@ -389,11 +403,16 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     if (others.length === 0) continue;
     consumed.add(row.shape);
     const onlyDocs = offenders.every((id) => byId.get(id)!.kind === "docs");
+    // Say how many routes of each offender carry the prefix, counted, not assumed.
+    const carrying = offenders.map((id) => ({ id, count: judgedRows.filter((other) => other.presentIn.includes(id) && (other.shape.split(" ")[1] ?? "").startsWith(`/${first}/`)).length }));
+    const prefixCount = carrying.every((entry) => entry.count === 1)
+      ? `It is the only route of ${listLabels(offenders.map(label))} that carries that prefix`
+      : `${listLabels(carrying.map((entry) => `${label(entry.id)} carries it on ${entry.count} route(s)`))}`;
     findings.push({
       kind: "prefix-drift",
       severity: onlyDocs ? "low" : "high",
       title: `${listLabels(offenders.map(label))} ${offenders.length > 1 ? "use" : "uses"} ${row.verb} ${row.path}; ${listLabels(others.map(label))} ${others.length > 1 ? "use" : "uses"} ${twin.path}`,
-      detail: `The same operation is written with and without the /${first} prefix. No other route of ${listLabels(offenders.map(label))} carries that prefix, so one of the two URLs is likely wrong for the configured base URL.`,
+      detail: `The same operation is written with and without the /${first} prefix. ${prefixCount}, so one of the two URLs is likely wrong for the configured base URL.`,
       operations: [row.shape, twin.shape],
       surfaces: offenders,
       evidence: [...offenders.flatMap((id) => row.cells[id]!.evidence), ...others.flatMap((id) => twin.cells[id]!.evidence.slice(0, 1))],
@@ -470,7 +489,9 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     const sdkMissing = sdks.filter((sdk) => row.missingIn.includes(sdk.id)).map((sdk) => sdk.id);
     const inReference = referenceIds.some((id) => row.presentIn.includes(id));
     if (reference !== "majority") {
-      if (inReference && sdkMissing.length > 0) put("missing-in-sdk", sdkPresent.length === 0 ? "high" : "medium", row, sdkMissing);
+      // A route the docs only mention in a sentence ("We removed GET /legacy/users") is weak evidence.
+      const onlyProse = reference === "docs" && referenceIds.every((id) => !row.cells[id]?.present || row.cells[id]!.evidence.every((item) => item.prose));
+      if (inReference && sdkMissing.length > 0) put("missing-in-sdk", onlyProse ? "low" : sdkPresent.length === 0 ? "high" : "medium", row, sdkMissing);
       else if (!inReference && sdkPresent.length > 0) {
         if (sdkPresent.length >= 2 || sdks.length === 1) put("undocumented", docsCoverage < 0.3 ? "low" : "medium", row, sdkPresent);
         else put("sdk-only", "low", row, sdkPresent);

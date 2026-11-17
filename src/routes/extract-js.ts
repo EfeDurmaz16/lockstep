@@ -264,8 +264,9 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return pathOf(node.expression, depth + 1, env);
     if (ts.isAwaitExpression(node)) return pathOf(node.expression, depth + 1, env);
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-    // Stainless (openai, anthropic): path`/models/${model}` encodes each hole and is otherwise the template.
-    if (ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && /^(path|url|urlPath|encodePath)$/i.test(node.tag.text)) return pathOf(node.template, depth + 1, env);
+    // Stainless SDKs (openai, anthropic) build every path with a tag: path`/files/${fileID}`, or
+    // (0, path_1.path)`...` in CommonJS builds. The tag only encodes the holes; the template is the path.
+    if (ts.isTaggedTemplateExpression(node)) return pathOf(node.template, depth + 1, env);
     if (ts.isTemplateExpression(node)) {
       let out = node.head.text;
       for (const span of node.templateSpans) {
@@ -467,6 +468,14 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
                 verbLoose = false;
               }
             }
+          }
+        }
+        // fetch(url) and fetch(url, { headers }) send GET: the Fetch standard's default method, not a
+        // guess. Only when the init is absent or a literal with no method and no spread.
+        if (!verbLiteral && callee === "fetch" && ts.isCallExpression(node) && (receiver === undefined || /^(globalThis|window|self|this)$/.test(receiver))) {
+          const initArg = args[1];
+          if (initArg === undefined || (ts.isObjectLiteralExpression(initArg) && initArg.properties.every((property) => !ts.isSpreadAssignment(property) && property.name?.getText(source).replace(/['"]/g, "") !== "method"))) {
+            verbLiteral = "GET";
           }
         }
         // The path is the first argument that reduces to a template. An object argument with a

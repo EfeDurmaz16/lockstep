@@ -20,9 +20,19 @@ export interface DocumentedEndpoint {
   /** The text the endpoint was read from, trimmed. */
   snippet: string;
   notation: "verb-path" | "curl";
+  /**
+   * Where the text sat. "prose" is a verb and path in the middle of a sentence ("We removed GET
+   * /legacy/users" in a changelog): weaker evidence than a code sample, a heading or a table row.
+   */
+  context: DocContext;
+  /** In HTML, the nearest preceding heading ("Create a user") or id (#create-user): minified pages put everything on one line. */
+  anchor?: string;
   /** Host named by the sample, when it had one. */
   host?: string;
 }
+
+/** "block": the endpoint opens its own line or element (a div, a list-free line), not a sentence. */
+export type DocContext = "code" | "heading" | "table" | "list" | "block" | "prose";
 
 export interface DocsExtraction {
   source: string;
@@ -35,16 +45,40 @@ export interface DocsExtraction {
 const DOC_EXTENSIONS = new Set([".md", ".mdx", ".markdown", ".html", ".htm", ".txt", ".rst", ".adoc"]);
 const AUTH_PARAMS = /^(api_?key|key|token|access_?token|auth|signature|sig)$/i;
 
+const ENTITIES: Record<string, string> = {
+  "&quot;": '"', "&#39;": "'", "&#039;": "'", "&apos;": "'", "&lt;": "<", "&gt;": ">", "&#123;": "{", "&lbrace;": "{",
+  "&#x7b;": "{", "&#125;": "}", "&rbrace;": "}", "&#x7d;": "}", "&nbsp;": " ", "&amp;": "&",
+};
+const ENTITY = /&(?:quot|#0?39|apos|lt|gt|#123|lbrace|#x7b|#125|rbrace|#x7d|nbsp|amp);/gi;
+
 function decodeEntities(text: string): string {
+  return decodeMapped(text).text;
+}
+
+/** Decode entities in one pass, keeping for every output character the offset it came from. */
+function decodeMapped(text: string): { text: string; from: number[] } {
+  let out = "";
+  const from: number[] = [];
+  let last = 0;
+  for (const match of text.matchAll(ENTITY)) {
+    for (let index = last; index < match.index; index += 1) from.push(index);
+    out += text.slice(last, match.index) + (ENTITIES[match[0].toLowerCase()] ?? match[0]);
+    from.push(match.index);
+    last = match.index + match[0].length;
+  }
+  for (let index = last; index < text.length; index += 1) from.push(index);
+  return { text: out + text.slice(last), from };
+}
+
+/** Credentials in a sample are never carried into a report: tokens, keys, basic auth, signed URLs. */
+export function redactSecrets(text: string): string {
   return text
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#123;|&lbrace;|&#x7b;/gi, "{")
-    .replace(/&#125;|&rbrace;|&#x7d;/gi, "}")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&");
+    .replace(/((?:-H|--header)[=\s]+["']?\s*(?:authorization|x-api-key|api-key|x-auth-token|cookie)\s*:\s*)(?:(bearer|basic|token)\s+)?[^"'\s]+/gi, (_all, head: string, scheme?: string) => `${head}${scheme ? `${scheme} ` : ""}REDACTED`)
+    .replace(/((?:-u|--user)[=\s]+["']?)[^"'\s]+/g, "$1REDACTED")
+    .replace(/\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 REDACTED")
+    .replace(/([?&](?:api_?key|key|token|access_?token|auth|signature|sig|secret|password)=)[^&\s"'#]+/gi, "$1REDACTED")
+    .replace(/(https?:\/\/)[^/\s:@"']+:[^/\s@"']+@/gi, "$1REDACTED@")
+    .replace(/\b(sk|pk|rk)_(live|test)_[A-Za-z0-9]{8,}/g, "$1_$2_REDACTED");
 }
 
 /** Replace tags with spaces, keeping every newline so line numbers stay true. */
@@ -52,10 +86,11 @@ function stripTags(text: string): string {
   return text.replace(/<[^>]*>/g, (tag) => tag.replace(/[^\n]/g, " "));
 }
 
-/** A path segment that is an example value rather than a name: 0196f1f4cd4d79b2, 231456789, a UUID. */
-function isExampleValue(segment: string): boolean {
+/** A path segment that is an example value rather than a name: 123, 0196f1f4cd4d79b2, 231456789, a UUID. */
+function isExampleValue(segment: string, previous: string | undefined): boolean {
   if (/^\{.*\}$/.test(segment)) return false;
-  if (/^\d{4,}$/.test(segment)) return true;
+  // Any number is an example id (/users/123), except a version right after api (/rest/api/2/issue).
+  if (/^\d+$/.test(segment)) return !/^(api|rest|version|v)$/i.test(previous ?? "");
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment)) return true;
   if (/^[0-9a-f]{16,}$/i.test(segment) && /\d/.test(segment)) return true;
   return segment.length >= 20 && /\d/.test(segment) && /^[A-Za-z0-9_-]+$/.test(segment);
@@ -74,7 +109,7 @@ function normalizeDocPath(raw: string): { path: string; query: string[]; host?: 
   if (!cleaned || cleaned.kind !== "absolute") return undefined;
   const path = cleaned.path
     .split("/")
-    .map((segment) => (isExampleValue(segment) ? "{id}" : segment))
+    .map((segment, index, all) => (isExampleValue(segment, all[index - 1]) ? "{id}" : segment))
     .join("/");
   return { path, query: cleaned.query.filter((name) => !AUTH_PARAMS.test(name)), ...(host ? { host } : {}) };
 }
@@ -133,6 +168,7 @@ export function extractDocsText(text: string, file: string): DocumentedEndpoint[
   };
 
   // curl samples are read from the raw text so a sample inside <script type="text/template"> counts.
+  const curlContext = isHtml ? htmlContext(text) : undefined;
   for (const match of text.matchAll(/\bcurl\s+-|\bcurl\s+["']?https?:/g)) {
     const start = match.index;
     let end = start;
@@ -156,13 +192,19 @@ export function extractDocsText(text: string, file: string): DocumentedEndpoint[
       body: parsed.body,
       file,
       line: lineAt(text, start),
-      snippet: command.replace(/\s+/g, " ").trim().slice(0, 200),
+      snippet: redactSecrets(command.replace(/\s+/g, " ").trim()).slice(0, 200),
       notation: "curl",
+      context: "code",
+      ...(curlContext ? anchorOnly(curlContext(start)) : {}),
       ...(normal.host ? { host: normal.host } : {}),
     });
   }
 
-  const plain = decodeEntities(isHtml ? stripTags(text.replace(/<script[\s\S]*?<\/script>/gi, (block) => block.replace(/[^\n]/g, " "))) : text);
+  const blanked = isHtml ? text.replace(/<script[\s\S]*?<\/script>/gi, (block) => block.replace(/[^\n]/g, " ")) : text;
+  const decoded = decodeMapped(isHtml ? stripTags(blanked) : text);
+  const plain = decoded.text;
+  const html = isHtml ? htmlContext(blanked) : undefined;
+  const fences = isHtml ? undefined : fencedLines(plain);
   for (const match of plain.matchAll(/(?<![A-Za-z_-])(GET|POST|PUT|PATCH|DELETE|HEAD)[ \t`*|:]+((?:https?:\/\/[^\s"'`<>|)]+)|(?:\/[A-Za-z0-9_{}:<>[\].~%-]+)+\/?(?:\?[^\s"'`<>|)]*)?)/g)) {
     const verb = asVerb(match[1]);
     if (!verb) continue;
@@ -176,12 +218,109 @@ export function extractDocsText(text: string, file: string): DocumentedEndpoint[
       body: [],
       file,
       line: lineAt(plain, match.index),
-      snippet: match[0].replace(/\s+/g, " ").trim().slice(0, 200),
+      snippet: redactSecrets(match[0].replace(/\s+/g, " ").trim()).slice(0, 200),
       notation: "verb-path",
+      ...(html ? html(decoded.from[match.index] ?? 0) : { context: markdownContext(plain, match.index, match[0], fences!) }),
       ...(normal.host ? { host: normal.host } : {}),
     });
   }
   return out.sort((a, b) => a.line - b.line || a.shape.localeCompare(b.shape));
+}
+
+function anchorOnly(found: { anchor?: string }): { anchor?: string } {
+  return found.anchor ? { anchor: found.anchor } : {};
+}
+
+/** Line numbers (1-based) that sit inside a fenced code block. */
+function fencedLines(text: string): Set<number> {
+  const inside = new Set<number>();
+  let open = false;
+  text.split("\n").forEach((line, index) => {
+    if (/^\s{0,3}(```|~~~)/.test(line)) {
+      inside.add(index + 1);
+      open = !open;
+    } else if (open) inside.add(index + 1);
+  });
+  return inside;
+}
+
+/** Text before the match on its line, with list, quote and emphasis markers removed, is empty: the line starts with the endpoint. */
+function startsLine(before: string): boolean {
+  return before.replace(/^\s*(?:>\s*)*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__|\*|_)?\s*$/, "") === "";
+}
+
+function markdownContext(text: string, offset: number, matched: string, fences: Set<number>): DocContext {
+  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+  const lineEnd = text.indexOf("\n", offset);
+  const line = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+  const before = text.slice(lineStart, offset);
+  if (fences.has(lineAt(text, offset)) || /^( {4}|\t)/.test(line)) return "code";
+  if ((before.match(/`/g)?.length ?? 0) % 2 === 1 || matched.includes("`")) return "code";
+  if (/^\s{0,3}#{1,6}\s/.test(line)) return "heading";
+  if (/^\s*\|/.test(line)) return "table";
+  if (startsLine(before)) return /^\s*(?:[-*+]|\d+[.)])\s/.test(line) ? "list" : "block";
+  return "prose";
+}
+
+const HTML_TEXT_BLOCK = /^(p|li|dd|blockquote)$/;
+
+/**
+ * Context of a position in an HTML page, read with one forward pass over its tags: which
+ * elements are open there, and the nearest preceding heading or id for the evidence.
+ */
+function htmlContext(html: string): (offset: number) => { context: DocContext; anchor?: string } {
+  const tags = [...html.matchAll(/<(\/?)([A-Za-z][A-Za-z0-9]*)\b([^>]*)>/g)];
+  const open = new Map<string, number>();
+  let blockStart = -1;
+  let anchor: string | undefined;
+  let headingStart = -1;
+  let headingId: string | undefined;
+  let next = 0;
+  let lastOffset = -1;
+  return (offset: number) => {
+    // Matches arrive in order; a rare backwards step starts the walk again.
+    if (offset < lastOffset) {
+      open.clear();
+      blockStart = -1;
+      anchor = undefined;
+      headingStart = -1;
+      next = 0;
+    }
+    lastOffset = offset;
+    for (; next < tags.length && tags[next]!.index < offset; next += 1) {
+      const tag = tags[next]!;
+      const name = tag[2]!.toLowerCase();
+      const closing = tag[1] === "/";
+      const id = /\bid\s*=\s*["']([^"']+)["']/i.exec(tag[3] ?? "")?.[1];
+      if (closing) {
+        open.set(name, Math.max(0, (open.get(name) ?? 0) - 1));
+        if (/^h[1-6]$/.test(name) && headingStart >= 0) {
+          const heading = decodeEntities(html.slice(headingStart, tag.index).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+          anchor = headingId ? `#${headingId}` : heading ? `"${heading.slice(0, 80)}"` : anchor;
+          headingStart = -1;
+        }
+        continue;
+      }
+      if (/^(br|img|hr|input|meta|link)$/.test(name) || /\/\s*$/.test(tag[3] ?? "")) {
+        if (id) anchor = `#${id}`;
+        continue;
+      }
+      open.set(name, (open.get(name) ?? 0) + 1);
+      if (HTML_TEXT_BLOCK.test(name)) blockStart = tag.index + tag[0].length;
+      if (/^h[1-6]$/.test(name)) {
+        headingStart = tag.index + tag[0].length;
+        headingId = id;
+      } else if (id) anchor = `#${id}`;
+    }
+    const inside = (pattern: RegExp): boolean => [...open.entries()].some(([name, count]) => count > 0 && pattern.test(name));
+    let context: DocContext;
+    if (inside(/^(code|pre|kbd|tt|samp)$/)) context = "code";
+    else if (inside(/^h[1-6]$/)) context = "heading";
+    else if (inside(/^(td|th)$/)) context = "table";
+    else if (inside(HTML_TEXT_BLOCK) && blockStart >= 0 && /[A-Za-z]/.test(decodeEntities(html.slice(blockStart, offset).replace(/<[^>]*>/g, " ")))) context = "prose";
+    else context = inside(/^(li|dd)$/) ? "list" : "block";
+    return { context, ...(anchor ? { anchor } : {}) };
+  };
 }
 
 function listDocs(root: string): string[] {

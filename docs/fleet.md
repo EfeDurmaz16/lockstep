@@ -24,10 +24,18 @@ Read this first.
 - **Go, PHP, Ruby and Java are tokenized, not parsed.** Calls shaped like
   `transport(verb, path)` and `verbNamedHelper(path)` are read. Builder chains
   (`new Request.Builder().url(...).post(...)`) and request objects assembled far
-  from the send call are not.
+  from the send call are not; they are reported as unparsed.
+- **The reader knows some vendors' call styles and not others.** An SDK whose
+  style it does not know is rated low and left out of the comparison (see the
+  measured table below). It is never judged on the few calls that happen to
+  look familiar.
 - **Docs are read from "VERB /path" text and curl samples.** A docs site that
   renders its content with JavaScript, or spreads it over many pages, is only
   partly seen from one URL. Pass a folder of saved pages or Markdown instead.
+  A route mentioned in the middle of a sentence (a changelog line) is weaker
+  evidence than a sample, heading or table row, and its findings are low.
+  Credentials in samples (Authorization headers, basic auth, key and token
+  query values) are replaced with `REDACTED` before anything is written.
 - **Parameter names are compared only when both lists were read completely.** A
   spread, a computed key or a map filled in a loop marks the list as open and
   takes that SDK out of the comparison for that route.
@@ -58,11 +66,11 @@ How each language is read:
 
 | Language | Reader | Call styles covered by tests |
 | --- | --- | --- |
-| TypeScript, JavaScript | TypeScript compiler API | `client.get("/x")`, verb-prefixed helpers (`postForm`), `request("GET", "/x")`, `fetch(url, { method })`, template literals, `+` concatenation, a conditional `url` variable, path helper functions, module constants, prototype methods in plain CommonJS |
-| Python | `ast` under `python3 -I` | `fetch_url(path, params, "GET")`, `method=` keyword, `session.get(...)`, f-strings, `+`, `%` and `.format` |
+| TypeScript, JavaScript | TypeScript compiler API | `client.get("/x")`, verb-prefixed helpers (`postForm`), `request("GET", "/x")`, `fetch(url, { method })`, template literals, Stainless path tags (``path`/files/${id}` ``), `+` concatenation, a conditional `url` variable (one site per branch), path helper functions, module constants, prototype methods in plain CommonJS |
+| Python | `ast` under `python3 -I` | `fetch_url(path, params, "GET")`, `method=` and `verb=` keywords, `Request[T](path=..., verb="post")`, `session.get(...)`, f-strings, `+`, `%` and `.format`. Only a positional argument or a keyword named like a path (`path`, `url`, `endpoint`) is read as the path |
 | Go | tokenizer | `transport(path, params, "GET")`, `http.NewRequest(http.MethodDelete, ...)`, `fmt.Sprintf` through a local, `strconv` concatenation |
 | PHP | tokenizer | `executeGetRequest("form/{$id}")`, `$var` interpolation, `.` concatenation, `sprintf`, `request('PUT', ...)` with an options array |
-| Ruby | tokenizer | `"form/#{id}"`, `+` with `to_s`, calls without parentheses, `@conn.delete(...)`, symbol verbs, `Net::HTTP::Delete.new` |
+| Ruby | tokenizer | `"form/#{id}"`, `+` with `to_s`, calls without parentheses, `@conn.delete(...)`, symbol verbs, `Net::HTTP::Delete.new`, `Request.new(path, body, "post")` |
 | Java | tokenizer | `+` concatenation, `String.format`, `String.valueOf`, `new HttpGet(...)`, verb-named helpers |
 
 ### What counts as a call site
@@ -79,10 +87,59 @@ One rule set for every language (`src/routes/finalize.ts`):
 - A call whose path argument is just a parameter of the enclosing function is a
   pass-through wrapper. It is listed under wrappers and is not a call site.
 - A call to a function that produced routes elsewhere, whose path could not be
-  read, is listed under unparsed with the reason.
+  read, is listed under unparsed with the reason. So is a call that says it is
+  HTTP by itself (a verb literal, a request-named callee, a verb on a transport
+  receiver, a request object handed to `transporter->request($payload)`), even
+  when that transport never produced a route.
+- Never a route: a bare verb on a data receiver (`request_options.get("api_key")`,
+  `apiCache.get(...)`, `kwargs.get(...)`; receiver words are matched whole), a
+  one-segment relative path on a bare verb unless the same transport reached a
+  full path elsewhere, and server route registration (`app.get("/health", handler)`).
 
-Extraction confidence is `extracted / (extracted + unparsed)`: high at 95% or
-more, medium at 80%, low below.
+Extraction confidence has two independent parts, and the level is the lower:
+
+- **Read ratio**: `extracted / (extracted + unparsed)`. High at 95% or more,
+  medium at 80%, low below. It cannot see a call style the reader does not
+  know, because such calls are neither read nor reported.
+- **Method ratio**: public SDK methods (counted from declarations, a different
+  rule) that reach a call site or an unparsed site, directly or through another
+  method of the same type. High at 60% or more, medium at 35%, low below.
+  Getters, `toString`-like methods, the transport itself, private methods and
+  anything under `internal/` or a `_`-prefixed folder are not counted.
+
+`routes` prints both ratios and the files that declare public methods but hold
+no call site, which is where a missed call style shows.
+
+Measured on public SDKs (2026-11-17, `lockstep routes <source> --json`). The
+second vendor per language is the honest number; the reader was not tuned for
+the low ones.
+
+| Source | Call sites | Unparsed | Read ratio | Methods reached | Level |
+| --- | --- | --- | --- | --- | --- |
+| `npm:resend@6.9.2` | 72 | 2 | 97% | 68 of 75 | high |
+| `npm:openai` (Stainless) | 389 | 15 | 96% | 399 of 653 | high |
+| `npm:@anthropic-ai/sdk` (Stainless) | 326 | 16 | 95% | 340 of 513 | high |
+| `github:resend/resend-go` | 111 | 8 | 93% | 260 of 292 | medium |
+| `github:resend/resend-java` | 178 | 7 | 96% | 139 of 417 | low |
+| `github:resend/resend-ruby` | 82 | 54 | 60% | 132 of 156 | low |
+| `pypi:resend` | 162 | 114 | 59% | 280 of 295 | low |
+| `npm:loops` | 39 | 33 | 54% | 72 of 72 | low |
+| `pypi:stripe` | 1967 | 1501 | 57% | 76% | low |
+| `github:resend/resend-php` | 0 | 139 | 0% | 141 of 176 | low |
+| `github:mailgun/mailgun-go` | 0 | 50 | 0% | 50 of 232 | low |
+| `npm:lob` | 0 | 43 | 0% | 43 of 43 | low |
+| `npm:twilio` | 0 | 3585 | 0% | 1604 of 5025 | low |
+| `github:sendgrid/sendgrid-python` | 0 | 1 | 0% | 1 of 52 | low |
+
+What the low ones use: resend-ruby and pypi:resend build list paths through a
+pagination helper (`build_paginated_path("api-keys", params)`); npm:loops sends
+GETs through `_makeQuery({ path })` with the verb defaulted inside the
+transport; resend-php hands `Payload::list('emails')` objects to the
+transporter; mailgun-go builds `newHTTPRequest(generateApiUrl(...))` objects;
+pypi:stripe and npm:twilio compute paths from class URLs; sendgrid-python chains
+attribute access (`sg.client.mail.send.post()`); resend-java declares many
+public builder methods, which lowers its method ratio while its read ratio is
+high.
 
 Exit codes: 0 when call sites were found, 2 when none were or the source could
 not be read.
@@ -120,7 +177,8 @@ not be read.
   "operations": [{ "verb": "POST", "path": "/user/history", "shape": "POST /user/history", "sites": [/* call sites */] }],
   "unparsed": [{ "file": "lib/x.ts", "line": 9, "callee": "client.get", "method": "X.raw", "reason": "dynamic-path", "snippet": "build()", "language": "ts" }],
   "wrappers": ["Client.get", "Client.postForm"],
-  "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0 },
+  "coverage": { "publicMethods": 52, "reached": 49, "ratio": 0.9423, "unreached": [{ "file": "lib/x.ts", "line": 3, "method": "X.raw" }], "silentFiles": [] },
+  "confidence": { "ratio": 0.9423, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "methodRatio": 0.9423, "basis": "49 of 52 public methods reach a call site, and 49 of 49 calls were read." },
   "notes": []
 }
 ```
@@ -162,6 +220,14 @@ It writes three files to `--out` (default `lockstep-fleet/`):
    `/system/plan/FREE`) is joined to the SDK route that has a parameter in that
    position, when exactly one fits.
 4. The reference is the spec if given, else the docs, else the majority of SDKs.
+5. A surface is **not judged** when nothing was read from it, when its
+   extraction confidence is low, or when it reads fewer than 30% of the fleet's
+   median operation count. Its column stays in the matrix with the reason, but
+   no missing, only-in, verb or parameter finding is built from it. Drift
+   between the judged surfaces is still drift (exit 1); "no drift" needs every
+   surface judged, otherwise the verdict is cannot judge (exit 2).
+6. Two SDKs with the same package name get their language in the label
+   (`jotform (ts)`, `jotform (python)`), and their source when that is not enough.
 
 ### Findings
 
@@ -169,7 +235,7 @@ It writes three files to `--out` (default `lockstep-fleet/`):
 | --- | --- | --- |
 | `verb-drift` | Two surfaces reach the same path with different verbs, and no surface has both | high |
 | `prefix-drift` | One surface writes `/v1/x` where the others write `/x`, and it is not that surface's base path | high (low when only the docs do it) |
-| `missing-in-sdk` | In the reference, absent from one or more SDKs. Grouped by resource | high when no SDK has it, else medium |
+| `missing-in-sdk` | In the reference, absent from one or more SDKs. Grouped by resource | high when no SDK has it, else medium; low when the docs only mention it mid-sentence |
 | `undocumented` | Called by SDKs, absent from the reference | medium |
 | `sdk-only` | In exactly one SDK and nowhere else | low |
 | `param-drift` | Parameter names differ between SDKs whose lists were read completely | medium |
@@ -177,7 +243,9 @@ It writes three files to `--out` (default `lockstep-fleet/`):
 | `stale-release` | Latest release is more than `--stale-days` (default 365) behind the newest release in the fleet | low, medium past twice the threshold |
 | `not-published`, `low-confidence` | The registry has no such package; some call sites were unread | info, does not affect the exit code |
 
-Every route finding carries `file:line` evidence for each side.
+Every route finding carries `file:line` evidence for each side. Evidence from
+an HTML docs page names the nearest heading or id (`api.html #create-user`)
+instead, because a minified page puts everything on one line.
 
 ### Release data
 
@@ -204,7 +272,7 @@ A failed lookup is shown as a status in the report; it never fails the run.
 | --- | --- |
 | 0 | No drift |
 | 1 | Drift: at least one high, medium or low finding |
-| 2 | Cannot judge: fewer than two surfaces produced routes, one surface produced none, or a source could not be read |
+| 2 | Cannot judge: fewer than two surfaces can be judged, a surface was not judged and the judged ones agree, or a source could not be read |
 
 ### fleet JSON (`lockstep.fleet/v1`)
 
@@ -225,7 +293,8 @@ A failed lookup is shown as a status in the report; it never fails the run.
       "releaseLagDays": 0,                          // behind the newest release in the fleet
       "releaseAgeDays": 1056,                       // behind the report date
       "unreleasedDays": 719,                        // commits after the latest release
-      "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0 }
+      "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "methodRatio": 1, "basis": "..." },
+      "judged": true                                // false with "notJudged": "<reason>" when left out
     }
   ],
   "matrix": [
