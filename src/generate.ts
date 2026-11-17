@@ -13,6 +13,7 @@ import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
 import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "./release-artifacts.js";
 import { renderKitDocs } from "./kit-docs.js";
+import { kitBrand } from "./kit-brand.js";
 import { exampleHintsFromText } from "./example-hints.js";
 import type { ExampleHints } from "./example-synth.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor } from "./doc-calls.js";
@@ -7504,6 +7505,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = buildSurfacePlan
 }
 
 function generateQuickstarts(api: ApiIR, publish?: PublishConfig, naming?: NamingOverlay): Record<string, string> {
+  const brand = kitBrand(api);
   const names = packageNames(api, publish);
   const className = clientClassName(api);
   const asyncClass = asyncClientClassName(api);
@@ -7636,10 +7638,10 @@ if (server) await new Promise((resolve, reject) => {
 const address = server?.address();
 const baseUrl = address && typeof address === "object"
   ? "http://127.0.0.1:" + address.port
-  : process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)};
+  : process.env.${brand.baseUrlEnv} ?? ${JSON.stringify(api.baseUrl)};
 const client = new ${className}({
   baseUrl,
-${auth ? '  token: checking ? (Object.keys(checkAuth).length ? undefined : "lockstep-check") : process.env.LOCKSTEP_TOKEN,\n  auth: checking && Object.keys(checkAuth).length ? checkAuth : undefined,\n' : ""}});
+${auth ? `  token: checking ? (Object.keys(checkAuth).length ? undefined : "lockstep-check") : process.env.${brand.apiKeyEnv},\n  auth: checking && Object.keys(checkAuth).length ? checkAuth : undefined,\n` : ""}});
 try {
   ${runnableTs}
   const actualJson = JSON.stringify(stableJson(row));
@@ -7673,9 +7675,9 @@ def json_value(value):
 
 CHECK_AUTH = ${checkAuthPy}
 server, thread = start_check_server()
-base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("${brand.baseUrlEnv}") or ${JSON.stringify(api.baseUrl)}
 try:
-    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("${brand.apiKeyEnv}")' : ""}) as client:
         ${runnablePy}
         actual = json_value(row)
         if CHECKING and actual != EXPECTED:
@@ -7712,9 +7714,9 @@ def json_value(value):
 async def main():
     CHECK_AUTH = ${checkAuthPy}
     server, thread = start_check_server()
-    base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("LOCKSTEP_BASE_URL") or ${JSON.stringify(api.baseUrl)}
+    base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("${brand.baseUrlEnv}") or ${JSON.stringify(api.baseUrl)}
     try:
-        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("LOCKSTEP_TOKEN")' : ""}) as client:
+        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("${brand.apiKeyEnv}")' : ""}) as client:
             ${runnableAsyncPy}
             actual = json_value(row)
             if CHECKING and actual != EXPECTED:
@@ -7776,7 +7778,7 @@ name: ${JSON.stringify(api.name)}
 
 api:
   spec: ./${sourceName}
-${auth ? "  tokenEnv: LOCKSTEP_TOKEN\n" : ""}
+${auth ? `  tokenEnv: ${kitBrand(api).apiKeyEnv}\n` : ""}
 
 generate:
   out: .

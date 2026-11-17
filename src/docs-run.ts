@@ -420,7 +420,7 @@ export async function runDocsExamples(opts: {
           examples.push({
             lang,
             status: "fail",
-            detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}`,
+            detail: `output did not match documented JSON at ${firstJsonDifference(expected, got)}; printed ${JSON.stringify(got).slice(0, 160)}`,
           });
         }
       } catch (error) {
