@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { customerTemplateDir } from "./project.js";
-import { discoverSpec, relativeSpecPath, SPEC_DIRS, type SpecCandidate, type SpecDiscovery } from "./spec-discovery.js";
+import { discoverSpec, isEmptySpec, relativeSpecPath, SPEC_DIRS, type SpecCandidate, type SpecDiscovery } from "./spec-discovery.js";
 import { unsupportedFormatMessage } from "./spec-format.js";
 
 export interface InitResult {
@@ -14,6 +14,11 @@ export interface InitResult {
   discovery: SpecDiscovery;
   /** True when no spec was found and api.spec names the placeholder. */
   stub: boolean;
+  /**
+   * Set when nothing readable was found but a file looks like the API's spec and
+   * does not parse. api.spec names it: the user's file, not a placeholder.
+   */
+  broken?: SpecCandidate;
   specRel: string;
   name: string;
   baseUrl?: string;
@@ -120,7 +125,8 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
   mkdirSync(join(root, "adapters"), { recursive: true });
   mkdirSync(join(root, "scenarios"), { recursive: true });
   const discovery = discoverSpec(root);
-  const found = discovery.chosen;
+  const broken = discovery.chosen ? undefined : discovery.broken[0];
+  const found = discovery.chosen ?? broken;
 
   for (const [rel, body] of [
     ["adapters/typescript.ts", ADAPTER_TS],
@@ -162,6 +168,7 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     authRequired: hints.authRequired,
     discovery,
     stub,
+    ...(broken ? { broken } : {}),
     specRel,
     name: hints.title ?? "API",
     ...(hints.server ? { baseUrl: hints.server } : {}),
@@ -172,22 +179,43 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
+function parseProblem(item: SpecCandidate, shown: string): string {
+  return item.format === "openapi" || item.format === "swagger"
+    ? `${shown} looks like ${item.label} but does not parse: ${item.parseError}`
+    : `${shown} is named like a spec, but ${item.parseError}`;
+}
+
 export function formatInit(result: InitResult, cwd = process.cwd()): string {
   const rel = (path: string) => relative(cwd, path) || path;
   const lines: string[] = [];
   const chosen = result.discovery.chosen;
+  const broken = result.broken;
   if (chosen) {
     const size = chosen.format === "graphql-sdl" ? "" : `, ${plural(chosen.operations, "operation")}`;
     lines.push(`Found ${chosen.label} spec: ${rel(chosen.path)} ("${result.name}"${size})`);
+    if (isEmptySpec(chosen)) {
+      lines.push("  It declares no operations yet. check, audit and trust have nothing to judge (exit 2) until it does.");
+    }
     lines.push(`  name    ${result.name}`);
     lines.push(`  baseUrl ${result.baseUrl ?? (chosen.serverNote ? `not set: ${chosen.serverNote} is not an absolute URL` : "not set: the spec has no servers")}`);
     for (const other of result.discovery.others.slice(0, 5)) {
       lines.push(`  also found ${rel(other.path)} (${other.label}), not used. Edit api.spec to pick it.`);
     }
+  } else if (broken) {
+    lines.push(parseProblem(broken, rel(broken.path)));
+    lines.push(`  api.spec points at it. Lockstep wrote no placeholder; fix ${rel(broken.path)} so it parses.`);
   } else {
     const looked = result.discovery.searched.filter((dir) => !SPEC_DIRS.some((sub) => dir.endsWith(`/${sub}`)));
-    lines.push("No OpenAPI, Swagger, or GraphQL spec found.");
+    lines.push(result.discovery.empty.length
+      ? "No OpenAPI, Swagger, or GraphQL spec with operations found."
+      : "No OpenAPI, Swagger, or GraphQL spec found.");
     lines.push(`  looked in ${looked.map((dir) => relative(cwd, dir) || ".").join(", ")}, and in ${SPEC_DIRS.slice(0, 6).join("/, ")}/ ... inside each`);
+  }
+  for (const item of result.discovery.empty.slice(0, 5)) {
+    lines.push(`  also found ${rel(item.path)} (${item.label}, 0 operations), not used: it declares no operations.`);
+  }
+  for (const item of result.discovery.broken.filter((entry) => entry !== broken).slice(0, 5)) {
+    lines.push(`  ${parseProblem(item, rel(item.path))}`);
   }
   for (const item of result.discovery.unsupported.slice(0, 5)) {
     const [first, ...advice] = unsupportedFormatMessage(rel(item.path), { format: item.format, label: item.label, readable: false, evidence: "its contents" }).split("\n");
@@ -209,6 +237,8 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
   if (result.stub) {
     lines.push("Next: put your OpenAPI or GraphQL file in this folder and run lockstep init --force,");
     lines.push("  or set api.spec in lockstep.yaml and delete api.stub. To try the loop on the placeholder:");
+  } else if (broken) {
+    lines.push(`Next: fix ${rel(broken.path)}, then:`);
   } else {
     lines.push(`Next: ${result.baseUrl ? "" : "set api.baseUrl, "}${result.authRequired ? "set LOCKSTEP_TOKEN, " : ""}then:`);
   }

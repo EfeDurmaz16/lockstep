@@ -42,6 +42,10 @@ export interface SpecCandidate {
   /** A relative or templated server URL that could not become api.baseUrl. */
   serverNote?: string;
   operations: number;
+  /** Entries under the OpenAPI 3.1 root `webhooks` map. */
+  webhooks: number;
+  /** Set when the file looks like OpenAPI or Swagger but does not parse. */
+  parseError?: string;
   authRequired: boolean;
 }
 
@@ -49,6 +53,14 @@ export interface SpecDiscovery {
   chosen?: SpecCandidate;
   /** Readable candidates that lost to `chosen`. */
   others: SpecCandidate[];
+  /**
+   * Readable documents with no operations and no webhooks (shared components,
+   * schema bundles) that were not chosen. One is chosen only when its name is
+   * openapi.* or swagger.*, which says it is the API's own spec, still empty.
+   */
+  empty: SpecCandidate[];
+  /** Files that look like OpenAPI or Swagger but do not parse, best first. */
+  broken: SpecCandidate[];
   /** Files in a format Lockstep does not read (Postman, HAR, protobuf, ...). */
   unsupported: SpecCandidate[];
   /** Folders that were read, for the "looked in" line. */
@@ -69,6 +81,20 @@ function countOperations(doc: Record<string, unknown>): number {
     for (const method of HTTP_METHODS) if (isRecord(item[method])) count += 1;
   }
   return count;
+}
+
+function countWebhooks(doc: Record<string, unknown>): number {
+  return isRecord(doc.webhooks) ? Object.keys(doc.webhooks).length : 0;
+}
+
+/** A byte order mark makes JSON.parse throw. Editors on Windows write one. */
+function stripBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/** First line of a parser message: yaml errors carry a multi-line code excerpt. */
+function firstLine(message: string): string {
+  return message.split("\n")[0]!.trim().replace(/:$/, "");
 }
 
 function substituteServerVariables(url: string, server: Record<string, unknown>): string {
@@ -115,14 +141,21 @@ function readCandidate(path: string, tier: number): SpecCandidate | undefined {
   if (size === 0 || size > MAX_BYTES) return undefined;
   let text: string;
   try {
-    text = readFileSync(path, "utf8");
+    text = stripBom(readFileSync(path, "utf8"));
   } catch {
     return undefined;
   }
   if (specTextIsStub(text)) return undefined;
   const sniff: SpecSniff = sniffSpecFormat(text, { path });
-  if (sniff.format === "unknown" || sniff.format === "empty" || sniff.format === "binary" || sniff.format === "json-schema") return undefined;
-  const base = { path, format: sniff.format, label: sniff.label, readable: sniff.readable, tier, operations: 0, authRequired: false };
+  const base = { path, format: sniff.format, label: sniff.label, readable: sniff.readable, tier, operations: 0, webhooks: 0, authRequired: false };
+  if (sniff.format === "unknown" || sniff.format === "empty" || sniff.format === "binary" || sniff.format === "json-schema") {
+    // openapi.yaml that reads as nothing known is still the file a user named as
+    // their spec. Dropping it made init call it the placeholder it never wrote.
+    if (nameRank(path) <= 1 && sniff.format !== "empty") {
+      return { ...base, format: "unknown", readable: false, parseError: `Lockstep cannot tell what format it is (${sniff.evidence})` };
+    }
+    return undefined;
+  }
   if (!sniff.readable) return base;
   if (sniff.format === "graphql-sdl") {
     return { ...base, operations: (text.match(/^\s+\w+\s*(?:\([^)]*\))?\s*:/gm) ?? []).length };
@@ -130,10 +163,10 @@ function readCandidate(path: string, tier: number): SpecCandidate | undefined {
   let doc: unknown;
   try {
     doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
-  } catch {
-    return undefined;
+  } catch (error) {
+    return { ...base, readable: false, parseError: firstLine(error instanceof Error ? error.message : String(error)) };
   }
-  if (!isRecord(doc)) return undefined;
+  if (!isRecord(doc)) return { ...base, readable: false, parseError: "the document is not a mapping" };
   const info = isRecord(doc.info) ? doc.info : {};
   const title = typeof info.title === "string" && info.title.trim() ? info.title.trim() : undefined;
   const { baseUrl, note } = baseUrlOf(doc);
@@ -143,6 +176,7 @@ function readCandidate(path: string, tier: number): SpecCandidate | undefined {
     ...(baseUrl ? { baseUrl } : {}),
     ...(note ? { serverNote: note } : {}),
     operations: countOperations(doc),
+    webhooks: countWebhooks(doc),
     authRequired: hasSecurity(doc),
   };
 }
@@ -170,8 +204,32 @@ function nameRank(path: string): number {
   return 3;
 }
 
+/** A sample, example, test or fixture file sits next to the real spec in many repos. */
+function isSampleName(path: string): boolean {
+  const stem = basename(path).toLowerCase().replace(/\.[^.]+$/, "");
+  return /(?:^|[-_.\s])(?:samples?|examples?|tests?|fixtures?|mocks?|demo|dummy)(?:[-_.\s]|$)/.test(stem);
+}
+
+/** No operations and no webhooks: shared components, a schema bundle, a new empty spec. */
+export function isEmptySpec(candidate: SpecCandidate): boolean {
+  return candidate.format !== "graphql-sdl" && candidate.operations === 0 && candidate.webhooks === 0;
+}
+
+/**
+ * Best first. A file with operations beats one without; a sample or fixture comes
+ * last; openapi.* or swagger.* in the folder or its spec folders beats any other name
+ * there (api/openapi.yaml over petstore.yaml in the root); then nearer, then by name,
+ * then more operations.
+ */
 function compareCandidates(a: SpecCandidate, b: SpecCandidate): number {
-  return a.tier - b.tier || nameRank(a.path) - nameRank(b.path) || b.operations - a.operations || a.path.localeCompare(b.path);
+  const nearCanonical = (c: SpecCandidate) => (c.tier <= 1 && nameRank(c.path) <= 1 ? 0 : 1);
+  return Number(isEmptySpec(a)) - Number(isEmptySpec(b)) ||
+    Number(isSampleName(a.path)) - Number(isSampleName(b.path)) ||
+    nearCanonical(a) - nearCanonical(b) ||
+    a.tier - b.tier ||
+    nameRank(a.path) - nameRank(b.path) ||
+    b.operations - a.operations ||
+    a.path.localeCompare(b.path);
 }
 
 /** The nearest ancestor (within MAX_PARENTS) that holds a .git entry, below the home folder. */
@@ -226,9 +284,20 @@ export function discoverSpec(rootDir: string): SpecDiscovery {
   }
 
   const readable = found.filter((item) => item.readable).sort(compareCandidates);
-  const unsupported = found.filter((item) => !item.readable).sort(compareCandidates);
-  const [chosen, ...others] = readable;
-  return { chosen, others, unsupported, searched };
+  const broken = found.filter((item) => item.parseError !== undefined).sort(compareCandidates);
+  const unsupported = found.filter((item) => !item.readable && item.parseError === undefined).sort(compareCandidates);
+  // An empty document is the spec only when its name says so (openapi.json with
+  // paths: {} in a new project). A components-only file is never the API.
+  const chosen = readable.find((item) => !isEmptySpec(item) || nameRank(item.path) <= 1);
+  const rest = readable.filter((item) => item !== chosen);
+  return {
+    chosen,
+    others: rest.filter((item) => !isEmptySpec(item)),
+    empty: rest.filter(isEmptySpec),
+    broken,
+    unsupported,
+    searched,
+  };
 }
 
 export function relativeSpecPath(root: string, path: string): string {

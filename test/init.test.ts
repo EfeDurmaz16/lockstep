@@ -223,5 +223,106 @@ describe("lockstep init", () => {
     expect(yaml).toContain(`# Fill api.baseUrl: the spec's servers[0].url "/v1" is not an absolute URL.`);
     expect(formatInit(result, dir)).toContain('baseUrl not set: servers[0].url "/v1" is not an absolute URL');
   });
-});
 
+  // review of #89: a components-only file in schemas/ was adopted as the spec, and
+  // check then printed four vacuous greens and PASS.
+  it("does not adopt a components-only file with no operations", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-components-"));
+    mkdirSync(join(dir, ".git"));
+    mkdirSync(join(dir, "schemas"));
+    writeFileSync(join(dir, "schemas/common.yaml"), 'openapi: 3.0.3\ninfo: {title: Shared components, version: "1"}\npaths: {}\ncomponents:\n  schemas:\n    Id: {type: string}\n');
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.discovery.chosen).toBeUndefined();
+    expect(result.stub).toBe(true);
+    expect(readFileSync(join(dir, "lockstep.yaml"), "utf8")).toContain("spec: ./openapi.yaml");
+    const text = formatInit(result, dir);
+    expect(text).toContain("No OpenAPI, Swagger, or GraphQL spec with operations found.");
+    expect(text).toContain("also found schemas/common.yaml (OpenAPI 3.0.3, 0 operations), not used");
+  });
+
+  it("prefers a spec with operations over an empty openapi.yaml beside it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-emptycanon-"));
+    writeFileSync(join(dir, "openapi.yaml"), "openapi: 3.0.3\ninfo: { title: Empty, version: '1' }\npaths: {}\n");
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(dir, "resend.yaml"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.discovery.chosen?.path).toBe(join(dir, "resend.yaml"));
+    expect(formatInit(result, dir)).toContain("also found openapi.yaml (OpenAPI 3.0.3, 0 operations), not used");
+  });
+
+  it("keeps a webhooks-only document as the spec", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-webhooks-"));
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, "notifications.json"), JSON.stringify({ openapi: "3.1.0", info: { title: "Notifications", version: "1" }, webhooks: { "payment.settled": { post: { responses: { 200: { description: "ok" } } } } } }));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(false);
+    expect(readFileSync(join(dir, "lockstep.yaml"), "utf8")).toContain("spec: ./notifications.json");
+  });
+
+  it("says an empty openapi.json has nothing to judge yet", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-newspec-"));
+    writeFileSync(join(dir, "openapi.json"), JSON.stringify({ openapi: "3.1.0", info: { title: "New", version: "0" }, paths: {} }));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(false);
+    expect(formatInit(result, dir)).toContain("It declares no operations yet. check, audit and trust have nothing to judge (exit 2) until it does.");
+  });
+
+  // review of #89: a broken openapi.yaml was dropped, and init said it wrote a
+  // placeholder it never wrote and set api.stub: true on the user's own file.
+  it("names an openapi.yaml that does not parse and claims no placeholder", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-broken-"));
+    mkdirSync(join(dir, ".git"));
+    const broken = "openapi: 3.0.0\ninfo:\n  title: X\n   bad: [unclosed\npaths: {}\n";
+    writeFileSync(join(dir, "openapi.yaml"), broken);
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(false);
+    expect(result.broken?.path).toBe(join(dir, "openapi.yaml"));
+    expect(readFileSync(join(dir, "openapi.yaml"), "utf8")).toBe(broken);
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).toContain("spec: ./openapi.yaml");
+    expect(yaml).not.toContain("stub: true");
+    const text = formatInit(result, dir);
+    expect(text).toMatch(/^openapi\.yaml looks like OpenAPI 3\.0\.0 but does not parse: Nested mappings are not allowed in compact mappings at line 3, column 10$/m);
+    expect(text).not.toContain("placeholder spec");
+    expect(text).not.toContain("No OpenAPI, Swagger, or GraphQL spec found");
+  });
+
+  it("names an openapi.yaml it cannot read as any format", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-unknown-"));
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, "openapi.yaml"), "paths:\n  /a:\n    get: {}\n");
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(false);
+    expect(formatInit(result, dir)).toContain("openapi.yaml is named like a spec, but Lockstep cannot tell what format it is");
+  });
+
+  it("reads a JSON spec that starts with a byte order mark", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-bom-"));
+    mkdirSync(join(dir, ".git"));
+    const spec = { openapi: "3.0.3", info: { title: "Bom API", version: "1" }, paths: { "/a": { get: { responses: { 200: { description: "ok" } } } } } };
+    writeFileSync(join(dir, "bom-api.json"), `\uFEFF${JSON.stringify(spec)}`);
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.discovery.chosen?.title).toBe("Bom API");
+    expect(result.stub).toBe(false);
+  });
+
+  // review of #89: petstore-sample.yaml in the root beat api/openapi.yaml.
+  it("ranks a sample in the root below openapi.yaml in a spec folder", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-sample-"));
+    mkdirSync(join(dir, ".git"));
+    mkdirSync(join(dir, "api"));
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(dir, "api/openapi.yaml"));
+    writeFileSync(join(dir, "petstore-sample.yaml"), 'openapi: 3.0.3\ninfo: {title: Petstore sample, version: "1"}\npaths:\n  /pets:\n    get:\n      responses: {"200": {description: ok}}\n');
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.discovery.chosen?.path).toBe(join(dir, "api/openapi.yaml"));
+    expect(formatInit(result, dir)).toContain("also found petstore-sample.yaml (OpenAPI 3.0.3), not used");
+  });
+
+  it("ranks openapi.yaml in a spec folder above another name in the root", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-canon-"));
+    mkdirSync(join(dir, ".git"));
+    mkdirSync(join(dir, "spec"));
+    copyFileSync(resolve("test/fixtures/formats/resend-trimmed.yaml"), join(dir, "spec/openapi.yaml"));
+    writeFileSync(join(dir, "legacy.yaml"), 'openapi: 3.0.3\ninfo: {title: Legacy, version: "1"}\npaths:\n  /a:\n    get:\n      responses: {"200": {description: ok}}\n');
+    expect(initProject(join(dir, "lockstep.yaml")).discovery.chosen?.path).toBe(join(dir, "spec/openapi.yaml"));
+  });
+});
