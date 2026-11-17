@@ -583,7 +583,7 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     const isVerbArg = (from: number, to: number): string | undefined => {
       if (to - from === 1) {
         const token = tokens[from]!;
-        if (token.kind === "str" && asVerb(token.text) && token.text === token.text.toUpperCase()) return token.text;
+        if (token.kind === "str" && asVerb(token.text)) return token.text;
         if (token.kind === "sym" && asVerb(token.text)) return token.text;
       }
       const last = tokens[to - 1];
@@ -594,6 +594,8 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       return undefined;
     };
     for (const [from, to] of args) verbLiteral = verbLiteral ?? isVerbArg(from, to);
+    // "post" in Resend::Request.new(path, body, "post"): trusted later only on a transport name.
+    const verbLoose = verbLiteral !== undefined && verbLiteral !== verbLiteral.toUpperCase() && !args.some(([from, to]) => to - from === 1 && tokens[from]!.kind === "sym");
     // Net::HTTP::Get.new(path): the verb is the class the constructor belongs to.
     if (!verbLiteral && callee === "new" && receiver && asVerb(receiver) && /HTTP/.test(tokens[calleeIndex - 4]?.text ?? "")) verbLiteral = receiver;
     let rawPath: string | undefined;
@@ -612,7 +614,15 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     if (!firstRange) return;
     const firstToken = tokens[firstRange[0]]!;
     const single = firstRange[1] - firstRange[0] === 1 && firstToken.kind === "id";
-    const pathFromParam = rawPath === undefined && single && (fn?.params.includes(firstToken.text) ?? false) && assignmentOf(firstToken.text, fn, calleeIndex) === undefined;
+    // A local built before the call (Go `r := newHTTPRequest(url)` then `makeGetRequest(ctx, r)`,
+    // PHP `$payload = Payload::list('emails')`) carries the request: the call is not a pass-through.
+    const localArg = args
+      .filter(([from, to]) => to - from === 1 && tokens[from]!.kind === "id" && !isVerbArg(from, to))
+      .map(([from]) => ({ name: tokens[from]!.text, assigned: assignmentOf(tokens[from]!.text, fn, calleeIndex) }))
+      .filter((entry) => entry.assigned !== undefined)
+      // For the report, the local that holds the path or the request says more than ctx or opts.
+      .sort((a, b) => Number(/path|url|uri|endpoint|req|payload/i.test(b.name)) - Number(/path|url|uri|endpoint|req|payload/i.test(a.name)))[0];
+    const pathFromParam = rawPath === undefined && single && localArg === undefined && (fn?.params.includes(firstToken.text) ?? false) && assignmentOf(firstToken.text, fn, calleeIndex) === undefined;
     const payload: string[] = [];
     let evidence: ParamEvidence = "literal";
     let open = false;
@@ -648,9 +658,11 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
       ...(receiver ? { receiver } : {}),
       method: fn ? (fn.owner ? `${fn.owner}.${fn.name}` : fn.name) : "<file>",
       ...(verbLiteral ? { verbLiteral } : {}),
+      ...(verbLoose ? { verbLoose: true } : {}),
+      ...(verbLiteral && args.every(([from, to]) => isVerbArg(from, to)) ? { verbOnly: true } : {}),
       ...(rawPath !== undefined ? { rawPath } : {}),
       ...(pathFromParam ? { pathFromParam: true } : {}),
-      pathArgText: sourceOf(firstRange[0], firstRange[1]),
+      pathArgText: rawPath === undefined && localArg?.assigned ? `${localArg.name} = ${sourceOf(localArg.assigned[0], localArg.assigned[1])}` : sourceOf(firstRange[0], firstRange[1]),
       payload,
       paramsEvidence: evidence,
       paramsOpen: open,

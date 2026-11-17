@@ -97,3 +97,101 @@ describe("routes: a path prefix the reader cannot see is not dropped", () => {
     expect(shapes(result)).toEqual([]);
   });
 });
+
+describe("routes: call styles of a second vendor per language", () => {
+  it("reads a lowercase verb passed to a Request constructor (resend-ruby emails.rb)", () => {
+    const result = lex(
+      "ruby",
+      [
+        "module Resend",
+        "  module Emails",
+        "    class << self",
+        "      def send(params, options: {})",
+        '        path = "emails"',
+        '        Resend::Request.new(path, params, "post", options: options).perform',
+        "      end",
+        '      def get(email_id = "")',
+        '        path = "emails/#{email_id}"',
+        '        Resend::Request.new(path, {}, "get").perform',
+        "      end",
+        "    end",
+        "  end",
+        "end",
+      ].join("\n"),
+    );
+    expect(shapes(result)).toEqual(["POST /emails high", "GET /emails/{email_id} high"]);
+  });
+
+  it("reads a subscripted generic request with path= and verb= keywords (pypi:resend _emails.py)", () => {
+    const result = py(
+      [
+        "class Emails:",
+        "    @classmethod",
+        "    def get(cls, email_id):",
+        '        path = f"/emails/{email_id}"',
+        "        resp = request.Request[Email](",
+        '            path=path, params={}, verb="get"',
+        "        ).perform_with_content()",
+        "        return resp",
+        "",
+      ].join("\n"),
+    );
+    expect(shapes(result)).toEqual(["GET /emails/{email_id} high"]);
+  });
+
+  it("does not trust a lowercase verb string on a callee that is not a transport", () => {
+    expect(shapes(js('class A { a() { return this.emitter.emit("delete", "/notes/all"); } }'))).toEqual([]);
+  });
+
+  it("reads one route per branch of a conditional path instead of keeping the last", () => {
+    const result = js('class C { i(k) { return this.client.get(k === "a" ? "/alpha" : "/beta"); } }');
+    expect(shapes(result)).toEqual(["GET /alpha high", "GET /beta high"]);
+    const half = js('class C { i(k, p) { return this.client.get(k ? "/alpha" : p.path()); } }');
+    expect(shapes(half)).toEqual([]);
+    expect(half.unparsed.map((site) => site.reason)).toEqual(["dynamic-path"]);
+  });
+
+  it("reports a verb held in a variable even when that transport never reached a route", () => {
+    const result = js('class C { e(m) { return this.request(m, "/dyn"); } }');
+    expect(result.callSites).toEqual([]);
+    expect(result.unparsed.map((site) => `${site.reason} ${site.callee}`)).toEqual(["verb-unknown this.request"]);
+  });
+
+  it("reports a request object handed to a transport (resend-php Email.php)", () => {
+    const result = lex(
+      "php",
+      "<?php\nclass Email {\n  public function list(array $options = []) {\n    $payload = Payload::list('emails', $options);\n    $result = $this->transporter->request($payload);\n    return $this->createResource('emails', $result);\n  }\n}\n",
+    );
+    expect(result.callSites).toEqual([]);
+    expect(result.unparsed.map((site) => `${site.reason} ${site.method} ${site.snippet}`)).toEqual(["request-object Email.list payload = Payload::list('emails', $options)"]);
+  });
+
+  it("reports a request built into a local before a verb-named send (mailgun-go domains.go)", () => {
+    const result = lex(
+      "go",
+      'package mailgun\n\nfunc (mg *Client) DeleteDomain(ctx context.Context, domain string) error {\n\tr := newHTTPRequest(generateApiUrl(mg, 3, domainsEndpoint) + "/" + domain)\n\tr.setClient(mg.HTTPClient())\n\t_, err := makeDeleteRequest(ctx, r)\n\treturn err\n}\n',
+    );
+    expect(result.wrappers).toEqual([]);
+    expect(result.unparsed.map((site) => `${site.reason} ${site.callee} ${site.snippet}`)).toEqual([
+      'dynamic-path makeDeleteRequest r = newHTTPRequest(generateApiUrl(mg, 3, domainsEndpoint) + "/" + domain)',
+    ]);
+  });
+
+  it("does not report the transport's own body or a verb comparison as unparsed", () => {
+    const result = lex(
+      "java",
+      [
+        "public class Api {",
+        '  public JSONObject getUser() { return executeGetRequest("user", null); }',
+        '  private JSONObject executeGetRequest(String path, Map params) { return executeHttpRequest(path, params, "GET"); }',
+        "  private JSONObject executeHttpRequest(String path, Map params, String method) {",
+        '    if (method.equals("GET")) { HttpGet req = new HttpGet(this.baseUrl + this.version + path); return run(req); }',
+        "    return null;",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+    expect(shapes(result)).toEqual(["GET /user high"]);
+    expect(result.unparsed).toEqual([]);
+  });
+});

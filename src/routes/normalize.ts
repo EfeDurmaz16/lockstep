@@ -46,6 +46,16 @@ const TRANSPORT_WORDS = new Set([
   "invoke", "dispatch", "form", "json", "multipart", "url", "endpoint", "curl", "raw",
 ]);
 
+const REQUEST_WORDS = new Set(["request", "requests", "req", "fetch", "execute", "exec", "call", "send", "http", "https", "rest", "invoke", "dispatch", "curl", "perform", "transmit"]);
+
+/**
+ * Stricter than isTransportName: the name says it sends a request (makeGetRequest, executeHttpRequest),
+ * not only that it touches the API (get_api_mode, getApiKey, postJson).
+ */
+export function isRequestName(name: string): boolean {
+  return identWords(name).some((word) => REQUEST_WORDS.has(word));
+}
+
 /** True when a multi-word name reads like a transport helper: executeGetRequest, postForm, api_call. */
 export function isTransportName(name: string): boolean {
   return identWords(name).some((word) => TRANSPORT_WORDS.has(word));

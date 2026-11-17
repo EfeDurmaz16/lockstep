@@ -55,6 +55,8 @@ export type UnparsedReason =
   | "dynamic-path"
   /** The path is known but no verb could be read from the call. */
   | "verb-unknown"
+  /** A transport was handed a request object built elsewhere (Payload::list('emails'), a builder): neither verb nor path is at the call. */
+  | "request-object"
   /** The file could not be parsed at all. */
   | "parse-error";
 
@@ -131,6 +133,15 @@ export interface Candidate {
   method: string;
   /** Verb read from a literal, a constant, or a method: property at the call. */
   verbLiteral?: string;
+  /**
+   * True when the verb literal was not written in capitals ("post" in Request.new(path, body, "post")).
+   * A lowercase verb string is only trusted on a transport-named callee or receiver.
+   */
+  verbLoose?: boolean;
+  /** True when every argument is the verb literal: method.equals("GET") compares, it does not call. */
+  verbOnly?: boolean;
+  /** Further path templates when the path argument is a conditional: one call site per branch. */
+  altPaths?: string[];
   /** Path template with {holes} when an argument reduced to one. */
   rawPath?: string;
   /** True when the path argument is a bare parameter of the enclosing function. */
