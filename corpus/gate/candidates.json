@@ -35,7 +35,8 @@
       "name": "Square Connect",
       "url": "https://raw.githubusercontent.com/square/connect-api-specification/master/api.json",
       "category": "payments",
-      "why": "Swagger 2.0, oauth2 scope maps"
+      "why": "Swagger 2.0, oauth2 scope maps",
+      "smoke": true
     },
     {
       "id": "plaid",
@@ -91,14 +92,16 @@
       "name": "Deepgram",
       "url": "https://raw.githubusercontent.com/deepgram/deepgram-api-specs/main/openapi.yml",
       "category": "ai",
-      "why": "Binary audio bodies"
+      "why": "Binary audio bodies",
+      "smoke": true
     },
     {
       "id": "box",
       "name": "Box Platform",
       "url": "https://raw.githubusercontent.com/box/box-openapi/main/openapi.json",
       "category": "storage",
-      "why": "Large CRUD surface, multipart upload"
+      "why": "Large CRUD surface, multipart upload",
+      "smoke": true
     },
     {
       "id": "asana",
@@ -126,7 +129,8 @@
       "name": "Resend",
       "url": "https://raw.githubusercontent.com/resend/resend-openapi/main/resend.yaml",
       "category": "messaging",
-      "why": "Small modern email API"
+      "why": "Small modern email API",
+      "smoke": true
     },
     {
       "id": "okta-management",
@@ -140,14 +144,16 @@
       "name": "SendGrid Mail Send",
       "url": "https://raw.githubusercontent.com/twilio/sendgrid-oai/main/spec/json/tsg_mail_v3.json",
       "category": "messaging",
-      "why": "Tiny surface, deep request body"
+      "why": "Tiny surface, deep request body",
+      "smoke": true
     },
     {
       "id": "pagerduty",
       "name": "PagerDuty REST",
       "url": "https://raw.githubusercontent.com/PagerDuty/api-schema/main/reference/REST/openapiv3.json",
       "category": "ops",
-      "why": "Header-versioned, offset pagination"
+      "why": "Header-versioned, offset pagination",
+      "smoke": true
     },
     {
       "id": "clerk-backend",
@@ -217,7 +223,8 @@
       "name": "Swagger Petstore 3",
       "url": "https://raw.githubusercontent.com/swagger-api/swagger-petstore/master/src/main/resources/openapi.yaml",
       "category": "demo",
-      "why": "Reference sample"
+      "why": "Reference sample",
+      "smoke": true
     },
     {
       "id": "typesense",
@@ -238,7 +245,8 @@
       "name": "JSONPlaceholder",
       "url": "https://raw.githubusercontent.com/sebastienlevert/jsonplaceholder-api/main/openapi.yaml",
       "category": "demo",
-      "why": "Five operations, no auth"
+      "why": "Five operations, no auth",
+      "smoke": true
     },
     {
       "id": "gitlab",
@@ -259,7 +267,8 @@
       "name": "Polar",
       "url": "https://api.polar.sh/openapi.json",
       "category": "payments",
-      "why": "First sales target; Speakeasy SDK rival"
+      "why": "First sales target; Speakeasy SDK rival",
+      "smoke": true
     },
     {
       "id": "elevenlabs",
@@ -315,7 +324,8 @@
       "name": "Ramp Developer API",
       "url": "https://docs.ramp.com/openapi/developer-api.json",
       "category": "payments",
-      "why": "Mid-size fintech API"
+      "why": "Mid-size fintech API",
+      "smoke": true
     },
     {
       "id": "hetzner-cloud",
@@ -483,14 +493,16 @@
       "name": "Braze",
       "url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/main/APIs/braze.com/1.0.0/openapi.yaml",
       "category": "marketing",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.3"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.3",
+      "smoke": true
     },
     {
       "id": "postmark-server",
       "name": "Postmark Server",
       "url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/main/APIs/postmarkapp.com/server/1.0.0/swagger.yaml",
       "category": "messaging",
-      "why": "APIs.guru openapi-directory, OpenAPI 2.0"
+      "why": "APIs.guru openapi-directory, OpenAPI 2.0",
+      "smoke": true
     },
     {
       "id": "launchdarkly",
@@ -532,7 +544,8 @@
       "name": "TVmaze",
       "url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/main/APIs/tvmaze.com/1.0/openapi.yaml",
       "category": "public-data",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.0"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.0",
+      "smoke": true
     },
     {
       "id": "exchangerate-api",
@@ -560,7 +573,8 @@
       "name": "1Password Connect",
       "url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/main/APIs/1password.local/connect/1.5.7/openapi.yaml",
       "category": "identity",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.2"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.2",
+      "smoke": true
     },
     {
       "id": "nasa-apod",
@@ -672,7 +686,8 @@
       "name": "Ably Platform",
       "url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/main/APIs/ably.io/platform/1.1.0/openapi.yaml",
       "category": "messaging",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.1"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.1",
+      "smoke": true
     },
     {
       "id": "api-video",

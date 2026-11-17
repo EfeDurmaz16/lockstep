@@ -1,7 +1,7 @@
 {
   "format": 1,
   "version": "2026-11-17",
-  "pinnedAt": "2026-11-16T23:49:08.209Z",
+  "pinnedAt": "2026-11-16T23:58:27.301Z",
   "specs": [
     {
       "id": "stripe",
@@ -76,7 +76,8 @@
       "openapi": "3.0.0",
       "category": "payments",
       "license": "spec info.license: Apache 2.0; repo: Apache-2.0 (LICENSE.txt at the pinned commit)",
-      "why": "Swagger 2.0, oauth2 scope maps"
+      "why": "Swagger 2.0, oauth2 scope maps",
+      "smoke": true
     },
     {
       "id": "plaid",
@@ -196,7 +197,8 @@
       "openapi": "3.1.0",
       "category": "ai",
       "license": "repo: CC-BY (LICENSE at the pinned commit)",
-      "why": "Binary audio bodies"
+      "why": "Binary audio bodies",
+      "smoke": true
     },
     {
       "id": "box",
@@ -211,7 +213,8 @@
       "openapi": "3.0.2",
       "category": "storage",
       "license": "spec info.license: Apache-2.0; repo: Apache-2.0 (LICENSE at the pinned commit)",
-      "why": "Large CRUD surface, multipart upload"
+      "why": "Large CRUD surface, multipart upload",
+      "smoke": true
     },
     {
       "id": "asana",
@@ -271,7 +274,8 @@
       "openapi": "3.1.2",
       "category": "messaging",
       "license": "repo: MIT (LICENSE at the pinned commit)",
-      "why": "Small modern email API"
+      "why": "Small modern email API",
+      "smoke": true
     },
     {
       "id": "okta-management",
@@ -301,7 +305,8 @@
       "openapi": "3.1.0",
       "category": "messaging",
       "license": "spec info.license: MIT; repo: MIT (LICENSE at the pinned commit)",
-      "why": "Tiny surface, deep request body"
+      "why": "Tiny surface, deep request body",
+      "smoke": true
     },
     {
       "id": "pagerduty",
@@ -316,7 +321,8 @@
       "openapi": "3.0.2",
       "category": "ops",
       "license": "repo: no LICENSE file at the pinned commit",
-      "why": "Header-versioned, offset pagination"
+      "why": "Header-versioned, offset pagination",
+      "smoke": true
     },
     {
       "id": "clerk-backend",
@@ -466,7 +472,8 @@
       "openapi": "3.0.4",
       "category": "demo",
       "license": "spec info.license: Apache 2.0; repo: Apache-2.0 (LICENSE at the pinned commit)",
-      "why": "Reference sample"
+      "why": "Reference sample",
+      "smoke": true
     },
     {
       "id": "typesense",
@@ -511,7 +518,8 @@
       "openapi": "3.0.2",
       "category": "demo",
       "license": "repo: no LICENSE file at the pinned commit",
-      "why": "Five operations, no auth"
+      "why": "Five operations, no auth",
+      "smoke": true
     },
     {
       "id": "gitlab",
@@ -554,7 +562,8 @@
       "openapi": "3.1.0",
       "category": "payments",
       "license": "repo: provider terms; fetched by hash, not redistributed",
-      "why": "First sales target; Speakeasy SDK rival"
+      "why": "First sales target; Speakeasy SDK rival",
+      "smoke": true
     },
     {
       "id": "elevenlabs",
@@ -666,7 +675,8 @@
       "openapi": "3.0.2",
       "category": "payments",
       "license": "repo: provider terms; fetched by hash, not redistributed",
-      "why": "Mid-size fintech API"
+      "why": "Mid-size fintech API",
+      "smoke": true
     },
     {
       "id": "hetzner-cloud",
@@ -1006,7 +1016,8 @@
       "openapi": "3.0.3",
       "category": "marketing",
       "license": "repo: APIs.guru collection, CC0-1.0 for the collection; the spec stays under provider terms",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.3"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.3",
+      "smoke": true
     },
     {
       "id": "postmark-server",
@@ -1021,7 +1032,8 @@
       "openapi": "2.0",
       "category": "messaging",
       "license": "repo: APIs.guru collection, CC0-1.0 for the collection; the spec stays under provider terms",
-      "why": "APIs.guru openapi-directory, OpenAPI 2.0"
+      "why": "APIs.guru openapi-directory, OpenAPI 2.0",
+      "smoke": true
     },
     {
       "id": "launchdarkly",
@@ -1111,7 +1123,8 @@
       "openapi": "3.0.0",
       "category": "public-data",
       "license": "repo: APIs.guru collection, CC0-1.0 for the collection; the spec stays under provider terms",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.0"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.0",
+      "smoke": true
     },
     {
       "id": "exchangerate-api",
@@ -1171,7 +1184,8 @@
       "openapi": "3.0.2",
       "category": "identity",
       "license": "repo: APIs.guru collection, CC0-1.0 for the collection; the spec stays under provider terms",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.2"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.2",
+      "smoke": true
     },
     {
       "id": "nasa-apod",
@@ -1411,7 +1425,8 @@
       "openapi": "3.0.1",
       "category": "messaging",
       "license": "repo: APIs.guru collection, CC0-1.0 for the collection; the spec stays under provider terms",
-      "why": "APIs.guru openapi-directory, OpenAPI 3.0.1"
+      "why": "APIs.guru openapi-directory, OpenAPI 3.0.1",
+      "smoke": true
     },
     {
       "id": "api-video",
