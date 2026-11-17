@@ -262,3 +262,50 @@ describe("every relative link and anchor in the shipped docs resolves", () => {
     });
   }
 });
+
+describe("smaller claims the docs make about themselves", () => {
+  const spec = (getErrors: Record<string, unknown>) => JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Groups", version: "1" },
+    servers: [{ url: "https://api.groups.test" }],
+    paths: {
+      "/groups/{id}": { get: { operationId: "getGroup", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { 200: { description: "ok", content: { "application/json": { schema: { type: "object", required: ["id"], properties: { id: { type: "string" } } } } } }, ...getErrors } } },
+    },
+  });
+
+  it("documents a lookup miss only where the API answers 404 (Vercel declares 400, not 404)", () => {
+    const declaresOther = generateSurfaces(parseOpenApi("groups", spec({ 400: { description: "bad" } }))).files["README.md"] ?? "";
+    expect(declaresOther).not.toContain("A lookup for an id that does not exist");
+    expect(declaresOther).not.toContain('"error":"BadRequestError"');
+    const declares404 = generateSurfaces(parseOpenApi("groups", spec({ 400: { description: "bad" }, 404: { description: "missing" } }))).files["README.md"] ?? "";
+    expect(declares404).toContain('{"error":"NotFoundError","status":404}');
+  });
+
+  it("counts the operations it generates, not the ones it omits", () => {
+    const text = fixture("openai-chat-slice.yaml");
+    const api = parseOpenApi("openai-chat-slice", text);
+    const modeled = api.resources.reduce((total, resource) => total + resource.operations.length, 0);
+    const files = generateSurfaces({ ...api, source: { ...api.source, operationCount: modeled + 14 } }, { specText: text }).files;
+    expect(files["README.md"]).toContain(`${modeled} operations across`);
+    expect(files["llms.txt"]).toContain(`${modeled} operations across`);
+  });
+
+  it("names the code-mode skill instead of promising one per namespace", () => {
+    const many = parseOpenApi("many", JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "Many", version: "1" },
+      paths: Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`/r${index}`, { get: { operationId: `listR${index}`, responses: { 200: { description: "ok", content: { "application/json": { schema: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } } } } } } } }])),
+    }));
+    const files = generateSurfaces(many).files;
+    expect(files["AGENTS.md"]).not.toContain("a skill in `skills/`");
+    expect(files["AGENTS.md"]).toContain("`skills/many-code-mode/SKILL.md`");
+    // The execute example lists; it never hands an agent a made-up id.
+    expect(files["skills/many-code-mode/SKILL.md"]).toMatch(/Example execute: `async \(\) => client\.\w+\.list\(\)`/);
+  });
+
+  it("says the CLI with an article that reads, and points at the Go client", () => {
+    const files = generateSurfaces(parseOpenApi("openai-chat-slice", fixture("openai-chat-slice.yaml"))).files;
+    expect(files["llms.txt"]).not.toMatch(/\ba openai/);
+    expect(files["README.md"]).toContain("A Go client is generated beside them in `sdk.go`");
+  });
+});

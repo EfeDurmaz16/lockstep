@@ -56,6 +56,8 @@ export interface KitDocsInput {
   readonly mode: KitMcpMode;
   readonly mcpCap: number;
   readonly hints?: ExampleHints;
+  /** The single code-mode skill folder when the API is too large for one skill per namespace. */
+  readonly codeModeSkill?: string;
   /** `naming.errors` from lockstep.yaml: generated class name -> customer name. */
   readonly errorNames?: Readonly<Record<string, string>>;
   /** TypeScript surface map lines for AGENTS.md, one per namespace. */
@@ -79,6 +81,11 @@ export interface DocExample {
 
 const MAX_REFERENCE_ENUM = 6;
 const SOURCE_NAME = (api: ApiIR): "openapi.yaml" | "schema.graphql" => (api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml");
+
+/** Operations this package generates. The spec may declare more; the README lists the rest under "Not in this package". */
+function modeledCount(api: ApiIR): number {
+  return api.resources.reduce((total, resource) => total + resource.operations.length, 0);
+}
 
 function authKind(api: ApiIR): string {
   return docsAuthScheme(api).kind;
@@ -590,9 +597,16 @@ function errorsSection(input: KitDocsInput): string[] {
     `The \`x-request-id\` response header is kept on every error as \`requestId\` (\`request_id\` in Python). Quote it when you report a failed call to the ${kitBrand(input.api).product} team.`,
     "",
   ];
-  const target = allOps(input.api).find(({ op }) =>
-    op.kind === "get" && op.pathParams.length > 0 && !op.stream && !op.graphql && !op.headerParams.some((param) => param.required) && !op.queryParams.some((param) => param.required),
+  // A lookup miss is documented only where it is a 404: an operation that declares
+  // 404 first, else one that declares no client error at all (HTTP's default, and
+  // what the reference server answers). One that declares other 4xx but not 404
+  // would print BadRequestError under a sentence about a missing id.
+  const lookups = allOps(input.api).filter(({ op }) =>
+    op.kind === "get" && op.pathParams.length > 0 && !op.stream && !op.graphql
+      && !op.headerParams.some((param) => param.required) && !op.queryParams.some((param) => param.required),
   );
+  const target = lookups.find(({ op }) => op.errorStatuses.includes(404))
+    ?? lookups.find(({ op }) => !op.errorStatuses.some((status) => status >= 400 && status < 500));
   if (!target) return [...lines, ...requestIds];
   const identity = target.op.pathParams.at(-1)!;
   const kind = scalarKind(identity.schema, input.api.schemas);
@@ -741,7 +755,7 @@ function smallReads(input: KitDocsInput, limit = 24): DocExample[] {
 
 function agentsSection(input: KitDocsInput): string[] {
   const tools = input.mode === "classic"
-    ? `one tool per operation (${input.api.source.operationCount} tools)`
+    ? `one tool per operation (${modeledCount(input.api)} tools)`
     : "two tools, `search` over the operation catalog and `execute` to run code against the SDK";
   return [
     "## AI agents",
@@ -892,7 +906,7 @@ export function renderReadme(input: KitDocsInput): string {
     "",
     // The spec's own prose, fenced off: a code block in it is the provider's, not an example we run.
     ...(description ? ["<!-- verbatim:start -->", description, "<!-- verbatim:end -->", ""] : []),
-    `Typed TypeScript and Python clients for the ${brand.product} API, with a \`${input.names.npmBin}\` command line and MCP tools for agents. ${input.api.source.operationCount} operations across ${input.api.resources.length} resources.`,
+    `Typed TypeScript and Python clients for the ${brand.product} API, with a \`${input.names.npmBin}\` command line and MCP tools for agents. ${modeledCount(input.api)} operations across ${input.api.resources.length} resources. A Go client is generated beside them in \`sdk.go\`; it is not executed by the checks yet, so this README shows no Go example.`,
     "",
     ...installSection(input),
     ...authSection(input, brand),
@@ -1099,7 +1113,7 @@ function referencePage(input: KitDocsInput, group: NamespaceGroup): { page: stri
 }
 
 function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
-  const lines = [`# ${kitBrand(input.api).product} API reference`, "", `${input.api.source.operationCount} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
+  const lines = [`# ${kitBrand(input.api).product} API reference`, "", `${modeledCount(input.api)} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
   for (const group of groups) {
     lines.push(`## ${group.name}`, "", "| Method | HTTP | Summary |", "| --- | --- | --- |");
     for (const { op, plan } of group.rows) {
@@ -1115,7 +1129,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
   const sourceName = SOURCE_NAME(input.api);
   const example = write?.runnable ? write : read;
   const mcpText = input.mode === "classic"
-    ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${input.api.source.operationCount} tools. It refuses more than ${input.mcpCap} modeled operations.`
+    ? `Classic dispatch exposes one tool definition and dispatch branch per modeled operation through shared \`callTool\`, ${modeledCount(input.api)} tools. It refuses more than ${input.mcpCap} modeled operations.`
     : `Code-mode dispatch exposes two tool definitions, \`search\` and \`execute\`, over the full catalog. Search returns at most ${input.mcpCap} catalog rows per call. The catalog lives in process, not in the model context.`;
   const executeCode = example ? `async () => ${example.call.ts}` : "async () => spec.length";
   const pagination = input.api.resources.some((resource) => resource.operations.some((op) => input.isPageable(op)))
@@ -1129,7 +1143,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
   const lines = [
     "# Agent notes",
     "",
-    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, ${input.registries?.npm ? "npm" : "package name, not on npm yet,"} \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, ${input.registries?.pypi ? "pip" : "distribution name, not on PyPI yet,"} \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${input.api.source.operationCount} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a generator service.`,
+    `This folder is the ${brand.product} SDK kit: a TypeScript SDK (\`sdk.ts\`, ${input.registries?.npm ? "npm" : "package name, not on npm yet,"} \`${input.names.npm}\`), a Python SDK (\`src/${input.names.pythonImport.split(".").join("/")}/\`, ${input.registries?.pypi ? "pip" : "distribution name, not on PyPI yet,"} \`${input.names.pythonDistribution}\`), the \`${input.names.npmBin}\` CLI (\`cli.ts\`), and the \`mcp.ts\` dispatch module. It covers ${modeledCount(input.api)} operations on ${input.api.resources.length} resources. The customer owns this folder. Nothing here calls a generator service.`,
     "",
     `## Calling the ${brand.product} API`,
     "",
@@ -1161,7 +1175,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
     ...(input.mode === "classic" ? [] : ["```json", JSON.stringify({ name: "execute", arguments: { code: executeCode } }), "```", ""]),
     "## Surface",
     "",
-    "TypeScript members below; Python mirrors them in snake_case on the same namespaces. Each namespace has a reference page in `reference/` and a skill in `skills/`.",
+    `TypeScript members below; Python mirrors them in snake_case on the same namespaces. Each namespace has a reference page in \`reference/\`. ${input.codeModeSkill ? `One skill, \`skills/${input.codeModeSkill}/SKILL.md\`, covers the whole API through search and execute.` : "Each namespace also has a skill in `skills/`."}`,
     "",
     ...input.agentSurface,
     "",
@@ -1220,14 +1234,18 @@ function renderSkill(input: KitDocsInput, group: NamespaceGroup, dir: string): s
 
 function renderCodeModeSkill(input: KitDocsInput, groups: NamespaceGroup[], dir: string): string {
   const brand = kitBrand(input.api);
-  const read = primaryRead(input);
+  // A list needs no identifier, so the example cannot teach an agent to invent one.
+  const read = allOps(input.api)
+    .filter(({ op }) => op.kind === "list" && !op.pathParams.length && safeRead(op) && !op.queryParams.some((param) => param.required) && !op.headerParams.some((param) => param.required))
+    .map(({ resource, op }) => docExample(input, resource, op))
+    .find((row) => row !== undefined);
   const shown = groups.slice(0, 40).map((group) => group.name).join(", ");
   const more = groups.length > 40 ? `, and ${groups.length - 40} more` : "";
-  const description = `Call the ${brand.product} API (${input.api.source.operationCount} operations) through MCP search and execute tools or the ${input.names.npmBin} CLI without loading every endpoint into context. Use when a task involves ${brand.product}.`;
+  const description = `Call the ${brand.product} API (${modeledCount(input.api)} operations) through MCP search and execute tools or the ${input.names.npmBin} CLI without loading every endpoint into context. Use when a task involves ${brand.product}.`;
   return `${renderSkillFrontmatter({ name: dir, description })}
 # ${brand.product} code mode
 
-Do not load every endpoint into context. This API has ${input.api.source.operationCount} operations on ${input.api.resources.length} resources.
+Do not load every endpoint into context. This API has ${modeledCount(input.api)} operations on ${input.api.resources.length} resources.
 
 ## MCP
 
@@ -1237,7 +1255,7 @@ Two tools.${hasAuth(input.api) ? " Credentials come from the environment variabl
 2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
 
 Example search: \`async () => spec.filter((op) => op.resource === ${JSON.stringify(groups[0]?.name ?? "customers")})\`
-Example execute: \`${read?.runnable ? `async () => ${read.call.ts}` : "async () => undefined"}\`
+Example execute: \`${read ? `async () => ${read.call.ts}` : "async () => undefined"}\`
 
 ## CLI
 
@@ -1276,10 +1294,12 @@ export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number):
   files["api.md"] = renderApiIndex(input, groups);
   const write = primaryWrite(input);
   const read = primaryRead(input, write?.resource);
-  files["AGENTS.md"] = renderAgentsMd(input, write, read);
+  const codeMode = input.api.resources.length > skillPerResourceMax;
+  const codeModeDir = skillName(`${kitBrand(input.api).envPrefix}-code-mode`);
+  files["AGENTS.md"] = renderAgentsMd(codeMode ? { ...input, codeModeSkill: codeModeDir } : input, write, read);
   const skillPaths: string[] = [];
-  if (input.api.resources.length > skillPerResourceMax) {
-    const dir = skillName(`${kitBrand(input.api).envPrefix}-code-mode`);
+  if (codeMode) {
+    const dir = codeModeDir;
     files[`skills/${dir}/SKILL.md`] = renderCodeModeSkill(input, groups, dir);
     skillPaths.push(`skills/${dir}/SKILL.md`);
   } else {
@@ -1292,7 +1312,7 @@ export function renderKitDocs(input: KitDocsInput, skillPerResourceMax: number):
   files["CHANGELOG.md"] = input.changelog;
   if (input.migration) files["MIGRATION.md"] = input.migration;
   const brand = kitBrand(input.api);
-  const summary = `Typed TypeScript and Python SDKs, a ${input.names.npmBin} CLI and MCP tools for the ${brand.product} API: ${input.api.source.operationCount} operations across ${input.api.resources.length} resources.`;
+  const summary = `Typed TypeScript and Python SDKs, the \`${input.names.npmBin}\` CLI and MCP tools for the ${brand.product} API: ${modeledCount(input.api)} operations across ${input.api.resources.length} resources.`;
   const details = [
     `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
   ];
