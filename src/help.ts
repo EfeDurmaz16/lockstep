@@ -17,7 +17,7 @@ Provider loop
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
   regenerate [old] [new]                    which generated files change
   audit [--config lockstep.yaml] [--demo]   published clients vs live HTTP
-  adapt <package> [--spec file]             draft a published-SDK adapter for review
+  adapt <package> [--spec file]             map a published SDK by route, write its adapter
   run <openapi-or-url>                      generate into lockstep-out
 
 No spec yet
@@ -210,18 +210,23 @@ audit --demo runs the Harbor reference before/after on a local HTTP server
 and writes harbor-before/, harbor-after/, and harbor-demo.html.
 Harbor is not a customer. The HTML numbers are that run's finding counts.
 `,
-  adapt: `lockstep adapt <npm-or-pypi-package> [--spec openapi] [--language ts|py] [--out file]
+  adapt: `lockstep adapt <package|npm:pkg|pypi:pkg> [--spec openapi] [--language ts|js|py] [--from-dir ./sdk] [--out file|dir] [--registry file] [--json]
 
-Install the package in a throwaway sandbox, map exports to IR operations
-by path and verb, and write a draft adapter for review. Remote URLs are
-refused. The project tree is not installed into. Mappings append to
-experiments/adapt/registry.json unless --registry is set, keyed by language,
-package, and version so two builds of one name never overwrite each other. The
-installed version is recorded with the mapping; audit reports a mapping whose
-version does not match the audited client as unavailable. --pkg-version records
-an exact version only when the install cannot be read, as with --exports; a
-readable install always wins over the flag.
-Uses api.spec in lockstep.yaml when --spec is omitted.
+Map a published SDK to spec operations by the HTTP route each method sends,
+then write an adapter that runs it with no hand edits. A bare name adapts npm
+and PyPI in one run; npm:pkg, pypi:pkg or --language picks one. --from-dir reads
+a local checkout (TypeScript, plain JavaScript or Python) instead of installing.
+The SDK is read as source and never imported while mapping; installs go to
+.lockstep/sdks/ (git-ignored) with lifecycle scripts off.
+Each operation gets a target, a confidence and the reasons: high only when the
+method sends the operation's verb and path and its resource words agree; a name
+match is a low fallback, used only for a method whose route could not be read.
+Coverage lists spec operations no method sends (with the method that drifted,
+when one fits by name) and routes the SDK sends that the spec does not declare.
+Writes adapters/<pkg>_<lang>.ts|py, .lockstep/registry.json (audit reads it),
+.lockstep/adapt/<id>.md|json, and the clients entry in lockstep.yaml.
+--exports keeps the v1 name matcher for a package with no readable source.
+Exit 0 when an SDK was mapped, 2 when none could be read. See docs/adapt.md.
 `,
   routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
 
