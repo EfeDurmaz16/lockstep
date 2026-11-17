@@ -11,6 +11,8 @@ import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId,
 import { renderReleaseWorkflow } from "./ci-workflow.js";
 import { renderCanonicalNpmScript } from "./canonical-npm.js";
 import { packageArtifactFiles, packageNames } from "./package-artifacts.js";
+import { emitCli } from "./cli-kit/emit.js";
+import { cliNames, type CliOperationInput } from "./cli-kit/model.js";
 import { canonicalIrSha256, isPortablePackageVersion, renderArtifactManifest, renderChangelog, renderReleaseManifest } from "./release-artifacts.js";
 import type { PublishConfig } from "./project.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "./semantic-name.js";
@@ -1007,8 +1009,14 @@ export function buildSurfacePlan(
   const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
   const tsClasses = surfaceResourceClassNames(api, tsResources, "js");
   const pyClasses = surfaceResourceClassNames(api, pyResources, "py");
+  const cliSpelling = cliNames(api.resources.flatMap((resource) => resource.operations.map((op) => ({
+    resource: surfaceNs(op, "js", naming, resource.name),
+    method: tsAliases.get(opKey(resource, op)) ?? resourceAlias(op, "js", naming),
+  }))));
+  let cliIndex = 0;
   const operations = api.resources.flatMap((resource) => resource.operations.map((op): SurfaceOperationPlan => {
     const key = opKey(resource, op);
+    const cli = cliSpelling[cliIndex++]!;
     const tsResource = surfaceNs(op, "js", naming, resource.name);
     const pyResource = surfaceNs(op, "py", naming, resource.name);
     const tsMethod = tsAliases.get(key) ?? resourceAlias(op, "js", naming);
@@ -1037,7 +1045,7 @@ export function buildSurfacePlan(
           inputs: pythonSemanticInputs(api, op, sanitize),
         }),
       }),
-      cli: Object.freeze({ resource: tsResource, command: tsMethod }),
+      cli: Object.freeze({ resource: cli.resource, command: cli.command }),
       mcp: Object.freeze({ resource: tsResource, verb: tsMethod }),
       docs: Object.freeze({ resource: tsResource, method: tsMethod }),
     });
@@ -6033,330 +6041,64 @@ ${asyncStreamHelpers.join("\n\n")}
 `;
 }
 
-function cliFlags(op: Operation, schemas: Record<string, Schema>): string {
-  return [
-    ...op.pathParams.map((p) => `--${p.name} <${p.name}>`),
-    ...op.queryParams.map((p) => `--${p.name} <${p.name}>`),
-    ...op.headerParams.map((p) => `--${p.name} <${p.name}>`),
-    ...op.cookieParams.map((p) => `--${p.name} <${p.name}>`),
-    ...(op.body ? [op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, schemas) ? "[binary upload: SDK only]" : "--body <json>"] : []),
-  ].join(" ");
-}
-
-function cliResourceHelp(namespace: string, rows: Array<{ resource: Resource; op: Operation }>, aliasesMap: Map<string, string>, schemas: Record<string, Schema>): string {
-  const ns = namespace;
-  const lines = [ns, ""];
-  for (const { resource, op } of rows) {
-    const verb = aliasName(aliasesMap, resource, op);
-    const flags = cliFlags(op, schemas);
-    lines.push(`  ${verb}${flags ? ` ${flags}` : ""}`);
-  }
-  const list = rows.find(({ op }) => op.kind === "list");
-  const get = rows.find(({ op }) => op.kind === "get" && op.pathParams[0]);
-  lines.push("", "Examples");
-  if (list) lines.push(`  ${ns} ${aliasName(aliasesMap, list.resource, list.op)} --json`);
-  if (get && get.op.pathParams[0]) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, get.resource, get.op)} --${get.op.pathParams[0].name} ID --json`);
-  }
-  const first = rows[0];
-  if (!list && !get && first) {
-    lines.push(`  ${ns} ${aliasName(aliasesMap, first.resource, first.op)} --json`);
-  }
-  return lines.join("\n");
-}
-
-function cliRootHelp(api: ApiIR, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
-  const lines = [
-    `${api.name} CLI`,
-    "",
-    "Usage",
-    "  <resource> <command> [flags] [--json|--jsonl]",
-    "  <resource> --help",
-    "  completion <bash|zsh|fish|powershell>",
-    "",
-    "Env",
-    `  LOCKSTEP_BASE_URL${authOf(api).kind === "none" ? "" : "  LOCKSTEP_TOKEN"}`,
-    "",
-    "Exit",
-    "  0 ok",
-    "  1 API error",
-    "  2 usage",
-    "",
-    "Resources",
-  ];
-  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
-    const verbs = [...new Set(rows.map(({ resource, op }) => aliasName(aliasesMap, resource, op)))];
-    lines.push(`  ${ns.padEnd(16)} ${verbs.join(", ")}`);
-  }
-  return lines.join("\n");
-}
-
-/** A path param declared as a number or a boolean cannot be handed over as the raw flag string. */
-const CLI_COERCERS = { integer: "cliInteger", number: "cliNumber", boolean: "cliBoolean", string: "" } as const;
-
-function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): string {
-  const className = clientClassName(api);
+/** Everything the CLI emitter needs per operation that the IR alone does not carry. */
+function cliOperationInputs(api: ApiIR, sanitize: boolean, naming?: NamingOverlay): CliOperationInput[] {
   const ids = methodIds(api, "js", sanitize, naming);
   const aliasesMap = resourceAliasMaps(api, "js", sanitize, ids, naming);
-  const commands = api.resources.flatMap((resource) =>
-    resource.operations.map((op) => {
-      const verb = aliasName(aliasesMap, resource, op);
+  // Pager members mirror the TS SDK namespace members, so the CLI walks pages with the SDK's own pager.
+  const pagers = new Map<Operation, { namespace: string; member: string }>();
+  const streams = new Map<Operation, { namespace: string; member: string }>();
+  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming)) {
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const used = new Set<string>();
+    for (const list of lists) {
+      const member = uniqueIdent(nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), lists.length === 1), used);
+      pagers.set(list.op, { namespace: jsIdent(ns), member });
+    }
+    // Same names as the namespace's `iterate` members, so the CLI prints events as they arrive.
+    const streamRows = rows.filter(({ op }) => op.stream);
+    for (const row of streamRows) {
+      const alias = aliasName(aliasesMap, row.resource, row.op);
+      streams.set(row.op, { namespace: jsIdent(ns), member: streamRows.length === 1 ? "iterate" : `${alias}Iterate` });
+    }
+  }
+  return api.resources.flatMap((resource) =>
+    resource.operations.map((op): CliOperationInput => {
+      const pager = pagers.get(op);
+      const stream = streams.get(op);
+      let example: Record<string, unknown> | undefined;
+      try {
+        example = op.body && asObject(op.body, api.schemas) ? exampleBody(op, api.schemas) : undefined;
+      } catch {
+        example = undefined;
+      }
       return {
+        op,
         resource: surfaceNs(op, "js", naming, resource.name),
-        verb,
-        id: methodId(op, "js", sanitize, ids, resource.name),
-        pathParams: op.pathParams.map((p) => {
-          const resolved = resolveSchema(p.schema, api.schemas);
-          const enumValues = resolved.kind === "string" && resolved.enum?.length ? resolved.enum : undefined;
-          return { name: p.name, kind: scalarKind(p.schema, api.schemas), enumValues };
-        }),
-        queryParams: op.queryParams.map((p) => p.name),
-        headerParams: op.headerParams.map((p) => p.name),
-        cookieParams: op.cookieParams.map((p) => p.name),
-        hasBody: Boolean(op.body),
-        bodyRequired: op.bodyRequired,
+        method: aliasName(aliasesMap, resource, op),
+        singular: resource.singular,
+        seeds: Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
+        ...(example ? { exampleBody: example } : {}),
+        pageable: Boolean(pager),
         binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
+        sdkMethod: methodId(op, "js", sanitize, ids, resource.name),
+        ...(pager ? { pager } : {}),
+        ...(stream ? { stream } : {}),
       };
     }),
   );
-  const resourceHelp = Object.fromEntries(
-    groupSurfaceEntries(api, "js", naming).map(([namespace, rows]) => [
-      namespace,
-      cliResourceHelp(namespace, rows, aliasesMap, api.schemas),
-    ]),
-  );
-  const rootHelp = cliRootHelp(api, aliasesMap, naming);
+}
 
-  const switchCases = commands.map((cmd) => {
-    const args = cmd.pathParams
-      .map((p) =>
-        p.enumValues
-          ? `cliEnum(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}], ${JSON.stringify(p.enumValues)} as const)`
-          : p.kind === "string"
-            ? `flags[${JSON.stringify(p.name)}]`
-            : `${CLI_COERCERS[p.kind]}(${JSON.stringify(p.name)}, flags[${JSON.stringify(p.name)}])`,
-      )
-      .join(", ");
-    const body = cmd.hasBody
-      ? `${args ? ", " : ""}${cmd.bodyRequired ? "JSON.parse(String(flags.body ?? \"{}\"))" : "flags.body === undefined ? undefined : JSON.parse(flags.body)"}`
-      : "";
-    const query = cmd.queryParams.length
-      ? `${args || cmd.hasBody ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.queryParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
-      : "";
-    const headers = cmd.headerParams.length
-      ? `${args || cmd.hasBody || cmd.queryParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.headerParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
-      : "";
-    const cookies = cmd.cookieParams.length
-      ? `${args || cmd.hasBody || cmd.queryParams.length || cmd.headerParams.length ? ", " : ""}Object.fromEntries(${JSON.stringify(cmd.cookieParams)}.map((name) => [name, flags[name]]).filter(([, value]) => value !== undefined && value !== ""))`
-      : "";
-    return `  if (verb === ${JSON.stringify(cmd.verb)}) {
-${cmd.binaryBody ? "      process.stderr.write(\"binary multipart uploads are not accepted as JSON; use the TypeScript or Python SDK\\n\");\n      process.exit(2);\n" : ""}
-      const result = await client.${cmd.id}(${args}${body}${query}${headers}${cookies});
-      print(result, jsonl, json);
-      return true;
-    }`;
+function generateCli(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, bin?: string, version?: string): { cliTs: string; reference: string } {
+  const emitted = emitCli({
+    api,
+    bin: bin ?? packageNames(api).npmBin,
+    version: version ?? kitVersion(api),
+    operations: cliOperationInputs(api, sanitize, naming),
+    className: clientClassName(api),
+    source: kitSourceName(api),
   });
-
-  // One runner per resource keeps every emitted function small: a single flat
-  // dispatch on a large spec grows past what tsc will flow-analyze (TS2563),
-  // which then degrades inference elsewhere in the file.
-  const runnerName = new Map<string, string>();
-  commands.forEach((cmd) => {
-    if (!runnerName.has(cmd.resource)) runnerName.set(cmd.resource, `run_${runnerName.size}`);
-  });
-  const runnerBodies = new Map<string, string[]>();
-  commands.forEach((cmd, index) => {
-    const list = runnerBodies.get(cmd.resource) ?? [];
-    list.push(switchCases[index] ?? "");
-    runnerBodies.set(cmd.resource, list);
-  });
-  const runnerFns = [...runnerBodies.entries()].map(
-    ([resource, cases]) => `async function ${runnerName.get(resource)}(verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}): Promise<boolean> {
-${cases.join("\n")}
-  return false;
-}`,
-  );
-  const runnerMap = `const RESOURCE_RUNNERS: Record<string, (verb: string, flags: Record<string, string>, json: boolean, jsonl: boolean, client: ${className}) => Promise<boolean>> = {
-${[...runnerName.entries()].map(([resource, fn]) => `  ${JSON.stringify(resource)}: ${fn},`).join("\n")}
-};`;
-
-  const usedKinds = new Set(commands.flatMap((cmd) => cmd.pathParams.map((p) => p.kind)));
-  const cliCoercionHelpers = [
-    usedKinds.has("integer") ? `function cliInteger(name: string, value: string | undefined): number {
-  const parsed = Number(value);
-  if (value === undefined || value.trim() === "" || !Number.isInteger(parsed)) {
-    process.stderr.write(\`--\${name} must be an integer\\n\`);
-    process.exit(2);
-  }
-  return parsed;
-}` : "",
-    usedKinds.has("number") ? `function cliNumber(name: string, value: string | undefined): number {
-  const parsed = Number(value);
-  if (value === undefined || value.trim() === "" || !Number.isFinite(parsed)) {
-    process.stderr.write(\`--\${name} must be a number\\n\`);
-    process.exit(2);
-  }
-  return parsed;
-}` : "",
-    usedKinds.has("boolean") ? `function cliBoolean(name: string, value: string | undefined): boolean {
-  if (value === undefined) {
-    process.stderr.write(\`--\${name} must be true or false\\n\`);
-    process.exit(2);
-  }
-  if (value === "true" || value === "1") return true;
-  if (value === "false" || value === "0") return false;
-  process.stderr.write(\`--\${name} must be true or false\\n\`);
-  process.exit(2);
-}` : "",
-    commands.some((cmd) => cmd.pathParams.some((p) => p.enumValues)) ? `function cliEnum<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T {
-  if (value === undefined || !(allowed as readonly string[]).includes(value)) {
-    process.stderr.write(\`--\${name} must be one of \${allowed.join(", ")}\\n\`);
-    process.exit(2);
-  }
-  return value as T;
-}` : "",
-  ].filter(Boolean).map((block) => `${block}\n\n`).join("");
-
-  return `#!/usr/bin/env node
-import { realpathSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { ${className} } from "./sdk.ts";
-
-${cliCoercionHelpers}function print(value: unknown, jsonl: boolean, compact: boolean) {
-  if (jsonl) {
-    const rows = Array.isArray(value) ? value : value && typeof value === "object" ? (value as { data?: unknown[]; items?: unknown[] }).data ?? (value as { items?: unknown[] }).items : undefined;
-    if (Array.isArray(rows)) {
-      for (const item of rows) process.stdout.write(JSON.stringify(item) + "\\n");
-      return;
-    }
-  }
-  process.stdout.write(JSON.stringify(value, null, compact ? undefined : 2) + "\\n");
-}
-
-function parseArgs(argv: string[]) {
-  const flags: Record<string, string> = {};
-  const rest: string[] = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === "--json" || arg === "--jsonl" || arg === "--help" || arg === "-h") continue;
-    if (arg?.startsWith("--")) {
-      flags[arg.slice(2)] = argv[i + 1] ?? "";
-      i += 1;
-      continue;
-    }
-    if (arg) rest.push(arg);
-  }
-  return { flags, rest, json: argv.includes("--json"), jsonl: argv.includes("--jsonl"), help: argv.includes("--help") || argv.includes("-h") };
-}
-
-const RESOURCE_HELP: Record<string, string> = ${JSON.stringify(resourceHelp, null, 2)};
-const ROOT_HELP = ${JSON.stringify(rootHelp)};
-const COMPLETION: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(
-    [...new Set(commands.map((command) => command.resource))].map((resource) => [
-      resource,
-      commands.filter((command) => command.resource === resource).map((command) => command.verb),
-    ]),
-  ))};
-const BIN = ${JSON.stringify(asciiName(api.name).split(" ").filter(Boolean).join("-").toLowerCase() || "lockstep")};
-
-function writeCompletion(shell: string) {
-  const resources = Object.keys(COMPLETION);
-  const resourceWords = resources.join(" ");
-  if (shell === "bash") {
-    const cases = resources.map((name) => \`      \${name}) COMPREPLY=($(compgen -W "\${(COMPLETION[name] ?? []).join(" ")}" -- "$cur"));;\`).join("\\n");
-    process.stdout.write(\`_\${BIN}() {
-  local cur prev
-  cur=\\\${COMP_WORDS[COMP_CWORD]}
-  prev=\\\${COMP_WORDS[COMP_CWORD-1]}
-  if [ \\\$COMP_CWORD -eq 1 ]; then
-    COMPREPLY=($(compgen -W "\${resourceWords} completion" -- "$cur"))
-  elif [ \\\$COMP_CWORD -eq 2 ]; then
-    case "$prev" in
-\${cases}
-    esac
-  fi
-}
-complete -F _\${BIN} \${BIN}
-\`);
-    return;
-  }
-  if (shell === "zsh") {
-    const cases = resources.map((name) => \`        \${name}) _values verb \${(COMPLETION[name] ?? []).join(" ")} ;;\`).join("\\n");
-    process.stdout.write(\`#compdef \${BIN}
-_\${BIN}() {
-  _arguments '1:resource:(\${resourceWords})' '2:verb:->verbs'
-  case \$state in
-    verbs)
-      case \$words[2] in
-\${cases}
-      esac
-      ;;
-  esac
-}
-\`);
-    return;
-  }
-  if (shell === "fish") {
-    const lines = [\`complete -c \${BIN} -n "__fish_use_subcommand" -a "\${resourceWords}"\`];
-    for (const name of resources) {
-      lines.push(\`complete -c \${BIN} -n "__fish_seen_subcommand_from \${name}" -a "\${(COMPLETION[name] ?? []).join(" ")}"\`);
-    }
-    process.stdout.write(lines.join("\\n") + "\\n");
-    return;
-  }
-  if (shell === "powershell") {
-    process.stdout.write(\`Register-ArgumentCompleter -Native -CommandName \${BIN} -ScriptBlock {
-  param(\$wordToComplete, \$commandAst, \$cursorPosition)
-  @('\${resources.join("', '")}') | Where-Object { \$_ -like "\$wordToComplete*" }
-}
-\`);
-    return;
-  }
-  process.stderr.write("usage: completion <bash|zsh|fish|powershell>\\n");
-  process.exit(2);
-}
-
-${runnerFns.join("\n\n")}
-
-${runnerMap}
-
-export async function main(argv: string[] = process.argv.slice(2)) {
-  const { flags, rest, json, jsonl, help } = parseArgs(argv);
-  const [resource, verb] = rest;
-  if (resource === "completion") {
-    writeCompletion(verb ?? "");
-    return;
-  }
-  if (help && resource && RESOURCE_HELP[resource]) {
-    process.stdout.write(RESOURCE_HELP[resource] + "\\n");
-    process.exit(0);
-  }
-  if (help || !resource) {
-    process.stdout.write(ROOT_HELP + "\\n");
-    process.exit(help ? 0 : 2);
-  }
-  if (!verb) {
-    process.stdout.write((RESOURCE_HELP[resource] ?? ROOT_HELP) + "\\n");
-    process.exit(2);
-  }
-  const client = new ${className}({
-    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-    token: flags.token || process.env.LOCKSTEP_TOKEN,
-  });
-  const runner = Object.hasOwn(RESOURCE_RUNNERS, resource) ? RESOURCE_RUNNERS[resource] : undefined;
-  if (runner && (await runner(verb, flags, json, jsonl, client))) return;
-  process.stderr.write(\`unknown command: \${resource} \${verb}\\n\`);
-  process.exit(2);
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  main().catch((error) => {
-    const err = error as { status?: number; message?: string };
-    process.stderr.write(JSON.stringify({ error: err.message ?? String(error), status: err.status }) + "\\n");
-    process.exit(1);
-  });
-}
-`;
+  return { cliTs: emitted.cliTs, reference: emitted.reference };
 }
 
 function generateGoSdk(api: ApiIR): string {
@@ -7449,7 +7191,8 @@ function toKitCall(
     ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
     ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
   ].join(", ");
-  const flags = op.pathParams.flatMap((param) => [`--${param.name}`, String(seedArg(api, resource, param))]);
+  // The documented CLI grammar: path params are positional, in path order.
+  const positionals = op.pathParams.map((param) => String(seedArg(api, resource, param)));
   return {
     resource: ns,
     verb,
@@ -7457,7 +7200,7 @@ function toKitCall(
     pathCount: op.pathParams.length,
     pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
     tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [ns, verb, ...flags, ...(body ? ["--body", JSON.stringify(body)] : []), "--json"],
+    cliArgs: [planned.cli.resource, planned.cli.command, ...positionals, ...(body ? ["--data", JSON.stringify(body)] : []), "--json"],
     toolName: classicToolName(ns, verb, new Set()),
     toolArgs: {
       ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
@@ -8152,14 +7895,21 @@ asyncio.run(main())
   };
 }
 
-function generateSkill(resource: Resource, aliasesMap: Map<string, string>, naming?: NamingOverlay): string {
-  // The advertised command must match the dispatcher, overlay renames included.
-  const ns = resource.operations[0] ? surfaceNs(resource.operations[0], "js", naming, resource.name) : resource.name;
+function generateSkill(resource: Resource, aliasesMap: Map<string, string>, naming?: NamingOverlay, plan?: SurfacePlan): string {
+  // The advertised command must match the dispatcher, overlay renames included:
+  // the CLI spelling comes from the surface plan, the same table the CLI reads.
+  const cliOf = (op: Operation) => plan?.operations.find((row) =>
+    row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
+  )?.cli;
+  const first = resource.operations[0];
+  const ns = (first && cliOf(first)?.resource) ?? (first ? surfaceNs(first, "js", naming, resource.name) : resource.name);
   const ops = resource.operations
     .map((op) => {
-      const verb = aliasName(aliasesMap, resource, op);
+      const cli = cliOf(op);
+      const verb = cli?.command ?? aliasName(aliasesMap, resource, op);
+      const args = op.pathParams.map((param) => ` <${param.name}>`).join("");
       const headers = op.headerParams.map((param) => param.name).join(", ");
-      return `- \`${ns} ${verb}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
+      return `- \`${cli?.resource ?? ns} ${verb}${args}\`: ${op.method.toUpperCase()} ${op.path}${op.summary ? ` - ${op.summary}` : ""}${headers ? ` Headers: ${headers}.` : ""}`;
     })
     .join("\n");
   return `# ${ns}
@@ -8168,8 +7918,8 @@ Use this command family when the task is about ${resource.singular} records.
 
 ${ops}
 
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
+Path parameters are positional, in path order. Output is JSON when piped; use \`--fields\` to keep it small and \`--jsonl\` for lists.
+Do not invent identifiers. If a required one is missing, find it with the list command or ask.
 `;
 }
 
@@ -8206,8 +7956,8 @@ Example execute: \`${executeExample(api)}\`
 
 \`<resource> <verb> --json\`. Resources include ${shown}${more}.
 
-Prefer \`--json\` for agents. Use \`--jsonl\` for lists.
-Do not invent identifiers. If a required path parameter is missing, ask.
+Path parameters are positional, in path order. Output is JSON when piped; use \`--fields\` to keep it small and \`--jsonl\` for lists.
+Do not invent identifiers. If a required one is missing, find it with the list command or ask.
 `;
 }
 
@@ -8605,7 +8355,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     sdkTs = applyErrorNames(sdkTs, naming.errors);
     sdkPy = applyErrorNames(sdkPy, naming.errors);
   }
-  const cliTs = generateCli(api, sanitize, naming);
+  const cli = generateCli(api, sanitize, naming, packageNames(api, options?.publish).npmBin, kitVersion(api, options?.publish?.version));
+  const cliTs = cli.cliTs;
   const mcpTs = mode === "classic" ? generateClassicMcp(api, sanitize, naming) : generateMcp(api, sanitize, naming);
   const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;
   const webhooksPy = api.webhooks?.events.length ? generateWebhooksPy(api, pythonFloor) : undefined;
@@ -8627,6 +8378,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     "tsconfig.json": generateTsConfig(),
     "sdk.go": generateGoSdk(api),
     "cli.ts": cliTs,
+    "CLI.md": cli.reference,
     "mcp.ts": mcpTs,
     ...(api.webhooks?.events.length
       ? { "webhooks.ts": webhooksTs ?? "", "webhooks.py": webhooksPy ?? "" }
@@ -8666,7 +8418,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     files["skills/code-mode/SKILL.md"] = generateCodeModeSkill(api, naming);
   } else {
     for (const resource of api.resources) {
-      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases, naming);
+      files[`skills/${resource.name}/SKILL.md`] = generateSkill(resource, skillAliases, naming, surfacePlan);
     }
   }
   // The release manifest binds exact archive paths. The artifact manifest then

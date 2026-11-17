@@ -1,0 +1,224 @@
+/**
+ * Emit the customer CLI (`cli.ts`) and its reference page (`CLI.md`) from the command table.
+ *
+ * The emitted program is three parts: the command table as data, one SDK call
+ * per command, and the shared runtime. Nothing in the runtime is per-command,
+ * so a reviewer reads the data to know what the CLI does.
+ */
+import { buildCliModel, shellWord, type CliCommand, type CliModel, type CliModelInput, type CliOperationInput } from "./model.js";
+import { CLI_RUNTIME } from "./runtime.js";
+
+export interface CliEmitInput extends CliModelInput {
+  /** The generated SDK client class. */
+  className: string;
+  /** File name of the spec the kit came from, for the header comment. */
+  source: string;
+}
+
+export interface CliEmitResult {
+  model: CliModel;
+  cliTs: string;
+  reference: string;
+}
+
+function callArgs(row: CliOperationInput): string {
+  const { op } = row;
+  const args = op.pathParams.map((_, index) => `input.path[${index}] as never`);
+  if (op.body) args.push("input.body as never");
+  if (op.queryParams.length) args.push("input.query as never");
+  if (op.headerParams.length) args.push("input.headers as never");
+  if (op.cookieParams.length) args.push("input.cookies as never");
+  args.push("input.opts");
+  return args.join(", ");
+}
+
+function pagerArgs(row: CliOperationInput): string {
+  const { op } = row;
+  const args: string[] = [];
+  if (op.pagination?.location === "body") args.push("input.body as never");
+  if (op.queryParams.length) args.push("input.query as never");
+  args.push("input.opts");
+  return args.join(", ");
+}
+
+function specLiteral(model: CliModel): string {
+  const { commands, ...rest } = model;
+  const head = JSON.stringify(rest, null, 2).replace(/\n}$/, "");
+  const rows = commands.map((command) => `    ${JSON.stringify(command)}`).join(",\n");
+  return `${head},\n  "commands": [\n${rows}\n  ]\n}`;
+}
+
+export function emitCli(input: CliEmitInput): CliEmitResult {
+  const model = buildCliModel(input);
+  const rows = input.operations.map((row, index) => ({ row, command: model.commands[index] as CliCommand }));
+  const calls = rows
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client.${row.sdkMethod}(${callArgs(row)}),`)
+    .join("\n");
+  const pagers = rows
+    .filter(({ row, command }) => row.pager && command.pager)
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client[${JSON.stringify(row.pager!.namespace)}][${JSON.stringify(row.pager!.member)}](${pagerArgs(row)}),`)
+    .join("\n");
+  const streams = rows
+    .filter(({ row, command }) => row.stream && command.output === "stream")
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client[${JSON.stringify(row.stream!.namespace)}][${JSON.stringify(row.stream!.member)}](${callArgs(row)}),`)
+    .join("\n");
+  const cliTs = `#!/usr/bin/env node
+// ${model.title} CLI, generated from ${input.source}. Do not edit by hand: change the spec and regenerate.
+// SPEC is the command table: parsing, validation, help, completion, and the schema dump all read it.
+import * as cliFs from "node:fs";
+import * as cliOs from "node:os";
+import * as cliPath from "node:path";
+import * as cliUrl from "node:url";
+import { ${input.className} } from "./sdk.ts";
+
+const SPEC: CliSpec = ${specLiteral(model)};
+
+function newClient(init: ClientInit): ${input.className} {
+  return new ${input.className}(init);
+}
+
+/** One SDK call per command. buildInput checked every value against SPEC first, so the casts only bridge types. */
+const CALLS: Record<string, (client: ${input.className}, input: CallInput) => Promise<unknown>> = {
+${calls}
+};
+
+/** Pagers for lists the SDK can walk. --limit and --all use these; a plain list call is one page, exactly what the SDK returns. */
+const PAGERS: Record<string, (client: ${input.className}, input: CallInput) => AsyncIterable<unknown>> = {
+${pagers}
+};
+
+/** Live event iterators for server-sent event streams. --jsonl and the terminal view print each event as it arrives. */
+const STREAMS: Record<string, (client: ${input.className}, input: CallInput) => AsyncIterable<unknown>> = {
+${streams}
+};
+${CLI_RUNTIME}`;
+  return { model, cliTs, reference: emitCliReference(model) };
+}
+
+function flagLine(option: CliCommand["options"][number]): string {
+  const type = option.enum?.length ? option.enum.map((value) => `\`${value}\``).join(", ") : option.type;
+  const notes = [type, option.array ? "repeatable" : "", option.required ? "required" : "", option.in === "query" || option.in === "path" ? "" : option.in, option.default !== undefined ? `default \`${String(option.default)}\`` : ""].filter(Boolean).join(", ");
+  return `| \`${option.positional ? `<${option.flag}>` : `--${option.flag}`}\` | ${notes} | ${(option.description ?? "").replace(/\|/g, "\\|")} |`;
+}
+
+/** The CLI reference page. Generated from the same table as --help, so the two cannot disagree. */
+export function emitCliReference(model: CliModel): string {
+  const bin = model.bin;
+  const first = model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
+  const get = model.commands.find((command) => command.kind === "get" && command.options.some((option) => option.positional));
+  const write = model.commands.find((command) => command.body?.fields && command.method === "POST");
+  const lines: string[] = [
+    `# ${model.title} CLI`,
+    "",
+    `\`${bin}\` is the command line for the ${model.title} API${model.apiVersion ? ` (version ${model.apiVersion})` : ""}. It ships in this package and runs on Node 22 or later with no other install step.`,
+    "",
+    "```sh",
+    `npx ${bin} --help`,
+    `npm install -g <this package> && ${bin} --version`,
+    "```",
+    "",
+    "## Log in",
+    "",
+  ];
+  if (model.auth === "none") {
+    lines.push("This API declares no authentication.", "");
+  } else {
+    lines.push(
+      "```sh",
+      `export ${model.env.apiKey}=...            # wins over a stored key`,
+      `printf %s "$KEY" | ${bin} auth login --with-token   # stores it, mode 600`,
+      `${bin} auth status`,
+      "```",
+      "",
+      `Keys are read from \`${model.env.apiKey}\`, then from the profile file written by \`${bin} auth login\` (\`$XDG_CONFIG_HOME/${bin}/config.json\`, owner-only). Keys are never accepted as flags, because flags end up in shell history and \`ps\`. Use \`--profile <name>\` or \`${model.env.profile}\` to keep several keys apart.`,
+      "",
+    );
+  }
+  lines.push("## First commands", "", "```sh");
+  if (first) lines.push(`${bin} ${first.examples[0] ?? first.key}`);
+  if (get) lines.push(`${bin} ${get.examples[0] ?? get.key}`);
+  if (write) lines.push(`${bin} ${write.examples[0] ?? write.key}`);
+  if (first) lines.push(`${bin} ${first.key} --json | jq '.'`);
+  lines.push("```", "");
+  lines.push(
+    "## Output",
+    "",
+    "- On a terminal: tables for lists, key and value lines for one record.",
+    "- When piped, or with `--json`: one JSON document, byte-for-byte what the SDK returns.",
+    "- `--jsonl`: one JSON value per line. Lists print one row per line as pages arrive.",
+    "- `--fields id,status`: keep only these fields (dot paths allowed).",
+    "- `--limit N` and `--all` on paged lists walk pages for you. JSON output is then `{\"data\": [...], \"complete\": true|false}`.",
+    "- Errors go to stderr. In JSON mode an error is one line: `{\"error\", \"reason\", \"exit_code\", \"status\", \"request_id\", \"retryable\", \"hint\", \"next\"}`.",
+    "- Color only on a terminal, never with `NO_COLOR`, `TERM=dumb`, or `--no-color`.",
+    "",
+    "## Exit codes",
+    "",
+    "| Code | Meaning |",
+    "| --- | --- |",
+    "| 0 | Success, including an empty list and a dry run. |",
+    "| 1 | The API returned an error, timed out, or could not be reached. |",
+    "| 2 | Bad input. Nothing was sent. |",
+    "| 4 | No credential, or the API answered 401 or 403. |",
+    "| 130 | Interrupted. |",
+    "",
+    "## Environment",
+    "",
+    "| Variable | Meaning |",
+    "| --- | --- |",
+    ...(model.auth === "none" ? [] : [`| \`${model.env.apiKey}\` | API key |`]),
+    `| \`${model.env.baseUrl}\` | Base URL (default \`${model.baseUrl}\`) |`,
+    `| \`${model.env.profile}\` | Profile name |`,
+    `| \`${model.env.configDir}\` | Config directory |`,
+    "| `NO_COLOR` | Disable color |",
+    "",
+    "Precedence: flag, environment, profile, spec.",
+    "",
+    "## Agents and scripts",
+    "",
+    `- \`${bin} help --json\` prints every command, argument, flag, type, enum, and example as one JSON document.`,
+    "- Nothing prompts when stdin is not a terminal, under CI, with `--no-input`, or under a detected coding agent. A destructive command then needs `--yes` and otherwise exits 2.",
+    "- `--dry-run` prints the exact request with credentials redacted and sends nothing.",
+    "- `--verbose` logs each request and response line to stderr, credentials redacted.",
+    "",
+    "## Shell completion",
+    "",
+    "```sh",
+    `eval "$(${bin} completion bash)"`,
+    `source <(${bin} completion zsh)`,
+    `${bin} completion fish | source`,
+    "```",
+    "",
+    "## Commands",
+    "",
+  );
+  for (const resource of model.resources) {
+    lines.push(`### ${resource.name}`, "");
+    for (const command of model.commands.filter((row) => row.resource === resource.name)) {
+      const args = command.options.filter((option) => option.positional).map((option) => `<${option.flag}>`).join(" ");
+      lines.push(`#### \`${bin} ${command.key}${args ? ` ${args}` : ""}\``, "", `${command.summary}${command.deprecated ? " (deprecated)" : ""}. \`${command.method} ${command.path}\``, "");
+      const flags = command.options;
+      if (flags.length) {
+        lines.push("| Flag | Type | Description |", "| --- | --- | --- |", ...flags.map(flagLine));
+        if (command.pager) lines.push("| `--limit` | integer | Stop after N rows across pages |", "| `--all` | boolean | Fetch every page |");
+        if (command.body) lines.push("| `--data` | json | Body as JSON, `@file.json`, or `-` for stdin |");
+        lines.push("");
+      }
+      if (command.examples.length) {
+        lines.push("```sh", ...command.examples.map((example) => `${bin} ${example}`), "```", "");
+      }
+    }
+  }
+  void shellWord;
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+/** Read the command table back out of a generated `cli.ts`. Undefined when the file is not a kit CLI. */
+export function readCliSpec(cliTs: string): CliModel | undefined {
+  const match = /\nconst SPEC: CliSpec = (\{[\s\S]*?\n\});\n/.exec(cliTs);
+  if (!match?.[1]) return undefined;
+  try {
+    return JSON.parse(match[1]) as CliModel;
+  } catch {
+    return undefined;
+  }
+}

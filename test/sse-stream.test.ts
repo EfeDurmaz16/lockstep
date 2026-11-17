@@ -9,6 +9,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { spawnPython } from "../src/python-floor.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const spec = JSON.stringify({
   openapi: "3.1.0",
@@ -38,14 +39,14 @@ it("keeps a declared nested SSE route on its established namespace across every 
 
   expect(stream.semantic.ts).toMatchObject({ resource: "ticksStream", method: "list" });
   expect(stream.semantic.py).toMatchObject({ resource: "ticks_stream", method: "list" });
-  expect(stream.cli).toEqual({ resource: "ticksStream", command: "list" });
+  expect(stream.cli).toEqual({ resource: "ticks-stream", command: "list" });
   expect(stream.mcp).toEqual({ resource: "ticksStream", verb: "list" });
   expect(stream.docs).toEqual({ resource: "ticksStream", method: "list" });
   expect(files["sdk.ts"]).toContain("ticksStream: {");
   expect(files["sdk.ts"]).toContain("readonly stream =");
   expect(files["sdk.ts"]).toContain("readonly iterate =");
   expect(files["sdk.py"]).toContain("self.ticks_stream:");
-  expect(files["cli.ts"]).toContain('"ticksStream":["list"]');
+  expect(readCliSpec(files["cli.ts"] ?? "")?.commands.find((command) => command.key === "ticks-stream list")?.output).toBe("stream");
   expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
   // The README quickstart only shows a safe, runnable non-stream call, so the
   // stream namespace is pinned through its operation reference row instead.

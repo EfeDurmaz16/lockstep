@@ -11,6 +11,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { withFetchTrace } from "../src/wire.js";
+import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 const FORM_SPEC = `openapi: 3.0.0
 info: { title: Formy, version: "1" }
@@ -137,7 +138,8 @@ describe("form-urlencoded request bodies", () => {
   it("agrees across HTTP, TypeScript, and both Python clients on the form wire", async () => {
     const ir = parseOpenApi("form", FORM_SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-form-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     const body = { name: "gizmo", color: "blue" };
     const steps: Step[] = [{ name: "create widget", operationId: "createWidget", args: {}, body }];
@@ -165,8 +167,8 @@ describe("form-urlencoded request bodies", () => {
       // The CLI drives the same SDK method, so it inherits the form wire.
       const cli = await promisify(execFile)(
         process.execPath,
-        [join(dir, "cli.ts"), "widgets", "create", "--body", JSON.stringify(body), "--json"],
-        { env: { ...process.env, LOCKSTEP_BASE_URL: server.url } },
+        [join(dir, "cli.ts"), "widgets", "create", "--data", JSON.stringify(body), "--json"],
+        { env: { ...process.env, ...cliProcessEnv(files, server.url) } },
       );
       expect(cli.stderr).toBe("");
       expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);

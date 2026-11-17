@@ -11,6 +11,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { spawnPython } from "../src/python-floor.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
+import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -130,7 +131,7 @@ describe("optional request bodies across generated surfaces", () => {
         "--cursor",
         "cli",
         "--json",
-      ], { env: { ...process.env, LOCKSTEP_BASE_URL: baseUrl } }));
+      ], { env: { ...process.env, ...cliProcessEnv(files, baseUrl) } }));
       expect(cli.status, cli.stderr).toBe(0);
 
       const mcp = await import(`${pathToFileURL(join(dir, "mcp.js")).href}?optional-body=${Date.now()}`) as {

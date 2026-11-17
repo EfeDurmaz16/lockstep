@@ -384,13 +384,13 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? ok("env auth")
         : bad("constructor does not read env");
     case "CLI-01":
-      return has(ctx.cli, /exit\(1\)|os\.Exit\(1\)/) ? ok("non-zero on failure") : bad("no exit 1");
+      return has(ctx.cli, /exit\(1\)|os\.Exit\(1\)|\bfailure: 1\b/) ? ok("non-zero on failure") : bad("no exit 1");
     case "CLI-02":
       return has(ctx.cli, /--json/) && has(ctx.cli, /stdout|process\.stdout|JSON\.stringify/)
         ? ok("json flag and stdout")
         : bad("no json-on-stdout");
     case "CLI-03":
-      return has(ctx.cli, /exit\(1\)/) ? ok("error path exits 1") : bad("api errors may exit 0");
+      return has(ctx.cli, /exit\(1\)|\bfailure: 1\b/) ? ok("error path exits 1") : bad("api errors may exit 0");
     case "CLI-04":
       return has(ctx.cli, /process\.env|--token|--config|LOCKSTEP_TOKEN|profile/)
         ? ok("env or profile")

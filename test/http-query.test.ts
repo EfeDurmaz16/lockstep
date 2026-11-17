@@ -12,6 +12,7 @@ import { operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
+import { cliProcessEnv, kebab } from "../src/cli-kit/model.js";
 
 const DROPPED_SPEC = `openapi: 3.1.0
 info: { title: Dropped, version: "1" }
@@ -110,7 +111,8 @@ describe("HTTP QUERY", () => {
   it("agrees across HTTP, TypeScript, both Python clients, the CLI, and MCP execute", async () => {
     const ir = parseOpenApi("query", QUERY_SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-query-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    writeGenerated(dir, files);
     const server = await startReferenceServer(ir);
     const body = { filter: "blue" };
     const steps: Step[] = [{ name: "search widgets", operationId: "searchWidgets", args: {}, body }];
@@ -144,8 +146,8 @@ describe("HTTP QUERY", () => {
       // execFile, not spawnSync: the reference server shares this process's event loop.
       const cli = await promisify(execFile)(
         process.execPath,
-        [join(dir, "cli.ts"), entry.resource, entry.verb, "--body", JSON.stringify(body), "--json"],
-        { env: { ...process.env, LOCKSTEP_BASE_URL: server.url } },
+        [join(dir, "cli.ts"), kebab(entry.resource), kebab(entry.verb), "--data", JSON.stringify(body), "--json"],
+        { env: { ...process.env, ...cliProcessEnv(files, server.url) } },
       );
       expect(cli.stderr).toBe("");
       expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);

@@ -1,0 +1,490 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { generateSurfaces, kitCalls } from "../src/generate.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
+import { cliEnvNames, cliProcessEnv } from "../src/cli-kit/model.js";
+import { parseOpenApi } from "../src/parse.js";
+import { startReferenceServer } from "../src/serve.js";
+import { writeGenerated } from "../src/write.js";
+
+// The customer CLI, driven as a user and an agent drive it: the single-file bin,
+// a real reference server over HTTP, and a pty when the test is about terminals.
+
+const harborIr = parseOpenApi("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const widgetIr = parseOpenApi("examples/widget/openapi.yaml", readFileSync(resolve("examples/widget/openapi.yaml"), "utf8"));
+const harborFiles = generateSurfaces(harborIr).files;
+const widgetFiles = generateSurfaces(widgetIr).files;
+
+interface Run {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function kitDir(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-cli-kit-"));
+  writeGenerated(dir, files);
+  return dir;
+}
+
+/** Only the variables a test sets: no inherited agent or CI marker changes the CLI's mode. */
+function cleanEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
+  const keep = ["PATH", "HOME", "TMPDIR", "SYSTEMROOT"];
+  const base: NodeJS.ProcessEnv = {};
+  for (const name of keep) if (process.env[name] !== undefined) base[name] = process.env[name];
+  return { ...base, ...extra };
+}
+
+function run(bin: string, args: string[], env: Record<string, string> = {}, stdin?: string): Promise<Run> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [bin, ...args], { env: cleanEnv(env) });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`cli timed out: ${args.join(" ")}`));
+    }, 15_000);
+    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.on("error", fail);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout, stderr });
+    });
+    child.stdin.end(stdin ?? "");
+  });
+}
+
+/** Run under a pseudo-terminal for stdout only, the way a person's shell runs it. Async: the reference server shares this event loop. */
+function runTty(bin: string, args: string[], env: Record<string, string>): Promise<Run> {
+  const helper = [
+    "import os, pty, subprocess, sys",
+    "master, slave = pty.openpty()",
+    "proc = subprocess.Popen(sys.argv[1:], stdout=slave, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)",
+    "os.close(slave)",
+    "out = b''",
+    "while True:",
+    "    try:",
+    "        chunk = os.read(master, 65536)",
+    "    except OSError:",
+    "        break",
+    "    if not chunk:",
+    "        break",
+    "    out += chunk",
+    "err = proc.stderr.read()",
+    "proc.wait()",
+    "sys.stdout.buffer.write(out)",
+    "sys.stderr.buffer.write(err)",
+    "sys.exit(proc.returncode)",
+  ].join("\n");
+  return new Promise((done, fail) => {
+    const child = spawn("python3", ["-c", helper, process.execPath, bin, ...args], { env: cleanEnv(env), stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      fail(new Error(`tty cli timed out: ${args.join(" ")}`));
+    }, 15_000);
+    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.on("error", fail);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      done({ status, stdout: stdout.replace(/\r\n/g, "\n"), stderr });
+    });
+  });
+}
+
+/** A server that records every request it gets. Tests that promise "nothing was sent" read the count. */
+async function countingServer(): Promise<{ url: string; count: () => number; close: () => Promise<void> }> {
+  let requests = 0;
+  const server = createServer((req, res) => {
+    requests += 1;
+    req.resume();
+    res.writeHead(500, { "content-type": "application/json" });
+    res.end('{"error":"should not be called"}');
+  });
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  return { url: `http://127.0.0.1:${port}`, count: () => requests, close: () => new Promise((closed) => server.close(() => closed())) };
+}
+
+const harborDir = kitDir(harborFiles);
+const harbor = join(harborDir, "bin/harbor.mjs");
+let server: Awaited<ReturnType<typeof startReferenceServer>>;
+let env: Record<string, string>;
+
+beforeAll(async () => {
+  server = await startReferenceServer(harborIr);
+  env = cliProcessEnv(harborFiles, server.url, server.token);
+});
+
+afterAll(async () => {
+  await server.close();
+});
+
+describe("customer branding", () => {
+  it("puts no generator variable in the CLI source, compiled module, or reference page", () => {
+    for (const name of ["cli.ts", "dist/cli.mjs", "CLI.md"]) expect(harborFiles[name], name).not.toContain("LOCKSTEP_");
+    expect(cliEnvNames("harbor")).toEqual({ apiKey: "HARBOR_API_KEY", baseUrl: "HARBOR_BASE_URL", profile: "HARBOR_PROFILE", configDir: "HARBOR_CONFIG_DIR" });
+  });
+
+  it("never sends a LOCKSTEP_TOKEN exported for another tool", async () => {
+    const listener = await countingServer();
+    try {
+      const result = await run(harbor, ["customers", "list", "--json"], { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: listener.url, HARBOR_CONFIG_DIR: mkdtempSync(join(tmpdir(), "cfg-")) });
+      expect(result.status).toBe(4);
+      expect(JSON.parse(result.stderr)).toMatchObject({ reason: "missing_credential" });
+      expect(listener.count()).toBe(0);
+    } finally {
+      await listener.close();
+    }
+  });
+
+  it("gives two kits disjoint environment variables", () => {
+    const a = Object.values(readCliSpec(harborFiles["cli.ts"] ?? "")?.env ?? {});
+    const b = Object.values(readCliSpec(widgetFiles["cli.ts"] ?? "")?.env ?? {});
+    expect(a.length).toBe(4);
+    expect(a.filter((name) => b.includes(name))).toEqual([]);
+  });
+});
+
+describe("exit codes", () => {
+  it("separates success, usage, API failure, and auth", async () => {
+    const cases: Array<[string[], Record<string, string>, number, string | undefined]> = [
+      [["customers", "get", "customer_1", "--json"], env, 0, undefined],
+      [["customers", "list", "--json"], env, 0, undefined],
+      [["custmers", "list", "--json"], env, 2, "unknown_command"],
+      [["customers", "lst", "--json"], env, 2, "unknown_command"],
+      [["customers", "get", "--json"], env, 2, "missing_argument"],
+      [["orders", "list", "--status", "bogus", "--json"], env, 2, "invalid_value"],
+      [["customers", "get", "missing_9", "--json"], env, 1, "not_found"],
+      [["customers", "get", "customer_1", "--json"], { ...env, HARBOR_API_KEY: "wrong" }, 4, "unauthenticated"],
+      [["customers", "get", "customer_1", "--json"], { ...env, HARBOR_BASE_URL: "http://127.0.0.1:9", HARBOR_API_KEY: "x" }, 1, "connection_failed"],
+    ];
+    for (const [args, vars, code, reason] of cases) {
+      const result = await run(harbor, [...args, "--max-retries", "0"], vars);
+      expect(result.status, `${args.join(" ")}: ${result.stderr}`).toBe(code);
+      if (reason) {
+        expect(result.stdout, args.join(" ")).toBe("");
+        const error = JSON.parse(result.stderr) as { reason: string; exit_code: number };
+        expect(error.reason, args.join(" ")).toBe(reason);
+        expect(error.exit_code).toBe(code);
+      }
+    }
+  });
+
+  it("refuses bad input before any request is sent", async () => {
+    const listener = await countingServer();
+    try {
+      const vars = { HARBOR_BASE_URL: listener.url, HARBOR_API_KEY: "key_000000000000" };
+      for (const args of [
+        ["orders", "list", "--bogus", "1"],
+        ["orders", "list", "--limit", "abc"],
+        ["orders", "list", "--page-size", "1.5"],
+        ["customers", "get"],
+        ["customers", "get", "a", "b"],
+        ["customers", "create", "--name", "Ada"],
+        ["customers", "create", "--data", "{not json"],
+      ]) {
+        const result = await run(harbor, [...args, "--json"], vars);
+        expect(result.status, `${args.join(" ")}: ${result.stderr}`).toBe(2);
+      }
+      expect(listener.count()).toBe(0);
+    } finally {
+      await listener.close();
+    }
+  });
+
+  it("documents the table in help and in the schema dump", async () => {
+    const human = await run(harbor, ["help", "exit-codes"]);
+    expect(human.stdout).toMatch(/0 ok[\s\S]*1 failure[\s\S]*2 usage[\s\S]*4 auth[\s\S]*130 interrupted/);
+    const dump = JSON.parse((await run(harbor, ["help", "--json"])).stdout) as { exit_codes: Array<{ code: number }> };
+    expect(dump.exit_codes.map((row) => row.code)).toEqual([0, 1, 2, 4, 130]);
+  });
+});
+
+describe("output modes", () => {
+  it("prints JSON byte-equal to the SDK when piped, and a table on a terminal", async () => {
+    const piped = await run(harbor, ["customers", "list"], env);
+    expect(piped.status).toBe(0);
+    const rows = JSON.parse(piped.stdout) as Array<{ id: string }>;
+    expect(rows[0]?.id).toBe("customer_1");
+    const tty = await runTty(harbor, ["customers", "list"], env);
+    expect(tty.status, tty.stderr).toBe(0);
+    expect(tty.stdout).toContain("\u001b[1m");
+    expect(tty.stdout).toMatch(/ID\s+NAME\s+EMAIL/);
+    expect(tty.stdout).toMatch(/customer_1\s+name_1\s+user1@example\.com/);
+    expect(() => JSON.parse(tty.stdout)).toThrow();
+  });
+
+  it("drops color for NO_COLOR and --no-color, and never colors piped output", async () => {
+    const noColor = await runTty(harbor, ["customers", "list"], { ...env, NO_COLOR: "1" });
+    expect(noColor.stdout).toContain("customer_1");
+    expect(noColor.stdout).not.toContain("\u001b[");
+    expect((await runTty(harbor, ["customers", "list", "--no-color"], env)).stdout).not.toContain("\u001b[");
+    expect((await run(harbor, ["customers", "list", "--human"], env)).stdout).not.toContain("\u001b[");
+  });
+
+  it("selects fields and streams list rows as JSON lines", async () => {
+    const fields = await run(harbor, ["customers", "get", "customer_1", "--json", "--fields", "id,email"], env);
+    expect(JSON.parse(fields.stdout)).toEqual({ id: "customer_1", email: "user1@example.com" });
+    const lines = await run(harbor, ["orders", "list", "--all", "--jsonl", "--fields", "id"], env);
+    const rows = lines.stdout.trim().split("\n").map((line) => JSON.parse(line) as { id: string });
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.every((row) => Object.keys(row).join() === "id")).toBe(true);
+  });
+
+  it("walks pages for --limit and --all and says whether the list is complete", async () => {
+    const limited = JSON.parse((await run(harbor, ["orders", "list", "--limit", "3", "--json"], env)).stdout) as { data: unknown[]; complete: boolean };
+    expect(limited.data).toHaveLength(3);
+    expect(limited.complete).toBe(false);
+    const all = JSON.parse((await run(harbor, ["orders", "list", "--all", "--json"], env)).stdout) as { data: unknown[]; complete: boolean };
+    expect(all.complete).toBe(true);
+    expect(all.data.length).toBeGreaterThan(3);
+  });
+
+  it("writes errors as one JSON line on stderr in machine mode and as prose on a terminal", async () => {
+    const machine = await run(harbor, ["customers", "get", "missing_9", "--json"], env);
+    expect(machine.stderr.trim().split("\n")).toHaveLength(1);
+    expect(JSON.parse(machine.stderr)).toMatchObject({ reason: "not_found", status: 404, retryable: false, next: ["harbor customers list"] });
+    const human = await run(harbor, ["customers", "get", "missing_9", "--human"], env);
+    expect(human.stderr).toMatch(/^error: 404 Not Found/);
+    expect(human.stderr).toContain("next: harbor customers list");
+  });
+});
+
+describe("did you mean", () => {
+  it("suggests the nearest resource, command, flag, and enum value", async () => {
+    expect((await run(harbor, ["custmers", "list", "--json"], env)).stderr).toContain("Did you mean 'customers'?");
+    expect((await run(harbor, ["orders", "lsit", "--json"], env)).stderr).toContain("Did you mean 'list'?");
+    expect((await run(harbor, ["orders", "list", "--stauts", "paid", "--json"], env)).stderr).toContain("Did you mean --status?");
+    expect((await run(harbor, ["orders", "list", "--status", "piad", "--json"], env)).stderr).toContain("Did you mean 'paid'?");
+  });
+});
+
+describe("secrets", () => {
+  const canary = "canary_CANARY_5f3a9c1d7e";
+
+  it("never prints the key under --verbose or --dry-run", async () => {
+    const vars = { ...env, HARBOR_API_KEY: canary };
+    const outputs = [
+      await run(harbor, ["customers", "list", "--verbose", "--json"], vars),
+      await run(harbor, ["customers", "create", "--email", "a@example.com", "--name", "A", "--dry-run", "--json"], vars),
+      await run(harbor, ["customers", "create", "--email", "a@example.com", "--name", "A", "--dry-run", "--human"], vars),
+      await run(harbor, ["auth", "status", "--json"], vars),
+    ];
+    for (const result of outputs) {
+      expect(result.stdout + result.stderr).not.toContain(canary);
+      expect(result.stdout + result.stderr).not.toContain("CANARY");
+    }
+    expect(outputs[0]?.stderr).toContain("authorization: Bearer ****9c1d7e".replace("9c1d7e", "1d7e"));
+    expect(JSON.parse(outputs[3]?.stdout ?? "{}")).toMatchObject({ key: "****1d7e", key_source: "HARBOR_API_KEY" });
+  });
+});
+
+describe("dry run and body input", () => {
+  it("prints the planned request and sends nothing", async () => {
+    const listener = await countingServer();
+    try {
+      const vars = { HARBOR_BASE_URL: listener.url, HARBOR_API_KEY: "key_000000000000" };
+      const result = await run(harbor, ["customers", "create", "--email", "a@example.com", "--name", "A", "--dry-run", "--json"], vars);
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({ outcome: "planned", method: "POST", url: `${listener.url}/v1/customers`, body: { email: "a@example.com", name: "A" } });
+      expect(listener.count()).toBe(0);
+    } finally {
+      await listener.close();
+    }
+  });
+
+  it("builds the same body from field flags, a file, and stdin", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cli-body-"));
+    const file = join(dir, "customer.json");
+    writeFileSync(file, '{"email":"a@example.com","name":"A"}');
+    const plan = async (args: string[], stdin?: string) =>
+      JSON.parse((await run(harbor, ["customers", "create", ...args, "--dry-run", "--json"], env, stdin)).stdout) as { body: unknown };
+    const flags = await plan(["--email", "a@example.com", "--name", "A"]);
+    expect((await plan(["--data", `@${file}`])).body).toEqual(flags.body);
+    expect((await plan(["--data", "-"], '{"email":"a@example.com","name":"A"}')).body).toEqual(flags.body);
+    expect((await plan(["--data", '{"email":"a@example.com"}', "--name", "A"])).body).toEqual(flags.body);
+  });
+});
+
+describe("help and discovery", () => {
+  it("prints only the version for --version", async () => {
+    const result = await run(harbor, ["--version"]);
+    expect(result.stdout).toBe("0.1.0\n");
+    expect(result.status).toBe(0);
+  });
+
+  it("gives every command its own help with a summary, usage, and examples", async () => {
+    const spec = readCliSpec(harborFiles["cli.ts"] ?? "");
+    for (const command of spec?.commands ?? []) {
+      const help = await run(harbor, [...command.key.split(" "), "--help"]);
+      expect(help.status).toBe(0);
+      expect(help.stdout.split("\n")[0]).toBe(command.summary);
+      expect(help.stdout).toContain(`Usage\n  harbor ${command.key}`);
+      expect(help.stdout).toContain("Examples\n  $ harbor ");
+    }
+  });
+
+  it("ships examples that parse: every one dry-runs with exit 0", async () => {
+    const spec = readCliSpec(harborFiles["cli.ts"] ?? "");
+    const examples = (spec?.commands ?? []).flatMap((command) => command.examples);
+    expect(examples.length).toBeGreaterThan(10);
+    const dir = mkdtempSync(join(tmpdir(), "cli-examples-"));
+    writeFileSync(join(dir, "customer.json"), '{"email":"a@example.com","name":"A"}');
+    // Each @file example gets the body its own command's field-flag example plans, so the file is valid input.
+    for (const command of spec?.commands ?? []) {
+      const fileExample = command.examples.find((example) => example.includes(" --data @"));
+      if (!fileExample) continue;
+      const fieldExample = command.examples[0] ?? "";
+      const words = [...fieldExample.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
+      const planned = await run(harbor, [...words, "--dry-run", "--json"], env);
+      const name = /--data @(\S+)/.exec(fileExample)?.[1] ?? "body.json";
+      writeFileSync(join(dir, name), JSON.stringify((JSON.parse(planned.stdout) as { body?: unknown }).body ?? {}));
+    }
+    for (const example of examples) {
+      const words = [...example.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
+      const args = words.map((word) => (word.startsWith("@") ? `@${join(dir, word.slice(1))}` : word));
+      const result = await run(harbor, [...args, "--dry-run", "--json"], env);
+      expect(result.status, `${example}: ${result.stderr}`).toBe(0);
+    }
+  });
+
+  it("dumps every operation as machine-readable JSON", async () => {
+    const dump = JSON.parse((await run(harbor, ["help", "--json"])).stdout) as { commands: Array<{ name: string; flags: Array<{ name: string; type: string }> }> };
+    expect(dump.commands).toHaveLength(harborIr.resources.flatMap((resource) => resource.operations).length);
+    const list = dump.commands.find((command) => command.name === "orders list");
+    expect(list?.flags.find((flag) => flag.name === "status")).toMatchObject({ type: "string", enum: ["draft", "paid", "shipped", "cancelled"] });
+  });
+
+  it("keeps the old SDK spelling working as a hidden alias", async () => {
+    const result = await run(harbor, ["orders", "listItems", "order_1", "--json"], env);
+    expect(result.status, result.stderr).toBe(0);
+    expect(kitCalls(harborIr)[0]?.cliArgs.slice(0, 3)).toEqual(["customers", "get", "customer_1"]);
+  });
+});
+
+describe("shell completion", () => {
+  it("emits bash, zsh, fish, and powershell scripts that call back into the CLI", async () => {
+    for (const [shell, marker] of [["bash", "complete -o default -F _harbor harbor"], ["zsh", "compdef _harbor harbor"], ["fish", "complete -c harbor -f"], ["powershell", "Register-ArgumentCompleter -Native -CommandName harbor"]] as const) {
+      const result = await run(harbor, ["completion", shell]);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(marker);
+      expect(result.stdout).toContain("harbor __complete");
+    }
+    expect((await run(harbor, ["completion", "tcsh"])).status).toBe(2);
+  });
+
+  it("completes resources, commands, flags, and enum values offline", async () => {
+    const complete = async (...words: string[]) => (await run(harbor, ["__complete", ...words], { HARBOR_BASE_URL: "http://127.0.0.1:9" })).stdout.trim().split("\n");
+    expect(await complete("")).toEqual(expect.arrayContaining(["customers", "orders", "auth", "completion", "help"]));
+    expect(await complete("orders", "l")).toEqual(["list", "list-items"]);
+    expect(await complete("orders", "list", "--st")).toEqual(["--status"]);
+    expect(await complete("orders", "list", "--status", "")).toEqual(["cancelled", "draft", "paid", "shipped"]);
+  });
+
+  it("works when bash sources the script", () => {
+    const shim = mkdtempSync(join(tmpdir(), "cli-shim-"));
+    writeFileSync(join(shim, "harbor"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(harbor)} "$@"\n`);
+    chmodSync(join(shim, "harbor"), 0o755);
+    const script = 'eval "$(harbor completion bash)"; COMP_WORDS=(harbor orders list --st); COMP_CWORD=3; _harbor; printf "%s\\n" "${COMPREPLY[@]}"';
+    const result = spawnSync("bash", ["-c", script], { env: cleanEnv({ PATH: `${shim}:${process.env.PATH ?? ""}` }), encoding: "utf8", timeout: 15_000 });
+    expect(result.stdout.trim()).toBe("--status");
+  });
+});
+
+describe("auth and profiles", () => {
+  it("stores a key with mode 600, uses it, lets the env var win, and logs out", async () => {
+    const config = mkdtempSync(join(tmpdir(), "cli-auth-"));
+    const vars = { HARBOR_BASE_URL: server.url, HARBOR_CONFIG_DIR: config };
+    const login = await run(harbor, ["auth", "login", "--with-token", "--json"], vars, `${server.token}\n`);
+    expect(login.status, login.stderr).toBe(0);
+    expect(login.stdout).not.toContain(server.token);
+    expect(statSync(join(config, "config.json")).mode & 0o777).toBe(0o600);
+    expect((await run(harbor, ["customers", "get", "customer_1", "--json"], vars)).status).toBe(0);
+    const status = JSON.parse((await run(harbor, ["auth", "status", "--json"], vars)).stdout) as { key_source: string };
+    expect(status.key_source).toBe("profile default");
+    const override = await run(harbor, ["customers", "get", "customer_1", "--json", "--verbose"], { ...vars, HARBOR_API_KEY: "wrong_key_123456" });
+    expect(override.status).toBe(4);
+    expect(override.stderr).toContain("(from HARBOR_API_KEY)");
+    const other = await run(harbor, ["customers", "get", "customer_1", "--json", "--profile", "staging"], vars);
+    expect(other.status).toBe(4);
+    expect((await run(harbor, ["auth", "logout", "--json"], vars)).status).toBe(0);
+    expect((await run(harbor, ["auth", "status", "--json"], vars)).status).toBe(4);
+  });
+
+  it("does not prompt when it cannot ask", async () => {
+    const result = await run(harbor, ["auth", "login", "--json"], { HARBOR_CONFIG_DIR: mkdtempSync(join(tmpdir(), "cli-auth-")) }, "");
+    expect(result.status).toBe(2);
+    expect(JSON.parse(result.stderr)).toMatchObject({ reason: "missing_argument" });
+  });
+});
+
+describe("destructive commands", () => {
+  it("needs --yes when it cannot ask, and sends nothing without it", async () => {
+    const dir = kitDir(widgetFiles);
+    const widget = join(dir, "bin/widget.mjs");
+    const reference = await startReferenceServer(widgetIr);
+    const listener = await countingServer();
+    try {
+      const refused = await run(widget, ["users", "delete", "user_1", "--json"], { WIDGET_BASE_URL: listener.url });
+      expect(refused.status).toBe(2);
+      expect(JSON.parse(refused.stderr)).toMatchObject({ reason: "confirmation_required", next: ["widget users delete user_1 --yes"] });
+      expect(listener.count()).toBe(0);
+      const confirmed = await run(widget, ["users", "delete", "user_1", "--yes", "--json"], cliProcessEnv(widgetFiles, reference.url));
+      expect(confirmed.status, confirmed.stderr).toBe(0);
+    } finally {
+      await listener.close();
+      await reference.close();
+    }
+  });
+});
+
+describe("event streams", () => {
+  it("prints the first event of a stream that never ends", async () => {
+    const sseIr = parseOpenApi("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
+    const files = generateSurfaces(sseIr).files;
+    const bin = join(kitDir(files), "bin", Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] + ".mjs");
+    const open = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write('data: {"tick":1}\n\n');
+      // Never end: the CLI must print without waiting for the close.
+    });
+    await new Promise<void>((ready) => open.listen(0, "127.0.0.1", ready));
+    const address = open.address();
+    const url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+    const child = spawn(process.execPath, [bin, "events", "list", "--jsonl"], { env: cleanEnv(cliProcessEnv(files, url)) });
+    try {
+      const first = await new Promise<string>((done, fail) => {
+        const timer = setTimeout(() => fail(new Error("no event within 5 s")), 5_000);
+        child.stdout.on("data", (chunk: Buffer) => {
+          clearTimeout(timer);
+          done(String(chunk));
+        });
+      });
+      expect(JSON.parse(first.split("\n")[0] ?? "")).toEqual({ tick: 1 });
+    } finally {
+      child.kill("SIGKILL");
+      open.closeAllConnections();
+      await new Promise((closed) => open.close(closed));
+    }
+  });
+});
+
+describe("single-file distribution", () => {
+  it("runs the bin alone on Node with nothing beside it", async () => {
+    const lonely = mkdtempSync(join(tmpdir(), "cli-single-"));
+    mkdirSync(join(lonely, "bin"));
+    copyFileSync(harbor, join(lonely, "bin", "harbor.mjs"));
+    const result = await run(join(lonely, "bin", "harbor.mjs"), ["customers", "get", "customer_1", "--json"], env);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ id: "customer_1" });
+  });
+});

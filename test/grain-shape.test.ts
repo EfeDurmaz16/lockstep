@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
 import { generateSurfaces } from "../src/generate.js";
+import { readCliSpec } from "../src/cli-kit/emit.js";
 import { parseOpenApi } from "../src/parse.js";
 import { classify } from "../src/semantic-classify.js";
 import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
@@ -124,19 +125,15 @@ describe("C4 shape pass", () => {
   });
 
   it("keys CLI help on the client namespace for addToCart", () => {
-    expect(cli).toContain('"productCatalog"');
-    expect(cli).toMatch(/RESOURCE_HELP[\s\S]*productCatalog/);
-    expect(cli).toContain("addToCart");
+    // The CLI spells the client namespace in kebab-case and keeps the SDK name as a hidden alias.
+    const spec = readCliSpec(cli);
+    expect(spec?.resources.map((resource) => resource.name)).toContain("product-catalog");
+    const add = spec?.commands.find((command) => command.resource === "product-catalog" && command.name === "add-to-cart");
+    expect(add?.aliases).toContain("addToCart");
     expect(cli).not.toContain("grainResources");
-    const helpBlock = cli.slice(cli.indexOf("const RESOURCE_HELP"), cli.indexOf("const ROOT_HELP"));
-    expect(helpBlock).toMatch(/"productCatalog":/);
-    expect(helpBlock).toContain("addToCart");
-    expect(helpBlock).not.toMatch(/"addtocart":/);
-    expect(helpBlock).not.toMatch(/"list":/);
-    const completion = cli.slice(cli.indexOf("const COMPLETION"), cli.indexOf("const BIN"));
-    expect(completion).toContain("productCatalog");
-    expect(completion).toContain("addToCart");
-    expect(completion).not.toMatch(/"addtocart":/);
+    // Help and completion read the same table, so one check covers both.
+    expect(spec?.resources.map((resource) => resource.name)).not.toContain("list");
+    expect(spec?.commands.some((command) => command.name === "addtocart")).toBe(false);
   });
 
   it("points pager JSDoc at the surface namespace", () => {
