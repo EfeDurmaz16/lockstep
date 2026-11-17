@@ -694,10 +694,32 @@ export interface OracleOperationLog {
   violations: number;
 }
 
-function agentOf(request: ObservedRequest): string {
+/**
+ * The user agents a generated kit sends. The kit names its own product, never the
+ * generator, so check passes them in: `harbor/0.1.0` (TypeScript), `Harbor/Python`,
+ * `harbor-cli/`, `harbor-mcp/`, `Harbor/Go`.
+ */
+export function kitUserAgents(files: Record<string, string>): string[] {
+  const out: string[] = [];
+  const ts = /const USER_AGENT = "([^"]+)";/.exec(files["sdk.ts"] ?? "")?.[1];
+  if (ts) out.push(ts);
+  const py = /_USER_AGENT = "([^"]+?)\/Python /.exec(files["sdk.py"] ?? "")?.[1];
+  if (py) out.push(`${py}/Python`);
+  const go = /var userAgent = "([^"]+?)\/Go /.exec(files["go/client.go"] ?? "")?.[1];
+  if (go) out.push(`${go}/Go`);
+  try {
+    const bins = Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin?: Record<string, string> }).bin ?? {});
+    for (const bin of bins) out.push(bin.endsWith("-mcp") ? `${bin}/` : `${bin}-cli/`);
+  } catch {
+    // No package.json: the TypeScript and Python agents still name the kit.
+  }
+  return out;
+}
+
+function agentOf(request: ObservedRequest, generatedAgents: readonly string[] = []): string {
   const raw = headerValue(request.headers, "user-agent");
   if (!raw) return "unknown client";
-  if (/^lockstep-generated\b/i.test(raw)) return "generated client";
+  if (/^lockstep-generated\b/i.test(raw) || generatedAgents.some((agent) => raw.startsWith(agent))) return "generated client";
   if (/^lockstep\b/i.test(raw)) return "HTTP harness";
   if (/python/i.test(raw)) return "Python";
   if (/node|undici/i.test(raw)) return "Node";
@@ -725,7 +747,7 @@ export class OracleRecorder {
   private readonly excusedRows = new Map<string, ExcusedViolation>();
   private readonly perOperation = new Map<string, { requests: number; phases: Set<string>; violations: number }>();
 
-  constructor(readonly oracle: RawOracle) {}
+  constructor(readonly oracle: RawOracle, private readonly generatedAgents: readonly string[] = []) {}
 
   readonly observe = (request: ObservedRequest): void => {
     this.requests += 1;
@@ -741,7 +763,7 @@ export class OracleRecorder {
       const id = rowId({ ...violation, phase: this.phase });
       const row = this.rows.get(id) ?? { ...violation, phase: this.phase, agents: [], count: 0, agentSet: new Set<string>() };
       row.count += 1;
-      row.agentSet.add(agentOf(request));
+      row.agentSet.add(agentOf(request, this.generatedAgents));
       this.rows.set(id, row);
     }
   };

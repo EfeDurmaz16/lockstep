@@ -31,7 +31,7 @@ import {
   type OperationCoverage,
   type OracleSummary,
 } from "./check-coverage.js";
-import { compileRawOracle, OracleRecorder, violationLine, type RecordedViolation } from "./raw-oracle.js";
+import { compileRawOracle, kitUserAgents, OracleRecorder, violationLine, type RecordedViolation } from "./raw-oracle.js";
 import { disposeGoHarness, goPlanFor } from "./go/harness.js";
 import { goToolchain } from "./go/gate.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
@@ -450,7 +450,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const omittedCount = ir.omitted?.length ?? 0;
   const declaredOperationCount = operationCount + omittedCount;
   const omittedDetail = `${omittedCount} declared operation${omittedCount === 1 ? " was" : "s were"} omitted`;
-  const recorder = options.rawSpec !== undefined ? new OracleRecorder(compileRawOracle(options.rawSpec)) : undefined;
+  // The kit's clients send their own product's user agent; the oracle names them by it.
+  const recorder = options.rawSpec !== undefined ? new OracleRecorder(compileRawOracle(options.rawSpec), kitUserAgents(generated)) : undefined;
   const server = await startReferenceServer(ir, 0, recorder ? { observe: recorder.observe } : undefined);
   const setPhase = (phase: string) => {
     if (recorder) recorder.phase = phase;
@@ -599,6 +600,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         const env = { ...process.env, ...cliProcessEnv(generated, server.url, server.token), [brand.baseUrlEnv]: server.url, [brand.apiKeyEnv]: server.token };
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
+        let cliRefusedByPick = 0;
         const previousUrl = process.env.LOCKSTEP_BASE_URL;
         const previousToken = process.env.LOCKSTEP_TOKEN;
         process.env.LOCKSTEP_BASE_URL = server.url;
@@ -625,9 +627,12 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             }
             if (call.body) await server.reset?.();
             const cli = await runProcess(process.execPath, [join(dir, "cli.js"), ...call.cliArgs], env);
-            if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
-            // A call with no body resolves to undefined and the CLI prints nothing for it.
-            else if (cli.stdout !== (got === undefined ? "" : `${JSON.stringify(got)}\n`)) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
+            // The #93 CLI checks required flags before it sends. On the fallback pick, which
+            // passes path arguments only, its refusal of a missing input is the pick's gap.
+            if (cli.status === 2 && unfilledPick && /"reason":"missing_argument"/.test(cli.stderr)) cliRefusedByPick += 1;
+            else if (cli.status !== 0) cliFails.push(`${call.resource} ${call.verb} exited ${cli.status}: ${cli.stderr.trim()}`);
+            // A call with no body resolves to undefined; the #93 CLI prints null for it in JSON mode.
+            else if (got === undefined ? cli.stdout !== "null\n" && cli.stdout !== "" : cli.stdout !== `${JSON.stringify(got)}\n`) cliFails.push(`${call.resource} ${call.verb} JSON did not match the SDK`);
             try {
               if (call.body) await server.reset?.();
               if (classicMcp) {
@@ -664,7 +669,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
           ok: cliFails.length === 0,
           detail: cliFails.length
             ? cliFails.join("; ")
-            : `${calls.length} CLI --json call${calls.length === 1 ? "" : "s"} matched JSON.stringify of the SDK, strict typecheck clean`,
+            : `${calls.length - cliRefusedByPick} CLI --json call${calls.length - cliRefusedByPick === 1 ? "" : "s"} matched JSON.stringify of the SDK, strict typecheck clean${cliRefusedByPick ? `; ${cliRefusedByPick} refused before sending for an input the fallback pick leaves out, not counted` : ""}`,
         });
         claims.push({
           id: "3",
