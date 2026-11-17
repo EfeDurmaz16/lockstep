@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { generateSurfaces, type GenerateOptions, type McpMode } from "./generate.js";
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
@@ -56,7 +56,9 @@ export type DriftState =
   /** Recorded by an earlier generation, no longer generated, still committed. */
   | "orphaned"
   /** Present, but a symlink, directory, or otherwise not a regular file. */
-  | "unreadable";
+  | "unreadable"
+  /** In a directory generation owns (dist/, src/<package>/), but generation never wrote it. It would ship in the package. */
+  | "untracked";
 
 export interface DriftRow {
   path: string;
@@ -195,6 +197,38 @@ export function findParentProject(out: string): ProjectConfig | undefined {
     dir = parent;
   }
   return undefined;
+}
+
+/** Directories generation owns outright. A file there that generation did not
+ * write ships in the npm or Python package, so it is drift, not user code. */
+function ownedDirectories(expected: Record<string, string>): string[] {
+  const dirs = new Set<string>();
+  for (const path of Object.keys(expected)) {
+    const match = /^(dist|src\/[^/]+)\//.exec(path);
+    if (match?.[1]) dirs.add(match[1]);
+  }
+  return [...dirs].sort();
+}
+
+/** Interpreter caches appear when the kit runs locally and are never committed. */
+const LOCAL_ONLY = new Set(["__pycache__", ".DS_Store"]);
+
+function listFiles(root: string, rel: string): string[] {
+  let entries;
+  try {
+    entries = readdirSync(join(root, rel), { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const out: string[] = [];
+  for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    if (LOCAL_ONLY.has(entry.name)) continue;
+    const path = `${rel}/${entry.name}`;
+    // Never follow a symlinked directory out of the kit; list the link itself.
+    if (entry.isDirectory() && !entry.isSymbolicLink()) out.push(...listFiles(root, path));
+    else out.push(path);
+  }
+  return out;
 }
 
 function readRecord(out: string): { manifest?: ArtifactManifest; state: VerifyReport["record"] } {
@@ -364,6 +398,13 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
     }
   }
 
+  for (const dir of ownedDirectories(expected)) {
+    for (const path of listFiles(out, dir)) {
+      if (path in expected || recorded?.has(path)) continue;
+      drift.push({ path, state: "untracked", cause: "hand-edit", detail: "generation never wrote it; it would ship in the package" });
+    }
+  }
+
   const lockText = expected[LOCKFILE_NAME];
   const lockRow = drift.find((row) => row.path === LOCKFILE_NAME);
   const lockfile: VerifyReport["lockfile"] = lock.status === "invalid"
@@ -416,9 +457,9 @@ function quote(path: string): string {
 
 function fixCommands(drift: DriftRow[], kit: string, lockStatus: LockfileStatus, generate: string): string[] {
   const commands: string[] = [];
-  const orphaned = drift.filter((row) => row.state === "orphaned");
+  const orphaned = drift.filter((row) => row.state === "orphaned" || row.state === "untracked");
   if (lockStatus === "invalid") commands.push(`git checkout -- ${quote(kit === "." ? LOCKFILE_NAME : `${kit}/${LOCKFILE_NAME}`)}  # or delete it to re-derive names`);
-  if (drift.some((row) => row.state !== "orphaned") || lockStatus === "missing") commands.push(generate);
+  if (drift.some((row) => row.state !== "orphaned" && row.state !== "untracked") || lockStatus === "missing") commands.push(generate);
   if (orphaned.length) {
     commands.push(`git rm ${orphaned.map((row) => quote(kit === "." ? row.path : `${kit}/${row.path}`)).join(" ")}`);
   }

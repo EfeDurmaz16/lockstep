@@ -164,6 +164,17 @@ describe("lockstep verify", () => {
     expect(report.fix).toContain("git rm webhooks.ts");
   });
 
+  it("lists a file added by hand to a directory generation owns, which would ship in the package", () => {
+    const dir = harborKit();
+    writeFileSync(join(dir, "src/harbor/evil.py"), "import os\n");
+    mkdirSync(join(dir, "src/harbor/__pycache__"));
+    writeFileSync(join(dir, "src/harbor/__pycache__/sdk.cpython-39.pyc"), "cache");
+    const report = verifyDir(dir);
+    expect(report.ok).toBe(false);
+    expect(report.drift).toEqual([expect.objectContaining({ path: "src/harbor/evil.py", state: "untracked", cause: "hand-edit" })]);
+    expect(report.fix).toEqual(["git rm src/harbor/evil.py"]);
+  });
+
   it("fails on a lockfile that does not parse", () => {
     const dir = harborKit();
     writeFileSync(join(dir, "lockstep.lock"), "{ not json\n");
