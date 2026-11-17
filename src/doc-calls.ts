@@ -4,12 +4,12 @@
  * values from example-synth.ts, ids from the reference store, so a README fence,
  * a reference page, a TSDoc `@example` and a CLI help line all show the same call.
  */
-import type { ApiIR, Operation, Param, Resource } from "./ir.js";
+import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
 import { IDEMPOTENCY_HEADER } from "./ir.js";
 import { jsIdent } from "./ident.js";
 import { docsAuthScheme } from "./kit-brand.js";
 import { seedId } from "./serve.js";
-import { declaredArg, scalarKind } from "./schema.js";
+import { declaredArg, resolveSchema, scalarKind } from "./schema.js";
 import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./spec-constraints.js";
 import {
   containsFile,
@@ -159,7 +159,8 @@ function conformArgs(api: ApiIR, op: Operation, args: ExampleArgs, hints: Exampl
   let body = args.body;
   if (body !== undefined && op.body && route.body !== undefined) {
     const repaired = conformValue(spec, route.body, body, exampleScalar);
-    if (validateExample(op.body, repaired, api.schemas).length === 0) body = repaired;
+    // Never add a field the emitted type does not declare, unless the value already had one.
+    if (validateExample(op.body, repaired, api.schemas).length === 0 && (fitsDeclared(op.body, repaired, api.schemas) || !fitsDeclared(op.body, body, api.schemas))) body = repaired;
   }
   return {
     path: args.path,
@@ -168,6 +169,22 @@ function conformArgs(api: ApiIR, op: Operation, args: ExampleArgs, hints: Exampl
     headers: bag("header", op.headerParams, args.headers),
     cookies: bag("cookie", op.cookieParams, args.cookies),
   };
+}
+
+/**
+ * Every key sits on a declared field wherever the IR declares fields. The emitted
+ * TypeScript types such an object closed, so a field the raw spec requires but the
+ * IR never modeled would fail the excess-property check in the documented call.
+ */
+function fitsDeclared(schema: Schema, value: unknown, schemas: Record<string, Schema>, depth = 0): boolean {
+  if (depth > 32) return true;
+  const resolved = resolveSchema(schema, schemas);
+  if (resolved.kind === "union") return resolved.variants.some((variant) => fitsDeclared(variant, value, schemas, depth + 1));
+  if (resolved.kind === "array") return !Array.isArray(value) || value.every((item) => fitsDeclared(resolved.items, item, schemas, depth + 1));
+  if (resolved.kind !== "object" || typeof value !== "object" || value === null || Array.isArray(value) || value instanceof ExampleFile) return true;
+  const declared = resolved.properties;
+  if (!Object.keys(declared).length) return true;
+  return Object.entries(value as Record<string, unknown>).every(([key, item]) => key in declared && fitsDeclared(declared[key]!, item, schemas, depth + 1));
 }
 
 /** Violations of the spec's raw constraints by a documented call. Empty when the API would accept it. */

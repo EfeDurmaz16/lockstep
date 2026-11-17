@@ -13,7 +13,7 @@ import { exampleHintsFromText } from "../src/example-hints.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { mergeChangelog, nextVersion, semverBump } from "../src/kit-changelog.js";
 import { diffIr } from "../src/impact.js";
-import { shellWords } from "../src/docs-run.js";
+import { shellWords, tsDocExamples } from "../src/docs-run.js";
 
 const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const harbor = parseOpenApi("harbor", harborText);
@@ -80,8 +80,9 @@ describe("generated docs examples", () => {
     for (const { name, api, text } of fixtures) {
       const files = generateSurfaces(api, { sanitizeIds: true, specText: text }).files;
       for (const [path, body] of [...SHIPPED_DOCS(files), ["sdk.ts", files["sdk.ts"] ?? ""] as [string, string]]) {
+        // Whole @example blocks, not only their first line: a multi-line call hides its body below it.
         const fences = path === "sdk.ts"
-          ? [...body.matchAll(/@example\n\s*\* (.*)/g)].map((row) => row[1] ?? "").join("\n")
+          ? tsDocExamples(body).join("\n")
           : [...body.matchAll(/```[a-z]*\n([\s\S]*?)```/g)].map((row) => row[1] ?? "").join("\n");
         expect(findPlaceholders(fences), `${name} ${path}`).toEqual([]);
         if (path !== "sdk.ts") expect(body, `${name} ${path}`).not.toContain("LOCKSTEP_");

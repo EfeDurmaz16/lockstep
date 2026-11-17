@@ -1,0 +1,1265 @@
+{
+ "openapi": "3.0.3",
+ "servers": [
+  {
+   "url": "https://api.vercel.com",
+   "description": "Production API"
+  }
+ ],
+ "security": [],
+ "info": {
+  "title": "Vercel API",
+  "version": "0.0.1",
+  "description": "Trimmed from the Vercel corpus snapshot. One namespace with several pageable lists, so no plain paginate member exists, and a list whose namespace differs from its raw resource."
+ },
+ "paths": {
+  "/v2/sandboxes": {
+   "get": {
+    "description": "Retrieves a paginated list of named sandboxes belonging to a specific project. Results can be sorted by creation time or name, and optionally filtered by name prefix or status.",
+    "operationId": "listSandboxes",
+    "security": [
+     {
+      "bearerToken": []
+     }
+    ],
+    "summary": "List sandboxes",
+    "tags": [
+     "sandboxes"
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "sandboxes": {
+           "items": {
+            "$ref": "#/components/schemas/NamedSandbox"
+           },
+           "type": "array"
+          },
+          "pagination": {
+           "properties": {
+            "count": {
+             "type": "number"
+            },
+            "next": {
+             "nullable": true,
+             "type": "string"
+            }
+           },
+           "required": [
+            "count",
+            "next"
+           ],
+           "type": "object"
+          }
+         },
+         "required": [
+          "pagination",
+          "sandboxes"
+         ],
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "One of the provided values in the request query is invalid."
+     },
+     "401": {
+      "description": "The request is not authorized."
+     },
+     "403": {
+      "description": "You do not have permission to access this resource."
+     },
+     "404": {
+      "description": ""
+     },
+     "410": {
+      "description": ""
+     },
+     "429": {
+      "description": ""
+     }
+    },
+    "parameters": [
+     {
+      "name": "project",
+      "description": "The unique identifier or name of the project to list named sandboxes for.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "The unique identifier or name of the project to list named sandboxes for.",
+       "type": "string",
+       "example": "prj_abc123"
+      }
+     },
+     {
+      "name": "limit",
+      "description": "Maximum number of named sandboxes to return in the response. Used for pagination.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Maximum number of named sandboxes to return in the response. Used for pagination.",
+       "type": "number",
+       "minimum": 1,
+       "maximum": 50,
+       "default": 20,
+       "example": 20
+      }
+     },
+     {
+      "name": "sortBy",
+      "description": "Field to sort by.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Field to sort by.",
+       "type": "string",
+       "enum": [
+        "createdAt",
+        "name",
+        "statusUpdatedAt",
+        "currentSnapshotId"
+       ],
+       "default": "createdAt"
+      }
+     },
+     {
+      "name": "namePrefix",
+      "description": "Filter named sandboxes whose name starts with this prefix. Only valid when sortBy=name.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Filter named sandboxes whose name starts with this prefix. Only valid when sortBy=name.",
+       "type": "string"
+      }
+     },
+     {
+      "name": "cursor",
+      "description": "Opaque pagination cursor from a previous response.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Opaque pagination cursor from a previous response.",
+       "type": "string"
+      }
+     },
+     {
+      "name": "sortOrder",
+      "description": "Sort direction. Defaults to desc.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Sort direction. Defaults to desc.",
+       "type": "string",
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "default": "desc"
+      }
+     },
+     {
+      "name": "status",
+      "description": "Filter named sandboxes by status. Only valid when sortBy is createdAt.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Filter named sandboxes by status. Only valid when sortBy is createdAt.",
+       "type": "string",
+       "enum": [
+        "running",
+        "stopping",
+        "stopped"
+       ]
+      }
+     },
+     {
+      "name": "tags",
+      "description": "Filter sandboxes by tag. Format: \\\"key:value\\\". Only one tag filter is supported at a time.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Filter sandboxes by tag. Format: \\\"key:value\\\". Only one tag filter is supported at a time.",
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "description": "The Team identifier to perform the request on behalf of.",
+      "in": "query",
+      "name": "teamId",
+      "schema": {
+       "type": "string",
+       "example": "team_1a2b3c4d5e6f7g8h9i0j1k2l"
+      }
+     },
+     {
+      "description": "The Team slug to perform the request on behalf of.",
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "type": "string",
+       "example": "my-team-url-slug"
+      }
+     }
+    ]
+   }
+  },
+  "/v2/sandboxes/drives": {
+   "get": {
+    "description": "Retrieves a paginated list of drives belonging to a specific project. Drives are in private beta. Register your interest to get access: https://vercel.com/changelog/drives-for-vercel-sandbox-in-private-beta",
+    "operationId": "listDrives",
+    "security": [
+     {
+      "bearerToken": []
+     }
+    ],
+    "summary": "List drives",
+    "tags": [
+     "sandboxes"
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "drives": {
+           "items": {
+            "$ref": "#/components/schemas/Drive"
+           },
+           "type": "array"
+          },
+          "pagination": {
+           "properties": {
+            "count": {
+             "type": "number"
+            },
+            "next": {
+             "nullable": true,
+             "type": "string"
+            }
+           },
+           "required": [
+            "count",
+            "next"
+           ],
+           "type": "object"
+          }
+         },
+         "required": [
+          "drives",
+          "pagination"
+         ],
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "One of the provided values in the request query is invalid."
+     },
+     "401": {
+      "description": "The request is not authorized."
+     },
+     "403": {
+      "description": "You do not have permission to access this resource."
+     },
+     "404": {
+      "description": ""
+     },
+     "410": {
+      "description": ""
+     },
+     "429": {
+      "description": ""
+     }
+    },
+    "parameters": [
+     {
+      "name": "projectId",
+      "description": "The project ID or name associated with the drives. Required unless using a Vercel OIDC token scoped to a project.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "The project ID or name associated with the drives. Required unless using a Vercel OIDC token scoped to a project.",
+       "example": "prj_abc123"
+      }
+     },
+     {
+      "name": "limit",
+      "description": "Maximum number of drives to return in the response. Used for pagination.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Maximum number of drives to return in the response. Used for pagination.",
+       "type": "number",
+       "minimum": 1,
+       "maximum": 50,
+       "default": 20,
+       "example": 20
+      }
+     },
+     {
+      "name": "cursor",
+      "description": "Opaque pagination cursor from a previous response.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Opaque pagination cursor from a previous response.",
+       "type": "string"
+      }
+     },
+     {
+      "name": "sortBy",
+      "description": "Field to sort drives by.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Field to sort drives by.",
+       "type": "string",
+       "enum": [
+        "createdAt",
+        "updatedAt",
+        "name"
+       ],
+       "default": "createdAt"
+      }
+     },
+     {
+      "name": "namePrefix",
+      "description": "Filter drives whose name starts with this prefix. Only valid when sortBy=name.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Filter drives whose name starts with this prefix. Only valid when sortBy=name.",
+       "type": "string"
+      }
+     },
+     {
+      "name": "sortOrder",
+      "description": "Sort direction for results.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Sort direction for results.",
+       "type": "string",
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "default": "desc"
+      }
+     },
+     {
+      "description": "The Team identifier to perform the request on behalf of.",
+      "in": "query",
+      "name": "teamId",
+      "schema": {
+       "type": "string",
+       "example": "team_1a2b3c4d5e6f7g8h9i0j1k2l"
+      }
+     },
+     {
+      "description": "The Team slug to perform the request on behalf of.",
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "type": "string",
+       "example": "my-team-url-slug"
+      }
+     }
+    ]
+   }
+  },
+  "/v2/sandboxes/snapshots": {
+   "get": {
+    "description": "Retrieves a paginated list of snapshots for a specific project.",
+    "operationId": "listSessionSnapshots",
+    "security": [
+     {
+      "bearerToken": []
+     }
+    ],
+    "summary": "List snapshots",
+    "tags": [
+     "sandboxes"
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object"
+          },
+          {
+           "properties": {
+            "snapshots": {
+             "items": {
+              "$ref": "#/components/schemas/Snapshot"
+             },
+             "type": "array"
+            },
+            "pagination": {
+             "properties": {
+              "count": {
+               "type": "number"
+              },
+              "next": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "count",
+              "next"
+             ],
+             "type": "object"
+            }
+           },
+           "required": [
+            "pagination",
+            "snapshots"
+           ],
+           "type": "object"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "One of the provided values in the request query is invalid."
+     },
+     "401": {
+      "description": "The request is not authorized."
+     },
+     "403": {
+      "description": "You do not have permission to access this resource."
+     },
+     "404": {
+      "description": ""
+     },
+     "410": {
+      "description": ""
+     },
+     "429": {
+      "description": ""
+     }
+    },
+    "parameters": [
+     {
+      "name": "project",
+      "description": "The unique identifier or name of the project to list snapshots for.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "The unique identifier or name of the project to list snapshots for.",
+       "type": "string",
+       "example": "prj_abc123"
+      }
+     },
+     {
+      "name": "name",
+      "description": "Name for the sandbox. Must be unique per project and URL-safe (alphanumeric, hyphens, underscores).",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Name for the sandbox. Must be unique per project and URL-safe (alphanumeric, hyphens, underscores).",
+       "type": "string",
+       "pattern": "^[a-zA-Z0-9_-]+$",
+       "maxLength": 128,
+       "example": "my-sandbox"
+      }
+     },
+     {
+      "name": "limit",
+      "description": "Maximum number of snapshots to return in the response. Used for pagination.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Maximum number of snapshots to return in the response. Used for pagination.",
+       "type": "number",
+       "minimum": 1,
+       "maximum": 50,
+       "default": 20,
+       "example": 20
+      }
+     },
+     {
+      "name": "cursor",
+      "description": "Opaque pagination cursor from a previous response.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Opaque pagination cursor from a previous response.",
+       "type": "string"
+      }
+     },
+     {
+      "name": "sortOrder",
+      "description": "Sort direction for results by creation time.",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "description": "Sort direction for results by creation time.",
+       "type": "string",
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "default": "desc"
+      }
+     },
+     {
+      "description": "The Team identifier to perform the request on behalf of.",
+      "in": "query",
+      "name": "teamId",
+      "schema": {
+       "type": "string",
+       "example": "team_1a2b3c4d5e6f7g8h9i0j1k2l"
+      }
+     },
+     {
+      "description": "The Team slug to perform the request on behalf of.",
+      "in": "query",
+      "name": "slug",
+      "schema": {
+       "type": "string",
+       "example": "my-team-url-slug"
+      }
+     }
+    ]
+   }
+  },
+  "/v6/user/tokens": {
+   "get": {
+    "description": "Retrieve a list of the current User's authentication tokens.",
+    "operationId": "listAuthTokens",
+    "security": [
+     {
+      "bearerToken": []
+     }
+    ],
+    "summary": "List Auth Tokens",
+    "tags": [
+     "authentication"
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "properties": {
+            "tokens": {
+             "items": {
+              "$ref": "#/components/schemas/AuthToken"
+             },
+             "type": "array"
+            },
+            "pagination": {
+             "properties": {
+              "count": {
+               "type": "number"
+              },
+              "next": {
+               "nullable": true,
+               "type": "string"
+              },
+              "prev": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "count",
+              "next",
+              "prev"
+             ],
+             "type": "object"
+            }
+           },
+           "required": [
+            "pagination",
+            "tokens"
+           ],
+           "type": "object"
+          },
+          {
+           "properties": {
+            "tokens": {
+             "items": {
+              "$ref": "#/components/schemas/AuthToken"
+             },
+             "type": "array"
+            },
+            "pagination": {
+             "$ref": "#/components/schemas/Pagination"
+            }
+           },
+           "required": [
+            "pagination",
+            "tokens"
+           ],
+           "type": "object"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": ""
+     },
+     "401": {
+      "description": "The request is not authorized."
+     },
+     "403": {
+      "description": "You do not have permission to access this resource."
+     },
+     "410": {
+      "description": ""
+     }
+    },
+    "x-vercel-cli": {
+     "supportedSubcommands": true,
+     "supportedProduction": false,
+     "aliases": [
+      "list"
+     ]
+    },
+    "parameters": []
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AuthToken": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the token.",
+      "example": "5d9f2ebd38ddca62e5d51e9c1704c72530bdc8bfdd41e782a6687c48399e8391"
+     },
+     "name": {
+      "type": "string",
+      "description": "The human-readable name of the token."
+     },
+     "type": {
+      "type": "string",
+      "description": "The type of the token.",
+      "example": "oauth2-token"
+     },
+     "prefix": {
+      "type": "string",
+      "description": "The token's prefix, for identification purposes.",
+      "example": "vcp_"
+     },
+     "suffix": {
+      "type": "string",
+      "description": "The last few characters of the token, for identification purposes.",
+      "example": "abc123"
+     },
+     "origin": {
+      "type": "string",
+      "description": "The origin of how the token was created.",
+      "example": "github"
+     },
+     "scopes": {
+      "items": {
+       "oneOf": [
+        {
+         "properties": {
+          "type": {
+           "type": "string",
+           "enum": [
+            "user"
+           ]
+          },
+          "sudo": {
+           "properties": {
+            "origin": {
+             "type": "string",
+             "enum": [
+              "email-otp",
+              "otp",
+              "recovery-code",
+              "totp",
+              "webauthn"
+             ],
+             "description": "Possible step-up auth origins"
+            },
+            "verifiedAt": {
+             "type": "number"
+            },
+            "expiresAt": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "expiresAt",
+            "origin"
+           ],
+           "type": "object"
+          },
+          "origin": {
+           "type": "string",
+           "enum": [
+            "app",
+            "apple",
+            "bitbucket",
+            "chatgpt",
+            "email",
+            "emu",
+            "github",
+            "github-webhook",
+            "gitlab",
+            "google",
+            "invite",
+            "manual",
+            "otp",
+            "passkey",
+            "saml",
+            "sms",
+            "token-exchange-oidc"
+           ]
+          },
+          "createdAt": {
+           "type": "number"
+          },
+          "expiresAt": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "createdAt",
+          "type"
+         ],
+         "type": "object",
+         "description": "The access scopes granted to the token."
+        },
+        {
+         "properties": {
+          "type": {
+           "type": "string",
+           "enum": [
+            "team"
+           ]
+          },
+          "teamId": {
+           "type": "string"
+          },
+          "origin": {
+           "type": "string",
+           "enum": [
+            "app",
+            "apple",
+            "bitbucket",
+            "chatgpt",
+            "email",
+            "emu",
+            "github",
+            "github-webhook",
+            "gitlab",
+            "google",
+            "invite",
+            "manual",
+            "otp",
+            "passkey",
+            "saml",
+            "sms",
+            "token-exchange-oidc"
+           ]
+          },
+          "createdAt": {
+           "type": "number"
+          },
+          "expiresAt": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "createdAt",
+          "teamId",
+          "type"
+         ],
+         "type": "object",
+         "description": "The access scopes granted to the token."
+        }
+       ]
+      },
+      "type": "array",
+      "description": "The access scopes granted to the token."
+     },
+     "createdAt": {
+      "type": "number",
+      "description": "Timestamp (in milliseconds) of when the token was created.",
+      "example": 1632816536002
+     },
+     "activeAt": {
+      "type": "number",
+      "description": "Timestamp (in milliseconds) of when the token was most recently used.",
+      "example": 1632816536002
+     },
+     "expiresAt": {
+      "type": "number",
+      "description": "Timestamp (in milliseconds) of when the token expires.",
+      "example": 1632816536002
+     },
+     "revokedAt": {
+      "type": "number",
+      "description": "Timestamp (in milliseconds) of when the token was revoked.",
+      "example": 1632816536002
+     },
+     "leakedAt": {
+      "type": "number",
+      "description": "Timestamp (in milliseconds) of when the token was marked as leaked.",
+      "example": 1632816536002
+     },
+     "leakedUrl": {
+      "type": "string",
+      "description": "URL where the token was discovered as leaked."
+     }
+    },
+    "required": [
+     "activeAt",
+     "createdAt",
+     "id",
+     "name",
+     "type"
+    ],
+    "type": "object",
+    "description": "Authentication token metadata."
+   },
+   "Drive": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The unique drive name within the project.",
+      "example": "workspace"
+     },
+     "projectId": {
+      "type": "string",
+      "description": "The project that owns the drive.",
+      "example": "prj_abc123"
+     },
+     "maxSizeBytes": {
+      "type": "number",
+      "description": "The maximum drive size in bytes.",
+      "example": 107374182400
+     },
+     "region": {
+      "type": "string",
+      "description": "The region where the drive is stored.",
+      "example": "iad1"
+     },
+     "currentSessionId": {
+      "type": "string",
+      "description": "Current session ID the drive is attached to, if any.",
+      "example": "sbx_123"
+     },
+     "currentSandboxName": {
+      "type": "string",
+      "description": "Current sandbox name the drive is attached to, if any.",
+      "example": "my-sandbox"
+     },
+     "createdAt": {
+      "type": "number",
+      "description": "The time when the drive was created, in milliseconds since the epoch.",
+      "example": 1750344501629
+     },
+     "updatedAt": {
+      "type": "number",
+      "description": "The last time the drive was updated, in milliseconds since the epoch.",
+      "example": 1750344501629
+     }
+    },
+    "required": [
+     "createdAt",
+     "maxSizeBytes",
+     "name",
+     "projectId",
+     "region",
+     "updatedAt"
+    ],
+    "type": "object",
+    "description": "This object contains information related to a Vercel Sandbox Drive."
+   },
+   "NamedSandbox": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The unique identifier of the sandbox.",
+      "example": "my-sandbox"
+     },
+     "currentSnapshotId": {
+      "type": "string",
+      "description": "Current snapshot ID that the named sandbox is pointing to."
+     },
+     "currentSessionId": {
+      "type": "string",
+      "description": "Current session ID the sandbox is pointing to."
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "stopped",
+       "stopping"
+      ],
+      "description": "The status of the current sandbox.",
+      "example": "running"
+     },
+     "statusUpdatedAt": {
+      "type": "number",
+      "description": "The time when the sandbox status was last updated, in milliseconds since the epoch.",
+      "example": 1750344501629
+     },
+     "persistent": {
+      "type": "boolean",
+      "enum": [
+       false,
+       true
+      ],
+      "description": "Whether the sandbox persists its state across restarts via automatic snapshots.",
+      "example": true
+     },
+     "region": {
+      "type": "string",
+      "description": "The region the sandbox is pinned to: the region stored on the sandbox, otherwise the platform default. Where a running session actually landed is reported by `session.region`.",
+      "example": "iad1"
+     },
+     "vcpus": {
+      "type": "number",
+      "description": "Number of virtual CPUs allocated.",
+      "example": 2
+     },
+     "memory": {
+      "type": "number",
+      "description": "Memory allocated in MB.",
+      "example": 1024
+     },
+     "runtime": {
+      "type": "string",
+      "description": "Runtime identifier.",
+      "example": "node22"
+     },
+     "image": {
+      "type": "string",
+      "description": "Digest-pinned reference of the container image the sandbox was created from, when it was created from an image (\"{repository}@{manifestDigest}\").",
+      "example": "my-repo@sha256:2c4e8f9a1b3d5e7f091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708"
+     },
+     "timeout": {
+      "type": "number",
+      "description": "Timeout in milliseconds.",
+      "example": 300000
+     },
+     "snapshotExpiration": {
+      "type": "number",
+      "description": "Default snapshot expiration time in milliseconds. 0 means no expiration.",
+      "example": 604800000
+     },
+     "keepLastSnapshots": {
+      "properties": {
+       "count": {
+        "type": "number",
+        "description": "Number of most recent snapshots to keep.",
+        "example": 5
+       },
+       "expiration": {
+        "type": "number",
+        "description": "Expiration time in milliseconds for kept snapshots.",
+        "example": 604800000
+       },
+       "deleteEvicted": {
+        "type": "boolean",
+        "enum": [
+         false,
+         true
+        ],
+        "description": "Whether to immediately delete evicted snapshots.",
+        "example": true
+       }
+      },
+      "required": [
+       "count",
+       "deleteEvicted"
+      ],
+      "type": "object",
+      "description": "Keep-last snapshot configuration."
+     },
+     "networkPolicy": {
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "allow-all",
+         "custom",
+         "default-allow",
+         "default-deny",
+         "deny-all"
+        ]
+       },
+       "allowedDomains": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "allowedCIDRs": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "deniedCIDRs": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "s3Key": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "mode"
+      ],
+      "type": "object",
+      "description": "Network policy configuration."
+     },
+     "totalEgressBytes": {
+      "type": "number",
+      "description": "Cumulative egress bytes across all sandbox runs.",
+      "example": 4096
+     },
+     "totalIngressBytes": {
+      "type": "number",
+      "description": "Cumulative ingress bytes across all sandbox runs.",
+      "example": 2048
+     },
+     "totalActiveCpuDurationMs": {
+      "type": "number",
+      "description": "Cumulative active CPU duration in milliseconds across all sandbox runs.",
+      "example": 5000
+     },
+     "totalDurationMs": {
+      "type": "number",
+      "description": "Cumulative wall-clock duration in milliseconds across all sandbox runs.",
+      "example": 60000
+     },
+     "cwd": {
+      "type": "string",
+      "description": "The working directory of the sandbox.",
+      "example": "/vercel/sandbox"
+     },
+     "tags": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "description": "Key-value tags attached to the named sandbox.",
+      "example": {
+       "team": "hive",
+       "user": "bob"
+      }
+     },
+     "mounts": {
+      "additionalProperties": {
+       "properties": {
+        "drive": {
+         "type": "string"
+        },
+        "mode": {
+         "type": "string",
+         "enum": [
+          "read-only",
+          "read-write"
+         ]
+        }
+       },
+       "required": [
+        "drive"
+       ],
+       "type": "object",
+       "description": "Key-value pairs of mount path and drive."
+      },
+      "type": "object",
+      "description": "Key-value pairs of mount path and drive."
+     },
+     "createdAt": {
+      "type": "number",
+      "description": "The time when the named sandbox was created, in milliseconds since the epoch.",
+      "example": 1750344501629
+     },
+     "updatedAt": {
+      "type": "number",
+      "description": "The time when the named sandbox was last updated, in milliseconds since the epoch.",
+      "example": 1750344501629
+     },
+     "expiresAt": {
+      "type": "number",
+      "description": "The time at which the currently running sandbox will time out, in milliseconds since the epoch. Only present while a session is running.",
+      "example": 1750344801629
+     }
+    },
+    "required": [
+     "createdAt",
+     "currentSessionId",
+     "name",
+     "persistent",
+     "status",
+     "statusUpdatedAt",
+     "updatedAt"
+    ],
+    "type": "object",
+    "description": "This object contains information related to a Vercel NamedSandbox."
+   },
+   "Pagination": {
+    "properties": {
+     "count": {
+      "type": "number",
+      "description": "Amount of items in the current page.",
+      "example": 20
+     },
+     "next": {
+      "nullable": true,
+      "type": "number",
+      "description": "Timestamp that must be used to request the next page.",
+      "example": 1540095775951
+     },
+     "prev": {
+      "nullable": true,
+      "type": "number",
+      "description": "Timestamp that must be used to request the previous page.",
+      "example": 1540095775951
+     }
+    },
+    "required": [
+     "count",
+     "next",
+     "prev"
+    ],
+    "type": "object",
+    "description": "This object contains information related to the pagination of the current request, including the necessary parameters to get the next or previous page of data."
+   },
+   "Snapshot": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the snapshot.",
+      "example": "snap_123a6c5209bc3778245d011443644c8d27dc2c50"
+     },
+     "sourceSessionId": {
+      "type": "string",
+      "description": "The unique identifier of the session from which the snapshot was created.",
+      "example": "sbx_123a6c5209bc3778245d011443644c8d27dc2c50"
+     },
+     "region": {
+      "type": "string",
+      "description": "The region where the snapshot is stored.",
+      "example": "iad1"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "created",
+       "deleted",
+       "failed"
+      ],
+      "description": "The status of the snapshot.",
+      "example": "created"
+     },
+     "sizeBytes": {
+      "type": "number",
+      "description": "The size of the snapshot in bytes.",
+      "example": 104857600
+     },
+     "expiresAt": {
+      "type": "number",
+      "description": "The time when the snapshot will expire, in milliseconds since the epoch. If not set, the snapshot does not have any expiration.",
+      "example": 1750344501629
+     },
+     "createdAt": {
+      "type": "number",
+      "description": "The time when the snapshot was created, in milliseconds since the epoch.",
+      "example": 1750344501629
+     },
+     "updatedAt": {
+      "type": "number",
+      "description": "The last time the snapshot was updated, in milliseconds since the epoch.",
+      "example": 1750344501629
+     },
+     "lastUsedAt": {
+      "type": "number",
+      "description": "The last time the snapshot was used (e.g. to resume or create a sandbox), in milliseconds since the epoch. Falls back to `createdAt` for older snapshots that predate this field.",
+      "example": 1750344501629
+     },
+     "creationMethod": {
+      "type": "string",
+      "enum": [
+       "automatic",
+       "manual"
+      ],
+      "description": "The method used to create the snapshot.",
+      "example": "manual"
+     },
+     "parentId": {
+      "type": "string",
+      "description": "The unique identifier of the parent snapshot, if this snapshot was created from another snapshot.",
+      "example": "snap_parent123"
+     }
+    },
+    "required": [
+     "createdAt",
+     "id",
+     "lastUsedAt",
+     "sizeBytes",
+     "sourceSessionId",
+     "status",
+     "updatedAt"
+    ],
+    "type": "object",
+    "description": "This object contains information related to a Snapshot of a Vercel Sandbox session (v2 API)."
+   }
+  },
+  "securitySchemes": {
+   "bearerToken": {
+    "type": "http",
+    "description": "Default authentication mechanism",
+    "scheme": "bearer"
+   },
+   "oauth2": {
+    "type": "oauth2",
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "https://api.vercel.com/oauth/authorize",
+      "tokenUrl": "https://api.vercel.com/oauth/access_token",
+      "scopes": {}
+     }
+    }
+   }
+  }
+ }
+}

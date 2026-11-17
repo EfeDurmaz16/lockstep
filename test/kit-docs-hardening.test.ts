@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { tsDocExamples, tsDocExamplesModule } from "../src/docs-run.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import { buildSurfacePlan } from "../src/generate.js";
@@ -177,3 +178,35 @@ describe("spec examples never put a credential or prose into a documented call",
   });
 });
 
+describe("every TSDoc @example is a call that compiles against the SDK it documents", () => {
+  const cases: Array<{ name: string; text: string }> = [
+    { name: "harbor", text: readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8") },
+    // Several pageable lists in one namespace: no plain `paginate` member exists.
+    { name: "vercel-pagers", text: fixture("vercel-pagers.json") },
+    // A raw resource name (`audit_logs`) that is not the client accessor (`auditLogs`).
+    { name: "openai-pagers", text: fixture("openai-pagers.json") },
+  ];
+  for (const { name, text } of cases) {
+    it(name, () => {
+      const api = parseOpenApi(name, text);
+      const files = generateSurfaces(api, { sanitizeIds: true, specText: text }).files;
+      const sdk = files["sdk.ts"] ?? "";
+      expect(tsDocExamples(sdk).length).toBeGreaterThan(5);
+      const errors = typecheck({ "sdk.ts": sdk, "examples.ts": tsDocExamplesModule(sdk, clientClassName(api)) }, ["examples.ts"]);
+      expect(errors.filter((row) => row.startsWith("examples.ts"))).toEqual([]);
+    }, 60_000);
+  }
+
+  it("shows the same values as the reference page, spec examples included", () => {
+    const text = fixture("openai-chat-slice.yaml");
+    const files = generateSurfaces(parseOpenApi("openai-chat-slice", text), { specText: text }).files;
+    const hover = tsDocExamples(files["sdk.ts"] ?? "").find((example) => example.includes("chat.createCompletion"));
+    expect(hover).toContain('model: "gpt-4o"');
+    expect(files["reference/chat.md"]).toContain('model: "gpt-4o"');
+  });
+
+  it("reads multi-line examples whole and restores the escaped terminator", () => {
+    const sdk = ["  /**", "   * @example", "   * await client.a.b({", "   *   x: \"*\\/\",", "   * })", "   */"].join("\n");
+    expect(tsDocExamples(sdk)).toEqual(['await client.a.b({\n  x: "*/",\n})']);
+  });
+});

@@ -16,8 +16,8 @@ import { renderKitDocs } from "./kit-docs.js";
 import { kitBrand } from "./kit-brand.js";
 import { exampleHintsFromText } from "./example-hints.js";
 import type { ExampleHints } from "./example-synth.js";
-import { buildDocCall, cliLine, documentedPathValue, seededPathValue, synthOptionsFor } from "./doc-calls.js";
-import { shellQuote, synthesizeParam, tsLiteral } from "./example-synth.js";
+import { buildDocCall, cliLine, documentedPathValue } from "./doc-calls.js";
+import { shellQuote, tsLiteral } from "./example-synth.js";
 import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "./kit-changelog.js";
 import { diffIr } from "./impact.js";
 import type { PublishConfig } from "./project.js";
@@ -1550,8 +1550,23 @@ function tsOpContract(
   };
 }
 
+/**
+ * What a TSDoc example needs to be a real call: the spec's example hints (so the
+ * hover shows the call the reference page shows) and the names the client really
+ * exposes, from the surface plan rather than the raw resource name.
+ */
+interface TsExampleContext {
+  readonly api: ApiIR;
+  readonly resource: Resource;
+  readonly hints?: ExampleHints;
+  /** `client.<namespace>.<method>` for an operation. */
+  readonly names: (resource: Resource, op: Operation) => { readonly resource: string; readonly method: string };
+  /** The pager members on the client for a pageable list, relative to `client.`. */
+  readonly pager: (op: Operation) => { readonly primary: string; readonly deprecated: string } | undefined;
+}
+
 /** The example a caller copies, so an operation with required headers is shown with them. */
-function tsSurfaceExample(resourceName: string, alias: string, op: Operation, docs?: { api: ApiIR; resource: Resource }): string | undefined {
+function tsSurfaceExample(resourceName: string, alias: string, op: Operation, docs?: TsExampleContext): string | undefined {
   const member = tsMember(resourceName, alias);
   if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
     return `for await (const row of client.${member}()) {}`;
@@ -1559,7 +1574,7 @@ function tsSurfaceExample(resourceName: string, alias: string, op: Operation, do
   if (docs) {
     // Real values from the shared synthesizer, so the hover example is the
     // call the README and the reference page show.
-    const call = buildDocCall(docs.api, docs.resource, op, { ts: { resource: resourceName, method: alias } }, { idempotencyKey: '"your-stable-request-id"' });
+    const call = buildDocCall(docs.api, docs.resource, op, { ts: docs.names(docs.resource, op) }, { hints: docs.hints, idempotencyKey: '"your-stable-request-id"' });
     return `await ${call.ts}`;
   }
   if (op.pathParams.length) return undefined;
@@ -1590,15 +1605,20 @@ function tsExampleValue(schema: Schema): string {
   return "undefined as never";
 }
 
-function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean, docs?: { api: ApiIR; resource: Resource }): string {
+function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean, docs?: TsExampleContext): string {
   const member = tsMember(resourceName, alias);
-  if (docs && op.pagination?.location !== "body") {
-    const synth = synthOptionsFor(docs.api, docs.resource);
-    const required = op.queryParams.filter((param) => param.required);
-    const path = op.pathParams.map((param) => JSON.stringify(seededPathValue(docs.api, docs.resource, param)));
-    const query = required.length ? [tsLiteral(Object.fromEntries(required.map((param) => [param.name, synthesizeParam(param, synth)])))] : [];
-    const call = `client.${member}(${[...path, ...query].join(", ")})`;
-    return deprecated ? `const rows = await ${call};` : `for await (const row of ${call}) {}`;
+  const pager = docs?.pager(op);
+  if (docs && pager) {
+    // The pager the client exposes (`client.audit_logs` is not an accessor;
+    // `client.auditLogs.paginate` is), called with the documented call's values.
+    const call = buildDocCall(docs.api, docs.resource, op, { ts: docs.names(docs.resource, op) }, { hints: docs.hints });
+    const queryRequired = op.queryParams.some((param) => param.required);
+    const query = tsLiteral(call.args.query);
+    const args = op.pagination?.location === "body"
+      ? [...(asObject(op.body ?? { kind: "any" }, docs.api.schemas)?.required.length || queryRequired ? [tsLiteral(call.args.body ?? {})] : []), ...(queryRequired ? [query] : [])]
+      : queryRequired ? [query] : [];
+    const target = `client.${deprecated ? pager.deprecated : pager.primary}(${args.join(", ")})`;
+    return deprecated ? `const rows = await ${target};` : `for await (const row of ${target}) {}`;
   }
   const args: string[] = [];
   const queryRequired = op.queryParams.some((param) => param.required);
@@ -1634,7 +1654,7 @@ function tsSurfaceDoc(
   style?: GenerateStyle,
   lockDocs?: LockDocs,
   errorType?: string,
-  api?: ApiIR,
+  docs?: TsExampleContext,
 ): string {
   const summary = docText(lockDocs?.summary ?? op.summary ?? op.name) || "Generated operation.";
   const lines = [`${indent}/**`, `${indent} * ${summary}`];
@@ -1675,7 +1695,7 @@ function tsSurfaceDoc(
   }
   if (errorType) lines.push(`${indent} * @throws {ApiError} \`body\` is ${errorType} when the API declares one.`);
   const ns = surfaceNs(op, "js", undefined, resource.name) || resource.name;
-  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, api ? { api, resource } : undefined);
+  const example = lockDocs?.example ?? tsSurfaceExample(ns, alias, op, docs ? { ...docs, resource } : undefined);
   if (example) lines.push(`${indent} * @example`, ...docCommentLines(example, indent));
   lines.push(`${indent} */`);
   return `${lines.join("\n")}\n`;
@@ -1698,7 +1718,7 @@ function tsPagerDoc(
   deprecated = false,
   style?: GenerateStyle,
   lockDocs?: LockDocs,
-  docs?: { api: ApiIR; resource: Resource },
+  docs?: TsExampleContext,
 ): string {
   const summary = op.summary ? `${op.summary} (all pages)` : "Walk every page";
   const pagerDocs: LockDocs = {
@@ -1809,6 +1829,7 @@ function tsListAll(
   generateStyle?: GenerateStyle,
   lock?: Lockfile,
   hoist?: Hoist,
+  exampleContext?: Omit<TsExampleContext, "resource">,
 ): string {
   const id = pagerMethodId(op, "js", sanitize, ids, resourceName, "primary");
   const deprecatedId = pagerMethodId(op, "js", sanitize, ids, resourceName, "deprecated");
@@ -1873,7 +1894,7 @@ function tsListAll(
 `;
   const docs = lockDocsFor(op, lock, generateStyle);
   const owner = api.resources.find((resource) => resource.operations.includes(op));
-  const exampleDocs = owner ? { api, resource: owner } : undefined;
+  const exampleDocs = owner && exampleContext ? { ...exampleContext, resource: owner } : undefined;
   const doc = tsPagerDoc(resourceName, op, PAGER_PRIMARY.js, false, generateStyle, docs, exampleDocs);
   const deprecatedDoc = tsPagerDoc(resourceName, op, PAGER_DEPRECATED.js, true, generateStyle, docs, exampleDocs);
   // No `= {}` default when a parameter is required: an empty object is not assignable to a required-member type.
@@ -2502,7 +2523,7 @@ function hasStreamOps(api: ApiIR): boolean {
   return api.resources.some((resource) => resource.operations.some((op) => op.stream));
 }
 
-function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile): string {
+function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, style?: GenerateStyle, lock?: Lockfile, hints?: ExampleHints): string {
   const resolved = resolveStyle(style);
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const className = clientClassName(api);
@@ -2607,6 +2628,29 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
     if (!errorNames.has(key)) errorNames.set(key, namedError(op, alias));
     return errorNames.get(key);
   };
+  // The pager members each namespace exposes, named exactly as the class emission
+  // below names them, so a pager's TSDoc example calls a member that exists.
+  const pagerMembers = new Map<Operation, { primary: string; deprecated: string }>();
+  for (const [ns, rows] of groupSurfaceEntries(api, "js", naming, resolved.conventionalOrder)) {
+    const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
+    const single = lists.length === 1;
+    const used = new Set<string>();
+    for (const list of lists) {
+      const primary = uniqueIdent(nsPagerName("js", aliasName(aliasesMap, list.resource, list.op), single), used);
+      pagerMembers.set(list.op, {
+        primary: `${jsIdent(ns)}.${primary}`,
+        // Only a namespace with one list re-exports the buffered form; otherwise it is the client method.
+        deprecated: single ? `${jsIdent(ns)}.${PAGER_DEPRECATED.js}` : pagerMethodId(list.op, "js", sanitize, ids, list.resource.name, "deprecated"),
+      });
+    }
+  }
+  const exampleContext: Omit<TsExampleContext, "resource"> = {
+    api,
+    ...(hints ? { hints } : {}),
+    names: (resource, op) => planFor(resource, op).semantic.ts,
+    pager: (op) => pagerMembers.get(op),
+  };
+  const docsFor = (resource: Resource): TsExampleContext => ({ ...exampleContext, resource });
   const methods = api.resources.flatMap((resource) =>
     orderOperations(resource.operations, resolved.conventionalOrder).map((op) => {
       const id = methodId(op, "js", sanitize, ids, resource.name);
@@ -2641,7 +2685,7 @@ function generateTsSdk(api: ApiIR, sanitize: boolean, naming?: NamingOverlay, st
       return value;
     });`
           : `    return ${call};`;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api)}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), docsFor(resource))}  ${id}(${contract.params}): APIPromise<${contract.ret}> {
     const params = { ${paramFields} } as Record<string, string | number | boolean>;
 ${bodyLines}
   }`;
@@ -2652,7 +2696,7 @@ ${bodyLines}
       .filter((op) => isPageable(op, api.schemas))
       .map((op) => {
         const alias = aliasName(aliasesMap, resource, op);
-        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), namedBody(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"));
+        return tsListAll(op, api, sanitize, typeAliases, ids, resource.name, namedQuery(resource, op, alias), namedBody(resource, op, alias), resolved, lock, hoistFor(op, alias, "Response"), exampleContext);
       }),
   );
   const streamIterators = api.resources.flatMap((resource) =>
@@ -2689,7 +2733,7 @@ ${bodyLines}
     const fields = rows.map(({ resource, op }) => {
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
-      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api)}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
+      return `${tsSurfaceDoc(resource, alias, op, "    ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), docsFor(resource))}    ${tsProp(alias)}: (${contract.params}) => Promise<${contract.ret}> & APIPromise<${contract.ret}>;`;
     });
     const lists = rows.filter(({ op }) => isPageable(op, api.schemas));
     const single = lists.length === 1;
@@ -2737,7 +2781,7 @@ ${bodyLines}
       const alias = aliasName(aliasesMap, resource, op);
       const contract = tsOpContract(op, sanitize, typeAliases, namedFor(resource, op, alias));
       const raw = planFor(resource, op).raw.ts;
-      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api)}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
+      return `${tsSurfaceDoc(resource, alias, op, "  ", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), docsFor(resource))}  readonly ${tsProp(alias)} = (${contract.params}): APIPromise<${contract.ret}> => {
     return this.client.raw.${raw}(${contract.names.join(", ")});
   };`;
     });
@@ -8134,7 +8178,9 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
-  let sdkTs = generateTsSdk(api, sanitize, naming, options?.style, lock);
+  // Read the spec text once: the TSDoc examples and the docs share these hints.
+  const hints = options?.exampleHints ?? exampleHintsFromText(options?.specText);
+  let sdkTs = generateTsSdk(api, sanitize, naming, options?.style, lock, hints);
   let sdkPy = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock);
   if (naming.errors) {
     sdkTs = applyErrorNames(sdkTs, naming.errors);
@@ -8192,7 +8238,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
-  Object.assign(files, kitDocFiles(api, { surfacePlan, sanitize, naming, mode, names: resolvedNames, version, pythonFloor, options }));
+  Object.assign(files, kitDocFiles(api, { surfacePlan, sanitize, naming, mode, names: resolvedNames, version, pythonFloor, options: hints ? { ...options, exampleHints: hints } : options }));
   // The release manifest binds exact archive paths. The artifact manifest then
   // binds every generated byte except itself, avoiding a recursive hash.
   files["artifact-manifest.json"] = "";
