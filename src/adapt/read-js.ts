@@ -7,6 +7,7 @@
 //   3. Each call site is traced back to the method's parameters, so the adapter knows which
 //      argument fills which path hole, which one is the body and which one the query.
 import { readFileSync } from "node:fs";
+import { posix } from "node:path";
 import ts from "typescript";
 import { extractRoutes, sourceFiles } from "../routes/extract.js";
 import { cleanPath, isBareVerb, isTransportName, pathShape, routeShape } from "../routes/normalize.js";
@@ -21,13 +22,29 @@ interface ClassInfo {
   methods: Map<string, ts.FunctionLikeDeclaration>;
   /** Every instance method with a body, private and underscore ones included: delegation reaches the wire through them. */
   allFns: Map<string, ts.FunctionLikeDeclaration>;
-  /** Properties that hold another class: emails -> Emails. */
-  children: Map<string, string>;
+  /** Properties that hold another class: emails -> Emails, completions -> API.Completions. */
+  children: Map<string, ClassRef>;
   /** Properties that are another property under a second name: audiences -> segments. */
   aliases: Map<string, string>;
   exported: boolean;
   /** The name a consumer imports it by, when the module renames it on export. */
   exportedAs?: string;
+}
+
+/** A class named at a `new`: `new Emails(...)` or `new API.Completions(...)` (ns is the namespace import). */
+interface ClassRef {
+  name: string;
+  ns?: string;
+}
+
+/** What one file imports and re-exports, to tell two classes with one name apart (openai has two Completions). */
+interface ModuleTable {
+  /** local name -> module specifier and the name imported ("*" for a namespace, "default"). */
+  imports: Map<string, { spec: string; imported: string }>;
+  /** exported name -> where it comes from: a local name, or another module. */
+  exports: Map<string, { local?: string; spec?: string; imported?: string }>;
+  /** export * from "spec" */
+  stars: string[];
 }
 
 interface Helper {
@@ -86,14 +103,68 @@ function thisProperty(node: ts.Expression): string | undefined {
   return undefined;
 }
 
-function newClassName(node: ts.Expression): string | undefined {
+/**
+ * The class a property is built from. Generators hide the `new` in many shapes:
+ *   new Emails(this)                          hand-written
+ *   new API.Completions(this)                 Stainless (openai), through a namespace import
+ *   this._emails ??= new Emails(this)         lazy, ES2021
+ *   (_a = this._users) !== null && _a !== void 0 ? _a : (this._users = new UsersClient(o))
+ *                                             lazy, compiled for older targets (Fern, @whop/sdk)
+ */
+function newClassName(node: ts.Expression, depth = 0): ClassRef | undefined {
+  if (depth > 6) return undefined;
   const value = unwrap(node);
-  if (ts.isNewExpression(value) && ts.isIdentifier(value.expression)) return value.expression.text;
-  // this._emails ??= new Emails(this)
-  if (ts.isBinaryExpression(value) && (value.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken || value.operatorToken.kind === ts.SyntaxKind.EqualsToken)) return newClassName(value.right);
+  if (ts.isNewExpression(value)) {
+    if (ts.isIdentifier(value.expression)) return { name: value.expression.text };
+    if (ts.isPropertyAccessExpression(value.expression) && ts.isIdentifier(value.expression.expression)) return { name: value.expression.name.text, ns: value.expression.expression.text };
+    return undefined;
+  }
+  if (ts.isConditionalExpression(value)) return newClassName(value.whenFalse, depth + 1) ?? newClassName(value.whenTrue, depth + 1);
+  if (ts.isBinaryExpression(value)) {
+    const kind = value.operatorToken.kind;
+    if (kind === ts.SyntaxKind.EqualsToken || kind === ts.SyntaxKind.QuestionQuestionEqualsToken || kind === ts.SyntaxKind.BarBarEqualsToken || kind === ts.SyntaxKind.QuestionQuestionToken || kind === ts.SyntaxKind.BarBarToken || kind === ts.SyntaxKind.CommaToken) {
+      return newClassName(value.right, depth + 1) ?? newClassName(value.left, depth + 1);
+    }
+  }
   return undefined;
 }
 
+function moduleTable(source: ts.SourceFile): ModuleTable {
+  const table: ModuleTable = { imports: new Map(), exports: new Map(), stars: [] };
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.importClause) {
+      const spec = statement.moduleSpecifier.text;
+      const clause = statement.importClause;
+      if (clause.name) table.imports.set(clause.name.text, { spec, imported: "default" });
+      if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) table.imports.set(clause.namedBindings.name.text, { spec, imported: "*" });
+      if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+        for (const element of clause.namedBindings.elements) table.imports.set(element.name.text, { spec, imported: (element.propertyName ?? element.name).text });
+      }
+    }
+    if (ts.isExportDeclaration(statement)) {
+      const spec = statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier) ? statement.moduleSpecifier.text : undefined;
+      if (!statement.exportClause && spec) table.stars.push(spec);
+      if (statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+        for (const element of statement.exportClause.elements) {
+          const local = (element.propertyName ?? element.name).text;
+          table.exports.set(element.name.text, spec ? { spec, imported: local } : { local });
+        }
+      }
+      if (statement.exportClause && ts.isNamespaceExport(statement.exportClause) && spec) table.exports.set(statement.exportClause.name.text, { spec, imported: "*" });
+    }
+    // const API = require("./resources/index.js"), and tslib's __importStar(require(...)).
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        const text = declaration.initializer?.getText(source) ?? "";
+        const required = /\brequire\((['"])([^'"]+)\1\)/.exec(text);
+        if (required && ts.isIdentifier(declaration.name)) table.imports.set(declaration.name.text, { spec: required[2]!, imported: "*" });
+      }
+    }
+  }
+  return table;
+}
+
+/** Classes keyed by file#name: two files may each declare a class with the same name. */
 function collectClasses(files: { rel: string; source: ts.SourceFile; text: string }[]): Map<string, ClassInfo> {
   const classes = new Map<string, ClassInfo>();
   for (const { rel, source, text } of files) {
@@ -172,8 +243,8 @@ function collectClasses(files: { rel: string; source: ts.SourceFile; text: strin
               walk(member.body);
             }
           }
-          // The first declaration of a name wins; a bundle that ships one class twice is the same class.
-          if (!classes.has(name)) classes.set(name, info);
+          // The first declaration of a name in a file wins.
+          if (!classes.has(`${rel}#${name}`)) classes.set(`${rel}#${name}`, info);
         }
       }
       ts.forEachChild(node, visit);
@@ -264,7 +335,9 @@ class Tracer {
       }
     };
     const search = (node: ts.Node): void => {
-      if (node !== ctx.fn && ts.isFunctionLike(node)) return;
+      // A nested function is another scope, unless the use is inside it: compiled async code runs the
+      // whole body in __awaiter(this, void 0, void 0, function* () { ... }).
+      if (node !== ctx.fn && ts.isFunctionLike(node) && !(node.getStart(ctx.source) <= use && use <= node.getEnd())) return;
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === id.text) consider(node);
       if (ts.isBindingElement(node) && ts.isIdentifier(node.name) && node.name.text === id.text && !ts.isParameter(node.parent.parent)) consider(node);
       ts.forEachChild(node, search);
@@ -323,7 +396,8 @@ class Tracer {
     }
     if (ts.isCallExpression(value)) {
       const name = calleeName(value);
-      if (name && VALUE_WRAPPERS.has(name) && value.arguments[0]) return this.ref(value.arguments[0], ctx, depth + 1);
+      // encodeURIComponent(id), Fern's core.url.encodePathParam(id), quote(id): the value is still the argument.
+      if (name && (VALUE_WRAPPERS.has(name) || /^(encode|escape|quote)\w*$/i.test(name)) && value.arguments[0]) return this.ref(value.arguments[0], ctx, depth + 1);
       if (name && VALUE_METHODS.has(name) && ts.isPropertyAccessExpression(value.expression)) return this.ref(value.expression.expression, ctx, depth + 1);
       return undefined;
     }
@@ -351,6 +425,7 @@ class Tracer {
     }
     if (ts.isConditionalExpression(value)) return this.pieces(value.whenFalse, ctx, depth + 1, queries) ?? this.pieces(value.whenTrue, ctx, depth + 1, queries);
     if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return [value.text];
+    if (ts.isTaggedTemplateExpression(value) && ts.isIdentifier(value.tag) && /^(path|url|urlPath|encodePath)$/i.test(value.tag.text)) return this.pieces(value.template, ctx, depth + 1, queries);
     if (ts.isTemplateExpression(value)) {
       const out: Piece[] = [value.head.text];
       for (const span of value.templateSpans) {
@@ -384,6 +459,12 @@ class Tracer {
           }
         }
         return this.pieces(helper.pathReturn, { fn: helper.fn, source: helper.source, env }, depth + 1, queries);
+      }
+      // Fern: core.url.join(baseUrl, `users/${encodePathParam(id)}`). The base is the client's; the path is the last argument.
+      const joinName = calleeName(value);
+      if (joinName && /^(join|urlJoin|joinUrl|joinPath)$/i.test(joinName) && value.arguments.length >= 2) {
+        const tail = this.pieces(value.arguments[value.arguments.length - 1]!, ctx, depth + 1, queries);
+        if (tail) return typeof tail[0] === "string" && tail[0].startsWith("/") ? tail : ["/", ...tail];
       }
       if (ts.isPropertyAccessExpression(value.expression) && value.expression.name.text === "concat") {
         const head = this.pieces(value.expression.expression, ctx, depth + 1, queries);
@@ -538,42 +619,87 @@ function findCall(fn: ts.FunctionLikeDeclaration, source: ts.SourceFile, line: n
   return found;
 }
 
-function bindSite(tracer: Tracer, fn: ts.FunctionLikeDeclaration, source: ts.SourceFile, site: CallSite, env?: Env): RouteBinding {
-  const unknown: RouteBinding = { holes: site.pathParams.map(() => undefined) };
-  const call = findCall(fn, source, site.line, site.callee);
-  if (!call) return unknown;
-  const ctx: Ctx = { fn, source, ...(env ? { env } : {}) };
+/** Path holes, and where the path was, from one call's arguments. */
+function holesOfCall(tracer: Tracer, call: ts.CallExpression | ts.NewExpression, ctx: Ctx, expected: string, queries: ParamRef[]): { holes: (ParamRef | undefined)[]; pathIndex: number; inConfig: boolean } | undefined {
   const args = [...(call.arguments ?? [])];
-  const expected = pathShape(site.path);
-  let pathIndex = -1;
-  let holes: (ParamRef | undefined)[] | undefined;
-  const queries: ParamRef[] = [];
   for (const [index, argument] of args.entries()) {
     let target: ts.Expression = argument;
+    let inConfig = false;
     if (ts.isObjectLiteralExpression(argument)) {
-      const url = argument.properties.find((property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && /^(url|path|endpoint)$/.test(property.name.getText(source)));
+      const url = argument.properties.find((property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && /^(url|path|endpoint)$/.test(property.name.getText(ctx.source)));
       if (!url) continue;
       target = url.initializer;
+      inConfig = true;
     }
     const pieces = tracer.pieces(target, ctx, 0, queries);
     if (!pieces) continue;
-    holes = holesFromPieces(pieces, expected);
-    if (holes) {
-      pathIndex = index;
-      break;
+    const holes = holesFromPieces(pieces, expected);
+    if (holes) return { holes, pathIndex: index, inConfig };
+  }
+  return undefined;
+}
+
+function bindSite(tracer: Tracer, fn: ts.FunctionLikeDeclaration, source: ts.SourceFile, site: CallSite, env?: Env): RouteBinding {
+  const unknown: RouteBinding = { holes: site.pathParams.map(() => undefined) };
+  let call = findCall(fn, source, site.line, site.callee);
+  if (!call) return unknown;
+  const ctx: Ctx = { fn, source, ...(env ? { env } : {}) };
+  const expected = pathShape(site.path);
+  let queries: ParamRef[] = [];
+  let found = holesOfCall(tracer, call, ctx, expected, queries);
+  // The site may be a literal echo of the route (Fern's handleNonStatusCodeError(e, r, "GET",
+  // "/users/{id}")) while the request itself is another call in the method (core.fetcher({ url })).
+  // Holes from a literal say nothing about the parameters, so look for the call that builds the path.
+  const traced = (result: typeof found): boolean => Boolean(result && (site.pathParams.length === 0 || result.holes.some((hole) => hole !== undefined)));
+  if (!traced(found) && fn.body) {
+    const others: (ts.CallExpression | ts.NewExpression)[] = [];
+    const visit = (node: ts.Node): void => {
+      if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && node !== call) others.push(node);
+      ts.forEachChild(node, visit);
+    };
+    visit(fn.body);
+    for (const other of others) {
+      const otherQueries: ParamRef[] = [];
+      const result = holesOfCall(tracer, other, ctx, expected, otherQueries);
+      if (traced(result)) {
+        call = other;
+        found = result;
+        queries = otherQueries;
+        break;
+      }
     }
   }
-  const binding: RouteBinding = { holes: holes ?? unknown.holes };
+  const args = [...(call.arguments ?? [])];
+  const binding: RouteBinding = { holes: found?.holes ?? unknown.holes };
   if (queries[0]) binding.query = queries[0];
-  if (pathIndex < 0) return binding;
-  const config = args.find((argument, index) => index !== pathIndex && ts.isObjectLiteralExpression(argument) && argument.properties.some((property) => property.name && CONFIG_KEYS.has(property.name.getText(source).replace(/['"]/g, ""))));
+  if (!found) return binding;
+  const pathIndex = found.pathIndex;
+  const isConfig = (node: ts.ObjectLiteralExpression): boolean => node.properties.some((property) => property.name && CONFIG_KEYS.has(property.name.getText(source).replace(/['"]/g, "")));
+  // Request options, also when a helper builds them: Stainless passes
+  // resolveResourceRequestOptions(options, (options) => withBodyFinalization({ body, ...options })).
+  const configIn = (node: ts.Expression, depth = 0): ts.ObjectLiteralExpression | undefined => {
+    const value = unwrap(node);
+    if (ts.isObjectLiteralExpression(value)) return isConfig(value) ? value : undefined;
+    if (depth > 4) return undefined;
+    if (ts.isCallExpression(value)) {
+      for (const argument of value.arguments) {
+        const inner = configIn(argument, depth + 1);
+        if (inner) return inner;
+      }
+    }
+    if (ts.isArrowFunction(value) && !ts.isBlock(value.body)) return configIn(value.body, depth + 1);
+    return undefined;
+  };
+  const config = found.inConfig
+    ? args[pathIndex]
+    : args.map((argument, index) => (index !== pathIndex ? configIn(argument) : undefined)).find((entry) => entry !== undefined);
   if (config && ts.isObjectLiteralExpression(config)) {
     for (const property of config.properties) {
       if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) continue;
       const key = property.name.getText(source).replace(/['"]/g, "");
       const value = ts.isPropertyAssignment(property) ? property.initializer : property.name;
       if (CONFIG_BODY_KEYS.includes(key) && site.verb !== "GET") binding.body = tracer.body(value, ctx);
-      if (/^(params|query|searchParams|qs)$/.test(key)) binding.query ??= tracer.ref(value, ctx) ?? tracer.objectRef(value, ctx);
+      if (/^(params|query|searchParams|qs|queryString)$/.test(key)) binding.query ??= tracer.ref(value, ctx) ?? tracer.objectRef(value, ctx);
     }
     return binding;
   }
@@ -615,22 +741,69 @@ function renderPieces(pieces: Piece[], params: MethodParam[]): string | undefine
   return cleaned.path.replace(/\{h(\d+)\}/g, (_, index: string) => `{${names[Number(index)]!.replace(/[^A-Za-z0-9_]/g, "_")}}`);
 }
 
-/** Same-class methods this method calls: send() { return this.create(...) }. */
-function delegations(fn: ts.FunctionLikeDeclaration, methods: Map<string, ts.FunctionLikeDeclaration>): string[] {
-  const out: string[] = [];
+/** Same-class methods this method calls, with the first call to each: send() { return this.create(...) }. */
+function delegations(fn: ts.FunctionLikeDeclaration, methods: Map<string, ts.FunctionLikeDeclaration>): { name: string; call: ts.CallExpression }[] {
+  const out = new Map<string, ts.CallExpression>();
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.expression.kind === ts.SyntaxKind.ThisKeyword) {
       const name = node.expression.name.text;
-      if (methods.has(name)) out.push(name);
+      if (methods.has(name) && !out.has(name)) out.set(name, node);
     }
     ts.forEachChild(node, visit);
   };
   if (fn.body) visit(fn.body);
-  return [...new Set(out)];
+  return [...out.entries()].map(([name, call]) => ({ name, call }));
+}
+
+/**
+ * A binding read inside a delegate is in the delegate's parameters. Restate it in the caller's:
+ * retrieve(request) { return this.__retrieve(request, opts) } keeps request at 0, but
+ * get(id) { return this.fetch({ id }) } turns the delegate's param 0 path [id] into the caller's id.
+ */
+function remapBinding(binding: RouteBinding, call: ts.CallExpression, tracer: Tracer, ctx: Ctx): RouteBinding {
+  const remap = (ref: ParamRef | undefined): ParamRef | undefined => {
+    if (!ref) return undefined;
+    const argument = call.arguments[ref.param];
+    if (!argument) return undefined;
+    const value = unwrap(argument);
+    // An object literal argument: the delegate's field is the caller's value for that key.
+    if (ts.isObjectLiteralExpression(value) && ref.path.length) {
+      const property = value.properties.find((entry) => entry.name && (ts.isIdentifier(entry.name) || ts.isStringLiteral(entry.name)) && entry.name.text === ref.path[0]);
+      const inner = property && ts.isShorthandPropertyAssignment(property) ? tracer.ref(property.name, ctx) : property && ts.isPropertyAssignment(property) ? tracer.ref(property.initializer, ctx) : undefined;
+      return inner ? { param: inner.param, path: [...inner.path, ...ref.path.slice(1)] } : undefined;
+    }
+    const base = tracer.ref(argument, ctx);
+    return base ? { param: base.param, path: [...base.path, ...ref.path] } : undefined;
+  };
+  const body = binding.body;
+  let nextBody: BodySource | undefined;
+  if (body?.kind === "params") {
+    const fields = body.fields.map((field) => ({ wire: field.wire, ref: remap({ param: field.param, path: [] }) })).filter((field) => field.ref && field.ref.path.length === 0).map((field) => ({ wire: field.wire, param: field.ref!.param }));
+    nextBody = fields.length ? { kind: "params", fields } : undefined;
+  } else if (body) {
+    const ref = remap(body.ref);
+    nextBody = ref ? { ...body, ref } : undefined;
+  }
+  const query = remap(binding.query);
+  return { holes: binding.holes.map(remap), ...(nextBody ? { body: nextBody } : {}), ...(query ? { query } : {}) };
+}
+
+/**
+ * Option keys the package reads anywhere: this._options.baseUrl, options?.apiKey, and Fern's
+ * const TOKEN_PARAM = "token". A generated client often hands its options to a normalizer, so the
+ * class alone does not say which keys exist.
+ */
+function packageOptionKeys(texts: string[]): Set<string> {
+  const keys = new Set<string>();
+  for (const text of texts) {
+    for (const match of text.matchAll(/\b_?(?:options|opts|clientOptions|config)\??\.(\w+)/g)) keys.add(match[1]!);
+    for (const match of text.matchAll(/\bconst\s+[A-Z_]*(?:TOKEN|KEY|URL)[A-Z_]*\s*=\s*["'](\w+)["']/g)) keys.add(match[1]!);
+  }
+  return keys;
 }
 
 /** Constructor arguments that point the client at a base URL and give it a token. */
-function ctorPlan(info: ClassInfo): CtorArg[] {
+function ctorPlan(info: ClassInfo, packageKeys: Set<string> = new Set()): CtorArg[] {
   const ctor = info.node.members.find((member): member is ts.ConstructorDeclaration => ts.isConstructorDeclaration(member));
   if (!ctor) return [];
   const source = info.source;
@@ -641,6 +814,14 @@ function ctorPlan(info: ClassInfo): CtorArg[] {
     if (ts.isObjectBindingPattern(parameter.name)) {
       for (const element of parameter.name.elements) keys.add((element.propertyName ?? element.name).getText(source));
     } else if (name) {
+      // const { baseURL = readEnv(...), apiKey, ...opts } = clientOptions (openai's constructor).
+      const visit = (node: ts.Node): void => {
+        if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer && ts.isIdentifier(unwrap(node.initializer)) && (unwrap(node.initializer) as ts.Identifier).text === name) {
+          for (const element of node.name.elements) if (!element.dotDotDotToken) keys.add((element.propertyName ?? element.name).getText(source));
+        }
+        ts.forEachChild(node, visit);
+      };
+      if (ctor.body) visit(ctor.body);
       const used = new RegExp(`(?:\\b|this\\.)${name}\\??\\.(\\w+)`, "g");
       for (const match of classText.matchAll(used)) keys.add(match[1]!);
       if (parameter.type && ts.isTypeLiteralNode(parameter.type)) {
@@ -657,6 +838,18 @@ function ctorPlan(info: ClassInfo): CtorArg[] {
     if (/^(base_?url|baseURL|host|endpoint|url|server)$/i.test(name)) return { kind: "baseUrl" };
     if (/key|token|secret|auth|credential/i.test(name)) return { kind: "token" };
     if (keys.size > 0) return { kind: "options", keys: { ...(token ? { token } : {}), ...(headers ? { headers } : {}) } };
+    // constructor(options = {}) { this._options = normalize(options) }: the keys live elsewhere in the package.
+    if (/^(options|opts|config|clientOptions|init|settings)$/i.test(name) || (parameter.initializer && ts.isObjectLiteralExpression(parameter.initializer))) {
+      const pickFrom = (pattern: RegExp): string | undefined => [...packageKeys].find((key) => pattern.test(key));
+      const fromPackage = {
+        baseUrl: pickFrom(/^(baseUrl|baseURL|base_url|apiUrl|serverUrl|endpoint)$/),
+        token: pickFrom(/^(apiKey|token|accessToken|bearerToken|authToken)$/),
+        headers: pickFrom(/^(headers|defaultHeaders)$/),
+      };
+      if (fromPackage.baseUrl || fromPackage.token) {
+        return { kind: "options", keys: { ...(fromPackage.token ? { token: fromPackage.token } : {}), ...(fromPackage.baseUrl ? { baseUrl: fromPackage.baseUrl } : {}), ...(fromPackage.headers ? { headers: fromPackage.headers } : {}) } };
+      }
+    }
     return { kind: "none" };
   });
 }
@@ -671,7 +864,7 @@ export interface JsSurfaceRead {
 }
 
 /** Read a JS or TS SDK folder (an installed package or a checkout) into callable methods. */
-export function readJsSurface(root: string, options: { exportName?: string; declared?: Set<string> } = {}): JsSurfaceRead {
+export function readJsSurface(root: string, options: { exportName?: string; declared?: Set<string>; rootExports?: Set<string> } = {}): JsSurfaceRead {
   const extraction = extractRoutes(root, { languages: ["ts", "js"] });
   const files = sourceFiles(root, ["ts", "js"]).map((file) => {
     const text = readFileSync(file.path, "utf8");
@@ -679,18 +872,79 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
     return { rel: file.rel, text, source: ts.createSourceFile(file.rel, text, ts.ScriptTarget.Latest, true, kind) };
   });
   const classes = collectClasses(files);
+  const keyOf = (info: ClassInfo): string => `${info.file}#${info.name}`;
+  const fileSet = new Set(files.map((file) => file.rel));
+  const tables = new Map(files.map((file) => [file.rel, moduleTable(file.source)]));
+  const byName = new Map<string, ClassInfo[]>();
+  for (const info of classes.values()) byName.set(info.name, [...(byName.get(info.name) ?? []), info]);
+  /** The file a relative import names: ./resources/index, ./x.js meaning x.ts, a folder's index. */
+  const resolveSpec = (from: string, spec: string): string | undefined => {
+    if (!spec.startsWith(".")) return undefined;
+    const base = posix.normalize(posix.join(posix.dirname(from), spec));
+    const stem = base.replace(/\.(m|c)?[jt]s$/, "");
+    const candidates = [base, ...[".ts", ".mts", ".tsx", ".mjs", ".js", ".cjs"].map((ext) => `${stem}${ext}`), ...["index.ts", "index.mts", "index.mjs", "index.js", "index.cjs"].map((name) => `${base}/${name}`)];
+    return candidates.find((candidate) => fileSet.has(candidate));
+  };
+  /** The class a module exports under `name`, following re-exports (export { X } from, export *). */
+  const exportedFrom = (file: string, name: string, depth = 0): ClassInfo | undefined => {
+    if (depth > 6) return undefined;
+    const table = tables.get(file);
+    const entry = table?.exports.get(name);
+    if (entry?.spec) {
+      const target = resolveSpec(file, entry.spec);
+      return target ? exportedFrom(target, entry.imported ?? name, depth + 1) : undefined;
+    }
+    const local = entry?.local ?? name;
+    const declared = classes.get(`${file}#${local}`);
+    if (declared) return declared;
+    const imported = table?.imports.get(local);
+    if (imported && imported.imported !== "*") {
+      const target = resolveSpec(file, imported.spec);
+      if (target) return exportedFrom(target, imported.imported, depth + 1);
+    }
+    for (const star of table?.stars ?? []) {
+      const target = resolveSpec(file, star);
+      const found = target ? exportedFrom(target, name, depth + 1) : undefined;
+      if (found) return found;
+    }
+    return undefined;
+  };
+  /** The class a `new` in `from` builds: its own file, then its imports, then any class of that name. */
+  const resolveRef = (from: ClassInfo, ref: ClassRef): ClassInfo | undefined => {
+    const table = tables.get(from.file);
+    if (ref.ns) {
+      const imported = table?.imports.get(ref.ns);
+      const target = imported ? resolveSpec(from.file, imported.spec) : undefined;
+      const found = target ? exportedFrom(target, ref.name) : undefined;
+      if (found) return found;
+    } else {
+      const same = classes.get(`${from.file}#${ref.name}`);
+      if (same) return same;
+      const imported = table?.imports.get(ref.name);
+      const target = imported ? resolveSpec(from.file, imported.spec) : undefined;
+      const found = target ? exportedFrom(target, imported!.imported) : undefined;
+      if (found) return found;
+    }
+    const named = byName.get(ref.name) ?? [];
+    return named.find((info) => info.file === from.file) ?? named[0];
+  };
   const tracer = new Tracer(collectHelpers(files));
   const notes: string[] = [];
+  // Keyed by file too: Completions.create in resources/completions.ts is not the one in resources/chat/.
   const sitesByImpl = new Map<string, CallSite[]>();
-  for (const site of extraction.callSites) sitesByImpl.set(site.method, [...(sitesByImpl.get(site.method) ?? []), site]);
+  for (const site of extraction.callSites) {
+    const key = `${site.file}#${site.method}`;
+    sitesByImpl.set(key, [...(sitesByImpl.get(key) ?? []), site]);
+  }
   const unreadByImpl = new Map<string, UnreadSite[]>();
   for (const site of extraction.unparsed) {
-    unreadByImpl.set(site.method, [...(unreadByImpl.get(site.method) ?? []), { file: site.file, line: site.line, reason: site.reason, snippet: site.snippet }]);
+    const key = `${site.file}#${site.method}`;
+    unreadByImpl.set(key, [...(unreadByImpl.get(key) ?? []), { file: site.file, line: site.line, reason: site.reason, snippet: site.snippet }]);
   }
 
   const routeCache = new Map<string, SdkRoute[]>();
   const ownRoutes = (info: ClassInfo, method: string, fn: ts.FunctionLikeDeclaration): SdkRoute[] => {
-    const key = `${info.name}.${method}`;
+    const key = `${info.file}#${info.name}.${method}`;
     const cached = routeCache.get(key);
     if (cached) return cached;
     const routes = (sitesByImpl.get(key) ?? []).map((site): SdkRoute => ({
@@ -706,13 +960,14 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
     return routes;
   };
   const routesOf = (info: ClassInfo, method: string, seen: Set<string> = new Set()): SdkRoute[] => {
-    const fn = info.methods.get(method);
+    const fn = info.allFns.get(method) ?? info.methods.get(method);
     if (!fn || seen.has(method)) return [];
     seen.add(method);
     const own = ownRoutes(info, method, fn);
-    const delegated = delegations(fn, info.methods)
-      .filter((name) => name !== method)
-      .flatMap((name) => routesOf(info, name, seen).map((route) => ({ ...route, via: [name, ...route.via] })));
+    // Underscore methods too: Fern's retrieve() only calls this.__retrieve(), which sends.
+    const delegated = delegations(fn, new Map([...info.allFns, ...info.methods]))
+      .filter(({ name }) => name !== method)
+      .flatMap(({ name, call }) => routesOf(info, name, seen).map((route) => ({ ...route, binding: remapBinding(route.binding, call, tracer, { fn, source: info.source }), via: [name, ...route.via] })));
     return [...own, ...delegated];
   };
 
@@ -741,7 +996,7 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
           const key = `${info.name}.${helperName}`;
           const sites = [
             ...extraction.unparsed.filter((site) => site.method === key && site.file === info.file && (site.reason === "verb-unknown" || site.reason === "dynamic-path")).map((site) => ({ line: site.line, callee: site.callee, verb: undefined as HttpVerb | undefined })),
-            ...(sitesByImpl.get(key) ?? []).filter((site) => site.file === info.file).map((site) => ({ line: site.line, callee: site.callee, verb: site.verb as HttpVerb | undefined })),
+            ...(sitesByImpl.get(`${info.file}#${key}`) ?? []).map((site) => ({ line: site.line, callee: site.callee, verb: site.verb as HttpVerb | undefined })),
           ];
           for (const site of sites) {
             const inner = findCall(helper, info.source, site.line, site.callee);
@@ -777,11 +1032,11 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
   const plumbing = (name: string): boolean => isBareVerb(name) || /^(request|fetch\w*|send(Request)?|call|execute|perform)$/i.test(name) || (isTransportName(name) && /request|fetch/i.test(name));
 
   const build = (info: ClassInfo, prefix: string, trail: Set<string>, out: SdkMethod[]): void => {
-    if (trail.has(info.name) || trail.size > 5) return;
-    const nextTrail = new Set([...trail, info.name]);
+    if (trail.has(keyOf(info)) || trail.size > 5) return;
+    const nextTrail = new Set([...trail, keyOf(info)]);
     for (const [name, fn] of info.methods) {
       let routes = routesOf(info, name);
-      let unread = unreadByImpl.get(`${info.name}.${name}`) ?? [];
+      let unread = unreadByImpl.get(`${info.file}#${info.name}.${name}`) ?? [];
       if (routes.length === 0) {
         const inlined = inlinedRoutes(info, name, fn);
         if (inlined.length) {
@@ -791,7 +1046,7 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
       }
       // Transport plumbing on the client (get, post, request, fetchRequest, call(verb, id)) is how methods send, not a method a caller uses.
       if (routes.length === 0 && plumbing(name) && unread.every((site) => site.reason === "verb-unknown")) continue;
-      if (routes.length === 0 && (sitesByImpl.has(`${info.name}.${name}`) === false) && extraction.wrappers.includes(`${info.name}.${name}`)) continue;
+      if (routes.length === 0 && (sitesByImpl.has(`${info.file}#${info.name}.${name}`) === false) && extraction.wrappers.includes(`${info.name}.${name}`)) continue;
       out.push({
         path: prefix ? `${prefix}.${name}` : name,
         impl: `${info.name}.${name}`,
@@ -802,12 +1057,12 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
       });
     }
     for (const [property, child] of info.children) {
-      const childInfo = classes.get(child);
+      const childInfo = resolveRef(info, child);
       if (childInfo) build(childInfo, prefix ? `${prefix}.${property}` : property, nextTrail, out);
     }
     for (const [property, target] of info.aliases) {
       const child = info.children.get(target);
-      const childInfo = child ? classes.get(child) : undefined;
+      const childInfo = child ? resolveRef(info, child) : undefined;
       if (!childInfo) continue;
       const aliased: SdkMethod[] = [];
       build(childInfo, prefix ? `${prefix}.${property}` : property, nextTrail, aliased);
@@ -816,16 +1071,24 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
     }
   };
 
-  const instantiated = new Set([...classes.values()].flatMap((info) => [...info.children.values()]));
-  const candidates = [...classes.values()].filter((info) => (options.exportName ? info.name === options.exportName : !instantiated.has(info.name)));
-  let best: { info: ClassInfo; methods: SdkMethod[] } | undefined;
+  const instantiated = new Set([...classes.values()].flatMap((info) => [...info.children.values()].map((ref) => resolveRef(info, ref)).filter((child): child is ClassInfo => child !== undefined).map(keyOf)));
+  const candidates = [...classes.values()].filter((info) => (options.exportName ? info.name === options.exportName : !instantiated.has(keyOf(info))));
+  // The client is the class the package's entry exports (OpenAI, WhopClient) when one of them reaches
+  // a send; the class with the most routes otherwise. A bundle has many classes nobody instantiates
+  // (Usage, AccountsClient once its getter is missed), and none of them is the client.
+  const exportedByRoot = (info: ClassInfo): boolean => options.rootExports?.has(info.exportedAs ?? info.name) ?? false;
+  let best: { info: ClassInfo; methods: SdkMethod[]; score: number[] } | undefined;
   for (const info of candidates) {
     const methods: SdkMethod[] = [];
     build(info, "", new Set(), methods);
     const routed = methods.filter((method) => method.routes.length > 0).length;
-    const score = routed * 2 + (info.exported ? 1 : 0);
-    const bestRouted = best ? best.methods.filter((method) => method.routes.length > 0).length * 2 + (best.info.exported ? 1 : 0) : -1;
-    if (score > bestRouted) best = { info, methods };
+    const sending = methods.filter((method) => method.routes.length > 0 || method.unread.length > 0).length;
+    const score = [exportedByRoot(info) && sending > 0 ? 1 : 0, routed, info.exported ? 1 : 0, sending];
+    const better = !best || score.findIndex((value, index) => value !== best!.score[index]) >= 0 && (() => {
+      const index = score.findIndex((value, at) => value !== best!.score[at]);
+      return score[index]! > best!.score[index]!;
+    })();
+    if (better) best = { info, methods, score };
   }
   if (!best) {
     notes.push(options.exportName ? `No class named ${options.exportName} was found.` : "No client class was found in the source.");
@@ -845,7 +1108,7 @@ export function readJsSurface(root: string, options: { exportName?: string; decl
   if (!best.info.exported) notes.push(`${best.info.name} is not visibly exported; the adapter imports it by name.`);
   return {
     methods: best.methods,
-    entry: { kind: "class", exportName: best.info.exportedAs ?? best.info.name, args: ctorPlan(best.info) },
+    entry: { kind: "class", exportName: best.info.exportedAs ?? best.info.name, args: ctorPlan(best.info, packageOptionKeys(files.map((file) => file.text))) },
     classFile: best.info.file,
     extraction,
     notes,

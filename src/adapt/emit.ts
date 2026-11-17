@@ -235,13 +235,23 @@ function pyValue(plan: ArgPlan | { kind: "bodyField"; field: string } | { kind: 
 function pyCall(args: ArgPlan[], params: string[]): string {
   const out: string[] = [];
   let keywords = false;
+  // Keywords filled from body or query fields go in only when the caller gave that field:
+  // passing None would put null on the wire where the SDK's default (omit, NOT_GIVEN) sends nothing.
+  const picked: Record<"body" | "query", Record<string, string>> = { body: {}, query: {} };
   args.forEach((plan, index) => {
     if (plan.kind === "keyword") keywords = true;
     if (plan.kind === "omit" && keywords) return;
+    if (plan.kind === "keyword" && (plan.value.kind === "bodyField" || plan.value.kind === "queryField")) {
+      picked[plan.value.kind === "bodyField" ? "body" : "query"][plan.value.field] = plan.name;
+      return;
+    }
     const value = pyValue(plan);
     if (keywords) out.push(`${plan.kind === "keyword" ? plan.name : params[index] ?? `arg${index}`}=${value}`);
     else out.push(value);
   });
+  for (const source of ["body", "query"] as const) {
+    if (Object.keys(picked[source]).length) out.push(`**_pick(${source}, ${JSON.stringify(picked[source])})`);
+  }
   return out.join(", ");
 }
 
@@ -311,6 +321,13 @@ def _defined(query):
 
 def _field(values, name):
     return (values or {}).get(name) if isinstance(values, dict) else None
+
+
+def _pick(values, names):
+    """Body or query fields the caller gave, under the SDK's keyword names."""
+    if not isinstance(values, dict):
+        return {}
+    return {names[key]: value for key, value in values.items() if key in names}
 
 
 def _unwrap(value):

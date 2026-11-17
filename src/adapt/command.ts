@@ -113,6 +113,29 @@ export function jsEntryFile(dir: string): string | undefined {
   return undefined;
 }
 
+/** Names the package entry exports: export { OpenAI }, export class X, exports.X = ..., module.exports = { X }. */
+export function entryExportNames(file: string): Set<string> {
+  const out = new Set<string>();
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return out;
+  }
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, /\.[cm]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS);
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      for (const element of statement.exportClause.elements) out.add((element.propertyName ?? element.name).text).add(element.name.text);
+    }
+    if (ts.isClassDeclaration(statement) && statement.name && (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) out.add(statement.name.text);
+  }
+  for (const match of text.matchAll(/exports\.(\w+)\s*=/g)) out.add(match[1]!);
+  for (const match of text.matchAll(/module\.exports\s*=\s*\{([^}]*)\}/g)) for (const name of match[1]!.split(",")) out.add((name.split(":").pop() ?? "").trim());
+  out.delete("default");
+  out.delete("");
+  return out;
+}
+
 /** A single TypeScript file cannot be imported by node as is; compile it next to the SDK install. */
 function compiledLocalTs(projectRoot: string, id: string, file: string): string {
   const out = join(projectRoot, ".lockstep", "sdks", "local", id, `${basename(file, extname(file))}.mjs`);
@@ -182,7 +205,22 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
     } catch {
       declared = undefined;
     }
-    const read = readJsSurface(dir, { ...(options.exportName ? { exportName: options.exportName } : {}), ...(declared ? { declared } : {}) });
+    const rootEntry = statSync(dir).isDirectory() ? jsEntryFile(dir) : undefined;
+    const rootExports = rootEntry ? entryExportNames(rootEntry) : undefined;
+    const read = readJsSurface(dir, { ...(options.exportName ? { exportName: options.exportName } : {}), ...(declared ? { declared } : {}), ...(rootExports?.size ? { rootExports } : {}) });
+    // No client graph from source, but the package declares its surface: fall back to names, the way
+    // v1 did, and say so on every row. These methods have no readable route, so each mapping is low,
+    // labelled as a name match, and the run reports the SDK unreadable.
+    if (read.methods.length === 0 && declared && declared.size > 0) {
+      read.methods = [...declared].sort().map((path) => ({
+        path,
+        impl: path,
+        params: [{ name: "arg0", optional: true }, { name: "arg1", optional: true }, { name: "arg2", optional: true }],
+        routes: [],
+        unread: [{ file: "(type declarations)", line: 0, reason: "no-client-graph", snippet: path }],
+      }));
+      read.notes.push(`No client graph could be read from source, so ${declared.size} declared method(s) were matched by name only (v1 matcher): every row is low and unverified.`);
+    }
     // A package's declared entry; for a loose folder, the file that declares the client class.
     const entryFile = statSync(dir).isFile() ? dir : jsEntryFile(dir) ?? (read.classFile ? join(dir, read.classFile) : undefined);
     const notes = [...read.notes];

@@ -264,6 +264,8 @@ export function extractJsFile(file: string, text: string, language: RouteLanguag
     if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) return pathOf(node.expression, depth + 1, env);
     if (ts.isAwaitExpression(node)) return pathOf(node.expression, depth + 1, env);
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+    // Stainless (openai, anthropic): path`/models/${model}` encodes each hole and is otherwise the template.
+    if (ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && /^(path|url|urlPath|encodePath)$/i.test(node.tag.text)) return pathOf(node.template, depth + 1, env);
     if (ts.isTemplateExpression(node)) {
       let out = node.head.text;
       for (const span of node.templateSpans) {

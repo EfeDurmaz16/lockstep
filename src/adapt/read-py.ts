@@ -166,6 +166,21 @@ def pieces(node, fn, fn_params, line, depth=0):
         return pieces(node.orelse, fn, fn_params, line, depth + 1) or pieces(node.body, fn, fn_params, line, depth + 1)
     if isinstance(node, ast.Call) and node.args:
         callee = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        # path_template("/models/{model}", model=model): each {name} is the keyword of that name.
+        if callee == "path_template" and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+            kw = {k.arg: k.value for k in node.keywords if k.arg}
+            out, buf, text, i = [], "", node.args[0].value, 0
+            while i < len(text):
+                if text[i] == "{":
+                    j = text.find("}", i)
+                    if j == -1:
+                        return None
+                    out.append(buf); buf = ""
+                    out.append({"ref": ref(kw.get(text[i + 1:j]), fn, fn_params, line)})
+                    i = j + 1; continue
+                buf += text[i]; i += 1
+            out.append(buf)
+            return out
         if "path" in callee.lower() or "url" in callee.lower():
             return pieces(node.args[0], fn, fn_params, line, depth + 1)
     return None
@@ -217,7 +232,8 @@ def body_of(node, fn, fn_params, line):
         return None
     if isinstance(node, ast.Call):
         callee = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
-        if callee in ("cast", "dumps") and node.args:
+        # Stainless: body=maybe_transform({"model": model, ...}, ParamsType) is the dict.
+        if callee in ("cast", "dumps", "maybe_transform", "async_maybe_transform", "transform", "strip_not_given", "deepcopy_minimal") and node.args:
             return body_of(node.args[-1] if callee == "cast" else node.args[0], fn, fn_params, line)
     if isinstance(node, ast.Name):
         r = ref(node, fn, fn_params, line)
@@ -328,11 +344,46 @@ def class_defs(body, prefix, out):
             class_defs(node.body, qual + ".", out)
     return out
 
+def relative_imports(body):
+    """from .resources.models import Models: name -> (module, level). Function-local imports count too."""
+    out = {}
+    for node in body:
+        if isinstance(node, ast.ImportFrom) and node.level >= 1:
+            for alias in node.names:
+                out[alias.asname or alias.name] = (node.module or "", node.level, alias.name)
+    return out
+
+def resource_of(item, file_imports):
+    """@cached_property def models(self) -> Models: return Models(self). The child class, with where it was imported from."""
+    for d in item.decorator_list:
+        name = d.id if isinstance(d, ast.Name) else d.attr if isinstance(d, ast.Attribute) else ""
+        if name in ("cached_property", "property"):
+            break
+    else:
+        return None
+    local = relative_imports(item.body)
+    for sub in ast.walk(item):
+        if isinstance(sub, ast.Return) and isinstance(sub.value, ast.Call):
+            func = sub.value.func
+            cname = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
+            if cname and cname[:1].isupper():
+                found = local.get(cname) or file_imports.get(cname)
+                if found:
+                    return "@%s|%d|%s" % found
+                return cname
+    return None
+
+result["imports"] = {}
 for entry in req["files"]:
     path, rel = entry["path"], entry["rel"]
     tree = trees.get(path)
     if tree is None:
         continue
+    file_imports = relative_imports(tree.body)
+    for node in tree.body:
+        if isinstance(node, ast.If):
+            file_imports.update(relative_imports(node.body))
+    result["imports"][rel] = {name: list(value) for name, value in file_imports.items()}
     if rel == req.get("top"):
         for node in tree.body:
             if isinstance(node, ast.ImportFrom) and node.level >= 1:
@@ -362,7 +413,14 @@ for entry in req["files"]:
         for item in node.body:
             if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
+            # @overload stubs only describe the signature; the undecorated def that follows is the method.
+            if any((d.id if isinstance(d, ast.Name) else d.attr if isinstance(d, ast.Attribute) else "") == "overload" for d in item.decorator_list):
+                continue
             kind = decorator_kind(item)
+            resource = resource_of(item, file_imports)
+            if resource and not item.name.startswith("_"):
+                children[item.name] = resource
+                continue
             if item.name.startswith("_") and not item.name.startswith("__"):
                 private.append({"name": item.name, "line": item.lineno, "delegates": self_calls(item, names), "sends": sends_of(item)})
             if item.name == "__init__":
@@ -451,6 +509,8 @@ interface PyRead {
   classes: PyClass[];
   exports: Record<string, { name: string; module: string; level: number }>;
   moduleAttrs: string[];
+  /** Per file: name -> [module, level, imported name] of its relative imports. */
+  imports: Record<string, Record<string, [string, number, string]>>;
   sites: { id: number; pieces: (string | { ref: ParamRef | null })[] | null; body: BodySource | null; query: ParamRef | null }[];
 }
 
@@ -480,20 +540,23 @@ function moduleOf(root: string, classFile: string | undefined): { module: string
   return { module: basename(absolute), pythonPath: dirname(absolute) };
 }
 
+/**
+ * The one parameter that takes the base URL and the one that takes the token. openai's client
+ * has base_url and websocket_base_url, api_key, webhook_secret and _enforce_credentials: only
+ * the first of each is the one to pass.
+ */
 function ctorArgs(params: MethodParam[]): { args: CtorArg[]; keywords: { token?: string; baseUrl?: string } } {
-  const keywords: { token?: string; baseUrl?: string } = {};
-  const args = params.map((param): CtorArg => {
-    // base_url, api_base, selected_base (jikanpy), base_uri, host, endpoint.
-    if (/^(base|base_?ur[li]|api_?(url|base|root)|root_?url|host|endpoint|url|server(_url)?)$|_base(_?url)?$/i.test(param.name)) {
-      keywords.baseUrl = param.name;
-      return { kind: "baseUrl" };
-    }
-    if (/key|token|secret|auth|credential/i.test(param.name)) {
-      keywords.token = param.name;
-      return { kind: "token" };
-    }
-    return { kind: "none" };
-  });
+  const usable = (name: string): boolean => !name.startsWith("_") && !/webhook|websocket|admin|proxy/i.test(name);
+  const baseScore = (name: string): number =>
+    /^base_?url$/i.test(name) ? 5 : /^(api_?base|api_?url|base_?uri|root_?url|server_?url)$/i.test(name) ? 4 : /^(base|host|endpoint|url|server)$/i.test(name) ? 3 : /_base(_?url)?$/i.test(name) ? 2 : 0;
+  const tokenScore = (name: string): number =>
+    /^api_?key$/i.test(name) ? 5 : /^(token|access_?token|bearer_?token|auth_?token)$/i.test(name) ? 4 : /^(key|secret|auth|credentials?)$/i.test(name) ? 3 : /key|token/i.test(name) ? 2 : 0;
+  const best = (score: (name: string) => number): string | undefined =>
+    params.filter((param) => usable(param.name) && score(param.name) > 0).sort((a, b) => score(b.name) - score(a.name))[0]?.name;
+  const baseUrl = best(baseScore);
+  const token = best(tokenScore);
+  const keywords: { token?: string; baseUrl?: string } = { ...(token ? { token } : {}), ...(baseUrl ? { baseUrl } : {}) };
+  const args = params.map((param): CtorArg => (param.name === baseUrl ? { kind: "baseUrl" } : param.name === token ? { kind: "token" } : { kind: "none" }));
   return { args, keywords };
 }
 
@@ -542,7 +605,33 @@ export function readPySurface(root: string): PySurfaceRead {
       named[0]
     );
   };
-  const childClass = (ref: string, from: PyClass): PyClass | undefined => (ref.startsWith("#") ? classes.get(`${from.file}${ref}`) : findClass(ref, from));
+  /** The file a relative import names, as seen from `file`: from .resources.models (level 1) in _client.py. */
+  const moduleFile = (file: string, module: string, level: number): string | undefined => {
+    const parts = file.split("/").slice(0, -1);
+    const base = level > 1 ? parts.slice(0, Math.max(0, parts.length - (level - 1))) : parts;
+    const stem = [...base, ...module.split(".").filter(Boolean)].join("/");
+    const known = new Set(read.classes.map((cls) => cls.file));
+    const candidates = [`${stem}.py`, `${stem}/__init__.py`].map((candidate) => candidate.replace(/^\//, ""));
+    return candidates.find((candidate) => known.has(candidate) || read.imports[candidate] !== undefined);
+  };
+  /** A class imported by name, following one re-export in a package __init__.py. */
+  const importedClass = (file: string | undefined, name: string, depth = 0): PyClass | undefined => {
+    if (!file || depth > 3) return undefined;
+    const declared = read.classes.find((cls) => cls.file === file && cls.qual === name);
+    if (declared) return declared;
+    const again = read.imports[file]?.[name];
+    return again ? importedClass(moduleFile(file, again[0], again[1]), again[2], depth + 1) : undefined;
+  };
+  // "#Qual": a nested class of this one. "@module|level|Name": imported, so two classes named
+  // Completions (resources/completions.py and resources/chat/completions/completions.py) stay apart.
+  const childClass = (ref: string, from: PyClass): PyClass | undefined => {
+    if (ref.startsWith("#")) return classes.get(`${from.file}${ref}`);
+    if (ref.startsWith("@")) {
+      const [module, level, name] = ref.slice(1).split("|");
+      return importedClass(moduleFile(from.file, module ?? "", Number(level)), name ?? "") ?? findClass(name ?? "", from);
+    }
+    return findClass(ref, from);
+  };
   /** The file a relative import names: `from .emails._emails import Emails` in the package __init__.py. */
   const exportedClass = (exported: { name: string; module: string; level: number }): PyClass | undefined => {
     const base = exported.module.split(".").filter(Boolean).join("/");
@@ -645,12 +734,15 @@ export function readPySurface(root: string): PySurfaceRead {
   // (jikanpy exports Jikan and AioJikan; both send the same routes).
   const rootExports = new Set(Object.values(read.exports).map((exported) => exportedClass(exported)).filter((cls): cls is PyClass => cls !== undefined).map(keyOf));
   const sending = (methods: SdkMethod[]): number => methods.filter((method) => method.routes.length > 0 || method.unread.length > 0).length;
+  const isSync = (cls: PyClass, methods: SdkMethod[]): boolean => !(methods.some((method) => method.isAsync) || /^(Async|Aio)/.test(cls.name));
   const rank = (cls: PyClass, methods: SdkMethod[]): number[] => [
     rootExports.has(keyOf(cls)) && sending(methods) > 0 ? 1 : 0,
+    // OpenAI over AsyncOpenAI: the async twin routes the same calls, and the adapter runs them synchronously.
+    routed(methods) > 0 && isSync(cls, methods) ? 1 : 0,
     routed(methods),
     sending(methods),
     ctorArgs(cls.init ?? []).keywords.baseUrl ? 1 : 0,
-    methods.some((method) => method.isAsync) || /^(Async|Aio)/.test(cls.name) ? 0 : 1,
+    isSync(cls, methods) ? 1 : 0,
   ];
   const better = (a: number[], b: number[]): boolean => {
     for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return a[index]! > b[index]!;

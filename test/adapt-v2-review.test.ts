@@ -286,3 +286,53 @@ describe("reviewed mappings reach audit and trust", () => {
     }
   }, 60_000);
 });
+
+// Generator-built SDKs, the style most target customers ship. v2 found zero client methods on
+// openai (Stainless) and @whop/sdk (Fern), npm and PyPI, and exited 2. The fixtures reproduce
+// the shapes that broke it; the PR body has the same check on the published packages.
+describe("generator-built SDKs", () => {
+  const rowsOf = async (dir: string, spec: string) => {
+    const result = await runAdapt({ ir: loadOpenApi(join(FIX, spec)), positionals: [], fromDir: join(FIX, dir), projectRoot: tempDir("lockstep-adapt-gen-") });
+    const run = result.runs[0]!;
+    const row = (id: string): OperationMapping => run.mappings.find((mapping) => mapping.operationId === id)!;
+    return { result, run, row };
+  };
+
+  it("reads a Stainless TypeScript client: namespace-built fields, two classes named Completions, path`` tags", async () => {
+    const { result, run, row } = await rowsOf("stainless-js", "stainless.yaml");
+    expect(result.exitCode).toBe(0);
+    expect(run.surface.entry).toEqual({ kind: "class", exportName: "Acme", args: [{ kind: "options", keys: { token: "apiKey", baseUrl: "baseURL" } }] });
+    expect(row("createCompletion")).toMatchObject({ target: "completions.create", confidence: "high" });
+    expect(row("createChatCompletion")).toMatchObject({ target: "chat.completions.create", confidence: "high" });
+    expect(row("createChatCompletion").call?.args).toEqual([{ kind: "body", renames: {} }]);
+    expect(row("retrieveModel")).toMatchObject({ target: "models.retrieve", confidence: "high" });
+    expect(row("retrieveModel").call?.args).toEqual([{ kind: "pathParam", name: "model" }]);
+  });
+
+  it("reads a Fern client: lazy getters, private __methods in __awaiter, and same-named classes kept apart", async () => {
+    const { result, run, row } = await rowsOf("fern-js", "fern.yaml");
+    expect(result.exitCode).toBe(0);
+    expect(run.surface.entry).toMatchObject({ kind: "class", exportName: "AcmeClient", args: [{ kind: "options", keys: { token: "token", baseUrl: "baseUrl" } }] });
+    expect(row("listFees")).toMatchObject({ target: "fees.list", confidence: "high" });
+    expect(row("listUserFees")).toMatchObject({ target: "users.fees.list", confidence: "high" });
+    expect(row("getUser")).toMatchObject({ target: "users.retrieve", confidence: "high" });
+    expect(row("getUser").call?.args).toEqual([{ kind: "object", fromPath: { id: "id" } }]);
+  });
+
+  it("reads a Stainless Python client: cached_property resources, overloads, keyword-only bodies", async () => {
+    const { result, run, row } = await rowsOf("stainless-py/acme", "stainless.yaml");
+    expect(result.exitCode).toBe(0);
+    expect(run.surface.entry).toMatchObject({ kind: "class", exportName: "Acme", keywords: { token: "api_key", baseUrl: "base_url" } });
+    expect(row("createCompletion")).toMatchObject({ target: "completions.create", confidence: "high" });
+    expect(row("createChatCompletion")).toMatchObject({ target: "chat.completions.create", confidence: "high" });
+    expect(row("createChatCompletion").call?.args.map((arg) => (arg.kind === "keyword" ? arg.name : arg.kind))).toEqual(["messages", "model", "stream", "temperature"]);
+    expect(row("retrieveModel")).toMatchObject({ target: "models.retrieve", confidence: "high" });
+  });
+
+  it("falls back to declared names, low and labelled, when no client graph can be read", async () => {
+    const { result, run, row } = await rowsOf("decl-only", "fern.yaml");
+    expect(row("getUser")).toMatchObject({ target: "users.retrieve", evidence: "name", confidence: "low" });
+    expect(run.surface.notes.join(" ")).toMatch(/matched by name only/);
+    expect(result.exitCode).toBe(1);
+  });
+});

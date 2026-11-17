@@ -1,0 +1,1 @@
+{ "name": "@acme/fern-sdk", "version": "2.0.0", "type": "commonjs", "exports": { ".": { "import": { "default": "./dist/esm/index.mjs" } } } }
