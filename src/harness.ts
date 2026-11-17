@@ -756,7 +756,8 @@ Client = getattr(_mod, ${JSON.stringify(className)}, None)
 if Client is None:
     if ${JSON.stringify(className)}.startswith("Async"):
         raise AttributeError("adapter does not define class ${className}")
-    _cands = [v for k, v in vars(_mod).items() if isinstance(v, type) and getattr(v, "__module__", "") == _mod.__name__ and not hasattr(v, "__required_keys__")]
+    # A package defines its classes in submodules and re-exports them from __init__.
+    _cands = [v for k, v in vars(_mod).items() if isinstance(v, type) and (getattr(v, "__module__", "") == _mod.__name__ or getattr(v, "__module__", "").startswith(_mod.__name__ + ".")) and not hasattr(v, "__required_keys__")]
     _client_like = [v for v in _cands if v.__name__.endswith("Client") or v.__name__.endswith("Published")]
     if _client_like:
         _cands = _client_like

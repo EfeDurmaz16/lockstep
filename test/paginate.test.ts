@@ -1321,7 +1321,7 @@ describe("continuation URL authority", () => {
       const steps: Step[] = [{ name: "walk linked cursor", operationId: "listThings", args: {}, query: { limit: 2 }, walkPages: 3 }];
       const http = await runHttp(ir, steps, { baseUrl });
       const tsRows = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl });
-      const pyRows = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, { baseUrl });
+      const pyRows = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, { baseUrl });
       expect(compare(http, [...tsRows, ...pyRows], ir.schemas).ok).toBe(true);
       const continuations = calls.filter((call) => call.includes("cursor=B"));
       expect(continuations.length).toBeGreaterThanOrEqual(3);
@@ -1621,6 +1621,7 @@ print(json.dumps({
 // The name finally tells the truth: listAll collects what paginate streams.
 import { generateSurfaces as _gs } from "../src/generate.js";
 import { parseOpenApi as _po } from "../src/parse.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 describe("listAll returns an array", () => {
   it("emits an array-returning listAll beside the streaming paginate", () => {

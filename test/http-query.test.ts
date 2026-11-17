@@ -12,6 +12,7 @@ import { operationsOf } from "../src/ir.js";
 import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 const DROPPED_SPEC = `openapi: 3.1.0
 info: { title: Dropped, version: "1" }
@@ -125,8 +126,8 @@ describe("HTTP QUERY", () => {
       expect((http[0]?.value as { filter?: string }).filter).toBe("blue");
 
       const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(join(dir, "sdk.py"), clientClassName(ir), ir, steps, server.url);
-      const pyAsync = await runPython(join(dir, "sdk.py"), asyncClientClassName(ir), ir, steps, server.url);
+      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
+      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, server.url);
       expect(ts[0]?.error).toBeUndefined();
       expect(py[0]?.error).toBeUndefined();
       expect(pyAsync[0]?.error).toBeUndefined();

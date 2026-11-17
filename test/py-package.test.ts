@@ -11,7 +11,7 @@ import { parseOpenApi } from "../src/parse.js";
 import { pythonPackageDrift } from "../src/publish.js";
 import { linkPythonSdk, stripPythonLiterals } from "../src/py-sdk/linker.js";
 import { pythonBrand, pythonEnvPrefix } from "../src/py-sdk/brand.js";
-import { pythonEntryOf, pythonEntryPath } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir, pythonEntryOf, pythonEntryPath } from "../src/py-sdk/entry.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -153,6 +153,9 @@ describe("generated python package", () => {
   it("points check at the package entry", () => {
     expect(pythonEntryOf(harborFiles)).toBe(`${pkg}/__init__.py`);
     expect(pythonEntryOf({ "sdk.py": "" })).toBe("sdk.py");
+    // The behavior suites pick the shipped package the same way from a folder on disk.
+    expect(pythonEntryInDir(kitDir())).toMatch(/\/src\/harbor\/__init__\.py$/);
+    expect(pythonEntryInDir(kitDir({ "sdk.py": "" }))).toMatch(/\/sdk\.py$/);
   });
 
   it("matches HTTP through the package with sdk.py deleted, sync and async", async () => {

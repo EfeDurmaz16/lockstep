@@ -2,13 +2,14 @@ import { createServer } from "node:http";
 import { spawnPython } from "../src/python-floor.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "../src/parse.js";
 import { clientClassName, generateSurfaces } from "../src/generate.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../src/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
+import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const ir = parseOpenApi("harbor", spec);
@@ -27,7 +28,12 @@ function runPy(
   generatedClass = className,
 ): Promise<{ status: number | null; stdout: string; stderr: string }> {
   const script = join(dir, "_probe.py");
-  writeFileSync(script, `import json, os, sys, time\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nClient = sdk.${generatedClass}\n${code}\n`);
+  // Exercise the package the wheel ships; a folder with only sdk.py loads that.
+  const entry = pythonEntryInDir(dir);
+  const load = basename(entry) === "__init__.py"
+    ? `sys.path.insert(0, ${JSON.stringify(dirname(dirname(entry)))})\nimport ${basename(dirname(entry))} as sdk`
+    : `sys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk`;
+  writeFileSync(script, `import json, os, sys, time\n${load}\nClient = sdk.${generatedClass}\n${code}\n`);
   return new Promise((resolvePromise, reject) => {
     const child = spawnPython([script], {
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", ...env },
