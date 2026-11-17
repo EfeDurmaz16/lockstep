@@ -12,11 +12,13 @@
  *
  * Every struct keeps the members it does not declare in ExtraFields and
  * writes them back, so a field the API added later survives a round trip.
+ * A declared member whose name a struct tag cannot carry ("a,b", a quote, a
+ * backslash, a backtick) rides there too, never in a raw tag.
  */
 
 import type { ApiIR, Schema } from "../ir.js";
 import { schemaNullable } from "../ir.js";
-import { GoNames, goDoc, goExported, goLocal, goString, goTag, sanitizeDoc } from "./names.js";
+import { GoNames, goDoc, goExported, goLocal, goString, goTag, goTagName, sanitizeDoc } from "./names.js";
 
 export type GoKind = "struct" | "enum" | "union" | "scalar" | "slice" | "map" | "raw";
 export type GoScalar = "string" | "int64" | "float64" | "bool";
@@ -269,10 +271,15 @@ export class GoModels {
   }
 
   private declareStruct(name: string, schema: Extract<Schema, { kind: "object" }>, doc: string[]): void {
-    const decl: StructDecl = { kind: "struct", name, doc, declared: Object.keys(schema.properties), fields: [], known: this.names.take(`${goLocal(name)}Fields`) };
+    const untyped = Object.keys(schema.properties).filter((wire) => !goTagName(wire));
+    if (untyped.length) {
+      doc = [...doc, "//", `// ${untyped.map(goString).join(", ")} ${untyped.length === 1 ? "is a member name" : "are member names"} a Go struct tag cannot carry. ${untyped.length === 1 ? "It rides" : "They ride"} in ExtraFields.`];
+    }
+    const decl: StructDecl = { kind: "struct", name, doc, declared: Object.keys(schema.properties).filter(goTagName), fields: [], known: this.names.take(`${goLocal(name)}Fields`) };
     this.decls.push(decl);
     const used = new Set(STRUCT_RESERVED);
     for (const [wire, propSchema] of Object.entries(schema.properties)) {
+      if (!goTagName(wire)) continue;
       let field = goExported(wire, "Field");
       if (used.has(field)) {
         let n = 2;
@@ -360,7 +367,9 @@ export class GoModels {
       const cycle = this.pointerFields.has(`${decl.name}.${field.name}`);
       const { expr, omit } = this.fieldType(field.type, field.required, field.nullable, cycle);
       lines.push(...field.doc);
-      lines.push(`\t${field.name} ${expr} ${goTag(`json:${goString(omit ? `${field.wire},${omit}` : field.wire)}`)}`);
+      // A bare "-" tells encoding/json to skip the field; "-," names it "-".
+      const tagName = omit ? `${field.wire},${omit}` : field.wire === "-" ? "-," : field.wire;
+      lines.push(`\t${field.name} ${expr} ${goTag(`json:${goString(tagName)}`)}`);
     }
     lines.push(
       "",

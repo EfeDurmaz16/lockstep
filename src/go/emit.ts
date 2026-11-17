@@ -17,7 +17,7 @@ import type { ApiIR, Operation, Param, Schema } from "../ir.js";
 import { operationsOf, operationRouteRef } from "../ir.js";
 import { dispatchParams } from "../schema.js";
 import { GoModels, type GoScalar, type GoType } from "./model.js";
-import { GoNames, goDoc, goEnvPrefix, goExported, goLocal, goPackageName, goString, goTag, sanitizeDoc } from "./names.js";
+import { GoNames, goDoc, goEnvPrefix, goExported, goLocal, goPackageName, goString, goTag, goTagName, sanitizeDoc } from "./names.js";
 import {
   GO_HEADER,
   GO_RUNTIME_NAMES,
@@ -316,8 +316,10 @@ function buildOperation(
       if (fieldNames.has(field)) field = `${field}${goExported(location)}`;
       while (fieldNames.has(field)) field = `${field}2`;
       fieldNames.add(field);
-      let tag = param.name;
-      if (tags.has(tag)) tag = `${location}.${param.name}`;
+      // The params tag only keys check's scenario values; a name a tag cannot
+      // carry is keyed by the Go field name instead.
+      let tag = goTagName(param.name) ? param.name : field;
+      if (tags.has(tag)) tag = `${location}.${tag}`;
       tags.add(tag);
       const goType = paramGoType(models, param, `${typeName}${field}`);
       fields.push({

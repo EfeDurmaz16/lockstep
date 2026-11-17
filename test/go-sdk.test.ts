@@ -127,6 +127,60 @@ describe("generated Go module", () => {
     expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
   }, 120_000);
 
+  it("keeps a member a struct tag cannot spell in ExtraFields, never in a raw tag (review: a,b sent as a)", () => {
+    const odd = ["a,b", 'q"uote', "back`tick", "back\\slash", "-"];
+    const text = spec(
+      {
+        "/odd": {
+          post: {
+            operationId: "createOdd",
+            parameters: [{ name: "f`x", in: "query", schema: { type: "string" } }],
+            requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/Odd" } } } },
+            responses: ok({ $ref: "#/components/schemas/Odd" }),
+          },
+        },
+      },
+      { Odd: { type: "object", required: ["id", "-"], properties: { id: { type: "string" }, ...Object.fromEntries(odd.map((name) => [name, { type: "integer" }])) } } },
+    );
+    const files = kit("fixture.json", text);
+    const models = files["go/models.go"]!;
+    expect(models).toMatch(/\tID +string +`json:"id"`/);
+    expect(models).toMatch(/\tField +int64 +`json:"-,"`/);
+    for (const name of odd.slice(0, 4)) expect(models, name).not.toContain(`json:${JSON.stringify(name)}`);
+    const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1];
+    const wire = JSON.stringify(Object.fromEntries([["id", "o_1"], ...odd.map((name, index) => [name, index + 1])]));
+    files["go/odd_test.go"] = [
+      `package ${pkg}`,
+      "",
+      "import (",
+      '\t"encoding/json"',
+      '\t"reflect"',
+      '\t"testing"',
+      ")",
+      "",
+      "func TestOddMembersRoundTrip(t *testing.T) {",
+      `\tin := []byte(${JSON.stringify(wire)})`,
+      "\tvar v Odd",
+      "\tif err := json.Unmarshal(in, &v); err != nil {",
+      "\t\tt.Fatal(err)",
+      "\t}",
+      "\tout, err := json.Marshal(v)",
+      "\tif err != nil {",
+      "\t\tt.Fatal(err)",
+      "\t}",
+      "\tvar want, got any",
+      "\t_ = json.Unmarshal(in, &want)",
+      "\t_ = json.Unmarshal(out, &got)",
+      `\tif !reflect.DeepEqual(want, got) || v.ID != "o_1" {`,
+      '\t\tt.Fatalf("round trip = %s, want %s", out, in)',
+      "\t}",
+      "}",
+      "",
+    ].join("\n");
+    const result = gate(files);
+    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
+  }, 120_000);
+
   it("keeps markdown spec prose gofmt clean", () => {
     const description = "# Orders\n\nList orders.\n\n- first item\n- second item\n    indented code\n1. numbered\n\nSingle line heading\n\n[docs]: https://example.com";
     const text = spec({ "/orders": { get: { operationId: "listOrders", summary: "List orders", description, responses: ok({ type: "array", items: { type: "object", properties: { id: { type: "string" } } } }) } } }, {}, { description });

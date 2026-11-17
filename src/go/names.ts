@@ -205,3 +205,13 @@ function leadingVerb(text: string): string | undefined {
   const sentence = `${third}${match[2] ?? ""}`.trimEnd();
   return /[.!?:]$/.test(sentence) ? sentence : `${sentence}.`;
 }
+
+/**
+ * True when encoding/json can carry `name` as a struct tag name: letters,
+ * digits, spaces and the punctuation its isValidTag allows. A comma would
+ * split the name from its options, a quote or a backslash makes encoding/json
+ * ignore the tag, and a backtick ends the raw string the tag is written in.
+ */
+export function goTagName(name: string): boolean {
+  return /^[\p{L}\p{Nd}!#$%&()*+\-./:;<=>?@[\]^_{|}~ ]+$/u.test(name);
+}
