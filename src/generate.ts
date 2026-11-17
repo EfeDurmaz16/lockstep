@@ -8662,6 +8662,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     config: options?.mcpServer,
     version: kitVersion(api, options?.publish?.version),
     authSchemes: mcpServerAuthSchemes(api),
+    bin: mcpServerBinName(packageNames(api, options?.publish).npmBin),
   });
   const mcpServerTs = generateMcpServer(mcpPlan, clientClassName(api));
   const webhooksTs = api.webhooks?.events.length ? generateWebhooksTs(api) : undefined;

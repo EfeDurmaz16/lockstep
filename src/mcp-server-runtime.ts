@@ -66,6 +66,8 @@ export interface ServerIdentity {
   version: string;
   slug: string;
   envPrefix: string;
+  /** The installed command, for help text. */
+  bin: string;
   description: string;
   websiteUrl?: string;
   instructions?: string;
@@ -221,7 +223,7 @@ export function usage(): string {
   const lines = [
     SERVER.title + " MCP server " + SERVER.version,
     "",
-    "Usage: " + SERVER.slug.replace(/_/g, "-") + "-mcp [options]",
+    "Usage: " + SERVER.bin + " [options]",
     "",
     "Options (each has an environment twin; a flag beats the environment):",
   ];

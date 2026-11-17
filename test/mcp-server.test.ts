@@ -891,11 +891,40 @@ describe("generated MCP server: configuration and branding", () => {
   it("carries the product's names and none of the generator's", () => {
     for (const name of ["mcp-server.ts", "MCP.md", "bin/harbor-mcp.mjs", "dist/mcp-server.mjs"]) {
       expect(harborKit.files[name], name).toBeTruthy();
-      expect(harborKit.files[name], name).not.toMatch(/LOCKSTEP_/);
+      expect(harborKit.files[name], name).not.toMatch(/LOCKSTEP_|lockstep\.yaml|lockstep generate/i);
     }
+    // The customer doc names no generator at all, in any case.
+    expect(harborKit.files["MCP.md"]).not.toMatch(/lockstep/i);
+    // An action endpoint is not described as creating something.
+    const hetznerRows = buildMcpServerPlan(hetzner, mcpOperationSeeds(hetzner), { version: "1", authSchemes: [] }).operations;
+    expect(hetznerRows.find((row) => row.id === "serversActions.rebuild")?.description).not.toContain("Use it to create");
+    expect(hetznerRows.find((row) => row.id === "sshKeys.create")?.description).toContain("Use it to create a new");
     expect(harborKit.files["MCP.md"]).toContain("HARBOR_API_KEY");
     expect(JSON.parse(harborKit.files["package.json"] ?? "{}").bin["harbor-mcp"]).toBe("./bin/harbor-mcp.mjs");
   });
+
+  it("gives a digit-first title a valid shell prefix and prints the real command in help", async () => {
+    const odeme = parseOpenApi("odeme", `
+openapi: 3.0.3
+info: { title: "3Commas \u00d6deme API", version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Health
+      responses: { "200": { description: ok } }
+`);
+    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [] });
+    expect(plan.identity.envPrefix).toMatch(/^[A-Z_][A-Z0-9_]*$/);
+    expect(plan.identity.slug).toBe("3_commas_odeme");
+    const kit = await writeKit(odeme);
+    const bin = Object.keys(kit.files).find((name) => /^bin\/.*-mcp\.mjs$/.test(name)) ?? "";
+    const { execFileSync } = await import("node:child_process");
+    const help = execFileSync(process.execPath, [kit.bin, "--help"], { encoding: "utf8" });
+    expect(help).toContain(`Usage: ${bin.replace(/^bin\//, "").replace(/\.mjs$/, "")} [options]`);
+    expect(help).toContain(`${plan.identity.envPrefix}_API_KEY`);
+  }, 120_000);
 
   it("honors the project's own credential name and server name", () => {
     const plan = (config: McpServerConfig) => buildMcpServerPlan(harbor, mcpOperationSeeds(harbor), { config, version: "1.0.0", authSchemes: mcpServerAuthSchemes(harbor) });

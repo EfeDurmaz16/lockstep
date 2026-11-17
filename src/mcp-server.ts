@@ -102,6 +102,8 @@ export interface McpServerIdentity {
   version: string;
   slug: string;
   envPrefix: string;
+  /** The installed command, for help text. */
+  bin: string;
   description: string;
   websiteUrl?: string;
   instructions?: string;
@@ -225,6 +227,11 @@ export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined 
 /** `listItems` -> `list_items`, `Harbor API` -> `harbor_api`. Word boundaries survive. */
 export function snakeName(raw: string): string {
   return raw
+    // Letters with marks keep their base letter: "Ödeme" is "odeme", not "deme".
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\u0131/g, "i")
+    .replace(/\u00df/g, "ss")
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
     .replace(/[^A-Za-z0-9]+/g, "_")
@@ -258,9 +265,11 @@ export function mcpServerIdentity(
   config: McpServerConfig | undefined,
   version: string,
   schemes: Array<{ name: string; kind: string }>,
+  bin?: string,
 ): McpServerIdentity {
   const slug = snakeName(config?.serverName ?? api.name.replace(/\s+api$/i, ""));
-  const envPrefix = config?.envPrefix ?? slug.toUpperCase();
+  // A shell variable cannot start with a digit: "3Commas" gets API_3_COMMAS.
+  const envPrefix = config?.envPrefix ?? (/^[0-9]/.test(slug) ? `API_${slug.toUpperCase()}` : slug.toUpperCase());
   // A project left on the generator's default token name gets a product name instead.
   const tokenEnv = config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`;
   const threshold = config?.searchThreshold ?? MCP_SEARCH_THRESHOLD;
@@ -279,6 +288,7 @@ export function mcpServerIdentity(
     version,
     slug,
     envPrefix,
+    bin: bin ?? `${slug.replace(/_/g, "-")}-mcp`,
     description: oneLine(firstSentence(api.description) || `Tools for the ${api.name} API.`, 300),
     ...(config?.websiteUrl ? { websiteUrl: config.websiteUrl } : {}),
     ...(config?.instructions ? { instructions: config.instructions } : {}),
@@ -454,7 +464,18 @@ function paramSchema(param: Param, schemas: Record<string, Schema>): Json {
   };
 }
 
-function useFor(kind: string, resourceWords: string, singular: string): string {
+/** First words of a verb that agree with each operation kind. A POST action is kind create but is not "create a new X". */
+const KIND_VERBS: Record<string, string[]> = {
+  list: ["list", "search", "find", "query", "all", "get"],
+  get: ["get", "retrieve", "read", "fetch", "show", "describe", "find"],
+  create: ["create", "add", "new", "post", "insert", "register"],
+  update: ["update", "set", "edit", "change", "modify", "patch", "put", "replace"],
+  delete: ["delete", "remove", "destroy"],
+};
+
+function useFor(kind: string, verb: string, resourceWords: string, singular: string): string {
+  const first = verb.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)[0] ?? "";
+  if (!(KIND_VERBS[kind] ?? []).includes(first)) return "";
   switch (kind) {
     case "list": return `Use it to find or enumerate ${resourceWords}.`;
     case "get": return `Use it to read one ${singular} when you know its identifier.`;
@@ -483,10 +504,10 @@ function unique(base: string, taken: Set<string>, max: number): string {
 export function buildMcpServerPlan(
   api: ApiIR,
   seeds: readonly McpOperationSeed[],
-  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }> },
+  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }>; bin?: string },
 ): McpServerPlan {
   const config = options.config;
-  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes);
+  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes, options.bin);
   const takenTools = new Set<string>();
   const takenIds = new Set<string>();
   const takenTitles = new Set<string>();
@@ -547,7 +568,7 @@ export function buildMcpServerPlan(
     const parts = [
       sentence(summary),
       detail && sentence(detail) !== sentence(summary) && detail.length <= 200 ? sentence(detail) : "",
-      useFor(op.kind, resourceWords, singular),
+      useFor(op.kind, verb, resourceWords, singular),
       required.length ? `Requires ${required.join(", ")}.` : "",
       cursorPaging ? `Returns one page: pass page.next_cursor as ${op.pagination?.param} to get the next one.` : "",
       access === "destructive" ? "Destructive: the change cannot be undone." : "",
