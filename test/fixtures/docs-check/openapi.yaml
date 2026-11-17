@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info:
+  title: Parcel API
+  version: 1.0.0
+servers:
+  - url: https://api.parcel.test/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Message:
+      type: object
+      required: [id, to, status]
+      properties:
+        id: { type: string }
+        to: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [queued, sent, failed] }
+        created_at: { type: string, format: date-time }
+    MessageList:
+      type: object
+      required: [data, has_more]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Message' }
+        has_more: { type: boolean }
+    SendMessage:
+      type: object
+      required: [to, subject]
+      properties:
+        to: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        priority: { type: string, enum: [low, normal, high] }
+paths:
+  /messages:
+    get:
+      operationId: listMessages
+      tags: [messages]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string, enum: [queued, sent, failed] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageList' }
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendMessage' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+  /messages/{message_id}:
+    get:
+      operationId: getMessage
+      tags: [messages]
+      parameters:
+        - { name: message_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+    delete:
+      operationId: cancelMessage
+      tags: [messages]
+      parameters:
+        - { name: message_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }

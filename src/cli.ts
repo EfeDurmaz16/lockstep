@@ -62,6 +62,7 @@ import { formatPatrol, PATROL_TARGETS, runPatrol } from "./patrol.js";
 import { runCiProof } from "./ci-proof.js";
 import { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } from "./mcp-bakeoff.js";
 import { formatDocsRun, runDocsSuite } from "./docs-run.js";
+import { docsCheckCommand } from "./docs-check/command.js";
 import { formatBenchmark, runKitBenchmark } from "./kit-benchmark.js";
 import { formatK14Report, runK14Prepare } from "./kit-panel.js";
 import { formatDxScore, scoreDirectory, writeDxBaseline } from "./dx-score.js";
@@ -822,6 +823,8 @@ async function main(): Promise<void> {
     process.exitCode = result.exitCode;
     return;
   }
+  // docs-check owns its flags (repeatable --sdk, --host) and its exit policy.
+  if (command === "docs-check") return docsCheckCommand(argv);
   rejectUnknownFlags(command, argv);
   await prefetchSpecs(command, argv);
   if (argv.includes("--fetch-refs")) await fetchRemoteDocsFor(argv);
