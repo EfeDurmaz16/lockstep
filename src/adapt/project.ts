@@ -12,9 +12,7 @@ import { parseDocument } from "yaml";
 import { upsertRegistry, type AdaptPackageEntry } from "../adapt.js";
 import type { CoverageReport, OperationMapping, SdkSurface } from "./types.js";
 
-export function projectRegistryPath(projectRoot: string): string {
-  return join(projectRoot, ".lockstep", "registry.json");
-}
+export { projectRegistryFile as projectRegistryPath } from "./registry.js";
 
 export function sdkInstallDir(projectRoot: string, ecosystem: "npm" | "pypi", pkg: string): string {
   return join(projectRoot, ".lockstep", "sdks", ecosystem, pkg.replace(/^@/, "").replace(/[^A-Za-z0-9._-]+/g, "__"));
@@ -62,7 +60,11 @@ export interface ClientEntry {
   kind: "published";
   package: string;
   version?: string;
-  provenance?: { ecosystem: "local"; artifact: string };
+  /**
+   * Where the Python runner finds the SDK. `installedFrom` says the folder is an exact PyPI
+   * release adapt installed, so audit can bind it to the reviewed mapping for that version.
+   */
+  provenance?: { ecosystem: "local"; artifact: string; installedFrom?: "pypi" };
 }
 
 function rel(from: string, to: string): string {
@@ -81,7 +83,9 @@ export function clientEntry(configDir: string, surface: SdkSurface, adapterPath:
     package: surface.package,
     ...(surface.version ? { version: surface.version } : {}),
     // Published Python runs isolated and needs to know where its dependencies are.
-    ...(surface.language === "py" && surface.pythonPath ? { provenance: { ecosystem: "local" as const, artifact: rel(configDir, surface.pythonPath) } } : {}),
+    ...(surface.language === "py" && surface.pythonPath
+      ? { provenance: { ecosystem: "local" as const, artifact: rel(configDir, surface.pythonPath), ...(surface.ecosystem === "pypi" ? { installedFrom: "pypi" as const } : {}) } }
+      : {}),
   };
 }
 

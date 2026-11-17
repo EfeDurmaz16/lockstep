@@ -1274,6 +1274,7 @@ async function main(): Promise<void> {
       limit,
       registry: arg("--registry", argv),
       waiveOmissions: project?.overlay?.waiveOmissions,
+      projectRoot: project ? dirname(project.path) : invocationCwd(),
     });
     writeTrustFolder(out, report, token);
     process.stdout.write(formatTrust(report));

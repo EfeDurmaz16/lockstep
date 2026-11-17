@@ -4,7 +4,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { type Installer, runAdapt } from "../src/adapt/command.js";
+import { configuredAuditSurfaceLag, loadAuditConfig } from "../src/audit.js";
+import { adaptSurface, type Installer, runAdapt } from "../src/adapt/command.js";
+import { loadReviewedRegistry } from "../src/adapt/registry.js";
+import { readPySurface } from "../src/adapt/read-py.js";
+import { runTrust } from "../src/trust.js";
 import { mapSurface } from "../src/adapt/map.js";
 import { readJsSurface } from "../src/adapt/read-js.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
@@ -235,6 +239,48 @@ describe("every generated method of the flat Python adapter runs", () => {
       expect(Object.entries(outcome).filter(([, value]) => /Error|NotImplemented/.test(value))).toEqual([]);
       expect(outcome).toMatchObject({ createNote: "ok", getNote: "ok", updateNote: "ok", deleteNote: "ok", listNotes: "ok" });
       expect(outcome.login).toMatch(/^(ok|http \d+)$/);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
+
+describe("reviewed mappings reach audit and trust", () => {
+  it("binds a PyPI release adapt installed to its mapping instead of calling it a local artifact", () => {
+    const project = tempDir("lockstep-adapt-pypi-lag-");
+    const config = join(project, "lockstep.yaml");
+    writeFileSync(config, "name: Notes\napi:\n  spec: ./notes.yaml\n");
+    const ir = loadOpenApi(join(FIX, "notes.yaml"));
+    const read = readPySurface(join(FIX, "notes-py"));
+    const surface: SdkSurface = {
+      language: "py", ecosystem: "pypi", package: "notes-client", version: "1.4.0", root: join(FIX, "notes-py"), importPath: read.module, pythonPath: read.pythonPath,
+      entry: read.entry, methods: read.methods, extraction: { callSites: 0, unparsed: 0, ratio: 1 }, notes: [],
+    };
+    adaptSurface({ ir, projectRoot: project, configPath: config }, surface, true);
+    const clients = loadAuditConfig(config).clients ?? [];
+    expect(clients[0]!.provenance).toMatchObject({ ecosystem: "local", installedFrom: "pypi" });
+    const [row] = configuredAuditSurfaceLag(ir, clients, loadReviewedRegistry(project));
+    expect(row).toMatchObject({ package: "notes-client", language: "py", version: "1.4.0", covered: 7, total: 7 });
+  });
+
+  it("keeps the package copy's mappings when the project has its own registry", async () => {
+    const project = tempDir("lockstep-adapt-merge-");
+    await runAdapt({ ir: loadOpenApi(join(FIX, "notes.yaml")), positionals: [], fromDir: join(FIX, "notes-js"), projectRoot: project });
+    expect(existsSync(join(project, ".lockstep", "registry.json"))).toBe(true);
+    const jikan = loadOpenApi(resolve("examples/jikan/openapi.yaml"));
+    const client = { id: "jikan-py", label: "jikanpy", language: "py" as const, path: "x.py", className: "X", kind: "published" as const, package: "jikanpy", version: "4.3.2" };
+    const [row] = configuredAuditSurfaceLag(jikan, [client], loadReviewedRegistry(project));
+    expect(row).toMatchObject({ package: "jikanpy", covered: 1, total: 1 });
+  });
+
+  it("lets trust without --registry see what adapt just wrote", async () => {
+    const project = tempDir("lockstep-adapt-trust-");
+    const ir = loadOpenApi(join(FIX, "notes.yaml"));
+    await runAdapt({ ir, positionals: [], fromDir: join(FIX, "notes-js"), projectRoot: project });
+    const server = await startReferenceServer(ir, 0);
+    try {
+      const report = await runTrust(ir, { baseUrl: server.url, token: server.token, projectRoot: project });
+      expect(report.surfaceLag.map((row) => row.package)).toContain("notes-sdk-js");
     } finally {
       await server.close();
     }

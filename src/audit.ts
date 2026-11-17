@@ -30,16 +30,15 @@ import { buyerImpact, type Severity } from "./severity.js";
 import { NORMALIZE_RULES } from "./normalize.js";
 import { REDACTED, redactString, redactValue, secretsFrom } from "./redact.js";
 import {
-  defaultRegistryPath,
   formatSurfaceLag,
   lagLabel,
-  loadRegistry,
   registryEntriesFor,
   surfaceLag,
   type AdaptRegistry,
   type SurfaceLag,
 } from "./adapt.js";
 import { renderCi } from "./ci-workflow.js";
+import { loadReviewedRegistry } from "./adapt/registry.js";
 import {
   captureRegressionInputs,
   createRegressionCandidates,
@@ -161,7 +160,8 @@ export function configuredAuditSurfaceLag(
     const key = `${identity}\0${client.language}\0${client.version ?? "unversioned"}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (client.provenance?.ecosystem === "local") {
+    // A folder lockstep adapt installed from a registry is that release: bind it like one.
+    if (client.provenance?.ecosystem === "local" && !(client.provenance.installedFrom && client.package && client.version)) {
       // A vendored artifact has no ecosystem identity to bind a reviewed mapping to, even
       // when it names a package. Say so on a row instead of vanishing from the report.
       rows.push(unavailableSurfaceLag(
@@ -476,9 +476,8 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
 
   const findings = findingsFrom(runs);
   const finishedAt = Date.now();
-  // `lockstep adapt` writes reviewed mappings into the project; the package copy is the fallback.
-  const projectRegistry = config.sourcePath ? join(dirname(config.sourcePath), ".lockstep", "registry.json") : undefined;
-  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadRegistry(projectRegistry && existsSync(projectRegistry) ? projectRegistry : defaultRegistryPath()));
+  // Reviewed mappings from the project (lockstep adapt) and the package copy, project first.
+  const surfaceLags = configuredAuditSurfaceLag(ir, config.clients ?? [], loadReviewedRegistry(config.sourcePath ? dirname(config.sourcePath) : undefined));
   const result: AuditResult = {
     name: config.name,
     company: config.company,

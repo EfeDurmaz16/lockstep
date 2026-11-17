@@ -4,7 +4,6 @@ import { operationForRef, operationRef, type ApiIR, type Operation } from "./ir.
 import { compare, runHttp, type Step } from "./harness.js";
 import { buyerImpact, type Severity } from "./severity.js";
 import {
-  defaultRegistryPath,
   formatSurfaceLag,
   lagLabel,
   loadRegistry,
@@ -12,6 +11,7 @@ import {
   surfaceLag,
   type SurfaceLag,
 } from "./adapt.js";
+import { loadReviewedRegistry } from "./adapt/registry.js";
 import { redactValue, secretsFrom } from "./redact.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
@@ -419,7 +419,7 @@ export function trustExitCode(report: Pick<TrustReport, "findings" | "coverage" 
 
 export async function runTrust(
   ir: ApiIR,
-  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[] },
+  options: { baseUrl: string; token?: string; limit?: number; registry?: string; waiveOmissions?: string[]; projectRoot?: string },
 ): Promise<TrustReport> {
   const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
   if (refused.length) {
@@ -452,8 +452,9 @@ export async function runTrust(
   });
   const authAnalysis = analyzeAuthClasses(probed, ir);
   const findings: TrustFinding[] = [...schemaFindings, ...authAnalysis.findings];
-  const registryPath = options.registry ? resolve(options.registry) : defaultRegistryPath();
-  const surfaceLags = matchingRegistryPackages(ir, loadRegistry(registryPath)).map((entry) =>
+  // --registry names one file; otherwise the project's reviewed mappings and the package copy, project first.
+  const registry = options.registry ? loadRegistry(resolve(options.registry)) : loadReviewedRegistry(options.projectRoot);
+  const surfaceLags = matchingRegistryPackages(ir, registry).map((entry) =>
     surfaceLag(ir, entry.mappings, entry.package, entry.language),
   );
   const draft: TrustReport = {
