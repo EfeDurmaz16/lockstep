@@ -118,6 +118,31 @@ describe("lockstep record: redaction by default", () => {
     expect(new URL(recorder.exchanges[0]!.url).host).toBe(new URL(target).host);
   });
 
+  it("sends a redirect into the API back through the recorder and counts links that bypass it", async () => {
+    const api = createServer((req, res) => {
+      const self = `http://127.0.0.1:${(api.address() as { port: number }).port}`;
+      if (req.url === "/redir") {
+        res.statusCode = 302;
+        res.setHeader("location", `${self}/v1/elsewhere?x=1`);
+        res.end();
+        return;
+      }
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ data: [], next: `${self}/v1/notes?page=2` }));
+    });
+    await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", () => resolve()));
+    const apiUrl = `http://127.0.0.1:${(api.address() as { port: number }).port}`;
+    const recorder = await startRecorder({ target: apiUrl });
+    const redirect = await fetch(`${recorder.url}/redir`, { redirect: "manual" });
+    expect(redirect.headers.get("location")).toBe(`${recorder.url}/v1/elsewhere?x=1`);
+    await fetch(`${recorder.url}/v1/notes`);
+    const har = await recorder.close();
+    await new Promise<void>((resolve) => api.close(() => resolve()));
+    // The HAR keeps what the API said.
+    expect(har.log.entries[0]!.response.redirectURL).toBe(`${apiUrl}/v1/elsewhere?x=1`);
+    expect(recorder.directLinks).toBe(1);
+  });
+
   it("answers 502 and records nothing when the target is down", async () => {
     const recorder = await startRecorder({ target: "http://127.0.0.1:9" });
     const response = await fetch(`${recorder.url}/v1/notes`);
