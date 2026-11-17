@@ -4120,11 +4120,12 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     const pathNames = pathNamesFor(op);
     const args = rawArgs(op, opAlias, pathNames);
     const path = wirePath(op, pathNames);
+    // The response local is underscored: a public parameter never starts with one, so none can shadow it.
     const lie = buggyEmail && op.kind === "get"
       ? `
-        if isinstance(data, dict) and "email" in data:
-            data = cast(Any, dict(data))
-            data["email"] = None
+        if isinstance(_data, dict) and "email" in _data:
+            _data = cast(Any, dict(_data))
+            _data["email"] = None
 `
       : "";
     const bodyArg = op.body ? "body" : "None";
@@ -4145,10 +4146,10 @@ function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, pythonF
     const encoding = op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : "";
     const graphql = op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : "";
     return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        data: ${pyRet} = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${pyWire.query}, ${op.idempotent ? "True" : "False"}${extraArgs}${encoding}${graphql}${media}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        _data: ${pyRet} = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${pyWire.query}, ${op.idempotent ? "True" : "False"}${extraArgs}${encoding}${graphql}${media}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
 ${qualifiesForValidation(op) ? `        if self._client._validate:
-            _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], data)
-` : ""}${lie}        return data`;
+            _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], _data)
+` : ""}${lie}        return _data`;
   };
 
   const emitPager = (resource: Resource, op: Operation, asyncMode: boolean): string => {
@@ -4386,17 +4387,22 @@ ${fields.length ? fields.join("\n") : "    pass"}${rejectNullValidator}
           ...objectBranchInputs,
           ...(bodySelector ? [`not isinstance(${bodySelector}, _NotGiven)`] : []),
         ];
-        if (!requiredInputs) setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
         // Presence is the only client-side body gate, mirroring the TypeScript signature that
         // makes a required body a compile error. A partial body (a PATCH with one nullable
         // field) is sent as given, because HTTP and the TypeScript surface accept it.
         const requiredObjectFields = plannedBody?.fields.filter((field) => field.required) ?? [];
-        if (!optionalBody && requiredObjectFields.length && !requiredInputs) {
+        const presenceGate = !optionalBody && requiredObjectFields.length > 0 && !requiredInputs;
+        const presenceChoosesBody = optionalBody && !requiredInputs;
+        // Computed only where read: a dead flag is a strict-checker finding in the customer's code.
+        if (presenceGate || presenceChoosesBody) setup.push(`        ${bodyPresent} = ${bodyPresenceInputs.length ? bodyPresenceInputs.join(" or ") : "False"}`);
+        if (presenceGate) {
           setup.push(`        if not ${bodyPresent}: raise TypeError("body is required")`);
         }
-        callArgs.push(optionalBody && !requiredInputs
-          ? `cast(Any, ${bodyBag}) if ${bodyPresent} else NOT_GIVEN`
-          : `cast(Any, ${bodyBag})`);
+        // A bag already typed Any (a nullable body that may hold JSON_NULL) needs no cast.
+        const wireBody = bodySchema.nullable && bodySelector ? bodyBag : `cast(Any, ${bodyBag})`;
+        callArgs.push(presenceChoosesBody
+          ? `${wireBody} if ${bodyPresent} else NOT_GIVEN`
+          : wireBody);
       } else {
         args.push(`body: ${pyBodyType(op, alias)}${pyBodyDefault(op)}`);
         callArgs.push("body");
@@ -4523,8 +4529,8 @@ ${members.join("\n\n")}`);
       const call = asyncMode ? `await ${invoke}` : invoke;
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       const validated = model?.array
-        ? `[${model.itemNullable ? `None if item is None else ` : ""}${model.name}.model_validate(item, strict=self._client._strict_response_validation) for item in data]`
-        : `${model?.name}.model_validate(data, strict=self._client._strict_response_validation)`;
+        ? `[${model.itemNullable ? `None if item is None else ` : ""}${model.name}.model_validate(item, strict=self._client._strict_response_validation) for item in _data]`
+        : `${model?.name}.model_validate(_data, strict=self._client._strict_response_validation)`;
       // With validation off, hand back the raw decoded body exactly like the
       // TypeScript surface: no lax Pydantic coercion, no foreign exception
       // type. Models materialize only when the caller opted into validation,
@@ -4534,7 +4540,7 @@ ${members.join("\n\n")}`);
         except _PydanticValidationError as error:
             raise ValidationError("$", "$: response does not match the declared schema") from error`;
       const body = model
-        ? `${setup}        data = ${call}\n${model.nullable ? "        if data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return data\n${modelReturn}`
+        ? `${setup}        _data = ${call}\n${model.nullable ? "        if _data is None:\n            return None\n" : ""}        if not self._client._validate and not self._client._strict_response_validation:\n            return _data\n${modelReturn}`
         : `${setup}        return ${call}`;
       const doc = withExample(
         withRaises(pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs)), op),
@@ -4632,12 +4638,12 @@ ${members.join("\n\n")}`);
       const positional = publicNames.slice(0, op.pathParams.length);
       const keyword = publicNames.slice(op.pathParams.length).map((name) => `${name}=${name}`);
       return `    ${asyncMode ? "async " : ""}def ${planned.semantic.py.method}(${contract.args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonSemanticDocParameters(api, op, planned.semantic.py.inputs))}        _token = _CAPTURED_RESPONSE.set(None)
         try:
-            data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
-            return _captured_with_data(data)
+            _data = ${asyncMode ? "await " : ""}self._wrapped.${planned.semantic.py.method}(${[...positional, ...keyword].join(", ")})
+            return _captured_with_data(_data)
         finally:
-            _CAPTURED_RESPONSE.reset(token)`;
+            _CAPTURED_RESPONSE.reset(_token)`;
     });
     // Mixed resource naming that already emitted a model union also needs a shadow-safe List.
     return pyShadowSafeClass(`class ${wrapperClass}:
@@ -4660,12 +4666,12 @@ ${members.join("\n\n")}`);
       const callNames = rawNames(op, pathNames);
       const resultType = pyReturnType(op, alias);
       return `    ${asyncMode ? "async " : ""}def ${raw}(${args.join(", ")}) -> ApiResponse[${resultType}]:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        token = _CAPTURED_RESPONSE.set(None)
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}        _token = _CAPTURED_RESPONSE.set(None)
         try:
-            data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${callNames.join(", ")})
-            return _captured_with_data(data)
+            _data = ${asyncMode ? "await " : ""}self._wrapped.${raw}(${callNames.join(", ")})
+            return _captured_with_data(_data)
         finally:
-            _CAPTURED_RESPONSE.reset(token)`;
+            _CAPTURED_RESPONSE.reset(_token)`;
     }));
     return pyShadowSafeClass(`class ${apiClass}:
     """Operation-level results paired with their underlying HTTP response."""

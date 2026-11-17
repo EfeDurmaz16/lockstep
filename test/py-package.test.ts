@@ -233,6 +233,84 @@ print(json.dumps(sorted(type(getattr(client, name + "_")).__name__ for name in $
     expect(result.stdout.trim().split("\n").filter((line) => / - error: /.test(line)).slice(0, 10)).toEqual([]);
     expect(result.stdout).toContain("0 errors");
   }, 180_000);
+
+  // A body field named like a method local (OpenAI's uploads.add_part takes `data`) and a nullable
+  // union body (the repo's union-body fixture) are the shapes that broke strict mode outside Harbor.
+  const shadowSpec = `openapi: 3.1.0
+info: { title: Shadow, version: 1.0.0 }
+servers: [{ url: "http://127.0.0.1:1" }]
+paths:
+  /uploads/{upload_id}/parts:
+    post:
+      operationId: addUploadPart
+      tags: [uploads]
+      parameters: [{ name: upload_id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [data], properties: { data: { type: string, format: binary } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string } } } } } }
+  /sessions:
+    post:
+      operationId: createSession
+      tags: [sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token, data], properties: { token: { type: string }, data: { type: string } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { token: { type: string }, data: { type: string } } } } } }
+`;
+
+  it("passes pyright strict when a parameter shares a name with a method local, and on a nullable union body", () => {
+    const kits = {
+      shadow: generateSurfaces(parseOpenApi("shadow", shadowSpec)).files,
+      union: generateSurfaces(parseOpenApi("union-body", readFileSync(resolve("test/fixtures/union-body.yaml"), "utf8"))).files,
+    };
+    for (const [name, files] of Object.entries(kits)) {
+      for (const [file, text] of Object.entries(files)) {
+        if (/^src\/.+\.py$/.test(file)) expect(text, `${name} ${file}`).not.toContain("_body_present = ");
+      }
+      const dir = kitDir(files);
+      // Run in the kit folder, as the Harbor check does: uv installs the kit's dependencies into its .venv.
+      const interpreter = spawnSync("uv", ["run", "--python", "3.9", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "--with", "typing-extensions", "python", "-c", "import sys; print(sys.executable)"], { cwd: dir, encoding: "utf8" });
+      const executable = interpreter.stdout.trim();
+      expect(executable, interpreter.stderr).not.toBe("");
+      const result = spawnSync(resolve("node_modules/.bin/pyright"), ["--pythonpath", executable], { cwd: dir, encoding: "utf8" });
+      expect(result.stdout.trim().split("\n").filter((line) => / - error: /.test(line)).slice(0, 10), name).toEqual([]);
+      expect(result.stdout, name).toContain("0 errors");
+    }
+  }, 180_000);
+
+  it("passes a body field named token through with_raw_response unchanged", async () => {
+    const dir = kitDir(generateSurfaces(parseOpenApi("shadow", shadowSpec)).files);
+    const bodies: string[] = [];
+    const server = await listen((req, res) => {
+      let text = "";
+      req.on("data", (chunk) => { text += chunk; });
+      req.on("end", () => {
+        bodies.push(text);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(text || "{}");
+      });
+    });
+    try {
+      const result = await python(dir, `
+import shadow
+client = shadow.ShadowClient(${JSON.stringify(server.url)}, "k")
+wrapped = client.with_raw_response.sessions.create(token="tok_1", data="d")
+print(json.dumps({"data": wrapped.data, "status": wrapped.response.status_code}))
+`);
+      expect(result.stderr).not.toMatch(/Traceback/);
+      expect(JSON.parse(result.stdout)).toEqual({ data: { token: "tok_1", data: "d" }, status: 200 });
+      expect(bodies.map((body) => JSON.parse(body) as unknown)).toEqual([{ token: "tok_1", data: "d" }]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
 });
 
 describe("generated python docstrings", () => {
