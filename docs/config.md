@@ -113,6 +113,10 @@ scenarios: ./scenarios/proposed.yaml
 | `includeGenerated` | Compare generated clients to HTTP | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
 | `redactExtraKeys` | List of extra payload field names to blank on write. A list of strings; a scalar is refused. Names your API's fields, not Lockstep's report structure, and naming a stable-identity field such as `id`, `step`, or `class` is refused before the audit runs | unset |
+| `names.nesting` | `flat` (one resource per collection, `inboxes.listThreads`) or `nested` (`inboxes.threads.list`). See [naming](naming.md) | `flat` |
+| `names.maxDepth` | Nested only: deepest resource chain. Segments past it join into the last one | `4` |
+| `names.verbs` | House word for an inferred CRUD verb: `list`, `get`, `create`, `update`, `delete` to one word each | unset |
+| `names.operations` | Per operation name, keyed by operationId or `METHOD /path`. A string `resource.method` or bare `method`, or `{ resource, method }`. An unknown `names` key is refused | unset |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
