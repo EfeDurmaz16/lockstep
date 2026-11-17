@@ -10,7 +10,7 @@ const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse
 
 describe("no silent drops", () => {
   it("yields exactly one typed omission for each unmodeled construct", () => {
-    const rows = scanUnmodeled(parseYaml(fixture("unmodeled.yaml")));
+    const rows = ["unmodeled.yaml", "unmodeled-swagger2.yaml"].flatMap((name) => scanUnmodeled(parseYaml(fixture(name))));
     const counts = Object.fromEntries(Object.keys(UNMODELED).map((construct) => [construct, 0]));
     for (const row of rows) counts[row.construct ?? "?"] = (counts[row.construct ?? "?"] ?? 0) + 1;
 
@@ -18,6 +18,7 @@ describe("no silent drops", () => {
     for (const row of rows) {
       expect(row.pointer, row.construct).toMatch(/^#\//);
       expect(row.reason.length, row.construct).toBeGreaterThan(10);
+      // An optional transport header is info; the fixture's Accept is required, so every row has the table's severity.
       expect(omissionSeverity(row)).toBe(UNMODELED[row.construct as keyof typeof UNMODELED].severity);
     }
   });
@@ -64,7 +65,8 @@ describe("no silent drops", () => {
     const ir = parseOpenApi("unmodeled.yaml", fixture("unmodeled.yaml"));
     expect(ir.omitted).toBeUndefined();
     expect(operationsOf(ir).map((op) => op.id).sort()).toEqual(["createThing", "listLines"]);
-    expect(new Set(ir.degraded?.map((row) => row.construct))).toEqual(new Set(Object.keys(UNMODELED)));
+    const swagger2 = parseOpenApi("unmodeled-swagger2.yaml", fixture("unmodeled-swagger2.yaml"));
+    expect(new Set([...(ir.degraded ?? []), ...(swagger2.degraded ?? [])].map((row) => row.construct))).toEqual(new Set(Object.keys(UNMODELED)));
     expect(ir.degraded?.every((row) => omissionSeverity(row) !== "operation")).toBe(true);
 
     const text = formatInspect(ir);

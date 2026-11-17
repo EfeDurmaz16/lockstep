@@ -1,5 +1,6 @@
 # One occurrence of every construct in UNMODELED (src/omissions.ts), and nothing else
 # the scan reports. test/omissions.test.ts asserts exactly one row per construct.
+# The Swagger 2 only constructs are in unmodeled-swagger2.yaml.
 openapi: 3.1.0
 info: { title: Unmodeled, version: "1" }
 servers:
@@ -27,12 +28,22 @@ components:
     Remote: { $ref: "https://specs.example.test/remote.yaml#/R" }    # ref.remote
     File: { $ref: "./missing.yaml#/M" }                              # ref.file
     Dangling: { $ref: "#/components/schemas/Nowhere" }               # ref.unresolved
+    Pet: { type: object, properties: { kind: { type: string } }, oneOf: [{ $ref: "#/components/schemas/Sealed" }] }   # schema.unionSiblings
+    EitherKey: { type: object, properties: { a: { type: string } }, anyOf: [{ required: [a] }] }   # schema.constraintUnion
+    Mixed: { enum: [a, true] }                                       # schema.mixedEnum
+    Three: { const: 3 }                                              # schema.constValue
+    Encoded: { type: string, contentSchema: { type: object } }       # schema.contentSchema
+    Named: { type: object, discriminator: kind }                     # schema.discriminatorName
+    Odd: { type: string, sealed: true }                              # keyword.unknown
   parameters:
     Where: { name: filter, in: querystring, schema: { type: string } }            # parameter.in
     Unnamed: { in: query, schema: { type: string } }                              # parameter.unnamed
     Json: { name: where, in: query, content: { application/json: { schema: { type: object } } } }   # parameter.content
     Deep: { name: created, in: query, style: deepObject, explode: true, schema: { type: object } }  # parameter.style
     Csv: { name: ids, in: query, explode: false, schema: { type: array, items: { type: string } } } # parameter.arrayFormat
+    Reserved: { name: path, in: query, allowReserved: true, schema: { type: string } }  # parameter.allowReserved
+    Empty: { name: flag, in: query, allowEmptyValue: true, schema: { type: boolean } }  # parameter.allowEmptyValue
+    Accept: { name: Accept, in: header, required: true, schema: { type: string } }      # parameter.transportHeader
 paths:
   /things:
     post:

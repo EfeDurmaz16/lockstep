@@ -22,12 +22,10 @@ import type {
 import { asObject, listCursorPath, listItemsPath, listPageTerminalPaths, mergeTags, stampDiscriminator, walkSchema, constantParams, dispatchParams, resolveSchema } from "./schema.js";
 import { firstUsableTag, kindFromPath, resourceName, sortResources, tagShares, pathForNaming } from "./shape.js";
 import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
-import { arrayFormatOf, omission, pointerOf, scanUnmodeled, sortOmissions } from "./omissions.js";
+import { arrayFormatOf, isConstraintOnlySchema, omission, pointerOf, scanUnmodeled, sortOmissions, TRANSPORT_HEADER_NAMES } from "./omissions.js";
 import { bundleExternalRefs } from "./bundle.js";
 
 /** Every key OpenAPI lets a path item use for an operation. Anything here and not in HTTP_METHODS is refused, loudly. */
-const TRANSPORT_HEADERS = new Set(["content-type", "accept", "authorization"]);
-
 const PATH_ITEM_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
 
 type Json = Record<string, unknown>;
@@ -103,12 +101,24 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   }
 
   const choices = (raw.oneOf ?? raw.anyOf) as unknown;
+  // `{ type: object, properties: {a, b}, anyOf: [{ required: [a] }, { required: [b] }] }`
+  // says "a or b must be present". Each arm alone reads as `any`, so taking the
+  // union typed the body as union[any, any] and lost both fields. The object
+  // is the shape; the arms are constraints, named by the omission scan.
+  if (
+    Array.isArray(choices) && choices.length && choices.every(isConstraintOnlySchema)
+    && (raw.type === "object" || (isRecord(raw.properties) && Object.keys(raw.properties).length > 0))
+  ) {
+    return schemaFromOpenApi(doc, { ...raw, oneOf: undefined, anyOf: undefined }, seen);
+  }
   const nullable =
     raw.nullable === true ||
     // Swagger 2 has no nullable keyword; x-nullable is the convention every converter reads.
     raw["x-nullable"] === true ||
     raw.type === "null" ||
     (Array.isArray(raw.type) && raw.type.includes("null")) ||
+    // `enum: [null, a]` admits null; reading only the string members made the field non-nullable.
+    (Array.isArray(raw.enum) && raw.enum.includes(null)) ||
     (Array.isArray(choices) && choices.some((item) => isRecord(item) && item.type === "null"));
   if (Array.isArray(raw.oneOf) || Array.isArray(raw.anyOf)) {
     const variants = ((raw.oneOf ?? raw.anyOf) as unknown[])
@@ -1064,7 +1074,7 @@ export function parseOpenApi(
         // Authorization SHALL be ignored; the transport owns those, and a
         // converter-emitted copy would fight it (a multipart op with a declared
         // Content-Type has no boundary to declare).
-        if (loc === "header" && !TRANSPORT_HEADERS.has(name.toLowerCase())) headerParams.push(parsed);
+        if (loc === "header" && !TRANSPORT_HEADER_NAMES.has(name.toLowerCase())) headerParams.push(parsed);
         if (loc === "cookie") cookieParams.push(parsed);
         if (loc === "body") {
           body = schema;

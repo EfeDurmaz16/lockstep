@@ -162,6 +162,58 @@ export const UNMODELED = {
     reason: "per-part encoding (content type, headers, style) is not applied to form and multipart bodies",
     aggregate: true,
   },
+  "schema.unionSiblings": {
+    severity: "degraded",
+    reason: "properties beside oneOf/anyOf are not merged into each arm; where the schema is used directly, only the arms are read",
+  },
+  "schema.constraintUnion": {
+    severity: "degraded",
+    reason: "oneOf/anyOf arms that only add constraints are not enforced; read as the object they constrain",
+  },
+  "schema.mixedEnum": {
+    severity: "degraded",
+    reason: "enum members of a type other than the one the field is read as are dropped",
+  },
+  "schema.constValue": {
+    severity: "degraded",
+    reason: "a const or enum whose values are not strings is read as its bare type; the values are not pinned",
+    aggregate: true,
+  },
+  "schema.contentSchema": {
+    severity: "info",
+    reason: "contentSchema is not read; the encoded content is typed as a plain string",
+    aggregate: true,
+  },
+  "schema.discriminatorName": {
+    severity: "degraded",
+    reason: "a Swagger 2 discriminator (a bare property name) is not read; subtypes are not narrowed by it",
+  },
+  "parameter.allowReserved": {
+    severity: "degraded",
+    reason: "allowReserved is not applied; reserved characters in the value are percent-encoded",
+  },
+  "parameter.allowEmptyValue": {
+    severity: "info",
+    reason: "allowEmptyValue is not applied; an empty value is not sent as a bare key",
+    aggregate: true,
+  },
+  "parameter.transportHeader": {
+    severity: "degraded",
+    reason: "the transport owns this header; the declared parameter is not offered and its value is not sent",
+  },
+  "requestBody.unsendableContent": {
+    severity: "degraded",
+    reason: "the body parameter is sent as JSON, but the operation consumes no JSON type",
+  },
+  "response.file": {
+    severity: "degraded",
+    reason: "a Swagger 2 file response is read as an untyped JSON value; the bytes are not returned as a file",
+  },
+  "keyword.unknown": {
+    severity: "info",
+    reason: "keyword is not read by the compiler and not otherwise named; it has no effect on the kit",
+    aggregate: true,
+  },
 } as const satisfies Record<string, ConstructSpec>;
 
 export type UnmodeledConstruct = keyof typeof UNMODELED;
@@ -189,8 +241,78 @@ export function omissionSeverity(row: Omission): OmissionSeverity {
 
 const CONSTRAINT_KEYWORDS = [
   "pattern", "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
-  "multipleOf", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties",
+  "multipleOf", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties", "minContains", "maxContains",
 ];
+
+/**
+ * Annotations: keys that describe the API to a reader and change no type and
+ * no request. They are never reported. `test/keyword-ablation.test.ts` keeps
+ * its own reviewed copy of this list, so widening this one does not widen the
+ * oracle.
+ */
+const ANNOTATION_KEYS = [
+  "description", "summary", "title", "example", "examples", "default", "deprecated", "externalDocs",
+  "$comment", "$schema", "$id", "$anchor", "$dynamicAnchor", "$vocabulary",
+];
+
+/**
+ * The allow list. For each kind of object the scan walks, the keys the parser
+ * reads or the scan names with a construct of its own. Any other key that is
+ * not an `x-` extension or an annotation is a `keyword.unknown` row, so a
+ * keyword nobody taught the compiler is named instead of ignored. Adding a key
+ * here is a claim that it is read; `test/keyword-ablation.test.ts` deletes each
+ * occurrence in the real fixtures and fails when the IR does not change and no
+ * row names it.
+ */
+const KNOWN_KEYS = {
+  schema: [
+    "$ref", "type", "properties", "required", "items", "allOf", "oneOf", "anyOf", "enum", "const", "nullable",
+    "additionalProperties", "discriminator", "format", "contentMediaType", "contentEncoding", "prefixItems",
+    "patternProperties", "$defs",
+    // Named by a construct of their own.
+    "not", "if", "then", "else", "dependentSchemas", "dependentRequired", "propertyNames", "contains",
+    "unevaluatedProperties", "unevaluatedItems", "$dynamicRef", "readOnly", "writeOnly", "xml", "contentSchema",
+    ...CONSTRAINT_KEYWORDS,
+  ],
+  parameter: ["$ref", "name", "in", "required", "schema", "content", "style", "explode", "allowReserved", "allowEmptyValue"],
+  /** A Swagger 2 non-body parameter is its own schema; these are the keys beyond the schema's. */
+  swagger2Parameter: ["$ref", "name", "in", "required", "schema", "collectionFormat", "allowEmptyValue"],
+  media: ["schema", "itemSchema", "encoding", "itemEncoding", "prefixEncoding"],
+  requestBody: ["$ref", "content", "required"],
+  response: ["$ref", "content", "headers", "links"],
+  swagger2Response: ["$ref", "schema", "headers"],
+  operation: ["operationId", "tags", "parameters", "requestBody", "responses", "callbacks", "security", "servers"],
+  swagger2Operation: ["operationId", "tags", "parameters", "responses", "security", "consumes", "produces", "schemes"],
+  pathItem: [
+    "$ref", "servers", "parameters", "additionalOperations", "get", "put", "post", "delete", "options", "head", "patch", "trace", "query",
+  ],
+} as const;
+
+type KeyKind = keyof typeof KNOWN_KEYS;
+
+const KNOWN_KEY_SETS = Object.fromEntries(
+  Object.entries(KNOWN_KEYS).map(([kind, keys]) => [kind, new Set<string>([...keys, ...ANNOTATION_KEYS])]),
+) as Record<KeyKind, Set<string>>;
+
+/** Keys that give a schema a shape. An arm with none of them only adds constraints (`{ required: [a] }`) and reads as `any`. */
+const SHAPE_KEYS = [
+  "$ref", "type", "properties", "items", "prefixItems", "allOf", "oneOf", "anyOf", "enum", "const",
+  "additionalProperties", "patternProperties",
+];
+
+/** `{ required: [a] }`, `{ minProperties: 1 }`: a oneOf/anyOf arm that narrows the object beside it and declares no shape. */
+export function isConstraintOnlySchema(node: unknown): boolean {
+  return isRecord(node) && !SHAPE_KEYS.some((key) => key in node);
+}
+
+/** Request header names the transport writes itself. OpenAPI 3 says a parameter with one of these names SHALL be ignored. */
+export const TRANSPORT_HEADER_NAMES = new Set(["content-type", "accept", "authorization"]);
+
+/** JSON, a `+json` suffix, or a wildcard: a content type a JSON body satisfies. */
+function acceptsJson(contentType: string): boolean {
+  const base = (contentType.split(";")[0] ?? "").trim().toLowerCase();
+  return base === "*/*" || base === "application/*" || /(^|[/+])json$/.test(base) || base.includes("json");
+}
 
 /** Keys beside `$ref` that would change the shape if they were read. `nullable` and `description` are read. */
 const REF_SHAPE_SIBLINGS = [
@@ -219,6 +341,8 @@ interface Hit {
   path?: string;
   method?: string;
   detail?: string;
+  /** Overrides the table's severity for this occurrence (an optional transport header is info, a required one is degraded). */
+  severity?: OmissionSeverity;
 }
 
 interface Where {
@@ -236,8 +360,18 @@ export function scanUnmodeled(doc: unknown): Omission[] {
   const hits: Hit[] = [];
   const swagger2 = typeof doc.swagger === "string";
 
-  const hit = (construct: UnmodeledConstruct, pointer: string, where: Where, detail?: string): void => {
-    hits.push({ construct, pointer, ...where, ...(detail ? { detail } : {}) });
+  const hit = (construct: UnmodeledConstruct, pointer: string, where: Where, detail?: string, severity?: OmissionSeverity): void => {
+    hits.push({ construct, pointer, ...where, ...(detail ? { detail } : {}), ...(severity ? { severity } : {}) });
+  };
+
+  /** One `keyword.unknown` hit per key outside the allow list for this kind of object. */
+  const unknownKeys = (node: Json, kind: KeyKind, pointer: string, where: Where, also?: KeyKind): void => {
+    const known = KNOWN_KEY_SETS[kind];
+    const extra = also ? KNOWN_KEY_SETS[also] : undefined;
+    for (const [key, value] of Object.entries(node)) {
+      if (value === undefined || key.startsWith("x-") || known.has(key) || extra?.has(key)) continue;
+      hit("keyword.unknown", childPointer(pointer, key), where, `${kind} ${key}`);
+    }
   };
 
   const deref = (node: unknown): unknown => {
@@ -260,6 +394,7 @@ export function scanUnmodeled(doc: unknown): Omission[] {
 
   const walkSchema = (node: unknown, pointer: string, where: Where): void => {
     if (!isRecord(node)) return;
+    unknownKeys(node, "schema", pointer, where);
     if (checkRef(node, pointer, where)) {
       const siblings = REF_SHAPE_SIBLINGS.filter((key) => key in node);
       if (siblings.length) hit("schema.refSiblings", pointer, where, siblings.join(", "));
@@ -298,6 +433,34 @@ export function scanUnmodeled(doc: unknown): Omission[] {
       if (node[key] === true) hit("schema.readWriteOnly", childPointer(pointer, key), where, key);
     }
     if (isRecord(node.xml)) hit("schema.xml", childPointer(pointer, "xml"), where);
+    if (node.contentSchema !== undefined) hit("schema.contentSchema", childPointer(pointer, "contentSchema"), where);
+    if (typeof node.discriminator === "string") hit("schema.discriminatorName", childPointer(pointer, "discriminator"), where, node.discriminator);
+    // The parser reads oneOf before anyOf and either one instead of the properties beside it.
+    const unionKey = Array.isArray(node.oneOf) ? "oneOf" : Array.isArray(node.anyOf) ? "anyOf" : undefined;
+    if (unionKey) {
+      const arms = node[unionKey] as unknown[];
+      const hasProperties = isRecord(node.properties) && Object.keys(node.properties).length > 0;
+      if (arms.length && arms.every(isConstraintOnlySchema) && (hasProperties || node.type === "object")) {
+        hit("schema.constraintUnion", childPointer(pointer, unionKey), where);
+      } else if (hasProperties) {
+        hit("schema.unionSiblings", childPointer(pointer, unionKey), where);
+      }
+    }
+    if (node.const !== undefined && typeof node.const !== "string") hit("schema.constValue", childPointer(pointer, "const"), where, "const");
+    if (Array.isArray(node.enum)) {
+      // null is read as nullable; every other member is kept only if it has the type the field is read as.
+      const enumMembers = node.enum.filter((member) => member !== null);
+      const memberKinds = new Set(enumMembers.map((member) => typeof member));
+      const untypedNumeric = !types.some((type) => typeof type === "string" && type !== "null")
+        && enumMembers.length > 0 && memberKinds.size === 1 && memberKinds.has("number");
+      if (untypedNumeric) hit("schema.numericEnum", childPointer(pointer, "enum"), where);
+      else if (!numeric && enumMembers.length && memberKinds.size === 1 && memberKinds.has("boolean")) {
+        hit("schema.constValue", childPointer(pointer, "enum"), where, "enum");
+      } else if (!numeric && (memberKinds.size > 1 || (memberKinds.size === 1 && !memberKinds.has("string")))) {
+        const dropped = [...memberKinds].filter((kind) => kind !== "string").sort().join(", ");
+        hit("schema.mixedEnum", childPointer(pointer, "enum"), where, `${dropped} members`);
+      }
+    }
 
     for (const key of ["properties", "patternProperties", "dependentSchemas", "$defs"]) {
       const map = node[key];
@@ -316,6 +479,7 @@ export function scanUnmodeled(doc: unknown): Omission[] {
 
   const walkMedia = (node: unknown, mediaType: string, pointer: string, where: Where): void => {
     if (!isRecord(node)) return;
+    unknownKeys(node, "media", pointer, where);
     walkSchema(node.schema, childPointer(pointer, "schema"), where);
     if (node.itemSchema !== undefined) {
       const base = (mediaType.split(";")[0] ?? "").trim().toLowerCase();
@@ -331,7 +495,11 @@ export function scanUnmodeled(doc: unknown): Omission[] {
   };
 
   const walkParam = (node: unknown, pointer: string, where: Where): void => {
-    if (!isRecord(node) || checkRef(node, pointer, where)) return;
+    if (!isRecord(node)) return;
+    if (checkRef(node, pointer, where)) {
+      unknownKeys(node, "parameter", pointer, where);
+      return;
+    }
     const location = typeof node.in === "string" ? node.in : "";
     const name = typeof node.name === "string" ? node.name : "";
     const known = swagger2 ? ["path", "query", "header", "body", "formData"] : ["path", "query", "header", "cookie"];
@@ -343,19 +511,31 @@ export function scanUnmodeled(doc: unknown): Omission[] {
       hit("parameter.unnamed", pointer, where, `in ${location}`);
       return;
     }
+    if (location === "header" && TRANSPORT_HEADER_NAMES.has(name.toLowerCase())) {
+      // A required Accept with a vendor media type is a request the kit cannot make; an optional one costs nothing.
+      hit("parameter.transportHeader", pointer, where, name, node.required === true ? "degraded" : "info");
+    }
+    if (node.allowReserved === true) hit("parameter.allowReserved", childPointer(pointer, "allowReserved"), where, name);
+    if (node.allowEmptyValue === true) hit("parameter.allowEmptyValue", childPointer(pointer, "allowEmptyValue"), where, name);
     if (swagger2) {
       if (location === "body") {
+        unknownKeys(node, "swagger2Parameter", pointer, where);
         walkSchema(node.schema, childPointer(pointer, "schema"), where);
         return;
       }
       // A Swagger 2 non-body parameter is its own schema.
-      walkSchema({ ...node, required: undefined, in: undefined, name: undefined }, pointer, where);
+      walkSchema(
+        { ...node, required: undefined, in: undefined, name: undefined, collectionFormat: undefined, allowEmptyValue: undefined },
+        pointer,
+        where,
+      );
       if (node.type === "array") {
         const format = typeof node.collectionFormat === "string" ? node.collectionFormat : "csv";
         if (format !== "multi") hit("parameter.arrayFormat", pointer, where, `${name}: ${format}`);
       }
       return;
     }
+    unknownKeys(node, "parameter", pointer, where);
     if (isRecord(node.content) && Object.keys(node.content).length) {
       hit("parameter.content", childPointer(pointer, "content"), where, `${name}: ${Object.keys(node.content)[0]}`);
       walkContent(node.content, childPointer(pointer, "content"), where);
@@ -380,7 +560,11 @@ export function scanUnmodeled(doc: unknown): Omission[] {
   };
 
   const walkResponse = (node: unknown, pointer: string, where: Where): void => {
-    if (!isRecord(node) || checkRef(node, pointer, where)) return;
+    if (!isRecord(node)) return;
+    unknownKeys(node, swagger2 ? "swagger2Response" : "response", pointer, where);
+    if (checkRef(node, pointer, where)) return;
+    const fileSchema = deref(node.schema);
+    if (swagger2 && isRecord(fileSchema) && fileSchema.type === "file") hit("response.file", childPointer(pointer, "schema"), where);
     if (isRecord(node.headers) && Object.keys(node.headers).length) hit("response.headers", childPointer(pointer, "headers"), where);
     if (isRecord(node.links) && Object.keys(node.links).length) hit("response.links", childPointer(pointer, "links"), where);
     walkContent(node.content, childPointer(pointer, "content"), where);
@@ -388,14 +572,25 @@ export function scanUnmodeled(doc: unknown): Omission[] {
   };
 
   const walkRequestBody = (node: unknown, pointer: string, where: Where): void => {
-    if (!isRecord(node) || checkRef(node, pointer, where)) return;
+    if (!isRecord(node)) return;
+    unknownKeys(node, "requestBody", pointer, where);
+    if (checkRef(node, pointer, where)) return;
     walkContent(node.content, childPointer(pointer, "content"), where);
     if (isRecord(node.content) && Object.keys(node.content).length > 1) {
       hit("requestBody.alternateContent", childPointer(pointer, "content"), where);
     }
   };
 
-  const walkOperation = (op: Json, pointer: string, where: Where): void => {
+  const walkOperation = (op: Json, pointer: string, where: Where, inherited: unknown): void => {
+    unknownKeys(op, swagger2 ? "swagger2Operation" : "operation", pointer, where);
+    if (swagger2) {
+      const params = [...(Array.isArray(inherited) ? inherited : []), ...(Array.isArray(op.parameters) ? op.parameters : [])].map(deref);
+      const consumes = Array.isArray(op.consumes) ? op.consumes : Array.isArray(doc.consumes) ? doc.consumes : [];
+      const types = consumes.filter((value): value is string => typeof value === "string");
+      if (params.some((param) => isRecord(param) && param.in === "body") && types.length && !types.some(acceptsJson)) {
+        hit("requestBody.unsendableContent", childPointer(pointer, Array.isArray(op.consumes) ? "consumes" : "parameters"), where, types.join(", "));
+      }
+    }
     if (Array.isArray(op.servers) && op.servers.length) hit("operation.servers", childPointer(pointer, "servers"), where);
     if (isRecord(op.callbacks) && Object.keys(op.callbacks).length) hit("operation.callbacks", childPointer(pointer, "callbacks"), where);
     walkParams(op.parameters, childPointer(pointer, "parameters"), where);
@@ -415,11 +610,12 @@ export function scanUnmodeled(doc: unknown): Omission[] {
     const where: Where = path === undefined ? {} : { path };
     // A path item that is itself an unresolved $ref is an operation-level loss; parse.ts names it.
     if (typeof item.$ref === "string") return;
+    unknownKeys(item, "pathItem", pointer, where);
     if (Array.isArray(item.servers) && item.servers.length) hit("operation.servers", childPointer(pointer, "servers"), where);
     walkParams(item.parameters, childPointer(pointer, "parameters"), where);
     for (const method of OPERATION_KEYS) {
       const op = item[method];
-      if (isRecord(op)) walkOperation(op, childPointer(pointer, method), { ...where, method });
+      if (isRecord(op)) walkOperation(op, childPointer(pointer, method), { ...where, method }, item.parameters);
     }
   };
 
@@ -482,7 +678,7 @@ function rowsFromHits(hits: Hit[]): Omission[] {
       reason: item.detail ? `${spec.reason} (${item.detail})` : spec.reason,
       pointer: item.pointer,
       construct: item.construct,
-      severity: spec.severity,
+      severity: item.severity ?? spec.severity,
     });
   }
   for (const [construct, entry] of aggregated) {
